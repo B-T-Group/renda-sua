@@ -62,6 +62,23 @@ export class DelegateOrdersController {
     return { success: true, failed_deliveries };
   }
 
+  @Get('failed-deliveries/:orderId')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Failed delivery detail at this location' })
+  @ApiParam({ name: 'orderId' })
+  async failedDeliveryDetail(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('orderId') orderId: string
+  ) {
+    return {
+      success: true,
+      failed_delivery: await this.service.getFailedDelivery(
+        req.delegation,
+        orderId
+      ),
+    };
+  }
+
   @Post('failed-deliveries/:orderId/resolve')
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
   @ApiOperation({ summary: 'Resolve a failed delivery at this location' })
@@ -72,6 +89,20 @@ export class DelegateOrdersController {
     @Body() body: ResolutionRequest
   ) {
     return this.service.resolveFailedDelivery(req.delegation, orderId, body);
+  }
+
+  @Get('failed-pickups')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Failed pickups at the active location' })
+  @ApiQuery({ name: 'status', required: false })
+  async failedPickups(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Query('status') status?: 'pending' | 'completed'
+  ) {
+    const failed_pickups = await this.service.listFailedPickups(req.delegation, {
+      status,
+    });
+    return { success: true, failed_pickups };
   }
 
   @Get('orders')
@@ -159,6 +190,21 @@ export class DelegateOrdersController {
     return { success: true, messages: await this.service.messages(req.delegation, orderId) };
   }
 
+  @Post('orders/:orderId/messages/read')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_READ)
+  @ApiOperation({ summary: 'Mark order messages as read for a location delegate' })
+  async markMessagesRead(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('orderId') orderId: string,
+    @Body() body: { lastReadMessageId: string }
+  ) {
+    return this.service.markMessagesRead(
+      req.delegation,
+      orderId,
+      body.lastReadMessageId
+    );
+  }
+
   @Post('orders/:orderId/messages')
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
   @ApiOperation({ summary: 'Post an order message as a location delegate' })
@@ -217,6 +263,16 @@ export class DelegateOrdersController {
         body.templateId
       ),
     };
+  }
+
+  @Get('orders/:id/pickup-noshow')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Preview a pickup no-show cancel at this location' })
+  async pickupNoshow(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('id') id: string
+  ) {
+    return this.service.pickupNoshowPreview(req.delegation, id);
   }
 
   @Get('orders/:id')
@@ -369,6 +425,38 @@ export class DelegateOrdersController {
     @Param('id') id: string
   ) {
     return this.service.pickupResume(req.delegation, id);
+  }
+
+  @Post('orders/:id/pickup-reminder')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Remind the client to collect a ready pickup' })
+  async pickupReminder(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('id') id: string
+  ) {
+    return this.service.pickupReminder(req.delegation, id);
+  }
+
+  @Post('orders/:id/cancel-uncollected-pickup')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Cancel an uncollected pickup at this location' })
+  async cancelUncollected(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('id') id: string,
+    @Body() body: { failure_reason_id: string; notes?: string }
+  ) {
+    return this.service.cancelUncollectedPickup(req.delegation, id, body);
+  }
+
+  @Post('orders/:id/fail-pickup')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Mark a cooked-food pickup as failed' })
+  async failPickup(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('id') id: string,
+    @Body() body: { failure_reason_id: string; notes?: string }
+  ) {
+    return this.service.failPickup(req.delegation, id, body);
   }
 
   @Post('orders/:id/initiate-pay-at-pickup-payment')

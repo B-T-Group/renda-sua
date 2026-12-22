@@ -56,6 +56,7 @@ import { OrderReadyReminderProvider } from '../hooks/useOrderReadyReminder';
 import { useMetaPixelAdvancedMatching } from '../hooks/useMetaPixelAdvancedMatching';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { usePushSubscription } from '../hooks/usePushSubscription';
+import { useMatchDelegationLocation } from '../hooks/useMatchDelegationLocation';
 import { ADMIN_HOME_PATH } from '../utils/adminPaths';
 
 function RouteSuspenseFallback() {
@@ -84,6 +85,7 @@ function App() {
   } = useUserProfileContext();
   useMetaPixelAdvancedMatching();
   useFlushPendingLike();
+  useMatchDelegationLocation();
   const { completeOnboarding, loading: onboardingLoading } = useAgentOnboarding();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
@@ -889,6 +891,22 @@ function App() {
               element={
                 <ProtectedRoute>
                   <LazyPages.DelegateOrderMessagesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/delegate/failed-deliveries"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.DelegateFailedDeliveriesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/delegate/failed-pickups"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.DelegateFailedPickupsPage />
                 </ProtectedRoute>
               }
             />

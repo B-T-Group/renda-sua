@@ -13,6 +13,10 @@ import {
 import { useSnackbar } from 'notistack';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../../contexts/OrdersApiPrefixContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import type { OrderData } from '../../hooks/useOrderById';
 
@@ -46,6 +50,7 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
   const { t, i18n } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const apiClient = useApiClient();
+  const ordersPrefix = useOrdersApiPrefix();
   const [preview, setPreview] = useState<NoshowPreview | null>(null);
   const [reasons, setReasons] = useState<PickupFailureReason[]>([]);
   const [reasonId, setReasonId] = useState('');
@@ -57,7 +62,9 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
     let cancelled = false;
     const lang = i18n.language?.startsWith('fr') ? 'fr' : 'en';
     Promise.all([
-      apiClient.get<NoshowPreview>(`/orders/${order.id}/pickup-noshow`),
+      apiClient.get<NoshowPreview>(
+        withOrdersApiPrefix(ordersPrefix, `/orders/${order.id}/pickup-noshow`)
+      ),
       apiClient.get<{ reasons: PickupFailureReason[] }>(`/failed-pickups/reasons?language=${lang}`),
     ])
       .then(([noshow, reasonRes]) => {
@@ -76,12 +83,14 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
     return () => {
       cancelled = true;
     };
-  }, [open, order.id, apiClient, enqueueSnackbar, i18n.language, t]);
+  }, [open, order.id, apiClient, ordersPrefix, enqueueSnackbar, i18n.language, t]);
 
   const remind = async () => {
     setBusy(true);
     try {
-      await apiClient.post(`/orders/${order.id}/pickup-reminder`);
+      await apiClient.post(
+        withOrdersApiPrefix(ordersPrefix, `/orders/${order.id}/pickup-reminder`)
+      );
       enqueueSnackbar(t('orders.pickupNoshow.reminded', 'Reminder sent'), { variant: 'success' });
     } catch (error: any) {
       enqueueSnackbar(
@@ -105,7 +114,12 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
     }
     setBusy(true);
     try {
-      await apiClient.post(`/orders/${order.id}/cancel-uncollected-pickup`, {
+      await apiClient.post(
+        withOrdersApiPrefix(
+          ordersPrefix,
+          `/orders/${order.id}/cancel-uncollected-pickup`
+        ),
+        {
         failure_reason_id: reasonId,
         notes: notes.trim() || undefined,
       });

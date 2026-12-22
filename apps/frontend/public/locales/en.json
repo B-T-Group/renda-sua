@@ -6900,7 +6900,8 @@
     "completenessStock": "Some products are out of stock",
     "completenessHidden": "Your storefront is not visible to customers yet",
     "seoTitle": "{{name}} | Rendasua",
-    "seoDescription": "Shop products from {{name}} on Rendasua."
+    "seoDescription": "Shop products from {{name}} on Rendasua.",
+    "pausedNow": "This store is temporarily not accepting orders. You can still browse."
   },
   "common": {
     "downloadOnAppStore": "Download on the App Store",
@@ -8800,7 +8801,17 @@
         "noTable": "The restaurant has no table for this order, so there is nothing to check in to.",
         "closed": "This order is no longer open, so check-in is closed.",
         "generic": "Could not reach the restaurant. Check your connection and try again."
-      }
+      },
+      "notCheckedIn": "Not checked in"
+    },
+    "pause": {
+      "store": "Pause store",
+      "allStoresPaused": "All stores are paused"
+    },
+    "glance": {
+      "paid": "Paid",
+      "unpaid": "Unpaid",
+      "table": "Table {{table}}"
     }
   },
   "items": {
@@ -10590,7 +10601,8 @@
       "whatsappEnabled": "WhatsApp",
       "selectPrompt": "Select a recipient for this order",
       "selectRequired": "Required before you can place your order"
-    }
+    },
+    "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later."
   },
   "recipients": {
     "title": "Saved Recipients",
@@ -12839,6 +12851,7 @@
     "viewOrder": "View your order",
     "hours": "Hours",
     "loadError": "We couldn’t load this restaurant. Please try again.",
-    "notFound": "This restaurant isn’t available right now."
+    "notFound": "This restaurant isn’t available right now.",
+    "pausedNow": "Temporarily not accepting orders. You can still browse the menu."
   }
 }

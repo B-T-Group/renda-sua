@@ -15,6 +15,7 @@ import {
 } from '../food/pay-after-confirm.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
+import { pauseSwitchBlocks } from './location-pause.util';
 import {
   deliveryHasPayableMethod,
   linesPickupEligible,
@@ -133,10 +134,14 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         mobile_payment_phone {
           is_verified
         }
+        accepting_orders
+        paused_until
         business {
           id
           name
           can_accept_orders
+          accepting_orders
+          paused_until
           is_tax_exempt
           default_estimated_prep_minutes
           user { id country }
@@ -505,6 +510,19 @@ export class CheckoutPreflightService {
           message: `${label} is currently completing account setup and is not yet accepting orders.`,
         });
       }
+    }
+
+    for (const [, group] of businessMap) {
+      const loc = group.inventoryRows[0]?.business_location;
+      const paused =
+        pauseSwitchBlocks(loc?.business?.accepting_orders, loc?.business?.paused_until) ||
+        pauseSwitchBlocks(loc?.accepting_orders, loc?.paused_until);
+      if (!paused) continue;
+      const label = group.businessName || 'This merchant';
+      blockers.push({
+        code: 'MERCHANT_PAUSED',
+        message: `${label} is temporarily not accepting orders. Please try again later.`,
+      });
     }
 
     if (blockers.length > 0) return this.earlyExit(blockers, dto);

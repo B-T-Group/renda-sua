@@ -46,6 +46,7 @@ import {
 } from './order-acceptance-reminder.util';
 import { WaitAndExecuteScheduleService } from './wait-and-execute-schedule.service';
 import { FoodOrdersService } from '../food/food-orders.service';
+import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { capAcceptanceTimeoutForFood } from '../food/food-acceptance-timeout.util';
 import {
   actionableAcceptanceCountQuery,
@@ -111,7 +112,8 @@ export class OrderAcceptanceService {
     private readonly fulfillmentPromiseService: FulfillmentPromiseService,
     private readonly riskMonitor: OrderRiskMonitorService,
     private readonly foodOrdersService: FoodOrdersService,
-    private readonly orderEvents: OrderEventsService
+    private readonly orderEvents: OrderEventsService,
+    private readonly catalogCache: CatalogCacheService
   ) {}
 
   private orderConfig(): Configuration['order'] {
@@ -749,6 +751,67 @@ export class OrderAcceptanceService {
     );
   }
 
+  async getLocationAvailability(locationId: string): Promise<{
+    location_id: string;
+    accepting_orders: boolean;
+    paused_until: string | null;
+    business_accepting_orders: boolean;
+    business_paused_until: string | null;
+    effective_accepting: boolean;
+  }> {
+    const loc = await this.loadLocationPause(locationId);
+    const businessAccepting = await this.isBusinessAcceptingOrders(loc.business_id);
+    const locationAccepting = await this.isLocationRowAccepting(locationId, loc);
+    const business = await this.loadBusinessPause(loc.business_id);
+    return {
+      location_id: locationId,
+      accepting_orders: locationAccepting,
+      paused_until: locationAccepting ? null : loc.paused_until,
+      business_accepting_orders: businessAccepting,
+      business_paused_until: businessAccepting ? null : business.paused_until,
+      effective_accepting: businessAccepting && locationAccepting,
+    };
+  }
+
+  async pauseLocation(
+    locationId: string,
+    duration: '15m' | '1h' | 'until_tomorrow' | 'indefinite'
+  ): Promise<void> {
+    const loc = await this.loadLocationPause(locationId);
+    const zone = timezoneFromAddressCountryCode(loc.country ?? '');
+    const pausedUntil = this.resolvePauseUntil(duration, zone);
+    await this.hasura.executeMutation(
+      `mutation PauseLoc($id: uuid!, $until: timestamptz) {
+        update_business_locations_by_pk(
+          pk_columns: { id: $id }
+          _set: { accepting_orders: false, paused_until: $until, updated_at: "now()" }
+        ) { id }
+      }`,
+      { id: locationId, until: pausedUntil }
+    );
+    await this.invalidateCatalog();
+  }
+
+  async resumeLocation(locationId: string): Promise<void> {
+    await this.loadLocationPause(locationId);
+    await this.hasura.executeMutation(
+      `mutation ResumeLoc($id: uuid!) {
+        update_business_locations_by_pk(
+          pk_columns: { id: $id }
+          _set: { accepting_orders: true, paused_until: null, updated_at: "now()" }
+        ) { id }
+      }`,
+      { id: locationId }
+    );
+    await this.invalidateCatalog();
+  }
+
+  async isLocationAcceptingOrders(locationId: string): Promise<boolean> {
+    const loc = await this.loadLocationPause(locationId);
+    if (!(await this.isBusinessAcceptingOrders(loc.business_id))) return false;
+    return this.isLocationRowAccepting(locationId, loc);
+  }
+
   async isBusinessAcceptingOrders(businessId: string): Promise<boolean> {
     const res = await this.hasura.executeQuery(
       `query BizAccepting($id: uuid!) {
@@ -927,7 +990,10 @@ export class OrderAcceptanceService {
   }
 
   private async clearExpiredPauses(): Promise<void> {
-    await this.hasura.executeMutation(
+    const now = new Date().toISOString();
+    const bizCleared = await this.hasura.executeMutation<{
+      update_businesses: { affected_rows: number };
+    }>(
       `mutation ClearPauses($now: timestamptz!) {
         update_businesses(
           where: {
@@ -937,25 +1003,118 @@ export class OrderAcceptanceService {
           _set: { accepting_orders: true, paused_until: null, updated_at: "now()" }
         ) { affected_rows }
       }`,
-      { now: new Date().toISOString() }
+      { now }
     );
+    const cleared = await this.hasura.executeMutation<{
+      update_business_locations: { affected_rows: number };
+    }>(
+      `mutation ClearLocPauses($now: timestamptz!) {
+        update_business_locations(
+          where: {
+            accepting_orders: { _eq: false }
+            paused_until: { _lte: $now }
+          }
+          _set: { accepting_orders: true, paused_until: null, updated_at: "now()" }
+        ) { affected_rows }
+      }`,
+      { now }
+    );
+    if (
+      (cleared.update_business_locations?.affected_rows ?? 0) > 0 ||
+      (bizCleared.update_businesses?.affected_rows ?? 0) > 0
+    ) {
+      await this.invalidateCatalog();
+    }
   }
 
   private resolvePauseUntil(
-    duration: '15m' | '1h' | 'until_tomorrow' | 'indefinite'
+    duration: '15m' | '1h' | 'until_tomorrow' | 'indefinite',
+    timeZone?: string
   ): string | null {
     if (duration === 'indefinite') return null;
-    const now = new Date();
     if (duration === '15m') {
-      return new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+      return DateTime.now().plus({ minutes: 15 }).toUTC().toISO();
     }
     if (duration === '1h') {
-      return new Date(now.getTime() + 60 * 60 * 1000).toISOString();
+      return DateTime.now().plus({ hours: 1 }).toUTC().toISO();
     }
-    const tomorrow = new Date(now);
+    const zone = timeZone && isValidIanaTimezone(timeZone) ? timeZone : undefined;
+    if (zone) {
+      return DateTime.now().setZone(zone).plus({ days: 1 }).startOf('day').toUTC().toISO();
+    }
+    const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
     tomorrow.setHours(0, 0, 0, 0);
     return tomorrow.toISOString();
+  }
+
+  private async loadLocationPause(locationId: string): Promise<{
+    business_id: string;
+    accepting_orders: boolean;
+    paused_until: string | null;
+    country: string | null;
+  }> {
+    const res = await this.hasura.executeQuery<{
+      business_locations_by_pk: {
+        business_id: string;
+        accepting_orders: boolean;
+        paused_until: string | null;
+        address: { country: string | null } | null;
+      } | null;
+    }>(
+      `query LocPause($id: uuid!) {
+        business_locations_by_pk(id: $id) {
+          business_id accepting_orders paused_until
+          address { country }
+        }
+      }`,
+      { id: locationId }
+    );
+    const loc = res.business_locations_by_pk;
+    if (!loc) throw new HttpException('Location not found', HttpStatus.NOT_FOUND);
+    return {
+      business_id: loc.business_id,
+      accepting_orders: loc.accepting_orders !== false,
+      paused_until: loc.paused_until,
+      country: loc.address?.country ?? null,
+    };
+  }
+
+  private async loadBusinessPause(businessId: string): Promise<{
+    paused_until: string | null;
+  }> {
+    const res = await this.hasura.executeQuery<{
+      businesses_by_pk: { paused_until: string | null } | null;
+    }>(
+      `query BizPauseUntil($id: uuid!) {
+        businesses_by_pk(id: $id) { paused_until }
+      }`,
+      { id: businessId }
+    );
+    return { paused_until: res.businesses_by_pk?.paused_until ?? null };
+  }
+
+  private async isLocationRowAccepting(
+    locationId: string,
+    loc: { accepting_orders: boolean; paused_until: string | null }
+  ): Promise<boolean> {
+    if (loc.paused_until) {
+      const until = new Date(loc.paused_until).getTime();
+      if (Date.now() < until) return false;
+      if (!loc.accepting_orders) {
+        await this.resumeLocation(locationId);
+        return true;
+      }
+    }
+    return loc.accepting_orders !== false;
+  }
+
+  private async invalidateCatalog(): Promise<void> {
+    try {
+      await this.catalogCache.incrementGeneration('global');
+    } catch (error: any) {
+      this.logger.warn(`Catalog cache invalidate failed: ${error?.message}`);
+    }
   }
 
   private isPendingAwaiting(

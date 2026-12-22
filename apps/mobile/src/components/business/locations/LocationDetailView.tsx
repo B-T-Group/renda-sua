@@ -221,7 +221,11 @@ export function LocationDetailView({
         </View>
       </View>
 
-      <LocationOrdersAvailability allLocations={!single} />
+      <LocationOrdersAvailability
+        allLocations={false}
+        locationId={location.id}
+        locationName={location.name}
+      />
 
       {sells ? (
         <>

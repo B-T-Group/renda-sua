@@ -15,6 +15,7 @@ export interface CatalogStore {
   item_count: number;
   is_verified: boolean;
   can_accept_orders: boolean;
+  orders_paused?: boolean;
   is_storefront_visible: boolean;
   distance_meters?: number | null;
 }

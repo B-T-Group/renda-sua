@@ -421,6 +421,14 @@ function MenuHeader({
           {meta.length > 0 ? (
             <Text style={[styles.headMeta, { color: colors.text.secondary }]}>{meta.join(' · ')}</Text>
           ) : null}
+          {restaurant.orders_paused ? (
+            <Text style={[styles.headMeta, { color: colors.warning.dark, marginTop: 4 }]}>
+              {t(
+                'restaurants.pausedNow',
+                'Temporarily not accepting orders. You can still browse the menu.'
+              )}
+            </Text>
+          ) : null}
           <View style={styles.openRow}>
             {open ? (
               <View style={styles.openLeft}>

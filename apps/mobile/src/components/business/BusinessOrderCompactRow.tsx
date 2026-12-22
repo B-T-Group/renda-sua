@@ -24,7 +24,7 @@ import { formatOrderTimeWindowLabel } from '../../utils/businessOrderListDisplay
 import { orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
 import type { OrdersListLayout } from '../../utils/ordersListLayout';
 import { BusinessOrderRowActions } from './BusinessOrderRowActions';
-import { OrderArrivedBadge } from './OrderArrivedBadge';
+import { OrderGlanceChips } from './OrderGlanceChips';
 
 /**
  * Column widths shared by the table rows and the table header, so they always line up.
@@ -177,7 +177,7 @@ export function BusinessOrderCompactRow({
                 </Text>
               ) : null}
               {foodStyleLabel ? secondary(foodStyleLabel) : null}
-              <OrderArrivedBadge order={order} />
+              <OrderGlanceChips order={order} />
             </View>
           </>
         )}
@@ -234,7 +234,7 @@ export function BusinessOrderCompactRow({
               <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '600' }} numberOfLines={1}>
                 {clientName || '–'}
               </Text>
-              <OrderArrivedBadge order={order} />
+              <OrderGlanceChips order={order} />
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' }}>
               <Text variant="bodyMedium" style={{ color: colors.text.primary }} numberOfLines={2}>
@@ -264,7 +264,7 @@ export function BusinessOrderCompactRow({
             <Text variant="titleSmall" style={{ color: colors.primary.main, fontWeight: '700' }} numberOfLines={1}>
               {'#' + order.order_number}
             </Text>
-            <OrderArrivedBadge order={order} />
+            <OrderGlanceChips order={order} />
           </View>
           <View style={{ flex: 1.2, minWidth: 0 }}>
             <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '600' }} numberOfLines={1}>

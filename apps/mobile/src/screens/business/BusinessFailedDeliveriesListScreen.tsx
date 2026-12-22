@@ -5,12 +5,15 @@ import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { FailedDeliveryListRow } from '../../components/business/FailedDeliveryListRow';
 import { ResolveFailedDeliveryModal } from '../../components/business/ResolveFailedDeliveryModal';
+import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { businessApi } from '../../services/businessApi';
+import { delegateApi } from '../../services/delegateApi';
 import type { FailedDelivery } from '../../types/business/failedDeliveries';
 
 export default function BusinessFailedDeliveriesListScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
+  const ordersApi = useOrdersApi();
   const [items, setItems] = useState<FailedDelivery[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +24,13 @@ export default function BusinessFailedDeliveriesListScreen() {
     setLoading(true);
     setError(null);
     try {
-      const res = await businessApi.failedDeliveries.list('pending');
+      const res =
+        ordersApi.mode === 'delegate'
+          ? ((await delegateApi.failedDeliveries.list({ status: 'pending' })) as {
+              success: boolean;
+              failed_deliveries: FailedDelivery[];
+            })
+          : await businessApi.failedDeliveries.list('pending');
       if (res.success) setItems(res.failed_deliveries ?? []);
       else {
         setError(
@@ -43,7 +52,7 @@ export default function BusinessFailedDeliveriesListScreen() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, ordersApi.mode]);
 
   useEffect(() => {
     void load();

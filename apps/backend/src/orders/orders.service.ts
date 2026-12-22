@@ -8436,11 +8436,15 @@ export class OrdersService {
     };
   }
 
-  async getPickupNoshowPreview(orderId: string) {
+  async getPickupNoshowPreview(
+    orderId: string,
+    actor?: AuthorizedBusinessActor
+  ) {
     await this.requireBusinessOrderAccess(
       orderId,
       'Only business users can view pickup no-show options',
-      'Unauthorized to view pickup no-show options for this order'
+      'Unauthorized to view pickup no-show options for this order',
+      actor
     );
     const order = await this.requireOrder(orderId);
     const clock = await loadPickupNoshowClock(this.hasuraSystemService, order as any, this.logger);
@@ -8456,11 +8460,15 @@ export class OrdersService {
     };
   }
 
-  async sendPickupReminder(orderId: string) {
+  async sendPickupReminder(
+    orderId: string,
+    actor?: AuthorizedBusinessActor
+  ) {
     await this.requireBusinessOrderAccess(
       orderId,
       'Only business users can remind a pickup client',
-      'Unauthorized to remind the client for this order'
+      'Unauthorized to remind the client for this order',
+      actor
     );
     const order = await this.requireOrder(orderId);
     this.assertPickupReady(order);
@@ -8484,34 +8492,42 @@ export class OrdersService {
     return { success: true, message: 'Pickup reminder sent' };
   }
 
-  async cancelUncollectedPickup(request: {
-    orderId: string;
-    failure_reason_id: string;
-    notes?: string;
-  }) {
+  async cancelUncollectedPickup(
+    request: {
+      orderId: string;
+      failure_reason_id: string;
+      notes?: string;
+    },
+    actor?: AuthorizedBusinessActor
+  ) {
     const userId = await this.requireBusinessOrderAccess(
       request.orderId,
       'Only business users can cancel an uncollected pickup',
-      'Unauthorized to cancel this pickup'
+      'Unauthorized to cancel this pickup',
+      actor
     );
     const order = await this.requireOrder(request.orderId);
     const resumed = await this.resumeNoshowDepositForfeit(order);
     if (resumed) return resumed;
-    if (this.isCookedFailPickupOrder(order)) return this.failPickup(request);
+    if (this.isCookedFailPickupOrder(order)) return this.failPickup(request, actor);
     this.assertNoshowCancellable(order);
     await this.requireNoshowWindow(order);
     return this.commitUncollectedPickupCancel(order, request, userId);
   }
 
-  async failPickup(request: {
-    orderId: string;
-    failure_reason_id: string;
-    notes?: string;
-  }) {
+  async failPickup(
+    request: {
+      orderId: string;
+      failure_reason_id: string;
+      notes?: string;
+    },
+    actor?: AuthorizedBusinessActor
+  ) {
     const userId = await this.requireBusinessOrderAccess(
       request.orderId,
       'Only business users can mark pickups as failed',
-      'Unauthorized to fail pickup for this order'
+      'Unauthorized to fail pickup for this order',
+      actor
     );
     if (!request.failure_reason_id) {
       throw new HttpException(
@@ -8562,6 +8578,7 @@ export class OrdersService {
       feeRetained,
       refundAmount,
       existing,
+      actor,
     });
   }
 
@@ -8572,8 +8589,9 @@ export class OrdersService {
     feeRetained: number;
     refundAmount: number;
     existing: { id: string } | null;
+    actor?: AuthorizedBusinessActor;
   }) {
-    const { order, request, userId, feeRetained, refundAmount, existing } =
+    const { order, request, userId, feeRetained, refundAmount, existing, actor } =
       params;
     if (!existing) {
       await this.insertFailedPickupRecord({
@@ -8594,6 +8612,7 @@ export class OrdersService {
       updatedOrder = await this.orderStatusService.updateOrderStatus(
         request.orderId,
         'failed',
+        actor,
         { viaFailPickupEndpoint: true }
       );
     } catch (error: any) {
@@ -16395,10 +16414,15 @@ export class OrdersService {
     }
 
     const merchantBusinessId = businessIds[0] as string;
-    const merchantAccepting =
-      await this.orderAcceptanceService.isBusinessAcceptingOrders(
-        merchantBusinessId
-      );
+    const merchantLocationId =
+      businessInventories[0].business_location?.id ?? '';
+    const merchantAccepting = merchantLocationId
+      ? await this.orderAcceptanceService.isLocationAcceptingOrders(
+          merchantLocationId
+        )
+      : await this.orderAcceptanceService.isBusinessAcceptingOrders(
+          merchantBusinessId
+        );
     if (!merchantAccepting) {
       throw new HttpException(
         {

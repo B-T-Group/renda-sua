@@ -6,6 +6,7 @@ import {
   useBusinessAvailability,
   type PauseDuration,
 } from '../../../hooks/useBusinessAvailability';
+import { useLocationAvailability } from '../../../hooks/useLocationAvailability';
 import {
   formatPauseEnd,
   ordersAvailabilityState,
@@ -17,9 +18,28 @@ const PAUSES: PauseDuration[] = ['15m', '1h', 'until_tomorrow', 'indefinite'];
  * Pause or resume orders from a location's page. The switch is business-wide,
  * so with more than one location the card says it applies to all of them.
  */
-const LocationOrdersCard: React.FC<{ allLocations: boolean }> = ({ allLocations }) => {
+const LocationOrdersCard: React.FC<{ allLocations: boolean; locationId?: string }> = ({
+  allLocations,
+  locationId,
+}) => {
   const { t, i18n } = useTranslation();
-  const availability = useBusinessAvailability(true);
+  const businessAvailability = useBusinessAvailability(!locationId);
+  const locationAvailability = useLocationAvailability(locationId);
+  const businessPaused =
+    Boolean(locationId) &&
+    locationAvailability.data?.business_accepting_orders === false;
+  const availability = locationId
+    ? {
+        accepting: locationAvailability.data?.effective_accepting !== false,
+        pausedUntil:
+          locationAvailability.data?.paused_until ??
+          locationAvailability.data?.business_paused_until ??
+          null,
+        loading: locationAvailability.loading,
+        pause: locationAvailability.pause,
+        resume: locationAvailability.resume,
+      }
+    : businessAvailability;
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
   const state = ordersAvailabilityState({
     accepting_orders: availability.accepting,
@@ -49,7 +69,7 @@ const LocationOrdersCard: React.FC<{ allLocations: boolean }> = ({ allLocations 
           <Typography variant="subtitle1" fontWeight={700} data-testid="location-orders-state">
             {title}
           </Typography>
-          {allLocations ? (
+          {allLocations && !locationId ? (
             <Typography variant="body2" color="text.secondary">
               {t('business.locations.orders.allLocations', 'Applies to all your locations.')}
             </Typography>
@@ -61,9 +81,9 @@ const LocationOrdersCard: React.FC<{ allLocations: boolean }> = ({ allLocations 
             data-testid="location-pause"
             onClick={(event) => setAnchor(event.currentTarget)}
           >
-            {t('business.locations.orders.pause', 'Pause')}
+            {t('orders.pause.store', 'Pause store')}
           </Button>
-        ) : (
+        ) : businessPaused ? null : (
           <Button
             variant="contained"
             data-testid="location-resume"

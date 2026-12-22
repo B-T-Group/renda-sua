@@ -5,6 +5,7 @@ import { QuickMessageService } from '../messaging/structured/quick-message.servi
 import type { AuthorizedBusinessActor } from '../orders/authorized-business-actor';
 import { FailedDeliveriesService } from '../orders/failed-deliveries.service';
 import type { ResolutionRequest } from '../orders/failed-deliveries.service';
+import { FailedPickupsService } from '../orders/failed-pickups.service';
 import { OrderStatusService } from '../orders/order-status.service';
 import type {
   BatchOrderStatusChangeRequest,
@@ -33,7 +34,8 @@ export class DelegateOrdersService {
     private readonly messaging: MessagingService,
     private readonly quickMessage: QuickMessageService,
     private readonly acceptance: OrderAcceptanceService,
-    private readonly salesService: BusinessOrderSalesService
+    private readonly salesService: BusinessOrderSalesService,
+    private readonly failedPickups: FailedPickupsService
   ) {}
 
   actor(ctx: DelegationAccessContext): AuthorizedBusinessActor {
@@ -62,16 +64,9 @@ export class DelegateOrdersService {
 
   async list(ctx: DelegationAccessContext, filters?: unknown) {
     await this.assertLocation(ctx);
-    // A status set ({ _in | _nin }) is filtered in the database; a plain
-    // status string keeps the old in-memory filter.
-    const setWhere = statusSetWhere(filters);
     const result = await this.hasura.executeQuery<{ orders: unknown[] }>(
       GET_ORDERS,
-      {
-        filters: setWhere
-          ? { _and: [this.locationScope(ctx), setWhere] }
-          : this.locationScope(ctx),
-      }
+      { filters: this.listWhere(ctx, filters) }
     );
     const shown = this.applyFilters(result.orders ?? [], filters);
     return this.orders.withBusinessItemsAmounts(shown);
@@ -84,15 +79,10 @@ export class DelegateOrdersService {
     page: OrdersPageRequest
   ) {
     await this.assertLocation(ctx);
-    const parts: Record<string, unknown>[] = [this.locationScope(ctx)];
-    const setWhere = statusSetWhere(filters);
-    if (setWhere) parts.push(setWhere);
-    const cursorWhere = buildOrdersCursorWhere(page.cursor);
-    if (cursorWhere) parts.push(cursorWhere);
     const result = await this.hasura.executeQuery<{
       orders: Array<{ id: string; created_at?: string }>;
     }>(GET_ORDERS, {
-      filters: { _and: parts },
+      filters: { _and: this.pageWhere(ctx, filters, page) },
       limit: page.pageSize + 1,
     });
     const paged = finishOrdersPage(result.orders ?? [], page.pageSize);
@@ -122,6 +112,42 @@ export class DelegateOrdersService {
 
   private locationScope(ctx: DelegationAccessContext) {
     return { business_location_id: { _eq: ctx.locationId } };
+  }
+
+  private pageWhere(
+    ctx: DelegationAccessContext,
+    filters: unknown,
+    page: OrdersPageRequest
+  ) {
+    const where = this.listWhere(ctx, filters);
+    const parts = '_and' in where ? [...(where._and as Record<string, unknown>[])] : [where];
+    const cursorWhere = buildOrdersCursorWhere(page.cursor);
+    if (cursorWhere) parts.push(cursorWhere);
+    return parts;
+  }
+
+  /** Location scope plus status-set and search, when those filters are present. */
+  private listWhere(ctx: DelegationAccessContext, filters?: unknown) {
+    const parts: Record<string, unknown>[] = [this.locationScope(ctx)];
+    const setWhere = statusSetWhere(filters);
+    if (setWhere) parts.push(setWhere);
+    const searchWhere = this.searchWhere(filters);
+    if (searchWhere) parts.push(searchWhere);
+    return parts.length === 1 ? parts[0] : { _and: parts };
+  }
+
+  private searchWhere(filters?: unknown): Record<string, unknown> | undefined {
+    if (!filters || typeof filters !== 'object') return undefined;
+    const search = (filters as { search?: unknown }).search;
+    if (typeof search !== 'string' || !search.trim()) return undefined;
+    const pattern = `%${search.trim()}%`;
+    return {
+      _or: [
+        { order_number: { _ilike: pattern } },
+        { client: { user: { first_name: { _ilike: pattern } } } },
+        { client: { user: { last_name: { _ilike: pattern } } } },
+      ],
+    };
   }
 
   async getById(ctx: DelegationAccessContext, orderId: string) {
@@ -263,6 +289,54 @@ export class DelegateOrdersService {
     );
   }
 
+  async pickupNoshowPreview(ctx: DelegationAccessContext, orderId: string) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.getPickupNoshowPreview(orderId, this.actor(ctx));
+  }
+
+  async pickupReminder(ctx: DelegationAccessContext, orderId: string) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.sendPickupReminder(orderId, this.actor(ctx));
+  }
+
+  async cancelUncollectedPickup(
+    ctx: DelegationAccessContext,
+    orderId: string,
+    body: { failure_reason_id: string; notes?: string }
+  ) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.cancelUncollectedPickup(
+      { orderId, failure_reason_id: body.failure_reason_id, notes: body.notes },
+      this.actor(ctx)
+    );
+  }
+
+  async failPickup(
+    ctx: DelegationAccessContext,
+    orderId: string,
+    body: { failure_reason_id: string; notes?: string }
+  ) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.failPickup(
+      { orderId, failure_reason_id: body.failure_reason_id, notes: body.notes },
+      this.actor(ctx)
+    );
+  }
+
+  async markMessagesRead(
+    ctx: DelegationAccessContext,
+    orderId: string,
+    lastReadMessageId: string
+  ) {
+    await this.requireOrderInLocation(ctx, orderId);
+    await this.messaging.markMessagesReadForActor(
+      orderId,
+      lastReadMessageId,
+      this.actor(ctx)
+    );
+    return { success: true };
+  }
+
   async events(ctx: DelegationAccessContext, orderId: string) {
     await this.requireOrderInLocation(ctx, orderId);
     return this.orders.getOrderEvents(orderId, this.actor(ctx));
@@ -339,6 +413,25 @@ export class DelegateOrdersService {
       resolution,
       this.actor(ctx)
     );
+  }
+
+  async getFailedDelivery(ctx: DelegationAccessContext, orderId: string) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.failedDeliveries.getFailedDeliveryForActor(
+      orderId,
+      this.actor(ctx)
+    );
+  }
+
+  async listFailedPickups(
+    ctx: DelegationAccessContext,
+    filters?: { status?: 'pending' | 'completed' }
+  ) {
+    await this.assertLocation(ctx);
+    return this.failedPickups.getFailedPickups(ctx.businessId, filters, {
+      skipAuth: true,
+      locationId: ctx.locationId,
+    });
   }
 
   async actionsNeeded(ctx: DelegationAccessContext) {

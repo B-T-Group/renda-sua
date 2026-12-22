@@ -202,7 +202,7 @@ const BusinessLocationSettingsPage: React.FC = () => {
             })
           }
         />
-        <LocationOrdersCard allLocations={locations.length > 1} />
+        <LocationOrdersCard allLocations={false} locationId={location.id} />
         <OpenClosedSection
           {...actions}
           startEditing={searchParams.get('edit') === 'hours'}

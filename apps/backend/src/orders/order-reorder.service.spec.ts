@@ -18,7 +18,10 @@ describe('OrderReorderService', () => {
       jwtAllowedRoles: ['client'],
     }),
   };
-  const orderAcceptance = { isBusinessAcceptingOrders: jest.fn() };
+  const orderAcceptance = {
+    isBusinessAcceptingOrders: jest.fn(),
+    isLocationAcceptingOrders: jest.fn(),
+  };
   const deliveryAvailability = { evaluate: jest.fn() };
 
   let service: OrderReorderService;
@@ -124,6 +127,7 @@ describe('OrderReorderService', () => {
     );
     hasuraUser.getUser.mockResolvedValue(clientUser);
     orderAcceptance.isBusinessAcceptingOrders.mockResolvedValue(true);
+    orderAcceptance.isLocationAcceptingOrders.mockResolvedValue(true);
     deliveryAvailability.evaluate.mockResolvedValue({ available: true });
   });
 
@@ -317,6 +321,7 @@ describe('OrderReorderService', () => {
 
   it('keeps lines and hints cart when business is closed', async () => {
     orderAcceptance.isBusinessAcceptingOrders.mockResolvedValue(false);
+    orderAcceptance.isLocationAcceptingOrders.mockResolvedValue(false);
     mockOrderAndInventory(baseOrder, [baseInventory]);
     const result = await service.reorder('order-1');
     expect(result.lines).toHaveLength(1);

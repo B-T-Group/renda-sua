@@ -13,27 +13,61 @@ import {
   type OrdersAvailability,
 } from '../../../utils/locationOrdersAvailability';
 
+type LocationPauseView = {
+  state: OrdersAvailability;
+  locationPaused: boolean;
+  businessPaused: boolean;
+};
+
 /**
- * Pause or resume orders from a location. The switch is business-wide, so with
- * more than one location the card says it applies to all of them.
+ * Pause or resume orders. With `locationId`, the switch is this store only.
+ * Without it, the switch is business-wide.
  */
-export function LocationOrdersAvailability({ allLocations }: { allLocations: boolean }) {
+export function LocationOrdersAvailability({
+  allLocations,
+  locationId,
+  locationName,
+  canManage = true,
+}: {
+  allLocations: boolean;
+  locationId?: string;
+  locationName?: string;
+  canManage?: boolean;
+}) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
-  const [state, setState] = useState<OrdersAvailability | null>(null);
+  const { colors, shadows, swiftRadius } = useTheme();
+  const [view, setView] = useState<LocationPauseView | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [failed, setFailed] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
-      const data = await businessApi.orders.getReliability();
-      setState(ordersAvailabilityState(data));
+      if (locationId) {
+        const data = await businessApi.orders.getLocationAvailability(locationId);
+        const locationPaused = data.accepting_orders === false;
+        const businessPaused = data.business_accepting_orders === false;
+        setView({
+          locationPaused,
+          businessPaused,
+          state: ordersAvailabilityState({
+            accepting_orders: data.effective_accepting === false ? false : true,
+            paused_until: data.paused_until ?? data.business_paused_until,
+          }),
+        });
+      } else {
+        const data = await businessApi.orders.getReliability();
+        setView({
+          locationPaused: data.accepting_orders === false,
+          businessPaused: data.accepting_orders === false,
+          state: ordersAvailabilityState(data),
+        });
+      }
       setFailed(false);
     } catch {
       setFailed(true);
     }
-  }, []);
+  }, [locationId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -54,16 +88,29 @@ export function LocationOrdersAvailability({ allLocations }: { allLocations: boo
     }
   };
 
-  const accepting = state?.kind === 'accepting';
-  const title = !state
+  const accepting = view?.state.kind === 'accepting';
+  const title = !view
     ? t('business.locations.orders.loading', 'Checking orders…')
-    : accepting
-      ? t('business.locations.orders.accepting', 'Accepting orders')
-      : state.kind === 'paused_until'
-        ? t('business.locations.orders.pausedUntil', 'Orders paused until {{time}}', {
-            time: formatPauseEnd(state.until, i18n.language),
-          })
-        : t('business.locations.orders.paused', 'Orders paused');
+    : view.businessPaused && locationId
+      ? t('orders.pause.allStoresPaused', 'All stores are paused')
+      : accepting
+        ? t('business.locations.orders.accepting', 'Accepting orders')
+        : view.state.kind === 'paused_until'
+          ? t('business.locations.orders.pausedUntil', 'Orders paused until {{time}}', {
+              time: formatPauseEnd(view.state.until, i18n.language),
+            })
+          : t('business.locations.orders.paused', 'Orders paused');
+
+  const pauseThis = () =>
+    locationId
+      ? (duration: PauseDuration) =>
+          businessApi.orders.pauseLocationAvailability(locationId, duration)
+      : (duration: PauseDuration) => businessApi.orders.pauseAvailability(duration);
+
+  const resumeThis = () =>
+    locationId
+      ? businessApi.orders.resumeLocationAvailability(locationId)
+      : businessApi.orders.resumeAvailability();
 
   return (
     <View
@@ -72,11 +119,16 @@ export function LocationOrdersAvailability({ allLocations }: { allLocations: boo
     >
       <View style={styles.row}>
         <MaterialCommunityIcons
-          name={accepting || !state ? 'storefront-outline' : 'pause-circle-outline'}
+          name={accepting || !view ? 'storefront-outline' : 'pause-circle-outline'}
           size={22}
-          color={accepting || !state ? colors.success.dark : colors.warning.dark}
+          color={accepting || !view ? colors.success.dark : colors.warning.dark}
         />
         <View style={{ flex: 1, gap: 2 }}>
+          {locationName ? (
+            <Text variant="labelMedium" style={{ color: colors.text.secondary }} numberOfLines={1}>
+              {locationName}
+            </Text>
+          ) : null}
           <Text
             testID="location-orders-state"
             variant="titleSmall"
@@ -84,7 +136,7 @@ export function LocationOrdersAvailability({ allLocations }: { allLocations: boo
           >
             {title}
           </Text>
-          {allLocations ? (
+          {allLocations && !locationId ? (
             <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
               {t('business.locations.orders.allLocations', 'Applies to all your locations.')}
             </Text>
@@ -95,7 +147,7 @@ export function LocationOrdersAvailability({ allLocations }: { allLocations: boo
             </Text>
           ) : null}
         </View>
-        {state ? (
+        {view && canManage ? (
           accepting ? (
             <Button
               testID="location-pause"
@@ -104,29 +156,27 @@ export function LocationOrdersAvailability({ allLocations }: { allLocations: boo
               disabled={busy}
               onPress={() => setDialog(true)}
             >
-              {t('business.locations.orders.pause', 'Pause')}
+              {t('orders.pause.store', 'Pause store')}
             </Button>
-          ) : (
+          ) : view.locationPaused && !view.businessPaused ? (
             <Button
               testID="location-resume"
               mode="contained"
               compact
               disabled={busy}
               buttonColor={colors.primary.main}
-              onPress={() => void run(() => businessApi.orders.resumeAvailability())}
+              onPress={() => void run(resumeThis)}
             >
               {t('business.locations.orders.resume', 'Resume')}
             </Button>
-          )
+          ) : null
         ) : null}
       </View>
       <PauseOrdersDialog
         visible={dialog}
         loading={busy}
         onDismiss={() => setDialog(false)}
-        onSelectDuration={(duration: PauseDuration) =>
-          void run(() => businessApi.orders.pauseAvailability(duration))
-        }
+        onSelectDuration={(duration: PauseDuration) => void run(() => pauseThis()(duration))}
       />
     </View>
   );

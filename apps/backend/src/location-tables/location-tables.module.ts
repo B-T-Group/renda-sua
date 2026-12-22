@@ -9,6 +9,6 @@ import { LocationTablesService } from './location-tables.service';
   imports: [HasuraModule, DelegationsModule],
   controllers: [LocationTablesController],
   providers: [LocationTablesService, LocationTablesAccessService],
-  exports: [LocationTablesService],
+  exports: [LocationTablesService, LocationTablesAccessService],
 })
 export class LocationTablesModule {}

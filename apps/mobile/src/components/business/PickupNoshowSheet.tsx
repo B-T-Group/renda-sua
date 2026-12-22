@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessOrder } from '../../types/business/orders';
 import { formatMoney } from '../../utils/money';
@@ -31,6 +32,7 @@ type Props = {
 export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
+  const ordersApi = useOrdersApi();
   const insets = useSafeAreaInsets();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [reasons, setReasons] = useState<Reason[]>([]);
@@ -44,7 +46,7 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
     let cancelled = false;
     const lang = i18n.language?.startsWith('fr') ? 'fr' : 'en';
     Promise.all([
-      businessApi.pickupNoshow.preview(order.id),
+      ordersApi.pickupNoshowPreview(order.id) as Promise<Preview>,
       businessApi.failedPickups.reasons(lang),
     ])
       .then(([next, reasonRes]) => {
@@ -58,13 +60,13 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
     return () => {
       cancelled = true;
     };
-  }, [visible, order.id, i18n.language, t]);
+  }, [visible, order.id, i18n.language, t, ordersApi]);
 
   const remind = async () => {
     setBusy(true);
     setError(null);
     try {
-      await businessApi.pickupNoshow.remind(order.id);
+      await ordersApi.pickupReminder(order.id);
       onSuccess();
     } catch (err: any) {
       setError(err?.message || t('orders.pickupNoshow.remindError', 'Could not send the reminder'));
@@ -81,7 +83,11 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
     setBusy(true);
     setError(null);
     try {
-      await businessApi.pickupNoshow.cancel(order.id, reasonId, notes.trim() || undefined);
+      await ordersApi.cancelUncollectedPickup(
+        order.id,
+        reasonId,
+        notes.trim() || undefined
+      );
       onSuccess();
     } catch (err: any) {
       setError(err?.message || t('orders.pickupNoshow.cancelError', 'Could not cancel this pickup'));

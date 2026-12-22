@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { agentApi } from '../services/agentApi';
 import type {
   MentionableParticipant,
   OrderMessage,
@@ -111,14 +110,13 @@ export function useOrderMessages(orderId: string) {
   const markMessagesRead = useCallback(
     async (lastReadMessageId: string): Promise<void> => {
       if (!orderId || !lastReadMessageId) return;
-      if (ordersApi.mode === 'delegate') return;
       try {
-        await agentApi.orders.markMessagesRead(orderId, lastReadMessageId);
+        await ordersApi.markMessagesRead(orderId, lastReadMessageId);
       } catch {
         // Best-effort
       }
     },
-    [orderId, ordersApi.mode]
+    [orderId, ordersApi]
   );
 
   return {

@@ -432,6 +432,15 @@ const StorePage: React.FC = () => {
         </Alert>
       ) : null}
 
+      {store?.orders_paused ? (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {t(
+            'stores.pausedNow',
+            'This store is temporarily not accepting orders. You can still browse.'
+          )}
+        </Alert>
+      ) : null}
+
       {storeError && !store ? (
         <Alert severity="error">{storeError}</Alert>
       ) : (

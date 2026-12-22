@@ -131,6 +131,15 @@ function parseCheckoutApiError(
       )
     );
   }
+  if (data?.error === 'MERCHANT_PAUSED') {
+    return (
+      data.message ||
+      t(
+        'checkout.merchantPaused',
+        'This merchant is temporarily not accepting orders. Please try again later.'
+      )
+    );
+  }
   if (data?.error === 'MERCHANT_CLOSED') {
     return (
       data.message ||

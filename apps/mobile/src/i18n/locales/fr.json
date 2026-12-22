@@ -288,7 +288,8 @@
     "previewCtaButton": "Prévisualiser le magasin",
     "completenessPhotos": "Certains produits n’ont pas de photos",
     "completenessStock": "Certains produits sont en rupture de stock",
-    "completenessHidden": "Votre vitrine n’est pas encore visible pour les clients"
+    "completenessHidden": "Votre vitrine n’est pas encore visible pour les clients",
+    "pausedNow": "Ce magasin n’accepte temporairement pas de commandes. Vous pouvez encore parcourir."
   },
   "maintenance": {
     "title": "Services indisponibles",
@@ -1505,7 +1506,8 @@
         "noTable": "Le restaurant n’a pas de table pour cette commande, il n’y a donc rien à signaler.",
         "closed": "Cette commande n’est plus ouverte, l’arrivée ne peut plus être signalée.",
         "generic": "Impossible de joindre le restaurant. Vérifiez votre connexion et réessayez."
-      }
+      },
+      "notCheckedIn": "Pas encore arrivé"
     },
     "receipt": {
       "download": "Télécharger le reçu",
@@ -1515,6 +1517,15 @@
     "statement": {
       "download": "Télécharger le relevé",
       "error": "Impossible d’ouvrir le relevé. Veuillez réessayer."
+    },
+    "pause": {
+      "store": "Mettre le magasin en pause",
+      "allStoresPaused": "Tous les magasins sont en pause"
+    },
+    "glance": {
+      "paid": "Payé",
+      "unpaid": "Impayé",
+      "table": "Table {{table}}"
     }
   },
   "orderActions": {
@@ -6457,7 +6468,8 @@
       },
       "deliveryUnavailable": "La livraison est actuellement indisponible.",
       "deliveryUnavailablePickup": "La livraison est actuellement indisponible. Vous pouvez toujours récupérer cette commande en magasin.",
-      "switchToPickup": "Passer au retrait"
+      "switchToPickup": "Passer au retrait",
+      "merchantPaused": "Ce marchand n’accepte temporairement pas de commandes. Réessayez plus tard."
     },
     "search": {
       "placeholder": "Rechercher un produit, un magasin, un repas",
@@ -11973,7 +11985,8 @@
       "hoursTitle": "Horaires d’ouverture",
       "share": "Partager",
       "shareMessage": "Découvrez le menu de {{name}} sur Rendasua : {{url}}"
-    }
+    },
+    "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu."
   },
   "storeQrScanner": {
     "open": "Scanner le code QR d’une boutique",

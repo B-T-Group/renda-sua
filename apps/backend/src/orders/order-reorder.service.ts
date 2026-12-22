@@ -202,10 +202,13 @@ export class OrderReorderService {
     this.assertOrderOwner(order, user.id);
     this.assertEligibleStatus(order.current_status);
 
-    const accepting =
-      await this.orderAcceptanceService.isBusinessAcceptingOrders(
-        order.business_id
-      );
+    const accepting = order.business_location_id
+      ? await this.orderAcceptanceService.isLocationAcceptingOrders(
+          order.business_location_id
+        )
+      : await this.orderAcceptanceService.isBusinessAcceptingOrders(
+          order.business_id
+        );
     const { lines, skipped } = await this.buildLines(order, accepting, foodOnly);
     const fulfillmentType = this.resolveFulfillmentType(
       order.fulfillment_method

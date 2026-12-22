@@ -93,6 +93,12 @@ const ORDER_INTERRUPT_EVENTS = new Set([
 ]);
 const STORE_PICKUP_REMINDER_EVENT = 'store_pickup_reminder';
 const ORDER_READY_REMINDER_EVENT = 'order_ready_reminder';
+
+function withLocationQuery(url, locationId) {
+  if (!locationId || typeof url !== 'string') return url || '/';
+  if (url.includes('locationId=')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}locationId=${encodeURIComponent(locationId)}`;
+}
 const ORDER_READY_REMINDER_FIELDS = [
   'orderNumber',
   'itemName',
@@ -157,6 +163,11 @@ self.addEventListener('push', (event) => {
       : typeof data.order_id === 'string' && data.order_id.trim()
         ? data.order_id.trim()
         : null;
+  const locationId =
+    typeof data.locationId === 'string' && data.locationId.trim()
+      ? data.locationId.trim()
+      : null;
+  const clickUrl = withLocationQuery(data.url || '/', locationId);
   event.waitUntil(
     (async () => {
       await postOrderInterruptToClients(data, orderId);
@@ -168,7 +179,8 @@ self.addEventListener('push', (event) => {
           icon: '/favicon.ico',
           badge: '/favicon.ico',
           data: {
-            url: data.url || '/',
+            url: clickUrl,
+            locationId,
             orderId,
             requestId,
             event:
@@ -199,7 +211,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || '/';
+  const url = withLocationQuery(
+    event.notification.data?.url || '/',
+    event.notification.data?.locationId
+  );
   const clickEvent = event.notification.data?.event;
   const orderId = event.notification.data?.orderId;
   const orderNumber = event.notification.data?.orderNumber;

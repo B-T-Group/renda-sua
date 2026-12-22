@@ -43,7 +43,9 @@ describe('DelegateOrdersService location scope', () => {
       {} as any,
       {} as any,
       {} as any,
-      acceptance as any
+      acceptance as any,
+      {} as any,
+      {} as any
     );
   });
 
@@ -96,6 +98,31 @@ describe('DelegateOrdersService location scope', () => {
     expect(listQuery).toMatch(/address\s*\{[\s\S]*\bstate\b[\s\S]*\bcountry\b/);
     expect(hasura.executeQuery.mock.calls[1][1]).toEqual({
       filters: { business_location_id: { _eq: 'loc-1' } },
+    });
+  });
+
+  it('filters a location list by search in the database', async () => {
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        business_locations_by_pk: { id: 'loc-1', business_id: 'biz-1' },
+      })
+      .mockResolvedValueOnce({ orders: [] });
+
+    await service.list(ctx, { search: 'Ada' });
+
+    expect(hasura.executeQuery.mock.calls[1][1]).toEqual({
+      filters: {
+        _and: [
+          { business_location_id: { _eq: 'loc-1' } },
+          {
+            _or: [
+              { order_number: { _ilike: '%Ada%' } },
+              { client: { user: { first_name: { _ilike: '%Ada%' } } } },
+              { client: { user: { last_name: { _ilike: '%Ada%' } } } },
+            ],
+          },
+        ],
+      },
     });
   });
 
@@ -285,6 +312,9 @@ describe('DelegateOrdersService status PATCH side effects', () => {
       hasura as any,
       orders as any,
       orderStatus as any,
+      {} as any,
+      {} as any,
+      {} as any,
       {} as any,
       {} as any,
       {} as any

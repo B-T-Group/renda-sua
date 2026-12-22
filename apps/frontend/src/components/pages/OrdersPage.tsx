@@ -69,6 +69,8 @@ import { getOrderStatusBoxColor } from '../orders/shared';
 
 import SEOHead from '../seo/SEOHead';
 import { BrandHero, onDarkContainedSx, onDarkOutlinedSx } from '../common/BrandHero';
+import LocationPauseBar from '../business/location-settings/LocationPauseBar';
+import LocationOrdersCard from '../business/location-settings/LocationOrdersCard';
 
 const QUEUE_LABELS: Record<BusinessOrderQueue, [string, string]> = {
   confirm: ['orders.queue.confirm', 'Confirm'],
@@ -229,11 +231,19 @@ const OrdersPage: React.FC = () => {
     ? ordersLocationFromSearch(searchParams.toString())
     : null;
   const { locations: businessLocations } = useBusinessLocations(
-    locationId ? profile?.business?.id : undefined
+    isOrdersBusiness ? profile?.business?.id : undefined
   );
   const locationName =
     businessLocations.find((item) => item.id === locationId)?.name ??
     t('orders.thisLocation', 'this location');
+  const pauseLocationId =
+    locationId ??
+    (isOrdersBusiness && businessLocations.length === 1
+      ? businessLocations[0].id
+      : null);
+  const pauseLocationName =
+    businessLocations.find((item) => item.id === pauseLocationId)?.name ??
+    locationName;
   const lastLocationId = useRef<string | null>(locationId);
   useEffect(() => {
     const changed = lastLocationId.current !== locationId;
@@ -680,6 +690,19 @@ const OrdersPage: React.FC = () => {
             <CookedFoodStartCookingStrip orders={orders ?? []} />
           ) : null}
         </Box>
+
+        {isOrdersBusiness && !isCashReconciliationView ? (
+          pauseLocationId ? (
+            <LocationPauseBar
+              locationId={pauseLocationId}
+              locationName={pauseLocationName}
+            />
+          ) : (
+            <Box sx={{ mb: 2 }}>
+              <LocationOrdersCard allLocations={businessLocations.length > 1} />
+            </Box>
+          )
+        ) : null}
 
         {locationId && !isCashReconciliationView && (
           <Alert

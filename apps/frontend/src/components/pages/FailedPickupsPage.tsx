@@ -13,6 +13,10 @@ import { useSnackbar } from 'notistack';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../../contexts/OrdersApiPrefixContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import SEOHead from '../seo/SEOHead';
 
@@ -41,21 +45,22 @@ interface FailedPickupRow {
 const FailedPickupsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
-  const { profile } = useUserProfileContext();
+  const { profile, isDelegationContext } = useUserProfileContext();
   const apiClient = useApiClient();
+  const ordersPrefix = useOrdersApiPrefix();
   const [rows, setRows] = useState<FailedPickupRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isFr = i18n.language?.startsWith('fr');
 
   useEffect(() => {
-    if (!profile?.business?.id) return;
+    if (!profile?.business?.id && !isDelegationContext) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
     apiClient
       .get<{ success: boolean; failed_pickups: FailedPickupRow[] }>(
-        '/failed-pickups'
+        withOrdersApiPrefix(ordersPrefix, '/failed-pickups')
       )
       .then((res) => {
         if (!cancelled) setRows(res.failed_pickups ?? []);
@@ -84,7 +89,14 @@ const FailedPickupsPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [profile?.business?.id, apiClient, enqueueSnackbar, t]);
+  }, [
+    profile?.business?.id,
+    isDelegationContext,
+    apiClient,
+    ordersPrefix,
+    enqueueSnackbar,
+    t,
+  ]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 3 }}>

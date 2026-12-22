@@ -62,6 +62,7 @@ import { HeaderSearchPopover } from './HeaderSearchPopover';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import type { MarketStatesCatalog } from '../../types/market';
 import { brandTokens } from '../../theme/brandTokens';
+import { DELEGATION_PERMISSIONS } from '../../types/delegation';
 import { activeBrowseLane, BROWSE_LANES } from '../../utils/browseMarketLanes';
 import {
   SITE_EVENT_ASSISTANT_LAUNCHER_IMPRESSION,
@@ -306,12 +307,29 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     }
 
     if (isDelegationContext) {
+      const canManage = activeDelegation?.permissions?.includes(
+        DELEGATION_PERMISSIONS.ORDERS_MANAGE
+      );
       return [
         {
           label: t('common.orders', 'Orders'),
           path: '/delegate/orders',
           icon: <Assignment />,
         },
+        ...(canManage
+          ? [
+              {
+                label: t('business.failedDeliveries.title', 'Failed deliveries'),
+                path: '/delegate/failed-deliveries',
+                icon: <Assignment />,
+              },
+              {
+                label: t('business.failedPickups.title', 'Failed pickups'),
+                path: '/delegate/failed-pickups',
+                icon: <Assignment />,
+              },
+            ]
+          : []),
       ];
     }
 

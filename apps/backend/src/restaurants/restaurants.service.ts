@@ -8,6 +8,7 @@ import { DeliveryConfigService } from '../delivery-configs/delivery-configs.serv
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { InventoryItemsService } from '../inventory-items/inventory-items.service';
 import { storeFulfillmentSummary } from '../orders/fulfillment-eligibility.util';
+import { pauseSwitchBlocks } from '../orders/location-pause.util';
 import { DEFAULT_USER_TIMEZONE } from '../users/user-timezone.util';
 import {
   buildRestaurantDirectoryWhere,
@@ -38,10 +39,14 @@ const LOCATION_FIELDS = `
   is_restaurant
   is_active
   operating_hours
+  accepting_orders
+  paused_until
   business {
     name
     is_verified
     can_accept_orders
+    accepting_orders
+    paused_until
     is_storefront_visible
     reliability_tier
   }
@@ -173,10 +178,14 @@ interface LocationRecord {
   is_restaurant?: boolean | null;
   is_active?: boolean | null;
   operating_hours?: unknown;
+  accepting_orders?: boolean | null;
+  paused_until?: string | null;
   business?: {
     name?: string | null;
     is_verified?: boolean | null;
     can_accept_orders?: boolean | null;
+    accepting_orders?: boolean | null;
+    paused_until?: string | null;
     is_storefront_visible?: boolean | null;
     reliability_tier?: string | null;
   } | null;
@@ -433,6 +442,9 @@ export class RestaurantsService {
       distance_meters: ctx.distance,
       is_verified: loc.business?.is_verified === true,
       can_accept_orders: loc.business?.can_accept_orders === true,
+      orders_paused:
+        pauseSwitchBlocks(loc.business?.accepting_orders, loc.business?.paused_until) ||
+        pauseSwitchBlocks(loc.accepting_orders, loc.paused_until),
       is_open_now: opening.is_open_now,
       next_change: opening.next_change,
       timezone: opening.timezone,

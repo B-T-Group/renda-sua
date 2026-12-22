@@ -26,6 +26,21 @@ jest.mock('../../../hooks/useBusinessAvailability', () => ({
   useBusinessAvailability: () => mockAvailability,
 }));
 
+jest.mock('../../../hooks/useLocationAvailability', () => ({
+  useLocationAvailability: () => ({
+    data: {
+      accepting_orders: mockAvailability.accepting,
+      paused_until: mockAvailability.pausedUntil,
+      effective_accepting: mockAvailability.accepting,
+      business_accepting_orders: true,
+      business_paused_until: null,
+    },
+    loading: mockAvailability.loading,
+    pause: mockAvailability.pause,
+    resume: mockAvailability.resume,
+  }),
+}));
+
 describe('LocationOrdersCard', () => {
   beforeEach(() => {
     mockAvailability.accepting = true;
