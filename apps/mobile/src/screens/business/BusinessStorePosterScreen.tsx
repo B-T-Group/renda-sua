@@ -19,8 +19,8 @@ const PRIMARY = '#0A4FB5';
 const INK = '#0F172A';
 
 const LOGO_SOURCE = Platform.select({
-  web: require('../../assets/rendasua.svg'),
-  default: require('../../assets/rendasua-logo.png'),
+  web: require('../../../assets/rendasua.svg'),
+  default: require('../../../assets/rendasua-logo.png'),
 });
 
 /**
