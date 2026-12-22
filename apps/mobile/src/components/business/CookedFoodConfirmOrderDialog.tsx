@@ -140,7 +140,7 @@ export function CookedFoodConfirmOrderDialog({
     }
   };
 
-  const handleSubmit = async (eatInUnavailable = false, skipTable = false) => {
+  const handleSubmit = async (eatInUnavailable = false) => {
     if (!order) return;
     const readyInInput = {
       storePayAfter,
@@ -162,7 +162,7 @@ export function CookedFoodConfirmOrderDialog({
       return;
     }
     const chosen =
-      !eatInUnavailable && !skipTable && order && orderTakesTable(order)
+      !eatInUnavailable && order && orderTakesTable(order)
         ? resolvedTable
         : null;
     const tableLabel = chosen?.label ?? null;
@@ -331,7 +331,7 @@ export function CookedFoodConfirmOrderDialog({
                   testID="confirm-with-table"
                   mode="contained"
                   loading={submitting}
-                  disabled={readyMinutes == null || !typedTable}
+                  disabled={submitting || readyMinutes == null}
                   onPress={() => void handleSubmit(false)}
                   contentStyle={{ minHeight: 48 }}
                 >
@@ -342,33 +342,18 @@ export function CookedFoodConfirmOrderDialog({
                           table: tableCore(typedTable),
                           m: readyMinutes,
                         })
-                      : t('orders.eatInTable.confirmPickTable', 'Add a table to confirm')}
+                      : t('orders.eatInTable.confirmWithout', 'Confirm without a table')}
                 </Button>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                  <Button
-                    testID="confirm-without-table"
-                    mode="text"
-                    compact
-                    disabled={submitting || readyMinutes == null}
-                    onPress={() => {
-                      setTable('');
-                      setPick(null);
-                      void handleSubmit(false, true);
-                    }}
-                  >
-                    {t('orders.eatInTable.confirmWithout', 'Confirm without a table')}
-                  </Button>
-                  <Button
-                    testID="confirm-no-table-free"
-                    mode="text"
-                    compact
-                    textColor={colors.text.secondary}
-                    disabled={submitting || readyMinutes == null}
-                    onPress={() => void handleSubmit(true)}
-                  >
-                    {t('orders.eatIn.noTable', 'No table free')}
-                  </Button>
-                </View>
+                <Button
+                  testID="confirm-no-table-free"
+                  mode="outlined"
+                  textColor={colors.text.secondary}
+                  disabled={submitting || readyMinutes == null}
+                  onPress={() => void handleSubmit(true)}
+                  contentStyle={{ minHeight: 44 }}
+                >
+                  {t('orders.eatIn.noTable', 'No table free')}
+                </Button>
               </>
             ) : step === 1 ? (
               <>
@@ -694,7 +679,7 @@ function StepHeading({ step, title, gold = false }: { step: number; title: strin
   );
 }
 
-/** Eat-in confirm, step 1: which table. Required-looking, skippable below. */
+/** Eat-in confirm, step 1: which table (recommended, can be added later). */
 function TableFirstCard({
   value,
   onChange,
