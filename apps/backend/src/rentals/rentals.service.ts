@@ -67,6 +67,7 @@ import { paymentBlockedUntilPriceSeen, quoteWithTotalOverride, shouldNotifyPrice
 import { resolveCardPaymentPolicy } from './rental-card-window';
 import {
   pilotPeriodIsContinuous,
+  pilotSecurityDeposit,
   pilotUnitsAllowed,
   stripePilotClosed,
   takeHomeNeedsAck,
@@ -1556,7 +1557,9 @@ export class RentalsService {
     await this.assertPilotStripeOpen(req.rental_location_listing);
     await this.validateRentalRequestWindowsPlan(plan, req.rental_location_listing, units);
     await this.rejectUnfitCardRequest(req.rental_location_listing, plan.envelopeEndIso, plan.envelopeStartIso);
-    return this.commitRentalRequestEdit(requestId, user, req, edit, plan, units);
+    const saved = await this.commitRentalRequestEdit(requestId, user, req, edit, plan, units);
+    await this.clearPilotRequestDeposit(requestId, req);
+    return saved;
   }
 
   private async applyRentalRequestEdit(
@@ -1919,7 +1922,7 @@ export class RentalsService {
     if (dto.contractExpiryHours == null) {
       throw new HttpException('contractExpiryHours is required when available', HttpStatus.BAD_REQUEST);
     }
-    const computedSnapshot = this.computePricingSnapshotForRequest(req);
+    const computedSnapshot = await this.pricingSnapshotForRequest(req);
     this.assertSnapshotCurrency(computedSnapshot, req);
     const now = new Date();
     const contractExpiresAt = this.contractExpiryIso(req, dto.contractExpiryHours, now);
@@ -1937,7 +1940,10 @@ export class RentalsService {
       unitsRequested
     );
     await this.assertNewCardBooking(req);
-    const snap = await this.acceptedSnapshot(req, dto, computedSnapshot);
+    const snap = await this.stampPilotBookingSnapshot(
+      req,
+      await this.acceptedSnapshot(req, dto, computedSnapshot)
+    );
     const total = Number(snap.total);
     const clientId = req.client_id;
     const quote = await this.commission.quote(this.commission.quoteInputFromRequest(req, total, snap.currency));
@@ -6690,7 +6696,40 @@ export class RentalsService {
     }
   }
 
-  private computePricingSnapshotForRequest(req: any): RentalPricingSnapshotDto {
+  private async pricingSnapshotForRequest(req: any): Promise<RentalPricingSnapshotDto> {
+    const country = req?.rental_location_listing?.business_location?.address?.country;
+    const deposit = (await this.pilotOn(country)) ? 0 : undefined;
+    return this.computePricingSnapshotForRequest(req, deposit);
+  }
+
+  private async stampPilotBookingSnapshot(
+    req: any,
+    snap: RentalPricingSnapshotDto
+  ): Promise<RentalPricingSnapshotDto> {
+    const country = req?.rental_location_listing?.business_location?.address?.country;
+    const deposit = pilotSecurityDeposit(await this.pilotOn(country), Number(snap.securityDeposit) || 0);
+    if (deposit === (Number(snap.securityDeposit) || 0)) return snap;
+    return { ...snap, securityDeposit: deposit };
+  }
+
+  private async clearPilotRequestDeposit(requestId: string, req: any): Promise<void> {
+    const country = req?.rental_location_listing?.business_location?.address?.country;
+    if (!(await this.pilotOn(country))) return;
+    const fresh = await this.fetchRequest(requestId);
+    const snap = fresh?.rental_pricing_snapshot as RentalPricingSnapshotDto | null;
+    if (!snap || !(Number(snap.securityDeposit) > 0)) return;
+    await this.hasuraSystemService.executeMutation(
+      `mutation ClearPilotRequestDeposit($id: uuid!, $snapshot: jsonb!) {
+        update_rental_requests_by_pk(pk_columns: { id: $id }, _set: { rental_pricing_snapshot: $snapshot }) { id }
+      }`,
+      { id: requestId, snapshot: { ...snap, securityDeposit: 0 } }
+    );
+  }
+
+  private computePricingSnapshotForRequest(
+    req: any,
+    depositPerUnitOverride?: number
+  ): RentalPricingSnapshotDto {
     const parts = this.parseRentalSelectionWindows(req);
     const listing = req.rental_location_listing;
     const ratePerHour = Number(listing.base_price_per_hour);
@@ -6726,10 +6765,12 @@ export class RentalsService {
         });
       }
     }
-    const depositPerUnit = shownSecurityDeposit(
+    const listedDeposit = shownSecurityDeposit(
       listing.rental_item?.currency,
       listing.security_deposit_amount
     );
+    const depositPerUnit =
+      depositPerUnitOverride == null ? listedDeposit : Math.max(0, depositPerUnitOverride);
     return {
       version: 4,
       currency: listing.rental_item.currency,
@@ -6966,15 +7007,26 @@ export class RentalsService {
     const envelope = this.requestWindowEnvelope(req);
     const unitsBooked = this.normalizeUnitsRequested(req.units_requested);
     const policyVersion = await this.inspectionPolicyForInsert(req);
-    const object = this.proposedBookingInsert(req, clientId, snap, total, contractExpiresAt, envelope, unitsBooked);
+    const stamped = await this.stampPilotBookingSnapshot(req, snap);
+    const object = this.proposedBookingInsert(req, clientId, stamped, total, contractExpiresAt, envelope, unitsBooked);
+    const terms = await this.applyProposedInsertTerms(object, req, total, policyVersion);
+    const row = await this.reserveProposedBooking(object);
+    await this.confirmReservePath(row.insert_rental_bookings_one.id, terms);
+    return row;
+  }
+
+  private async applyProposedInsertTerms(
+    object: Record<string, unknown>,
+    req: any,
+    total: number,
+    policyVersion: number | null
+  ): Promise<{ cardPath: boolean; fee: number; feeRef: string | null }> {
     if (policyVersion != null) object.inspection_policy_version = policyVersion;
     const terms = await this.resolveReserveTerms(req, total);
     object.card_pay_at_pickup = terms.cardPath;
     object.reservation_fee_amount = terms.fee;
     if (terms.feeRef) object.reservation_fee_ref = terms.feeRef;
-    const row = await this.reserveProposedBooking(object);
-    await this.confirmReservePath(row.insert_rental_bookings_one.id, terms);
-    return row;
+    return terms;
   }
 
   private async confirmReservePath(
