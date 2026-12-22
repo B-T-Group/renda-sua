@@ -2,6 +2,7 @@ jest.mock('expo-crypto', () => ({ digestStringAsync: jest.fn(), CryptoDigestAlgo
 
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { observable, runInAction } from 'mobx';
 import { renderWithProviders } from '@/__tests__/test-utils';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { DelegateOrdersApiProvider } from '@/contexts/OrdersApiContext';
@@ -27,8 +28,10 @@ jest.mock('@react-navigation/native', () => ({
 }));
 // The screen reads the active delegation from RootStore; loading the real store pulls
 // native Expo modules (local authentication, location) that crash the render suite.
+// Plain observable stand-in for IncomingOrderStore's live signals.
+const mockLiveSignals = observable({ liveRevision: 0, ordersRefreshEpoch: 0 });
 jest.mock('@/stores/RootStore', () => ({
-  useStore: () => ({ persona: { activeDelegation: null } }),
+  useStore: () => ({ persona: { activeDelegation: null }, incomingOrder: mockLiveSignals }),
 }));
 jest.mock('@/hooks/useMainTabContentBottomPadding', () => ({ useMainTabContentBottomPadding: () => 24 }));
 jest.mock('@/components/business/BusinessOrderRowActions', () => ({ BusinessOrderRowActions: () => null }));
@@ -340,6 +343,55 @@ describe('Business Orders: search bar fits the screen', () => {
   });
 });
 
+describe('Business Orders: period and By item views follow live order updates', () => {
+  const ownerSales = jest.spyOn(businessApi.orders, 'sales');
+  const delegateSalesLive = jest.spyOn(delegateApi.orders, 'sales');
+
+  beforeEach(() => {
+    ownerSales.mockReset();
+    ownerSales.mockImplementation(async (q) => sales(q.period));
+    delegateSalesLive.mockReset();
+    delegateSalesLive.mockImplementation(async (q) => sales(q.period));
+  });
+
+  async function openToday(delegate: boolean) {
+    await renderScreen(delegate);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('orders-period-today'));
+    });
+    await waitFor(() =>
+      expect(delegate ? delegateSalesLive : ownerSales).toHaveBeenCalledTimes(1)
+    );
+  }
+
+  it.each([false, true])('refreshes the shown period once per live event (delegate=%s)', async (delegate) => {
+    const spy = delegate ? delegateSalesLive : ownerSales;
+    await openToday(delegate);
+    await act(async () => {
+      runInAction(() => {
+        mockLiveSignals.liveRevision += 1;
+      });
+    });
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      runInAction(() => {
+        mockLiveSignals.ordersRefreshEpoch += 1;
+      });
+    });
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
+  });
+
+  it('does not load sales from live events while All + Orders is shown', async () => {
+    await renderScreen();
+    await act(async () => {
+      runInAction(() => {
+        mockLiveSignals.liveRevision += 1;
+      });
+    });
+    expect(ownerSales).not.toHaveBeenCalled();
+  });
+});
+
 describe('Home Today block tap-through', () => {
   it('sales opens Today + By item, orders opens Today + Orders, views keep Insights', async () => {
     const onPress = jest.fn();
@@ -367,3 +419,4 @@ describe('Home Today block tap-through', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 });
+

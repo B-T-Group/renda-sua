@@ -17,6 +17,7 @@ import { SearchInput } from '../../components/common/SearchInput';
 import { OrdersActivityGroupedFooter } from '../../components/orders/OrdersActivityGroupedFooter';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useClientOrders } from '../../hooks/useClientOrders';
+import { useMyOrdersLive } from '../../hooks/useMyOrdersLive';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { useOrdersActivityPartition } from '../../hooks/useOrdersActivityPartition';
 import { pickInitialClientOrdersSegment } from '../../utils/clientOrdersHubSegment';
@@ -61,6 +62,16 @@ export default function ClientOrdersScreen() {
     }, [])
   );
   const [searchDraft, setSearchDraft] = useState('');
+  // Live order changes (Hasura subscription, only while this tab is focused and
+  // the app is in front): reload silently, keeping the current search.
+  const liveSearchRef = useRef(searchDraft);
+  liveSearchRef.current = searchDraft;
+  useMyOrdersLive({
+    onChange: () => {
+      const term = liveSearchRef.current.trim();
+      void fetchOrders(term ? { search: term } : {}, true);
+    },
+  });
   const navigation = useNavigation();
   const rootNav = navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList>>();
   const needsActionCount = useMemo(() => actionNeededCount(orders), [orders]);
