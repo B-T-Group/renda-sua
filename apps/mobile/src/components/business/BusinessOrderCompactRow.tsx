@@ -41,6 +41,8 @@ export interface BusinessOrderCompactRowProps {
   layout: OrdersListLayout;
   onPressDetails: () => void;
   onOrderMutated?: () => void;
+  /** Period lists: no inline actions (the lightweight sales rows lack the fields actions need). */
+  hideActions?: boolean;
 }
 
 /**
@@ -54,6 +56,7 @@ export function BusinessOrderCompactRow({
   layout,
   onPressDetails,
   onOrderMutated,
+  hideActions = false,
 }: BusinessOrderCompactRowProps) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
@@ -182,7 +185,7 @@ export function BusinessOrderCompactRow({
           <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPressDetails}>
             <Money testID={'order-row-amount-' + order.id} amount={amount} currency={currency} size="md" numberOfLines={1} />
           </Pressable>
-          <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />
+          {hideActions ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />}
         </View>
       </>
     );
@@ -244,7 +247,7 @@ export function BusinessOrderCompactRow({
           </>
         )}
         <View style={[styles.tableActions, { width: c.actions }]}>
-          <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />
+          {hideActions ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />}
         </View>
       </>
     );
@@ -280,7 +283,7 @@ export function BusinessOrderCompactRow({
         </>
       )}
       <View style={[styles.tableActions, { width: c.actions }]}>
-        <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" showSecondary />
+        {hideActions ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" showSecondary />}
       </View>
     </>
   );

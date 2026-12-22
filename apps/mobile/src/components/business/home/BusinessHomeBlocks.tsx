@@ -682,6 +682,8 @@ export function BusinessTodayBlock({
   currency,
   loading,
   onPress,
+  onPressSales,
+  onPressOrders,
 }: {
   salesToday: number | null | undefined;
   ordersToday: number | null | undefined;
@@ -689,11 +691,28 @@ export function BusinessTodayBlock({
   currency: string | null;
   loading: boolean;
   onPress: () => void;
+  /** Today's sales figure: opens Orders on Today + By item. Falls back to onPress. */
+  onPressSales?: () => void;
+  /** Today's orders figure: opens Orders on Today + Orders. Falls back to onPress. */
+  onPressOrders?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, card } = useCard();
-  const cell = (label: string, value: string, color: string, flex: number, last = false) => (
-    <View style={[styles.cell, { flex, borderRightWidth: last ? 0 : StyleSheet.hairlineWidth, borderRightColor: colors.divider }]}>
+  const cell = (
+    label: string,
+    value: string,
+    color: string,
+    flex: number,
+    last = false,
+    onCellPress?: () => void,
+    testID?: string
+  ) => (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onCellPress ?? onPress}
+      style={[styles.cell, { flex, borderRightWidth: last ? 0 : StyleSheet.hairlineWidth, borderRightColor: colors.divider }]}
+    >
       <Text variant="labelMedium" style={{ color: colors.text.secondary }}>
         {label}
       </Text>
@@ -704,7 +723,7 @@ export function BusinessTodayBlock({
           {value}
         </Text>
       )}
-    </View>
+    </Pressable>
   );
   return (
     <Pressable testID="home-today-block" accessibilityRole="button" onPress={onPress} style={card}>
@@ -712,9 +731,9 @@ export function BusinessTodayBlock({
         {t('business.home.today.title', 'Today')}
       </Text>
       <View style={{ flexDirection: 'row' }}>
-        {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1.5)}
-        {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1)}
-        {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1.2, true)}
+        {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1.5, false, onPressSales, 'home-today-sales')}
+        {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1, false, onPressOrders, 'home-today-orders')}
+        {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1.2, true, undefined, 'home-today-views')}
       </View>
     </Pressable>
   );
