@@ -11941,6 +11941,8 @@
       "deal": "Promo",
       "notNow": "Indisponible pour le moment",
       "addA11y": "Ajouter {{name}} au panier",
+      "removeOneA11y": "Retirer un {{name}} du panier",
+      "addOneA11y": "Ajouter un {{name}} de plus au panier",
       "hoursTitle": "Horaires d’ouverture",
       "share": "Partager",
       "shareMessage": "Découvrez le menu de {{name}} sur Rendasua : {{url}}"

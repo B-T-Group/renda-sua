@@ -62,6 +62,8 @@ let mockMenu: RestaurantMenu | null = null;
 let mockNotFound = false;
 let mockCartItems: unknown[] = [];
 const mockSetHint = jest.fn();
+const mockRemoveLine = jest.fn();
+const mockUpdateQuantity = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -72,7 +74,16 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../../stores/RootStore', () => ({
   useStore: () => ({
     auth: { isAuthenticated: false },
-    cart: { items: mockCartItems, quantityForListing: () => 0, setCheckoutModeHint: mockSetHint },
+    cart: {
+      items: mockCartItems,
+      quantityForListing: (id: string) =>
+        (mockCartItems as { inventoryItemId: string; quantity: number }[])
+          .filter((l) => l.inventoryItemId === id)
+          .reduce((n, l) => n + l.quantity, 0),
+      setCheckoutModeHint: mockSetHint,
+      removeLine: mockRemoveLine,
+      updateQuantity: mockUpdateQuantity,
+    },
   }),
 }));
 
@@ -136,6 +147,8 @@ describe('RestaurantMenuScreen', () => {
     mockCartItems = [];
     mockNavigate.mockClear();
     mockSetHint.mockClear();
+    mockRemoveLine.mockClear();
+    mockUpdateQuantity.mockClear();
     mockReplace.mockClear();
   });
 
@@ -212,5 +225,85 @@ describe('RestaurantMenuScreen', () => {
     mockNotFound = true;
     await wrap();
     expect(mockReplace).toHaveBeenCalledWith('StoreDetail', { businessId: 'loc-1', foodOnly: true, classic: true });
+  });
+
+  describe('menu row cart controls', () => {
+    const line = (over: Record<string, unknown> = {}) => ({
+      inventoryItemId: 'inv-1',
+      quantity: 1,
+      businessId: 'biz-1',
+      businessLocationId: 'loc-1',
+      itemData: { name: 'x', price: 3500, pickupPrice: 3300, currency: 'XAF' },
+      ...over,
+    });
+
+    it('shows only + when the dish is not in the cart', async () => {
+      await wrap();
+      expect(screen.getByTestId('menu-add-inv-1')).toBeTruthy();
+      expect(screen.queryByTestId('menu-stepper-inv-1')).toBeNull();
+      expect(screen.queryByTestId('menu-remove-inv-1')).toBeNull();
+      expect(screen.getByLabelText('Add Ndolé & plantain to cart')).toBeTruthy();
+    });
+
+    it('shows −, quantity and + when the dish is in the cart, and − removes the last one', async () => {
+      mockCartItems = [line({ quantity: 1 })];
+      await wrap();
+      const stepper = screen.getByTestId('menu-stepper-inv-1');
+      expect(within(stepper).getByTestId('menu-remove-inv-1')).toBeTruthy();
+      expect(within(stepper).getByTestId('menu-qty-inv-1').props.children).toBe(1);
+      expect(within(stepper).getByTestId('menu-add-inv-1')).toBeTruthy();
+      expect(screen.getByLabelText('Remove one Ndolé & plantain from cart')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('menu-remove-inv-1'));
+      expect(mockRemoveLine).toHaveBeenCalledWith('inv-1', undefined);
+      expect(mockUpdateQuantity).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('decrements by one when more than one is in the cart', async () => {
+      mockCartItems = [line({ quantity: 3 })];
+      await wrap();
+      expect(screen.getByTestId('menu-qty-inv-1').props.children).toBe(3);
+      await fireEvent.press(screen.getByTestId('menu-remove-inv-1'));
+      expect(mockUpdateQuantity).toHaveBeenCalledWith('inv-1', 2, undefined);
+      expect(mockRemoveLine).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('+ on the stepper keeps the existing add flow and does not open the dish', async () => {
+      mockCartItems = [line({ quantity: 2 })];
+      await wrap();
+      await fireEvent.press(screen.getByTestId('menu-add-inv-1'));
+      expect(mockNavigate).not.toHaveBeenCalledWith('InventoryItemDetail', expect.anything());
+    });
+
+    it('removes the most recently added variant line first', async () => {
+      mockCartItems = [
+        line({ variantId: 'small', quantity: 1 }),
+        line({ variantId: 'large', quantity: 2 }),
+      ];
+      await wrap();
+      expect(screen.getByTestId('menu-qty-inv-1').props.children).toBe(3);
+      await fireEvent.press(screen.getByTestId('menu-remove-inv-1'));
+      expect(mockUpdateQuantity).toHaveBeenCalledWith('inv-1', 1, 'large');
+    });
+
+    it('removes a line that is at its minimum order quantity', async () => {
+      mockCartItems = [line({ quantity: 2, itemData: { name: 'x', price: 3500, currency: 'XAF', minOrderQuantity: 2 } })];
+      await wrap();
+      await fireEvent.press(screen.getByTestId('menu-remove-inv-1'));
+      expect(mockRemoveLine).toHaveBeenCalledWith('inv-1', undefined);
+      expect(mockUpdateQuantity).not.toHaveBeenCalled();
+    });
+
+    it('labels the stepper in French', async () => {
+      mockCartItems = [line({ quantity: 1 })];
+      await i18n.changeLanguage('fr');
+      try {
+        await wrap();
+        expect(screen.getByLabelText('Retirer un Ndolé & plantain du panier')).toBeTruthy();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    });
   });
 });
