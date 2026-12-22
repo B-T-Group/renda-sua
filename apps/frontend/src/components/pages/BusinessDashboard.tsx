@@ -274,6 +274,8 @@ const BusinessDashboard: React.FC = () => {
       currency={currency}
       loading={aggregatesLoading && !aggregates}
       onClick={() => navigate('/business/analytics')}
+      onSalesClick={() => navigate('/orders?period=today&view=items')}
+      onOrdersClick={() => navigate('/orders?period=today&view=orders')}
     />
   ) : null;
   const exceptionsNode = (

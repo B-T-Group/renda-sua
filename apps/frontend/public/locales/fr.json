@@ -6368,6 +6368,50 @@
       "trustHint": "Les boutiques vérifiées inspirent plus confiance aux clients.",
       "cta": "Téléverser",
       "later": "Plus tard"
+    },
+    "sales": {
+      "period": {
+        "label": "Période",
+        "today": "Aujourd’hui",
+        "yesterday": "Hier",
+        "7d": "7 jours",
+        "30d": "30 jours",
+        "all": "Tout"
+      },
+      "view": {
+        "label": "Affichage",
+        "orders": "Commandes",
+        "items": "Par article"
+      },
+      "status": {
+        "label": "Statut",
+        "all": "Toutes",
+        "active": "En cours",
+        "completed": "Terminées"
+      },
+      "summary": {
+        "orders": "Commandes",
+        "itemsSold": "Articles vendus",
+        "revenue": "Vos ventes",
+        "itemTax": "Taxe sur les articles"
+      },
+      "order": {
+        "itemTax": "Taxe sur les articles",
+        "eatIn": "Sur place",
+        "pickup": "À emporter"
+      },
+      "items": {
+        "item": "Article",
+        "quantitySold": "Vendus",
+        "orderCount": "Commandes",
+        "revenue": "Vos ventes",
+        "inOrders_one": "Dans {{count}} commande",
+        "inOrders_other": "Dans {{count}} commandes"
+      },
+      "empty": {
+        "orders": "Aucune commande sur cette période.",
+        "items": "Aucun article vendu sur cette période."
+      }
     }
   },
   "client": {
