@@ -1,6 +1,7 @@
 jest.mock('expo-crypto', () => ({ digestStringAsync: jest.fn(), CryptoDigestAlgorithm: {} }));
 
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { renderWithProviders } from '@/__tests__/test-utils';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { DelegateOrdersApiProvider } from '@/contexts/OrdersApiContext';
@@ -19,6 +20,15 @@ jest.mock('@react-navigation/native', () => ({
   useRoute: () => mockRoute,
   useNavigation: () => ({ navigate: jest.fn(), setParams: jest.fn() }),
   useIsFocused: () => true,
+  // LocationOrdersAvailability (store pause) refreshes on focus.
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  },
+}));
+// The screen reads the active delegation from RootStore; loading the real store pulls
+// native Expo modules (local authentication, location) that crash the render suite.
+jest.mock('@/stores/RootStore', () => ({
+  useStore: () => ({ persona: { activeDelegation: null } }),
 }));
 jest.mock('@/hooks/useMainTabContentBottomPadding', () => ({ useMainTabContentBottomPadding: () => 24 }));
 jest.mock('@/components/business/BusinessOrderRowActions', () => ({ BusinessOrderRowActions: () => null }));
@@ -286,6 +296,47 @@ describe('Business Orders: periods and sales by item', () => {
     );
     await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
     expect(ownerSales).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Business Orders: search bar fits the screen', () => {
+  // SearchInput sets width: '100%'; combined with horizontal margins the bar
+  // overflowed the right edge. The resolved style must not mix the two.
+  function searchContainerStyle() {
+    const input = screen.getByPlaceholderText('Search orders');
+    const flat = StyleSheet.flatten(input.parent?.props.style) as Record<string, unknown>;
+    return flat;
+  }
+  function expectFitsWidth(style: Record<string, unknown>) {
+    const sideMargins = [style.margin, style.marginHorizontal, style.marginLeft, style.marginRight, style.marginStart, style.marginEnd];
+    const hasSideMargin = sideMargins.some((m) => typeof m === 'number' && m !== 0);
+    expect(hasSideMargin).toBe(true); // keeps the 12pt inset
+    expect(style.width).not.toBe('100%');
+    expect(style.marginHorizontal).toBe(12);
+  }
+
+  it('All + Orders (owner)', async () => {
+    await renderScreen();
+    expectFitsWidth(searchContainerStyle());
+  });
+
+  it('Today + Orders (owner)', async () => {
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('orders-period-today'));
+    });
+    await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
+    expectFitsWidth(searchContainerStyle());
+  });
+
+  it('delegate Orders, All and Today', async () => {
+    await renderScreen(true);
+    expectFitsWidth(searchContainerStyle());
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('orders-period-today'));
+    });
+    await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
+    expectFitsWidth(searchContainerStyle());
   });
 });
 
