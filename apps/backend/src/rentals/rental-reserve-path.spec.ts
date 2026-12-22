@@ -38,4 +38,16 @@ describe('reserve path terms', () => {
       })
     ).toEqual({ cardPath: false, fee: 0, feeRef: null });
   });
+
+  it('keeps the Mobile Money pilot on pay-at-pickup with no reservation fee', () => {
+    expect(
+      reservePathTerms({
+        rail: 'mobile_money',
+        pilot: true,
+        chargeAtPickup: false,
+        feeEnabled: true,
+        total: 12000,
+      })
+    ).toEqual({ cardPath: false, fee: 0, feeRef: null });
+  });
 });
