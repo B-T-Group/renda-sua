@@ -13,6 +13,9 @@ describe('rental v1 pilot policy', () => {
   it('allows one unit and rejects more', () => {
     expect(pilotUnitsAllowed(1)).toBe(true);
     expect(pilotUnitsAllowed(2)).toBe(false);
+    expect(pilotUnitsAllowed(0)).toBe(false);
+    expect(pilotUnitsAllowed(1.5)).toBe(false);
+    expect(pilotUnitsAllowed(Number.NaN)).toBe(false);
   });
 
   it('treats touching windows as one period', () => {
@@ -21,6 +24,9 @@ describe('rental v1 pilot policy', () => {
     const gap = { start: new Date('2026-12-24T10:00:00Z'), end: new Date('2026-12-25T10:00:00Z') };
     expect(pilotPeriodIsContinuous([a, b])).toBe(true);
     expect(pilotPeriodIsContinuous([a, gap])).toBe(false);
+    expect(pilotPeriodIsContinuous([b, a])).toBe(true);
+    expect(pilotPeriodIsContinuous([])).toBe(false);
+    expect(pilotPeriodIsContinuous([a])).toBe(true);
   });
 
   it('closes new Stripe requests while the pilot is on and Stripe v1 is off', () => {
@@ -52,5 +58,14 @@ describe('rental v1 pilot policy', () => {
     const now = Date.parse('2026-12-21T12:00:00Z');
     expect(momoPendingIsFresh('2026-12-21T11:56:00Z', now)).toBe(true);
     expect(momoPendingIsFresh('2026-12-21T11:54:00Z', now)).toBe(false);
+    expect(momoPendingIsFresh('2026-12-21T11:55:00Z', now)).toBe(false);
+    expect(momoPendingIsFresh(null, now)).toBe(true);
+    expect(momoPendingIsFresh('not-a-date', now)).toBe(true);
+  });
+
+  it('credits the wallet for a contract capture and skips a fee entity', () => {
+    expect(rentalContractNeedsWalletCredit(null)).toBe(true);
+    expect(rentalContractNeedsWalletCredit('')).toBe(true);
+    expect(rentalContractNeedsWalletCredit('fee:')).toBe(false);
   });
 });
