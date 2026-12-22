@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PaymentCallbackHandler } from '../mobile-payments/payment-callback/payment-callback-handler.interface';
 import type { MobilePaymentTransaction } from '../mobile-payments/mobile-payments-database.service';
+import { SUPERSEDED_BY_RETRY } from '../orders/pay-after-retry.util';
 import { RentalsService } from './rentals.service';
 
 @Injectable()
@@ -23,10 +24,14 @@ export class RentalPaymentCallbackHandler implements PaymentCallbackHandler {
     await this.rentalsService.processRentalBookingPayment(transaction);
   }
 
-  /** The renter approved a prompt after the decline. Credit is already in the wallet. */
+  /** Credit is already in the wallet. Retry applies the booking; decline refunds. */
   async onLateSuccessAfterSupersede(
     transaction: MobilePaymentTransaction
   ): Promise<'applied' | 'duplicate'> {
+    if (String(transaction.error_code || '') === SUPERSEDED_BY_RETRY) {
+      await this.rentalsService.processRentalBookingPayment(transaction);
+      return 'applied';
+    }
     const queued = await this.rentalsService.recoverDeclinedLateCollect(transaction);
     return queued ? 'applied' : 'duplicate';
   }

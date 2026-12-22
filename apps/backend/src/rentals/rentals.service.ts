@@ -194,6 +194,7 @@ import {
   rentalMomoIdempotencyKey,
   newRentalMomoReference,
 } from './rental-momo-idempotency';
+import { SUPERSEDED_BY_RETRY } from '../orders/pay-after-retry.util';
 import {
   formatDistanceMeters,
   haversineMeters,
@@ -216,6 +217,31 @@ const RENTAL_DISTANCE_CACHE_TTL = 7776000;
 
 export const RENTAL_OVERWRITE_BUSINESS_FORBIDDEN =
   "A rental can only be started with the client's PIN. Contact support if the client cannot share it.";
+
+type RentalMomoRow = {
+  id: string;
+  reference: string;
+  status: string;
+  transaction_id?: string | null;
+  created_at?: string | null;
+  provider?: string | null;
+};
+
+type RentalMomoOpenData = {
+  entity_id: string;
+  idempotency_key: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  description: string;
+  provider: string;
+  payment_method: string;
+  customer_phone: string;
+  customer_email?: string;
+  account_id: string;
+  transaction_type: 'PAYMENT';
+  payment_entity: 'rental_booking';
+};
 
 /** Default security deposit = 8x the listing hourly rate, or 8x (day price / 12) without one (depositHourRate). */
 const RENTAL_SECURITY_DEPOSIT_HOURLY_MULTIPLIER = 8;
@@ -6933,49 +6959,101 @@ export class RentalsService {
     }
   }
 
-  private async resumeRentalMomoTransaction(data: {
-    entity_id: string;
-    idempotency_key: string;
-    reference: string;
-    amount: number;
-    currency: string;
-    description: string;
-    provider: string;
-    payment_method: string;
-    customer_phone: string;
-    customer_email?: string;
-    account_id: string;
-    transaction_type: 'PAYMENT';
-    payment_entity: 'rental_booking';
-  }): Promise<{ tx: { id: string; reference: string; transaction_id?: string | null }; send: boolean }> {
+  private async resumeRentalMomoTransaction(
+    data: RentalMomoOpenData
+  ): Promise<{ tx: { id: string; reference: string; transaction_id?: string | null }; send: boolean }> {
     const existing = await this.findRentalMomoByKey(
       data.entity_id,
       data.idempotency_key
     );
     const decision = decideRentalMomoRetry(existing);
-    if (!existing || decision === 'replace') {
-      if (existing) await this.clearRentalMomoKey(existing.id);
-      const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
-      return { tx, send: true };
+    if (existing && (decision === 'skip' || decision === 'send')) {
+      return { tx: existing, send: decision === 'send' };
     }
-    return { tx: existing, send: decision === 'send' };
+    if (existing) {
+      const blocked = await this.releaseStaleRentalMomo(existing, data);
+      if (blocked) return blocked;
+    }
+    const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
+    return { tx, send: true };
+  }
+
+  private async releaseStaleRentalMomo(
+    existing: RentalMomoRow,
+    data: RentalMomoOpenData
+  ): Promise<{ tx: RentalMomoRow; send: boolean } | null> {
+    const live = existing.status === 'pending' || existing.status === 'processing';
+    if (!live) {
+      await this.clearRentalMomoKey(existing.id);
+      return null;
+    }
+    if (await this.supersedeStaleRentalMomo(existing)) return null;
+    return this.resumeRentalMomoAfterLostCas(data);
+  }
+
+  private async resumeRentalMomoAfterLostCas(
+    data: RentalMomoOpenData
+  ): Promise<{ tx: RentalMomoRow; send: boolean }> {
+    const latest = await this.findRentalMomoByKey(
+      data.entity_id,
+      data.idempotency_key
+    );
+    const decision = decideRentalMomoRetry(latest);
+    if (latest && decision !== 'replace') {
+      return { tx: latest, send: decision === 'send' };
+    }
+    if (latest) {
+      const live = latest.status === 'pending' || latest.status === 'processing';
+      if (!live) {
+        await this.clearRentalMomoKey(latest.id);
+      } else if (!(await this.supersedeStaleRentalMomo(latest))) {
+        return { tx: latest, send: false };
+      }
+    }
+    const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
+    return { tx, send: true };
+  }
+
+  private async supersedeStaleRentalMomo(existing: RentalMomoRow): Promise<boolean> {
+    const payload = {
+      status: 'cancelled' as const,
+      error_code: SUPERSEDED_BY_RETRY,
+      error_message: 'Superseded by rental payment retry',
+      superseded_reason: 'resend_after_min_age',
+      superseded_at: new Date().toISOString(),
+      idempotency_key: null,
+    };
+    const moved =
+      (await this.mobilePaymentsDatabaseService.updateTransactionIfStatus(
+        existing.id,
+        'pending',
+        payload
+      )) ||
+      (await this.mobilePaymentsDatabaseService.updateTransactionIfStatus(
+        existing.id,
+        'processing',
+        payload
+      ));
+    if (moved) this.cancelSupersededRentalMomo(existing);
+    return moved;
+  }
+
+  private cancelSupersededRentalMomo(existing: RentalMomoRow): void {
+    if (!existing.transaction_id) return;
+    void this.mobilePaymentsService
+      .cancelTransaction(existing.transaction_id, existing.provider ?? undefined)
+      .catch(() => undefined);
   }
 
   private async findRentalMomoByKey(entityId: string, key: string) {
     const result = await this.hasuraSystemService.executeQuery<{
-      mobile_payment_transactions: Array<{
-        id: string;
-        reference: string;
-        status: string;
-        transaction_id?: string | null;
-        created_at?: string | null;
-      }>;
+      mobile_payment_transactions: RentalMomoRow[];
     }>(
       `query RentalMomoByKey($entityId: String!, $key: String!) {
         mobile_payment_transactions(
           where: { entity_id: { _eq: $entityId }, idempotency_key: { _eq: $key } }
           limit: 1
-        ) { id reference status transaction_id created_at }
+        ) { id reference status transaction_id created_at provider }
       }`,
       { entityId, key }
     );

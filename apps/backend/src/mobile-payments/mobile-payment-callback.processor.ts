@@ -794,11 +794,12 @@ export class MobilePaymentCallbackProcessor {
   }
 
   /** Order attempt we cancelled to make room for a retry (or a late winner), #545. */
-  /** A rental collect cancelled because the renter declined, then approved anyway. */
+  /** A rental collect cancelled for decline or a stale retry, then approved anyway. */
   private isSupersededRentalTx(tx: MobilePaymentTransaction): boolean {
     if (tx.payment_entity !== 'rental_booking') return false;
     if (tx.status !== 'cancelled' && tx.status !== 'failed') return false;
-    return String(tx.error_code || '') === 'SUPERSEDED_BY_DECLINE';
+    const code = String(tx.error_code || '');
+    return code === 'SUPERSEDED_BY_DECLINE' || SUPERSEDED_ERROR_CODES.has(code);
   }
 
   private isSupersededOrderTx(tx: MobilePaymentTransaction): boolean {
