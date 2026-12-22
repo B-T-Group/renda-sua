@@ -2,6 +2,7 @@ import {
   feeEntityId,
   momoPendingIsFresh,
   pilotPeriodIsContinuous,
+  pilotSecurityDeposit,
   pilotUnitsAllowed,
   rentalContractNeedsWalletCredit,
   stripePilotClosed,
@@ -16,6 +17,12 @@ describe('rental v1 pilot policy', () => {
     expect(pilotUnitsAllowed(0)).toBe(false);
     expect(pilotUnitsAllowed(1.5)).toBe(false);
     expect(pilotUnitsAllowed(Number.NaN)).toBe(false);
+  });
+
+  it('drops a stored listing deposit while the pilot is on', () => {
+    expect(pilotSecurityDeposit(true, 320)).toBe(0);
+    expect(pilotSecurityDeposit(false, 320)).toBe(320);
+    expect(pilotSecurityDeposit(false, 0)).toBe(0);
   });
 
   it('treats touching windows as one period', () => {
