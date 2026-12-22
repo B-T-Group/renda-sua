@@ -1,7 +1,7 @@
 jest.mock('expo-crypto', () => ({ digestStringAsync: jest.fn(), CryptoDigestAlgorithm: {} }));
 
 import { StyleSheet } from 'react-native';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithProviders } from '@/__tests__/test-utils';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { lightColors } from '@/theme/colors';
@@ -146,5 +146,39 @@ describe('BusinessOrderCompactRow', () => {
     for (const label of ['Order / client', 'Items', 'When', 'Your price']) {
       expect(screen.getByText(label)).toBeTruthy();
     }
+  });
+  it('wide table: the Arrived pill sits under When, never in the narrow Order column', async () => {
+    const arrived = order({
+      id: 'w1',
+      current_status: 'ready_for_pickup',
+      eat_in: true,
+      client_arrived_at: '2026-12-13T21:16:00Z',
+    } as Partial<BusinessOrder> & { id: string });
+    await renderWithProviders(ui(arrived, 'wide'));
+    const badge = screen.getByTestId('order-arrived-badge');
+    expect(within(screen.getByTestId('order-row-when-w1')).getByTestId('order-arrived-badge')).toBe(badge);
+    expect(within(screen.getByTestId('order-row-order-w1')).queryByTestId('order-arrived-badge')).toBeNull();
+    expect(screen.getByText(/^Arrived · /)).toBeTruthy();
+    // The chips row and the pill can never grow past their cell.
+    expect(StyleSheet.flatten(screen.getByTestId('order-glance-chips').props.style)?.maxWidth).toBe('100%');
+    expect(StyleSheet.flatten(badge.props.style)?.maxWidth).toBe('100%');
+  });
+
+  it('phone and iPad portrait still show the Arrived pill on the row', async () => {
+    const arrived = (id: string) =>
+      order({
+        id,
+        current_status: 'ready_for_pickup',
+        eat_in: true,
+        client_arrived_at: '2026-12-13T21:16:00Z',
+      } as Partial<BusinessOrder> & { id: string });
+    await renderWithProviders(
+      <>
+        {ui(arrived('p1'), 'compact')}
+        {ui(arrived('t1'), 'table')}
+      </>
+    );
+    expect(screen.getAllByTestId('order-arrived-badge')).toHaveLength(2);
+    expect(screen.getAllByText(/^Arrived · /)).toHaveLength(2);
   });
 });

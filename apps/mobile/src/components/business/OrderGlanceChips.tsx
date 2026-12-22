@@ -22,7 +22,10 @@ export function OrderGlanceChips({ order }: { order: GlanceOrder }) {
     order.payment_status === 'pending' || order.payment_status === 'unpaid';
 
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }} testID="order-glance-chips">
+    <View
+      style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, maxWidth: '100%', alignSelf: 'stretch' }}
+      testID="order-glance-chips"
+    >
       {hasArrived(order) ? <OrderArrivedBadge order={order} /> : null}
       {canSignalArrival(order) ? (
         <StatusPill

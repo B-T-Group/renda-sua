@@ -14,7 +14,7 @@ export function OrderArrivedBadge({ order }: { order: OrderArrivedLike }) {
   if (!hasArrived(order)) return null;
   const time = arrivedTimeLabel(order.client_arrived_at, i18n.language?.startsWith('fr') ? 'fr-FR' : 'en-US');
   return (
-    <View testID="order-arrived-badge">
+    <View testID="order-arrived-badge" style={{ maxWidth: '100%' }}>
       <StatusPill
         compact
         icon="map-marker-check-outline"
