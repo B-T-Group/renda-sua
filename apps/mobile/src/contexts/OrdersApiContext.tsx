@@ -13,6 +13,7 @@ import type {
   ReconcileCashPayload,
 } from '../types/business/orders';
 import type { OrderActionResponse, OrdersResponse } from '../types/agent';
+import type { BusinessSalesQuery, BusinessSalesResponse } from '../types/business/orderSales';
 import type {
   MentionableParticipant,
   OrderMessage,
@@ -29,6 +30,8 @@ export type OrdersApi = {
     filters: BusinessOrderFilters | undefined,
     page: OrdersPageParams
   ) => Promise<OrdersPageResponse>;
+  /** Orders of a period + summary + sales by item (owner or delegate endpoint by mode). */
+  sales: (query: BusinessSalesQuery) => Promise<BusinessSalesResponse>;
   /** Active / completed / cancelled / failed counts for this scope. */
   summary: (filters?: BusinessOrderFilters) => Promise<OrdersSummary>;
   getById: (orderId: string) => Promise<{ success: boolean; order: BusinessOrder }>;
@@ -81,6 +84,7 @@ function buildOwnerOrdersApi(): OrdersApi {
     mode: 'owner',
     list: (f) => businessApi.orders.list(f),
     listPage: (f, page) => businessApi.orders.listPage(f, page),
+    sales: (q) => businessApi.orders.sales(q),
     summary: async (f) => (await businessApi.orders.summary(f)).summary,
     getById: (id) => businessApi.orders.getById(id),
     confirm: (b) => businessApi.orders.confirm(b),
@@ -112,6 +116,7 @@ function buildDelegateOrdersApi(): OrdersApi {
     mode: 'delegate',
     list: (f) => delegateApi.orders.list(f),
     listPage: (f, page) => delegateApi.orders.listPage(f, page),
+    sales: (q) => delegateApi.orders.sales(q),
     summary: async () => (await delegateApi.orders.summary()).summary,
     getById: (id) => delegateApi.orders.getById(id),
     confirm: (b) => delegateApi.orders.confirm(b),

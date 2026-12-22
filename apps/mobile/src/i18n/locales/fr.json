@@ -4439,7 +4439,34 @@
       "useDifferentPhone": "Utiliser un autre numéro",
       "clientPhone": "Téléphone client",
       "printLabelTitle": "Étiquette d’expédition",
-      "printLabelWebHint": "Imprimez les étiquettes depuis le tableau de bord sur rendasua.com pour l’instant."
+      "printLabelWebHint": "Imprimez les étiquettes depuis le tableau de bord sur rendasua.com pour l’instant.",
+      "sales": {
+        "period": {
+          "today": "Aujourd’hui",
+          "yesterday": "Hier",
+          "7d": "7 jours",
+          "30d": "30 jours",
+          "all": "Tout"
+        },
+        "view": {
+          "orders": "Commandes",
+          "items": "Par article"
+        },
+        "summary": {
+          "orders": "Commandes",
+          "items": "Articles vendus",
+          "revenue": "Vos ventes",
+          "itemTax": "Taxes sur les articles (à part) : {{amount}}"
+        },
+        "item": {
+          "sold": "{{count}} vendu",
+          "sold_plural": "{{count}} vendus",
+          "orders": "{{count}} commande",
+          "orders_plural": "{{count}} commandes"
+        },
+        "emptyOrders": "Aucune commande sur cette période.",
+        "emptyItems": "Aucun article vendu sur cette période."
+      }
     },
     "firstOrder": {
       "title": "Votre première commande",

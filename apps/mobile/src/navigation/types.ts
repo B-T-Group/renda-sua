@@ -345,7 +345,17 @@ export type ClientAppNavScreen = keyof ClientRootStackParamList | keyof ClientMa
 export type BusinessMainTabParamList = {
   BusinessDashboard: undefined;
   BusinessOrders:
-    | { cashReconciliation?: boolean; locationId?: string; locationName?: string }
+    | {
+        cashReconciliation?: boolean;
+        locationId?: string;
+        locationName?: string;
+        /** Home "Today" tap-through: open on this period. */
+        initialPeriod?: 'today' | 'yesterday' | '7d' | '30d' | 'all';
+        /** Home "Today" tap-through: Orders or By item. */
+        initialView?: 'orders' | 'items';
+        /** Changes on every tap so a mounted Orders tab applies the params again. */
+        salesNavAt?: number;
+      }
     | undefined;
   BusinessCatalog:
     | {
@@ -381,7 +391,13 @@ export type BusinessRootStackParamList = {
   BusinessMainTabs: NavigatorScreenParams<BusinessMainTabParamList> | undefined;
   NotificationsCenter: undefined;
   BusinessOrdersList:
-    | { cashReconciliation?: boolean; queue?: 'confirm' | 'prep' | 'pickup' | 'issues' | 'all' }
+    | {
+        cashReconciliation?: boolean;
+        queue?: 'confirm' | 'prep' | 'pickup' | 'issues' | 'all';
+        initialPeriod?: 'today' | 'yesterday' | '7d' | '30d' | 'all';
+        initialView?: 'orders' | 'items';
+        salesNavAt?: number;
+      }
     | undefined;
   BusinessOrderDetail: { orderId: string; openMessages?: boolean; highlightMessageId?: string };
   OrderMessages: {

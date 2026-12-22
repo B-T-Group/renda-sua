@@ -11,7 +11,7 @@ import {
   SyncAlt,
   VerifiedUserOutlined,
 } from '@mui/icons-material';
-import { Box, Button, Card, CardActionArea, IconButton, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, Card, CardActionArea, IconButton, Skeleton, Stack, Typography } from '@mui/material';
 import type { TFunction } from 'i18next';
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -507,6 +507,7 @@ function Cell({
   color,
   last,
   flex = 1,
+  bare = false,
 }: {
   label: string;
   value: string;
@@ -514,9 +515,21 @@ function Cell({
   color?: string;
   last?: boolean;
   flex?: number;
+  /** Inside its own button: no flex sizing or divider of its own. */
+  bare?: boolean;
 }) {
   return (
-    <Box sx={{ flex, textAlign: 'center', px: 0.5, borderRight: last ? 0 : 1, borderColor: 'divider', minWidth: 0 }}>
+    <Box
+      sx={{
+        flex,
+        textAlign: 'center',
+        px: 0.5,
+        borderRight: last || bare ? 0 : 1,
+        borderColor: 'divider',
+        minWidth: 0,
+        width: bare ? '100%' : undefined,
+      }}
+    >
       <Typography variant="caption" color="text.secondary" component="div">
         {label}
       </Typography>
@@ -539,6 +552,8 @@ export function BusinessTodayBlock({
   currency,
   loading,
   onClick,
+  onSalesClick,
+  onOrdersClick,
 }: {
   salesToday: number | null | undefined;
   ordersToday: number | null | undefined;
@@ -546,26 +561,77 @@ export function BusinessTodayBlock({
   currency: string;
   loading: boolean;
   onClick: () => void;
+  /** Sales cell tap-through (today's sales by item). Falls back to onClick. */
+  onSalesClick?: () => void;
+  /** Orders cell tap-through (today's orders). Falls back to onClick. */
+  onOrdersClick?: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const title = (
+    <Typography variant="subtitle2" color="text.secondary" fontWeight={600} sx={{ mb: 1 }}>
+      {t('business.home.today.title')}
+    </Typography>
+  );
+  const cells = (
+    <Stack direction="row">
+      <Cell
+        label={t('business.home.today.sales')}
+        value={earnMoney(salesToday ?? 0, currency, i18n.language)}
+        loading={loading}
+        color="success.dark"
+        flex={1.5}
+      />
+      <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} />
+      <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} last />
+    </Stack>
+  );
+  if (!onSalesClick && !onOrdersClick) {
+    return (
+      <Card variant="outlined" sx={cardSx}>
+        <CardActionArea data-testid="home-today-block" onClick={onClick} sx={{ p: 2 }}>
+          {title}
+          {cells}
+        </CardActionArea>
+      </Card>
+    );
+  }
+  const cellButtonSx = {
+    display: 'block',
+    textAlign: 'center',
+    borderRadius: 1,
+    py: 0.5,
+    '&:hover': { bgcolor: 'action.hover' },
+  } as const;
   return (
-    <Card variant="outlined" sx={cardSx}>
-      <CardActionArea data-testid="home-today-block" onClick={onClick} sx={{ p: 2 }}>
-        <Typography variant="subtitle2" color="text.secondary" fontWeight={600} sx={{ mb: 1 }}>
-          {t('business.home.today.title')}
-        </Typography>
+    <Card variant="outlined" sx={cardSx} data-testid="home-today-block">
+      <Box sx={{ p: 2 }}>
+        {title}
         <Stack direction="row">
-          <Cell
-            label={t('business.home.today.sales')}
-            value={earnMoney(salesToday ?? 0, currency, i18n.language)}
-            loading={loading}
-            color="success.dark"
-            flex={1.5}
-          />
-          <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} />
-          <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} last />
+          <ButtonBase
+            data-testid="home-today-sales"
+            onClick={onSalesClick ?? onClick}
+            sx={{ ...cellButtonSx, flex: 1.5, borderRight: 1, borderColor: 'divider' }}
+          >
+            <Cell
+              label={t('business.home.today.sales')}
+              value={earnMoney(salesToday ?? 0, currency, i18n.language)}
+              loading={loading}
+              color="success.dark"
+              bare
+            />
+          </ButtonBase>
+          <ButtonBase
+            data-testid="home-today-orders"
+            onClick={onOrdersClick ?? onClick}
+            sx={{ ...cellButtonSx, flex: 1, borderRight: 1, borderColor: 'divider' }}
+          >
+            <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} bare />
+          </ButtonBase>
+          <ButtonBase data-testid="home-today-views" onClick={onClick} sx={{ ...cellButtonSx, flex: 1 }}>
+            <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} last bare />
+          </ButtonBase>
         </Stack>
-      </CardActionArea>
+      </Box>
     </Card>
   );
 }

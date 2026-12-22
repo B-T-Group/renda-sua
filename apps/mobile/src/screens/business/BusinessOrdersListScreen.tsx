@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import {
   FlatList,
@@ -17,6 +17,26 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { BusinessRootStackParamList } from '@/navigation/types';
 import { useBusinessOrdersScreen } from '@/hooks/business/useBusinessOrdersScreen';
+import { useBusinessOrderSales } from '@/hooks/business/useBusinessOrderSales';
+import {
+  OrdersPeriodChips,
+  OrdersSalesSummaryStrip,
+  OrdersSalesViewSwitch,
+  SalesByItemRow,
+} from '@/components/business/orders/BusinessOrdersSalesParts';
+import type { OrdersPeriodChoice, OrdersSalesView } from '@/types/business/orderSales';
+import {
+  isSalesPeriod,
+  legacyListNeeded,
+  salesItemKey,
+  salesNeeded,
+  salesOrderToBusinessOrder,
+  salesStateFromNavParams,
+  selectPeriod,
+  selectView,
+  type SalesNavParams,
+  type SalesScreenState,
+} from '@/utils/businessOrderSales';
 import {
   BusinessOrderCompactRow,
   BusinessOrdersTableHeader,
@@ -81,7 +101,7 @@ function filterByText(orders: BusinessOrder[], search: string): BusinessOrder[] 
 }
 
 /** Shared orders list UI for owner business and location delegates. */
-export const BusinessOrdersListView = observer(function BusinessOrdersListView({
+const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
   cashMode = false,
   onOpenOrder,
   locationId,
@@ -376,11 +396,219 @@ export const BusinessOrdersListView = observer(function BusinessOrdersListView({
   );
 });
 
-type OrdersRouteParams = {
+type OrdersRouteParams = SalesNavParams & {
   cashReconciliation?: boolean;
   locationId?: string;
   locationName?: string;
 };
+
+/**
+ * Business Orders with period chips (Today / Yesterday / 7 days / All) and the
+ * Orders | By item switch. All + Orders is the existing paginated list, unchanged.
+ * A bounded period reads GET /orders/sales once per (period, status, location) and
+ * both views share that response. The paginated list is only mounted on All + Orders,
+ * so it never loads while a period is shown, and sales never loads on All + Orders.
+ */
+export const BusinessOrdersListView = observer(function BusinessOrdersListView(
+  props: BusinessOrdersListViewProps
+) {
+  if (props.cashMode) return <BusinessOrdersAllList {...props} />;
+  return <BusinessOrdersSalesScreen {...props} />;
+});
+
+const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
+  props: BusinessOrdersListViewProps
+) {
+  const { t } = useTranslation();
+  const { colors, spacing } = useTheme();
+  const route = useRoute();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const layout = ordersListLayoutFor(windowWidth);
+  const tabListBottomPadding = useMainTabContentBottomPadding(24);
+  const listBottomPadding =
+    route.name === 'BusinessOrders' ? tabListBottomPadding : 24 + insets.bottom;
+
+  const [state, setState] = useState<SalesScreenState>({ period: 'all', view: 'orders' });
+  const params = route.params as SalesNavParams | undefined;
+  const navKey = params
+    ? [params.initialPeriod ?? '', params.initialView ?? '', params.salesNavAt ?? ''].join('|')
+    : '';
+  const appliedNavKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (appliedNavKey.current === navKey) return;
+    appliedNavKey.current = navKey;
+    const next = salesStateFromNavParams(params);
+    if (next) setState(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- navKey covers the sales params
+  }, [navKey]);
+
+  const queueParam = (route.params as { queue?: string } | undefined)?.queue;
+  const [queueFilter, setQueueFilter] = useState<BusinessOrderQueue>('all');
+  useEffect(() => {
+    if (queueParam && BUSINESS_ORDER_QUEUE_FILTERS.includes(queueParam as BusinessOrderQueue)) {
+      setQueueFilter(queueParam as BusinessOrderQueue);
+    }
+  }, [queueParam]);
+  const [search, setSearch] = useState('');
+
+  const bounded = salesNeeded(state);
+  const sales = useBusinessOrderSales({
+    enabled: bounded,
+    query: { period: isSalesPeriod(state.period) ? state.period : 'today', locationId: props.locationId },
+  });
+  const data = bounded ? sales.data : null;
+
+  const onSelectPeriod = useCallback(
+    (period: OrdersPeriodChoice) => setState((s) => selectPeriod(s, period)),
+    []
+  );
+  const onSelectView = useCallback(
+    (view: OrdersSalesView) => setState((s) => selectView(s, view)),
+    []
+  );
+
+  const periodOrders = useMemo(() => {
+    const rows = (data?.orders ?? []).map(salesOrderToBusinessOrder);
+    const local = filterByText(rows, search);
+    return local.filter((order) =>
+      matchesBusinessOrderQueue(resolveOrderPhase(orderToPhaseInput(order), 'business'), queueFilter)
+    );
+  }, [data, search, queueFilter]);
+
+  const controls = (
+    <View testID="orders-sales-controls" style={{ backgroundColor: colors.pageBackground, paddingTop: spacing.xs }}>
+      <OrdersSalesViewSwitch view={state.view} onSelect={onSelectView} />
+      <OrdersPeriodChips view={state.view} period={state.period} onSelect={onSelectPeriod} />
+      {bounded && data ? (
+        <OrdersSalesSummaryStrip summary={data.summary} currency={data.currency} />
+      ) : null}
+    </View>
+  );
+
+  if (legacyListNeeded(state)) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+        {controls}
+        <BusinessOrdersAllList {...props} />
+      </View>
+    );
+  }
+
+  const refreshControl = (
+    <RefreshControl refreshing={sales.loading && !!data} onRefresh={() => void sales.refresh()} />
+  );
+  const emptyText = (text: string) => (
+    <Text style={{ textAlign: 'center', marginTop: 24, color: colors.text.secondary }}>{text}</Text>
+  );
+  const status = sales.error ? (
+    <View style={{ padding: 16, alignItems: 'center' }}>
+      <Text style={{ color: colors.error.main, textAlign: 'center' }}>{sales.error}</Text>
+      <Pressable accessibilityRole="button" onPress={() => void sales.refresh()} style={{ marginTop: 8 }}>
+        <Text style={{ color: colors.primary.main, fontWeight: '700' }}>{t('common.retry', 'Retry')}</Text>
+      </Pressable>
+    </View>
+  ) : !data ? (
+    <ActivityIndicator style={{ marginTop: 32 }} />
+  ) : null;
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+      {controls}
+      {status ??
+        (state.view === 'orders' ? (
+          <>
+            <SearchInput
+              placeholder={t('business.orders.search', 'Search orders')}
+              value={search}
+              onChangeText={setSearch}
+              onClear={() => setSearch('')}
+              containerStyle={styles.search}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.queueFiltersScroll}
+              contentContainerStyle={[
+                styles.queueFilters,
+                { gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm },
+              ]}
+            >
+              {BUSINESS_ORDER_QUEUE_FILTERS.map((filter) => {
+                const selected = queueFilter === filter;
+                const defaults: Record<BusinessOrderQueue, string> = {
+                  confirm: 'Confirm',
+                  prep: 'Prep',
+                  pickup: 'Pickup',
+                  issues: 'Issues',
+                  all: 'All',
+                };
+                return (
+                  <Pressable
+                    key={filter}
+                    testID={'orders-period-queue-' + filter}
+                    onPress={() => setQueueFilter(filter)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={[
+                      styles.queueChip,
+                      {
+                        borderColor: selected ? colors.primary.main : colors.divider,
+                        backgroundColor: selected ? colors.primaryTint : colors.surface,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.queueChipLabel,
+                        { color: selected ? colors.primary.main : colors.text.primary },
+                      ]}
+                    >
+                      {t('orders.queue.' + filter, defaults[filter])}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <FlatList
+              testID="orders-period-list"
+              data={periodOrders}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <BusinessOrderCompactRow
+                  order={item}
+                  layout={layout}
+                  hideActions
+                  onPressDetails={() => props.onOpenOrder(item.id)}
+                />
+              )}
+              contentContainerStyle={[styles.list, { paddingBottom: listBottomPadding }]}
+              refreshControl={refreshControl}
+              ListEmptyComponent={emptyText(
+                search.trim() || queueFilter !== 'all'
+                  ? t('orders.queue.empty', 'No items in this queue.')
+                  : t('business.orders.sales.emptyOrders', 'No orders in this period.')
+              )}
+            />
+          </>
+        ) : (
+          <FlatList
+            testID="orders-sales-items-list"
+            data={data?.items ?? []}
+            keyExtractor={(item, index) => salesItemKey(item, index)}
+            renderItem={({ item, index }) => (
+              <SalesByItemRow item={item} rank={index} fallbackCurrency={data?.currency ?? null} />
+            )}
+            contentContainerStyle={[styles.list, { paddingTop: spacing.sm, paddingBottom: listBottomPadding }]}
+            refreshControl={refreshControl}
+            ListEmptyComponent={emptyText(
+              t('business.orders.sales.emptyItems', 'No items sold in this period.')
+            )}
+          />
+        ))}
+    </View>
+  );
+});
 
 export default function BusinessOrdersListScreen() {
   const navigation =

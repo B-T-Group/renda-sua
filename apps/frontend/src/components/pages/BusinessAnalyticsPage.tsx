@@ -15,6 +15,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../hooks/useApiClient';
+import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import SEOHead from '../seo/SEOHead';
 import { formatMoney } from '../../utils/money';
 
@@ -24,6 +25,8 @@ interface BusinessAnalytics {
   orderCount: number;
   deliveredCount: number;
   cancelledCount: number;
+  /** Currency of the business's orders; null when there are no orders yet. */
+  currency?: string | null;
   topItems: Array<{
     itemName: string;
     quantity: number;
@@ -39,6 +42,7 @@ interface BusinessAnalytics {
 const BusinessAnalyticsPage: React.FC = () => {
   const { t } = useTranslation();
   const apiClient = useApiClient();
+  const { profile } = useUserProfileContext();
   const [data, setData] = useState<BusinessAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +66,10 @@ const BusinessAnalyticsPage: React.FC = () => {
     };
   }, [apiClient]);
 
-  const formatCurrency = (amount: number, currency = 'USD') =>
-    formatMoney(amount, currency);
+  // The API reports the currency of the business's orders; with no orders yet,
+  // fall back to the business profile currency (then XAF, the app default).
+  const currency = data?.currency || profile?.currency || 'XAF';
+  const formatCurrency = (amount: number) => formatMoney(amount, currency);
 
   if (loading) {
     return (

@@ -7,6 +7,11 @@ import type { DashboardAggregatesResponse } from '../types/business/dashboard';
 import type { LocationAggregatesResponse } from '../types/business/locationAggregates';
 import type { ActionsNeededDto } from '../types/actions';
 import { buildOrdersQuery } from '../utils/ordersPageQuery';
+import { businessSalesPath } from '../utils/businessOrderSales';
+import type {
+  BusinessSalesQuery,
+  BusinessSalesResponse,
+} from '../types/business/orderSales';
 import type {
   BusinessOrder,
   BusinessOrderFilters,
@@ -164,6 +169,10 @@ export const businessApi = {
         undefined,
         { signal: page.signal }
       ),
+
+    /** Orders of a period, their summary and sales by item (business owner). */
+    sales: (query: BusinessSalesQuery): Promise<BusinessSalesResponse> =>
+      api.get<BusinessSalesResponse>(businessSalesPath('owner', query)),
 
     /** Counts of active, completed, cancelled and failed orders. */
     summary: (

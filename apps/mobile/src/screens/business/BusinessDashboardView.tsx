@@ -143,6 +143,8 @@ export function BusinessDashboardView(props: Props) {
     onStartFirstItem,
     onStartFirstRental,
     onOpenInsights,
+    onOpenTodaySales,
+    onOpenTodayOrders,
     onOpenNotifications,
     notificationsUnreadCount = 0,
     mobilePaymentPhoneCtaVariant,
@@ -389,6 +391,8 @@ export function BusinessDashboardView(props: Props) {
       currency={currency}
       loading={aggregatesLoading && !aggregates}
       onPress={onOpenInsights}
+      onPressSales={onOpenTodaySales}
+      onPressOrders={onOpenTodayOrders}
     />
   ) : null;
 

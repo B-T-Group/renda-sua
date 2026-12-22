@@ -26,6 +26,10 @@ import { sortOrdersByModifiedDesc } from '../../utils/orderListSort';
 import PersonaOrderCard from '../orders/PersonaOrderCard';
 import LoadingPage from '../common/LoadingPage';
 import { DELEGATION_PERMISSIONS } from '../../types/delegation';
+import { useBusinessOrderSales } from '../../hooks/useBusinessOrderSales';
+import BusinessSalesControls from '../business/orders/BusinessSalesControls';
+import BusinessSalesResults from '../business/orders/BusinessSalesResults';
+import { useBusinessSalesPageState } from '../business/orders/useBusinessSalesPageState';
 
 const QUEUE_LABELS: Record<BusinessOrderQueue, [string, string]> = {
   confirm: ['orders.queue.confirm', 'Confirm'],
@@ -38,8 +42,20 @@ const QUEUE_LABELS: Record<BusinessOrderQueue, [string, string]> = {
 const DelegateOrdersPageInner: React.FC = () => {
   const { t } = useTranslation();
   const { isDelegationContext, activeDelegation } = useUserProfileContext();
+  // ?period= / ?view= choose the period and Orders | By item.
+  const sales = useBusinessSalesPageState();
+  const salesBounded = sales.bounded || sales.view === 'items';
+  const canReadOrders =
+    !!activeDelegation?.permissions?.includes(DELEGATION_PERMISSIONS.ORDERS_READ);
+  // A bounded period loads GET /delegate/orders/sales only, never the full list.
   const { orders, loading, error, refreshOrders } = useDelegateOrders({
-    enabled: isDelegationContext,
+    enabled: isDelegationContext && canReadOrders && !salesBounded,
+  });
+  const salesData = useBusinessOrderSales({
+    enabled: isDelegationContext && canReadOrders && salesBounded,
+    delegate: true,
+    period: sales.period === 'all' ? 'today' : sales.period,
+    status: sales.status,
   });
   const [queue, setQueue] = useState<BusinessOrderQueue>('confirm');
   const [search, setSearch] = useState('');
@@ -87,7 +103,7 @@ const DelegateOrdersPageInner: React.FC = () => {
     );
   }
 
-  if (loading && orders.length === 0) {
+  if (!salesBounded && loading && orders.length === 0) {
     return (
       <LoadingPage
         message={t('delegation.orders.loading', 'Loading location orders')}
@@ -119,7 +135,7 @@ const DelegateOrdersPageInner: React.FC = () => {
         <Button
           startIcon={<RefreshIcon />}
           variant="outlined"
-          onClick={() => void refreshOrders()}
+          onClick={() => (salesBounded ? salesData.refresh() : void refreshOrders())}
         >
           {t('common.refresh', 'Refresh')}
         </Button>
@@ -131,6 +147,27 @@ const DelegateOrdersPageInner: React.FC = () => {
         </Alert>
       )}
 
+      <BusinessSalesControls
+        view={sales.view}
+        period={sales.period}
+        status={sales.status}
+        bounded={salesBounded}
+        onPeriodChange={sales.setPeriod}
+        onViewChange={sales.setView}
+        onStatusChange={sales.setStatus}
+      />
+
+      {salesBounded ? (
+        <BusinessSalesResults
+          view={sales.view}
+          data={salesData.data}
+          loading={salesData.loading}
+          error={salesData.error}
+          onRetry={salesData.refresh}
+          detailBasePath="/delegate/orders"
+        />
+      ) : (
+        <>
       <TextField
         size="small"
         fullWidth
@@ -175,6 +212,8 @@ const DelegateOrdersPageInner: React.FC = () => {
             />
           ))}
         </Stack>
+      )}
+        </>
       )}
     </Container>
   );
