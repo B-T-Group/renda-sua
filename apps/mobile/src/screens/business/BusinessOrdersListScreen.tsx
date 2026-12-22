@@ -42,6 +42,9 @@ import {
   BusinessOrdersTableHeader,
 } from '@/components/business/BusinessOrderCompactRow';
 import { ordersListLayoutFor } from '@/utils/ordersListLayout';
+import { compareCounterOrders, ordersCounterSplit } from '@/utils/businessOrderCounterDisplay';
+import { BusinessOrderQueueRow } from '@/components/business/orders/BusinessOrderQueueRow';
+import { BusinessOrderTicketPane } from '@/components/business/orders/BusinessOrderTicketPane';
 import { ClosedOrdersMore, OrdersClosedSections } from '@/components/orders/OrdersClosedSections';
 import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -70,6 +73,9 @@ export type BusinessOrdersListViewProps = {
   onClearLocation?: () => void;
   /** Business owner Orders: search and queue chips sit on the blue Sillage hero. */
   hero?: boolean;
+  /** Live queue, or closed history. Sales is a separate surface. */
+  pane?: 'live' | 'history';
+  onOpenHistory?: () => void;
 };
 
 /** Newest first, each order once (a row can arrive from several sources). */
@@ -111,6 +117,8 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
   locationName,
   onClearLocation,
   hero = false,
+  pane = 'live',
+  onOpenHistory,
 }: BusinessOrdersListViewProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -130,7 +138,12 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
   // Slim rows on phones, a table on wider windows (iPad, rotation, split view).
   const { width: windowWidth } = useWindowDimensions();
   const layout = ordersListLayoutFor(windowWidth);
-  const tableLayout = layout !== 'compact';
+  const counterSplit = !cashMode && ordersCounterSplit(windowWidth);
+  const tableLayout = layout !== 'compact' && !counterSplit;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [ticketOpen, setTicketOpen] = useState(false);
+  const [incomingNumber, setIncomingNumber] = useState<string | null>(null);
+  const seenIds = useRef<Set<string> | null>(null);
   const tabListBottomPadding = useMainTabContentBottomPadding(24);
   const listBottomPadding =
     route.name === 'BusinessOrders'
@@ -174,15 +187,15 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
       search
     );
     const pool = mergeOrders(local, q ? serverResults : []);
-    return pool.filter((order) =>
-      matchesBusinessOrderQueue(
-        resolveOrderPhase(orderToPhaseInput(order), 'business'),
-        queueFilter
-      )
+    const queue = pane === 'history' ? 'all' : queueFilter;
+    const queued = pool.filter((order) =>
+      matchesBusinessOrderQueue(resolveOrderPhase(orderToPhaseInput(order), 'business'), queue)
     );
+    return counterSplit ? [...queued].sort((a, b) => compareCounterOrders(a, b)) : queued;
   })();
 
-  const showSections = !cashMode && !!sections && queueFilter === 'all' && !searchTerm;
+  const historySearching = pane === 'history' && searchTerm.length > 0;
+  const showSections = pane === 'history' && !cashMode && !!sections && !historySearching;
 
   const onSearch = useCallback(
     (text: string) => {
@@ -193,32 +206,93 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
   );
 
   const handleMutated = onOrderMutated;
-  /** Closed sections exist when the summary says some closed orders are there to open. */
-  const hasClosedSections =
-    showSections && !!summary && CLOSED_ORDER_GROUPS.some((g) => summary[g] > 0);
+  const historyEmpty =
+    pane === 'history' &&
+    !historySearching &&
+    !!summary &&
+    !CLOSED_ORDER_GROUPS.some((group) => summary[group] > 0);
+
+  const openQueueOrder = useCallback(
+    (orderId: string) => {
+      if (!counterSplit) {
+        onOpenOrder(orderId);
+        return;
+      }
+      setSelectedId(orderId);
+      setTicketOpen(true);
+    },
+    [counterSplit, onOpenOrder]
+  );
+
+  useEffect(() => {
+    const ids = new Set(orders.map((order) => order.id));
+    if (!seenIds.current) {
+      seenIds.current = ids;
+      return;
+    }
+    const fresh = orders.find(
+      (order) => order.current_status === 'pending' && !seenIds.current?.has(order.id)
+    );
+    seenIds.current = ids;
+    if (fresh && fresh.id !== selectedId) setIncomingNumber(fresh.order_number ?? fresh.id);
+  }, [orders, selectedId]);
+
+  useEffect(() => {
+    if (!counterSplit || pane !== 'live' || selectedId) return;
+    if (filtered[0]) setSelectedId(filtered[0].id);
+  }, [counterSplit, pane, selectedId, filtered[0]?.id]);
+
+  const closedOrders = CLOSED_ORDER_GROUPS.flatMap(
+    (group) => (sections?.[group].items ?? []) as BusinessOrder[]
+  );
+  const selectedOrder =
+    filtered.find((order) => order.id === selectedId) ??
+    orders.find((order) => order.id === selectedId) ??
+    closedOrders.find((order) => order.id === selectedId) ??
+    null;
+
+  useEffect(() => {
+    if (pane !== 'history' || !sections) return;
+    sections.completed.setPinned(true);
+    return () => sections.completed.setPinned(false);
+  }, [pane, sections]);
 
   const renderItem = useCallback(
-    ({ item }: { item: BusinessOrder }) => (
-      <BusinessOrderCompactRow
-        order={item}
-        layout={layout}
-        onPressDetails={() => onOpenOrder(item.id)}
-        onOrderMutated={handleMutated}
-      />
-    ),
-    [onOpenOrder, handleMutated, layout]
+    ({ item }: { item: BusinessOrder }) =>
+      counterSplit ? (
+        <BusinessOrderQueueRow
+          order={item}
+          selected={item.id === selectedId}
+          onPress={() => openQueueOrder(item.id)}
+        />
+      ) : (
+        <BusinessOrderCompactRow
+          order={item}
+          layout={layout}
+          onPressDetails={() => onOpenOrder(item.id)}
+          onOrderMutated={handleMutated}
+        />
+      ),
+    [counterSplit, selectedId, openQueueOrder, onOpenOrder, handleMutated, layout]
   );
 
   const renderClosedOrder = useCallback(
-    (order: BusinessOrder) => (
-      <BusinessOrderCompactRow
-        order={order}
-        layout={layout}
-        onPressDetails={() => onOpenOrder(order.id)}
-        onOrderMutated={handleMutated}
-      />
-    ),
-    [onOpenOrder, handleMutated, layout]
+    (order: BusinessOrder) =>
+      counterSplit ? (
+        <BusinessOrderQueueRow
+          order={order}
+          selected={order.id === selectedId}
+          onPress={() => openQueueOrder(order.id)}
+        />
+      ) : (
+        <BusinessOrderCompactRow
+          order={order}
+          layout={layout}
+          onPressDetails={() => onOpenOrder(order.id)}
+          onOrderMutated={handleMutated}
+        />
+      ),
+    [counterSplit, selectedId, openQueueOrder, onOpenOrder, handleMutated, layout]
   );
 
   const filterControls = (
@@ -270,7 +344,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
           <LocationOrdersAvailability allLocations />
         </View>
       ) : null}
-      {!cashMode ? (
+      {!cashMode && pane === 'live' ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -290,7 +364,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
             const defaults: Record<BusinessOrderQueue, string> = {
               confirm: 'Confirm',
               prep: 'Prep',
-              pickup: 'Pickup',
+              pickup: 'Ready',
               issues: 'Issues',
               all: 'All',
             };
@@ -330,7 +404,9 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
                     },
                   ]}
                 >
-                  {t(`orders.queue.${filter}`, defaults[filter])}
+                  {filter === 'all'
+                    ? t('business.orders.counter.allActive', 'All active')
+                    : t(`orders.queue.${filter}`, defaults[filter])}
                 </Text>
               </Pressable>
             );
@@ -360,68 +436,105 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
       {error ? (
         <Text style={{ color: colors.error.main, padding: 16 }}>{error}</Text>
       ) : null}
-      {loading && filtered.length === 0 ? (
+      {pane === 'live' && incomingNumber ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ flex: 1, color: colors.text.primary }}>
+            {t('business.orders.counter.newOrder', 'New order #{{number}} is waiting.', { number: incomingNumber })}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              const fresh = orders.find((order) => order.order_number === incomingNumber || order.id === incomingNumber);
+              if (fresh) openQueueOrder(fresh.id);
+              setIncomingNumber(null);
+            }}
+          >
+            <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
+              {t('business.orders.counter.openNewOrder', 'Open new order')}
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setIncomingNumber(null)}>
+            <Text style={{ color: colors.text.secondary }}>{t('business.orders.counter.dismiss', 'Dismiss')}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {loading && filtered.length === 0 && (pane === 'live' || (pane === 'history' && !summary)) ? (
         <ActivityIndicator style={{ marginTop: 32 }} />
       ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          style={styles.listFlex}
-          contentContainerStyle={[
-            styles.list,
-            tableLayout ? styles.listTable : null,
-            { paddingBottom: listBottomPadding },
-          ]}
-          extraData={layout}
-          ListHeaderComponent={
-            <>
-              {hasClosedSections && filtered.length > 0 ? (
-                <Text
-                  variant="titleSmall"
-                  style={{
-                    color: colors.text.primary,
-                    fontWeight: '700',
-                    marginBottom: 8,
-                  }}
-                >
-                  {t('orders.sections.activeOrders', 'Active orders')}
-                </Text>
-              ) : null}
-              {tableLayout && filtered.length > 0 ? <BusinessOrdersTableHeader layout={layout} /> : null}
-            </>
-          }
-          ListFooterComponent={
-            <>
-              {searching ? <ActivityIndicator style={{ marginVertical: spacing.md }} /> : null}
-              {showSections && sections ? (
-                <OrdersClosedSections
-                  sections={sections}
-                  summary={summary}
-                  renderOrder={renderClosedOrder}
-                />
-              ) : null}
-              {issuesSelected && sections ? (
-                <ClosedOrdersMore section={sections.failed} testID="orders-issues-failed-more" />
-              ) : null}
-              {issuesSelected ? (
-                <IssuesFollowUpLinks />
-              ) : null}
-            </>
-          }
-          refreshControl={
-            <RefreshControl refreshing={loading} onRefresh={() => void refresh()} />
-          }
-          ListEmptyComponent={
-            hasClosedSections || searching ? null : (
-              <Text style={{ textAlign: 'center', marginTop: 24, color: colors.text.secondary }}>
-                {cashMode
-                  ? t('business.orders.empty', 'No orders found')
-                  : t('orders.queue.empty', 'No items in this queue.')}
-              </Text>
-            )
-          }
-        />
+        <View style={{ flex: 1, flexDirection: counterSplit && windowWidth >= 900 ? 'row' : 'column' }}>
+          {counterSplit && windowWidth < 900 && ticketOpen ? null : (
+            <FlatList
+              data={pane === 'history' && !historySearching ? [] : filtered}
+              keyExtractor={(item) => item.id}
+              renderItem={renderItem}
+              style={styles.listFlex}
+              contentContainerStyle={[
+                styles.list,
+                tableLayout ? styles.listTable : null,
+                { paddingBottom: listBottomPadding },
+              ]}
+              extraData={selectedId ?? layout}
+              ListHeaderComponent={
+                tableLayout && filtered.length > 0 ? <BusinessOrdersTableHeader layout={layout} /> : null
+              }
+              ListFooterComponent={
+                <>
+                  {searching ? <ActivityIndicator style={{ marginVertical: spacing.md }} /> : null}
+                  {showSections && sections ? (
+                    <OrdersClosedSections
+                      sections={sections}
+                      summary={summary}
+                      renderOrder={renderClosedOrder}
+                    />
+                  ) : null}
+                  {issuesSelected && sections ? (
+                    <ClosedOrdersMore section={sections.failed} testID="orders-issues-failed-more" />
+                  ) : null}
+                  {issuesSelected ? <IssuesFollowUpLinks /> : null}
+                </>
+              }
+              refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refresh()} />}
+              ListEmptyComponent={
+                historyEmpty ? (
+                  <Text style={{ textAlign: 'center', marginTop: 24, color: colors.text.secondary }}>
+                    {t('business.orders.counter.noHistory', 'No recent history.')}
+                  </Text>
+                ) : pane === 'history' || searching ? null : pane === 'live' && filtered.length === 0 ? (
+                  <View style={{ alignItems: 'center', marginTop: 24, gap: 8 }}>
+                    <Text style={{ color: colors.text.primary, fontWeight: '700' }}>
+                      {cashMode
+                        ? t('business.orders.empty', 'No orders found')
+                        : t('business.orders.counter.noActive', 'No active orders.')}
+                    </Text>
+                    {!cashMode && onOpenHistory ? (
+                      <>
+                        <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
+                          {t('business.orders.counter.noActiveHelp', 'The counter is clear. Recent history is one tap away.')}
+                        </Text>
+                        <Pressable accessibilityRole="button" onPress={onOpenHistory} style={{ minHeight: 44, justifyContent: 'center' }}>
+                          <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
+                            {t('business.orders.counter.openHistory', 'Open recent history')}
+                          </Text>
+                        </Pressable>
+                      </>
+                    ) : null}
+                  </View>
+                ) : null
+              }
+            />
+          )}
+          {counterSplit && (windowWidth >= 900 || ticketOpen) ? (
+            <View style={{ flex: windowWidth >= 900 ? 1.15 : 1, borderLeftWidth: windowWidth >= 900 ? 1 : 0, borderLeftColor: colors.divider }}>
+              <BusinessOrderTicketPane
+                order={selectedOrder}
+                showBack={windowWidth < 900}
+                onBack={() => setTicketOpen(false)}
+                onOpenFull={onOpenOrder}
+                onOrderMutated={handleMutated}
+              />
+            </View>
+          ) : null}
+        </View>
       )}
     </View>
   );
@@ -502,6 +615,7 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
     ordersApi.mode !== 'delegate' ||
     !!persona.activeDelegation?.permissions?.includes('delegation.orders.manage');
   const [state, setState] = useState<SalesScreenState>({ period: 'all', view: 'orders' });
+  const [surface, setSurface] = useState<'live' | 'history' | 'sales'>('live');
   const params = route.params as SalesNavParams | undefined;
   const navKey = params
     ? [params.initialPeriod ?? '', params.initialView ?? '', params.salesNavAt ?? ''].join('|')
@@ -511,7 +625,10 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
     if (appliedNavKey.current === navKey) return;
     appliedNavKey.current = navKey;
     const next = salesStateFromNavParams(params);
-    if (next) setState(next);
+    if (next) {
+      setState(next);
+      setSurface(next.period === 'all' && next.view === 'orders' ? 'live' : 'sales');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- navKey covers the sales params
   }, [navKey]);
 
@@ -532,13 +649,23 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   const data = bounded ? sales.data : null;
 
   const onSelectPeriod = useCallback(
-    (period: OrdersPeriodChoice) => setState((s) => selectPeriod(s, period)),
+    (period: OrdersPeriodChoice) => {
+      setSurface('sales');
+      setState((s) => selectPeriod(s, period));
+    },
     []
   );
   const onSelectView = useCallback(
-    (view: OrdersSalesView) => setState((s) => selectView(s, view)),
+    (view: OrdersSalesView) => {
+      setSurface('sales');
+      setState((s) => selectView(s, view));
+    },
     []
   );
+  const openSales = useCallback(() => {
+    setSurface('sales');
+    setState((s) => (s.period === 'all' ? { period: 'today', view: s.view === 'items' ? 'items' : 'orders' } : s));
+  }, []);
 
   const periodOrders = useMemo(() => {
     const rows = (data?.orders ?? []).map(salesOrderToBusinessOrder);
@@ -548,21 +675,62 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
     );
   }, [data, search, queueFilter]);
 
+  const surfaceSwitch = (
+    <View style={{ flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs }}>
+      {([
+        ['live', t('business.orders.counter.live', 'Live')],
+        ['history', t('business.orders.counter.history', 'History')],
+        ['sales', t('business.orders.counter.sales', 'Sales')],
+      ] as const).map(([id, label]) => {
+        const selected = surface === id;
+        return (
+          <Pressable
+            key={id}
+            testID={'orders-surface-' + id}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => (id === 'sales' ? openSales() : setSurface(id))}
+            style={[
+              styles.queueChip,
+              {
+                borderColor: selected ? colors.primary.main : colors.divider,
+                backgroundColor: selected ? colors.primaryTint : colors.surface,
+              },
+            ]}
+          >
+            <Text style={[styles.queueChipLabel, { color: selected ? colors.primary.main : colors.text.primary }]}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
   const controls = (
     <View testID="orders-sales-controls" style={{ backgroundColor: colors.pageBackground, paddingTop: spacing.xs }}>
-      <OrdersSalesViewSwitch view={state.view} onSelect={onSelectView} />
-      <OrdersPeriodChips view={state.view} period={state.period} onSelect={onSelectPeriod} />
-      {bounded && data ? (
-        <OrdersSalesSummaryStrip summary={data.summary} currency={data.currency} />
+      {surfaceSwitch}
+      {surface === 'sales' ? (
+        <>
+          <OrdersSalesViewSwitch view={state.view} onSelect={onSelectView} />
+          <OrdersPeriodChips view={state.view} period={state.period} onSelect={onSelectPeriod} />
+          {bounded && data ? (
+            <OrdersSalesSummaryStrip summary={data.summary} currency={data.currency} />
+          ) : null}
+        </>
       ) : null}
     </View>
   );
 
-  if (legacyListNeeded(state)) {
+  if (surface !== 'sales' || legacyListNeeded(state)) {
     return (
       <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
         {controls}
-        <BusinessOrdersAllList {...props} />
+        <BusinessOrdersAllList
+          {...props}
+          pane={surface === 'history' ? 'history' : 'live'}
+          onOpenHistory={() => setSurface('history')}
+        />
       </View>
     );
   }
@@ -625,7 +793,7 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
                 const defaults: Record<BusinessOrderQueue, string> = {
                   confirm: 'Confirm',
                   prep: 'Prep',
-                  pickup: 'Pickup',
+                  pickup: 'Ready',
                   issues: 'Issues',
                   all: 'All',
                 };
@@ -742,7 +910,7 @@ const styles = StyleSheet.create({
   queueChip: {
     borderWidth: 1,
     borderRadius: 999,
-    minHeight: 36,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 7,

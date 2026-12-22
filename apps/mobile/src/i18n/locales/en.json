@@ -1359,7 +1359,7 @@
     "queue": {
       "confirm": "Confirm",
       "prep": "Prep",
-      "pickup": "Pickup",
+      "pickup": "Ready",
       "issues": "Issues",
       "all": "All",
       "empty": "No items in this queue."
@@ -4512,6 +4512,30 @@
         },
         "emptyOrders": "No orders in this period.",
         "emptyItems": "No items sold in this period."
+      },
+      "counter": {
+        "live": "Live",
+        "history": "History",
+        "sales": "Sales",
+        "allActive": "All active",
+        "oneItem": "1 item",
+        "units": "{{count}} units",
+        "itemsUnits": "{{items}} items · {{units}} units",
+        "tableEatIn": "Table {{table}} · Eat in",
+        "deliveryArea": "Delivery · {{area}}",
+        "customer": "Customer",
+        "overdue": "Overdue",
+        "noHistory": "No recent history.",
+        "moreItems": "+{{count}} more",
+        "pickOrder": "Select an order to see the items and the next action.",
+        "backToQueue": "Back to queue",
+        "fullOrder": "Full order",
+        "noActive": "No active orders.",
+        "noActiveHelp": "The counter is clear. Recent history is one tap away.",
+        "openHistory": "Open recent history",
+        "newOrder": "New order #{{number}} is waiting.",
+        "openNewOrder": "Open new order",
+        "dismiss": "Dismiss"
       }
     },
     "pickup": {
