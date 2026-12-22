@@ -745,6 +745,38 @@ describe('the path is decided once, at booking creation', () => {
     expect(svc.stripeCaptureService.cancelOrderPaymentIntent).toHaveBeenCalled();
   });
 
+  it('releases a pickup hold whose currency does not match the booking', async () => {
+    const { svc, row } = harness(cardBooking());
+    await svc.processRentalBookingAuthorization({
+      entity_id: 'RB-1',
+      amount: 240,
+      currency: 'USD',
+    });
+    expect(row.status).toBe('reserved');
+    expect(row.payment_status).toBe('pending');
+    expect(svc.stripeCaptureService.cancelOrderPaymentIntent).toHaveBeenCalled();
+  });
+
+  it('releases a pickup hold whose capture deadline ends before the rental', async () => {
+    const { svc, row } = harness(cardBooking());
+    svc.stripeService.retrievePaymentIntent.mockResolvedValue({
+      status: 'requires_capture',
+      latest_charge: {
+        payment_method_details: {
+          card: { capture_before: Date.parse('2026-11-27T12:00:00.000Z') / 1000 },
+        },
+      },
+    });
+    await svc.processRentalBookingAuthorization({
+      entity_id: 'RB-1',
+      amount: 240,
+      currency: 'CAD',
+      stripe_payment_intent_id: 'pi_short',
+    });
+    expect(row.status).toBe('reserved');
+    expect(svc.stripeCaptureService.cancelOrderPaymentIntent).toHaveBeenCalled();
+  });
+
   it('does not start a rental from a declined authorization', async () => {
     const { svc, row } = harness(cardBooking());
     svc.stripeService.retrievePaymentIntent.mockResolvedValue({ status: 'requires_payment_method' });

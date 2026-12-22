@@ -251,3 +251,97 @@ describe('createBusinessRentalListing default deposit (same rule as web edit and
     expect(await createdDeposit({ base_price_per_hour: 40, base_price_per_day: 300, security_deposit_amount: 55 })).toBe(55);
   });
 });
+
+describe('v1 pilot listing and take-home gates', () => {
+  function listingHarness(country: string | undefined) {
+    const s: any = Object.create(RentalsService.prototype);
+    s.requireBusinessId = jest.fn().mockResolvedValue('biz-1');
+    s.assertRentalItemForBusiness = jest.fn().mockResolvedValue('CAD');
+    s.assertLocationForBusiness = jest.fn().mockResolvedValue(country);
+    s.normalizeWeeklyAvailability = jest.fn().mockReturnValue([]);
+    s.upsertWeeklyAvailability = jest.fn().mockResolvedValue(undefined);
+    s.inspectionFlags = { v1PilotEnabled: jest.fn().mockResolvedValue(true) };
+    s.hasuraUserService = {
+      executeMutation: jest.fn().mockResolvedValue({ insert_rental_location_listings_one: { id: 'L1' } }),
+    };
+    return s;
+  }
+
+  it('forces a zero deposit and turns the reservation fee off for a pilot listing', async () => {
+    const s = listingHarness('CA');
+    await s.createBusinessRentalListing({
+      rental_item_id: 'item-1',
+      business_location_id: 'loc-1',
+      units_available: 1,
+      base_price_per_hour: 40,
+      base_price_per_day: 300,
+      security_deposit_amount: 80,
+      reservation_fee_enabled: true,
+    });
+    expect(s.hasuraUserService.executeMutation.mock.calls[0][1].object).toEqual(
+      expect.objectContaining({
+        security_deposit_amount: 0,
+        reservation_fee_enabled: false,
+        units_available: 1,
+      })
+    );
+  });
+
+  it('rejects a pilot listing with more than one unit', async () => {
+    const s = listingHarness('CA');
+    await expect(
+      s.createBusinessRentalListing({
+        rental_item_id: 'item-1',
+        business_location_id: 'loc-1',
+        units_available: 2,
+        base_price_per_hour: 40,
+        base_price_per_day: 300,
+      })
+    ).rejects.toMatchObject({ status: 400, message: 'Pilot listings allow one unit' });
+    expect(s.hasuraUserService.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('refuses a take-home item until the disclaimer is acknowledged', async () => {
+    const s: any = Object.create(RentalsService.prototype);
+    s.requireBusinessId = jest.fn().mockResolvedValue('biz-1');
+    s.hasuraSystemService = { resolveBusinessCurrency: jest.fn() };
+    s.hasuraUserService = { executeMutation: jest.fn() };
+    await expect(
+      s.createBusinessRentalItem({
+        rental_category_id: 'cat-1',
+        name: 'Drill',
+        operation_mode: 'take_home',
+      })
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'Confirm the take-home disclaimer before listing this item',
+    });
+    expect(s.hasuraUserService.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('refuses to publish a take-home listing without the disclaimer', async () => {
+    const s: any = Object.create(RentalsService.prototype);
+    s.requireBusinessId = jest.fn().mockResolvedValue('biz-1');
+    s.hasuraSystemService = {
+      executeQuery: jest.fn().mockResolvedValue({
+        rental_location_listings_by_pk: {
+          deleted_at: null,
+          moderation_status: 'draft',
+          rental_item: {
+            id: 'item-1',
+            business_id: 'biz-1',
+            deleted_at: null,
+            operation_mode: 'take_home',
+            take_home_acknowledged: false,
+          },
+        },
+      }),
+      executeMutation: jest.fn(),
+    };
+    await expect(s.publishBusinessRentalListing('listing-1')).rejects.toMatchObject({
+      status: 400,
+      message: 'Confirm the take-home disclaimer before publishing',
+    });
+    expect(s.hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+  });
+});
