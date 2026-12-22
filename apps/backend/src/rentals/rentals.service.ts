@@ -6961,6 +6961,14 @@ export class RentalsService {
     if (latest && decision !== 'replace') {
       return { tx: latest, send: decision === 'send' };
     }
+    if (latest) {
+      const live = latest.status === 'pending' || latest.status === 'processing';
+      if (!live) {
+        await this.clearRentalMomoKey(latest.id);
+      } else if (!(await this.supersedeStaleRentalMomo(latest))) {
+        return { tx: latest, send: false };
+      }
+    }
     const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
     return { tx, send: true };
   }

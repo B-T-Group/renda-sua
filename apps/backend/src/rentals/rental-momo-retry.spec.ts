@@ -139,4 +139,39 @@ describe('resumeRentalMomoTransaction', () => {
     expect(opened).toEqual({ tx: winner, send: false });
     expect(svc.mobilePaymentsDatabaseService.createTransaction).not.toHaveBeenCalled();
   });
+
+  it('clears the idempotency key when a stale pending row flips to failed before CAS', async () => {
+    const existing = {
+      id: 'tx-old',
+      reference: 'cold',
+      status: 'pending',
+      transaction_id: 'feda-1',
+      created_at: stale,
+      provider: 'fedapay',
+    };
+    const failedRow = {
+      ...existing,
+      status: 'failed',
+    };
+    const svc = serviceWith(existing);
+    svc.findRentalMomoByKey = jest
+      .fn()
+      .mockResolvedValueOnce(existing)
+      .mockResolvedValueOnce(failedRow);
+    svc.mobilePaymentsDatabaseService.updateTransactionIfStatus.mockResolvedValue(
+      false
+    );
+    const opened = await svc.resumeRentalMomoTransaction(data);
+    expect(svc.mobilePaymentsDatabaseService.updateTransaction).toHaveBeenCalledWith(
+      'tx-old',
+      { idempotency_key: null }
+    );
+    expect(svc.mobilePaymentsDatabaseService.createTransaction).toHaveBeenCalledWith(
+      data
+    );
+    expect(opened).toEqual({
+      tx: { id: 'tx-new', reference: 'cnewref' },
+      send: true,
+    });
+  });
 });
