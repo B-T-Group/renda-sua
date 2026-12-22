@@ -10,7 +10,8 @@ import {
   Typography,
 } from '@mui/material';
 import { Refresh as RefreshIcon } from '@mui/icons-material';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useBusinessOrdersLiveRevision } from '../../hooks/useBusinessOrdersLive';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
@@ -48,6 +49,7 @@ const DelegateOrdersPageInner: React.FC = () => {
   const { isDelegationContext, activeDelegation } = useUserProfileContext();
   // ?period= / ?view= choose the period and Orders | By item.
   const sales = useBusinessSalesPageState();
+  const liveRevision = useBusinessOrdersLiveRevision();
   const salesBounded = sales.bounded || sales.view === 'items';
   const canReadOrders =
     !!activeDelegation?.permissions?.includes(DELEGATION_PERMISSIONS.ORDERS_READ);
@@ -62,7 +64,17 @@ const DelegateOrdersPageInner: React.FC = () => {
     delegate: true,
     period: sales.period === 'all' ? 'today' : sales.period,
     status: sales.status,
+    liveRevision,
   });
+  // Live order changes (delegate Hasura subscription): refresh the visible list once
+  // per coalesced change. Period / By item views refresh through liveRevision above.
+  const seenLiveRevision = useRef(liveRevision);
+  useEffect(() => {
+    if (liveRevision === seenLiveRevision.current) return;
+    seenLiveRevision.current = liveRevision;
+    if (!listEnabled) return;
+    void refreshOrders();
+  }, [liveRevision, refreshOrders, listEnabled]);
   const [queue, setQueue] = useState<BusinessOrderQueue>('confirm');
   const [search, setSearch] = useState('');
 
