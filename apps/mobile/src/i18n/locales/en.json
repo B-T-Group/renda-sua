@@ -11923,6 +11923,8 @@
       "deal": "Deal",
       "notNow": "Not available right now",
       "addA11y": "Add {{name}} to cart",
+      "removeOneA11y": "Remove one {{name}} from cart",
+      "addOneA11y": "Add one more {{name}} to cart",
       "hoursTitle": "Opening hours",
       "share": "Share",
       "shareMessage": "See the {{name}} menu on Rendasua: {{url}}"

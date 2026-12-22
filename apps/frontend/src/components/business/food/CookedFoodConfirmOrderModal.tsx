@@ -184,7 +184,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
     return parsed;
   }, [customMinutes, selectedMinutes]);
 
-  const handleConfirmReady = useCallback(async (eatInUnavailable = false, skipTable = false) => {
+  const handleConfirmReady = useCallback(async (eatInUnavailable = false) => {
     setError('');
     const readyInInput = {
       storePayAfter,
@@ -210,7 +210,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
       return;
     }
     const chosen =
-      !eatInUnavailable && !skipTable && orderTakesTable(order) ? resolvedTable : null;
+      !eatInUnavailable && orderTakesTable(order) ? resolvedTable : null;
     const tableLabel = chosen?.label ?? null;
     const tableId = chosen?.tableId ?? null;
     setSubmitting(true);
@@ -356,10 +356,6 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
             typedTable={typedTable}
             onClose={onClose}
             onConfirm={() => void handleConfirmReady(false)}
-            onConfirmWithout={() => {
-              setPick(null);
-              void handleConfirmReady(false, true);
-            }}
             onNoTable={() => void handleConfirmReady(true)}
           />
         ) : step === 1 ? (
@@ -843,7 +839,6 @@ function TableFirstActions({
   typedTable,
   onClose,
   onConfirm,
-  onConfirmWithout,
   onNoTable,
 }: {
   busy: boolean;
@@ -851,7 +846,6 @@ function TableFirstActions({
   typedTable: string | null;
   onClose: () => void;
   onConfirm: () => void;
-  onConfirmWithout: () => void;
   onNoTable: () => void;
 }) {
   const { t } = useTranslation();
@@ -863,7 +857,7 @@ function TableFirstActions({
             table: tableCore(typedTable),
             m: readyMinutes,
           })
-        : t('orders.eatInTable.confirmPickTable', 'Add a table to confirm');
+        : t('orders.eatInTable.confirmWithout', 'Confirm without a table');
   return (
     <Stack spacing={1} width="100%">
       <Button
@@ -871,33 +865,22 @@ function TableFirstActions({
         variant="contained"
         size="large"
         onClick={onConfirm}
-        disabled={busy || readyMinutes == null || !typedTable}
-        startIcon={<CheckCircle />}
+        disabled={busy || readyMinutes == null}
       >
         {busy ? t('orders.confirmModal.confirming', 'Confirming...') : label}
       </Button>
-      <Box display="flex" justifyContent="space-between" flexWrap="wrap" gap={1}>
-        <Button onClick={onClose} disabled={busy}>
-          {t('common.back', 'Back')}
-        </Button>
-        <Box display="flex" gap={1}>
-          <Button
-            data-testid="confirm-without-table"
-            onClick={onConfirmWithout}
-            disabled={busy || readyMinutes == null}
-          >
-            {t('orders.eatInTable.confirmWithout', 'Confirm without a table')}
-          </Button>
-          <Button
-            data-testid="confirm-no-table-free"
-            color="inherit"
-            onClick={onNoTable}
-            disabled={busy || readyMinutes == null}
-          >
-            {t('orders.eatIn.noTable', 'No table free')}
-          </Button>
-        </Box>
-      </Box>
+      <Button
+        data-testid="confirm-no-table-free"
+        variant="outlined"
+        color="inherit"
+        onClick={onNoTable}
+        disabled={busy || readyMinutes == null}
+      >
+        {t('orders.eatIn.noTable', 'No table free')}
+      </Button>
+      <Button onClick={onClose} disabled={busy}>
+        {t('common.back', 'Back')}
+      </Button>
     </Stack>
   );
 }

@@ -156,6 +156,20 @@ function RestaurantMenuScreen() {
     [auth.isAuthenticated, busyDish, t, variantFlow]
   );
 
+  // Remove one of this dish: the most recently added line of the listing goes down by one
+  // (or is removed at 1, or at its minimum order quantity). No network call: cart lines are local.
+  const removeDish = useCallback(
+    (dish: RestaurantDish) => {
+      const lines = cart.items.filter((l) => l.inventoryItemId === dish.inventory_item_id);
+      const line = lines[lines.length - 1];
+      if (!line) return;
+      const min = line.itemData.minOrderQuantity ?? 1;
+      if (line.quantity - 1 < Math.max(1, min)) cart.removeLine(line.inventoryItemId, line.variantId);
+      else cart.updateQuantity(line.inventoryItemId, line.quantity - 1, line.variantId);
+    },
+    [cart]
+  );
+
   const openDish = useCallback(
     (dish: RestaurantDish) => navigation.navigate('InventoryItemDetail', { inventoryItemId: dish.inventory_item_id }),
     [navigation]
@@ -240,6 +254,7 @@ function RestaurantMenuScreen() {
           busy={busyDish === item.dish.inventory_item_id}
           onOpen={openDish}
           onAdd={addDish}
+          onRemove={removeDish}
         />
       );
     },
@@ -543,6 +558,7 @@ function DishRow({
   busy,
   onOpen,
   onAdd,
+  onRemove,
 }: {
   dish: RestaurantDish;
   mode: RestaurantOrderMode;
@@ -551,6 +567,7 @@ function DishRow({
   busy: boolean;
   onOpen: (dish: RestaurantDish) => void;
   onAdd: (dish: RestaurantDish) => void;
+  onRemove: (dish: RestaurantDish) => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -609,7 +626,48 @@ function DishRow({
             <MaterialCommunityIcons name="silverware-variant" size={30} color={colors.accent.text} />
           )}
         </View>
-        {unavailable ? null : (
+        {unavailable ? null : inCart > 0 ? (
+          <View
+            style={[styles.stepper, { backgroundColor: colors.primary.main, borderColor: colors.primary.main }]}
+            testID={`menu-stepper-${dish.inventory_item_id}`}
+          >
+            <Pressable
+              onPress={() => onRemove(dish)}
+              accessibilityRole="button"
+              accessibilityLabel={t('restaurants.menu.removeOneA11y', 'Remove one {{name}} from cart', {
+                name: dish.name,
+              })}
+              hitSlop={{ top: 8, bottom: 8, left: 8 }}
+              style={styles.stepBtn}
+              testID={`menu-remove-${dish.inventory_item_id}`}
+            >
+              <MaterialCommunityIcons name="minus" size={18} color={colors.primary.contrast} />
+            </Pressable>
+            <Text
+              style={[styles.addCount, styles.stepQty, { color: colors.primary.contrast }]}
+              testID={`menu-qty-${dish.inventory_item_id}`}
+            >
+              {inCart}
+            </Text>
+            <Pressable
+              onPress={() => onAdd(dish)}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={t('restaurants.menu.addOneA11y', 'Add one more {{name}} to cart', {
+                name: dish.name,
+              })}
+              hitSlop={{ top: 8, bottom: 8, right: 8 }}
+              style={styles.stepBtn}
+              testID={`menu-add-${dish.inventory_item_id}`}
+            >
+              {busy ? (
+                <ActivityIndicator size="small" color={colors.primary.contrast} />
+              ) : (
+                <MaterialCommunityIcons name="plus" size={18} color={colors.primary.contrast} />
+              )}
+            </Pressable>
+          </View>
+        ) : (
           <Pressable
             onPress={() => onAdd(dish)}
             accessibilityRole="button"
@@ -618,16 +676,14 @@ function DishRow({
             style={[
               styles.addBtn,
               {
-                backgroundColor: inCart > 0 ? colors.primary.main : colors.surface,
+                backgroundColor: colors.surface,
                 borderColor: colors.border,
               },
             ]}
             testID={`menu-add-${dish.inventory_item_id}`}
           >
             {busy ? (
-              <ActivityIndicator size="small" color={inCart > 0 ? colors.primary.contrast : colors.primary.main} />
-            ) : inCart > 0 ? (
-              <Text style={[styles.addCount, { color: colors.primary.contrast }]}>{inCart}</Text>
+              <ActivityIndicator size="small" color={colors.primary.main} />
             ) : (
               <MaterialCommunityIcons name="plus" size={20} color={colors.primary.main} />
             )}
@@ -783,6 +839,27 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   addCount: { fontFamily: fontFamily.bold, fontSize: 14 },
+  // Anchored to the thumbnail's bottom-right like the + button; grows left over the photo, not the text.
+  stepper: {
+    position: 'absolute',
+    right: -6,
+    bottom: -6,
+    height: 34,
+    minWidth: 92,
+    paddingHorizontal: 1,
+    borderRadius: 17,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  stepBtn: { width: 30, height: 32, alignItems: 'center', justifyContent: 'center' },
+  stepQty: { minWidth: 18, textAlign: 'center' },
   errorBox: { padding: 24, alignItems: 'center' },
   hoursRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   cartBar: {
