@@ -1367,7 +1367,7 @@
     "queue": {
       "confirm": "Confirmer",
       "prep": "Préparer",
-      "pickup": "Retrait",
+      "pickup": "Prêt",
       "issues": "Problèmes",
       "all": "Tout",
       "empty": "Aucun élément dans cette file."
@@ -4477,6 +4477,30 @@
         },
         "emptyOrders": "Aucune commande sur cette période.",
         "emptyItems": "Aucun article vendu sur cette période."
+      },
+      "counter": {
+        "live": "En cours",
+        "history": "Historique",
+        "sales": "Ventes",
+        "allActive": "Toutes actives",
+        "oneItem": "1 article",
+        "units": "{{count}} unités",
+        "itemsUnits": "{{items}} articles · {{units}} unités",
+        "tableEatIn": "Table {{table}} · Sur place",
+        "deliveryArea": "Livraison · {{area}}",
+        "customer": "Client",
+        "overdue": "En retard",
+        "noHistory": "Aucun historique récent.",
+        "moreItems": "+{{count}} de plus",
+        "pickOrder": "Choisissez une commande pour voir les articles et la prochaine action.",
+        "backToQueue": "Retour à la file",
+        "fullOrder": "Commande complète",
+        "noActive": "Aucune commande active.",
+        "noActiveHelp": "Le comptoir est libre. L’historique récent est à un geste.",
+        "openHistory": "Ouvrir l’historique récent",
+        "newOrder": "La nouvelle commande nº {{number}} attend.",
+        "openNewOrder": "Ouvrir la nouvelle commande",
+        "dismiss": "Fermer"
       }
     },
     "firstOrder": {
