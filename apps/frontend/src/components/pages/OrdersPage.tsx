@@ -40,7 +40,11 @@ import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
-import { useOrders, type OrderFilters } from '../../hooks';
+import { useOrders, type OrderFilters } from '../../hooks/useOrders';
+import { useBusinessOrderSales } from '../../hooks/useBusinessOrderSales';
+import BusinessSalesControls from '../business/orders/BusinessSalesControls';
+import BusinessSalesResults from '../business/orders/BusinessSalesResults';
+import { useBusinessSalesPageState } from '../business/orders/useBusinessSalesPageState';
 import { useBusinessLocations } from '../../hooks/useBusinessLocations';
 import {
   ordersLocationFromSearch,
@@ -168,17 +172,43 @@ const OrdersPage: React.FC = () => {
   const [queueFilter, setQueueFilter] =
     useState<BusinessOrderQueue>('all');
 
-  // Use unified orders hook that handles user type on backend
-  const {
-    orders: fetchedOrders,
-    loading,
-    error,
-    fetchOrders,
-    refreshOrders,
-  } = useOrders();
   const liveRevision = useBusinessOrdersLiveRevision();
   const seenLiveRevision = useRef(liveRevision);
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Business owners: ?period= / ?view= choose the period and Orders | By item.
+  const sales = useBusinessSalesPageState();
+  const businessPersona = profile?.user_type_id === 'business';
+  const salesUiActive =
+    businessPersona && searchParams.get('cashReconciliation') !== 'pending';
+  const salesBounded = salesUiActive && (sales.bounded || sales.view === 'items');
+  // Wait for the profile before the first list load so a business opening a
+  // bounded period (e.g. /orders?period=today) never calls GET /orders.
+  // Before the profile is known, only hold the list back when the URL asks
+  // for a bounded period, so client/agent orders load exactly as before.
+  const listEnabled = profile
+    ? !(businessPersona && salesBounded)
+    : !(sales.bounded || sales.view === 'items');
+
+  // Use unified orders hook that handles user type on backend
+  const {
+    orders: fetchedOrders,
+    loading: listLoading,
+    error,
+    fetchOrders,
+    refreshOrders,
+  } = useOrders({ enabled: listEnabled });
+  const salesLocationId = businessPersona
+    ? ordersLocationFromSearch(searchParams.toString())
+    : null;
+  const salesData = useBusinessOrderSales({
+    enabled: salesBounded,
+    period: sales.period === 'all' ? 'today' : sales.period,
+    status: sales.status,
+    locationId: salesLocationId,
+    liveRevision,
+  });
+  const loading = salesBounded ? salesData.loading : listLoading;
 
   // Deep link from the pay-after confirm dialog: /orders?queue=prep
   const queueParam = searchParams.get('queue');
@@ -208,9 +238,10 @@ const OrdersPage: React.FC = () => {
   useEffect(() => {
     const changed = lastLocationId.current !== locationId;
     lastLocationId.current = locationId;
+    if (!listEnabled) return;
     if (isCashReconciliationView || (!locationId && !changed)) return;
     void fetchOrders(withLocationFilter({}, locationId));
-  }, [locationId, isCashReconciliationView, fetchOrders]);
+  }, [locationId, isCashReconciliationView, fetchOrders, listEnabled]);
 
   // The unfiltered first load can land after the filtered one; never show
   // another location's orders while a location is selected.
@@ -241,9 +272,13 @@ const OrdersPage: React.FC = () => {
   useEffect(() => {
     if (userType !== 'business') return;
     if (liveRevision === seenLiveRevision.current) return;
+    if (!listEnabled) {
+      seenLiveRevision.current = liveRevision;
+      return;
+    }
     seenLiveRevision.current = liveRevision;
     void refreshOrders(true);
-  }, [liveRevision, refreshOrders, userType]);
+  }, [liveRevision, refreshOrders, userType, listEnabled]);
 
   useEffect(() => {
     if (!isCashReconciliationView) {
@@ -264,7 +299,7 @@ const OrdersPage: React.FC = () => {
       },
       { replace: true }
     );
-    void fetchOrders({});
+    if (listEnabled) void fetchOrders({});
   };
 
   const handleFilterChange = (newFilters: Partial<OrderFilters>) => {
@@ -272,6 +307,7 @@ const OrdersPage: React.FC = () => {
   };
 
   const handleApplyFilters = () => {
+    if (!listEnabled) return;
     fetchOrders(withLocationFilter(filters, locationId));
   };
 
@@ -283,6 +319,7 @@ const OrdersPage: React.FC = () => {
       dateTo: '',
     };
     setFilters(clearedFilters);
+    if (!listEnabled) return;
     fetchOrders(withLocationFilter(clearedFilters, locationId));
   };
 
@@ -549,6 +586,11 @@ const OrdersPage: React.FC = () => {
     </Stack>
   );
 
+  const handleRefresh = () => {
+    if (salesBounded) salesData.refresh();
+    else if (listEnabled) void refreshOrders();
+  };
+
   const headerRow = (
     <Box
       sx={{
@@ -592,7 +634,7 @@ const OrdersPage: React.FC = () => {
         )}
         <Button
           variant="outlined"
-          onClick={() => refreshOrders()}
+          onClick={handleRefresh}
           startIcon={<Refresh />}
           sx={{
             display: { xs: 'none', sm: 'flex' },
@@ -602,7 +644,7 @@ const OrdersPage: React.FC = () => {
           {t('common.refresh', 'Refresh')}
         </Button>
         <IconButton
-          onClick={() => refreshOrders()}
+          onClick={handleRefresh}
           aria-label={t('common.refresh', 'Refresh')}
           sx={{
             display: { xs: 'flex', sm: 'none' },
@@ -659,6 +701,28 @@ const OrdersPage: React.FC = () => {
           </Alert>
         )}
 
+        {salesUiActive ? (
+          <BusinessSalesControls
+            view={sales.view}
+            period={sales.period}
+            status={sales.status}
+            bounded={salesBounded}
+            onPeriodChange={sales.setPeriod}
+            onViewChange={sales.setView}
+            onStatusChange={sales.setStatus}
+          />
+        ) : null}
+
+        {salesBounded ? (
+          <BusinessSalesResults
+            view={sales.view}
+            data={salesData.data}
+            loading={salesData.loading}
+            error={salesData.error}
+            onRetry={salesData.refresh}
+          />
+        ) : (
+          <>
         {/* Stats Cards — business / agent only (client uses hub segments) */}
         {!isOrdersClient && loading ? (
           <Grid container spacing={2} sx={{ mb: 4 }}>
@@ -1060,7 +1124,7 @@ const OrdersPage: React.FC = () => {
               <Button
                 color="inherit"
                 size="small"
-                onClick={() => refreshOrders()}
+                onClick={handleRefresh}
               >
                 {t('common.retry', 'Retry')}
               </Button>
@@ -1176,6 +1240,8 @@ const OrdersPage: React.FC = () => {
               />
             ))}
           </Box>
+        )}
+          </>
         )}
       </Container>
     </>

@@ -6696,6 +6696,50 @@
       "trustHint": "Verified stores get more customer trust.",
       "cta": "Upload ID",
       "later": "Later"
+    },
+    "sales": {
+      "period": {
+        "label": "Period",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "7d": "7 days",
+        "30d": "30 days",
+        "all": "All"
+      },
+      "view": {
+        "label": "View",
+        "orders": "Orders",
+        "items": "By item"
+      },
+      "status": {
+        "label": "Status",
+        "all": "All",
+        "active": "Active",
+        "completed": "Completed"
+      },
+      "summary": {
+        "orders": "Orders",
+        "itemsSold": "Items sold",
+        "revenue": "Your sales",
+        "itemTax": "Item tax"
+      },
+      "order": {
+        "itemTax": "Item tax",
+        "eatIn": "Eat-in",
+        "pickup": "Pickup"
+      },
+      "items": {
+        "item": "Item",
+        "quantitySold": "Sold",
+        "orderCount": "Orders",
+        "revenue": "Your sales",
+        "inOrders_one": "In {{count}} order",
+        "inOrders_other": "In {{count}} orders"
+      },
+      "empty": {
+        "orders": "No orders in this period.",
+        "items": "No items sold in this period."
+      }
     }
   },
   "client": {
