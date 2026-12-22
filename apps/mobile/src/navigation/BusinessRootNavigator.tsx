@@ -78,6 +78,7 @@ import BusinessAiImageCleanupReviewScreen from '../screens/business/BusinessAiIm
 import BusinessReviewQueueScreen from '../screens/business/BusinessReviewQueueScreen';
 import BusinessReviewItemScreen from '../screens/business/BusinessReviewItemScreen';
 import BusinessStockAvailabilityConfirmScreen from '../screens/business/BusinessStockAvailabilityConfirmScreen';
+import BusinessStorePosterScreen from '../screens/business/BusinessStorePosterScreen';
 import BusinessClientCitiesScreen from '../screens/business/BusinessClientCitiesScreen';
 import BusinessInsightsScreen from '../screens/business/BusinessInsightsScreen';
 import BusinessAiTokensScreen from '../screens/business/BusinessAiTokensScreen';
@@ -566,6 +567,14 @@ export function BusinessRootNavigator() {
           options={{
             title: t('business.reviewQueue.pagerTitle', 'Review'),
             headerBackTitle: t('business.reviewQueue.title', 'Ready to review'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessStorePoster"
+          component={BusinessStorePosterScreen}
+          options={{
+            title: t('business.storePoster.title', 'Store poster'),
+            headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
           }}
         />
         <RootStack.Screen

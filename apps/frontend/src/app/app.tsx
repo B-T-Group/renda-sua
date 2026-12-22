@@ -12,6 +12,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import * as LazyPages from './lazy-routes';
+import { isStorePosterRoute } from '../utils/storeQr';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import ItemEditRedirect from '../components/routing/ItemEditRedirect';
 import { AddPhoneBanner } from '../components/auth/AddPhoneBanner';
@@ -111,14 +112,16 @@ function App() {
 
   const isHomePage = location.pathname === '/' && !isAuthenticated;
   const isSignupPage = location.pathname === '/signup';
+  // Standalone print page: no site chrome, so nothing covers the poster or its QR.
+  const isStorePosterPage = isStorePosterRoute(location.pathname);
 
   // Determine which bottom nav should be visible (only one at a time)
   const earnFlowCovering = useAgentEarnFlowCovering();
-  const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering;
-  const showClientBottomNav = userType === 'client' && isMobile;
+  const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering && !isStorePosterPage;
+  const showClientBottomNav = userType === 'client' && isMobile && !isStorePosterPage;
   // Suppress guest bottom nav on homepage (it competes with the scroll story) and on /signup
   // (the chooser already has a log-in link; an 80px nav would push the four goals off a small phone).
-  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage && !isSignupPage;
+  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage && !isSignupPage && !isStorePosterPage;
   const hasMobileBottomNav =
     showAgentBottomNav || showClientBottomNav || showGuestBottomNav;
   const whatsappBottomOffset = hasMobileBottomNav ? 92 : 24;
@@ -142,6 +145,7 @@ function App() {
     isMobile,
   });
   const shouldHideWhatsappWidget =
+    isStorePosterPage ||
     isAssistantPage ||
     isSignupPage ||
     (isMobile && (isItemDetailPage || isPlaceOrderFlowPage)) ||
@@ -236,19 +240,19 @@ function App() {
           flexDirection: 'column',
         }}
       >
-        {earnFlowCovering ? null : <Header assistantEntry={assistantEntry.headerEntry} />}
-        <AddPhoneBanner />
+        {earnFlowCovering || isStorePosterPage ? null : <Header assistantEntry={assistantEntry.headerEntry} />}
+        {isStorePosterPage ? null : <AddPhoneBanner />}
 
         <Box
           sx={{
             flex: 1,
-            py: isHomePage || isAssistantPage || isSignupPage ? 0 : (isBusinessItemsCatalog ? { xs: 1, sm: 1.5 } : 4),
+            py: isHomePage || isAssistantPage || isSignupPage || isStorePosterPage ? 0 : (isBusinessItemsCatalog ? { xs: 1, sm: 1.5 } : 4),
             // The assistant is a full-height column that reserves the bottom nav itself.
             paddingBottom: isAssistantPage
               ? 0
               : showAgentBottomNav || showClientBottomNav || showGuestBottomNav
                 ? { xs: '80px', md: isBusinessItemsCatalog ? 1.5 : 4 }
-                : isHomePage || isSignupPage
+                : isHomePage || isSignupPage || isStorePosterPage
                   ? 0
                   : isBusinessItemsCatalog
                     ? { xs: 1, sm: 1.5 }
@@ -1320,18 +1324,18 @@ function App() {
         {/* The assistant chat fills the viewport, so a footer below it would only make the page scroll. */}
         {/* Signup is a focused first-run flow: the marketing footer would make the
             intro and chooser pages long, which is what left the chooser pre-scrolled. */}
-        {!isAssistantPage && !isSignupPage && !earnFlowCovering && <Footer />}
+        {!isAssistantPage && !isSignupPage && !isStorePosterPage && !earnFlowCovering && <Footer />}
 
         {/* Agent Bottom Navigation - Only visible for agents on mobile */}
-        <AgentBottomNav />
+        {!isStorePosterPage && <AgentBottomNav />}
 
         {/* Client Bottom Navigation - Only visible for clients on mobile */}
-        <ClientBottomNav />
+        {!isStorePosterPage && <ClientBottomNav />}
 
         {/* Guest Bottom Navigation - Only visible for unauthenticated users on mobile.
             Hidden on /signup: #1036 turned off the reserved padding, but the bar itself
             still rendered and covered the last chooser cards. */}
-        {!isSignupPage && <GuestBottomNav />}
+        {!isSignupPage && !isStorePosterPage && <GuestBottomNav />}
 
         {/* Hidden on /signup so the bubbles cannot cover Log in / the last chooser cards. */}
         <DeferredFloatingWhatsApp
@@ -1340,7 +1344,7 @@ function App() {
         />
 
         <DeferredAssistantLauncher
-          hidden={!assistantEntry.showLauncher || isSignupPage || earnFlowCovering}
+          hidden={!assistantEntry.showLauncher || isSignupPage || isStorePosterPage || earnFlowCovering}
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}
@@ -1366,7 +1370,7 @@ function App() {
         <RoleIntroGate isAuthenticated={isAuthenticated} />
         {/* Hidden on /signup: after the intro, leftover scroll made this "Open in App"
             bar appear and cover Rent / Agent on small phones. */}
-        {!isSignupPage && <StickyDownloadBar />}
+        {!isSignupPage && !isStorePosterPage && <StickyDownloadBar />}
       </Box>
       </AgentContractProvider>
       </OrderReadyReminderProvider>
