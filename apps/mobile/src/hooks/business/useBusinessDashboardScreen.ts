@@ -652,6 +652,23 @@ export function useBusinessDashboardScreen(
     navigation.navigate('BusinessInsights');
   }, [navigation]);
 
+  // Today's figures open the Orders tab on Today (sales: By item, orders: Orders).
+  // salesNavAt changes on every tap so an Orders tab that is already mounted applies it again.
+  const onOpenTodaySales = useCallback(() => {
+    navigateBusinessOrdersTab(navigation, {
+      initialPeriod: 'today',
+      initialView: 'items',
+      salesNavAt: Date.now(),
+    });
+  }, [navigation]);
+  const onOpenTodayOrders = useCallback(() => {
+    navigateBusinessOrdersTab(navigation, {
+      initialPeriod: 'today',
+      initialView: 'orders',
+      salesNavAt: Date.now(),
+    });
+  }, [navigation]);
+
   const businessId = me?.business?.id;
   const showPreviewStoreCta = !!businessId && !error;
   const [goLiveOpen, setGoLiveOpen] = useState(false);
@@ -1259,6 +1276,8 @@ export function useBusinessDashboardScreen(
     onSetupViewItems,
     onSetupRefresh,
     onOpenInsights,
+    onOpenTodaySales,
+    onOpenTodayOrders,
     onPreviewStore,
     onRefresh,
     retry: refresh,

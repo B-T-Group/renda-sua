@@ -4,6 +4,11 @@
 
 import { api } from './apiClient';
 import { buildOrdersQuery } from '../utils/ordersPageQuery';
+import { businessSalesPath } from '../utils/businessOrderSales';
+import type {
+  BusinessSalesQuery,
+  BusinessSalesResponse,
+} from '../types/business/orderSales';
 import type {
   BusinessOrder,
   BusinessOrderFilters,
@@ -60,6 +65,10 @@ export const delegateApi = {
         undefined,
         { signal: page.signal }
       ),
+
+    /** Orders of a period, their summary and sales by item, at the delegation location. */
+    sales: (query: BusinessSalesQuery): Promise<BusinessSalesResponse> =>
+      api.get<BusinessSalesResponse>(businessSalesPath('delegate', query)),
 
     summary: (): Promise<{ success: boolean; summary: OrdersSummary }> =>
       api.get('/delegate/orders/summary'),

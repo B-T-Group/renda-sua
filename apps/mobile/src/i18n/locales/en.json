@@ -4474,7 +4474,34 @@
       "useDifferentPhone": "Use a different phone number",
       "clientPhone": "Client phone",
       "printLabelTitle": "Shipping label",
-      "printLabelWebHint": "Print shipping labels from the business dashboard on rendasua.com for now."
+      "printLabelWebHint": "Print shipping labels from the business dashboard on rendasua.com for now.",
+      "sales": {
+        "period": {
+          "today": "Today",
+          "yesterday": "Yesterday",
+          "7d": "7 days",
+          "30d": "30 days",
+          "all": "All"
+        },
+        "view": {
+          "orders": "Orders",
+          "items": "By item"
+        },
+        "summary": {
+          "orders": "Orders",
+          "items": "Items sold",
+          "revenue": "Your sales",
+          "itemTax": "Item taxes (separate): {{amount}}"
+        },
+        "item": {
+          "sold": "{{count}} sold",
+          "sold_plural": "{{count}} sold",
+          "orders": "{{count}} order",
+          "orders_plural": "{{count}} orders"
+        },
+        "emptyOrders": "No orders in this period.",
+        "emptyItems": "No items sold in this period."
+      }
     },
     "pickup": {
       "momoNavTitle": "Waiting for payment",
