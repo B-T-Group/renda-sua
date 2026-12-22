@@ -12,6 +12,7 @@ import { OrderMessageHeaderButton } from '@/components/orders/OrderMessageHeader
 import { useTheme } from '@/contexts/ThemeContext';
 import { useStore } from '@/stores/RootStore';
 import { DelegateOrdersApiProvider } from '@/contexts/OrdersApiContext';
+import { useDelegateOrdersLive } from '@/hooks/business/useDelegateOrdersLive';
 import { BusinessOrdersListView } from '@/screens/business/BusinessOrdersListScreen';
 import OrderDetailBusinessView from '@/screens/business/OrderDetailBusinessView';
 import UserOrderMessagesScreen from '@/screens/shared/UserOrderMessagesScreen';
@@ -318,6 +319,8 @@ function DelegateRootNavigatorInner() {
 }
 
 export function DelegateRootNavigator() {
+  // One live orders subscription for the whole delegate shell (list, periods, detail).
+  useDelegateOrdersLive();
   return (
     <DelegateOrdersApiProvider>
       <View style={styles.wrapper}>

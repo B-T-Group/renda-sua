@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   businessHasuraRoleHeaders,
+  delegateHasuraRoleHeaders,
   decodeHasuraAllowedRoles,
   tokenAllowsHasuraRole,
 } from './jwtHasura';
@@ -47,6 +48,27 @@ describe('jwtHasura', () => {
           'https://hasura.io/jwt/claims': { 'x-hasura-allowed-roles': ['client'] },
         }),
         'business'
+      )
+    ).toEqual({});
+  });
+
+  it('sends the user role header only for a delegation session whose token allows user', () => {
+    const delegateToken = token({
+      'https://hasura.io/jwt/claims': {
+        'x-hasura-allowed-roles': ['user'],
+      },
+    });
+    expect(delegateHasuraRoleHeaders(delegateToken, true)).toEqual({
+      'x-hasura-role': 'user',
+    });
+    expect(delegateHasuraRoleHeaders(delegateToken, false)).toEqual({});
+    expect(delegateHasuraRoleHeaders(null, true)).toEqual({});
+    expect(
+      delegateHasuraRoleHeaders(
+        token({
+          'https://hasura.io/jwt/claims': { 'x-hasura-allowed-roles': ['client'] },
+        }),
+        true
       )
     ).toEqual({});
   });
