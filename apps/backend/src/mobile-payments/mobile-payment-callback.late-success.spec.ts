@@ -282,6 +282,24 @@ describe('MobilePaymentCallbackProcessor late success on superseded order tx', (
     );
   });
 
+  it('recovers a rental collect the renter approved after a stale retry', async () => {
+    const tx = {
+      ...supersededTx,
+      payment_entity: 'rental_booking',
+      error_code: 'SUPERSEDED_BY_RETRY',
+      entity_id: 'RB-25496310',
+    };
+    const { processor, handler, accountsService, databaseService } = build(tx, 'applied');
+    await processor.processFreemopayCallback(callback('SUCCESS') as any);
+    expect(accountsService.registerDepositIfNotExists).toHaveBeenCalled();
+    expect(handler.onLateSuccessAfterSupersede).toHaveBeenCalledWith(tx);
+    expect(databaseService.updateTransactionIfStatus).toHaveBeenCalledWith(
+      tx.id,
+      'cancelled',
+      expect.objectContaining({ status: 'success', error_code: 'LATE_SUCCESS_APPLIED' })
+    );
+  });
+
   it('recovers a rental collect the renter approved after declining', async () => {
     const tx = {
       ...supersededTx,

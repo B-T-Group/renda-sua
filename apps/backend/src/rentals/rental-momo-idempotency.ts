@@ -8,7 +8,12 @@ export function rentalMomoIdempotencyKey(
   return `rental-momo:${bookingNumber}:${purpose}`;
 }
 
-/** A provider prompt older than this can be replaced. Matches the ~5 minute MoMo prompt. */
+/**
+ * A provider prompt older than this can be replaced. Matches the ~5 minute MoMo prompt.
+ * Replace of a live pending/processing row must CAS-cancel it (`SUPERSEDED_BY_RETRY`)
+ * before inserting the next collect — clearing the idempotency key alone leaves the
+ * first provider prompt payable.
+ */
 export const RENTAL_MOMO_PENDING_MAX_AGE_MS = 5 * 60 * 1000;
 
 /** Unique alphanumeric provider reference. `reference` is unique and callbacks look it up. */
