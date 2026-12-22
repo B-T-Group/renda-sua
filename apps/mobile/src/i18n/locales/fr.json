@@ -5839,6 +5839,19 @@
       "trustHint": "Les boutiques vérifiées inspirent plus confiance aux clients.",
       "cta": "Téléverser",
       "later": "Plus tard"
+    },
+    "storePoster": {
+      "title": "Affiche de la boutique",
+      "scanTo": "Scannez pour commander chez",
+      "how": "Ouvrez l’appareil photo de votre téléphone et pointez-le vers le code.",
+      "step1": "Scannez le code",
+      "step2": "Choisissez vos articles",
+      "step3": "Faites-vous livrer ou venez les récupérer",
+      "getApp": "Téléchargez l’application Rendasua",
+      "noApp": "Pas encore l’application ? Le code vous mène à notre page boutique.",
+      "print": "Imprimer ou enregistrer en PDF",
+      "printHint": "Ouvre l’affiche imprimable dans votre navigateur, où vous pouvez l’imprimer ou l’enregistrer en PDF.",
+      "shareLink": "Partager le lien"
     }
   },
   "client": {

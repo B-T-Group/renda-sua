@@ -5873,6 +5873,19 @@
       "trustHint": "Verified stores get more customer trust.",
       "cta": "Upload ID",
       "later": "Later"
+    },
+    "storePoster": {
+      "title": "Store poster",
+      "scanTo": "Scan to order from",
+      "how": "Open your phone’s camera and point it at the code.",
+      "step1": "Scan the code",
+      "step2": "Pick what you want",
+      "step3": "Get it delivered or collect it",
+      "getApp": "Get the Rendasua app",
+      "noApp": "No app yet? The code takes you to our store page.",
+      "print": "Print or save as PDF",
+      "printHint": "Opens the printable poster in your browser, where you can print it or save it as a PDF.",
+      "shareLink": "Share link"
     }
   },
   "client": {
