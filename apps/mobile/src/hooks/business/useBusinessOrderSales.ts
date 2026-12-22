@@ -63,9 +63,17 @@ export function useBusinessOrderSales(options: {
     [ordersApi, rerender]
   );
 
+  // Load a key the first time it is shown; when the screen comes back into focus
+  // (for example after acting on an order in its details), refresh it once.
+  const shown = useRef(new Set<string>());
+  const wasFocused = useRef(false);
   useEffect(() => {
+    const regainedFocus = isFocused && !wasFocused.current;
+    wasFocused.current = isFocused;
     if (!enabled || !isFocused) return;
-    void load(key, false);
+    const seen = shown.current.has(key);
+    shown.current.add(key);
+    void load(key, seen && regainedFocus);
   }, [enabled, isFocused, key, load]);
 
   // Coming back to the app: refresh what is on screen (one request).
