@@ -5822,7 +5822,7 @@
         "todayHours": "Aujourd’hui {{open}}–{{close}}",
         "oneSetting": "Modifiez uniquement ce réglage, puis revenez.",
         "selectLocation": "Choisissez un point de vente pour voir ses chiffres et réglages.",
-        "discardChanges": "Vous avez des modifications non enregistrées. Quitter sans enregistrer ?"
+        "discardChanges": "Vous avez des modifications non enregistrées. Quitter sans enregistrer ?"
       },
       "overview": {
         "addLogo": "Ajouter un logo",
