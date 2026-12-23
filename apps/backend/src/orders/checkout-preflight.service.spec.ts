@@ -1591,6 +1591,69 @@ describe('CheckoutPreflightService', () => {
     ).toBe(true);
   });
 
+  it('blocks checkout when this location is paused and the business is still open', async () => {
+    const row = makeInventoryRow();
+    (row.business_location as { accepting_orders?: boolean }).accepting_orders =
+      false;
+    (row.business_location as { paused_until?: string | null }).paused_until =
+      null;
+    mockInventory([row]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')).toBe(
+      true
+    );
+  });
+
+  it('blocks checkout when the business pause is active even if the location is open', async () => {
+    const row = makeInventoryRow();
+    (row.business_location.business as { accepting_orders?: boolean }).accepting_orders =
+      false;
+    mockInventory([row]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')).toBe(
+      true
+    );
+  });
+
+  it('lets checkout continue after a location pause has expired', async () => {
+    const row = makeInventoryRow();
+    (row.business_location as { accepting_orders?: boolean }).accepting_orders =
+      false;
+    (row.business_location as { paused_until?: string | null }).paused_until =
+      '2020-01-01T00:00:00.000Z';
+    mockInventory([row]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(
+      result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')
+    ).toBe(false);
+  });
+
   describe('food serving and sold-out blockers', () => {
     beforeEach(() => {
       jest.useFakeTimers();
@@ -1951,6 +2014,34 @@ describe('CheckoutPreflightService', () => {
           (error) => error.code === 'COOKED_FOOD_STORE_CLOSED'
         )
       ).toBe(false);
+    });
+
+    it('blocks a restaurant dish until location hours are confirmed', async () => {
+      const row = makeFoodInventoryRow();
+      (row.business_location as { is_restaurant?: boolean }).is_restaurant = true;
+      (row.business_location as { hours_confirmed?: boolean }).hours_confirmed =
+        false;
+      (row.business_location as { operating_hours?: unknown }).operating_hours = {
+        monday: { open: '09:00', close: '17:00' },
+        tuesday: { open: '09:00', close: '17:00' },
+        wednesday: { open: '09:00', close: '17:00' },
+        thursday: { open: '09:00', close: '17:00' },
+        friday: { open: '09:00', close: '17:00' },
+        saturday: { closed: true },
+        sunday: { closed: true },
+      };
+      mockInventory([row]);
+
+      const result = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+        },
+        false
+      );
+
+      expect(result.can_proceed).toBe(false);
+      expect(result.blocking_errors[0]?.code).toBe(FOOD_ITEM_CLOSED_CODE);
     });
   });
 
