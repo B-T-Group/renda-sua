@@ -2431,6 +2431,66 @@ describe('CheckoutPreflightService', () => {
     });
   });
 
+  describe('location pause', () => {
+    it('blocks a mixed-location cart when a later line is from a paused store', async () => {
+      const openRow = makeInventoryRow({ id: 'inv-open' });
+      (openRow.business_location as any).id = 'loc-open';
+      (openRow.business_location as any).accepting_orders = true;
+      (openRow.business_location as any).business.accepting_orders = true;
+
+      const pausedRow = makeInventoryRow({ id: 'inv-paused' });
+      (pausedRow.business_location as any).id = 'loc-paused';
+      (pausedRow.business_location as any).accepting_orders = false;
+      (pausedRow.business_location as any).paused_until = null;
+      (pausedRow.business_location as any).business.accepting_orders = true;
+
+      mockInventory([openRow, pausedRow]);
+      const result = await service.resolve(
+        {
+          items: [
+            { business_inventory_id: 'inv-open', quantity: 1 },
+            { business_inventory_id: 'inv-paused', quantity: 1 },
+          ],
+          provisional_country: 'CM',
+          payment_timing: 'pay_now',
+        },
+        false
+      );
+
+      expect(result.can_proceed).toBe(false);
+      expect(result.blocking_errors.map((b) => b.code)).toContain('MERCHANT_PAUSED');
+    });
+
+    it('allows a mixed-location cart when every store is open', async () => {
+      const first = makeInventoryRow({ id: 'inv-a' });
+      (first.business_location as any).id = 'loc-a';
+      (first.business_location as any).accepting_orders = true;
+      (first.business_location as any).business.accepting_orders = true;
+
+      const second = makeInventoryRow({ id: 'inv-b' });
+      (second.business_location as any).id = 'loc-b';
+      (second.business_location as any).accepting_orders = true;
+      (second.business_location as any).business.accepting_orders = true;
+
+      mockInventory([first, second]);
+      const result = await service.resolve(
+        {
+          items: [
+            { business_inventory_id: 'inv-a', quantity: 1 },
+            { business_inventory_id: 'inv-b', quantity: 1 },
+          ],
+          provisional_country: 'CM',
+          payment_timing: 'pay_now',
+        },
+        false
+      );
+
+      expect(result.blocking_errors.map((b) => b.code)).not.toContain(
+        'MERCHANT_PAUSED'
+      );
+    });
+  });
+
   describe('eat_in_eligible (restaurant locations)', () => {
     function row(opts: { cooked: boolean; restaurant: boolean; pickup?: boolean }) {
       const r = makeInventoryRow({

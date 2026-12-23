@@ -15,7 +15,7 @@ import {
 } from '../food/pay-after-confirm.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
-import { pauseSwitchBlocks } from './location-pause.util';
+import { inventoryRowsPauseBlocks } from './location-pause.util';
 import {
   deliveryHasPayableMethod,
   linesPickupEligible,
@@ -514,10 +514,7 @@ export class CheckoutPreflightService {
     }
 
     for (const [, group] of businessMap) {
-      const loc = group.inventoryRows[0]?.business_location;
-      const paused =
-        pauseSwitchBlocks(loc?.business?.accepting_orders, loc?.business?.paused_until) ||
-        pauseSwitchBlocks(loc?.accepting_orders, loc?.paused_until);
+      const paused = inventoryRowsPauseBlocks(group.inventoryRows);
       if (!paused) continue;
       const label = group.businessName || 'This merchant';
       blockers.push({
