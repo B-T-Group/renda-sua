@@ -10,6 +10,7 @@ import { useBusinessLocationOverviews } from '../../hooks/business/useBusinessLo
 import { useLocationDetailActions } from '../../hooks/business/useLocationDetailActions';
 import { useUserCurrency, resolveDisplayCurrency } from '../../hooks/useUserCurrency';
 import { LocationDetailView } from '../../components/business/locations/LocationDetailView';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { LocationOverview } from '../../utils/businessLocationStats';
 import { spacing } from '../../theme/spacing';
@@ -37,7 +38,7 @@ function Detail({
       overview={overview}
       focus={focus}
       currency={resolveDisplayCurrency(overview.account?.currency, meCurrency)}
-      actions={actions}
+      actions={{ ...actions, onRetryStats: onRefresh }}
       statsFailed={statsFailed}
       bottomPadding={24 + insets.bottom}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -62,6 +63,7 @@ export default function BusinessLocationDetailScreen() {
   if (!overview) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         {loaded ? (
           <Text style={{ color: colors.text.secondary }}>
             {t('business.locations.overview.notFound', 'This location is no longer available.')}
@@ -74,6 +76,7 @@ export default function BusinessLocationDetailScreen() {
   }
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       <Detail
         overview={overview}
         focus={focus ?? 'sell_items'}

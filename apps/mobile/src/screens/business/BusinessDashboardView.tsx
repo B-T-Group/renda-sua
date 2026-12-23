@@ -366,7 +366,13 @@ export function BusinessDashboardView(props: Props) {
     <BusinessOrdersBlock
       orders={homeOrders}
       loading={ordersLoading}
-      onHandleOrders={() => navigation.navigate('BusinessOrders')}
+      onHandleOrders={() =>
+        navigation.navigate('BusinessOrders', {
+          locationId: undefined,
+          locationName: undefined,
+          ordersNavAt: Date.now(),
+        })
+      }
       onOpenOrder={onOpenActiveOrder}
       onPressCta={onActiveOrderCta}
       onDecline={onActiveOrderDecline}

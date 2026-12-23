@@ -23,6 +23,8 @@ const inflight = new Map<string, Promise<unknown>>();
 
 export const dashboardCacheKeys = {
   aggregates: (businessId: string) => `aggregates:${businessId}`,
+  locations: (businessId: string) => `locations:${businessId}`,
+  locationAggregates: (businessId: string) => `location-aggregates:${businessId}`,
   verification: 'business-verification',
   actions: 'dashboard-actions:business',
 } as const;
@@ -38,6 +40,11 @@ export function readDashboardCache<T>(key: string): CacheEntry<T> | null {
 export function writeDashboardCache<T>(key: string, value: T, gen = generation): void {
   if (gen !== generation) return;
   entries.set(key, { value, updatedAt: Date.now() });
+}
+
+export function invalidateDashboardCache(key: string): void {
+  const hit = entries.get(key);
+  if (hit) entries.set(key, { ...hit, updatedAt: 0 });
 }
 
 export function isDashboardCacheFresh(

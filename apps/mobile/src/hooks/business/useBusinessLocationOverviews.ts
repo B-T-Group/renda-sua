@@ -3,12 +3,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { agentApi } from '../../services/agentApi';
 import { businessApi } from '../../services/businessApi';
 import type { AccountInfoRow } from '../../types/accountWallet';
-import type { BusinessLocation, LocationAccountSummary } from '../../types/business/locations';
+import type { LocationAccountSummary } from '../../types/business/locations';
 import type { LocationAggregate } from '../../types/business/locationAggregates';
 import {
   buildLocationOverviews,
   type LocationOverview,
 } from '../../utils/businessLocationStats';
+import { shareInflight } from '../../utils/dashboardDataCache';
+import { fetchBusinessLocations } from './useBusinessLocationsList';
 
 function accountFor(
   accounts: AccountInfoRow[],
@@ -28,7 +30,7 @@ function accountFor(
  * Locations with their stats and wallet. Reloads each time the screen is
  * focused. Stats failures never hide the locations: cards just show no stats.
  */
-export function useBusinessLocationOverviews() {
+export function useBusinessLocationOverviews(enabled = true) {
   const [overviews, setOverviews] = useState<LocationOverview[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -36,17 +38,15 @@ export function useBusinessLocationOverviews() {
   const [statsFailed, setStatsFailed] = useState(false);
 
   const load = useCallback(async () => {
+    if (!enabled) return;
     setLoading(true);
     setError(null);
     try {
-      const [locRes, statsRes, accRes] = await Promise.all([
-        businessApi.locations.list(),
+      const [locations, statsRes, accRes] = await Promise.all([
+        shareInflight('locations:list', fetchBusinessLocations),
         businessApi.dashboard.getLocationAggregates().catch(() => null),
         agentApi.accounts.getInfo().catch(() => null),
       ]);
-      const locations: BusinessLocation[] = locRes.success
-        ? (locRes.data.business_locations ?? [])
-        : [];
       const aggregates: LocationAggregate[] = statsRes?.success
         ? (statsRes.data?.locations ?? [])
         : [];
@@ -62,7 +62,7 @@ export function useBusinessLocationOverviews() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useFocusEffect(
     useCallback(() => {

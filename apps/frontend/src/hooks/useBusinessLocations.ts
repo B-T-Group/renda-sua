@@ -2,6 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
 import { businessItemsApiParams } from '../utils/businessItemsApiParams';
 import { OperatingHours } from '../utils/operatingHours';
+import {
+  dashboardCacheKeys,
+  invalidateDashboardCache,
+  isDashboardCacheFresh,
+  readDashboardCache,
+  shareInflight,
+  writeDashboardCache,
+} from '../utils/dashboardDataCache';
+
+type LocationsPayload = {
+  locations: BusinessLocation[];
+  primaryAddressCountry: string | null;
+};
 
 function locationApiErrorMessage(err: unknown, fallback: string): string {
   const data = (
@@ -142,32 +155,57 @@ export const useBusinessLocations = (
   const [warning, setWarning] = useState<string | null>(null);
   const apiClient = useApiClient();
 
-  const fetchLocations = useCallback(async () => {
-    setLoading(true);
+  const cacheKey = dashboardCacheKeys.locations(businessId || 'self');
+
+  const fetchLocations = useCallback(async (force = false) => {
+    const cached = readDashboardCache<LocationsPayload>(cacheKey);
+    if (!force && cached && isDashboardCacheFresh(cacheKey)) {
+      setLocations(cached.value.locations);
+      setPrimaryAddressCountry(cached.value.primaryAddressCountry);
+      setLoading(false);
+      return;
+    }
+    if (cached) {
+      setLocations(cached.value.locations);
+      setPrimaryAddressCountry(cached.value.primaryAddressCountry);
+    }
+    setLoading(!cached);
     setError(null);
     try {
       if (!apiClient) {
         throw new Error('API client not available');
       }
-      const response = await apiClient.get<{
-        success: boolean;
-        message?: string;
-        data?: {
-          business_locations?: BusinessLocation[];
-          primary_address_country?: string | null;
-        };
-      }>('/business-items/locations', businessItemsApiParams(businessId));
-      if (response.data.success && response.data.data) {
-        setLocations(response.data.data.business_locations ?? []);
-        setPrimaryAddressCountry(
-          response.data.data.primary_address_country ?? null
-        );
-      } else {
-        setLocations([]);
-        setPrimaryAddressCountry(null);
-        if (response.data.message) {
-          setError(response.data.message);
+      const request = async () => {
+        const response = await apiClient.get<{
+          success: boolean;
+          message?: string;
+          data?: {
+            business_locations?: BusinessLocation[];
+            primary_address_country?: string | null;
+          };
+        }>('/business-items/locations', businessItemsApiParams(businessId));
+        if (response.data.success && response.data.data) {
+          return {
+            locations: response.data.data.business_locations ?? [],
+            primaryAddressCountry: response.data.data.primary_address_country ?? null,
+            message: response.data.message,
+          };
         }
+        return {
+          locations: [] as BusinessLocation[],
+          primaryAddressCountry: null,
+          message: response.data.message,
+        };
+      };
+      const payload = force ? await request() : await shareInflight(cacheKey, request);
+      setLocations(payload.locations);
+      setPrimaryAddressCountry(payload.primaryAddressCountry);
+      writeDashboardCache(cacheKey, {
+        locations: payload.locations,
+        primaryAddressCountry: payload.primaryAddressCountry,
+      });
+      if (payload.message && payload.locations.length === 0) {
+        setError(payload.message);
       }
     } catch (err) {
       console.error(
@@ -182,7 +220,7 @@ export const useBusinessLocations = (
     } finally {
       setLoading(false);
     }
-  }, [apiClient, businessId]);
+  }, [apiClient, businessId, cacheKey]);
 
   const putLocationHours = useCallback(
     async (locationId: string, hours: OperatingHours) => {
@@ -257,7 +295,8 @@ export const useBusinessLocations = (
           if (data.operating_hours) {
             await putLocationHours(created.id, data.operating_hours);
           }
-          await fetchLocations();
+          writeDashboardCache(cacheKey, { locations: [], primaryAddressCountry: null });
+          await fetchLocations(true);
           if (onAddressCreated) {
             onAddressCreated();
           }
@@ -271,7 +310,7 @@ export const useBusinessLocations = (
         setLoading(false);
       }
     },
-    [apiClient, businessId, fetchLocations, onAddressCreated, putLocationHours]
+    [apiClient, businessId, cacheKey, fetchLocations, onAddressCreated, putLocationHours]
 
   );
 
@@ -401,8 +440,8 @@ export const useBusinessLocations = (
           }
         }
 
-        // Refetch locations to get updated data
-        await fetchLocations();
+        invalidateDashboardCache(dashboardCacheKeys.locations(businessId || 'self'));
+        await fetchLocations(true);
 
         return { id };
       } catch (err: any) {
@@ -437,6 +476,8 @@ export const useBusinessLocations = (
           businessItemsApiParams(businessId)
         );
         setLocations((prev) => prev.filter((location) => location.id !== id));
+        invalidateDashboardCache(dashboardCacheKeys.locations(businessId || 'self'));
+        await fetchLocations(true);
         return { id };
       } catch (err: any) {
         const message =
@@ -453,7 +494,7 @@ export const useBusinessLocations = (
         setLoading(false);
       }
     },
-    [apiClient, businessId]
+    [apiClient, businessId, fetchLocations]
   );
 
   useEffect(() => {

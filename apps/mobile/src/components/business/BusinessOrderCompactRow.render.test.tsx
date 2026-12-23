@@ -13,6 +13,10 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
 }));
 jest.mock('@/hooks/useIsStripeRail', () => ({ useIsStripeRail: () => ({ isStripeRail: false }) }));
+jest.mock('@/services/apolloClient', () => ({
+  getClient: () => ({ subscribe: () => ({ subscribe: () => ({ unsubscribe: jest.fn() }) }) }),
+  terminateHasuraWebsocket: jest.fn(),
+}));
 jest.mock('@/hooks/business/useBusinessOrderActions', () => ({
   useBusinessOrderActions: () => ({
     actingId: null,

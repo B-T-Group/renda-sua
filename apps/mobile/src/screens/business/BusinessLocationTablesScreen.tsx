@@ -20,6 +20,7 @@ import {
   tableZones,
 } from '../../utils/locationTables';
 import { AddManyTablesSheet, type AddManyValues } from '../../components/business/tables/AddManyTablesSheet';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 import { EditTableSheet, type EditTableValues } from '../../components/business/tables/EditTableSheet';
 
 type Props = NativeStackScreenProps<BusinessRootStackParamList, 'BusinessLocationTables'>;
@@ -238,6 +239,7 @@ export default function BusinessLocationTablesScreen({ route, navigation }: Prop
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       {body}
       {list.length > 0 && !reorder ? (
         <View

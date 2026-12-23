@@ -1,23 +1,30 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Text } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Button, SegmentedButtons, Text } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { NoticeBanner } from '../../common/NoticeBanner';
 import { StatusPill } from '../../common/StatusPill';
-import { StatCell, StatTile } from './locationStatParts';
+import { ItemHubRow } from '../item-edit/ItemHubRow';
 import { LocationOrdersAvailability } from './LocationOrdersAvailability';
-import { formatBusinessLocationAddress } from '../../../utils/businessLocationDisplay';
-import { formatOperatingHoursSummary } from '../../../utils/operatingHours';
 import { earnMoney } from '../../../utils/agentHomeMode';
 import { rentsItems, sellsItems } from '../../../types/businessFocus';
 import {
   emptyLocationAggregate,
   type LocationOverview,
 } from '../../../utils/businessLocationStats';
+import {
+  shortLocationAddress,
+  todayHoursLabel,
+  type LocationSettingId,
+} from '../../../utils/locationHub';
 import { spacing } from '../../../theme/spacing';
 import { useLocationTablesEntry } from '../../../hooks/business/useLocationTablesEntry';
+import { useIsStripeRail } from '../../../hooks/useIsStripeRail';
+import { usePermissions } from '../../../hooks/usePermissions';
+import { useProfileMe } from '../../../hooks/useProfileMe';
+import { DELEGATION_PERMISSIONS } from '../../../types/delegation';
+import { businessApi } from '../../../services/businessApi';
 
 export type LocationDetailActions = {
   onOrders: () => void;
@@ -25,16 +32,14 @@ export type LocationDetailActions = {
   onPreview: () => void;
   onSettings: () => void;
   onHours: () => void;
-  /** Logo lives in the location form. */
   onLogo: () => void;
   onListings: () => void;
   onRequests: () => void;
-  /** Location → Tables (cooked-food locations only). */
   onTables?: () => void;
-  /** Only on the one-location tab: a way to add a second location. */
   onAddAnother?: () => void;
-  /** Boost ads for this store (paid Facebook ad). */
   onBoost?: () => void;
+  onSection?: (section: LocationSettingId) => void;
+  onRetryStats?: () => void;
 };
 
 type Props = {
@@ -43,39 +48,71 @@ type Props = {
   currency: string;
   actions: LocationDetailActions;
   statsFailed?: boolean;
-  /** One-location tab: explain why there is no list. */
   single?: boolean;
   bottomPadding: number;
   refreshControl?: React.ReactElement<RefreshControlProps>;
 };
 
-/** One location: today, last 30 days, what needs you, balance, and shortcuts. */
+/** Compact location overview: status, three numbers, then grouped settings. */
 export function LocationDetailView({
   overview,
   focus,
   currency,
   actions,
   statsFailed = false,
-  single = false,
   bottomPadding,
   refreshControl,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
+  const { colors, shadows, swiftRadius } = useTheme();
   const { location, account } = overview;
-  const tablesEntry = useLocationTablesEntry(actions.onTables ? location.id : null);
-  const stats = overview.stats ?? emptyLocationAggregate(location.id);
+  const { isStripeRail } = useIsStripeRail();
+  const { me } = useProfileMe();
+  const { can } = usePermissions(me);
+  const tablesEntry = useLocationTablesEntry(location.id);
+  const canDedicatedAgents =
+    can(DELEGATION_PERMISSIONS.DEDICATED_AGENTS_MANAGE) || Boolean(me?.business?.id);
+  const isOwnBusiness = Boolean(me?.business?.id);
   const sells = sellsItems(focus);
   const rents = rentsItems(focus);
-  const money = (n: number) => earnMoney(n, currency, i18n.language);
-  const address = formatBusinessLocationAddress(location.address);
-  const open = location.is_active;
+  const [mode, setMode] = useState<'sales' | 'rentals'>(sells ? 'sales' : 'rentals');
+  const stats = overview.stats ?? emptyLocationAggregate(location.id);
+  const missing = statsFailed || !overview.stats;
+  const money = (n: number) => (missing ? '–' : earnMoney(n, currency, i18n.language));
+  const count = (n: number) => (missing ? '–' : String(n));
+  const address = shortLocationAddress(location.address);
+  const visible = location.is_active;
+  const [openNow, setOpenNow] = useState(true);
+  const [businessPaused, setBusinessPaused] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void businessApi.orders
+      .getLocationAvailability(location.id)
+      .then((res) => {
+        if (!alive) return;
+        setOpenNow(res.effective_accepting !== false);
+        setBusinessPaused(res.business_accepting_orders === false);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [location.id]);
+  const needsHours = location.is_restaurant === true && location.hours_confirmed === false;
+  const needsPhone = !isStripeRail && location.mobile_payment_phone?.is_verified !== true;
+  const showSales = sells && (!rents || mode === 'sales');
+  const showRentals = rents && (!sells || mode === 'rentals');
+  const openSection = (section: LocationSettingId) => {
+    if (actions.onSection) actions.onSection(section);
+    else if (section === 'hours') actions.onHours();
+    else if (section === 'tables') actions.onTables?.();
+    else actions.onSettings();
+  };
   const card = [
     styles.card,
     shadows.sm,
     { backgroundColor: colors.surface, ...swiftRadius.card },
   ];
-  const hours = formatOperatingHoursSummary(location.operating_hours, t);
 
   return (
     <ScrollView
@@ -83,47 +120,36 @@ export function LocationDetailView({
       contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
       refreshControl={refreshControl}
     >
-      {single ? (
-        <View style={[styles.single, { backgroundColor: colors.primaryTint, ...swiftRadius.card }]}>
-          <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }}>
-            {t('business.locations.overview.onlyTitle', 'This is your only location')}
-          </Text>
-          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-            {t(
-              'business.locations.overview.onlyBody',
-              'Its numbers are here. Add another location if you have a second shop.'
-            )}
-          </Text>
-          {actions.onAddAnother ? (
-            <Pressable
-              testID="location-add-another"
-              accessibilityRole="button"
-              onPress={actions.onAddAnother}
-              hitSlop={8}
-            >
-              <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '700' }}>
-                {t('business.locations.overview.addAnother', 'Add another location')}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {statsFailed ? (
-        <NoticeBanner
-          tone="warning"
-          message={t(
-            'business.locations.overview.statsFailed',
-            'Numbers are unavailable right now. Pull down to try again.'
-          )}
-        />
-      ) : null}
-
       <View style={card}>
-        <View style={styles.nameRow}>
-          <Text variant="titleLarge" style={{ color: colors.text.primary, flexShrink: 1 }}>
-            {location.name}
+        <Text variant="titleLarge" style={{ color: colors.text.primary }}>
+          {location.name}
+        </Text>
+        {address ? (
+          <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
+            {address}
           </Text>
+        ) : null}
+        <View style={styles.pills}>
+          <StatusPill
+            compact
+            label={
+              visible
+                ? t('business.locations.hub.visible', 'Visible')
+                : t('business.locations.hub.hidden', 'Hidden')
+            }
+            backgroundColor={visible ? colors.successTint : colors.primaryTint}
+            textColor={visible ? colors.success.dark : colors.text.secondary}
+          />
+          <StatusPill
+            compact
+            label={
+              openNow
+                ? t('business.locations.hub.openNow', 'Open now')
+                : t('business.locations.hub.notOpenNow', 'Not open now')
+            }
+            backgroundColor={openNow ? colors.successTint : colors.primaryTint}
+            textColor={openNow ? colors.success.dark : colors.text.secondary}
+          />
           {location.is_primary ? (
             <StatusPill
               compact
@@ -133,93 +159,25 @@ export function LocationDetailView({
             />
           ) : null}
         </View>
-        <View style={styles.nameRow}>
-          <StatusPill
-            compact
-            label={
-              open
-                ? t('business.locations.card.open', 'Open for customers')
-                : t('business.locations.card.hidden', 'Hidden from customers')
-            }
-            backgroundColor={open ? colors.successTint : colors.primaryTint}
-            textColor={open ? colors.success.dark : colors.text.secondary}
-          />
-        </View>
-        {address ? (
-          <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-            {address}
+        {businessPaused ? (
+          <Text variant="bodySmall" style={{ color: colors.warning.main }}>
+            {t(
+              'business.locations.hub.businessPaused',
+              'Orders are paused for all your locations. Resume that pause first.'
+            )}
           </Text>
         ) : null}
-        <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-          {hours}
-        </Text>
-        <View style={styles.links}>
-          <Pressable
-            testID="location-settings"
-            accessibilityRole="button"
-            onPress={actions.onSettings}
-            hitSlop={8}
-            style={styles.link}
-          >
-            <MaterialCommunityIcons name="cog-outline" size={18} color={colors.primary.main} />
-            <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '600' }}>
-              {t('business.locations.overview.settings', 'Settings')}
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="location-hours"
-            accessibilityRole="button"
-            onPress={actions.onHours}
-            hitSlop={8}
-            style={styles.link}
-          >
-            <MaterialCommunityIcons name="clock-outline" size={18} color={colors.primary.main} />
-            <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '600' }}>
-              {t('business.locations.hours.setNow', 'Set hours')}
-            </Text>
-          </Pressable>
-          <Pressable
-            testID="location-logo"
-            accessibilityRole="button"
-            onPress={actions.onLogo}
-            hitSlop={8}
-            style={styles.link}
-          >
-            <MaterialCommunityIcons name="image-outline" size={18} color={colors.primary.main} />
-            <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '600' }}>
-              {location.logo_url
-                ? t('business.locations.overview.changeLogo', 'Change logo')
-                : t('business.locations.overview.addLogo', 'Add logo')}
-            </Text>
-          </Pressable>
-          {tablesEntry.show && actions.onTables ? (
-            <Pressable
-              testID="location-tables"
-              accessibilityRole="button"
-              onPress={actions.onTables}
-              hitSlop={8}
-              style={[
-                styles.link,
-                {
-                  paddingHorizontal: 10,
-                  paddingVertical: 4,
-                  borderRadius: 999,
-                  backgroundColor: colors.accent.tint,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons name="table-furniture" size={18} color={colors.accent.text} />
-              <Text variant="labelLarge" style={{ color: colors.accent.text, fontWeight: '700' }}>
-                {tablesEntry.count
-                  ? t('business.tables.entryCount', 'Tables · {{count}}', { count: tablesEntry.count })
-                  : tablesEntry.count === 0
-                    ? t('business.tables.entryAdd', 'Add tables')
-                    : t('business.tables.title', 'Tables')}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
       </View>
+
+      {needsHours ? (
+        <Button mode="contained" onPress={() => openSection('hours')}>
+          {t('business.locations.hub.confirmHours', 'Confirm opening hours')}
+        </Button>
+      ) : needsPhone ? (
+        <Button mode="contained" onPress={() => openSection('payments')}>
+          {t('business.locations.hub.verifyPayout', 'Verify payout number')}
+        </Button>
+      ) : null}
 
       <LocationOrdersAvailability
         allLocations={false}
@@ -227,205 +185,223 @@ export function LocationDetailView({
         locationName={location.name}
       />
 
-      {sells ? (
-        <>
-          <View style={card}>
-            <Text variant="labelLarge" style={[styles.blockTitle, { color: colors.text.secondary }]}>
-              {t('business.locations.overview.today', 'Today')}
-            </Text>
-            <View style={styles.row}>
-              <StatCell
-                testID="detail-sales-today"
-                label={t('business.locations.overview.sales', 'Sales')}
-                value={money(stats.salesTodayAmount)}
-                color={colors.cta.main}
-                flex={1.6}
-              />
-              <StatCell
-                label={t('business.locations.overview.orders', 'Orders')}
-                value={String(stats.salesTodayCount)}
-              />
-              <StatCell
-                label={t('business.locations.overview.views7d', 'Views, 7 days')}
-                value={String(stats.views7d)}
-                flex={1.2}
-                last
-              />
-            </View>
-          </View>
-          <View style={card}>
-            <Text variant="labelLarge" style={[styles.blockTitle, { color: colors.text.secondary }]}>
-              {t('business.locations.overview.last30', 'Last 30 days')}
-            </Text>
-            <View style={styles.row}>
-              <StatCell
-                testID="detail-sales-30d"
-                label={t('business.locations.overview.sales', 'Sales')}
-                value={money(stats.sales30dAmount)}
-                color={colors.cta.main}
-                flex={1.6}
-              />
-              <StatCell
-                label={t('business.locations.overview.orders', 'Orders')}
-                value={String(stats.sales30dCount)}
-              />
-              <StatCell
-                label={t('business.locations.overview.items', 'Items')}
-                value={String(stats.itemCount)}
-                last
-              />
-            </View>
-          </View>
-          <View style={styles.tiles}>
-            <StatTile
-              testID="detail-open-orders"
-              label={t('business.locations.overview.openOrders', 'Open orders')}
-              value={String(stats.openOrderCount)}
-              color={stats.openOrderCount > 0 ? colors.primary.main : undefined}
-            />
-            <StatTile
-              testID="detail-low-stock"
-              label={t('business.locations.overview.lowStock', 'Low stock')}
-              value={String(stats.lowStockCount)}
-              color={stats.lowStockCount > 0 ? colors.error.main : undefined}
-            />
-          </View>
-        </>
+      {sells && rents ? (
+        <SegmentedButtons
+          value={mode}
+          onValueChange={(value) => setMode(value as 'sales' | 'rentals')}
+          buttons={[
+            { value: 'sales', label: t('business.locations.hub.sales', 'Sales') },
+            { value: 'rentals', label: t('business.locations.hub.rentals', 'Rentals') },
+          ]}
+        />
       ) : null}
 
-      {rents ? (
-        <View style={styles.tiles}>
-          <StatTile
-            testID="detail-rental-listings"
-            label={t('business.locations.overview.rentals', 'Rentals')}
-            value={String(stats.rentalListingCount)}
+      {statsFailed ? (
+        <View>
+          <NoticeBanner
+            tone="warning"
+            message={t(
+              'business.locations.overview.statsFailed',
+              'Numbers are unavailable right now. Pull down to try again.'
+            )}
           />
-          <StatTile
-            testID="detail-pending-requests"
-            label={t('business.locations.overview.pendingRequests', 'Requests')}
-            value={String(stats.pendingRentalRequestCount)}
-            color={stats.pendingRentalRequestCount > 0 ? colors.warning.dark : undefined}
-          />
-          <StatTile
-            testID="detail-active-rentals"
-            label={t('business.locations.overview.activeRentals', 'Active rentals')}
-            value={String(stats.activeRentalCount)}
-          />
+          {actions.onRetryStats ? (
+            <Button mode="text" onPress={actions.onRetryStats}>
+              {t('common.retry', 'Retry')}
+            </Button>
+          ) : null}
         </View>
       ) : null}
 
-      {account ? (
-        <View style={[card, styles.balance]}>
-          <MaterialCommunityIcons name="wallet-outline" size={22} color={colors.primary.main} />
-          <View style={{ flex: 1 }}>
-            <Text variant="labelMedium" style={{ color: colors.text.secondary }}>
-              {t('business.locations.overview.balance', 'Location balance')}
-            </Text>
-            <Text
-              testID="detail-balance"
-              variant="titleMedium"
-              style={{ color: colors.text.primary, fontWeight: '700' }}
-            >
-              {earnMoney(account.available_balance, account.currency, i18n.language)}
-            </Text>
-          </View>
-          <Text variant="labelSmall" style={{ color: colors.text.secondary }}>
-            {t('business.locations.overview.available', 'Available')}
-          </Text>
-        </View>
-      ) : null}
-
-      <View style={styles.actions}>
-        {sells ? (
-          <Button
-            testID="location-action-orders"
-            mode="contained"
-            onPress={actions.onOrders}
-            buttonColor={colors.primary.main}
-          >
-            {stats.openOrderCount > 0
-              ? t('business.locations.overview.handleOrders', 'Handle orders ({{count}})', {
-                  count: stats.openOrderCount,
-                })
-              : t('business.locations.overview.viewOrders', 'View orders')}
-          </Button>
-        ) : null}
-        {rents ? (
-          <Button
-            testID="location-action-requests"
-            mode={sells ? 'outlined' : 'contained'}
-            onPress={actions.onRequests}
-            buttonColor={sells ? undefined : colors.primary.main}
-          >
-            {stats.pendingRentalRequestCount > 0
-              ? t('business.locations.overview.reviewRequests', 'Review requests ({{count}})', {
-                  count: stats.pendingRentalRequestCount,
-                })
-              : t('business.locations.overview.viewRequests', 'View requests')}
-          </Button>
-        ) : null}
-        <View style={styles.actionRow}>
-          {sells ? (
-            <Button
-              testID="location-action-items"
-              mode="outlined"
-              style={styles.half}
-              onPress={actions.onItems}
-            >
-              {t('business.locations.overview.viewItems', 'View items')}
-            </Button>
+      <View style={card}>
+        <View style={styles.stats}>
+          {showSales ? (
+            <>
+              <Stat label={t('business.locations.hub.salesToday', 'Sales today')} value={money(stats.salesTodayAmount)} />
+              <Stat label={t('business.locations.hub.ordersToday', 'Orders today')} value={count(stats.salesTodayCount)} />
+              <Stat label={t('business.locations.overview.openOrders', 'Open orders')} value={count(stats.openOrderCount)} />
+            </>
           ) : null}
-          {rents ? (
-            <Button
-              testID="location-action-listings"
-              mode="outlined"
-              style={styles.half}
-              onPress={actions.onListings}
-            >
-              {t('business.locations.overview.viewListings', 'View listings')}
-            </Button>
-          ) : null}
-          {sells && actions.onBoost ? (
-            <Button
-              testID="location-action-boost"
-              mode="contained"
-              icon="bullhorn-outline"
-              style={styles.half}
-              buttonColor={colors.accent.main}
-              textColor={colors.accent.ink}
-              onPress={actions.onBoost}
-            >
-              {t('business.boosts.store.boost', 'Boost this store')}
-            </Button>
-          ) : null}
-          {sells ? (
-            <Button
-              testID="location-action-preview"
-              mode="outlined"
-              style={styles.half}
-              onPress={actions.onPreview}
-            >
-              {t('stores.previewCtaButton', 'Preview store')}
-            </Button>
+          {showRentals ? (
+            <>
+              <Stat label={t('business.locations.hub.listings', 'Listings')} value={count(stats.rentalListingCount)} />
+              <Stat label={t('business.locations.hub.pendingRequests', 'Pending requests')} value={count(stats.pendingRentalRequestCount)} />
+              <Stat label={t('business.locations.hub.activeRentals', 'Active rentals')} value={count(stats.activeRentalCount)} />
+            </>
           ) : null}
         </View>
+        <Button mode="text" onPress={() => openSection('stats')}>
+          {t('business.locations.hub.moreStats', 'View more stats')}
+        </Button>
       </View>
+
+      <View style={styles.shortcuts}>
+        {sells ? (
+          <Button mode="text" onPress={actions.onOrders}>
+            {t('business.locations.hub.ordersHere', 'Orders at this location')}
+          </Button>
+        ) : null}
+        <Button mode="text" onPress={actions.onItems}>
+          {t('business.locations.manageItems', 'Manage items')}
+        </Button>
+        {rents ? (
+          <Button mode="text" onPress={actions.onListings}>
+            {t('business.locations.hub.rentalCatalog', 'Rental catalog')}
+          </Button>
+        ) : null}
+        <Button mode="text" onPress={actions.onPreview}>
+          {t('business.locations.overview.preview', 'Preview')}
+        </Button>
+        {actions.onBoost ? (
+          <Button mode="text" onPress={actions.onBoost}>
+            {t('business.boosts.store.boost', 'Boost this store')}
+          </Button>
+        ) : null}
+      </View>
+
+      <Text variant="titleSmall">{t('business.locations.hub.daily', 'Daily operations')}</Text>
+      <ItemHubRow
+        testID="setting-hours"
+        icon="clock-outline"
+        title={t('business.locations.openClosed.hoursTitle', 'Opening hours')}
+        summary={todayHoursLabel(location.operating_hours, t)}
+        onPress={() => openSection('hours')}
+        todoLabel={needsHours ? t('business.locations.hub.hoursUnconfirmed', 'Hours not confirmed yet') : null}
+      />
+      <ItemHubRow
+        testID="setting-visibility"
+        icon="eye-outline"
+        title={t('business.locations.hub.visibility', 'Store visibility')}
+        summary={
+          visible
+            ? t('business.locations.hub.visibleHelp', 'Customers can find this location')
+            : t('business.locations.hub.hiddenHelp', 'Customers cannot see this location')
+        }
+        onPress={() => openSection('visibility')}
+      />
+      <ItemHubRow
+        testID="setting-alerts"
+        icon="bell-outline"
+        title={t('business.locations.hub.alerts', 'Order alerts')}
+        summary={
+          location.order_alert_phone ||
+          t('business.locations.alerts.empty', 'Not set — alerts go to you only.')
+        }
+        onPress={() => openSection('alerts')}
+      />
+      {canDedicatedAgents ? (
+        <ItemHubRow
+          testID="setting-agents"
+          icon="account-group-outline"
+          title={t('business.locations.hub.dedicatedAgents', 'Dedicated agents')}
+          summary={t('business.locations.hub.dedicatedAgentsHelp', 'Pickup agents for this location')}
+          onPress={() => openSection('dedicated-agents')}
+        />
+      ) : null}
+
+      <Text variant="titleSmall">{t('business.locations.hub.details', 'Location details')}</Text>
+      <ItemHubRow
+        testID="setting-address"
+        icon="map-marker-outline"
+        title={t('business.locations.address', 'Address')}
+        summary={address || t('business.locations.hub.noAddress', 'No address yet')}
+        onPress={() => openSection('address')}
+      />
+      <ItemHubRow
+        testID="setting-identity"
+        icon="storefront-outline"
+        title={t('business.locations.hub.identity', 'Name & logo')}
+        summary={location.name}
+        onPress={() => openSection('identity')}
+      />
+      {isOwnBusiness ? (
+        <ItemHubRow
+          testID="setting-restaurant"
+          icon="silverware-fork-knife"
+          title={t('business.locations.hub.restaurant', 'Restaurant & cuisine')}
+          summary={
+            location.is_restaurant
+              ? location.cuisine_label || t('business.locations.hub.restaurantOn', 'Listed as a restaurant')
+              : t('business.locations.hub.restaurantOff', 'Not a restaurant')
+          }
+          onPress={() => openSection('restaurant')}
+        />
+      ) : null}
+      {tablesEntry.show ? (
+        <ItemHubRow
+          testID="setting-tables"
+          icon="table-furniture"
+          title={t('business.locations.hub.tables', 'Tables')}
+          summary={t('business.locations.hub.tablesHelp', 'Eat-in tables for this location')}
+          onPress={() => openSection('tables')}
+        />
+      ) : null}
+
+      <Text variant="titleSmall">{t('business.locations.hub.payments', 'Payments')}</Text>
+      <ItemHubRow
+        testID="setting-payments"
+        icon="wallet-outline"
+        title={t('business.locations.gettingPaid.title', 'Getting paid')}
+        summary={
+          isStripeRail
+            ? t('business.locations.hub.stripePayout', 'Card payouts for this location')
+            : account
+              ? `${t('business.locations.hub.availableBalance', 'Available balance')}: ${earnMoney(account.available_balance, account.currency || currency, i18n.language)}`
+              : location.mobile_payment_phone?.phone_e164 ||
+                t('business.locations.gettingPaid.noNumber', 'No number yet')
+        }
+        onPress={() => openSection('payments')}
+        todoLabel={needsPhone ? t('business.locations.hub.payoutUnverified', 'Payout number not verified') : null}
+      />
+      {!isStripeRail ? (
+        <ItemHubRow
+          testID="setting-customer-pay"
+          icon="cash"
+          title={t('business.locations.payAfter.section', 'How customers pay')}
+          summary={
+            location.pay_at_confirm
+              ? t('business.locations.hub.payAfterOn', 'Customers pay after you confirm')
+              : t('business.locations.hub.payAtOrder', 'Customers pay when they order')
+          }
+          onPress={() => openSection('customer-pay')}
+        />
+      ) : null}
+
+      <Text variant="titleSmall">{t('business.locations.hub.manage', 'Manage location')}</Text>
+      <ItemHubRow
+        testID="setting-manage"
+        icon="cog-outline"
+        title={t('business.locations.hub.manage', 'Manage location')}
+        summary={
+          location.is_primary
+            ? t('business.locations.more.mainCurrent', "This is your main location. It can't be deleted.")
+            : t('business.locations.hub.manageHelp', 'Main location, transfer, or delete')
+        }
+        onPress={() => openSection('manage')}
+      />
     </ScrollView>
   );
 }
 
+function Stat({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.stat}>
+      <Text variant="labelSmall" style={{ color: colors.text.secondary }}>
+        {label}
+      </Text>
+      <Text variant="titleMedium" style={{ color: colors.text.primary }}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: spacing.sm, gap: spacing.xs },
-  card: { padding: spacing.sm, gap: spacing.xxs },
-  single: { padding: spacing.sm, gap: spacing.xxs },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
-  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs, marginTop: spacing.xs },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
-  blockTitle: { fontWeight: '600', marginBottom: spacing.xxs },
-  row: { flexDirection: 'row' },
-  tiles: { flexDirection: 'row', gap: spacing.xs },
-  balance: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  actions: { gap: spacing.xs, marginTop: spacing.xs },
-  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  half: { flexGrow: 1, flexBasis: '45%' },
+  content: { padding: spacing.md, gap: spacing.md },
+  card: { padding: spacing.md, gap: spacing.sm },
+  pills: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
+  stats: { flexDirection: 'row', gap: spacing.sm },
+  stat: { flex: 1 },
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap' },
 });

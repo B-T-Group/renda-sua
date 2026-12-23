@@ -91,6 +91,9 @@ export function salesOrderToBusinessOrder(row: BusinessSalesOrder): BusinessOrde
     current_status: row.currentStatus ?? 'unknown',
     currency: row.currency ?? undefined,
     business_location_id: row.businessLocationId,
+    business_location: row.businessLocationName
+      ? { id: row.businessLocationId ?? '', name: row.businessLocationName }
+      : undefined,
     fulfillment_method: row.fulfillmentMethod,
     fulfillment_timing: row.fulfillmentTiming,
     payment_timing: row.paymentTiming,

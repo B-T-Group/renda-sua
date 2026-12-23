@@ -14,6 +14,7 @@ interface SettingsSectionProps {
   saving?: boolean;
   saveDisabled?: boolean;
   error?: string | null;
+  focused?: boolean;
   children?: React.ReactNode;
 }
 
@@ -29,9 +30,11 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
   saving = false,
   saveDisabled = false,
   error,
+  focused = false,
   children,
 }) => {
   const { t } = useTranslation();
+  const open = focused || editing;
   return (
     <Paper id={id} variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
       <Stack spacing={1.5}>
@@ -39,14 +42,14 @@ const SettingsSection: React.FC<SettingsSectionProps> = ({
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             {title}
           </Typography>
-          {!editing && onEdit ? (
+          {!open && onEdit ? (
             <Button variant="text" onClick={onEdit}>
               {t('common.edit', 'Edit')}
             </Button>
           ) : null}
         </Stack>
-        {!editing ? summary : null}
-        <Collapse in={editing} unmountOnExit>
+        {!open ? summary : null}
+        <Collapse in={open} unmountOnExit>
           <Stack spacing={1.5}>
             {children}
             {error ? (

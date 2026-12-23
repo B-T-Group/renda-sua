@@ -21,6 +21,8 @@ export class IncomingOrderStore {
   ordersRefreshEpoch = 0;
   /** Bumped when the business orders subscription sees a create or status change. */
   liveRevision = 0;
+  /** Hasura orders subscription: connecting, live, or disconnected. */
+  ordersLiveStatus: 'idle' | 'live' | 'disconnected' = 'idle';
 
   constructor(_root?: unknown) {
     makeAutoObservable(this, {}, { autoBind: true });
@@ -28,6 +30,10 @@ export class IncomingOrderStore {
 
   bumpLiveRevision(): void {
     this.liveRevision += 1;
+  }
+
+  setOrdersLiveStatus(status: 'idle' | 'live' | 'disconnected'): void {
+    this.ordersLiveStatus = status;
   }
 
   /**

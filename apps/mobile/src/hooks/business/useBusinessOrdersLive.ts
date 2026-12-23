@@ -1,5 +1,6 @@
 import { gql } from '@apollo/client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { getClient, terminateHasuraWebsocket } from '../../services/apolloClient';
 import Auth0DirectService from '../../services/auth0DirectService';
 import { useStore } from '../../stores/RootStore';
@@ -8,6 +9,8 @@ import {
   BUSINESS_ORDERS_LIVE_DEBOUNCE_MS,
   businessOrdersLiveFingerprint,
   createLiveRefreshScheduler,
+  ordersLiveAppIsForeground,
+  scheduleOrdersLiveRetry,
   type BusinessOrderLiveRow,
 } from '../../utils/businessOrdersLive';
 import { tokenAllowsHasuraRole } from '../../utils/jwtHasura';
@@ -25,6 +28,7 @@ const BUSINESS_ORDERS_LIVE = gql`
       current_status
       payment_status
       updated_at
+      business_location_id
     }
   }
 `;
@@ -38,16 +42,23 @@ function useBusinessRoleAllowed(): boolean {
 
   useEffect(() => {
     let cancelled = false;
-    void Auth0DirectService.getAccessToken()
-      .then((token) => {
-        if (cancelled) return;
-        setAllowed(!!token && tokenAllowsHasuraRole(token, 'business'));
-      })
-      .catch(() => {
-        if (!cancelled) setAllowed(false);
-      });
+    const check = () => {
+      void Auth0DirectService.getAccessToken()
+        .then((token) => {
+          if (cancelled) return;
+          setAllowed(!!token && tokenAllowsHasuraRole(token, 'business'));
+        })
+        .catch(() => {
+          if (!cancelled) setAllowed(false);
+        });
+    };
+    check();
+    const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      if (state === 'active') check();
+    });
     return () => {
       cancelled = true;
+      sub.remove();
     };
   }, []);
 
@@ -59,7 +70,9 @@ export function useBusinessOrdersLive(): void {
   const { incomingOrder } = useStore();
   const allowed = useBusinessRoleAllowed();
   const bumpRef = useRef(incomingOrder.bumpLiveRevision);
+  const statusRef = useRef(incomingOrder.setOrdersLiveStatus);
   bumpRef.current = incomingOrder.bumpLiveRevision;
+  statusRef.current = incomingOrder.setOrdersLiveStatus;
 
   useLayoutEffect(() => {
     if (allowed) terminateHasuraWebsocket();
@@ -67,21 +80,81 @@ export function useBusinessOrdersLive(): void {
 
   useEffect(() => {
     if (!allowed) return undefined;
-    const scheduler = createLiveRefreshScheduler(
-      BUSINESS_ORDERS_LIVE_DEBOUNCE_MS,
-      () => bumpRef.current()
-    );
-    const subscription = getClient()
+    return watchOwnerOrdersLive(bumpRef, statusRef);
+  }, [allowed]);
+}
+
+function watchOwnerOrdersLive(
+  bumpRef: { current: () => void },
+  statusRef: { current: ((status: 'idle' | 'live' | 'disconnected') => void) | undefined }
+): () => void {
+  let subscription: { unsubscribe: () => void } | null = null;
+  let cancelRetry: (() => void) | null = null;
+  let caughtUp = false;
+  const scheduler = createLiveRefreshScheduler(
+    BUSINESS_ORDERS_LIVE_DEBOUNCE_MS,
+    () => bumpRef.current()
+  );
+
+  const clearRetry = () => {
+    cancelRetry?.();
+    cancelRetry = null;
+  };
+
+  const start = () => {
+    if (subscription) return;
+    statusRef.current?.('idle');
+    subscription = getClient()
       .subscribe<LiveSubscriptionData>({ query: BUSINESS_ORDERS_LIVE })
       .subscribe({
         next: ({ data }) => {
+          statusRef.current?.('live');
+          if (!caughtUp) {
+            caughtUp = true;
+            bumpRef.current();
+          }
           scheduler.push(businessOrdersLiveFingerprint(data?.orders));
         },
-        error: () => undefined,
+        error: () => onDrop(),
+        complete: () => onDrop(),
       });
-    return () => {
-      scheduler.cancel();
-      subscription.unsubscribe();
-    };
-  }, [allowed]);
+  };
+
+  const onDrop = () => {
+    statusRef.current?.('disconnected');
+    subscription = null;
+    if (!ordersLiveAppIsForeground(AppState.currentState)) return;
+    clearRetry();
+    cancelRetry = scheduleOrdersLiveRetry(() => {
+      terminateHasuraWebsocket();
+      caughtUp = false;
+      start();
+      bumpRef.current();
+    });
+  };
+
+  const stop = () => {
+    clearRetry();
+    scheduler.cancel();
+    subscription?.unsubscribe();
+    subscription = null;
+  };
+
+  if (ordersLiveAppIsForeground(AppState.currentState)) start();
+  const appState = AppState.addEventListener('change', (state: AppStateStatus) => {
+    if (state === 'active') {
+      terminateHasuraWebsocket();
+      caughtUp = false;
+      start();
+      bumpRef.current();
+    } else if (state === 'background') {
+      stop();
+    }
+  });
+
+  return () => {
+    appState.remove();
+    stop();
+    statusRef.current?.('idle');
+  };
 }

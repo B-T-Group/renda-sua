@@ -1,4 +1,14 @@
 export const BUSINESS_ORDERS_LIVE_DEBOUNCE_MS = 400;
+export const BUSINESS_ORDERS_LIVE_RETRY_MS = 1500;
+
+export function ordersLiveAppIsForeground(state: string | null | undefined): boolean {
+  return state !== 'background' && state !== 'inactive';
+}
+
+export function scheduleOrdersLiveRetry(run: () => void): () => void {
+  const timer = setTimeout(run, BUSINESS_ORDERS_LIVE_RETRY_MS);
+  return () => clearTimeout(timer);
+}
 
 export const BUSINESS_LIVE_TERMINAL_STATUSES = [
   'delivered',

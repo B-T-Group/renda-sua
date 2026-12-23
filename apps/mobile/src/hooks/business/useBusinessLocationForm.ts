@@ -77,7 +77,7 @@ function ownerErrorMessage(
     : t('business.locations.saveError', 'Failed to save location');
 }
 
-type Nav = NativeStackNavigationProp<BusinessRootStackParamList, 'BusinessLocationForm'>;
+type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 export function useBusinessLocationForm(
   locationId: string | undefined,
@@ -333,14 +333,14 @@ export function useBusinessLocationForm(
     }));
   }, [email, isStripeRail, logoUrl, name, patchFields, phone, t]);
 
-  const savePayments = useCallback(async () => {
+  const savePayments = useCallback(async (nextAuto?: boolean, phoneId?: string | null) => {
     if (isStripeRail) {
       await patchFields({ phone: phone.trim() || undefined });
       return;
     }
     await patchFields({
-      mobile_payment_phone_id: mobilePaymentPhoneId,
-      auto_withdraw_commissions: autoWithdraw,
+      mobile_payment_phone_id: phoneId !== undefined ? phoneId : mobilePaymentPhoneId,
+      auto_withdraw_commissions: nextAuto ?? autoWithdraw,
     });
   }, [autoWithdraw, isStripeRail, mobilePaymentPhoneId, patchFields, phone]);
 

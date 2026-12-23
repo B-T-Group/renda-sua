@@ -5,8 +5,6 @@ import {
   Button,
   CircularProgress,
   Container,
-  Grid,
-  Paper,
   Stack,
   Typography,
   useMediaQuery,
@@ -15,26 +13,23 @@ import {
 import { useSnackbar } from 'notistack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
-import { useBusinessCatalogScope } from '../../hooks/useBusinessCatalogScope';
 import {
   AddBusinessLocationData,
   BusinessLocation,
   UpdateBusinessLocationData,
   useBusinessLocations,
 } from '../../hooks/useBusinessLocations';
-import { useBusinessFocus } from '../../hooks/useBusinessFocus';
-import { useIsStripeRail } from '../../hooks/useIsStripeRail';
-import { useLocationAggregates } from '../../hooks/useLocationAggregates';
 import { useLocationTransfers } from '../../hooks/useLocationTransfers';
-import LocationCard from '../business/LocationCard';
-import LocationCardSkeleton from '../business/LocationCardSkeleton';
 import ForAllLocationsPanel from '../business/location-settings/ForAllLocationsPanel';
+import LocationsList from '../business/locations/LocationsList';
 import LocationModal from '../business/LocationModal';
 import LocationTransferInbox from '../business/LocationTransferInbox';
 import AddressDialog, { type AddressFormData } from '../dialogs/AddressDialog';
 import SEOHead from '../seo/SEOHead';
+import { locationOverviewPath } from '../../utils/locationHub';
+import { confirmUnsavedLeave } from '../../utils/unsavedLeaveGuard';
 
 function notifyAddressSaveFailed(
   enqueueSnackbar: (message: string, options: { variant: 'error' }) => void,
@@ -57,17 +52,17 @@ const INITIAL_BUSINESS_ADDRESS_FORM: AddressFormData = {
   is_primary: true,
 };
 
-const BusinessLocationsPage: React.FC = () => {
+const BusinessLocationsPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { locationId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const wide = useMediaQuery(theme.breakpoints.up('md'));
   const { enqueueSnackbar, closeSnackbar } = useSnackbar();
   const { profile, loading: profileLoading, refetch: refetchProfile, addAddress } =
     useUserProfileContext();
-  const { businessQueryParams } = useBusinessCatalogScope();
-  const { isStripeRail, loading: railLoading } = useIsStripeRail();
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [businessAddressDialogOpen, setBusinessAddressDialogOpen] = useState(false);
   const [businessAddressForm, setBusinessAddressForm] = useState<AddressFormData>(
@@ -77,10 +72,6 @@ const BusinessLocationsPage: React.FC = () => {
   const [transferRefresh, setTransferRefresh] = useState(0);
   const [deepLinkRequestId, setDeepLinkRequestId] = useState<string | null>(null);
   const { fetchPending } = useLocationTransfers(profile?.business?.id);
-  const { focus } = useBusinessFocus();
-  const { statsByLocation, failed: statsFailed } = useLocationAggregates(
-    Boolean(profile?.business?.id)
-  );
 
   useEffect(() => {
     const id = searchParams.get('transferRequestId');
@@ -106,7 +97,7 @@ const BusinessLocationsPage: React.FC = () => {
       return;
     }
     const target = locations.find((item) => item.is_primary) ?? locations[0];
-    navigate(`/business/locations/${target.id}?edit=hours`, { replace: true });
+    navigate(`/business/locations/${target.id}/hours`, { replace: true });
   }, [searchParams, locationsLoading, locations, navigate]);
 
   const canAddLocation = !!primaryAddressCountry;
@@ -161,15 +152,6 @@ const BusinessLocationsPage: React.FC = () => {
     void fetchPending();
   }, [fetchPending]);
 
-  const handleViewItems = (location: BusinessLocation) => {
-    const params = new URLSearchParams();
-    if (businessQueryParams?.businessId) {
-      params.set('businessId', businessQueryParams.businessId);
-    }
-    params.set('location', location.id);
-    navigate(`/business/items?${params.toString()}`);
-  };
-
   const handleSaveLocation = async (
     data: AddBusinessLocationData | UpdateBusinessLocationData
   ) => {
@@ -193,7 +175,7 @@ const BusinessLocationsPage: React.FC = () => {
             color="inherit"
             onClick={() => {
               closeSnackbar(key);
-              navigate(`/business/locations/${created.id}`);
+              navigate(`/business/locations/${created.id}/hours`);
             }}
           >
             {t('business.locations.hours.setNow', 'Set hours')}
@@ -201,9 +183,15 @@ const BusinessLocationsPage: React.FC = () => {
         ),
       }
     );
+    if (wide) navigate(locationOverviewPath(created.id));
   };
 
-  if (profileLoading) {
+  const openLocation = (location: BusinessLocation) => {
+    if (!confirmUnsavedLeave()) return;
+    navigate(locationOverviewPath(location.id));
+  };
+
+  if (profileLoading && !embedded) {
     return (
       <Container maxWidth="lg" sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress />
@@ -221,97 +209,81 @@ const BusinessLocationsPage: React.FC = () => {
     );
   }
 
-  return (
-    <Container maxWidth="lg" sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, md: 4 } }}>
-      <SEOHead
-        title={t('seo.business-locations.title', 'Business Locations')}
-        description={t('seo.business-locations.description', 'Manage your business locations')}
-        keywords={t('seo.business-locations.keywords', 'business locations, manage locations')}
-      />
-      <Box sx={{ mb: 3 }}>
-        <Button variant="outlined" color="inherit" startIcon={<ArrowBackIcon />} onClick={() => navigate('/dashboard')} sx={{ mb: 2 }}>
-          {t('business.locations.backToDashboard', 'Back to dashboard')}
-        </Button>
-        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={2}>
-          <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
+  const body = (
+    <>
+      {!embedded ? (
+        <Box sx={{ mb: 3 }}>
+          <Button variant="outlined" color="inherit" startIcon={<ArrowBackIcon />} onClick={() => navigate('/dashboard')} sx={{ mb: 2 }}>
+            {t('business.locations.backToDashboard', 'Back to dashboard')}
+          </Button>
+          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={2}>
+            <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
+              {t('business.locations.title', 'Locations')}
+            </Typography>
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowLocationModal(true)} disabled={!canAddLocation}>
+              {t('business.locations.addLocation', 'Add location')}
+            </Button>
+          </Stack>
+          {!locationsLoading && !canAddLocation && profile.business ? (
+            <Alert severity="info" sx={{ mt: 2 }} action={
+              <Button color="inherit" size="small" onClick={openBusinessAddressDialog}>
+                {t('business.locations.addBusinessAddress', 'Add business address')}
+              </Button>
+            }>
+              {t('business.locations.addAddressFirst', 'Add a business address first before adding locations.')}
+            </Alert>
+          ) : null}
+          <Box sx={{ mt: 2 }}>
+            <LocationTransferInbox
+              businessId={profile.business.id}
+              refreshToken={transferRefresh}
+              focusRequestId={deepLinkRequestId}
+              onFocusHandled={() => setDeepLinkRequestId(null)}
+              onChanged={() => {
+                void fetchLocations();
+                void fetchPending();
+                setTransferRefresh((n) => n + 1);
+              }}
+            />
+          </Box>
+        </Box>
+      ) : (
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>
             {t('business.locations.title', 'Locations')}
           </Typography>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowLocationModal(true)} disabled={!canAddLocation}>
-            {t('business.locations.addLocation', 'Add location')}
+          <Button size="small" startIcon={<AddIcon />} onClick={() => setShowLocationModal(true)} disabled={!canAddLocation}>
+            {t('business.locations.add', 'Add')}
           </Button>
         </Stack>
-        {!locationsLoading && !canAddLocation && profile.business ? (
-          <Alert severity="info" sx={{ mt: 2 }} action={
-            <Button color="inherit" size="small" onClick={openBusinessAddressDialog}>
-              {t('business.locations.addBusinessAddress', 'Add business address')}
-            </Button>
-          }>
-            {t('business.locations.addAddressFirst', 'Add a business address first before adding locations.')}
-          </Alert>
-        ) : null}
-        <Box sx={{ mt: 2 }}>
-          <LocationTransferInbox
-            businessId={profile.business.id}
-            refreshToken={transferRefresh}
-            focusRequestId={deepLinkRequestId}
-            onFocusHandled={() => setDeepLinkRequestId(null)}
-            onChanged={() => {
-              void fetchLocations();
-              void fetchPending();
-              setTransferRefresh((n) => n + 1);
-            }}
-          />
-        </Box>
-      </Box>
+      )}
       {locationsError ? <Alert severity="error" sx={{ mb: 2 }}>{locationsError}</Alert> : null}
-      {statsFailed ? (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          {t(
-            'business.locations.overview.statsFailed',
-            'Numbers are unavailable right now. Reload the page to try again.'
-          )}
-        </Alert>
-      ) : null}
       {locationsLoading ? (
-        <Grid container spacing={2}>
-          {[1, 2, 3].map((index) => (
-            <Grid size={{ xs: 12 }} key={index}><LocationCardSkeleton /></Grid>
-          ))}
-        </Grid>
+        <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+          <CircularProgress />
+        </Box>
       ) : null}
       {!locationsLoading && locations.length === 0 ? (
-        <Paper sx={{ p: 4, textAlign: 'center' }}>
+        <Box sx={{ p: 4, textAlign: 'center' }}>
           <Typography variant="h5" gutterBottom>
-            {t('business.locations.noLocations', 'No locations found')}
+            {t('business.locations.noLocations', 'No locations yet')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {t('business.locations.hub.emptyLine', 'Add a place customers can order from.')}
           </Typography>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowLocationModal(true)} disabled={!canAddLocation}>
-            {t('business.locations.addFirstLocation', 'Add First Location')}
+            {t('business.locations.addFirstLocation', 'Add first location')}
           </Button>
-        </Paper>
+        </Box>
       ) : null}
       {!locationsLoading && locations.length > 0 ? (
-        <Stack spacing={2}>
-          {locations.map((location) => (
-            <LocationCard
-              key={location.id}
-              location={location}
-              isStripeRail={isStripeRail}
-              railLoading={railLoading}
-              onSettings={(item) => navigate(`/business/locations/${item.id}`)}
-              onHours={(item) => navigate(`/business/locations/${item.id}?edit=hours`)}
-              onLogo={(item) => navigate(`/business/locations/${item.id}?edit=logo`)}
-              onViewItems={handleViewItems}
-              showStats={!statsFailed}
-              stats={statsByLocation[location.id] ?? null}
-              focus={focus ?? 'sell_items'}
-              currency={profile?.currency || 'XAF'}
-            />
-          ))}
-        </Stack>
+        <LocationsList locations={locations} selectedId={locationId} onSelect={openLocation} />
       ) : null}
-      <Box sx={{ mt: 3 }}>
-        <ForAllLocationsPanel />
-      </Box>
+      {!embedded ? (
+        <Box sx={{ mt: 3 }}>
+          <ForAllLocationsPanel />
+        </Box>
+      ) : null}
       <LocationModal
         open={showLocationModal}
         onClose={() => setShowLocationModal(false)}
@@ -334,6 +306,19 @@ const BusinessLocationsPage: React.FC = () => {
         title={t('business.locations.addBusinessAddress', 'Add business address')}
         fullScreen={isMobile}
       />
+    </>
+  );
+
+  if (embedded) return body;
+
+  return (
+    <Container maxWidth="lg" sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, md: 4 } }}>
+      <SEOHead
+        title={t('seo.business-locations.title', 'Business Locations')}
+        description={t('seo.business-locations.description', 'Manage your business locations')}
+        keywords={t('seo.business-locations.keywords', 'business locations, manage locations')}
+      />
+      {body}
     </Container>
   );
 };

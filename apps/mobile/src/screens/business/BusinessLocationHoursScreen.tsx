@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, HelperText, Text } from 'react-native-paper';
@@ -15,7 +15,13 @@ import dedicatedAgentsService from '../../services/dedicatedAgentsService';
 import { isDedicatedAgentsFeatureHidden } from '../../utils/dedicatedAgentsErrors';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessApi } from '../../services/businessApi';
+import { invalidateLocationsCache } from '../../utils/locationsListCache';
+import {
+  confirmUnsavedLeave,
+  setUnsavedEditorDirty,
+} from '../../utils/unsavedLeaveGuard';
 import { spacing } from '../../theme/spacing';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 import {
   editorRowsToOperatingHours,
   isValidOpenCloseWindow,
@@ -71,8 +77,10 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   const [locationName, setLocationName] = useState('');
   const [needsHourConfirm, setNeedsHourConfirm] = useState(false);
   const [rows, setRows] = useState<OperatingHoursEditorRow[]>([]);
+  const [savedRows, setSavedRows] = useState<OperatingHoursEditorRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [dedicatedAgentsAvailable, setDedicatedAgentsAvailable] = useState(false);
+  const allowLeave = useRef(false);
 
   const hasInvalidWindow = useMemo(
     () => rows.some((row) => row.enabled && !isValidOpenCloseWindow(row.open, row.close)),
@@ -113,7 +121,9 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
       setNeedsHourConfirm(
         location.is_restaurant === true && location.hours_confirmed === false
       );
-      setRows(operatingHoursToEditorRows(location.operating_hours));
+      const nextRows = operatingHoursToEditorRows(location.operating_hours);
+      setRows(nextRows);
+      setSavedRows(nextRows);
       setReady(true);
       navigation.setOptions({
         title: t('business.locations.operatingHours.title', 'Operating hours'),
@@ -131,6 +141,30 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
     void load();
   }, [load]);
 
+  const hoursDirty = JSON.stringify(rows) !== JSON.stringify(savedRows);
+  useEffect(() => {
+    setUnsavedEditorDirty(hoursDirty);
+    return () => setUnsavedEditorDirty(false);
+  }, [hoursDirty]);
+
+  useEffect(() => {
+    const sub = navigation.addListener('beforeRemove', (event) => {
+      if (allowLeave.current || !hoursDirty) return;
+      event.preventDefault();
+      void confirmUnsavedLeave(
+        t('business.locations.hub.discardChanges', 'You have unsaved changes. Leave without saving?'),
+        t('common.cancel', 'Cancel'),
+        t('common.leave', 'Leave')
+      ).then((leave) => {
+        if (!leave) return;
+        allowLeave.current = true;
+        setUnsavedEditorDirty(false);
+        navigation.dispatch(event.data.action);
+      });
+    });
+    return sub;
+  }, [hoursDirty, navigation, t]);
+
   const save = useCallback(async () => {
     if (!ready || hasInvalidWindow) return;
     setSaving(true);
@@ -141,7 +175,11 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
         locationId,
         operatingHours as unknown as Record<string, unknown>
       );
-      navigation.navigate('BusinessLocationsList', { hoursUpdated: true });
+      invalidateLocationsCache();
+      allowLeave.current = true;
+      setUnsavedEditorDirty(false);
+      setSavedRows(rows);
+      navigation.goBack();
     } catch (err: unknown) {
       setError(
         err instanceof Error && err.message
@@ -156,6 +194,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   if (loading) {
     return (
       <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <HoursScreenSkeleton />
       </View>
     );
@@ -164,6 +203,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   if (!ready) {
     return (
       <View style={[styles.container, styles.content, { backgroundColor: colors.pageBackground }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <HelperText type="error" visible>
           {error ??
             t('business.locations.operatingHours.loadError', 'Could not load location hours')}
@@ -177,6 +217,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
 
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       <KeyboardAwareScrollView
         avoidingViewStyle={{ flex: 1 }}
         contentContainerStyle={[

@@ -28,9 +28,9 @@ const stats = (over: Partial<LocationAggregate> = {}): LocationAggregate => ({
 });
 
 describe('shouldOpenDetailDirectly', () => {
-  it('skips the list only for exactly one location', () => {
+  it('always keeps the locations list', () => {
     expect(shouldOpenDetailDirectly(0)).toBe(false);
-    expect(shouldOpenDetailDirectly(1)).toBe(true);
+    expect(shouldOpenDetailDirectly(1)).toBe(false);
     expect(shouldOpenDetailDirectly(2)).toBe(false);
   });
 });

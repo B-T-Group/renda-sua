@@ -49,9 +49,9 @@ export function buildLocationOverviews(
   }));
 }
 
-/** One location: skip the list and open its detail. */
-export function shouldOpenDetailDirectly(count: number): boolean {
-  return count === 1;
+/** Locations always opens the list, including when there is one location. */
+export function shouldOpenDetailDirectly(_count: number): boolean {
+  return false;
 }
 
 export type LocationChipKind =

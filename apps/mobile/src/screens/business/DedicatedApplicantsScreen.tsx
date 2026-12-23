@@ -34,6 +34,7 @@ import type {
   DedicatedPostingView,
 } from '../../types/dedicatedAgents';
 import { spacing } from '../../theme/spacing';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 import { formatKmSuffix } from '../../utils/formatKm';
 
 /** Shows the applicant's profile picture, falling back to their initial. */
@@ -311,6 +312,7 @@ export default function DedicatedApplicantsScreen({ route, navigation }: Props) 
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <ActivityIndicator size="large" />
       </View>
     );
@@ -319,6 +321,7 @@ export default function DedicatedApplicantsScreen({ route, navigation }: Props) 
   if (!posting || notFound) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <Text variant="titleMedium" style={{ color: colors.text.secondary }}>
           {t('dedicatedAgents.noLongerAvailable', 'This posting is no longer available')}
         </Text>
@@ -334,6 +337,7 @@ export default function DedicatedApplicantsScreen({ route, navigation }: Props) 
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background.default }}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       {isOffline && (
         <Banner
           visible

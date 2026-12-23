@@ -28,11 +28,15 @@ export function LocationOrdersAvailability({
   locationId,
   locationName,
   canManage = true,
+  compact = false,
+  pauseScopeMessage,
 }: {
   allLocations: boolean;
   locationId?: string;
   locationName?: string;
   canManage?: boolean;
+  compact?: boolean;
+  pauseScopeMessage?: string;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, shadows, swiftRadius } = useTheme();
@@ -112,6 +116,46 @@ export function LocationOrdersAvailability({
       ? businessApi.orders.resumeLocationAvailability(locationId)
       : businessApi.orders.resumeAvailability();
 
+  const pauseLabel = allLocations && !locationId
+    ? t('business.orders.pauseAll', 'Pause all')
+    : t('orders.pause.store', 'Pause store');
+
+  if (compact) {
+    return (
+      <View testID="location-orders-availability" style={styles.compact}>
+        <Text
+          testID="location-orders-state"
+          variant="labelLarge"
+          style={{ color: accepting || !view ? colors.success.dark : colors.warning.dark, fontWeight: '700' }}
+        >
+          {!view
+            ? t('business.locations.orders.loading', 'Checking orders…')
+            : accepting
+              ? t('business.orders.acceptingShort', 'Accepting')
+              : t('business.orders.pausedShort', 'Paused')}
+        </Text>
+        {view && canManage ? (
+          accepting ? (
+            <Button testID="location-pause" mode="text" compact disabled={busy} onPress={() => setDialog(true)}>
+              {pauseLabel}
+            </Button>
+          ) : view.locationPaused && !view.businessPaused ? (
+            <Button testID="location-resume" mode="text" compact disabled={busy} onPress={() => void run(resumeThis)}>
+              {t('business.locations.orders.resume', 'Resume')}
+            </Button>
+          ) : null
+        ) : null}
+        <PauseOrdersDialog
+          visible={dialog}
+          loading={busy}
+          scopeMessage={pauseScopeMessage}
+          onDismiss={() => setDialog(false)}
+          onSelectDuration={(duration: PauseDuration) => void run(() => pauseThis()(duration))}
+        />
+      </View>
+    );
+  }
+
   return (
     <View
       testID="location-orders-availability"
@@ -175,6 +219,7 @@ export function LocationOrdersAvailability({
       <PauseOrdersDialog
         visible={dialog}
         loading={busy}
+        scopeMessage={pauseScopeMessage}
         onDismiss={() => setDialog(false)}
         onSelectDuration={(duration: PauseDuration) => void run(() => pauseThis()(duration))}
       />
@@ -185,4 +230,5 @@ export function LocationOrdersAvailability({
 const styles = StyleSheet.create({
   card: { padding: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  compact: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
 });

@@ -36,6 +36,7 @@ import type {
   SlotKey,
 } from '../../types/dedicatedAgents';
 import { spacing } from '../../theme/spacing';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 
 type Props = NativeStackScreenProps<
   BusinessRootStackParamList,
@@ -336,6 +337,7 @@ export default function BusinessLocationDedicatedAgentsScreen({ route, navigatio
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <ActivityIndicator size="large" />
       </View>
     );
@@ -344,6 +346,7 @@ export default function BusinessLocationDedicatedAgentsScreen({ route, navigatio
   if (hidden || slots.length === 0) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
           {t('dedicatedAgents.section.title', 'Dedicated agents')}
         </Text>
@@ -357,6 +360,7 @@ export default function BusinessLocationDedicatedAgentsScreen({ route, navigatio
   if (retryError) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginBottom: spacing.md }}>
           {t('dedicatedAgents.generic', 'Something went wrong')}
         </Text>
@@ -371,6 +375,7 @@ export default function BusinessLocationDedicatedAgentsScreen({ route, navigatio
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background.default }}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       {isOffline && (
         <Banner
           visible

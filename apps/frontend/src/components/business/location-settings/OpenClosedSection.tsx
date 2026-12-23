@@ -14,16 +14,24 @@ import {
 import SettingToggleRow from './SettingToggleRow';
 import SettingsSection from './SettingsSection';
 import { LocationSectionActions } from './sectionTypes';
+import { useLocationEditorDirty } from '../../../contexts/LocationEditorDirtyContext';
 
 const OpenClosedSection: React.FC<
-  LocationSectionActions & { startEditing?: boolean }
+  LocationSectionActions & {
+    startEditing?: boolean;
+    mode?: 'all' | 'hours' | 'visibility';
+    onSaved?: () => void;
+  }
 > = ({
   location,
   updateLocation,
   startEditing = false,
+  mode = 'all',
+  onSaved,
 }) => {
   const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
+  const { setDirty } = useLocationEditorDirty();
   const [active, setActive] = useState(location.is_active);
   useEffect(() => setActive(location.is_active), [location.is_active]);
   const [editing, setEditing] = useState(startEditing);
@@ -42,6 +50,10 @@ const OpenClosedSection: React.FC<
     editorValueToOperatingHours(hours),
     editorValueToOperatingHours(saved)
   );
+  useEffect(() => {
+    setDirty(mode === 'hours' && dirty);
+    return () => setDirty(false);
+  }, [dirty, mode, setDirty]);
 
   const commitActive = async (next: boolean) => {
     const previous = active;
@@ -79,6 +91,7 @@ const OpenClosedSection: React.FC<
         t('business.locations.hours.saved', 'Opening hours saved'),
         { variant: 'success' }
       );
+      onSaved?.();
     } catch {
       setError(
         t(
@@ -93,6 +106,7 @@ const OpenClosedSection: React.FC<
 
   return (
     <Stack spacing={2}>
+      {mode !== 'hours' ? (
       <SettingToggleRow
         label={t(
           'business.locations.openClosed.showLabel',
@@ -103,7 +117,8 @@ const OpenClosedSection: React.FC<
         onCommit={(next) => void commitActive(next)}
         confirmFor={(next) => (next ? null : hideConfirm(t))}
       />
-      {location.is_restaurant === true && location.hours_confirmed === false ? (
+      ) : null}
+      {mode !== 'visibility' && location.is_restaurant === true && location.hours_confirmed === false ? (
         <Typography variant="body2" color="warning.dark">
           {t(
             'business.locations.hours.confirmRestaurant',
@@ -111,6 +126,7 @@ const OpenClosedSection: React.FC<
           )}
         </Typography>
       ) : null}
+      {mode !== 'visibility' ? (
       <SettingsSection
         id="opening-hours"
         title={t('business.locations.openClosed.hoursTitle', 'Opening hours')}
@@ -121,7 +137,10 @@ const OpenClosedSection: React.FC<
           setError(null);
           setEditing(true);
         }}
-        onCancel={() => setEditing(false)}
+        onCancel={() => {
+          setEditing(false);
+          if (mode === 'hours') onSaved?.();
+        }}
         onSave={() => void saveHours()}
         saveLabel={t('business.locations.hours.save', 'Save hours')}
         saving={saving}
@@ -130,6 +149,7 @@ const OpenClosedSection: React.FC<
           !(location.is_restaurant === true && location.hours_confirmed === false)
         }
         error={error}
+        focused={mode === 'hours'}
       >
         <ServiceHoursEditor
           embedded
@@ -158,6 +178,7 @@ const OpenClosedSection: React.FC<
           </Typography>
         </Stack>
       </SettingsSection>
+      ) : null}
     </Stack>
   );
 };
