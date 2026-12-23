@@ -17,7 +17,8 @@ jest.mock('react-i18next', () => ({
 
 jest.mock('react-router-dom', () => ({
   useNavigate: () => jest.fn(),
-  useParams: () => ({ locationId: 'loc-1' }),
+  useParams: () => ({ locationId: 'loc-1', section: 'hours' }),
+  useLocation: () => ({ pathname: '/business/locations/loc-1/hours', hash: '' }),
   useSearchParams: () => [new URLSearchParams(), jest.fn()],
 }));
 
@@ -36,7 +37,12 @@ jest.mock('../../hooks/useBusinessFocus', () => ({
 }));
 
 jest.mock('../../hooks/useLocationAggregates', () => ({
-  useLocationAggregates: () => ({ statsByLocation: {}, failed: false, loading: false }),
+  useLocationAggregates: () => ({
+    statsByLocation: {},
+    failed: false,
+    loading: false,
+    refresh: jest.fn(),
+  }),
 }));
 
 jest.mock('../../hooks/useIsStripeRail', () => ({
@@ -62,12 +68,27 @@ jest.mock('../business/location-settings/GettingPaidSection', () => () => null);
 jest.mock('../business/location-settings/HowCustomersPaySection', () => () => null);
 jest.mock('../business/location-settings/RestaurantSection', () => () => null);
 jest.mock('../business/location-settings/OrderAlertsSection', () => () => null);
-jest.mock('../business/location-settings/TablesSection', () => () => null);
+jest.mock('../business/location-settings/TablesSection', () => ({
+  __esModule: true,
+  default: () => null,
+  TablesSectionBody: () => null,
+}));
 jest.mock('../business/location-settings/BasicsSection', () => () => null);
 jest.mock('../business/location-settings/MoreOptionsSection', () => () => null);
 jest.mock('../business/location-settings/ForAllLocationsPanel', () => () => null);
 jest.mock('../business/location-settings/LocationOrdersCard', () => () => null);
 jest.mock('../business/dedicated-agents/DedicatedAgentsSection', () => () => null);
+jest.mock('../../hooks/usePermissions', () => ({
+  usePermissions: () => ({ can: () => true }),
+}));
+
+jest.mock('@mui/material', () => {
+  const actual = jest.requireActual('@mui/material');
+  return { ...actual, useMediaQuery: () => false };
+});
+
+jest.mock('../business/locations/LocationOverview', () => () => <div>Location overview</div>);
+
 jest.mock('../business/location-settings/OpenClosedSection', () => ({
   __esModule: true,
   default: ({
@@ -119,6 +140,7 @@ describe('BusinessLocationSettingsPage', () => {
         <BusinessLocationSettingsPage />
       </ThemeProvider>
     );
+    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save hours' }));
     expect(mockUpdateLocation).toHaveBeenCalledWith('loc-1', {
       operating_hours: { monday: { open: '09:00', close: '17:00' } },

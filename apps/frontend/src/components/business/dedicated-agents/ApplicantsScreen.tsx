@@ -276,8 +276,18 @@ const ApplicantsScreen: React.FC = () => {
 
   if (loading) {
     return (
-      <Container maxWidth="md" sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
-        <CircularProgress />
+      <Container maxWidth="md" sx={{ py: 4 }}>
+        <Button
+          variant="text"
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate(`/business/locations/${locationId}/dedicated-agents`)}
+          sx={{ mb: 2 }}
+        >
+          {t('common.back', 'Back')}
+        </Button>
+        <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+          <CircularProgress />
+        </Box>
       </Container>
     );
   }

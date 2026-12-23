@@ -10,6 +10,7 @@ import {
 import { normalizeBusinessFocus } from '../../types/businessFocus';
 import type { LocationDetailActions } from '../../components/business/locations/LocationDetailView';
 import type { BusinessLocation } from '../../types/business/locations';
+import type { LocationSettingId } from '../../utils/locationHub';
 
 /**
  * Shortcuts from a location: Orders and Preview store open scoped to it,
@@ -37,9 +38,13 @@ export function useLocationDetailActions(
           businessId: location.id,
           previewMode: true,
         }),
-      onSettings: () => navigation.navigate('BusinessLocationForm', { locationId: location.id }),
+      onSettings: () => navigation.navigate('BusinessLocationDetail', { locationId: location.id }),
       onHours: () => navigation.navigate('BusinessLocationHours', { locationId: location.id }),
-      onLogo: () => navigation.navigate('BusinessLocationForm', { locationId: location.id }),
+      onLogo: () =>
+        navigation.navigate('BusinessLocationSection', {
+          locationId: location.id,
+          section: 'identity',
+        }),
       onTables: () =>
         navigation.navigate('BusinessLocationTables', {
           locationId: location.id,
@@ -57,6 +62,27 @@ export function useLocationDetailActions(
               params: { tab: 'requests' },
             })
           : navigateBusinessRentals(navigation, interest, { tab: 'requests' }),
+      onSection: (section: LocationSettingId) => {
+        if (section === 'hours') {
+          navigation.navigate('BusinessLocationHours', { locationId: location.id });
+          return;
+        }
+        if (section === 'tables') {
+          navigation.navigate('BusinessLocationTables', {
+            locationId: location.id,
+            locationName: location.name,
+          });
+          return;
+        }
+        if (section === 'dedicated-agents') {
+          navigation.navigate('BusinessLocationDedicatedAgents', { locationId: location.id });
+          return;
+        }
+        navigation.navigate('BusinessLocationSection', {
+          locationId: location.id,
+          section,
+        });
+      },
       onBoost: () => navigation.navigate('BusinessBoostCreate', { locationId: location.id }),
       onAddAnother: withAddAnother
         ? () => navigation.navigate('BusinessLocationForm', {})

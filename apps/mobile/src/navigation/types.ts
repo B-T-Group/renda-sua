@@ -415,6 +415,7 @@ export type BusinessRootStackParamList = {
   BusinessLocationDetail: { locationId: string };
   BusinessTeam: undefined;
   BusinessLocationForm: { locationId?: string };
+  BusinessLocationSection: { locationId: string; section: string };
   BusinessLocationHours: { locationId: string };
   BusinessLocationTables: { locationId: string; locationName?: string };
   BusinessLocationDedicatedAgents: { locationId: string };

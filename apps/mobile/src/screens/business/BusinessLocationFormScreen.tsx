@@ -21,6 +21,7 @@ import type {
   MobilePaymentPhoneModalMode,
 } from '../../types/mobilePaymentPhone';
 import { spacing } from '../../theme/spacing';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 
 type Props = NativeStackScreenProps<BusinessRootStackParamList, 'BusinessLocationForm'>;
 
@@ -38,33 +39,47 @@ export default function BusinessLocationFormScreen({ route, navigation }: Props)
       t('business.locations.mobilePaymentPhone', 'Mobile money number')
     : t('mobilePaymentPhone.setCta', 'Set mobile money number');
 
-  if (form.loading) {
-    return <ActivityIndicator style={styles.loader} />;
+  React.useEffect(() => {
+    if (!locationId) return;
+    navigation.replace('BusinessLocationDetail', { locationId });
+  }, [locationId, navigation]);
+
+  if (locationId || form.loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
+        <ActivityIndicator style={styles.loader} />
+      </View>
+    );
   }
 
   if (form.isEditing) {
     return (
-      <KeyboardAwareScrollView
-        avoidingViewStyle={{ flex: 1, backgroundColor: colors.background.default }}
-        contentContainerStyle={styles.editForm}
-      >
-        <BusinessLocationEditView form={form} navigation={navigation} />
-        <SignupAddressModal
-          visible={form.addressModalOpen}
-          value={form.addressForm}
-          onChange={form.setAddressForm}
-          onDismiss={() => form.setAddressModalOpen(false)}
-          onSave={() => {
-            void form.saveAddress();
-            form.setAddressModalOpen(false);
-          }}
-        />
-      </KeyboardAwareScrollView>
+      <View style={{ flex: 1, backgroundColor: colors.background.default }}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
+        <KeyboardAwareScrollView
+          avoidingViewStyle={{ flex: 1, backgroundColor: colors.background.default }}
+          contentContainerStyle={styles.editForm}
+        >
+          <BusinessLocationEditView form={form} navigation={navigation} />
+          <SignupAddressModal
+            visible={form.addressModalOpen}
+            value={form.addressForm}
+            onChange={form.setAddressForm}
+            onDismiss={() => form.setAddressModalOpen(false)}
+            onSave={() => {
+              void form.saveAddress();
+              form.setAddressModalOpen(false);
+            }}
+          />
+        </KeyboardAwareScrollView>
+      </View>
     );
   }
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       <KeyboardAwareScrollView
         avoidingViewStyle={{ flex: 1, backgroundColor: colors.pageBackground }}
         contentContainerStyle={styles.form}
@@ -187,7 +202,7 @@ export default function BusinessLocationFormScreen({ route, navigation }: Props)
           setPhoneModalInitial(null);
         }}
       />
-    </>
+    </View>
   );
 }
 

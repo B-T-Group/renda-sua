@@ -1,4 +1,3 @@
-import CampaignOutlined from '@mui/icons-material/CampaignOutlined';
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import {
   Alert,
@@ -8,10 +7,12 @@ import {
   Container,
   Stack,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useBusinessCatalogScope } from '../../hooks/useBusinessCatalogScope';
 import {
@@ -22,25 +23,51 @@ import {
 import { useBusinessFocus } from '../../hooks/useBusinessFocus';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useLocationAggregates } from '../../hooks/useLocationAggregates';
+import { usePermissions } from '../../hooks/usePermissions';
+import { DELEGATION_PERMISSIONS } from '../../types/delegation';
 import {
-  ordersPathForLocation,
-  previewStorePathForLocation,
-} from '../../utils/businessLocationStats';
+  isLocationSettingId,
+  locationOverviewPath,
+  locationSettingPath,
+  locationSettingTitle,
+  type LocationSettingId,
+} from '../../utils/locationHub';
+import LocationOverview from '../business/locations/LocationOverview';
+import { LocationEditorDirtyProvider, useLocationEditorDirty } from '../../contexts/LocationEditorDirtyContext';
+import { useUnsavedLeave } from '../../hooks/useUnsavedLeave';
+import { setUnsavedLeaveGuard } from '../../utils/unsavedLeaveGuard';
 import LocationStatsPanel from '../business/location-stats/LocationStatsPanel';
 import BasicsSection from '../business/location-settings/BasicsSection';
-import ForAllLocationsPanel from '../business/location-settings/ForAllLocationsPanel';
 import GettingPaidSection from '../business/location-settings/GettingPaidSection';
 import HowCustomersPaySection from '../business/location-settings/HowCustomersPaySection';
-import LocationOrdersCard from '../business/location-settings/LocationOrdersCard';
-import LocationExpectationsCard from '../business/location-settings/LocationExpectationsCard';
 import MoreOptionsSection from '../business/location-settings/MoreOptionsSection';
 import OpenClosedSection from '../business/location-settings/OpenClosedSection';
 import OrderAlertsSection from '../business/location-settings/OrderAlertsSection';
 import RestaurantSection from '../business/location-settings/RestaurantSection';
 import { LocationSectionActions } from '../business/location-settings/sectionTypes';
 import DedicatedAgentsSection from '../business/dedicated-agents/DedicatedAgentsSection';
-import TablesSection from '../business/location-settings/TablesSection';
+import { TablesSectionBody } from '../business/location-settings/TablesSection';
 import SEOHead from '../seo/SEOHead';
+import BusinessLocationsPage from './BusinessLocationsPage';
+import {
+  ordersPathForLocation,
+  previewStorePathForLocation,
+  type LocationAggregate,
+} from '../../utils/businessLocationStats';
+
+function LocationSettingsBack({
+  onClick,
+  label,
+}: {
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <Button variant="text" startIcon={<ArrowBackIcon />} onClick={onClick} sx={{ mb: 2 }}>
+      {label}
+    </Button>
+  );
+}
 
 function locationBalance(
   accounts: Array<{
@@ -55,33 +82,67 @@ function locationBalance(
   return { amount: Number(row.available_balance ?? 0), currency: row.currency || 'XAF' };
 }
 
-const BusinessLocationSettingsPage: React.FC = () => {
+const BusinessLocationSettingsPage: React.FC = () => (
+  <LocationEditorDirtyProvider>
+    <BusinessLocationSettingsBody />
+  </LocationEditorDirtyProvider>
+);
+
+const BusinessLocationSettingsBody: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { locationId } = useParams();
+  const { locationId, section: sectionParam } = useParams();
+  const routerLocation = useLocation();
   const [searchParams] = useSearchParams();
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('md'));
   const { profile, accounts } = useUserProfileContext();
   const { focus } = useBusinessFocus();
-  const { statsByLocation, failed: statsFailed } = useLocationAggregates(
-    Boolean(profile?.business?.id)
-  );
   const { isViewingOtherBusiness } = useBusinessCatalogScope();
   const { isStripeRail, loading: railLoading } = useIsStripeRail();
+  const { can } = usePermissions();
   const businessId = profile?.business?.id;
+  const dedicatedPath = routerLocation.pathname.includes('/dedicated-agents');
+  const section: LocationSettingId | undefined = dedicatedPath
+    ? 'dedicated-agents'
+    : isLocationSettingId(sectionParam)
+      ? sectionParam
+      : undefined;
+  const { statsByLocation, failed: statsFailed, refresh: refreshStats } =
+    useLocationAggregates(Boolean(businessId) && (!section || section === 'stats'));
   const { locations, loading, updateLocation, deleteLocation } =
     useBusinessLocations(businessId);
   const location = selectBusinessLocation(locations, locationId);
-  const [phoneRequest, setPhoneRequest] = useState(0);
+  const { dirty } = useLocationEditorDirty();
+  const confirmLeave = useUnsavedLeave(dirty);
+  useEffect(() => {
+    setUnsavedLeaveGuard(confirmLeave);
+    return () => setUnsavedLeaveGuard(null);
+  }, [confirmLeave]);
+
+  useEffect(() => {
+    if (!locationId) return;
+    if (searchParams.get('edit') === 'hours') {
+      navigate(locationSettingPath(locationId, 'hours'), { replace: true });
+    } else if (searchParams.get('edit') === 'logo') {
+      navigate(locationSettingPath(locationId, 'identity'), { replace: true });
+    } else if (routerLocation.hash === '#tables') {
+      navigate(locationSettingPath(locationId, 'tables'), { replace: true });
+    }
+  }, [locationId, searchParams, navigate, routerLocation.hash]);
 
   const update = async (id: string, data: UpdateBusinessLocationData) => {
-    // auto_withdraw_commissions also gates Stripe Connect payouts. Section
-    // saves (hours, name, visibility) must not turn that off.
     return updateLocation(id, data);
   };
 
   const removeLocation = async (id: string) => {
     await deleteLocation(id);
     navigate('/business/locations');
+  };
+
+  const backToOverview = () => {
+    if (!confirmLeave()) return;
+    if (locationId) navigate(locationOverviewPath(locationId));
   };
 
   const actions: LocationSectionActions | null = location
@@ -95,14 +156,22 @@ const BusinessLocationSettingsPage: React.FC = () => {
         updateLocation: update,
         deleteLocation: removeLocation,
         onManageItems: () => navigate(`/business/items?location=${location.id}`),
-        phoneRequest,
+        phoneRequest: 0,
       }
     : null;
 
+  const goBackFromMissing = () => {
+    if (section && locationId) navigate(locationOverviewPath(locationId));
+    else navigate('/business/locations');
+  };
+
   if (loading && !location) {
     return (
-      <Container maxWidth="md" sx={{ py: 6, display: 'flex', justifyContent: 'center' }}>
-        <CircularProgress />
+      <Container maxWidth="md" sx={{ py: 4 }}>
+        <LocationSettingsBack onClick={goBackFromMissing} label={t('common.back', 'Back')} />
+        <Box sx={{ py: 4, display: 'flex', justifyContent: 'center' }}>
+          <CircularProgress />
+        </Box>
       </Container>
     );
   }
@@ -110,6 +179,7 @@ const BusinessLocationSettingsPage: React.FC = () => {
   if (!location || !actions) {
     return (
       <Container maxWidth="md" sx={{ py: 4 }}>
+        <LocationSettingsBack onClick={goBackFromMissing} label={t('common.back', 'Back')} />
         <Alert severity="warning">
           {t('business.locations.settings.notFound', "We couldn't find this location.")}
         </Alert>
@@ -117,125 +187,231 @@ const BusinessLocationSettingsPage: React.FC = () => {
     );
   }
 
-  const verified = location.mobile_payment_phone?.is_verified === true;
-  const address = [location.address?.address_line_1, location.address?.city]
-    .filter(Boolean)
-    .join(', ');
+  const editor = section
+    ? renderEditor(section, actions, {
+        t,
+        backToOverview,
+        stats: statsByLocation[location.id] ?? null,
+        statsFailed,
+        focus,
+        currency: profile?.currency || 'XAF',
+        accounts,
+        refreshStats,
+      })
+    : (
+      <LocationOverview
+        location={location}
+        stats={statsByLocation[location.id] ?? null}
+        statsFailed={statsFailed}
+        onRetryStats={() => void refreshStats()}
+        focus={focus ?? 'sell_items'}
+        currency={profile?.currency || 'XAF'}
+        isStripeRail={isStripeRail}
+        canDedicatedAgents={can(DELEGATION_PERMISSIONS.DEDICATED_AGENTS_MANAGE) || !isViewingOtherBusiness}
+        isOwnBusiness={!isViewingOtherBusiness}
+      />
+    );
 
-  return (
-    <Container
-      maxWidth="md"
-      sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, md: 4 }, maxWidth: 760 }}
-    >
+  const main = (
+    <Box sx={{ flex: 1, minWidth: 0 }}>
       <SEOHead
         title={location.name}
-        description={t(
-          'business.locations.settings.seo',
-          'Location settings'
-        )}
+        description={t('business.locations.settings.seo', 'Location settings')}
       />
-      <Button
-        variant="text"
-        startIcon={<ArrowBackIcon />}
-        onClick={() => navigate('/business/locations')}
-        sx={{ mb: 2 }}
-      >
-        {t('business.locations.title', 'Locations')}
-      </Button>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        justifyContent="space-between"
-        alignItems={{ sm: 'center' }}
-        sx={{ mb: 2 }}
-      >
-        <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-          <Typography variant="h5" component="h1" sx={{ overflowWrap: 'anywhere' }}>
-            {location.name}
-          </Typography>
-          {address ? (
-            <Typography variant="body2" color="text.secondary">
-              {address}
-            </Typography>
-          ) : null}
+      <LocationSettingsBack
+        onClick={() => {
+          if (section) backToOverview();
+          else if (confirmLeave()) navigate('/business/locations');
+        }}
+        label={t('common.back', 'Back')}
+      />
+      <Typography variant="h5" sx={{ mb: 0.5 }}>
+        {location.name}
+      </Typography>
+      {section ? (
+        <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 2 }}>
+          {locationSettingTitle(section, t)}
+        </Typography>
+      ) : (
+        <Box sx={{ mb: 2 }} />
+      )}
+      {editor}
+    </Box>
+  );
+
+  if (wide) {
+    return (
+      <Container maxWidth="lg" sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, md: 4 } }}>
+        <Stack direction="row" spacing={3} alignItems="flex-start">
+          <Box sx={{ width: 320, flexShrink: 0 }}>
+            <BusinessLocationsPage embedded />
+          </Box>
+          {main}
         </Stack>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-          <Button
-            variant="contained"
-            data-testid="location-action-boost"
-            startIcon={<CampaignOutlined />}
-            onClick={() => navigate('/business/boosts/new?location=' + location.id)}
-            sx={{ bgcolor: '#F5B91E', color: '#1B1300', '&:hover': { bgcolor: '#C9930A' } }}
-          >
-            {t('business.boosts.store.boost', 'Boost this store')}
-          </Button>
-          <Button variant="text" onClick={actions.onManageItems}>
-            {t('business.locations.manageItems', 'Manage items')}
-          </Button>
-        </Stack>
-      </Stack>
-      <Box sx={{ mb: 2 }}>
-        <LocationStatsPanel
-          locationId={location.id}
-          stats={statsByLocation[location.id] ?? null}
-          focus={focus ?? 'sell_items'}
-          currency={profile?.currency || 'XAF'}
-          failed={statsFailed}
-          balance={locationBalance(accounts, location.id)}
-          onOrders={() => navigate(ordersPathForLocation(location.id))}
-          onItems={actions.onManageItems}
-          onPreview={() => navigate(previewStorePathForLocation(location.id))}
-          onListings={() => navigate('/business/rentals/catalog')}
-          onRequests={() => navigate('/business/rentals/requests')}
-        />
-      </Box>
-      <Stack spacing={2}>
-        <LocationExpectationsCard
-          location={location}
-          isStripeRail={isStripeRail}
-          hasVerifiedPhone={verified}
-          onAction={(action) =>
-            handleExpectationAction(action, {
-              onManageItems: actions.onManageItems,
-              showLocation: () => update(location.id, { is_active: true }),
-              askForPhone: () => setPhoneRequest((current) => current + 1),
-            })
-          }
-        />
-        <LocationOrdersCard allLocations={false} locationId={location.id} />
-        <OpenClosedSection
-          {...actions}
-          startEditing={searchParams.get('edit') === 'hours'}
-        />
-        <GettingPaidSection {...actions} updateLocation={update} />
-        <HowCustomersPaySection {...actions} updateLocation={update} />
-        <RestaurantSection {...actions} updateLocation={update} />
-        <OrderAlertsSection {...actions} updateLocation={update} />
-        <TablesSection locationId={location.id} />
-        <DedicatedAgentsSection locationId={location.id} />
-        <BasicsSection
-          {...actions}
-          updateLocation={update}
-          startEditing={searchParams.get('edit') === 'logo'}
-        />
-        <MoreOptionsSection {...actions} updateLocation={update} />
-        <ForAllLocationsPanel withPause={false} />
-      </Stack>
+      </Container>
+    );
+  }
+
+  return (
+    <Container maxWidth="md" sx={{ px: { xs: 2, sm: 3 }, py: { xs: 2, md: 4 }, maxWidth: 760 }}>
+      {main}
     </Container>
   );
 };
 
-function handleExpectationAction(
-  action: string,
-  handlers: {
-    onManageItems: () => void;
-    showLocation: () => Promise<unknown>;
-    askForPhone: () => void;
+function renderEditor(
+  section: LocationSettingId,
+  actions: LocationSectionActions,
+  ctx: {
+    t: (key: string, fallback: string) => string;
+    backToOverview: () => void;
+    stats: LocationAggregate | null;
+    statsFailed: boolean;
+    focus: unknown;
+    currency: string;
+    accounts: Parameters<typeof locationBalance>[0];
+    refreshStats: () => Promise<void> | void;
   }
 ) {
-  if (action === 'manageItems') handlers.onManageItems();
-  if (action === 'showLocation') void handlers.showLocation();
-  if (action === 'verifyPhone' || action === 'addPhone') handlers.askForPhone();
+  const { location } = actions;
+  if (section === 'hours') {
+    return (
+      <OpenClosedSection
+        {...actions}
+        mode="hours"
+        startEditing
+        onSaved={ctx.backToOverview}
+      />
+    );
+  }
+  if (section === 'visibility') {
+    return <OpenClosedSection {...actions} mode="visibility" />;
+  }
+  if (section === 'alerts') {
+    return (
+      <OrderAlertsSection {...actions} startEditing onSaved={ctx.backToOverview} />
+    );
+  }
+  if (section === 'address') {
+    return (
+      <BasicsSection
+        {...actions}
+        mode="address"
+        onSaved={ctx.backToOverview}
+      />
+    );
+  }
+  if (section === 'identity') {
+    return (
+      <BasicsSection
+        {...actions}
+        mode="identity"
+        startEditing
+        onSaved={ctx.backToOverview}
+      />
+    );
+  }
+  if (section === 'restaurant') return <RestaurantSection {...actions} />;
+  if (section === 'tables') return <TablesEditor locationId={location.id} />;
+  if (section === 'payments') {
+    return (
+      <Stack spacing={2}>
+        <GettingPaidSection
+          {...actions}
+          phoneRequest={location.mobile_payment_phone?.is_verified ? 0 : 1}
+        />
+        <BalanceLine
+          balance={locationBalance(ctx.accounts, location.id)}
+          t={ctx.t}
+        />
+      </Stack>
+    );
+  }
+  if (section === 'customer-pay') return <HowCustomersPaySection {...actions} />;
+  if (section === 'dedicated-agents') {
+    return <DedicatedAgentsSection locationId={location.id} />;
+  }
+  if (section === 'manage') return <MoreOptionsSection {...actions} />;
+  if (section === 'stats') {
+    return (
+      <StatsEditor
+        locationId={location.id}
+        stats={ctx.stats}
+        statsFailed={ctx.statsFailed}
+        focus={ctx.focus}
+        currency={ctx.currency}
+        accounts={ctx.accounts}
+        onItems={actions.onManageItems}
+      />
+    );
+  }
+  return null;
+}
+
+function StatsEditor({
+  locationId,
+  stats,
+  statsFailed,
+  focus,
+  currency,
+  accounts,
+  onItems,
+}: {
+  locationId: string;
+  stats: Parameters<typeof LocationStatsPanel>[0]['stats'];
+  statsFailed: boolean;
+  focus: unknown;
+  currency: string;
+  accounts: Parameters<typeof locationBalance>[0];
+  onItems: () => void;
+}) {
+  const navigate = useNavigate();
+  return (
+    <LocationStatsPanel
+      locationId={locationId}
+      stats={stats}
+      focus={focus ?? 'sell_items'}
+      currency={currency}
+      failed={statsFailed}
+      balance={locationBalance(accounts, locationId)}
+      onOrders={() => navigate(ordersPathForLocation(locationId))}
+      onItems={onItems}
+      onPreview={() => navigate(previewStorePathForLocation(locationId))}
+      onListings={() => navigate('/business/rentals/catalog')}
+      onRequests={() => navigate('/business/rentals/requests')}
+    />
+  );
+}
+
+function BalanceLine({
+  balance,
+  t,
+}: {
+  balance: { amount: number; currency: string } | null;
+  t: (key: string, fallback: string) => string;
+}) {
+  if (!balance) return null;
+  return (
+    <Typography variant="body2" color="text.secondary">
+      {t('business.locations.hub.availableBalance', 'Available balance')}: {balance.amount}{' '}
+      {balance.currency}
+    </Typography>
+  );
+}
+
+function TablesEditor({ locationId }: { locationId: string }) {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={2}>
+      <TablesSectionBody locationId={locationId} />
+      <Typography variant="body2" color="text.secondary">
+        {t(
+          'business.locations.hub.tablesHint',
+          'Tables are for eat-in at this location. Add cooked food items if this list is empty.'
+        )}
+      </Typography>
+    </Stack>
+  );
 }
 
 export default BusinessLocationSettingsPage;

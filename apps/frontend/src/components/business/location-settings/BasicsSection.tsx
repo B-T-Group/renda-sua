@@ -1,4 +1,4 @@
-import { Button, TextField, Typography } from '@mui/material';
+import { Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,21 +9,35 @@ import {
 import { useAws } from '../../../hooks/useAws';
 import { presignUploadLibraryImage } from '../onboarding/onboardingPresignedUpload';
 import AddressDialog, { AddressFormData } from '../../dialogs/AddressDialog';
+import AddressForm from '../../addresses/AddressForm';
 import SettingsSection from './SettingsSection';
 import { LocationSectionActions } from './sectionTypes';
+import { useLocationEditorDirty } from '../../../contexts/LocationEditorDirtyContext';
 
 const BasicsSection: React.FC<
-  LocationSectionActions & { startEditing?: boolean }
-> = ({ location, businessId, updateLocation, startEditing = false }) => {
+  LocationSectionActions & {
+    startEditing?: boolean;
+    mode?: 'all' | 'identity' | 'address';
+    onSaved?: () => void;
+  }
+> = ({
+  location,
+  businessId,
+  updateLocation,
+  startEditing = false,
+  mode = 'all',
+  onSaved,
+}) => {
   const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const { generateImageUploadUrl } = useAws();
-  const [editing, setEditing] = useState(startEditing);
+  const { setDirty } = useLocationEditorDirty();
+  const [editing, setEditing] = useState(startEditing || mode === 'identity');
   useEffect(() => {
-    if (!startEditing) return;
+    if (!startEditing && mode !== 'identity') return;
     setEditing(true);
     document.getElementById('location-basics')?.scrollIntoView({ block: 'start' });
-  }, [startEditing]);
+  }, [startEditing, mode]);
   const [name, setName] = useState(location.name);
   const [email, setEmail] = useState(location.email ?? '');
   const [logoUrl, setLogoUrl] = useState(location.logo_url ?? '');
@@ -35,6 +49,17 @@ const BasicsSection: React.FC<
   const [addressSaving, setAddressSaving] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
   const [address, setAddress] = useState<AddressFormData>(toForm(location));
+  const identityDirty =
+    name !== location.name ||
+    email !== (location.email ?? '') ||
+    logoUrl !== (location.logo_url ?? '');
+  const addressDirty = JSON.stringify(address) !== JSON.stringify(toForm(location));
+  useEffect(() => {
+    setDirty(
+      (mode === 'identity' && identityDirty) || (mode === 'address' && addressDirty)
+    );
+    return () => setDirty(false);
+  }, [addressDirty, identityDirty, mode, setDirty]);
 
   const save = async () => {
     if (!name.trim()) {
@@ -55,6 +80,7 @@ const BasicsSection: React.FC<
         t('business.locations.locationUpdated', 'Location updated successfully'),
         { variant: 'success' }
       );
+      onSaved?.();
     } catch {
       setError(
         t(
@@ -67,15 +93,59 @@ const BasicsSection: React.FC<
     }
   };
 
+  if (mode === 'address') {
+    return (
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack spacing={2}>
+          <AddressForm addressData={address} onAddressChange={setAddress} loading={addressSaving} />
+          {addressError ? (
+            <Typography variant="body2" color="error" role="alert">
+              {addressError}
+            </Typography>
+          ) : null}
+          <Stack direction="row" justifyContent="flex-end" spacing={1}>
+            <Button variant="text" onClick={() => onSaved?.()} disabled={addressSaving}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              variant="contained"
+              disabled={addressSaving}
+              onClick={() =>
+                void saveAddress(location.id, address, updateLocation, {
+                  setAddressOpen,
+                  setAddressSaving,
+                  setAddressError,
+                  notify: (message) =>
+                    enqueueSnackbar(message, { variant: 'success' }),
+                  t,
+                }).then((ok) => {
+                  if (ok) onSaved?.();
+                })
+              }
+            >
+              {t('common.save', 'Save')}
+            </Button>
+          </Stack>
+        </Stack>
+      </Paper>
+    );
+  }
+
   return (
     <>
       <SettingsSection
         id="location-basics"
-        title={t('business.locations.basics.title', 'Name, logo & address')}
+        title={
+          mode === 'identity'
+            ? t('business.locations.hub.identity', 'Name & logo')
+            : t('business.locations.basics.title', 'Name, logo & address')
+        }
+        focused={mode === 'identity'}
         summary={<BasicsSummary location={location} />}
         editing={editing}
         onEdit={() => setEditing(true)}
-        onCancel={() =>
+        onCancel={() => {
+          if (mode === 'identity') onSaved?.();
           cancelBasics(location, {
             setEditing,
             setName,
@@ -84,8 +154,8 @@ const BasicsSection: React.FC<
             setShowLogoUrl,
             setNameError,
             setError,
-          })
-        }
+          });
+        }}
         onSave={() => void save()}
         saveLabel={t('business.locations.basics.save', 'Save details')}
         saving={saving}
@@ -152,9 +222,11 @@ const BasicsSection: React.FC<
           )}
           fullWidth
         />
+        {mode === 'all' ? (
         <Button variant="text" onClick={() => setAddressOpen(true)}>
           {t('business.locations.editAddress', 'Edit address')}
         </Button>
+        ) : null}
       </SettingsSection>
       <AddressDialog
         open={addressOpen}
@@ -233,6 +305,7 @@ async function saveAddress(
     await updateLocation(locationId, { address });
     ui.setAddressOpen(false);
     ui.notify(ui.t('business.locations.locationUpdated', 'Location updated successfully'));
+    return true;
   } catch {
     ui.setAddressError(
       ui.t(
@@ -240,6 +313,7 @@ async function saveAddress(
         "Couldn't save this address. Please try again."
       )
     );
+    return false;
   } finally {
     ui.setAddressSaving(false);
   }

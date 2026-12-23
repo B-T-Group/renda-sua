@@ -18,6 +18,7 @@ jest.mock('notistack', () => ({
 
 jest.mock('react-router-dom', () => ({
   useNavigate: () => jest.fn(),
+  useParams: () => ({}),
   useSearchParams: () => [new URLSearchParams(), jest.fn()],
 }));
 

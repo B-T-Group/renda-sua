@@ -25,6 +25,7 @@ import {
 import { dedicatedAgentsAnalytics } from '../../services/dedicatedAgentsAnalytics';
 import type { DayOfWeek, SlotKey, PickupSlot, DedicatedPostingView } from '../../types/dedicatedAgents';
 import { spacing } from '../../theme/spacing';
+import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
 
 type Props = NativeStackScreenProps<BusinessRootStackParamList, 'DedicatedPostingForm'>;
 
@@ -200,6 +201,7 @@ export default function DedicatedPostingFormScreen({ route, navigation }: Props)
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <ActivityIndicator size="large" />
       </View>
     );
@@ -208,18 +210,17 @@ export default function DedicatedPostingFormScreen({ route, navigation }: Props)
   if (availableSlots.length === 0) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background.default }]}>
+        <LocationEditorBack onPress={() => navigation.goBack()} />
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center', paddingHorizontal: spacing.lg }}>
           {t('dedicatedAgents.form.noSlotsAvailable', 'No slots available. Enable a slot or close an existing posting first.')}
         </Text>
-        <Button mode="contained" onPress={() => navigation.goBack()} style={{ marginTop: spacing.md }}>
-          {t('common.back', 'Back')}
-        </Button>
       </View>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background.default }}>
+      <LocationEditorBack onPress={() => navigation.goBack()} />
       {isOffline && (
         <Banner
           visible

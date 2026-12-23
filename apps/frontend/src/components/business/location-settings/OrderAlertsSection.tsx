@@ -1,20 +1,30 @@
 import { TextField, Typography } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SettingsSection from './SettingsSection';
 import { LocationSectionActions } from './sectionTypes';
+import { useLocationEditorDirty } from '../../../contexts/LocationEditorDirtyContext';
 
-const OrderAlertsSection: React.FC<LocationSectionActions> = ({
+const OrderAlertsSection: React.FC<
+  LocationSectionActions & { startEditing?: boolean; onSaved?: () => void }
+> = ({
   location,
   updateLocation,
+  startEditing = false,
+  onSaved,
 }) => {
   const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [phone, setPhone] = useState(location.order_alert_phone ?? '');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { setDirty } = useLocationEditorDirty();
+  useEffect(() => {
+    setDirty(phone.trim() !== (location.order_alert_phone ?? ''));
+    return () => setDirty(false);
+  }, [location.order_alert_phone, phone, setDirty]);
   const summary = location.order_alert_phone
     ? location.order_alert_phone
     : t(
@@ -44,6 +54,7 @@ const OrderAlertsSection: React.FC<LocationSectionActions> = ({
         t('business.locations.alerts.saved', 'Order alerts saved'),
         { variant: 'success' }
       );
+      onSaved?.();
     } catch {
       setError(
         t(
@@ -73,6 +84,7 @@ const OrderAlertsSection: React.FC<LocationSectionActions> = ({
         </Typography>
       }
       editing={editing}
+      focused={startEditing}
       onEdit={() => {
         setPhone(location.order_alert_phone ?? '');
         setEditing(true);

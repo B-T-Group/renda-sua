@@ -995,6 +995,14 @@ function App() {
               }
             />
             <Route
+              path="/business/locations/:locationId/:section"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessLocationSettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/locations/:locationId/dedicated-agents"
               element={
                 <ProtectedRoute>

@@ -24,6 +24,7 @@ import BusinessLocationsTabScreen from '../screens/business/BusinessLocationsTab
 import BusinessLocationDetailScreen from '../screens/business/BusinessLocationDetailScreen';
 import BusinessTeamScreen from '../screens/business/BusinessTeamScreen';
 import BusinessLocationFormScreen from '../screens/business/BusinessLocationFormScreen';
+import BusinessLocationSectionScreen from '../screens/business/BusinessLocationSectionScreen';
 import BusinessLocationHoursScreen from '../screens/business/BusinessLocationHoursScreen';
 import BusinessLocationTablesScreen from '../screens/business/BusinessLocationTablesScreen';
 import BusinessLocationDedicatedAgentsScreen from '../screens/business/BusinessLocationDedicatedAgentsScreen';
@@ -481,6 +482,14 @@ export function BusinessRootNavigator() {
               : t('business.locations.addTitle', 'Add location'),
             headerBackTitle: t('business.locations.title', 'Locations'),
           })}
+        />
+        <RootStack.Screen
+          name="BusinessLocationSection"
+          component={BusinessLocationSectionScreen}
+          options={{
+            title: t('business.locations.title', 'Locations'),
+            headerBackTitle: t('business.tabs.locations', 'Locations'),
+          }}
         />
         <RootStack.Screen
           name="BusinessLocationHours"
