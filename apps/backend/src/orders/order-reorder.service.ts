@@ -94,6 +94,9 @@ const INVENTORY_FOR_REORDER_QUERY = `
         id
         business_id
         is_active
+        is_restaurant
+        hours_confirmed
+        operating_hours
         mobile_payment_phone { is_verified }
         business {
           id

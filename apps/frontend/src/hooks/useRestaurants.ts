@@ -120,11 +120,12 @@ export function clearRestaurantMenuCache() {
 export function fetchRestaurantMenu(
   api: Pick<AxiosInstance, 'get'>,
   locationId: string,
-  origin?: PublicBrowserGeo | null
+  origin?: PublicBrowserGeo | null,
+  force = false
 ): Promise<RestaurantMenu | null> {
   const key = [locationId, origin?.lat ?? '', origin?.lng ?? ''].join('|');
   const hit = menuCache.get(key);
-  if (hit && Date.now() - hit.at < MENU_CACHE_TTL_MS) return hit.promise;
+  if (!force && hit && Date.now() - hit.at < MENU_CACHE_TTL_MS) return hit.promise;
   const promise = api
     .get<{ success: boolean; data: RestaurantMenu }>(
       '/restaurants/' + encodeURIComponent(locationId) + '/menu',
@@ -176,5 +177,19 @@ export function useRestaurantMenu(
     };
   }, [api, enabled, locationId, origin]);
 
-  return { menu, status };
+  const refetch = useCallback(() => {
+    if (!locationId) return;
+    clearRestaurantMenuCache();
+    void fetchRestaurantMenu(api, locationId.trim(), origin, true)
+      .then((data) => {
+        setMenu(data);
+        setStatus(data ? 'found' : 'not_restaurant');
+      })
+      .catch(() => {
+        setMenu(null);
+        setStatus('error');
+      });
+  }, [api, locationId, origin]);
+
+  return { menu, status, refetch };
 }

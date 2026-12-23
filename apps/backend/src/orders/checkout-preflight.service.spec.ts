@@ -2443,6 +2443,18 @@ describe('CheckoutPreflightService', () => {
       });
       (r.item as any).is_cooked_food = opts.cooked;
       (r.business_location as any).is_restaurant = opts.restaurant;
+      if (opts.restaurant) {
+        (r.business_location as any).hours_confirmed = true;
+        (r.business_location as any).operating_hours = {
+          monday: { open: '00:00', close: '23:59' },
+          tuesday: { open: '00:00', close: '23:59' },
+          wednesday: { open: '00:00', close: '23:59' },
+          thursday: { open: '00:00', close: '23:59' },
+          friday: { open: '00:00', close: '23:59' },
+          saturday: { open: '00:00', close: '23:59' },
+          sunday: { open: '00:00', close: '23:59' },
+        };
+      }
       return r;
     }
     function mockRows(rows: any[]) {

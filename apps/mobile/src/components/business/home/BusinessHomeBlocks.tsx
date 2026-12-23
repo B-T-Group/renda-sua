@@ -993,6 +993,24 @@ function HandoversSkeleton() {
   );
 }
 
+type HomeTabContentProps = {
+  track: BusinessHomeTrack;
+  loading: boolean;
+  sell: React.ReactNode;
+  rent: React.ReactNode;
+};
+
+/** Inactive trees hidden with display:none can trip Fabric's Yoga ownership check on navigation. */
+export function BusinessHomeTabContent({ track, loading, sell, rent }: HomeTabContentProps) {
+  return (
+    <View key={track} testID={`home-${track}-tab`}>
+      {loading ? (
+        <BusinessHomeTabSkeleton track={track} testID={`home-${track}-loading`} />
+      ) : track === 'sell' ? sell : rent}
+    </View>
+  );
+}
+
 /**
  * First-load placeholder for one Home tab, in the shape of the blocks that
  * replace it (sell: orders, add, today. rent: requests, add, hand-overs), so

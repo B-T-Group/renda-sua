@@ -12,6 +12,7 @@ export interface FoodAvailability {
   is_marked_unavailable_today: boolean;
   is_available_now: boolean;
   next_opening_at: string | null;
+  refresh_at?: string | null;
   timezone: string;
   slots: FoodAvailabilitySlot[];
 }
@@ -39,4 +40,10 @@ export interface FoodSettings {
   is_available_now: boolean;
   next_opening_at: string | null;
   slots: FoodAvailabilitySlot[];
+  is_restaurant?: boolean;
+  uses_restaurant_hours?: boolean;
+  hours_confirmed?: boolean;
+  schedule_conflict?: boolean;
+  location_slots?: FoodAvailabilitySlot[];
+  effective_slots?: FoodAvailabilitySlot[];
 }

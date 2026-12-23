@@ -45,7 +45,7 @@ export class FoodAvailabilitySlotDto {
 export class UpdateFoodSettingsDto {
   @ApiProperty({
     description:
-      'Complete weekly schedule for this dish at this location. An empty array clears the schedule, making the dish available at all times.',
+      'Complete weekly schedule for this item at this location. An empty array clears custom hours. Restaurant items then follow the restaurant hours. Other food items stay available at all times.',
     type: [FoodAvailabilitySlotDto],
   })
   @IsArray()

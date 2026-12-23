@@ -489,7 +489,23 @@ export default function ItemDetailPage() {
   const [orderBarHeight, setOrderBarHeight] = React.useState(0);
   const { selectedMarket, markets, setMarket } = useMarket();
 
-  const { inventoryItem, loading, error } = useInventoryItem(id || null);
+  const { inventoryItem, loading, error, refetch } = useInventoryItem(id || null);
+  React.useEffect(() => {
+    const at =
+      inventoryItem?.food_availability?.refresh_at ??
+      inventoryItem?.food_availability?.next_opening_at;
+    if (!at) return;
+    const wait = Date.parse(at) - Date.now();
+    if (!Number.isFinite(wait)) return;
+    const timer = window.setTimeout(() => {
+      void refetch();
+    }, Math.max(1000, wait));
+    return () => window.clearTimeout(timer);
+  }, [
+    inventoryItem?.food_availability?.next_opening_at,
+    inventoryItem?.food_availability?.refresh_at,
+    refetch,
+  ]);
   const exportViewer = useExportViewer(inventoryItem);
   const existingExportOrderId = useExportOrderForInventory(
     inventoryItem?.id,

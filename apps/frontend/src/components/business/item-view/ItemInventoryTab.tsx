@@ -254,10 +254,11 @@ const ItemInventoryTab: React.FC<ItemInventoryTabProps> = ({
   const inventories = item.business_inventories ?? [];
   const isFood = isFoodCatalogItem(item);
   const foodHoursInventoryIds = useMemo(() => {
-    if (!isFood) return new Set<string>();
     const seen = new Set<string>();
     const ids = new Set<string>();
     for (const row of inventories) {
+      const restaurant = row.business_location?.is_restaurant === true;
+      if (!isFood && !restaurant) continue;
       const locationId = row.business_location_id ?? row.business_location?.id;
       if (!locationId || seen.has(locationId)) continue;
       seen.add(locationId);

@@ -5,7 +5,7 @@ const EN = `How delivery works on Rendasua:
 - Orders can be fulfilled by delivery (agent/courier) or in-store pickup.
 - Delivery uses a saved address, or the shopper's current location when they do not pick one. Pickup does not need an address.
 - **Store products**: Usually 24–48 hours from order confirmation. No minute-level ETA until an agent is assigned and out for delivery.
-- **Food orders**: ASAP only while a dish is being served. Serving days and hours override the business location hours. Timing depends on prep time; future-slot scheduling is not available for cooked food.
+- **Food orders**: ASAP only while the restaurant is open and the item is being served. Item hours stay inside the restaurant hours. Timing depends on prep time; future-slot scheduling is not available for cooked food.
 - **Rentals**: Pickup and drop-off at the business. On the pickup day, open the booking and tap Start rental. There is no start PIN.
 - Browse cards show an approximate straight-line distance only when your current location and the store are in the same city, state, and country. A saved address is not used for that distance. Otherwise no distance is shown. The delivery fee uses a road distance at checkout.
 - Delivery is offered only when an active agent is within 5 km of the store. Agents are notified only inside that distance. If no agent is that close, only pickup is offered.
@@ -24,7 +24,7 @@ const FR = `Comment fonctionne la livraison sur Rendasua :
 - Les commandes peuvent être livrées (agent/coursier) ou retirées en magasin.
 - La livraison utilise une adresse enregistrée, ou la position actuelle du client s'il n'en choisit pas. Le retrait ne demande pas d'adresse.
 - **Produits de magasin** : Habituellement 24–48 h après confirmation de commande. Pas d'ETA en minutes avant qu'un agent soit assigné et en livraison.
-- **Commandes alimentaires** : ASAP uniquement pendant les horaires de service du plat. Ces jours et heures priment sur les horaires du lieu. Le délai dépend du temps de préparation ; la planification d'un créneau futur n'est pas disponible pour les plats cuisinés.
+- **Commandes alimentaires** : ASAP uniquement pendant que le restaurant est ouvert et que l’article est servi. Les horaires d’un article restent dans ceux du restaurant. Le délai dépend du temps de préparation ; la planification d'un créneau futur n'est pas disponible pour les plats cuisinés.
 - **Locations** : Retrait et retour au lieu du commerce. Le jour du retrait, ouvrez la réservation et touchez Démarrer la location. Il n'y a pas de code PIN de démarrage.
 - Les fiches affichent une distance approximative à vol d'oiseau seulement si votre position actuelle et le magasin sont dans la même ville, la même région et le même pays. L'adresse enregistrée n'est pas utilisée pour cette distance. Sinon, aucune distance n'est affichée. Les frais de livraison utilisent une distance routière au moment du paiement.
 - La livraison n'est proposée que lorsqu'un livreur actif se trouve à moins de 5 km du magasin. Les livreurs ne sont notifiés qu'à l'intérieur de cette distance. S'il n'y a pas de livreur aussi proche, seul le retrait est proposé.

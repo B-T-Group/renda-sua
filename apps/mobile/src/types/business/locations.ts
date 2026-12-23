@@ -40,6 +40,8 @@ export interface BusinessLocation {
   is_restaurant?: boolean;
   /** Owner-only: optional cuisine or style shown under the restaurant name (max 60). */
   cuisine_label?: string | null;
+  /** True after the owner saves restaurant hours. */
+  hours_confirmed?: boolean;
 }
 
 export interface BusinessLocationsListData {

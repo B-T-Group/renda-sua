@@ -166,10 +166,21 @@ export function FoodAvailabilitySection({
           'Turning this off hides the dish for the rest of the day. It comes back automatically the next day you serve it.'
         )}
       </Text>
+      {settings?.hours_confirmed === false && settings.is_restaurant ? (
+        <Text variant="bodySmall" style={{ color: colors.warning.main }}>
+          {t(
+            'business.food.confirmRestaurantHours',
+            'Confirm this restaurant’s opening hours before taking orders.'
+          )}
+        </Text>
+      ) : null}
       <FoodAvailabilityEditor
         slots={slots}
         onChange={handleSlotsChange}
         disabled={saving}
+        restaurantItem={settings?.is_restaurant === true}
+        locationSlots={settings?.location_slots ?? []}
+        scheduleConflict={settings?.schedule_conflict === true}
       />
       <View style={[styles.saveRow, { gap: spacing.sm }]}>
         <Button

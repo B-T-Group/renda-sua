@@ -259,6 +259,8 @@ export const businessApi = {
         `/business/locations/${locationId}/hours`,
         { operatingHours }
       );
+      const { clearRestaurantCaches } = await import('./restaurantsApi');
+      clearRestaurantCaches();
       return assertActionSuccess(res, 'Failed to update hours');
     },
 

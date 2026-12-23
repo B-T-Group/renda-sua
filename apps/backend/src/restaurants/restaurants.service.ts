@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { marketTimeZone } from '../common/market-timezones';
 import { storeOpeningStatus } from '../common/store-opening-status.util';
+import { restaurantHoursBlockOrders } from '../food/restaurant-hours.util';
 import { isUuid } from '../common/uuid.util';
 import { drinkCandidateWhere } from '../food/drink-classification.util';
 import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
@@ -37,6 +38,7 @@ const LOCATION_FIELDS = `
   logo_url
   cuisine_label
   is_restaurant
+  hours_confirmed
   is_active
   operating_hours
   accepting_orders
@@ -176,6 +178,7 @@ interface LocationRecord {
   logo_url?: string | null;
   cuisine_label?: string | null;
   is_restaurant?: boolean | null;
+  hours_confirmed?: boolean | null;
   is_active?: boolean | null;
   operating_hours?: unknown;
   accepting_orders?: boolean | null;
@@ -328,7 +331,9 @@ export class RestaurantsService {
     for (const row of rows) {
       const loc = byId.get(row.business_location_id);
       const dishes: RawDishRow[] = loc?.dishes ?? [];
-      row.preview_dishes = dishes.map((d) => toRestaurantDish(d, deals[d.id], row.country, now));
+      row.preview_dishes = dishes.map((d) =>
+        toRestaurantDish(d, deals[d.id], row.country, now, loc)
+      );
       row.dish_count = Number(loc?.dish_count?.aggregate?.count ?? dishes.length) || 0;
       row.order_modes = this.orderModes(dishes.length > 0, (loc?.pickup_item?.length ?? 0) > 0);
     }
@@ -378,10 +383,14 @@ export class RestaurantsService {
       ...drinkRows.map((d) => d.id),
     ]);
     const country = loc.address?.country?.trim().toUpperCase() || null;
-    const dishes = dishRows.map((d) => toRestaurantDish(d, deals[d.id], country, now));
+    const dishes = dishRows.map((d) =>
+      toRestaurantDish(d, deals[d.id], country, now, loc)
+    );
     const drinks = drinkRows.flatMap((d) => {
       const kind = dishDrinkKind(d);
-      return kind ? [{ dish: toRestaurantDish(d, deals[d.id], country, now), kind }] : [];
+      return kind
+        ? [{ dish: toRestaurantDish(d, deals[d.id], country, now, loc), kind }]
+        : [];
     });
     if (drinkRows.length >= RESTAURANT_MENU_MAX_DRINKS) {
       this.logger.warn(`restaurant_menu_drink_cap hit for ${id} (${RESTAURANT_MENU_MAX_DRINKS})`);
@@ -428,6 +437,7 @@ export class RestaurantsService {
     ctx: { timezone: string; distance: number | null; now: Date }
   ): RestaurantRow {
     const opening = storeOpeningStatus(loc.operating_hours, ctx.timezone, ctx.now);
+    const hoursBlocked = restaurantHoursBlockOrders(loc);
     return {
       business_location_id: loc.id,
       business_id: loc.business_id,
@@ -445,8 +455,8 @@ export class RestaurantsService {
       orders_paused:
         pauseSwitchBlocks(loc.business?.accepting_orders, loc.business?.paused_until) ||
         pauseSwitchBlocks(loc.accepting_orders, loc.paused_until),
-      is_open_now: opening.is_open_now,
-      next_change: opening.next_change,
+      is_open_now: hoursBlocked ? false : opening.is_open_now,
+      next_change: hoursBlocked ? null : opening.next_change,
       timezone: opening.timezone,
       operating_hours: loc.operating_hours ?? null,
       order_modes: { delivery: false, pickup: false, eat_in: false },

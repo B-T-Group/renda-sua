@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, View } from 'react-native';
+import { Button } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { HeaderSettingsButton } from '../components/common/HeaderSettingsButton';
 import { useTheme } from '../contexts/ThemeContext';
@@ -203,9 +204,22 @@ function BusinessMainTabsScreen() {
         <Tab.Screen
           name="BusinessOrders"
           component={BusinessOrdersListScreen}
-          options={{
+          options={({ navigation }) => ({
             headerShown: true,
             title: t('business.orders.title', 'Orders'),
+            headerTitleAlign: 'center',
+            headerLeft: () => (
+              <Button
+                testID="business-orders-home"
+                icon="home-outline"
+                textColor={colors.primary.contrast}
+                contentStyle={{ minHeight: 44 }}
+                onPress={() => navigation.navigate('BusinessDashboard')}
+              >
+                {t('business.tabs.dashboard', 'Home')}
+              </Button>
+            ),
+            tabBarStyle: { display: 'none' },
             tabBarLabel: t('business.tabs.orders', 'Orders'),
             tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
             headerStyle: { backgroundColor: colors.primary.main },
@@ -223,7 +237,7 @@ function BusinessMainTabsScreen() {
             ),
             tabBarBadge: needsActionCount > 0 ? needsActionCount : undefined,
             tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
-          }}
+          })}
         />
       ) : null}
       {tabIds.includes('requests') ? (

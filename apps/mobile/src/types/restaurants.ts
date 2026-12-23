@@ -27,6 +27,7 @@ export interface RestaurantDish {
     is_marked_unavailable_today: boolean;
     is_available_now: boolean;
     next_opening_at: string | null;
+    refresh_at?: string | null;
     timezone: string;
   } | null;
 }

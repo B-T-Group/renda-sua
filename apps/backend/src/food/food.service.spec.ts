@@ -209,6 +209,63 @@ describe('FoodService', () => {
     );
   });
 
+  it('lets a restaurant manage hours for a stock-tracked drink', async () => {
+    const { service } = createService({
+      item: {
+        business_id: BUSINESS_ID,
+        item_sub_category: { item_category: { name: 'Beverages' } },
+      },
+      location: {
+        ...OWNED_LOCATION,
+        is_restaurant: true,
+        hours_confirmed: true,
+        operating_hours: {
+          monday: { open: '09:00', close: '17:00' },
+          tuesday: { open: '09:00', close: '17:00' },
+          wednesday: { open: '09:00', close: '17:00' },
+          thursday: { open: '09:00', close: '17:00' },
+          friday: { open: '09:00', close: '17:00' },
+          saturday: { closed: true },
+          sunday: { closed: true },
+        },
+      },
+      settingsRows: [settingsRow({ slots: [] })],
+    });
+
+    const actual = await service.getSettings(BUSINESS_ID, ITEM_ID, LOCATION_ID);
+    expect(actual.is_restaurant).toBe(true);
+    expect(actual.uses_restaurant_hours).toBe(true);
+    expect(actual.effective_slots.length).toBeGreaterThan(0);
+  });
+
+  it('rejects restaurant item hours that sit outside the restaurant window', async () => {
+    const { service, executeMutation } = createService({
+      location: {
+        ...OWNED_LOCATION,
+        is_restaurant: true,
+        hours_confirmed: true,
+        operating_hours: {
+          monday: { open: '09:00', close: '17:00' },
+          tuesday: { open: '09:00', close: '17:00' },
+          wednesday: { open: '09:00', close: '17:00' },
+          thursday: { open: '09:00', close: '17:00' },
+          friday: { open: '09:00', close: '17:00' },
+          saturday: { closed: true },
+          sunday: { closed: true },
+        },
+      },
+    });
+
+    await expectHttpStatus(
+      service.replaceAvailabilitySlots(BUSINESS_ID, ITEM_ID, LOCATION_ID, [
+        { day_of_week: 1, start_time: '08:00', end_time: '12:00' },
+      ]),
+      HttpStatus.BAD_REQUEST,
+      'Item hours must stay inside the restaurant hours'
+    );
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
   it('exposes sold-out separately from a still-open serving window', async () => {
     const { service } = createService({
       settingsRows: [

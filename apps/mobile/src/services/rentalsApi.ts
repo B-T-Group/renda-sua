@@ -544,21 +544,22 @@ export async function deleteBusinessListing(
   );
 }
 
-export async function getDashboardRequests(
-  init?: Init
-): Promise<{
+interface DashboardRequestPage {
   requests: BusinessRentalRequestRow[];
+  total: number;
   expiryNotices: Array<{ id: string; itemName: string; renterName: string; window: 'sla' | 'start' }>;
-}> {
-  const res = await apiRequest<{
-    success: boolean;
-    data: {
-      requests: BusinessRentalRequestRow[];
-      expiryNotices?: Array<{ id: string; itemName: string; renterName: string; window: 'sla' | 'start' }>;
-    };
-  }>('/rentals/business/requests?status=pending&limit=100', { method: 'GET', signal: init?.signal });
-  if (!res.success) return { requests: [], expiryNotices: [] };
-  return { requests: res.data?.requests ?? [], expiryNotices: res.data?.expiryNotices ?? [] };
+}
+
+export async function getDashboardRequests(
+  init?: Init & { limit?: 1 | 100 }
+): Promise<DashboardRequestPage> {
+  const res = await apiRequest<{ success: boolean; data: Partial<DashboardRequestPage> }>(
+    `/rentals/business/requests?status=pending&limit=${init?.limit ?? 100}`,
+    { method: 'GET', signal: init?.signal }
+  );
+  if (!res.success || !res.data) throw new Error('dashboard_requests_failed');
+  const { requests = [], total = requests.length, expiryNotices = [] } = res.data;
+  return { requests, total, expiryNotices };
 }
 
 export async function getReturnConfirmations(

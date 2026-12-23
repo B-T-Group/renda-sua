@@ -18,8 +18,17 @@ function location(id: string, over: Record<string, unknown> = {}) {
     logo_url: null,
     cuisine_label: 'Cameroonian',
     is_restaurant: true,
+    hours_confirmed: true,
     is_active: true,
-    operating_hours: null,
+    operating_hours: {
+      monday: { open: '08:00', close: '20:00' },
+      tuesday: { open: '08:00', close: '20:00' },
+      wednesday: { open: '08:00', close: '20:00' },
+      thursday: { open: '08:00', close: '20:00' },
+      friday: { open: '08:00', close: '20:00' },
+      saturday: { open: '08:00', close: '20:00' },
+      sunday: { open: '08:00', close: '20:00' },
+    },
     business: {
       name: 'Biz',
       is_verified: true,

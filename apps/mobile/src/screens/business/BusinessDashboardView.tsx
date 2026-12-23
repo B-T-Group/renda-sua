@@ -1,4 +1,4 @@
-import React, { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Text } from 'react-native-paper';
@@ -8,7 +8,7 @@ import {
   useSafeAreaInsets,
   type EdgeInsets,
 } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
@@ -18,6 +18,7 @@ import { useBusinessFocus } from '../../hooks/business/useBusinessFocus';
 import { useBusinessAdminTiles } from '../../hooks/business/useBusinessAdminTiles';
 import { useResumableSaleDraft } from '../../hooks/business/useResumableSaleDraft';
 import { useBusinessHomeReveal } from '../../hooks/business/useBusinessHomeReveal';
+import { useDashboardRentalRequests } from '../../hooks/business/useDashboardRentalRequests';
 import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
 import { MerchantStatusChip } from '../../components/business/MerchantStatusChip';
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
@@ -43,7 +44,7 @@ import {
   BusinessFirstListingHero,
   BusinessHandoversBlock,
   BusinessHomeSideSkeleton,
-  BusinessHomeTabSkeleton,
+  BusinessHomeTabContent,
   BusinessOrdersBlock,
   BusinessTodayBlock,
 } from '../../components/business/home/BusinessHomeBlocks';
@@ -190,11 +191,18 @@ export function BusinessDashboardView(props: Props) {
   const { draft: saleDraft, ready: saleDraftReady } = useResumableSaleDraft(tracks.includes('sell'));
   const isBoth = tracks.length === 2;
   const [bothTab, setBothTab] = useState<BusinessHomeTrack>('sell');
-  const [rentRequestCount, setRentRequestCountState] = useState<number | null>(null);
-  const setRentRequestCount = useCallback((next: number) => {
-    setRentRequestCountState(next);
-    publishBusinessRentalRequestCount(next);
-  }, []);
+  const activeTrack = isBoth ? bothTab : tracks[0];
+  const showSell = activeTrack === 'sell';
+  const focused = useIsFocused();
+  const rentalMode = activeTrack === 'rent' ? 'cards' : isBoth ? 'badge' : 'off';
+  const rentalRequests = useDashboardRentalRequests(
+    focused && userId ? rentalMode : 'off',
+    userId ?? ''
+  );
+  const rentRequestCount = rentalRequests.count;
+  useEffect(() => {
+    publishBusinessRentalRequestCount(rentRequestCount ?? 0);
+  }, [rentRequestCount]);
 
   // First load only: hold one skeleton until the core data and everything that
   // adds a banner or row (focus, status chip, orders, to-do items, AI-ready
@@ -207,7 +215,7 @@ export function BusinessDashboardView(props: Props) {
     !actionsNeededLoaded ||
     !aiReady.loaded ||
     !saleDraftReady ||
-    (tracks.includes('rent') && rentRequestCount === null);
+    (tracks.includes('rent') && !rentalRequests.loaded);
   const firstLoad = useBusinessHomeReveal(initialLoading && !error, homePending && !error);
 
   // —— Ask once, then the tutorial for tracks this user has not seen ——
@@ -345,7 +353,6 @@ export function BusinessDashboardView(props: Props) {
   };
 
   const sellEmpty = isTrackEmpty('sell', aggregates);
-  const sellSkeleton = <BusinessHomeTabSkeleton track="sell" testID="home-sell-loading" />;
   const resumeNode = saleDraft ? (
     <BusinessResumeDraftRow name={saleDraft.name} photoCount={saleDraft.photoCount} onPress={onStartFirstItem} />
   ) : null;
@@ -398,9 +405,7 @@ export function BusinessDashboardView(props: Props) {
 
   // Phone: one column, as before. Tablet: orders (and exceptions) in the main
   // column, everything else as side cards.
-  const sellView = firstLoad ? (
-    sellSkeleton
-  ) : wide ? (
+  const sellView = wide ? (
     <>
       {sellHero}
       {aiReviewNode}
@@ -422,37 +427,30 @@ export function BusinessDashboardView(props: Props) {
   const rentEmpty = isTrackEmpty('rent', aggregates);
   const rentView = (
     <>
-      {firstLoad ? <BusinessHomeTabSkeleton track="rent" testID="home-rent-loading" /> : null}
-      {/* Kept mounted under the skeleton so its request count is ready for the segment. */}
-      <View style={firstLoad ? styles.hidden : undefined}>
-        {rentEmpty ? <BusinessFirstListingHero track="rent" onPress={onStartFirstRental} /> : null}
-        {!tracks.includes('sell') && !firstLoad ? aiReviewNode : null}
-        <DashboardRentalRequests
-          homeBlock
-          show="requests"
-          onRequestCount={setRentRequestCount}
-          onSeeAll={() => openRentalsTab('requests')}
-        />
-        {!rentEmpty ? (
-          <>
-            <BusinessAddBlock track="rent" onPress={onStartFirstRental} />
-            <BusinessHandoversBlock
-              handovers={aggregates?.rentalHandoversToday}
-              returns={aggregates?.rentalReturnsToday}
-              loading={aggregatesLoading && !aggregates}
-              onPress={() => openRentalsTab('schedule')}
-            >
-              <DashboardRentalRequests show="returns" />
-            </BusinessHandoversBlock>
-          </>
-        ) : null}
-        {renderAttention('rent')}
-      </View>
+      {rentEmpty ? <BusinessFirstListingHero track="rent" onPress={onStartFirstRental} /> : null}
+      {!tracks.includes('sell') ? aiReviewNode : null}
+      <DashboardRentalRequests
+        homeBlock
+        show="requests"
+        requestState={rentalRequests}
+        onSeeAll={() => openRentalsTab('requests')}
+      />
+      {!rentEmpty ? (
+        <>
+          <BusinessAddBlock track="rent" onPress={onStartFirstRental} />
+          <BusinessHandoversBlock
+            handovers={aggregates?.rentalHandoversToday}
+            returns={aggregates?.rentalReturnsToday}
+            loading={aggregatesLoading && !aggregates}
+            onPress={() => openRentalsTab('schedule')}
+          >
+            <DashboardRentalRequests show="returns" />
+          </BusinessHandoversBlock>
+        </>
+      ) : null}
+      {renderAttention('rent')}
     </>
   );
-
-  const showSell = tracks.includes('sell') && (!isBoth || bothTab === 'sell');
-  const showRent = tracks.includes('rent') && (!isBoth || bothTab === 'rent');
 
   const segment = (track: BusinessHomeTrack, label: string, count: number | null) => {
     const on = bothTab === track;
@@ -566,16 +564,7 @@ export function BusinessDashboardView(props: Props) {
         </View>
       ) : null}
 
-      {tracks.includes('sell') ? (
-        <View style={showSell ? undefined : styles.hidden} testID={showSell ? 'home-sell-tab' : 'home-sell-tab-hidden'}>
-          {sellView}
-        </View>
-      ) : null}
-      {tracks.includes('rent') ? (
-        <View style={showRent ? undefined : styles.hidden} testID={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'}>
-          {rentView}
-        </View>
-      ) : null}
+      <BusinessHomeTabContent track={activeTrack} loading={firstLoad} sell={sellView} rent={rentView} />
     </>
   );
 
@@ -855,7 +844,6 @@ export function BusinessDashboardView(props: Props) {
 }
 
 const styles = StyleSheet.create({
-  hidden: { display: 'none' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusChip: { alignSelf: 'center' },

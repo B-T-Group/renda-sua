@@ -97,6 +97,34 @@ describe('checkFoodOrderable', () => {
     expect(actual).toBeNull();
   });
 
+  it('blocks a restaurant drink outside confirmed restaurant hours', () => {
+    const actual = checkFoodOrderable(
+      {
+        item: {
+          name: 'Cola',
+          is_cooked_food: false,
+          item_sub_category: { item_category: { name: 'Beverages' } },
+        },
+        business_location: {
+          address: { country: 'CM' },
+          is_restaurant: true,
+          hours_confirmed: true,
+          operating_hours: {
+            monday: { open: '09:00', close: '17:00' },
+            tuesday: { open: '09:00', close: '17:00' },
+            wednesday: { open: '09:00', close: '17:00' },
+            thursday: { open: '09:00', close: '17:00' },
+            friday: { open: '09:00', close: '17:00' },
+            saturday: { closed: true },
+            sunday: { closed: true },
+          },
+        },
+      },
+      new Date('2026-08-24T18:00:00Z')
+    );
+    expect(actual?.code).toBe(FOOD_ITEM_CLOSED_CODE);
+  });
+
   it('omits the next opening hint when the schedule has no upcoming window', () => {
     const actual = checkFoodOrderable(
       pizzaRow({ slots: [{ day_of_week: 9, start_time: 'x', end_time: 'y' }] }),

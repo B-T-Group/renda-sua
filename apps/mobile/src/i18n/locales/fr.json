@@ -4920,14 +4920,16 @@
         "saveFailed": "Impossible d’enregistrer vos heures d’ouverture. Réessayez.",
         "closeAfterOpen": "L’heure de fermeture doit être après l’heure d’ouverture.",
         "copyMonday": "Copier le lundi sur tous les jours ouverts",
-        "setNow": "Définir les horaires"
+        "setNow": "Définir les horaires",
+        "confirmRestaurant": "Enregistrez ces horaires pour les confirmer. Ce restaurant ne peut pas prendre de commandes avant."
       },
       "card": {
         "open": "Ouvert aux clients",
         "hidden": "Masqué pour les clients",
         "settings": "Réglages",
         "addPhone": "Ajoutez un numéro Mobile Money",
-        "verifyPhone": "Vérifiez votre numéro Mobile Money"
+        "verifyPhone": "Vérifiez votre numéro Mobile Money",
+        "confirmHours": "Confirmez les horaires d’ouverture avant que ce restaurant puisse prendre des commandes"
       },
       "gettingPaid": {
         "title": "Être payé",
@@ -5049,7 +5051,16 @@
       "soldOutHelp": "En désactivant, le plat est masqué pour le reste de la journée. Il revient automatiquement le jour suivant où vous le servez.",
       "invalidHours": "Utilisez des heures au format HH:mm, par exemple 12:30.",
       "loadHoursFailed": "Impossible de charger les heures de service.",
-      "stockNotTracked": "Le stock n’est pas suivi pour les plats cuisinés. Désactivez le plat à cet emplacement lorsqu’il n’est plus disponible."
+      "stockNotTracked": "Le stock n’est pas suivi pour les plats cuisinés. Désactivez le plat à cet emplacement lorsqu’il n’est plus disponible.",
+      "useRestaurantHours": "Utiliser les horaires du restaurant",
+      "customHours": "Horaires personnalisés",
+      "customHoursHelp": "Les horaires personnalisés forment tout le planning de la semaine. Un jour laissé vide est indisponible. Chaque plage doit rester dans les horaires du restaurant.",
+      "followsRestaurantHours": "Cet article suit les horaires du restaurant. Choisissez des horaires personnalisés pour le servir moins longtemps.",
+      "restaurantHoursLimit": "Horaires du restaurant : {{hours}}",
+      "hoursNotSet": "non définis",
+      "hoursConflict": "Certains horaires enregistrés sortent des horaires actuels du restaurant. Les clients ne peuvent commander que pendant le chevauchement.",
+      "confirmRestaurantHours": "Confirmez les horaires d’ouverture de ce restaurant avant de prendre des commandes.",
+      "resetHours": "Revenir aux horaires du restaurant"
     },
     "listingPreview": {
       "title": "Aperçu de l’annonce",
@@ -12008,7 +12019,9 @@
       "addOneA11y": "Ajouter un {{name}} de plus au panier",
       "hoursTitle": "Horaires d’ouverture",
       "share": "Partager",
-      "shareMessage": "Découvrez le menu de {{name}} sur Rendasua : {{url}}"
+      "shareMessage": "Découvrez le menu de {{name}} sur Rendasua : {{url}}",
+      "soldOutToday": "Épuisé pour aujourd’hui",
+      "opensAt": "De nouveau disponible {{when}}"
     },
     "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu."
   },

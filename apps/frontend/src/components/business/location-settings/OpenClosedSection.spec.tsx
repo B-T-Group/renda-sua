@@ -75,6 +75,32 @@ describe('OpenClosedSection', () => {
     expect(updateLocation).toHaveBeenCalledWith('loc-1', { is_active: false });
   });
 
+  it('lets an unconfirmed restaurant save the hours already shown', () => {
+    const updateLocation = jest.fn();
+    const restaurant = {
+      ...location(),
+      is_restaurant: true,
+      hours_confirmed: false,
+    };
+    render(
+      <OpenClosedSection
+        location={restaurant}
+        locations={[restaurant]}
+        isStripeRail={false}
+        railLoading={false}
+        isOwnBusiness={true}
+        updateLocation={updateLocation}
+        deleteLocation={jest.fn()}
+        onManageItems={jest.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(
+      (screen.getByRole('button', { name: 'Save hours' }) as HTMLButtonElement)
+        .disabled
+    ).toBe(false);
+  });
+
   it('keeps Save hours disabled until the hours change', () => {
     renderSection();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));

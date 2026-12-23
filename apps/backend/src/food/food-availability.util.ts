@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { parseTimeToMinutes } from '../common/operating-hours.util';
+import { parseFoodTimeToMinutes } from './restaurant-hours.util';
 
 const MINUTES_PER_DAY = 24 * 60;
 const DAYS_TO_SCAN_FOR_NEXT_OPENING = 8;
@@ -65,10 +65,10 @@ function toSlotWeekday(local: DateTime): number {
 }
 
 function resolveSlot(slot: FoodAvailabilitySlot): ResolvedSlot | null {
-  const startMinutes = parseTimeToMinutes(slot.start_time);
-  const endMinutes = parseTimeToMinutes(slot.end_time);
+  const startMinutes = parseFoodTimeToMinutes(slot.start_time);
+  const endMinutes = parseFoodTimeToMinutes(slot.end_time);
   if (startMinutes == null || endMinutes == null) return null;
-  if (startMinutes === endMinutes) return null;
+  if (startMinutes === endMinutes || startMinutes >= MINUTES_PER_DAY) return null;
   if (slot.day_of_week < 0 || slot.day_of_week > 6) return null;
   return {
     dayOfWeek: slot.day_of_week,

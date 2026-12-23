@@ -57,7 +57,12 @@ export interface BusinessInventoryRow {
   selling_price?: number;
   reorder_point?: number;
   variant_price_overrides?: InventoryVariantPriceOverride[];
-  business_location?: { id: string; name: string; address_id?: string };
+  business_location?: {
+    id: string;
+    name: string;
+    address_id?: string;
+    is_restaurant?: boolean | null;
+  };
 }
 
 export interface BusinessCatalogItem {

@@ -7,12 +7,22 @@ import {
   findOverlappingSlots,
   findZeroLengthSlot,
 } from './food-slot-validation.util';
+import {
+  customSlotsConflict,
+  customSlotsFitLocation,
+  effectiveRestaurantSlots,
+  operatingHoursToFoodSlots,
+  restaurantHoursUsable,
+} from './restaurant-hours.util';
 import { timezoneFromAddressCountryCode } from '../users/user-timezone.util';
 
 interface OwnedFoodTarget {
   itemId: string;
   locationId: string;
   timezone: string;
+  isRestaurant: boolean;
+  hoursConfirmed: boolean;
+  operatingHours: unknown;
 }
 
 export interface FoodSettings {
@@ -26,6 +36,12 @@ export interface FoodSettings {
   is_available_now: boolean;
   next_opening_at: string | null;
   slots: FoodAvailabilitySlot[];
+  is_restaurant: boolean;
+  uses_restaurant_hours: boolean;
+  hours_confirmed: boolean;
+  schedule_conflict: boolean;
+  location_slots: FoodAvailabilitySlot[];
+  effective_slots: FoodAvailabilitySlot[];
 }
 
 const GET_ITEM_FOR_FOOD_SETTINGS = `
@@ -45,6 +61,9 @@ const GET_LOCATION_FOR_FOOD_SETTINGS = `
     business_locations_by_pk(id: $locationId) {
       id
       business_id
+      is_restaurant
+      hours_confirmed
+      operating_hours
       address { country }
     }
   }
@@ -116,9 +135,7 @@ interface FoodSettingsRowResult {
     item_id: string;
     business_location_id: string;
     marked_unavailable_at: string | null;
-    availability_slots: Array<
-      FoodAvailabilitySlot & { id: string }
-    >;
+    availability_slots: Array<FoodAvailabilitySlot & { id: string }>;
   }>;
 }
 
@@ -139,7 +156,7 @@ export class FoodService {
     return this.readSettings(target);
   }
 
-  /** Replaces the whole weekly schedule for one dish at one location. */
+  /** Replaces the weekly schedule. Empty slots inherit restaurant hours. */
   async replaceAvailabilitySlots(
     businessId: string,
     itemId: string,
@@ -152,6 +169,7 @@ export class FoodService {
       locationId
     );
     this.assertValidSlots(slots);
+    this.assertSlotsInsideRestaurantHours(target, slots);
     const settingsId = await this.ensureSettingsRow(itemId, locationId);
     await this.hasuraUserService.executeMutation(REPLACE_FOOD_SLOTS, {
       settingsId,
@@ -203,6 +221,31 @@ export class FoodService {
     }
   }
 
+  private assertSlotsInsideRestaurantHours(
+    target: OwnedFoodTarget,
+    slots: FoodAvailabilitySlot[]
+  ): void {
+    if (!target.isRestaurant || slots.length === 0) return;
+    if (!target.hoursConfirmed || !restaurantHoursUsable(target.operatingHours)) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Confirm restaurant hours before setting item hours',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!customSlotsFitLocation(slots, target.operatingHours)) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Item hours must stay inside the restaurant hours',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+  }
+
   private async readSettings(target: OwnedFoodTarget): Promise<FoodSettings> {
     const result =
       await this.hasuraUserService.executeQuery<FoodSettingsRowResult>(
@@ -217,24 +260,53 @@ export class FoodService {
         end_time,
       })
     );
+    const effective = this.effectiveSlots(target, slots);
     const availability = resolveFoodAvailability({
-      slots,
+      slots: effective,
       markedUnavailableAt: row?.marked_unavailable_at ?? null,
       now: new Date(),
       timezone: target.timezone,
     });
+    const restaurantClosed =
+      target.isRestaurant && effective.length === 0;
     return {
       item_id: target.itemId,
       business_location_id: target.locationId,
       marked_unavailable_at: row?.marked_unavailable_at ?? null,
       timezone: target.timezone,
-      has_schedule: availability.hasSchedule,
-      is_open_now: availability.isOpenNow,
+      has_schedule: target.isRestaurant ? true : availability.hasSchedule,
+      is_open_now: restaurantClosed ? false : availability.isOpenNow,
       is_marked_unavailable_today: availability.isMarkedUnavailableToday,
-      is_available_now: availability.isAvailableNow,
-      next_opening_at: availability.nextOpeningAt?.toISOString() ?? null,
+      is_available_now: restaurantClosed ? false : availability.isAvailableNow,
+      next_opening_at: restaurantClosed
+        ? null
+        : availability.nextOpeningAt?.toISOString() ?? null,
       slots,
+      is_restaurant: target.isRestaurant,
+      uses_restaurant_hours: target.isRestaurant && slots.length === 0,
+      hours_confirmed: target.hoursConfirmed,
+      schedule_conflict:
+        target.isRestaurant &&
+        customSlotsConflict(slots, target.operatingHours),
+      location_slots: target.isRestaurant
+        ? operatingHoursToFoodSlots(target.operatingHours)
+        : [],
+      effective_slots: effective,
     };
+  }
+
+  private effectiveSlots(
+    target: OwnedFoodTarget,
+    slots: FoodAvailabilitySlot[]
+  ): FoodAvailabilitySlot[] {
+    if (!target.isRestaurant) return slots;
+    return (
+      effectiveRestaurantSlots(slots, {
+        is_restaurant: true,
+        hours_confirmed: target.hoursConfirmed,
+        operating_hours: target.operatingHours,
+      }) ?? []
+    );
   }
 
   private async ensureSettingsRow(
@@ -282,16 +354,13 @@ export class FoodService {
         HttpStatus.NOT_FOUND
       );
     }
-    if (!isFoodCategoryName(itemRow.item_sub_category?.item_category?.name)) {
-      throw new HttpException(
-        { success: false, error: 'Item is not a food item' },
-        HttpStatus.BAD_REQUEST
-      );
-    }
 
     const location = await this.hasuraUserService.executeQuery<{
       business_locations_by_pk: {
         business_id: string;
+        is_restaurant?: boolean | null;
+        hours_confirmed?: boolean | null;
+        operating_hours?: unknown;
         address?: { country?: string | null } | null;
       } | null;
     }>(GET_LOCATION_FOR_FOOD_SETTINGS, { locationId });
@@ -302,6 +371,16 @@ export class FoodService {
         HttpStatus.NOT_FOUND
       );
     }
+    const isRestaurant = locationRow.is_restaurant === true;
+    if (
+      !isRestaurant &&
+      !isFoodCategoryName(itemRow.item_sub_category?.item_category?.name)
+    ) {
+      throw new HttpException(
+        { success: false, error: 'Item is not a food item' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
 
     return {
       itemId,
@@ -309,6 +388,9 @@ export class FoodService {
       timezone: timezoneFromAddressCountryCode(
         locationRow.address?.country ?? ''
       ),
+      isRestaurant,
+      hoursConfirmed: locationRow.hours_confirmed === true,
+      operatingHours: locationRow.operating_hours ?? null,
     };
   }
 }

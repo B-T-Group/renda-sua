@@ -83,8 +83,8 @@ import { checkFoodOrderable } from '../food/food-order-guard.util';
 import {
   buildCookedFoodStoreClosedDetails,
   buildCookedFoodStoreClosedMessage,
-  collectCookedFoodSlots,
 } from '../food/cooked-food-closed-message.util';
+import { checkoutServingWindow } from '../food/restaurant-checkout-slots.util';
 import type { FoodAvailabilitySlot } from '../food/food-availability.util';
 import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
 import {
@@ -129,6 +129,7 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         business_id
         is_active
         is_restaurant
+        hours_confirmed
         pay_at_confirm
         operating_hours
         mobile_payment_phone {
@@ -1017,18 +1018,18 @@ export class CheckoutPreflightService {
       const groupHasCookedFood = anyLineIsCookedFood(
         group.inventoryRows.map((row: { item?: unknown }) => row.item as any)
       );
-      const foodSlots = groupHasCookedFood
-        ? collectCookedFoodSlots(group.inventoryRows)
-        : [];
+      const serving = checkoutServingWindow(group.inventoryRows);
+      const foodSlots = serving.slots;
       const asap = this.fulfillmentPromiseService.evaluateAsap({
         operatingHours: location?.operating_hours,
         foodSlots: foodSlots.length > 0 ? foodSlots : undefined,
+        servingSlotsRequired: serving.restaurant,
         prepMinutes,
         fulfillmentMethod: fulfillment,
         timezone,
         isFastDelivery: dto.requires_fast_delivery === true,
       });
-      if (groupHasCookedFood) {
+      if (groupHasCookedFood || serving.restaurant) {
         cookedFoodClosedMeta.set(businessId, {
           timezone,
           operatingHours: location?.operating_hours,

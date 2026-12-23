@@ -20,7 +20,7 @@ Shopping (local goods) process:
 7. Track sale orders under My orders (not My export orders, not My rentals).
 
 Food / restaurant process:
-1. Open Food, pick a restaurant or dish during serving hours for that dish (serving days/hours override the location’s store hours).
+1. Open Food, pick a restaurant or dish while the restaurant is open. Each item follows the restaurant hours unless the restaurant set a shorter schedule for that item. An item cannot be ordered outside the restaurant hours.
 2. Food is ASAP only while a dish is being served — no future-slot scheduling for cooked food.
 3. Fulfilment: delivery where available, takeaway, or eat-in. Eat-in asks for a table and stays a pickup-style flow; the kitchen may say no table is free.
 4. Typical cooked-food pay-after flow: merchant confirms → you pay → kitchen prepares → ready → complete pickup/delivery steps in the app.
@@ -53,7 +53,7 @@ Parcours achat (biens locaux) :
 7. Suivez les commandes de vente sous Mes commandes (pas Mes commandes export, pas Mes locations).
 
 Parcours Food / restaurant :
-1. Ouvrir Food, choisir un restaurant ou un plat pendant les horaires de service de ce plat (ces jours/heures priment sur les horaires du lieu).
+1. Ouvrir Food, choisir un restaurant ou un plat pendant les horaires d’ouverture du restaurant. Chaque article suit les horaires du restaurant, sauf si le restaurant a défini un horaire plus court pour cet article. Un article ne peut pas être commandé en dehors des horaires du restaurant.
 2. Les plats sont ASAP uniquement pendant le service — pas de créneau futur pour les plats cuisinés.
 3. Remise : livraison si disponible, à emporter, ou sur place. Sur place demande une table et reste un flux de type retrait ; la cuisine peut indiquer qu'il n'y a pas de table.
 4. Flux typique plats (paiement après confirmation) : le commerçant confirme → vous payez → préparation → prêt → finalisez retrait/livraison dans l'app.

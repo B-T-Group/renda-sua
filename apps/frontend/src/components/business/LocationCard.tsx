@@ -129,6 +129,12 @@ function cardWarning(
       'Verify your mobile money number'
     );
   }
+  if (location.is_restaurant && location.hours_confirmed === false) {
+    return t(
+      'business.locations.card.confirmHours',
+      'Confirm opening hours before this restaurant can take orders'
+    );
+  }
   return null;
 }
 

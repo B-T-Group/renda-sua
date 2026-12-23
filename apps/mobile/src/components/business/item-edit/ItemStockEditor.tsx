@@ -273,7 +273,13 @@ export function ItemStockEditor({ item, presentation, onClose, onReload, onSaved
               />
             </View>
             {loc.lines.map((l, i) => lineView(loc, l, i))}
-            {isFood && loc.parentId ? (
+            {(isFood ||
+              item.business_inventories?.some(
+                (row) =>
+                  row.business_location?.id === loc.locationId &&
+                  row.business_location?.is_restaurant === true
+              )) &&
+            loc.parentId ? (
               <View style={{ marginTop: spacing.sm }}>
                 <FoodAvailabilitySection key={`${item.id}-${loc.locationId}`} itemId={item.id} businessLocationId={loc.locationId} />
               </View>

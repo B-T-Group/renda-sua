@@ -10,6 +10,7 @@ import {
   normalizeOperatingHours,
   type DayName,
 } from '../common/operating-hours.util';
+import { restaurantHoursUsable } from '../food/restaurant-hours.util';
 import type { Configuration } from '../config/configuration';
 import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -845,7 +846,7 @@ export class OrderAcceptanceService {
   ): Promise<void> {
     const res = await this.hasura.executeQuery(
       `query Loc($id: uuid!) {
-        business_locations_by_pk(id: $id) { id business_id }
+        business_locations_by_pk(id: $id) { id business_id is_restaurant }
       }`,
       { id: locationId }
     );
@@ -853,11 +854,17 @@ export class OrderAcceptanceService {
     if (!loc || loc.business_id !== businessId) {
       throw new HttpException('Location not found', HttpStatus.NOT_FOUND);
     }
+    if (loc.is_restaurant === true && !restaurantHoursUsable(operatingHours)) {
+      throw new HttpException(
+        'Restaurant hours must include at least one open day with valid times',
+        HttpStatus.BAD_REQUEST
+      );
+    }
     await this.hasura.executeMutation(
       `mutation SetHours($id: uuid!, $hours: jsonb!) {
         update_business_locations_by_pk(
           pk_columns: { id: $id }
-          _set: { operating_hours: $hours, updated_at: "now()" }
+          _set: { operating_hours: $hours, hours_confirmed: true, updated_at: "now()" }
         ) { id }
       }`,
       { id: locationId, hours: operatingHours }

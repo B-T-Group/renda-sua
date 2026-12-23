@@ -750,7 +750,7 @@ export class BusinessItemsController {
   @ApiOperation({
     summary: 'Replace the weekly serving schedule for a food item at one location',
     description:
-      'Sends the complete schedule. An empty slots array clears it, which makes the dish available at all times. A window whose end_time is earlier than its start_time runs past midnight.',
+      'Sends the complete schedule. An empty slots array clears custom hours. Restaurant items then follow the restaurant hours. A window whose end_time is earlier than its start_time runs past midnight. Restaurant item hours must stay inside the restaurant hours.',
   })
   @ApiQuery({ name: 'businessId', required: false })
   @ApiParam({ name: 'itemId', description: 'Item UUID' })

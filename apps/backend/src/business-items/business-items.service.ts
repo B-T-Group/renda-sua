@@ -245,6 +245,7 @@ const GET_ITEMS = `
           id
           name
           address_id
+          is_restaurant
         }
       }
     }
@@ -302,6 +303,7 @@ const GET_BUSINESS_LOCATIONS = `
       mobile_payment_phone_id
       email
       operating_hours
+      hours_confirmed
       location_type
       is_active
       is_primary
@@ -498,6 +500,7 @@ const GET_SINGLE_ITEM = `
           id
           name
           location_type
+          is_restaurant
           business_id
           address {
             id
@@ -1371,11 +1374,16 @@ export class BusinessItemsService {
         business_locations_by_pk(id: $locationId) {
           id
           business_id
+          is_restaurant
         }
       }
     `;
     const row = await this.hasuraUserService.executeQuery<{
-      business_locations_by_pk: { id: string; business_id: string } | null;
+      business_locations_by_pk: {
+        id: string;
+        business_id: string;
+        is_restaurant?: boolean | null;
+      } | null;
     }>(query, { locationId });
     const loc = row?.business_locations_by_pk;
     if (!loc || loc.business_id !== businessId) {
@@ -1398,6 +1406,9 @@ export class BusinessItemsService {
     }
     if (typeof setInput.cuisine_label === 'string') {
       setInput.cuisine_label = setInput.cuisine_label.trim().slice(0, 60) || null;
+    }
+    if (data.is_restaurant === true && loc.is_restaurant !== true) {
+      setInput.hours_confirmed = false;
     }
     if (
       data.mobile_payment_phone_id !== undefined ||

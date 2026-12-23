@@ -20,6 +20,7 @@ jest.mock('../../services/rentalsApi', () => ({
   rentalsApi: {
     getDashboardRequests: jest.fn(async () => ({
       requests: mockDashboard.requests,
+      total: mockDashboard.requests.length,
       expiryNotices: mockDashboard.expiryNotices,
     })),
     dismissExpiryNotice: (id: string) => mockDismiss(id),
@@ -32,12 +33,15 @@ jest.mock('./rentals/BusinessRentalRespondDialog', () => ({
   BusinessRentalRespondDialog: () => null,
 }));
 
-import { Alert } from 'react-native';
-import { act, cleanup, fireEvent, waitFor } from '@testing-library/react-native';
+import { Alert, Text } from 'react-native';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { renderWithProviders } from '@/__tests__/test-utils';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { useDashboardRentalRequests } from '@/hooks/business/useDashboardRentalRequests';
+import { rentalsApi } from '@/services/rentalsApi';
 import i18n from '@/i18n';
 import { DashboardRentalRequests } from './DashboardRentalRequests';
+import { BusinessHomeTabContent } from './home/BusinessHomeBlocks';
 
 const startNotice = {
   id: 'partybox',
@@ -214,9 +218,25 @@ describe('business return confirmation card', () => {
   });
 });
 
+function HomeTabs({ track }: { track: 'sell' | 'rent' }) {
+  const state = useDashboardRentalRequests(track === 'sell' ? 'badge' : 'cards', 'owner');
+  return (
+    <ThemeProvider>
+      <Text testID="badge">{state.count}</Text>
+      <BusinessHomeTabContent
+        track={track}
+        loading={!state.loaded}
+        sell={<Text testID="sell-content">Sell</Text>}
+        rent={<DashboardRentalRequests homeBlock show="requests" requestState={state} />}
+      />
+    </ThemeProvider>
+  );
+}
+
 describe('Rent Home block 1 (homeBlock)', () => {
   beforeEach(async () => {
     mockNav.navigate.mockReset();
+    jest.mocked(rentalsApi.getDashboardRequests).mockClear();
     mockDashboard.requests = [];
     mockDashboard.expiryNotices = [];
     mockReturns.rows = [returnRow()];
@@ -230,18 +250,41 @@ describe('Rent Home block 1 (homeBlock)', () => {
     cleanup();
   });
 
-  it('loads requests even when rentals_dashboard_requests_enabled is off, and reports the count', async () => {
+  it('keeps the badge without mounting inactive cards and reuses the loaded page', async () => {
+    const load = jest.mocked(rentalsApi.getDashboardRequests);
+    load.mockResolvedValueOnce({ total: 7, requests: [], expiryNotices: [] });
+    const view = await render(<HomeTabs track="sell" />);
+    await waitFor(() => expect(view.getByTestId('badge')).toHaveTextContent('7'));
+    expect(load).toHaveBeenCalledWith({ limit: 1 });
+    expect(view.queryByTestId('home-requests-block', { includeHiddenElements: true })).toBeNull();
+    await view.rerender(<HomeTabs track="rent" />);
+    await waitFor(() => expect(view.getByTestId('home-requests-block')).toBeTruthy());
+    expect(view.queryByTestId('sell-content', { includeHiddenElements: true })).toBeNull();
+    expect(load).toHaveBeenLastCalledWith({ limit: 100 });
+    await view.rerender(<HomeTabs track="sell" />);
+    expect(view.getByTestId('badge')).toHaveTextContent('0');
+    expect(view.queryByTestId('home-requests-block', { includeHiddenElements: true })).toBeNull();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('reveals Sell even if the rental badge cannot load', async () => {
+    jest.mocked(rentalsApi.getDashboardRequests).mockRejectedValueOnce(new Error('offline'));
+    const view = await render(<HomeTabs track="sell" />);
+    await waitFor(() => expect(view.getByTestId('sell-content')).toBeTruthy());
+    expect(view.queryByTestId('home-requests-block', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('loads requests even when rentals_dashboard_requests_enabled is off', async () => {
     mockFlags.rentals_dashboard_requests_enabled = false;
-    const onCount = jest.fn();
     const onSeeAll = jest.fn();
     const view = await renderWithProviders(
       <ThemeProvider>
-        <DashboardRentalRequests homeBlock show="requests" onRequestCount={onCount} onSeeAll={onSeeAll} />
+        <DashboardRentalRequests homeBlock show="requests" onSeeAll={onSeeAll} />
       </ThemeProvider>
     );
     await waitFor(() => expect(view.getByTestId('home-requests-block')).toBeTruthy());
     await waitFor(() => expect(view.getByText('No requests yet')).toBeTruthy());
-    expect(onCount).toHaveBeenCalledWith(0);
+    expect(view.getByText('0')).toBeTruthy();
     fireEvent.press(view.getByTestId('home-requests-see-all'));
     expect(onSeeAll).toHaveBeenCalled();
   });
