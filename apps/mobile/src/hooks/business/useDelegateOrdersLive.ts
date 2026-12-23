@@ -8,6 +8,8 @@ import {
   BUSINESS_ORDERS_LIVE_DEBOUNCE_MS,
   businessOrdersLiveFingerprint,
   createLiveRefreshScheduler,
+  ordersLiveAppIsForeground,
+  scheduleOrdersLiveRetry,
   type BusinessOrderLiveRow,
 } from '../../utils/businessOrdersLive';
 
@@ -67,7 +69,9 @@ export function useDelegateOrdersLive(): void {
   const locationId = grant?.locationId ?? null;
   const allowed = !!locationId && delegateCanWatchOrders(grant?.permissions);
   const bumpRef = useRef(incomingOrder.bumpLiveRevision);
+  const statusRef = useRef(incomingOrder.setOrdersLiveStatus);
   bumpRef.current = incomingOrder.bumpLiveRevision;
+  statusRef.current = incomingOrder.setOrdersLiveStatus;
 
   useLayoutEffect(() => {
     // The socket may still carry the previous context's role; reconnect so the
@@ -80,47 +84,83 @@ export function useDelegateOrdersLive(): void {
 
   useEffect(() => {
     if (!allowed || !locationId) return undefined;
-    let subscription: { unsubscribe: () => void } | null = null;
-    const scheduler = createLiveRefreshScheduler(
-      BUSINESS_ORDERS_LIVE_DEBOUNCE_MS,
-      () => bumpRef.current()
-    );
-
-    const start = () => {
-      if (subscription) return;
-      subscription = getClient()
-        .subscribe<LiveSubscriptionData>({
-          query: DELEGATE_ORDERS_LIVE,
-          variables: { locationId },
-        }).subscribe({
-          next: ({ data }) => {
-            scheduler.push(businessOrdersLiveFingerprint(data?.orders));
-          },
-          error: () => undefined,
-        });
-    };
-    const stop = () => {
-      scheduler.cancel();
-      subscription?.unsubscribe();
-      subscription = null;
-    };
-
-    if (AppState.currentState !== 'background' && AppState.currentState !== 'inactive') {
-      start();
-    }
-    const appState = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'active') {
-        start();
-        // Catch up on anything that changed while the socket was closed.
-        bumpRef.current();
-      } else if (state === 'background') {
-        stop();
-      }
-    });
-
-    return () => {
-      appState.remove();
-      stop();
-    };
+    return watchDelegateOrdersLive(locationId, bumpRef, statusRef);
   }, [allowed, locationId]);
+}
+
+function watchDelegateOrdersLive(
+  locationId: string,
+  bumpRef: { current: () => void },
+  statusRef: { current: ((status: 'idle' | 'live' | 'disconnected') => void) | undefined }
+): () => void {
+  let subscription: { unsubscribe: () => void } | null = null;
+  let cancelRetry: (() => void) | null = null;
+  let caughtUp = false;
+  const scheduler = createLiveRefreshScheduler(
+    BUSINESS_ORDERS_LIVE_DEBOUNCE_MS,
+    () => bumpRef.current()
+  );
+
+  const clearRetry = () => {
+    cancelRetry?.();
+    cancelRetry = null;
+  };
+
+  const start = () => {
+    if (subscription) return;
+    statusRef.current?.('idle');
+    subscription = getClient()
+      .subscribe<LiveSubscriptionData>({
+        query: DELEGATE_ORDERS_LIVE,
+        variables: { locationId },
+      })
+      .subscribe({
+        next: ({ data }) => {
+          statusRef.current?.('live');
+          if (!caughtUp) {
+            caughtUp = true;
+            bumpRef.current();
+          }
+          scheduler.push(businessOrdersLiveFingerprint(data?.orders));
+        },
+        error: () => onDrop(),
+        complete: () => onDrop(),
+      });
+  };
+
+  const onDrop = () => {
+    statusRef.current?.('disconnected');
+    subscription = null;
+    if (!ordersLiveAppIsForeground(AppState.currentState)) return;
+    clearRetry();
+    cancelRetry = scheduleOrdersLiveRetry(() => {
+      terminateHasuraWebsocket();
+      caughtUp = false;
+      start();
+      bumpRef.current();
+    });
+  };
+
+  const stop = () => {
+    clearRetry();
+    scheduler.cancel();
+    subscription?.unsubscribe();
+    subscription = null;
+  };
+
+  if (ordersLiveAppIsForeground(AppState.currentState)) start();
+  const appState = AppState.addEventListener('change', (state: AppStateStatus) => {
+    if (state === 'active') {
+      caughtUp = false;
+      start();
+      bumpRef.current();
+    } else if (state === 'background') {
+      stop();
+    }
+  });
+
+  return () => {
+    appState.remove();
+    stop();
+  };
 }

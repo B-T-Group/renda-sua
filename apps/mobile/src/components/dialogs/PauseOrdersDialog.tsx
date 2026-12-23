@@ -18,6 +18,8 @@ export interface PauseOrdersDialogProps {
   loading?: boolean;
   onDismiss: () => void;
   onSelectDuration: (duration: PauseDuration) => void;
+  /** Names the stores that will stop accepting orders. */
+  scopeMessage?: string;
 }
 
 const DURATIONS: PauseDuration[] = [
@@ -32,6 +34,7 @@ export function PauseOrdersDialog({
   loading = false,
   onDismiss,
   onSelectDuration,
+  scopeMessage,
 }: PauseOrdersDialogProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
@@ -79,10 +82,11 @@ export function PauseOrdersDialog({
               marginBottom: spacing.md,
             }}
           >
-            {t(
-              'business.insights.pauseDialog.message',
-              'Customers will not be able to place new orders while you are paused.'
-            )}
+            {scopeMessage ||
+              t(
+                'business.insights.pauseDialog.message',
+                'Customers will not be able to place new orders while you are paused.'
+              )}
           </Text>
           {loading ? (
             <ActivityIndicator

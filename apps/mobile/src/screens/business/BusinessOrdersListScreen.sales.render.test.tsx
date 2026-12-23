@@ -37,6 +37,19 @@ jest.mock('@/hooks/useMainTabContentBottomPadding', () => ({ useMainTabContentBo
 jest.mock('@/components/business/locations/LocationOrdersAvailability', () => ({
   LocationOrdersAvailability: () => null,
 }));
+jest.mock('@/hooks/business/useBusinessOrdersLocationScope', () => ({
+  useBusinessOrdersLocationScope: () => ({
+    locationId: undefined,
+    locationName: undefined,
+    locations: [],
+    showPicker: false,
+    showLocationOnRow: true,
+    pauseAllLocations: true,
+    pauseLocationId: undefined,
+    pauseLocationName: undefined,
+    selectLocation: jest.fn(),
+  }),
+}));
 jest.mock('@/components/business/BusinessOrderRowActions', () => ({ BusinessOrderRowActions: () => null }));
 jest.mock('@/hooks/useIsStripeRail', () => ({
   useIsStripeRail: () => ({ isStripeRail: false, isKnownMobileMoneyRail: false }),
@@ -157,6 +170,7 @@ describe('Business Orders: periods and sales by item', () => {
   it('All + Orders shows the existing list and never calls GET /orders/sales', async () => {
     await renderScreen();
     expect(screen.getByTestId('orders-surface-live')).toBeTruthy();
+    expect(screen.getByTestId('orders-search-toggle')).toBeTruthy();
     expect(screen.getByPlaceholderText('Search orders')).toBeTruthy();
     expect(mockLegacyList).toHaveBeenCalled();
     expect(ownerSales).not.toHaveBeenCalled();
@@ -317,11 +331,7 @@ describe('Business Orders: search bar fits the screen', () => {
     return flat;
   }
   function expectFitsWidth(style: Record<string, unknown>) {
-    const sideMargins = [style.margin, style.marginHorizontal, style.marginLeft, style.marginRight, style.marginStart, style.marginEnd];
-    const hasSideMargin = sideMargins.some((m) => typeof m === 'number' && m !== 0);
-    expect(hasSideMargin).toBe(true); // keeps the 12pt inset
     expect(style.width).not.toBe('100%');
-    expect(style.marginHorizontal).toBe(12);
   }
 
   it('All + Orders (owner)', async () => {

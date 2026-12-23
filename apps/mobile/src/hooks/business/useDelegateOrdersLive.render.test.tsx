@@ -24,7 +24,7 @@ jest.mock('../../services/apolloClient', () => ({
 }));
 jest.mock('../../stores/RootStore', () => ({
   useStore: () => ({
-    incomingOrder: { bumpLiveRevision: mockBump },
+    incomingOrder: { bumpLiveRevision: mockBump, setOrdersLiveStatus: jest.fn() },
     persona: { activeDelegation: mockGrant },
   }),
 }));
@@ -117,12 +117,13 @@ describe('useDelegateOrdersLive', () => {
     expect(mockTerminate).not.toHaveBeenCalled();
   });
 
-  it('bumps the live revision once per coalesced change, not for the first snapshot', async () => {
+  it('catches up on the first snapshot, then bumps once per coalesced change', async () => {
     await renderHook(() => useDelegateOrdersLive());
     await waitFor(() => expect(mockNext).not.toBeNull());
     await emit([row('o1', 'pending')]);
     await advance(1000);
-    expect(mockBump).not.toHaveBeenCalled();
+    expect(mockBump).toHaveBeenCalledTimes(1);
+    mockBump.mockClear();
 
     await emit([row('o1', 'confirmed')]);
     await emit([row('o1', 'confirmed'), row('o2', 'pending')]);

@@ -7,14 +7,13 @@ import type { OrdersFeed } from '../../stores/OrdersFeed';
 /** Re-renders the caller when the feed's data changes (for components that are not MobX observers). */
 export function useOrdersFeedSnapshot(feed: OrdersFeed): void {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
-  useEffect(
-    () =>
-      reaction(
-        () => [feed.orders, feed.summary, feed.loaded, feed.loading, feed.error],
-        () => rerender()
-      ),
-    [feed]
-  );
+  useEffect(() => {
+    rerender();
+    return reaction(
+      () => [feed.orders, feed.summary, feed.loaded, feed.loading, feed.error],
+      () => rerender()
+    );
+  }, [feed, rerender]);
 }
 
 /**

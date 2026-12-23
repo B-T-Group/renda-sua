@@ -225,7 +225,7 @@ function BusinessMainTabsScreen() {
             tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
             headerStyle: { backgroundColor: colors.primary.main },
             headerTintColor: colors.primary.contrast,
-            headerTitleStyle: { ...typography.h2, color: colors.primary.contrast },
+            headerTitleStyle: { ...typography.h6, color: colors.primary.contrast },
             headerShadowVisible: false,
             tabBarIcon: ({ color, focused }) => (
               <TabBarIconContent focused={focused} label={t('business.tabs.orders', 'Orders')}>

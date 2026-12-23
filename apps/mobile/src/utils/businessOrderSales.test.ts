@@ -88,12 +88,23 @@ describe('Home tap-through params', () => {
   it('navigateBusinessOrdersTab forwards the sales params and still clears cash mode', () => {
     const calls: unknown[] = [];
     const nav = { navigate: (arg: unknown) => calls.push(arg) } as never;
-    navigateBusinessOrdersTab(nav, { initialPeriod: 'today', initialView: 'items', salesNavAt: 42 });
+    navigateBusinessOrdersTab(nav, {
+      initialPeriod: 'today',
+      initialView: 'items',
+      salesNavAt: 42,
+      ordersNavAt: 99,
+    });
     expect(calls[0]).toMatchObject({
       name: 'BusinessMainTabs',
       params: {
         screen: 'BusinessOrders',
-        params: { cashReconciliation: false, initialPeriod: 'today', initialView: 'items', salesNavAt: 42 },
+        params: {
+          cashReconciliation: false,
+          initialPeriod: 'today',
+          initialView: 'items',
+          salesNavAt: 42,
+          ordersNavAt: 99,
+        },
       },
     });
   });

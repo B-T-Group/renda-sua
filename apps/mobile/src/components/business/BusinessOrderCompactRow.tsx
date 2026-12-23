@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text } from 'react-native-paper';
@@ -21,7 +21,7 @@ import {
   waitingDuration,
 } from '../../utils/businessHomeOrders';
 import { formatOrderTimeWindowLabel } from '../../utils/businessOrderListDisplay';
-import { orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
+import { orderItemImageUrl, orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
 import type { OrdersListLayout } from '../../utils/ordersListLayout';
 import { BusinessOrderRowActions } from './BusinessOrderRowActions';
 import { OrderGlanceChips } from './OrderGlanceChips';
@@ -45,6 +45,8 @@ export interface BusinessOrderCompactRowProps {
   onOrderMutated?: () => void;
   /** Period lists: no inline actions (the lightweight sales rows lack the fields actions need). */
   hideActions?: boolean;
+  /** All-locations view: show the store name on the row. */
+  showLocation?: boolean;
 }
 
 /**
@@ -59,8 +61,10 @@ export function BusinessOrderCompactRow({
   onPressDetails,
   onOrderMutated,
   hideActions = false,
+  showLocation = false,
 }: BusinessOrderCompactRowProps) {
   const { t, i18n } = useTranslation();
+  const [itemsOpen, setItemsOpen] = useState(false);
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const { colors, spacing, swiftRadius } = useTheme();
 
@@ -76,10 +80,13 @@ export function BusinessOrderCompactRow({
     .join(' ');
   const itemLine = [
     facts.itemName ? facts.quantity + '× ' + facts.itemName : t('business.home.orders.card.itemFallback', 'Item'),
-    facts.moreItems > 0 ? '+' + facts.moreItems : null,
+    facts.moreItems > 0 && !itemsOpen ? '+' + facts.moreItems : null,
   ]
     .filter(Boolean)
     .join(' ');
+  const locationLabel = showLocation ? order.business_location?.name?.trim() : '';
+  const thumb = order.order_items?.[0] ? orderItemImageUrl(order.order_items[0]) : null;
+  const extraLines = itemsOpen ? (order.order_items ?? []).slice(1) : [];
 
   let statusLabel: string;
   if (pending) {
@@ -168,11 +175,34 @@ export function BusinessOrderCompactRow({
                 </Text>
               ) : null}
             </Text>
-            <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: 1 }} numberOfLines={1}>
-              {itemLine}
-            </Text>
+            <View style={styles.itemLine}>
+              {thumb ? <Image source={{ uri: thumb }} style={styles.thumb} /> : <View style={[styles.thumb, { backgroundColor: colors.primaryTint }]} />}
+              <Text variant="bodyMedium" style={{ color: colors.text.primary, flex: 1 }} numberOfLines={itemsOpen ? 4 : 1}>
+                {itemLine}
+              </Text>
+            </View>
+            {extraLines.map((line) => (
+              <Text key={line.id} variant="bodySmall" style={{ color: colors.text.secondary }}>
+                {(Number(line.quantity) || 1) + '× ' + (line.item_name || '')}
+              </Text>
+            ))}
+            {facts.moreItems > 0 ? (
+              <Pressable
+                testID={'order-row-expand-' + order.id}
+                accessibilityRole="button"
+                onPress={() => setItemsOpen((v) => !v)}
+                style={{ minHeight: 44, justifyContent: 'center' }}
+              >
+                <Text variant="labelMedium" style={{ color: colors.primary.main }}>
+                  {itemsOpen
+                    ? t('business.orders.counter.showLess', 'Show less')
+                    : t('business.orders.counter.moreItems', '+{{count}} more', { count: facts.moreItems })}
+                </Text>
+              </Pressable>
+            ) : null}
             <View style={styles.metaLine}>
               {chip}
+              {locationLabel ? secondary(locationLabel) : null}
               {timing ? (
                 <Text variant="bodySmall" style={{ color: colors.text.secondary, flexShrink: 1 }} numberOfLines={1}>
                   {timing}
@@ -239,9 +269,13 @@ export function BusinessOrderCompactRow({
               <OrderGlanceChips order={order} />
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' }}>
-              <Text variant="bodyMedium" style={{ color: colors.text.primary }} numberOfLines={2}>
-                {itemLine}
-              </Text>
+              <View style={styles.itemLine}>
+                {thumb ? <Image source={{ uri: thumb }} style={styles.thumb} /> : null}
+                <Text variant="bodyMedium" style={{ color: colors.text.primary, flex: 1 }} numberOfLines={2}>
+                  {itemLine}
+                </Text>
+              </View>
+              {locationLabel ? secondary(locationLabel) : null}
               {chip}
             </View>
             <View style={{ width: c.when }}>{whenBlock}</View>
@@ -274,9 +308,13 @@ export function BusinessOrderCompactRow({
             {foodStyleLabel ? secondary(foodStyleLabel) : null}
           </View>
           <View style={{ flex: 1.3, minWidth: 0 }}>
-            <Text variant="bodyMedium" style={{ color: colors.text.primary }} numberOfLines={2}>
-              {itemLine}
-            </Text>
+            <View style={styles.itemLine}>
+              {thumb ? <Image source={{ uri: thumb }} style={styles.thumb} /> : null}
+              <Text variant="bodyMedium" style={{ color: colors.text.primary, flex: 1 }} numberOfLines={2}>
+                {itemLine}
+              </Text>
+            </View>
+            {locationLabel ? secondary(locationLabel) : null}
           </View>
           <View style={{ width: c.when, alignItems: 'flex-start' }} testID={'order-row-when-' + order.id}>
             {whenBlock}
@@ -335,6 +373,8 @@ export function BusinessOrdersTableHeader({ layout }: { layout: OrdersListLayout
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   compactInfo: { flex: 1, minWidth: 0, paddingVertical: 10, paddingLeft: 12, paddingRight: 8 },
+  itemLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
+  thumb: { width: 28, height: 28, borderRadius: 6 },
   metaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 },
   compactRight: {
     alignItems: 'flex-end',

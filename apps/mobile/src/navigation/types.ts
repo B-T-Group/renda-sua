@@ -355,6 +355,8 @@ export type BusinessMainTabParamList = {
         initialView?: 'orders' | 'items';
         /** Changes on every tap so a mounted Orders tab applies the params again. */
         salesNavAt?: number;
+        /** Changes when Home or a store opens Orders, so the location filter resets. */
+        ordersNavAt?: number;
       }
     | undefined;
   BusinessCatalog:

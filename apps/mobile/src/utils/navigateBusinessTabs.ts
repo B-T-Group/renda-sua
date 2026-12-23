@@ -25,6 +25,7 @@ export function navigateBusinessOrdersTab(
         initialPeriod: params?.initialPeriod,
         initialView: params?.initialView,
         salesNavAt: params?.salesNavAt,
+        ordersNavAt: params?.ordersNavAt ?? Date.now(),
       },
       merge: false,
     },
