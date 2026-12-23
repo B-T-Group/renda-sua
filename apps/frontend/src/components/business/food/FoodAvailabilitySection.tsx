@@ -125,10 +125,22 @@ const FoodAvailabilitySection: React.FC<FoodAvailabilitySectionProps> = ({
         )}
       </Typography>
 
+      {settings?.is_restaurant === true && settings.hours_confirmed === false ? (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {t(
+            'business.food.confirmRestaurantHours',
+            'Confirm this restaurant’s opening hours before taking orders.'
+          )}
+        </Alert>
+      ) : null}
+
       <FoodAvailabilityEditor
         slots={slots}
         onChange={handleSlotsChange}
         disabled={saving}
+        restaurantItem={settings?.is_restaurant === true}
+        locationSlots={settings?.location_slots ?? []}
+        scheduleConflict={settings?.schedule_conflict === true}
       />
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mt: 2 }}>

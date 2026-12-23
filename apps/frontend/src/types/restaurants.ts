@@ -1,3 +1,4 @@
+import type { FoodAvailability } from './food';
 import type { OperatingHours } from '../utils/operatingHours';
 
 /** Shapes returned by GET /restaurants and GET /restaurants/:locationId/menu (#1224). */
@@ -36,7 +37,7 @@ export interface RestaurantDish {
   subcategory: { id: string; name: string } | null;
   /** Alcoholic drink; checkout asks for the legal-drinking-age confirmation. */
   is_alcohol?: boolean;
-  food_availability: unknown;
+  food_availability: FoodAvailability | null;
 }
 
 export interface RestaurantRow {

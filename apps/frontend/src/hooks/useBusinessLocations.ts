@@ -65,6 +65,8 @@ export interface BusinessLocation {
   /** Owner-only. Restaurants are listed in the client Food section. Not returned by GET /business-items/locations yet. */
   is_restaurant?: boolean;
   cuisine_label?: string | null;
+  /** True after the owner saves restaurant hours. */
+  hours_confirmed?: boolean;
 }
 
 export interface AddBusinessLocationData {
@@ -190,6 +192,8 @@ export const useBusinessLocations = (
       await apiClient.put(`/business/locations/${locationId}/hours`, {
         operatingHours: hours,
       });
+      const { clearRestaurantMenuCache } = await import('./useRestaurants');
+      clearRestaurantMenuCache();
     },
     [apiClient]
   );

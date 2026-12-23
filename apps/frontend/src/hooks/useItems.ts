@@ -130,6 +130,7 @@ export interface Item {
       id: string;
       name: string;
       address_id: string;
+      is_restaurant?: boolean | null;
     };
   }[];
   estimated_delivery_time_text?: string | null;

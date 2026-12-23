@@ -658,7 +658,13 @@ export default function UpdateInventoryDialog({
             </Stack>
           )}
 
-          {isFoodItem && formData.business_location_id && (
+          {(isFoodItem ||
+            businessLocations.some(
+              (location) =>
+                location.id === formData.business_location_id &&
+                location.is_restaurant === true
+            )) &&
+            formData.business_location_id && (
             <FoodAvailabilitySection
               itemId={item.id}
               businessLocationId={formData.business_location_id}

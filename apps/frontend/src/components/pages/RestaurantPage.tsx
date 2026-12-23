@@ -16,7 +16,12 @@ import type { CartItem } from '../../contexts/CartContext';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useLoginMethodDialog } from '../../hooks/useLoginMethodDialog';
 import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
-import { useRestaurantMenu } from '../../hooks/useRestaurants';
+import { useApiClient } from '../../hooks/useApiClient';
+import {
+  clearRestaurantMenuCache,
+  fetchRestaurantMenu,
+  useRestaurantMenu,
+} from '../../hooks/useRestaurants';
 import { useTrackStorePageView } from '../../hooks/useTrackStorePageView';
 import {
   dishBuyerPrice,
@@ -27,6 +32,7 @@ import {
 } from '../../types/restaurants';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { restaurantOpenLabel } from '../../utils/restaurantLabels';
+import { msUntilRestaurantRefresh } from '../../utils/restaurantAvailabilityRefresh';
 import { menuSectionTitle } from '../../utils/restaurantMenuSections';
 import SEOHead from '../seo/SEOHead';
 import MenuDishRow from '../restaurants/MenuDishRow';
@@ -63,8 +69,26 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
     anonymousOrigin: browserGeo,
     enabled: !initialMenu,
   });
-  const menu = initialMenu ?? fetched.menu;
-  const status = initialMenu ? 'found' : fetched.status;
+  const api = useApiClient();
+  const [liveMenu, setLiveMenu] = useState<RestaurantMenu | null>(initialMenu ?? null);
+  const menu = liveMenu ?? initialMenu ?? fetched.menu;
+  const status = menu ? 'found' : initialMenu ? 'found' : fetched.status;
+
+  useEffect(() => {
+    setLiveMenu(initialMenu ?? fetched.menu);
+  }, [fetched.menu, initialMenu]);
+
+  useEffect(() => {
+    const wait = msUntilRestaurantRefresh(menu);
+    if (wait == null || !locationId) return;
+    const timer = window.setTimeout(() => {
+      clearRestaurantMenuCache();
+      void fetchRestaurantMenu(api, locationId, browserGeo, true).then((data) => {
+        if (data) setLiveMenu(data);
+      });
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [api, browserGeo, locationId, menu]);
 
   const { isAuthenticated } = useSessionAuth();
   const { openLoginDialog, loginMethodDialog } = useLoginMethodDialog();
@@ -112,6 +136,7 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
   const addDish = useCallback(
     (dish: RestaurantDish) => {
       if (!restaurant || !requireSignIn()) return;
+      if (dish.food_availability?.is_available_now === false) return;
       const existing = locationLines.find(
         (line) => line.inventoryItemId === dish.inventory_item_id && !line.variantId
       );

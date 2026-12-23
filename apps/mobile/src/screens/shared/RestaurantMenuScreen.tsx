@@ -22,6 +22,7 @@ import { fontFamily } from '../../theme/fonts';
 import { useStore } from '../../stores/RootStore';
 import { useCatalogOrigin } from '../../hooks/useCatalogOrigin';
 import { useRestaurantMenu } from '../../hooks/useRestaurantMenu';
+import { msUntilRestaurantRefresh } from '../../utils/restaurantAvailabilityRefresh';
 import { useTrackStorePageView } from '../../hooks/useTrackStorePageView';
 import {
   placeOrderParamsFromCatalog,
@@ -38,6 +39,7 @@ import {
   fetchAuthenticatedInventoryItemById,
   fetchPublicInventoryItemById,
 } from '../../services/inventoryItemsApi';
+import { formatNextOpening } from '../../utils/foodAvailability';
 import { formatMoney } from '../../utils/money';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { formatStoreTime, storeHoursRows, storeTodayDay } from '../../utils/storeHeader';
@@ -90,6 +92,15 @@ function RestaurantMenuScreen() {
     origin,
     enabled: resolved,
   });
+
+  useEffect(() => {
+    const wait = msUntilRestaurantRefresh(menu);
+    if (wait == null) return;
+    const timer = setTimeout(() => {
+      void refetch();
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [menu, refetch]);
   const [modeChoice, setModeChoice] = useState<RestaurantOrderMode | null>(null);
   const [activeSection, setActiveSection] = useState(0);
   const [hoursOpen, setHoursOpen] = useState(false);
@@ -138,6 +149,7 @@ function RestaurantMenuScreen() {
   const addDish = useCallback(
     async (dish: RestaurantDish) => {
       if (busyDish) return;
+      if (dish.food_availability?.is_available_now === false) return;
       setBusyDish(dish.inventory_item_id);
       try {
         // The cart line needs the full listing (variants, stock, limits): fetched on tap only.
@@ -577,10 +589,15 @@ function DishRow({
   onAdd: (dish: RestaurantDish) => void;
   onRemove: (dish: RestaurantDish) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { price, original } = dishPrice(dish, mode);
   const unavailable = dish.food_availability?.is_available_now === false;
+  const nextOpening = formatNextOpening(
+    dish.food_availability?.next_opening_at,
+    dish.food_availability?.timezone,
+    i18n.language
+  );
   return (
     <Pressable
       onPress={() => onOpen(dish)}
@@ -622,7 +639,13 @@ function DishRow({
         </View>
         {unavailable ? (
           <Text style={[styles.unavailable, { color: colors.warning.main }]}>
-            {t('restaurants.menu.notNow', 'Not available right now')}
+            {dish.food_availability?.is_marked_unavailable_today
+              ? t('restaurants.menu.soldOutToday', 'Sold out for today')
+              : nextOpening
+                ? t('restaurants.menu.opensAt', 'Available again {{when}}', {
+                    when: nextOpening,
+                  })
+                : t('restaurants.menu.notNow', 'Not available right now')}
           </Text>
         ) : null}
       </View>
@@ -634,7 +657,7 @@ function DishRow({
             <MaterialCommunityIcons name="silverware-variant" size={30} color={colors.accent.text} />
           )}
         </View>
-        {unavailable ? null : inCart > 0 ? (
+        {unavailable && inCart === 0 ? null : inCart > 0 ? (
           <View
             style={[styles.stepper, { backgroundColor: colors.primary.main, borderColor: colors.primary.main }]}
             testID={`menu-stepper-${dish.inventory_item_id}`}
@@ -659,7 +682,7 @@ function DishRow({
             </Text>
             <Pressable
               onPress={() => onAdd(dish)}
-              disabled={busy}
+              disabled={busy || unavailable}
               accessibilityRole="button"
               accessibilityLabel={t('restaurants.menu.addOneA11y', 'Add one more {{name}} to cart', {
                 name: dish.name,

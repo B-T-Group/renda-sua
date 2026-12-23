@@ -40,6 +40,7 @@ import {
   type FoodAvailabilityPayload,
 } from '../food/food-item-availability.mapper';
 import { FOOD_CATEGORY_NAME } from '../food/food.constants';
+import { restaurantHoursBlockOrders } from '../food/restaurant-hours.util';
 import { PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY } from '../food/pay-after-confirm.util';
 import { marketTimeZone } from '../common/market-timezones';
 import {
@@ -605,6 +606,9 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
         name
         location_type
         is_primary
+        is_restaurant
+        hours_confirmed
+        operating_hours
         logo_url
         pay_at_confirm
         mobile_payment_phone {
@@ -2232,6 +2236,7 @@ export class InventoryItemsService {
           phone
           email
           operating_hours
+          hours_confirmed
           pay_at_confirm
           is_restaurant
           accepting_orders
@@ -2324,6 +2329,7 @@ export class InventoryItemsService {
         locationIsRestaurant: loc.is_restaurant === true,
       });
       const opening = storeOpeningStatus(loc.operating_hours, timezone);
+      const hoursBlocked = restaurantHoursBlockOrders(loc);
       const num = (v: unknown): number | null =>
         v === null || v === undefined || v === '' || !Number.isFinite(Number(v))
           ? null
@@ -2346,8 +2352,8 @@ export class InventoryItemsService {
         orders_paused:
           pauseSwitchBlocks(loc.business?.accepting_orders, loc.business?.paused_until) ||
           pauseSwitchBlocks(loc.accepting_orders, loc.paused_until),
-        is_open_now: opening.is_open_now,
-        next_change: opening.next_change,
+        is_open_now: hoursBlocked ? false : opening.is_open_now,
+        next_change: hoursBlocked ? null : opening.next_change,
         timezone: opening.timezone,
         fulfillment,
         following: userId ? has('business_follows') : false,
@@ -3827,6 +3833,8 @@ export class InventoryItemsService {
             mobile_payment_phone_id
             pay_at_confirm
             is_restaurant
+            hours_confirmed
+            operating_hours
             mobile_payment_phone {
               is_verified
             }

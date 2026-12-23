@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { businessApi } from '../services/businessApi';
+import { clearRestaurantCaches } from '../services/restaurantsApi';
 import type { FoodAvailabilitySlot, FoodSettings } from '../types/food';
 
 function errorMessage(err: unknown, fallback: string): string {
@@ -50,6 +51,7 @@ export function useFoodSettings() {
           locationId,
           slots
         );
+        clearRestaurantCaches();
         return unwrapSettings(res);
       } catch (err: unknown) {
         const message = errorMessage(err, 'Failed to save serving schedule');
@@ -76,6 +78,7 @@ export function useFoodSettings() {
           locationId,
           available
         );
+        clearRestaurantCaches();
         return unwrapSettings(res);
       } catch (err: unknown) {
         const message = errorMessage(err, 'Failed to update availability');

@@ -56,6 +56,8 @@ export class FulfillmentPromiseService {
     operatingHours: unknown;
     /** Cooked-food serving windows. When present, they replace location hours. */
     foodSlots?: FoodAvailabilitySlot[];
+    /** Restaurant carts pass the common window. Empty then means closed. */
+    servingSlotsRequired?: boolean;
     prepMinutes: number;
     fulfillmentMethod: 'delivery' | 'pickup' | 'shipping';
     timezone: string;
@@ -71,6 +73,9 @@ export class FulfillmentPromiseService {
     }
     const serving = this.evaluateServingWindows(params);
     if (serving) return serving;
+    if (params.servingSlotsRequired) {
+      return this.servingClosed(params.prepMinutes, 'merchant_closed', null);
+    }
     const now = params.now ?? new Date();
     const remaining = minutesUntilClose(
       params.operatingHours,

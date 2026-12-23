@@ -87,6 +87,12 @@ describe('Food page filters and open labels', () => {
       'en'
     );
     expect(closed?.detail).toBe('Opens Tue 11:00');
+    const closedToday = restaurantOpenLabel(
+      { is_open_now: false, next_change: { type: 'opens', at: '', local_time: '09:00', day: 'monday', is_today: true } },
+      t as never,
+      'en'
+    );
+    expect(closedToday?.detail).toBe('Opens 09:00');
     expect(restaurantOpenLabel({ is_open_now: null, next_change: null }, t as never, 'en')).toBeNull();
   });
 

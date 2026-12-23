@@ -76,6 +76,15 @@ export function BusinessLocationCard({
         </Text>
       ) : null}
       {warning ? <NoticeBanner tone="warning" message={warning} /> : null}
+      {location.is_restaurant && location.hours_confirmed === false ? (
+        <NoticeBanner
+          tone="warning"
+          message={t(
+            'business.locations.card.confirmHours',
+            'Confirm opening hours before this restaurant can take orders'
+          )}
+        />
+      ) : null}
       <View style={styles.actions}>
         <Button mode="contained" onPress={onEdit}>
           {t('business.locations.card.settings', 'Settings')}

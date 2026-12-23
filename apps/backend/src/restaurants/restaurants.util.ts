@@ -193,7 +193,12 @@ export function toRestaurantDish(
   row: RawDishRow,
   deal: DealRow | undefined,
   country: string | null,
-  now: Date = new Date()
+  now: Date = new Date(),
+  location?: {
+    is_restaurant?: boolean | null;
+    hours_confirmed?: boolean | null;
+    operating_hours?: unknown;
+  } | null
 ): RestaurantDish {
   const currency = row.item?.currency ?? null;
   const original = num(row.selling_price);
@@ -224,7 +229,12 @@ export function toRestaurantDish(
     {
       item: row.item ?? null,
       food_settings: (row.food_settings as any) ?? null,
-      business_location: { address: { country } },
+      business_location: {
+        address: { country },
+        is_restaurant: location?.is_restaurant,
+        hours_confirmed: location?.hours_confirmed,
+        operating_hours: location?.operating_hours,
+      },
     },
     now
   );

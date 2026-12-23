@@ -103,6 +103,14 @@ const OpenClosedSection: React.FC<
         onCommit={(next) => void commitActive(next)}
         confirmFor={(next) => (next ? null : hideConfirm(t))}
       />
+      {location.is_restaurant === true && location.hours_confirmed === false ? (
+        <Typography variant="body2" color="warning.dark">
+          {t(
+            'business.locations.hours.confirmRestaurant',
+            'Save these hours to confirm them. This restaurant cannot take orders until you do.'
+          )}
+        </Typography>
+      ) : null}
       <SettingsSection
         id="opening-hours"
         title={t('business.locations.openClosed.hoursTitle', 'Opening hours')}
@@ -117,7 +125,10 @@ const OpenClosedSection: React.FC<
         onSave={() => void saveHours()}
         saveLabel={t('business.locations.hours.save', 'Save hours')}
         saving={saving}
-        saveDisabled={!dirty}
+        saveDisabled={
+          !dirty &&
+          !(location.is_restaurant === true && location.hours_confirmed === false)
+        }
         error={error}
       >
         <ServiceHoursEditor
@@ -142,7 +153,7 @@ const OpenClosedSection: React.FC<
           <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
             {t(
               'business.locations.openClosed.cookedFoodNote',
-              'Cooked food uses the serving times set on each food item.'
+              'Restaurant items follow these hours unless you set a shorter custom schedule on the item.'
             )}
           </Typography>
         </Stack>

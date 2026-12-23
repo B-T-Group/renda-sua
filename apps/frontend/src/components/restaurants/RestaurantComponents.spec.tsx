@@ -111,4 +111,28 @@ describe('MenuDishRow', () => {
     rerender(<MenuDishRow dish={d} mode="delivery" quantity={0} canOrder={false} onAdd={jest.fn()} onRemove={onRemove} />);
     expect(screen.queryByLabelText('Add Ndolé to your order')).toBeNull();
   });
+
+  it('keeps an unavailable dish visible and blocks adding it', () => {
+    const onAdd = jest.fn();
+    const d = {
+      ...dish('a', 'Coffee', 1500),
+      food_availability: {
+        has_schedule: true,
+        is_open_now: false,
+        is_marked_unavailable_today: false,
+        is_available_now: false,
+        next_opening_at: '2026-08-25T08:00:00.000Z',
+        timezone: 'Africa/Douala',
+        slots: [],
+      },
+    };
+    render(
+      <MenuDishRow dish={d} mode="pickup" quantity={0} canOrder onAdd={onAdd} onRemove={jest.fn()} />
+    );
+    expect(screen.getByText('Coffee')).toBeTruthy();
+    expect(screen.getByText(/Available again/)).toBeTruthy();
+    expect(screen.getByText(/09:00/)).toBeTruthy();
+    expect(screen.queryByLabelText('Add Coffee to your order')).toBeNull();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
 });

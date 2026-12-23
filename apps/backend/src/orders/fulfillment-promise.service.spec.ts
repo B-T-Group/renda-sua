@@ -50,6 +50,33 @@ describe('FulfillmentPromiseService', () => {
     expect(service.inferTiming(false, 'shipping')).toBeNull();
   });
 
+  it('blocks a restaurant coffee order that cannot finish before its window', () => {
+    const result = service.evaluateAsap({
+      operatingHours: weekdayHours,
+      foodSlots: [{ day_of_week: 1, start_time: '09:00', end_time: '12:00' }],
+      servingSlotsRequired: true,
+      prepMinutes: 10,
+      fulfillmentMethod: 'pickup',
+      timezone: 'UTC',
+      now: new Date('2026-08-24T11:55:00.000Z'),
+    });
+    expect(result.available).toBe(false);
+    expect(result.reason).toBe('too_close_to_close');
+  });
+
+  it('treats an empty required serving window as closed', () => {
+    const result = service.evaluateAsap({
+      operatingHours: weekdayHours,
+      servingSlotsRequired: true,
+      prepMinutes: 10,
+      fulfillmentMethod: 'pickup',
+      timezone: 'UTC',
+      now: new Date('2026-08-24T11:00:00.000Z'),
+    });
+    expect(result.available).toBe(false);
+    expect(result.reason).toBe('merchant_closed');
+  });
+
   it('uses serving hours when the location is closed', () => {
     const saturdayAfternoon = new Date('2026-08-22T15:00:00.000Z');
     const result = service.evaluateAsap({

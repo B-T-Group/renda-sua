@@ -15,7 +15,11 @@
 export type PlanRow = {
   id: string;
   business_location_id?: string | null;
-  business_location?: { id?: string; name?: string | null } | null;
+  business_location?: {
+    id?: string;
+    name?: string | null;
+    is_restaurant?: boolean | null;
+  } | null;
   item_variant_id?: string | null;
   quantity?: number | null;
   reserved_quantity?: number | null;

@@ -277,7 +277,13 @@ export function ItemStockDrawer({
                 />
               </Stack>
               <Box sx={{ mt: 1 }}>{loc.lines.map((l) => line(loc, l))}</Box>
-              {isFood && loc.parentId ? (
+              {(isFood ||
+                plan.business_inventories?.some(
+                  (row) =>
+                    (row.business_location_id ?? row.business_location?.id) === loc.locationId &&
+                    row.business_location?.is_restaurant === true
+                )) &&
+              loc.parentId ? (
                 <Box sx={{ py: 1, borderTop: 1, borderColor: 'divider' }}>
                   <FoodAvailabilitySection itemId={item.id} businessLocationId={loc.locationId} />
                 </Box>

@@ -6,6 +6,7 @@ import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
 import { dishBuyerPrice, type RestaurantDish, type RestaurantOrderMode } from '../../types/restaurants';
+import { formatNextOpening } from '../../utils/foodAvailability';
 import { formatMoney } from '../../utils/money';
 
 const TILE_COLORS = ['#FFF4D6', '#FDE8D7', '#E3F1FB', '#E6F4EA', '#FCE7EF'];
@@ -32,9 +33,17 @@ export default function MenuDishRow({
   onAdd: (dish: RestaurantDish) => void;
   onRemove: (dish: RestaurantDish) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { price, original } = dishBuyerPrice(dish, mode);
   const currency = dish.currency || 'XAF';
+  const availability = dish.food_availability;
+  const unavailable = availability?.is_available_now === false;
+  const canAdd = canOrder && !unavailable;
+  const nextOpening = formatNextOpening(
+    availability?.next_opening_at,
+    availability?.timezone,
+    i18n.language
+  );
   return (
     <Box
       sx={{
@@ -57,6 +66,17 @@ export default function MenuDishRow({
             sx={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
           >
             {dish.description}
+          </Typography>
+        ) : null}
+        {unavailable ? (
+          <Typography variant="body2" color="warning.dark" sx={{ mt: 0.5 }}>
+            {availability?.is_marked_unavailable_today
+              ? t('restaurants.soldOutToday', 'Sold out for today')
+              : nextOpening
+                ? t('restaurants.availableAgain', 'Available again {{when}}', {
+                    when: nextOpening,
+                  })
+                : t('restaurants.notAvailableNow', 'Not available right now')}
           </Typography>
         ) : null}
         {price != null ? (
@@ -91,7 +111,7 @@ export default function MenuDishRow({
             <RestaurantOutlinedIcon aria-hidden sx={{ fontSize: 32, color: '#B45309', opacity: 0.55 }} />
           )}
         </Box>
-        {canOrder ? (
+        {canOrder && (canAdd || quantity > 0) ? (
           quantity > 0 ? (
             <Box
               sx={{
@@ -112,7 +132,7 @@ export default function MenuDishRow({
               <Typography component="span" fontWeight={800} sx={{ minWidth: 16, textAlign: 'center' }} aria-live="polite">
                 {quantity}
               </Typography>
-              <IconButton size="small" sx={{ color: '#fff' }} onClick={() => onAdd(dish)} aria-label={t('restaurants.addOne', 'Add one {{name}}', { name: dish.name })}>
+              <IconButton size="small" sx={{ color: '#fff' }} disabled={!canAdd} onClick={() => onAdd(dish)} aria-label={t('restaurants.addOne', 'Add one {{name}}', { name: dish.name })}>
                 <AddIcon fontSize="small" />
               </IconButton>
             </Box>

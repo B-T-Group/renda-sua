@@ -69,6 +69,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   const [saving, setSaving] = useState(false);
   const [ready, setReady] = useState(false);
   const [locationName, setLocationName] = useState('');
+  const [needsHourConfirm, setNeedsHourConfirm] = useState(false);
   const [rows, setRows] = useState<OperatingHoursEditorRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [dedicatedAgentsAvailable, setDedicatedAgentsAvailable] = useState(false);
@@ -109,6 +110,9 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
         return;
       }
       setLocationName(location.name);
+      setNeedsHourConfirm(
+        location.is_restaurant === true && location.hours_confirmed === false
+      );
       setRows(operatingHoursToEditorRows(location.operating_hours));
       setReady(true);
       navigation.setOptions({
@@ -194,6 +198,14 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
             'Set the days and hours this location is open for orders.'
           )}
         </Text>
+        {needsHourConfirm ? (
+          <Text variant="bodySmall" style={{ color: colors.warning.main, marginBottom: spacing.sm }}>
+            {t(
+              'business.locations.hours.confirmRestaurant',
+              'Save these hours to confirm them. This restaurant cannot take orders until you do.'
+            )}
+          </Text>
+        ) : null}
         {error ? (
           <HelperText type="error" visible>
             {error}

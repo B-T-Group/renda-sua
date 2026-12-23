@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ImageType } from '../types/image';
+import type { FoodAvailability } from '../types/food';
 import type {
   ItemVariant,
   VariantPriceOverride,
@@ -89,6 +90,7 @@ export interface InventoryItem {
     tags?: Array<{ id: string; name: string }>;
     item_variants?: ItemVariant[];
   };
+  food_availability?: FoodAvailability | null;
   business_location: {
     id: string;
     business_id: string;

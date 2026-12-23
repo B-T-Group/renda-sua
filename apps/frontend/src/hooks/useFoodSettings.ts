@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { FoodAvailabilitySlot, FoodSettings } from '../types/food';
+import { clearRestaurantMenuCache } from './useRestaurants';
 import { useApiClient } from './useApiClient';
 
 interface FoodSettingsResponse {
@@ -56,6 +57,7 @@ export function useFoodSettings() {
           `${basePath(itemId, locationId)}/food-settings`,
           { slots }
         );
+        clearRestaurantMenuCache();
         return res.data.data;
       } catch (err: any) {
         const message = errorMessage(err, 'Failed to save serving schedule');
@@ -82,6 +84,7 @@ export function useFoodSettings() {
           `${basePath(itemId, locationId)}/food-availability`,
           { available }
         );
+        clearRestaurantMenuCache();
         return res.data.data;
       } catch (err: any) {
         const message = errorMessage(err, 'Failed to update availability');

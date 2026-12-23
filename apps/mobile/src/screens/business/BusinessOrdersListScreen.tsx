@@ -46,7 +46,6 @@ import { compareCounterOrders, ordersCounterSplit } from '@/utils/businessOrderC
 import { BusinessOrderQueueRow } from '@/components/business/orders/BusinessOrderQueueRow';
 import { BusinessOrderTicketPane } from '@/components/business/orders/BusinessOrderTicketPane';
 import { ClosedOrdersMore, OrdersClosedSections } from '@/components/orders/OrdersClosedSections';
-import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandHero } from '@/components/common/BrandHero';
 import { LocationOrdersAvailability } from '@/components/business/locations/LocationOrdersAvailability';
@@ -144,11 +143,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
   const [ticketOpen, setTicketOpen] = useState(false);
   const [incomingNumber, setIncomingNumber] = useState<string | null>(null);
   const seenIds = useRef<Set<string> | null>(null);
-  const tabListBottomPadding = useMainTabContentBottomPadding(24);
-  const listBottomPadding =
-    route.name === 'BusinessOrders'
-      ? tabListBottomPadding
-      : 24 + insets.bottom;
+  const listBottomPadding = 24 + insets.bottom;
   const [search, setSearch] = useState('');
   const [queueFilter, setQueueFilter] = useState<BusinessOrderQueue>('all');
   // Deep link from the pay-after confirm dialog: BusinessOrdersList { queue: 'prep' }.
@@ -295,6 +290,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
     [counterSplit, selectedId, openQueueOrder, onOpenOrder, handleMutated, layout]
   );
 
+  const showQueue = !cashMode && pane === 'live';
   const filterControls = (
     <>
       {locationId && onClearLocation ? (
@@ -344,7 +340,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
           <LocationOrdersAvailability allLocations />
         </View>
       ) : null}
-      {!cashMode && pane === 'live' ? (
+      {showQueue ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -354,8 +350,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
             {
               gap: spacing.xs,
               paddingHorizontal: spacing.md,
-              paddingTop: spacing.xs,
-              paddingBottom: spacing.sm,
+              paddingVertical: hero ? spacing.md : spacing.sm,
             },
           ]}
         >
@@ -427,7 +422,10 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
         </Banner>
       ) : null}
       {hero ? (
-        <BrandHero testID="business-orders-hero" style={{ marginBottom: spacing.xs }}>
+        <BrandHero
+          testID="business-orders-hero"
+          style={{ marginBottom: spacing.xs, paddingBottom: showQueue ? 0 : spacing.md }}
+        >
           {filterControls}
         </BrandHero>
       ) : (
@@ -524,7 +522,15 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
             />
           )}
           {counterSplit && (windowWidth >= 900 || ticketOpen) ? (
-            <View style={{ flex: windowWidth >= 900 ? 1.15 : 1, borderLeftWidth: windowWidth >= 900 ? 1 : 0, borderLeftColor: colors.divider }}>
+            <View
+              style={{
+                flex: windowWidth >= 900 ? 1.15 : 1,
+                borderLeftWidth: windowWidth >= 900 ? 1 : 0,
+                borderLeftColor: colors.divider,
+                paddingBottom: insets.bottom,
+                backgroundColor: colors.surface,
+              }}
+            >
               <BusinessOrderTicketPane
                 order={selectedOrder}
                 showBack={windowWidth < 900}
@@ -599,9 +605,7 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const layout = ordersListLayoutFor(windowWidth);
-  const tabListBottomPadding = useMainTabContentBottomPadding(24);
-  const listBottomPadding =
-    route.name === 'BusinessOrders' ? tabListBottomPadding : 24 + insets.bottom;
+  const listBottomPadding = 24 + insets.bottom;
 
   const ordersApi = useOrdersApi();
   const { persona } = useStore();
@@ -676,7 +680,7 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   }, [data, search, queueFilter]);
 
   const surfaceSwitch = (
-    <View style={{ flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.xs }}>
       {([
         ['live', t('business.orders.counter.live', 'Live')],
         ['history', t('business.orders.counter.history', 'History')],
@@ -708,7 +712,7 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   );
 
   const controls = (
-    <View testID="orders-sales-controls" style={{ backgroundColor: colors.pageBackground, paddingTop: spacing.xs }}>
+    <View testID="orders-sales-controls" style={{ backgroundColor: colors.pageBackground }}>
       {surfaceSwitch}
       {surface === 'sales' ? (
         <>
@@ -785,7 +789,7 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
               style={styles.queueFiltersScroll}
               contentContainerStyle={[
                 styles.queueFilters,
-                { gap: spacing.xs, paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.sm },
+                { gap: spacing.xs, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
               ]}
             >
               {BUSINESS_ORDER_QUEUE_FILTERS.map((filter) => {

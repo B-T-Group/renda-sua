@@ -149,9 +149,14 @@ export async function fetchRestaurantMenu(
   return menu;
 }
 
-/** Tests only. */
-export function __resetRestaurantsCache(): void {
+/** Drop cached menus after a merchant changes hours or item availability. */
+export function clearRestaurantCaches(): void {
   pages.clear();
   menus.clear();
   rows.clear();
+}
+
+/** Tests only. */
+export function __resetRestaurantsCache(): void {
+  clearRestaurantCaches();
 }

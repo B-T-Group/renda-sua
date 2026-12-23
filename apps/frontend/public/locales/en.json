@@ -6335,7 +6335,7 @@
         "hideConfirm": "Hide it",
         "hoursTitle": "Opening hours",
         "hoursHelp": "Customers can only choose pickup or delivery times when you're open. Orders for 'as soon as possible' stop a little before closing, so there's time to prepare.",
-        "cookedFoodNote": "Cooked food uses the serving times set on each food item."
+        "cookedFoodNote": "Restaurant items follow these hours unless you set a shorter custom schedule on the item."
       },
       "hours": {
         "save": "Save hours",
@@ -6343,7 +6343,8 @@
         "saveFailed": "Couldn't save your opening hours. Please try again.",
         "closeAfterOpen": "Closing time must be after opening time.",
         "copyMonday": "Copy Monday to all open days",
-        "setNow": "Set hours"
+        "setNow": "Set hours",
+        "confirmRestaurant": "Save these hours to confirm them. This restaurant cannot take orders until you do."
       },
       "operatingHours": {
         "everyDay": "Every day {{hours}}",
@@ -6355,7 +6356,8 @@
         "hidden": "Hidden from customers",
         "settings": "Settings",
         "addPhone": "Add a Mobile Money number",
-        "verifyPhone": "Verify your mobile money number"
+        "verifyPhone": "Verify your mobile money number",
+        "confirmHours": "Confirm opening hours before this restaurant can take orders"
       },
       "gettingPaid": {
         "title": "Getting paid",
@@ -6551,7 +6553,16 @@
       "lastOneHelp": "Marks the dish sold out for the rest of today.",
       "stockNotTracked": "Stock is not tracked for cooked food. Turn the dish off at this location when it is no longer available.",
       "locationDescription": "Manage where this dish is served. Stock is not tracked — turn a location off when the dish is unavailable.",
-      "updateLocation": "Update location"
+      "updateLocation": "Update location",
+      "useRestaurantHours": "Use restaurant hours",
+      "customHours": "Custom hours",
+      "customHoursHelp": "Custom hours are the full weekly schedule. A day left off is unavailable. Keep every window inside the restaurant hours.",
+      "followsRestaurantHours": "This item follows the restaurant hours. Choose custom hours to serve it for a shorter time.",
+      "restaurantHoursLimit": "Restaurant hours: {{hours}}",
+      "hoursNotSet": "not set",
+      "hoursConflict": "Some saved hours sit outside the current restaurant hours. Customers can order only during the overlap.",
+      "confirmRestaurantHours": "Confirm this restaurant’s opening hours before taking orders.",
+      "resetHours": "Reset to restaurant hours"
     },
     "tables": {
       "title": "Tables",
@@ -12815,6 +12826,7 @@
     "closed": "Closed",
     "closesAt": "Closes {{time}}",
     "opensAt": "Opens {{time}}",
+    "availableAgain": "Available again {{when}}",
     "opensDayAt": "Opens {{day}} {{time}}",
     "seeFullMenuCount_one": "See full menu · {{count}} dish",
     "seeFullMenuCount_other": "See full menu · {{count}} dishes",
@@ -12852,6 +12864,8 @@
     "hours": "Hours",
     "loadError": "We couldn’t load this restaurant. Please try again.",
     "notFound": "This restaurant isn’t available right now.",
-    "pausedNow": "Temporarily not accepting orders. You can still browse the menu."
+    "pausedNow": "Temporarily not accepting orders. You can still browse the menu.",
+    "soldOutToday": "Sold out for today",
+    "notAvailableNow": "Not available right now"
   }
 }

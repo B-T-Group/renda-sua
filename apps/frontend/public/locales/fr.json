@@ -5979,7 +5979,7 @@
         "hideConfirm": "Le masquer",
         "hoursTitle": "Heures d’ouverture",
         "hoursHelp": "Les clients ne peuvent choisir un retrait ou une livraison que lorsque vous êtes ouvert. Les commandes « dès que possible » s’arrêtent un peu avant la fermeture, pour laisser le temps de préparer.",
-        "cookedFoodNote": "Les plats cuisinés utilisent les horaires de service définis sur chaque article."
+        "cookedFoodNote": "Les articles du restaurant suivent ces horaires, sauf si vous définissez un horaire plus court sur l’article."
       },
       "hours": {
         "save": "Enregistrer les horaires",
@@ -5987,7 +5987,8 @@
         "saveFailed": "Impossible d’enregistrer vos heures d’ouverture. Réessayez.",
         "closeAfterOpen": "L’heure de fermeture doit être après l’heure d’ouverture.",
         "copyMonday": "Copier le lundi sur tous les jours ouverts",
-        "setNow": "Définir les horaires"
+        "setNow": "Définir les horaires",
+        "confirmRestaurant": "Enregistrez ces horaires pour les confirmer. Ce restaurant ne peut pas prendre de commandes avant."
       },
       "operatingHours": {
         "everyDay": "Tous les jours {{hours}}",
@@ -5999,7 +6000,8 @@
         "hidden": "Masqué pour les clients",
         "settings": "Réglages",
         "addPhone": "Ajoutez un numéro Mobile Money",
-        "verifyPhone": "Vérifiez votre numéro Mobile Money"
+        "verifyPhone": "Vérifiez votre numéro Mobile Money",
+        "confirmHours": "Confirmez les horaires d’ouverture avant que ce restaurant puisse prendre des commandes"
       },
       "gettingPaid": {
         "title": "Être payé",
@@ -6223,7 +6225,16 @@
       "lastOneHelp": "Marque le plat comme épuisé pour le reste de la journée.",
       "stockNotTracked": "Le stock n’est pas suivi pour les plats cuisinés. Désactivez le plat à cet emplacement lorsqu’il n’est plus disponible.",
       "locationDescription": "Gérez où ce plat est servi. Le stock n’est pas suivi — désactivez un emplacement lorsque le plat n’est plus disponible.",
-      "updateLocation": "Mettre à jour l’emplacement"
+      "updateLocation": "Mettre à jour l’emplacement",
+      "useRestaurantHours": "Utiliser les horaires du restaurant",
+      "customHours": "Horaires personnalisés",
+      "customHoursHelp": "Les horaires personnalisés forment tout le planning de la semaine. Un jour laissé vide est indisponible. Chaque plage doit rester dans les horaires du restaurant.",
+      "followsRestaurantHours": "Cet article suit les horaires du restaurant. Choisissez des horaires personnalisés pour le servir moins longtemps.",
+      "restaurantHoursLimit": "Horaires du restaurant : {{hours}}",
+      "hoursNotSet": "non définis",
+      "hoursConflict": "Certains horaires enregistrés sortent des horaires actuels du restaurant. Les clients ne peuvent commander que pendant le chevauchement.",
+      "confirmRestaurantHours": "Confirmez les horaires d’ouverture de ce restaurant avant de prendre des commandes.",
+      "resetHours": "Revenir aux horaires du restaurant"
     },
     "tables": {
       "title": "Tables",
@@ -12790,6 +12801,7 @@
     "closed": "Fermé",
     "closesAt": "Ferme à {{time}}",
     "opensAt": "Ouvre à {{time}}",
+    "availableAgain": "De nouveau disponible {{when}}",
     "opensDayAt": "Ouvre {{day}} à {{time}}",
     "seeFullMenuCount_one": "Voir tout le menu · {{count}} plat",
     "seeFullMenuCount_other": "Voir tout le menu · {{count}} plats",
@@ -12827,6 +12839,8 @@
     "hours": "Horaires",
     "loadError": "Impossible de charger ce restaurant. Veuillez réessayer.",
     "notFound": "Ce restaurant n’est pas disponible pour le moment.",
-    "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu."
+    "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu.",
+    "soldOutToday": "Épuisé pour aujourd’hui",
+    "notAvailableNow": "Pas disponible pour le moment"
   }
 }

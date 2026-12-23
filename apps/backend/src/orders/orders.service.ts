@@ -272,7 +272,10 @@ import { OrderReassignmentService } from './order-reassignment.service';
 import { OrderSystemJobsService } from './order-system-jobs.service';
 import { WaitAndExecuteScheduleService } from './wait-and-execute-schedule.service';
 import { checkFoodOrderable } from '../food/food-order-guard.util';
-import { collectCookedFoodSlots } from '../food/cooked-food-closed-message.util';
+import {
+  checkoutServingWindow,
+  scheduledSlotFitsServingWindow,
+} from '../food/restaurant-checkout-slots.util';
 import { FoodOrdersService } from '../food/food-orders.service';
 import { CookedFoodPickupFlowService } from './cooked-food-pickup-flow.service';
 import { safeErrorMessage } from '../common/utils/safe-error-log.util';
@@ -15724,11 +15727,18 @@ export class OrdersService {
       country: string;
       prepMinutes: number;
       isFastDelivery: boolean;
-      foodSlots?: ReturnType<typeof collectCookedFoodSlots>;
+      foodSlots?: import('../food/food-availability.util').FoodAvailabilitySlot[];
+      servingSlotsRequired?: boolean;
     }
   ): Promise<void> {
     const foodSlots = asapContext?.foodSlots ?? [];
-    if (!locationHours && foodSlots.length === 0) return;
+    if (
+      !asapContext?.servingSlotsRequired &&
+      !locationHours &&
+      foodSlots.length === 0
+    ) {
+      return;
+    }
 
     const slotId = deliveryWindow?.slot_id?.trim();
     const preferredDate = deliveryWindow?.preferred_date?.trim();
@@ -15763,6 +15773,24 @@ export class OrdersService {
           HttpStatus.BAD_REQUEST
         );
       }
+      if (
+        asapContext?.servingSlotsRequired &&
+        !scheduledSlotFitsServingWindow(
+          foodSlots,
+          preferredDate,
+          slot.start_time,
+          slot.end_time
+        )
+      ) {
+        throw new HttpException(
+          {
+            success: false,
+            error: 'MERCHANT_CLOSED',
+            message: 'This merchant is closed at the selected date and time.',
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
       return;
     }
 
@@ -15772,6 +15800,7 @@ export class OrdersService {
     const availability = this.fulfillmentPromiseService.evaluateAsap({
       operatingHours: locationHours,
       foodSlots: foodSlots.length > 0 ? foodSlots : undefined,
+      servingSlotsRequired: asapContext?.servingSlotsRequired,
       prepMinutes: asapContext?.prepMinutes ?? 30,
       fulfillmentMethod: asapContext?.fulfillmentMethod ?? 'delivery',
       timezone,
@@ -16233,6 +16262,7 @@ export class OrdersService {
             business_id
             is_active
             is_restaurant
+            hours_confirmed
             pay_at_confirm
             operating_hours
             mobile_payment_phone {
@@ -16437,6 +16467,7 @@ export class OrdersService {
 
     this.assertCookedFoodAsapOnly(businessInventories, orderData.delivery_window);
 
+    const serving = checkoutServingWindow(businessInventories);
     await this.assertMerchantOpenForCheckout(
       businessInventories[0].business_location?.operating_hours,
       orderData.delivery_window,
@@ -16452,7 +16483,8 @@ export class OrdersService {
             )
           ).defaultEstimatedPrepMinutes,
         isFastDelivery: !!orderData.requires_fast_delivery,
-        foodSlots: collectCookedFoodSlots(businessInventories),
+        foodSlots: serving.slots,
+        servingSlotsRequired: serving.restaurant,
       }
     );
 

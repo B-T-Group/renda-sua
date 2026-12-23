@@ -211,6 +211,22 @@ function InventoryItemDetailScreen() {
   }, [restockOn, fromRestockAlert, inventoryItemId]);
 
   useEffect(() => {
+    const at =
+      item?.food_availability?.refresh_at ?? item?.food_availability?.next_opening_at;
+    if (!at) return;
+    const wait = Date.parse(at) - Date.now();
+    if (!Number.isFinite(wait)) return;
+    const timer = setTimeout(() => {
+      void refetch();
+    }, Math.max(1000, wait));
+    return () => clearTimeout(timer);
+  }, [
+    item?.food_availability?.next_opening_at,
+    item?.food_availability?.refresh_at,
+    refetch,
+  ]);
+
+  useEffect(() => {
     if (!item) return;
     void ftue.recordProductView();
     trackBrowseProductViewed(inventoryItemId);
