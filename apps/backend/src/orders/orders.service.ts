@@ -260,6 +260,7 @@ import { CashAtPickupService } from './cash-at-pickup.service';
 import {
   CASH_AT_PICKUP_PAYMENT_METHOD,
   CASH_AT_PICKUP_PAYMENT_SOURCE,
+  cashAtPickupOnlinePaymentNotAllowedError,
   checkMaxCashOrderAmount,
   isCashAtPickupOrder,
   isCashAtPickupRequested,
@@ -5189,6 +5190,13 @@ export class OrdersService {
       );
     }
 
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
       | 'pay_at_delivery'
@@ -5430,6 +5438,13 @@ export class OrdersService {
     actor?: AuthorizedBusinessActor
   ) {
     const order = await this.loadOrderForPayAtPickup(orderId, actor);
+
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
 
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
@@ -5855,6 +5870,13 @@ export class OrdersService {
       );
     }
 
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const paymentStatus = (order as any).payment_status;
     const paymentTiming = (order as any).payment_timing;
     const paidOrAuthorized =
@@ -6122,6 +6144,13 @@ export class OrdersService {
       throw new HttpException(
         'Unauthorized to retry payment for this order',
         HttpStatus.FORBIDDEN
+      );
+    }
+
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
       );
     }
 
@@ -7393,6 +7422,13 @@ export class OrdersService {
       throw new HttpException(
         'Unauthorized to retry deposit payment for this order',
         HttpStatus.FORBIDDEN
+      );
+    }
+
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
       );
     }
 

@@ -31,6 +31,10 @@ import type { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { GET_ACCOUNT_BY_ID_FOR_USER } from '../hasura/hasura.queries';
+import {
+  cashAtPickupOnlinePaymentNotAllowedError,
+  isCashAtPickupOrder,
+} from '../orders/cash-at-pickup.util';
 import { InitiateStripePaymentDto } from './dto/initiate-stripe-payment.dto';
 import { WithdrawStripeDto } from './dto/withdraw-stripe.dto';
 import { StripeCheckoutService } from './stripe-checkout.service';
@@ -75,6 +79,7 @@ export class StripePaymentsController {
   @HttpCode(HttpStatus.CREATED)
   async initiate(@ReqContext() ctx: RequestContext, @Body() body: InitiateStripePaymentDto) {
     try {
+      await this.assertNotCashAtPickupOrder(body.paymentEntity, body.entityId);
       const email = body.customerEmail || (await this.resolveUserEmail(ctx));
       const result = await this.checkoutService.createCheckout({
         amount: body.amount,
@@ -120,6 +125,30 @@ export class StripePaymentsController {
       { throwOnFailure: true }
     );
     return { success: result.success, data: result.data };
+  }
+
+  /** Cash at Pickup orders are paid in cash at the counter; never open a Stripe checkout for them. */
+  private async assertNotCashAtPickupOrder(
+    paymentEntity: string | undefined,
+    entityId: string | undefined
+  ): Promise<void> {
+    if (paymentEntity !== 'order' || !entityId) return;
+    const result = await this.hasuraSystemService.executeQuery<{
+      orders: Array<{ payment_method: string | null }>;
+    }>(
+      `query StripeInitiateOrderPaymentMethod($orderNumber: String!) {
+        orders(where: { order_number: { _eq: $orderNumber } }, limit: 1) {
+          payment_method
+        }
+      }`,
+      { orderNumber: entityId }
+    );
+    if (isCashAtPickupOrder(result.orders?.[0])) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
   }
 
   private async assertAccountBelongsToUser(

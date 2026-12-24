@@ -64,6 +64,27 @@ export function isCashAtPickupOrder(
   return order?.payment_method === CASH_AT_PICKUP_PAYMENT_METHOD;
 }
 
+export const CASH_AT_PICKUP_ONLINE_PAYMENT_NOT_ALLOWED =
+  'CASH_AT_PICKUP_ONLINE_PAYMENT_NOT_ALLOWED' as const;
+
+/**
+ * Cash at Pickup orders are paid in cash at the counter and completed by the merchant.
+ * Every online / Mobile Money / Stripe / wallet payment path on an existing order must
+ * refuse them so Rendasua never pays aggregator fees on a $0-commission cash order.
+ */
+export function cashAtPickupOnlinePaymentNotAllowedError(): {
+  success: false;
+  error: typeof CASH_AT_PICKUP_ONLINE_PAYMENT_NOT_ALLOWED;
+  message: string;
+} {
+  return {
+    success: false,
+    error: CASH_AT_PICKUP_ONLINE_PAYMENT_NOT_ALLOWED,
+    message:
+      'This is a Cash at Pickup order. It is paid in cash at pickup and completed by the store, so it cannot be paid online.',
+  };
+}
+
 export function isCashAtPickupRequested(input: {
   payment_method?: string | null;
 }): boolean {
