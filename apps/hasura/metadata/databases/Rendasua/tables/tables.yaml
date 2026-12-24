@@ -45,6 +45,7 @@
 - "!include public_businesses.yaml"
 - "!include public_client_addresses.yaml"
 - "!include public_clients.yaml"
+- "!include public_client_cash_pickup_strikes.yaml"
 - "!include public_collections.yaml"
 - "!include public_commerce_entity_mappings.yaml"
 - "!include public_commerce_integrations.yaml"

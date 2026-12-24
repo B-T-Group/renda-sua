@@ -265,6 +265,18 @@ export class DelegateOrdersController {
     };
   }
 
+  @Post('orders/:id/complete-cash-pickup')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({
+    summary: 'Complete a Cash at Pickup order at this location after receiving cash',
+  })
+  async completeCashPickup(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('id') id: string
+  ) {
+    return this.service.completeCashPickup(req.delegation, id);
+  }
+
   @Get('orders/:id/pickup-noshow')
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
   @ApiOperation({ summary: 'Preview a pickup no-show cancel at this location' })
