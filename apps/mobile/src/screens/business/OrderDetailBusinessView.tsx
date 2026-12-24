@@ -20,7 +20,6 @@ import { BusinessOrderItemsCard } from '../../components/business/BusinessOrderI
 import { BusinessOrderRowActions } from '../../components/business/BusinessOrderRowActions';
 import { BusinessCashPickupBanner } from '../../components/business/BusinessCashPickupBanner';
 import { PickupNoshowSheet } from '../../components/business/PickupNoshowSheet';
-import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { FirstOrderJourneyCard } from '../../components/business/FirstOrderJourneyCard';
 import { SectionCard } from '../../components/common/SectionCard';
 import { ContactCard } from '../../components/orders/shared/ContactCard';
