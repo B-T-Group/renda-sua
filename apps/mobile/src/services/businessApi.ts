@@ -349,6 +349,13 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to complete order');
     },
 
+    completeCashPickup: async (orderId: string): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(
+        `/orders/${orderId}/complete-cash-pickup`
+      );
+      return assertActionSuccess(res, 'Failed to complete Cash at Pickup order');
+    },
+
     cancel: async (
       body: OrderActionPayload,
       headerOverrides?: Record<string, string>
@@ -504,6 +511,17 @@ export const businessApi = {
         merchantShare: number;
         refundAmount: number;
         currency: string;
+        graceMinutes?: number;
+        readyAt?: string | null;
+        opensAt?: string | null;
+        noshowPenalty?: 'strike' | string;
+        depositForfeitAmount?: number;
+        buyer_reliability?: {
+          completed_orders_count: number;
+          noshow_strikes_90d: number;
+          is_new_buyer: boolean;
+        } | null;
+        pickupReminderLastSentAt?: string | null;
       }>(`/orders/${orderId}/pickup-noshow`),
     remind: (orderId: string) => api.post(`/orders/${orderId}/pickup-reminder`),
     cancel: (orderId: string, failure_reason_id: string, notes?: string) =>

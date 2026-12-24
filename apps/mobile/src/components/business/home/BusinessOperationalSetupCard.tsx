@@ -138,6 +138,32 @@ export function BusinessOperationalSetupCard({
         </View>
       </View>
 
+      {state.cashOnlyMarket ? (
+        <View
+          testID="cash-only-market-status-banner"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: colors.success.main + '18',
+            borderColor: colors.success.main + '44',
+            borderWidth: 1,
+            borderRadius: borderRadius.md,
+            paddingHorizontal: spacing.sm,
+            paddingVertical: 8,
+            marginBottom: spacing.sm,
+          }}
+        >
+          <MaterialCommunityIcons name="cash" size={16} color={colors.success.main} />
+          <Text style={[typography.body2, { color: colors.text.primary, flex: 1, fontWeight: '600' }]}>
+            {t(
+              'cashAtPickup.onboarding.cashOnlyStatus',
+              'Cash at Pickup active · Mobile Money coming soon'
+            )}
+          </Text>
+        </View>
+      ) : null}
+
       <View style={styles.stepsStack}>
         {/* Step 1: Sign your contract */}
         <SetupStepCard

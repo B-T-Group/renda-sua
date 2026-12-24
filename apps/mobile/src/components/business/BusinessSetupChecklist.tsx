@@ -111,6 +111,31 @@ export function BusinessSetupChecklist({
         },
       ]}
     >
+      {status.cashOnlyMarket || status.paymentRail === 'cash_only' ? (
+        <View
+          testID="checklist-cash-only-banner"
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            backgroundColor: colors.success.main + '18',
+            borderColor: colors.success.main + '44',
+            borderWidth: 1,
+            borderRadius: borderRadius.md,
+            paddingHorizontal: spacing.sm,
+            paddingVertical: 8,
+            marginBottom: spacing.sm,
+          }}
+        >
+          <MaterialCommunityIcons name="cash" size={16} color={colors.success.main} />
+          <Text variant="bodySmall" style={{ color: colors.text.primary, flex: 1, fontWeight: '600' }}>
+            {t(
+              'cashAtPickup.onboarding.cashOnlyStatus',
+              'Cash at Pickup active · Mobile Money coming soon'
+            )}
+          </Text>
+        </View>
+      ) : null}
       <Text variant="titleLarge" style={{ color: colors.text.primary, marginBottom: 4 }}>
         {t('business.setup.title', 'Set up your store')}
       </Text>

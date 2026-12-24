@@ -9,7 +9,7 @@ export type VerificationNextAction =
   | 'pending_review'
   | 'complete';
 
-export type VerificationPaymentRail = 'stripe' | 'mobile_money';
+export type VerificationPaymentRail = 'stripe' | 'mobile_money' | 'cash_only';
 
 export type MerchantLifecycleStatus =
   | 'created'
@@ -74,8 +74,12 @@ export interface BusinessVerificationStatus {
   nextAction: VerificationNextAction;
   /** True when nextAction is a merchant setup step (agreement, payouts, or ID). */
   requiresMerchantAction?: boolean;
-  /** Rail resolved server-side from the business country (stripe | mobile_money). */
+  /** Rail resolved server-side from the business country (stripe | mobile_money | cash_only). */
   paymentRail?: VerificationPaymentRail;
+  /** True when the business market has an active online payment rail. */
+  hasActiveOnlineRail?: boolean;
+  /** True when the business market operates on Cash at Pickup only. */
+  cashOnlyMarket?: boolean;
   contract?: MerchantContractStatus;
   steps: {
     agreement: {

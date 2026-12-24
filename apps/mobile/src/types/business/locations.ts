@@ -42,6 +42,10 @@ export interface BusinessLocation {
   cuisine_label?: string | null;
   /** True after the owner saves restaurant hours. */
   hours_confirmed?: boolean;
+  /** Owner-only: whether Cash at Pickup is accepted at this location (default true). */
+  allow_cash_at_pickup?: boolean;
+  /** Owner-only: optional maximum Cash at Pickup order total (null = no cap). */
+  max_cash_order_amount?: number | null;
 }
 
 export interface BusinessLocationsListData {
@@ -95,6 +99,10 @@ export interface UpdateBusinessLocationPayload {
   is_restaurant?: boolean;
   /** Owner-only; blank clears it. */
   cuisine_label?: string | null;
+  /** Owner-only: whether Cash at Pickup is accepted at this location. */
+  allow_cash_at_pickup?: boolean;
+  /** Owner-only: optional maximum Cash at Pickup order total (null = no cap). */
+  max_cash_order_amount?: number | null;
 }
 
 export interface PatchBusinessLocationAddressPayload {

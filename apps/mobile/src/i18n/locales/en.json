@@ -12082,5 +12082,90 @@
     "invalid": "This isn’t a Rendasua store QR code",
     "scanAgain": "Scan again",
     "unavailable": "QR scanning isn’t available in this version of the app. Update Rendasua from the app store to scan store QR codes."
+  },
+  "cashAtPickup": {
+    "checkout": {
+      "title": "How would you like to pay?",
+      "onlineLabel": "Online Payment",
+      "onlineDesc": "Pay in-app with Mobile Money or card",
+      "cashLabel": "Cash at Pickup",
+      "freeBadge": "Free · $0 fee",
+      "cashDesc": "Pay cash directly at the store — $0 commission and $0 service fee.",
+      "maxAmountHint": "Store cash limit: {{amount}}",
+      "noShowReminder": "Please collect your order on time. Repeated no-shows may temporarily pause Cash at Pickup."
+    },
+    "blockers": {
+      "phoneUnverifiedTitle": "Verify your phone for Cash at Pickup",
+      "phoneUnverifiedBody": "Confirm your phone number to place Cash at Pickup orders.",
+      "maxOpenOrdersTitle": "Active Cash at Pickup limit reached",
+      "maxOpenOrdersBody": "You can have up to 2 open Cash at Pickup orders at a time. Complete or pick up an existing order first.",
+      "cooldownTitle": "Cash at Pickup temporarily paused",
+      "cooldownBody": "Cash at Pickup is paused on your account for 14 days following recent no-shows.",
+      "disabledTitle": "Cash at Pickup unavailable",
+      "disabledBody": "Cash at Pickup is disabled on your account after repeated no-shows. You can still pay online where available.",
+      "maxAmountTitle": "Order exceeds store cash limit",
+      "maxAmountBody": "This store sets a maximum amount for Cash at Pickup orders. Reduce your cart or pay online.",
+      "cashOnlyPickupOnlyTitle": "Store pickup required in this market",
+      "cashOnlyPickupOnlyBody": "Online delivery payment is not yet available here. Choose Store Pickup or Eat-In with Cash at Pickup (free, $0 fee).",
+      "pickupOnlyTitle": "Cash at Pickup is for pickup orders",
+      "pickupOnlyBody": "Switch to Store Pickup or Eat-In to pay cash at the store.",
+      "notEnabledTitle": "Cash at Pickup not accepted here",
+      "notEnabledBody": "This store does not accept Cash at Pickup. Choose online payment to continue.",
+      "diasporaTitle": "Cash at Pickup not available for cross-border orders",
+      "diasporaBody": "Use online payment when ordering from abroad."
+    },
+    "clientOrder": {
+      "badge": "Cash at Pickup · Free ($0 fee)",
+      "bringCash": "Bring {{amount}} in cash",
+      "paidCash": "Paid {{amount}} in cash at pickup",
+      "tableLabel": "Table: {{table}}",
+      "pickupWindow": "Pickup target: {{time}}"
+    },
+    "dispute": {
+      "cta": "Dispute no-show strike",
+      "modalTitle": "Dispute no-show strike",
+      "modalBody": "Tell us what happened within 24 hours so our team can review this strike.",
+      "placeholder": "e.g. Store was closed when I arrived",
+      "notesRequired": "Please explain what happened.",
+      "submit": "Submit dispute",
+      "submitted": "Your no-show dispute has been submitted for review.",
+      "submitError": "Could not submit your dispute."
+    },
+    "reliability": {
+      "verifiedOne": "Verified · 1 order",
+      "verifiedMany": "Verified · {{count}} orders",
+      "newBuyer": "New buyer",
+      "priorNoShowOne": "1 prior no-show",
+      "priorNoShowMany": "{{count}} prior no-shows"
+    },
+    "merchant": {
+      "cashChip": "Cash at pickup",
+      "bannerTitle": "Collect cash at pickup",
+      "zeroCommission": "0% commission",
+      "cashCollected": "Cash received — order completed",
+      "completeCta": "Cash received — Complete order",
+      "markNoShowCta": "Mark No-Show",
+      "confirmModalTitle": "Confirm cash received",
+      "confirmModalBody": "Confirm you received {{amount}} in cash from the customer to complete this order (0% commission).",
+      "confirmModalAction": "Confirm & Complete"
+    },
+    "noshow": {
+      "strikeLine": "No fee. Marking this order as a no-show cancels it and records a 90-day no-show strike on the buyer’s account.",
+      "countdown": "Mark No-Show unlocks in {{countdown}}."
+    },
+    "onboarding": {
+      "cashOnlyStatus": "Cash at Pickup active · Mobile Money coming soon"
+    },
+    "locationSettings": {
+      "title": "Cash at Pickup",
+      "line": "Let customers pay cash in store (0% commission).",
+      "help": "Customers pay cash directly at pickup with $0 commission and $0 service fee. You can also set an optional maximum cash order total.",
+      "alwaysOnCashOnly": "Cash at Pickup is always enabled in this market while Mobile Money is being set up.",
+      "acceptToggle": "Accept Cash at Pickup",
+      "maxAmountLabel": "Max cash order amount (optional)",
+      "maxAmountPlaceholder": "No limit",
+      "invalidMaxAmount": "Enter a valid positive amount or leave blank for no limit.",
+      "save": "Save Cash at Pickup settings"
+    }
   }
 }

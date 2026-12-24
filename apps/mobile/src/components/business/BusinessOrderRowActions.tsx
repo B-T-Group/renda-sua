@@ -1,4 +1,5 @@
 import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
+import { resolveMerchantCashCollectAmount } from '../../utils/cashAtPickup';
 import { useCallback, useState } from 'react';
 import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
@@ -220,6 +221,20 @@ export function BusinessOrderRowActions({
             'Rendasua will start looking for a delivery agent to pick up this order from your location.'
           ),
           confirmLabel: t('business.home.orders.cta.markReady', 'Mark ready'),
+        });
+        return;
+      }
+      if (actionId === 'completeCashPickup') {
+        const amount = formatMoney(resolveMerchantCashCollectAmount(order), order.currency);
+        setPendingConfirm({
+          actionId,
+          title: t('cashAtPickup.merchant.confirmModalTitle', 'Confirm cash received'),
+          message: t(
+            'cashAtPickup.merchant.confirmModalBody',
+            'Confirm you received {{amount}} in cash from the customer to complete this order (0% commission).',
+            { amount }
+          ),
+          confirmLabel: t('cashAtPickup.merchant.confirmModalAction', 'Confirm & Complete'),
         });
         return;
       }

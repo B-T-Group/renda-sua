@@ -21,6 +21,7 @@ import {
 } from '../../utils/supportedImageFormats';
 import { useProfileMe } from '../useProfileMe';
 import { useIsStripeRail } from '../useIsStripeRail';
+import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useMobilePaymentPhones } from '../useMobilePaymentPhones';
 
 const LOCATION_TYPES: BusinessLocation['location_type'][] = [
@@ -86,6 +87,10 @@ export function useBusinessLocationForm(
   const { t } = useTranslation();
   const { me } = useProfileMe();
   const { isStripeRail, loading: railLoading } = useIsStripeRail();
+  const { status: verificationStatus } = useBusinessVerificationStatus(true);
+  const isCashOnlyMarket =
+    verificationStatus?.cashOnlyMarket === true ||
+    verificationStatus?.paymentRail === 'cash_only';
   const { phones, fetchPhones, verificationMethod } = useMobilePaymentPhones(!isStripeRail);
   const businessId = me?.business?.id ?? '';
   const isEditing = !!locationId;
@@ -105,6 +110,8 @@ export function useBusinessLocationForm(
   const [logoUrl, setLogoUrl] = useState('');
   const [autoWithdraw, setAutoWithdraw] = useState(!isStripeRail);
   const [payAtConfirm, setPayAtConfirm] = useState(false);
+  const [allowCashAtPickup, setAllowCashAtPickup] = useState(true);
+  const [maxCashOrderAmount, setMaxCashOrderAmount] = useState('');
   const [locationType, setLocationType] = useState<BusinessLocation['location_type']>('store');
   const [isPrimary, setIsPrimary] = useState(false);
   const [addressForm, setAddressForm] = useState<DeliveryAddressFormValue>({
@@ -146,6 +153,10 @@ export function useBusinessLocationForm(
         setLogoUrl(loc.logo_url ?? '');
         setAutoWithdraw(loc.auto_withdraw_commissions !== false);
         setPayAtConfirm(loc.pay_at_confirm === true);
+        setAllowCashAtPickup(loc.allow_cash_at_pickup !== false);
+        setMaxCashOrderAmount(
+          loc.max_cash_order_amount != null ? String(loc.max_cash_order_amount) : ''
+        );
         setLocationType(loc.location_type);
         setIsPrimary(loc.is_primary);
         setAddressForm({
@@ -352,6 +363,34 @@ export function useBusinessLocationForm(
     [patchFields]
   );
 
+  const saveCashAtPickup = useCallback(
+    async (nextAllow?: boolean, nextMaxRaw?: string) => {
+      const allow = isCashOnlyMarket ? true : (nextAllow ?? allowCashAtPickup);
+      const raw = (nextMaxRaw ?? maxCashOrderAmount).trim();
+      let maxAmount: number | null = null;
+      if (raw !== '') {
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          setSaveError(
+            t(
+              'cashAtPickup.locationSettings.invalidMaxAmount',
+              'Enter a valid positive amount or leave blank for no limit.'
+            )
+          );
+          return;
+        }
+        maxAmount = parsed;
+      }
+      await patchFields({
+        allow_cash_at_pickup: allow,
+        max_cash_order_amount: maxAmount,
+      });
+      setAllowCashAtPickup(allow);
+      setMaxCashOrderAmount(maxAmount != null ? String(maxAmount) : '');
+    },
+    [allowCashAtPickup, isCashOnlyMarket, maxCashOrderAmount, patchFields, t]
+  );
+
   const saveAlerts = useCallback(async () => {
     const trimmed = orderAlertPhone.trim();
     if (trimmed && !trimmed.startsWith('+')) {
@@ -447,6 +486,12 @@ export function useBusinessLocationForm(
     setAutoWithdraw,
     payAtConfirm,
     setPayAtConfirm,
+    isCashOnlyMarket,
+    allowCashAtPickup,
+    setAllowCashAtPickup,
+    maxCashOrderAmount,
+    setMaxCashOrderAmount,
+    saveCashAtPickup,
     locationType,
     setLocationType,
     locationTypeOptions,

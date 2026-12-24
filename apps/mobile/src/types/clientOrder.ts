@@ -33,6 +33,7 @@ export interface CreateOrderPayload {
   phone_number?: string;
   requires_fast_delivery?: boolean;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup';
   discount_code?: string;
   /** Request a PaymentIntent client secret for the native PaymentSheet. */
   stripe_payment_method?: 'payment_sheet';
@@ -48,7 +49,8 @@ export interface CreateOrderPayload {
 export interface CreatedOrder {
   id: string;
   order_number?: string;
-  payment_rail?: 'stripe' | 'mobile_money';
+  payment_rail?: 'stripe' | 'mobile_money' | null;
+  payment_method?: string | null;
   /** Present on Stripe-rail orders created with `stripe_payment_method: 'payment_sheet'`. */
   payment_intent_client_secret?: string | null;
   payment_reference?: string;

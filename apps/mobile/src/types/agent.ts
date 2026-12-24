@@ -65,6 +65,19 @@ export interface BusinessLocation {
   address: Address;
 }
 
+export interface BuyerReliabilitySummary {
+  completed_orders_count: number;
+  noshow_strikes_90d: number;
+  is_new_buyer: boolean;
+}
+
+export interface CashPickupStrikeSummary {
+  id?: string;
+  status?: string | null;
+  created_at?: string | null;
+  disputed_at?: string | null;
+}
+
 export interface Order {
   id: string;
   order_number: string;
@@ -129,7 +142,11 @@ export interface Order {
   /** Aligné web / Hasura `users.orders` (agent GET order). */
   payment_method?: string | null;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup' | string | null;
-  payment_source?: 'wallet' | 'mobile_payment' | 'credit_card' | string | null;
+  payment_source?: 'wallet' | 'mobile_payment' | 'credit_card' | 'cash' | string | null;
+  cash_collected_at?: string | null;
+  cash_collected_by_user_id?: string | null;
+  buyer_reliability?: BuyerReliabilitySummary | null;
+  cash_pickup_strike?: CashPickupStrikeSummary | null;
   payment_status?: string;
   verified_agent_delivery?: boolean;
   shipping_tracking_number?: string | null;

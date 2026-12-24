@@ -18,6 +18,9 @@ import { OrderArrivedBanner } from '../../components/business/OrderArrivedBadge'
 import { BusinessOrderTimingCard } from '../../components/business/BusinessOrderTimingCard';
 import { BusinessOrderItemsCard } from '../../components/business/BusinessOrderItemsCard';
 import { BusinessOrderRowActions } from '../../components/business/BusinessOrderRowActions';
+import { BusinessCashPickupBanner } from '../../components/business/BusinessCashPickupBanner';
+import { PickupNoshowSheet } from '../../components/business/PickupNoshowSheet';
+import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { FirstOrderJourneyCard } from '../../components/business/FirstOrderJourneyCard';
 import { SectionCard } from '../../components/common/SectionCard';
 import { ContactCard } from '../../components/orders/shared/ContactCard';
@@ -120,7 +123,10 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
   });
 
   const [tab, setTab] = useState<BusinessTab>('details');
+  const ordersApi = useOrdersApi();
   const [snack, setSnack] = useState<string | null>(null);
+  const [cashActing, setCashActing] = useState(false);
+  const [cashNoshowOpen, setCashNoshowOpen] = useState(false);
 
   const onOrderMutated = useCallback(() => {
     void refetch();
@@ -192,6 +198,24 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         <OrderArrivedBanner order={order} />
         <BusinessOrderHeroCard order={order} locale={locale} onRefetch={() => void refetch()} />
         <BusinessOrderTimingCard order={order} locale={locale} />
+
+        <BusinessCashPickupBanner
+          order={order}
+          acting={cashActing}
+          onConfirmCashReceived={async () => {
+            setCashActing(true);
+            try {
+              await ordersApi.completeCashPickup(order.id);
+              setSnack(t('cashAtPickup.merchant.cashCollected', 'Cash received — order completed'));
+              onOrderMutated();
+            } catch (e: unknown) {
+              setSnack(e instanceof Error ? e.message : t('business.orders.actionFailed', 'Action failed'));
+            } finally {
+              setCashActing(false);
+            }
+          }}
+          onOpenNoShow={() => setCashNoshowOpen(true)}
+        />
 
         {failedReturn ? (
           <SellerReturnSection
@@ -407,6 +431,16 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} />
         </View>
       ) : null}
+
+      <PickupNoshowSheet
+        visible={cashNoshowOpen}
+        order={order}
+        onDismiss={() => setCashNoshowOpen(false)}
+        onSuccess={() => {
+          setCashNoshowOpen(false);
+          onOrderMutated();
+        }}
+      />
 
       <BottomOverlaySnackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3000}>
         {snack}

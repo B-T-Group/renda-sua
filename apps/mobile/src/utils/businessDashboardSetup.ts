@@ -1,6 +1,6 @@
 import type { BusinessVerificationStatus } from '../services/businessVerificationApi';
 
-export type DashboardSetupPayoutRail = 'stripe' | 'mobile_money';
+export type DashboardSetupPayoutRail = 'stripe' | 'mobile_money' | 'cash_only';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const OPTIONAL_ID_NUDGE_DAYS = 7;
@@ -10,6 +10,8 @@ export interface DashboardSetupState {
   doneCount: number;
   totalCount: number;
   rail: DashboardSetupPayoutRail | null;
+  /** True when the business market operates on Cash at Pickup only (Mobile Money coming soon). */
+  cashOnlyMarket: boolean;
   contract: {
     done: boolean;
     status: string | null;
@@ -38,6 +40,7 @@ const HIDDEN_STATE: DashboardSetupState = {
   doneCount: 0,
   totalCount: 0,
   rail: null,
+  cashOnlyMarket: false,
   contract: {
     done: true,
     status: null,
@@ -89,8 +92,12 @@ export function resolveDashboardSetupState(
   const isStripe =
     status.paymentRail === 'stripe' ||
     (status.paymentRail == null && status.steps?.stripeConnect != null);
+  const isCashOnly =
+    !isStripe &&
+    (status.paymentRail === 'cash_only' || status.cashOnlyMarket === true);
   const isMobileMoney =
     !isStripe &&
+    !isCashOnly &&
     (status.paymentRail === 'mobile_money' ||
       (status.paymentRail == null && status.steps?.mobilePaymentPhone != null));
 
@@ -111,7 +118,7 @@ export function resolveDashboardSetupState(
       !payoutsDone &&
       (sc?.connected === true ||
         (sc?.status != null && sc.status !== 'not_started'));
-  } else if (isMobileMoney) {
+  } else if (isMobileMoney || isCashOnly) {
     productsApplicable = true;
     const cat = status.steps?.catalog;
     productsDone =
@@ -133,7 +140,8 @@ export function resolveDashboardSetupState(
     visible,
     doneCount,
     totalCount,
-    rail: isStripe ? 'stripe' : isMobileMoney ? 'mobile_money' : null,
+    rail: isStripe ? 'stripe' : isCashOnly ? 'cash_only' : isMobileMoney ? 'mobile_money' : null,
+    cashOnlyMarket: isCashOnly,
     contract: {
       done: contractDone,
       status: contractStatus,
