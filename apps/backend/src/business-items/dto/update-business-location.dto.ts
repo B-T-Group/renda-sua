@@ -160,4 +160,6 @@ export const UPDATABLE_BUSINESS_LOCATION_FIELDS = [
   'rental_return_buffer_hours',
   'is_restaurant',
   'cuisine_label',
+  'allow_cash_at_pickup',
+  'max_cash_order_amount',
 ] as const satisfies ReadonlyArray<keyof UpdateBusinessLocationDto>;

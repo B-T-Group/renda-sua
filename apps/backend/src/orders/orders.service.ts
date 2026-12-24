@@ -17119,38 +17119,9 @@ export class OrdersService {
       businessInventories
     );
 
-    // Hard delivery availability gate — clients must not be able to place a
-    // delivery order the platform cannot currently fulfill. The public error
-    // intentionally carries no internal reason.
-    // #594: a scheduled window may still be served by a dedicated agent when
-    // nobody is nearby; that check needs the rail and subtotal, so it runs
-    // further down. ASAP orders and flag-off countries are unchanged.
-    const coverageWindow =
-      fulfillmentMethod === 'delivery'
-        ? await this.dedicatedCoverageWindow(
-            orderData.delivery_window,
-            businessInventories[0]?.business_location?.address?.country
-          )
-        : null;
-    let dedicatedGatePending = false;
-    if (fulfillmentMethod === 'delivery') {
-      const gate = await this.assertDeliveryAvailable(
-        businessInventories,
-        address,
-        client.id,
-        orderData.requires_fast_delivery === true,
-        orderData.verified_agent_delivery === true,
-        { deferNoNearbyAgent: coverageWindow != null }
-      );
-      // Existing specs stub this gate to resolve undefined.
-      dedicatedGatePending = gate?.deferred === true;
-    }
-
-    // Net pricing (pricing_version 2): stored prices are MERCHANT prices. The buyer item
-    // price is merchant price + Rendasua commission; rate and launch promo are fixed here.
-    // The rate depends on the order type: pickup (incl. eat-in) pays the pickup rate, delivery
-    // and shipping the plan rate (getItemCommissionPercent). It is snapshotted on the order, so
-    // a later switch to pickup (switchToPickup) keeps the rate the client paid at checkout.
+    // Cash at Pickup / cash-only markets are pickup-only. These checks run BEFORE the
+    // delivery availability gate so cash + delivery always gets the specific pickup-only
+    // error instead of DELIVERY_UNAVAILABLE when delivery cannot be served.
     const cashAtPickupRequested = isCashAtPickupRequested(orderData);
     const earlySellerCountry = resolveItemCountry(
       businessInventories[0]?.business_location?.address?.country,
@@ -17187,6 +17158,38 @@ export class OrdersService {
       );
     }
 
+    // Hard delivery availability gate — clients must not be able to place a
+    // delivery order the platform cannot currently fulfill. The public error
+    // intentionally carries no internal reason.
+    // #594: a scheduled window may still be served by a dedicated agent when
+    // nobody is nearby; that check needs the rail and subtotal, so it runs
+    // further down. ASAP orders and flag-off countries are unchanged.
+    const coverageWindow =
+      fulfillmentMethod === 'delivery'
+        ? await this.dedicatedCoverageWindow(
+            orderData.delivery_window,
+            businessInventories[0]?.business_location?.address?.country
+          )
+        : null;
+    let dedicatedGatePending = false;
+    if (fulfillmentMethod === 'delivery') {
+      const gate = await this.assertDeliveryAvailable(
+        businessInventories,
+        address,
+        client.id,
+        orderData.requires_fast_delivery === true,
+        orderData.verified_agent_delivery === true,
+        { deferNoNearbyAgent: coverageWindow != null }
+      );
+      // Existing specs stub this gate to resolve undefined.
+      dedicatedGatePending = gate?.deferred === true;
+    }
+
+    // Net pricing (pricing_version 2): stored prices are MERCHANT prices. The buyer item
+    // price is merchant price + Rendasua commission; rate and launch promo are fixed here.
+    // The rate depends on the order type: pickup (incl. eat-in) pays the pickup rate, delivery
+    // and shipping the plan rate (getItemCommissionPercent). It is snapshotted on the order, so
+    // a later switch to pickup (switchToPickup) keeps the rate the client paid at checkout.
     const isCashAtPickup =
       (cashAtPickupRequested || (cashOnlyMarket && fulfillmentMethod === 'pickup')) &&
       fulfillmentMethod === 'pickup';

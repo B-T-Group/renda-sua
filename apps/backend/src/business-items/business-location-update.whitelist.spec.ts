@@ -13,7 +13,10 @@ import { ValidationPipe } from '@nestjs/common';
 import { BusinessItemsAccessService } from './business-items-access.service';
 import { BusinessItemsController } from './business-items.controller';
 import { BusinessItemsService } from './business-items.service';
-import { UpdateBusinessLocationDto } from './dto/update-business-location.dto';
+import {
+  UpdateBusinessLocationDto,
+  UPDATABLE_BUSINESS_LOCATION_FIELDS,
+} from './dto/update-business-location.dto';
 
 const BUSINESS_ID = 'business-1';
 const LOCATION_ID = '8a1f0c5e-1111-4222-8333-444455556666';
@@ -61,6 +64,21 @@ describe('PATCH business-items/locations/:locationId whitelist (UAT S-9)', () =>
       cuisine_label: 'Cameroonian',
     };
     await expect(validate(body)).resolves.toEqual(body);
+  });
+
+  it('keeps the Cash at Pickup location settings, including a null cap to clear it', async () => {
+    const body = { allow_cash_at_pickup: false, max_cash_order_amount: 100 };
+    await expect(validate(body)).resolves.toEqual(body);
+    await expect(validate({ allow_cash_at_pickup: true, max_cash_order_amount: null })).resolves.toEqual({
+      allow_cash_at_pickup: true,
+      max_cash_order_amount: null,
+    });
+  });
+
+  it('lists allow_cash_at_pickup and max_cash_order_amount in the service allow-list', () => {
+    expect(UPDATABLE_BUSINESS_LOCATION_FIELDS).toEqual(
+      expect.arrayContaining(['allow_cash_at_pickup', 'max_cash_order_amount'])
+    );
   });
 
   it('trims cuisine_label and turns blank into null', async () => {
@@ -192,6 +210,28 @@ describe('BusinessItemsService.updateBusinessLocation allow-list (UAT S-9)', () 
       is_active: false,
       pay_at_confirm: true,
     });
+  });
+
+  it('saves Cash at Pickup settings (allow_cash_at_pickup and max_cash_order_amount)', async () => {
+    const { service, hasuraSystemService } = setup();
+    await service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, {
+      allow_cash_at_pickup: false,
+      max_cash_order_amount: 100,
+    });
+    const [mutation, vars] = hasuraSystemService.executeMutation.mock.calls[0];
+    expect(vars.data).toEqual({ allow_cash_at_pickup: false, max_cash_order_amount: 100 });
+    expect(mutation).toContain('allow_cash_at_pickup');
+    expect(mutation).toContain('max_cash_order_amount');
+  });
+
+  it('clears the Cash at Pickup cap when max_cash_order_amount is null', async () => {
+    const { service, hasuraSystemService } = setup();
+    await service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, {
+      allow_cash_at_pickup: true,
+      max_cash_order_amount: null,
+    });
+    const [, vars] = hasuraSystemService.executeMutation.mock.calls[0];
+    expect(vars.data).toEqual({ allow_cash_at_pickup: true, max_cash_order_amount: null });
   });
 
   it('still normalises blank alert phone / logo and keeps null clears', async () => {
