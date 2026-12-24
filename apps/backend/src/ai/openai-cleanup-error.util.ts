@@ -27,6 +27,21 @@ const BAD_INPUT_CODES = new Set([
 ]);
 const BAD_INPUT_TYPES = new Set(['image_generation_user_error']);
 
+/**
+ * Billing/quota — not a per-request rate limit. OpenAI may send these as
+ * HTTP 400 or 429 (`credit_balance_exhausted` / `insufficient_quota`).
+ * Retrying burns the queue and Sentry without recovering the feature.
+ */
+const QUOTA_CODES = new Set([
+  'credit_balance_exhausted',
+  'insufficient_quota',
+  'billing_hard_limit_reached',
+]);
+const QUOTA_TYPES = new Set(['insufficient_quota']);
+
+/** Skip further OpenAI image-edit calls after quota exhaustion. */
+export const CLEANUP_QUOTA_CIRCUIT_MS = 2 * 60 * 1000;
+
 export type CleanupFailureKind = 'provider' | 'bad_input';
 
 /** Safe, secret-free description of an OpenAI image-edit failure. */
@@ -126,6 +141,31 @@ export function classifyOpenAiCleanupError(
   };
 }
 
+/** True when OpenAI refused because the org has no credits / hit a billing cap. */
+export function isCleanupQuotaFailure(
+  diagnostic: CleanupFailureDiagnostic
+): boolean {
+  if (diagnostic.kind !== 'provider') return false;
+  if (diagnostic.code !== null && QUOTA_CODES.has(diagnostic.code)) return true;
+  return diagnostic.type !== null && QUOTA_TYPES.has(diagnostic.type);
+}
+
+/**
+ * Quota exhaustion is not retryable; only a true rate-limit 429 is.
+ * Clients and SQS should not treat billing 429s as "slow down and retry".
+ */
+export function providerUnavailableHttpStatus(
+  diagnostic: CleanupFailureDiagnostic
+): HttpStatus {
+  if (isCleanupQuotaFailure(diagnostic)) {
+    return HttpStatus.SERVICE_UNAVAILABLE;
+  }
+  if (diagnostic.status === 429) {
+    return HttpStatus.TOO_MANY_REQUESTS;
+  }
+  return HttpStatus.SERVICE_UNAVAILABLE;
+}
+
 /** Report a provider-side failure to Sentry with safe tags only. */
 export function reportCleanupProviderFailure(
   diagnostic: CleanupFailureDiagnostic
@@ -136,6 +176,10 @@ export function reportCleanupProviderFailure(
       scope.setTag('openai_status', String(diagnostic.status ?? 'network'));
       scope.setTag('openai_code', diagnostic.code ?? 'unknown');
       scope.setTag('openai_model', diagnostic.model ?? 'unknown');
+      scope.setTag(
+        'openai_quota',
+        isCleanupQuotaFailure(diagnostic) ? 'yes' : 'no'
+      );
       scope.setExtra('openai_type', diagnostic.type);
       scope.setExtra('openai_message', diagnostic.message);
       scope.setFingerprint([
