@@ -6553,6 +6553,7 @@
         "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
       },
       "storeReadyPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+      "storeReadyCashAtPickup": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
       "storeReadyCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains.",
       "pickedUpNotice": "🏃‍♂️ Your order is on the move! Our agent has picked it up and is heading your way. Get ready to enjoy your purchase!",
       "refundedNotice": "💰 Votre remboursement de {{orderTotal}} a été traité et devrait apparaître dans votre compte dans les 3 à 5 jours ouvrables. Merci pour votre patience.",
@@ -8396,6 +8397,7 @@
       "cookedFoodWaitPaymentBusiness": "En attente du paiement client. Ne commencez pas à cuisiner tant que le paiement n’a pas réussi.",
       "cookedFoodWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone pour que le restaurant puisse commencer à cuisiner.",
       "readyPickupPayAtPickupClient": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+      "readyPickupCashAtPickupClient": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
       "readyPickupWaitClientPayBusiness": "Le client paiera dans l’application à son arrivée. Vous pouvez toujours envoyer une demande de paiement s’il a besoin d’aide.",
       "readyPickupBusiness": "Le paiement est capturé lorsque vous confirmez le retrait.",
       "readyDeliveryClient": "En attente qu’un livreur prenne votre commande.",

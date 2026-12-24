@@ -135,7 +135,11 @@ export function isCookedFoodPickupFlow(order: CookedFoodOrderLike): boolean {
   return shouldUseCookedFoodConfirmModal(order);
 }
 
-export type PickupReadyCopyMode = 'pay_at_pickup' | 'complete_paid' | 'pin';
+export type PickupReadyCopyMode =
+  | 'pay_at_pickup'
+  | 'complete_paid'
+  | 'cash_at_pickup'
+  | 'pin';
 
 /**
  * Ready-for-pickup client copy: unpaid pay-at-pickup → Pay; already-paid cooked /
@@ -144,9 +148,12 @@ export type PickupReadyCopyMode = 'pay_at_pickup' | 'complete_paid' | 'pin';
 export function resolvePickupReadyCopyMode(order: {
   payment_timing?: string | null;
   payment_status?: string | null;
+  payment_method?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   is_cooked_food_pickup?: boolean | null;
 }): PickupReadyCopyMode {
+  // Cash at Pickup: pay the store in cash; the store completes the order.
+  if (order.payment_method === 'cash_at_pickup') return 'cash_at_pickup';
   const unpaidPayAtPickup =
     order.payment_timing === 'pay_at_pickup' &&
     order.payment_status !== 'paid' &&

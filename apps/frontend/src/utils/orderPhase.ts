@@ -138,6 +138,10 @@ function isPinEligible(input: OrderPhaseInput): boolean {
 }
 
 function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
+  // Cash at Pickup: pay the store in cash; the store completes the order.
+  if (input.paymentMethod === 'cash_at_pickup') {
+    return 'orders.nextStep.readyPickupCashAtPickupClient';
+  }
   if (isPayAtPickupPending(input)) {
     return input.eatIn
       ? 'orders.nextStep.readyEatInPayClient'

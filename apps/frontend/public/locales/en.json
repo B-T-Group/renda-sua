@@ -6881,6 +6881,7 @@
         "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
       },
       "storeReadyPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+      "storeReadyCashAtPickup": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
       "storeReadyCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it.",
       "pickedUpNotice": "🏃‍♂️ Your order is on the move! Our agent has picked it up and is heading your way. Get ready to enjoy your purchase!",
       "refundedNotice": "💰 Your {{orderTotal}} refund has been processed and should appear in your account within 3-5 business days. Thank you for your patience.",
@@ -8726,6 +8727,7 @@
       "cookedFoodWaitPaymentBusiness": "Waiting for the client to pay. Do not start cooking until payment succeeds.",
       "cookedFoodWaitPaymentClient": "Approve the payment request on your phone so the restaurant can start cooking.",
       "readyPickupPayAtPickupClient": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+      "readyPickupCashAtPickupClient": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
       "readyPickupWaitClientPayBusiness": "The client will pay in the app when they arrive. You can still request a payment if they need help.",
       "readyPickupBusiness": "Payment is captured when you confirm pickup.",
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",

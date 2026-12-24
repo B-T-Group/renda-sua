@@ -1384,6 +1384,7 @@
       "cookedFoodWaitPaymentBusiness": "En attente du paiement client. Ne commencez pas à cuisiner tant que le paiement n’a pas réussi.",
       "cookedFoodWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone pour que le restaurant puisse commencer à cuisiner.",
       "readyPickupPayAtPickupClient": "À votre arrivée, appuyez sur Payer maintenant et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+      "readyPickupCashAtPickupClient": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
       "readyPickupWaitClientPayBusiness": "Le client appuiera sur Terminer la commande dans l’application à son arrivée pour payer et finaliser le retrait.",
       "readyPickupBusiness": "Demandez au client d’appuyer sur Terminer la commande dans l’application à son arrivée.",
       "readyDeliveryClient": "En attente qu’un livreur prenne votre commande.",
@@ -6130,6 +6131,7 @@
         "next": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
         "nextPin": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
         "nextPayAtPickup": "À votre arrivée, appuyez sur Payer maintenant et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+        "nextCashAtPickup": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
         "nextCompletePaid": "À votre arrivée, récupérez votre commande, puis glissez pour terminer une fois qu’elle est entre vos mains."
       },
       "shippingPending": {
@@ -6222,6 +6224,7 @@
         "now": "Votre repas est prêt. Il vous sera servi à la table {{table}}.",
         "next": "Glissez pour terminer une fois votre repas servi.",
         "nextPayAtPickup": "Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money.",
+        "nextCashAtPickup": "Payez le magasin en espèces. Le magasin finalisera la commande.",
         "nowNoTable": "Votre repas est prêt. Il vous sera servi à votre table."
       }
     },
@@ -6274,6 +6277,7 @@
           "title": "Prête en magasin",
           "whatHappens": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
           "whatHappensPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+          "whatHappensCashAtPickup": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
           "whatHappensCompletePaid": "À votre arrivée, récupérez votre commande, puis glissez pour terminer une fois qu’elle est entre vos mains."
         },
         "pickedUp": {

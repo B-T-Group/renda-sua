@@ -32,6 +32,7 @@ import { useMyOrdersLive } from '../../../hooks/useMyOrdersLive';
 import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { ClientCashAtPickupCard } from '../../../components/client/ClientCashAtPickupCard';
+import { isCashAtPickupOrder } from '../../../utils/cashAtPickup';
 import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
 import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
@@ -516,14 +517,19 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const completeBarMode = resolveCompleteBarMode(order, stickyPrimaryId);
   const completeBarVisible =
     completeBarMode === 'slide' || completeBarMode === 'locked' || completeDone;
-  const showStickyPrimary = [
-    'pay',
-    'send_pin',
-    'rate',
-    'complete',
-    ...(canConfirmDelivery ? [] : ['confirm_receipt']),
-    'reorder',
-  ].includes(stickyPrimaryId);
+  // Cash at Pickup: the store collects the cash and completes the order (or reports a
+  // no-show), so the client never gets "Pay now" or "Complete order" here.
+  const cashAtPickup = isCashAtPickupOrder(order);
+  const showStickyPrimary =
+    [
+      'pay',
+      'send_pin',
+      'rate',
+      'complete',
+      ...(canConfirmDelivery ? [] : ['confirm_receipt']),
+      'reorder',
+    ].includes(stickyPrimaryId) &&
+    !(cashAtPickup && (stickyPrimaryId === 'pay' || stickyPrimaryId === 'complete'));
   const showPrimaryButton = showStickyPrimary && !completeBarVisible;
   const completeBarState = completeDone
     ? 'done'
@@ -1296,7 +1302,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       ) : null}
 
       <AgentLocationMapModal visible={mapOpen} orderId={orderId} onDismiss={() => setMapOpen(false)} />
-      {!depositIsPending && order.payment_timing === 'pay_at_pickup' ? (
+      {!depositIsPending && !cashAtPickup && order.payment_timing === 'pay_at_pickup' ? (
         <ClientPickupPaymentSheet
           visible={payPickupOpen}
           order={order}

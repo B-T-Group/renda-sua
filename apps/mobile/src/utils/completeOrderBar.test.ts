@@ -79,3 +79,34 @@ describe('resolveCompleteBarMode', () => {
     ).toBe('none');
   });
 });
+
+describe('resolveCompleteBarMode for Cash at Pickup', () => {
+  const cash = {
+    fulfillment_method: 'pickup',
+    payment_timing: 'pay_at_pickup',
+    payment_status: 'pending',
+    payment_method: 'cash_at_pickup',
+  };
+
+  it('never asks for Pay now when a cash order is ready for pickup', () => {
+    expect(modeFor({ ...cash, current_status: 'ready_for_pickup' })).toBe('none');
+  });
+
+  it('never asks for Pay now on eat-in cash orders that are ready', () => {
+    expect(
+      modeFor({ ...cash, eat_in: true, current_status: 'ready_for_pickup' } as TestOrder)
+    ).toBe('none');
+  });
+
+  it('keeps the normal Pay now tap for an unpaid pay-at-pickup order', () => {
+    expect(
+      modeFor({
+        fulfillment_method: 'pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+        payment_method: 'pay_at_pickup',
+        current_status: 'ready_for_pickup',
+      })
+    ).toBe('pay');
+  });
+});
