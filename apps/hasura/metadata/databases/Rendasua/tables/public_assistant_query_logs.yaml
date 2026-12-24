@@ -1,0 +1,3 @@
+table:
+  name: assistant_query_logs
+  schema: public

@@ -1049,4 +1049,207 @@ describe('AssistantService', () => {
       expect(result.reply).toBe('I found a ladder.');
     });
   });
+
+  describe('AssistantService query logging (assistant_query_logs)', () => {
+    const flush = () => new Promise((resolve) => setImmediate(resolve));
+    const queryLog = { record: jest.fn() };
+    const logged = new AssistantService(
+      configService as any,
+      bedrock as any,
+      tools as any,
+      siteEvents as any,
+      queryLog as any
+    );
+    const userId = '22222222-2222-4222-8222-222222222222';
+    const identity = {
+      isVerified: true,
+      userId,
+      firstName: 'Ada',
+      preferredLanguage: 'fr' as const,
+      market: { country_code: 'CM' },
+      country: 'CM',
+      phoneE164: null,
+      accountType: 'client',
+      clientId: 'c1',
+    };
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      queryLog.record.mockResolvedValue(undefined);
+      tools.buildToolConfig.mockResolvedValue({
+        tools: [{ toolSpec: { name: 'search_catalog' } }],
+      });
+    });
+
+    it('records a successful app turn with message, reply, intent, tools and context', async () => {
+      bedrock.converseWithTools
+        .mockResolvedValueOnce({
+          stopReason: 'tool_use',
+          text: '',
+          toolUses: [{ toolUseId: 't1', name: 'search_catalog', input: { query: 'riz' } }],
+          assistantContent: [
+            { toolUse: { toolUseId: 't1', name: 'search_catalog', input: { query: 'riz' } } },
+          ],
+        })
+        .mockResolvedValueOnce({
+          stopReason: 'end_turn',
+          text: 'Voici du riz.',
+          toolUses: [],
+          assistantContent: [{ text: 'Voici du riz.' }],
+        });
+      tools.executeTool.mockResolvedValue({
+        content: 'products',
+        cards: [
+          { kind: 'item', id: 'i1', title: 'Riz' },
+          { kind: 'item', id: 'i2', title: 'Riz parfumé' },
+        ],
+      });
+
+      const result = await logged.chat({
+        channel: 'app',
+        messages: [
+          { role: 'user', content: 'bonjour' },
+          { role: 'assistant', content: 'Bonjour !' },
+          { role: 'user', content: 'avez-vous du riz à acheter ?' },
+        ],
+        identity,
+        locale: 'fr',
+        threadId: 'thread-abc',
+      });
+      await flush();
+
+      expect(queryLog.record).toHaveBeenCalledTimes(1);
+      const entry = queryLog.record.mock.calls[0][0];
+      expect(entry).toMatchObject({
+        threadId: 'thread-abc',
+        turnIndex: 2,
+        channel: 'app',
+        userId,
+        persona: 'client',
+        locale: 'fr',
+        countryCode: 'CM',
+        userMessage: 'avez-vous du riz à acheter ?',
+        assistantReply: result.reply,
+        intent: 'buy',
+        toolsUsed: ['search_catalog'],
+        cardsCount: 2,
+        handoff: false,
+        hadError: false,
+      });
+      expect(typeof entry.latencyMs).toBe('number');
+      expect(entry.latencyMs).toBeGreaterThanOrEqual(0);
+    });
+
+    it('records guests on WhatsApp with persona guest and no user id', async () => {
+      bedrock.converseWithTools.mockResolvedValue({
+        stopReason: 'end_turn',
+        text: 'Yes, we deliver in Cameroon.',
+        toolUses: [],
+        assistantContent: [{ text: 'Yes, we deliver in Cameroon.' }],
+      });
+      await logged.chat({
+        channel: 'whatsapp',
+        messages: [{ role: 'user', content: 'do you deliver?' }],
+        identity: { ...identity, userId: null, accountType: null, clientId: null },
+        locale: 'en',
+      });
+      await flush();
+      expect(queryLog.record.mock.calls[0][0]).toMatchObject({
+        channel: 'whatsapp',
+        userId: null,
+        persona: 'guest',
+        threadId: null,
+        turnIndex: 1,
+        hadError: false,
+      });
+    });
+
+    it('records a failed turn with had_error true and no reply text', async () => {
+      bedrock.converseWithTools.mockRejectedValue(new Error('bedrock down'));
+      const result = await logged.chat({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'hello there' }],
+        identity,
+        locale: 'en',
+      });
+      await flush();
+      expect(result.reply).toBeTruthy();
+      expect(queryLog.record).toHaveBeenCalledTimes(1);
+      expect(queryLog.record.mock.calls[0][0]).toMatchObject({
+        hadError: true,
+        assistantReply: null,
+        userMessage: 'hello there',
+      });
+    });
+
+    it('never breaks chat when logging rejects', async () => {
+      bedrock.converseWithTools.mockResolvedValue({
+        stopReason: 'end_turn',
+        text: 'Yes.',
+        toolUses: [],
+        assistantContent: [{ text: 'Yes.' }],
+      });
+      queryLog.record.mockRejectedValue(new Error('hasura down'));
+      const result = await logged.chat({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'hi' }],
+        identity,
+        locale: 'en',
+      });
+      await flush();
+      expect(result.reply).toMatch(/Yes/);
+    });
+
+    it('never breaks chat when logging throws synchronously', async () => {
+      bedrock.converseWithTools.mockResolvedValue({
+        stopReason: 'end_turn',
+        text: 'Yes.',
+        toolUses: [],
+        assistantContent: [{ text: 'Yes.' }],
+      });
+      queryLog.record.mockImplementation(() => {
+        throw new Error('boom');
+      });
+      const result = await logged.chat({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'hi' }],
+        identity,
+        locale: 'en',
+      });
+      expect(result.reply).toMatch(/Yes/);
+    });
+
+    it('does not wait for a slow log write before answering', async () => {
+      bedrock.converseWithTools.mockResolvedValue({
+        stopReason: 'end_turn',
+        text: 'Yes.',
+        toolUses: [],
+        assistantContent: [{ text: 'Yes.' }],
+      });
+      queryLog.record.mockReturnValue(new Promise(() => undefined));
+      const result = await logged.chat({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'hi' }],
+        identity,
+        locale: 'en',
+      });
+      expect(result.reply).toMatch(/Yes/);
+    });
+
+    it('does not log runTurn calls (only chat entry points)', async () => {
+      bedrock.converseWithTools.mockResolvedValue({
+        stopReason: 'end_turn',
+        text: 'Yes.',
+        toolUses: [],
+        assistantContent: [{ text: 'Yes.' }],
+      });
+      await logged.runTurn({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'hi' }],
+        identity,
+      });
+      await flush();
+      expect(queryLog.record).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -28,6 +28,16 @@ import type {
 } from './assistant.types';
 import { SiteEventsService } from '../site-events/site-events.service';
 import { emitServerSiteEvent } from '../site-events/server-site-events.helper';
+import {
+  AssistantQueryLogService,
+  type AssistantIntent,
+} from './assistant-query-log.service';
+
+/** Per-turn details collected while answering, used only for assistant_query_logs. */
+type QueryLogTrace = {
+  toolsUsed: Set<string>;
+  hadError: boolean;
+};
 
 const NO_REPLY_TOKEN = '[[NO_REPLY]]';
 
@@ -39,7 +49,9 @@ export class AssistantService implements OnModuleInit {
     private readonly config: ConfigService<Configuration>,
     private readonly bedrock: BedrockLunaService,
     private readonly tools: AssistantToolsService,
-    private readonly siteEvents: SiteEventsService
+    private readonly siteEvents: SiteEventsService,
+    // Optional so existing specs that construct the service directly keep working.
+    private readonly queryLog?: AssistantQueryLogService
   ) {}
 
   onModuleInit(): void {
@@ -62,8 +74,68 @@ export class AssistantService implements OnModuleInit {
     return enabled && whatsappReplies;
   }
 
-  chat(input: AssistantChatInput): Promise<AssistantReply> {
-    return this.respond(input, input.locale);
+  async chat(input: AssistantChatInput): Promise<AssistantReply> {
+    const startedAt = Date.now();
+    const trace: QueryLogTrace = { toolsUsed: new Set(), hadError: false };
+    try {
+      const reply = await this.respond(input, input.locale, trace);
+      this.recordQueryLog(input, reply, trace, startedAt);
+      return reply;
+    } catch (error) {
+      trace.hadError = true;
+      this.recordQueryLog(input, null, trace, startedAt);
+      throw error;
+    }
+  }
+
+  /**
+   * Fire-and-forget: logging never delays or breaks the chat reply.
+   * Skipped when the client disconnected before a reply was produced.
+   */
+  private recordQueryLog(
+    input: AssistantChatInput,
+    reply: AssistantReply | null,
+    trace: QueryLogTrace,
+    startedAt: number
+  ): void {
+    if (!this.queryLog) return;
+    if (reply?.silent && input.signal?.aborted) return;
+    try {
+      const identity = input.identity;
+      const latest = latestUserText(input.messages);
+      const userTurns = input.messages.filter((m) => m.role === 'user').length;
+      void this.queryLog
+        .record({
+          threadId: input.threadId ?? null,
+          turnIndex: Math.max(1, userTurns),
+          channel: input.channel,
+          userId: identity.userId ?? null,
+          persona: identity.userId
+            ? identity.canAccessPlatformStats
+              ? 'admin'
+              : identity.accountType ?? null
+            : 'guest',
+          locale: reply?.locale ?? this.resolveLocale(input, input.locale),
+          countryCode:
+            identity.market?.country_code ??
+            input.marketContext?.country_code ??
+            identity.country ??
+            null,
+          userMessage: latest,
+          assistantReply: reply && !reply.silent && !trace.hadError ? reply.reply : null,
+          intent: this.classifyIntent(input.messages, trace.toolsUsed),
+          toolsUsed: [...trace.toolsUsed],
+          cardsCount: reply?.cards?.length ?? 0,
+          handoff: reply?.handoff === true,
+          hadError: trace.hadError,
+          latencyMs: Date.now() - startedAt,
+        })
+        .catch((error: any) =>
+          this.logger.warn('Assistant query log failed: ' + (error?.message ?? error))
+        );
+    } catch (error: any) {
+      this.logger.warn('Assistant query log skipped: ' + (error?.message ?? error));
+    }
   }
 
   runTurn(input: AssistantTurnInput): Promise<AssistantReply> {
@@ -89,7 +161,8 @@ export class AssistantService implements OnModuleInit {
 
   private async respond(
     input: Omit<AssistantChatInput, 'locale'>,
-    localeHint?: AssistantLocale | null
+    localeHint?: AssistantLocale | null,
+    trace?: QueryLogTrace
   ): Promise<AssistantReply> {
     const locale = this.resolveLocale(input, localeHint);
     const guestReply = this.guestPersonalReply(input, locale);
@@ -99,8 +172,9 @@ export class AssistantService implements OnModuleInit {
     }
     if (!this.isEnabled()) return this.fallback(input.channel, locale, false);
     try {
-      return await this.runLoop(input, locale);
+      return await this.runLoop(input, locale, trace);
     } catch (error: any) {
+      if (trace) trace.hadError = true;
       this.logger.error(`Assistant chat failed: ${error.message}`, error.stack);
       return this.fallback(input.channel, locale, true);
     }
@@ -108,7 +182,8 @@ export class AssistantService implements OnModuleInit {
 
   private async runLoop(
     input: Omit<AssistantChatInput, 'locale'>,
-    locale: AssistantLocale
+    locale: AssistantLocale,
+    trace?: QueryLogTrace
   ): Promise<AssistantReply> {
     const settings = this.config.get('assistant', { infer: true });
     const messages = this.toMessages(input.messages, settings?.maxHistoryMessages);
@@ -119,7 +194,7 @@ export class AssistantService implements OnModuleInit {
     let cards: AssistantCard[] = [];
     let rentalMeta: AssistantRentalMeta | undefined;
     let listMeta: AssistantListMeta | undefined;
-    const toolsUsed = new Set<string>();
+    const toolsUsed = trace?.toolsUsed ?? new Set<string>();
     let groundedSearch = false;
     const maxLoops = Math.max(1, settings?.maxToolIterations || 5);
     const toolConfig = await this.tools.buildToolConfig(input.identity, input.channel);
@@ -258,7 +333,7 @@ export class AssistantService implements OnModuleInit {
   private classifyIntent(
     messages: AssistantChatInput['messages'],
     toolsUsed: Set<string>
-  ): 'buy' | 'availability' | 'reorder' | 'track' | 'support' | 'rent' | 'question' | 'mixed' | 'food' | 'other' {
+  ): AssistantIntent {
     const latest = [...messages].reverse().find((m) => m.role === 'user');
     const text = (latest?.content || '').toLowerCase();
     const rentalTool = ['search_rentals', 'get_rental_listing_details', 'quote_rental'].some((name) =>
