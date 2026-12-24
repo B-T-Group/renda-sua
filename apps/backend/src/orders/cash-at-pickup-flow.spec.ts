@@ -564,3 +564,150 @@ describe('Cash at Pickup end-to-end backend flows', () => {
     });
   });
 });
+
+describe('OrdersService.createOrder Cash at Pickup pickup-only check order', () => {
+  const UNAVAILABLE = {
+    available: false,
+    estimatedDeliveryMinutes: null,
+    reason: 'NO_ELIGIBLE_AGENT',
+    ruleId: 'agent-in-region',
+    metadata: {},
+  };
+
+  function inventory(country: string) {
+    return {
+      id: 'inv-cash-1',
+      computed_available_quantity: 10,
+      selling_price: 5000,
+      is_active: true,
+      business_location_id: 'loc-cash-1',
+      item_variant_id: null,
+      variant_price_overrides: [],
+      item_variant: null,
+      business_location: {
+        id: 'loc-cash-1',
+        business_id: 'biz-cash-1',
+        is_active: true,
+        operating_hours: null,
+        allow_cash_at_pickup: true,
+        max_cash_order_amount: null,
+        mobile_payment_phone: { is_verified: true },
+        address: { country, city: 'Douala', state: 'Littoral', latitude: 4.05, longitude: 9.7 },
+        business: {
+          id: 'biz-cash-1',
+          name: 'Cash Store',
+          can_accept_orders: true,
+          is_verified: true,
+          user: { id: 'merchant-cash', country },
+        },
+      },
+      item: {
+        id: 'item-cash-1',
+        name: 'Rice',
+        moderation_status: 'approved',
+        pay_on_delivery_enabled: true,
+        pay_at_pickup_enabled: true,
+        shipping_enabled: false,
+        currency: 'XAF',
+        weight: 1,
+        max_order_quantity: null,
+        item_variants: [],
+        item_sub_category: { item_category: { name: 'Groceries' } },
+      },
+    };
+  }
+
+  /** Real createOrder on a prototype instance; delivery is always unavailable. */
+  async function placeDelivery(opts: {
+    country: string;
+    hasActiveOnlineRail: boolean;
+    paymentMethod?: string;
+  }) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const svc = Object.create(OrdersService.prototype) as any;
+    svc.logger = { warn: jest.fn(), error: jest.fn(), log: jest.fn(), debug: jest.fn() };
+    svc.hasuraUserService = {
+      getUser: jest.fn().mockResolvedValue({
+        id: 'client-user-cash',
+        phone_number: '+237670000000',
+        active_persona: 'client',
+        client: { id: 'client-cash-1' },
+      }),
+      sessionPersonaContext: jest.fn().mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      }),
+    };
+    svc.hasuraSystemService = {
+      getAllUserAddresses: jest.fn().mockResolvedValue([
+        {
+          id: 'addr-cash-1',
+          address_line_1: '1 Rue',
+          city: 'Douala',
+          state: 'Littoral',
+          postal_code: '00237',
+          country: opts.country,
+          latitude: 4.06,
+          longitude: 9.71,
+        },
+      ]),
+      executeQuery: jest.fn(async (q: string) => {
+        if (q.includes('business_inventory(')) return { business_inventory: [inventory(opts.country)] };
+        if (q.includes('item_deals')) return { item_deals: [] };
+        return { supported_payment_systems: [] };
+      }),
+      executeMutation: jest.fn().mockResolvedValue({}),
+    };
+    svc.configService = { get: jest.fn().mockReturnValue(undefined) };
+    svc.orderAcceptanceService = {
+      isLocationAcceptingOrders: jest.fn().mockResolvedValue(true),
+      isBusinessAcceptingOrders: jest.fn().mockResolvedValue(true),
+      getBusinessTiming: jest.fn().mockResolvedValue({ defaultEstimatedPrepMinutes: 15 }),
+    };
+    svc.paymentRoutingService = {
+      hasActiveOnlinePaymentRail: jest.fn().mockResolvedValue(opts.hasActiveOnlineRail),
+      resolveOrderRail: jest.fn().mockResolvedValue({ rail: 'mobile_money', isDiaspora: false }),
+    };
+    jest.spyOn(svc, 'assertMerchantOpenForCheckout').mockResolvedValue(undefined);
+    jest.spyOn(svc, 'dedicatedCoverageWindow').mockResolvedValue(null);
+    const evaluate = jest.fn().mockResolvedValue(UNAVAILABLE);
+    svc.deliveryAvailabilityService = { evaluate };
+
+    let error: any = null;
+    try {
+      await svc.createOrder({
+        fulfillment_method: 'delivery',
+        payment_timing: 'pay_now',
+        ...(opts.paymentMethod ? { payment_method: opts.paymentMethod } : {}),
+        phone_number: '+237670000000',
+        items: [{ business_inventory_id: 'inv-cash-1', quantity: 1 }],
+        delivery_address_id: 'addr-cash-1',
+      });
+    } catch (e) {
+      error = e;
+    }
+    return { error, evaluate, executeMutation: svc.hasuraSystemService.executeMutation };
+  }
+
+  it('cash_at_pickup + delivery returns 400 CASH_AT_PICKUP_PICKUP_ONLY even when delivery is unavailable', async () => {
+    const r = await placeDelivery({ country: 'CM', hasActiveOnlineRail: true, paymentMethod: 'cash_at_pickup' });
+    expect(r.error?.getStatus?.()).toBe(400);
+    expect(r.error?.getResponse?.()).toMatchObject({ error: 'CASH_AT_PICKUP_PICKUP_ONLY' });
+    expect(r.evaluate).not.toHaveBeenCalled();
+    expect(r.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('cash-only market delivery returns 400 CASH_ONLY_MARKET_PICKUP_ONLY even when delivery is unavailable', async () => {
+    const r = await placeDelivery({ country: 'TG', hasActiveOnlineRail: false });
+    expect(r.error?.getStatus?.()).toBe(400);
+    expect(r.error?.getResponse?.()).toMatchObject({ error: 'CASH_ONLY_MARKET_PICKUP_ONLY' });
+    expect(r.evaluate).not.toHaveBeenCalled();
+  });
+
+  it('non-cash delivery still returns 400 DELIVERY_UNAVAILABLE when delivery is unavailable', async () => {
+    const r = await placeDelivery({ country: 'CM', hasActiveOnlineRail: true });
+    expect(r.error?.getStatus?.()).toBe(400);
+    expect(r.error?.getResponse?.()).toMatchObject({ error: 'DELIVERY_UNAVAILABLE' });
+    expect(r.evaluate).toHaveBeenCalled();
+  });
+});
