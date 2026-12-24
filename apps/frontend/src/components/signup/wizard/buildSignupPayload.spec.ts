@@ -82,6 +82,35 @@ describe('buildSignupPayload', () => {
     expect(payload.profile.name).toBe('Acme');
     expect(payload.referral_agent_code).toBe('AB12CD');
     expect(payload.country).toBe('CA');
+    expect(payload.store_location?.is_restaurant).toBeUndefined();
+  });
+
+  it('marks the first location as a restaurant when the restaurant intent is set', () => {
+    const payload = buildSignupPayload({
+      ...DEFAULT_SIGNUP_VALUES,
+      contact: {
+        firstName: 'Amina',
+        lastName: 'Ngono',
+        email: 'amina@example.com',
+        phone: '+237670000000',
+      },
+      personas: ['business'],
+      business: {
+        name: 'Chez Amina',
+        mainInterest: 'sell_items',
+        referralAgentCode: '',
+      },
+      isRestaurant: true,
+      country: 'CM',
+      storeLocation: {
+        street: '1 Main',
+        city: 'Douala',
+        region: 'Littoral',
+        postalCode: '',
+      },
+    });
+    expect(payload.profile.main_interest).toBe('sell_items');
+    expect(payload.store_location?.is_restaurant).toBe(true);
   });
 
   it('sends the Both focus so the backend stamps the confirmation', () => {

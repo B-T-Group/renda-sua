@@ -6,7 +6,10 @@ import type { PersonaIntent } from './onboarding';
  */
 export type PersonalizeKind = 'storeName' | 'city' | 'firstName';
 
-export type PersonalizeIntent = Extract<PersonaIntent, 'buy' | 'sell' | 'rent' | 'deliver'>;
+export type PersonalizeIntent = Extract<
+  PersonaIntent,
+  'buy' | 'sell' | 'rent' | 'restaurant' | 'deliver'
+>;
 
 export const PERSONALIZE_MAX_LENGTH = 40;
 
@@ -14,6 +17,7 @@ export function personalizeKindFor(intent: PersonaIntent): PersonalizeKind | nul
   switch (intent) {
     case 'sell':
     case 'rent':
+    case 'restaurant':
       return 'storeName';
     case 'buy':
       return 'city';

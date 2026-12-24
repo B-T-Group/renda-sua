@@ -75,6 +75,11 @@ describe('applyFtueSignupPrefill', () => {
     expect(applyFtueSignupPrefill(values(['business']), p, opts).business.name).toBe('Kofi Rentals');
   });
 
+  it('restaurant also fills the business name', () => {
+    const p = buildFtueSignupPrefill('restaurant', 'Chez Amina', now);
+    expect(applyFtueSignupPrefill(values(['business']), p, opts).business.name).toBe('Chez Amina');
+  });
+
   it('agent: fills the first name only when empty', () => {
     const p = buildFtueSignupPrefill('deliver', 'Marie', now);
     expect(applyFtueSignupPrefill(values(['agent']), p, opts).contact.firstName).toBe('Marie');

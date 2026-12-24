@@ -108,6 +108,31 @@ const HeroSection: React.FC = () => {
                 >
                   {t('forBusiness.cta.primary', 'Create my store for free')}
                 </Button>
+                <Button
+                  component={RouterLink}
+                  to={signupHref('business_restaurant')}
+                  onClick={() => trackCtaClick('hero_restaurant')}
+                  variant="outlined"
+                  size="large"
+                  data-testid="for-business-hero-restaurant-cta"
+                  sx={{
+                    color: '#fff',
+                    borderColor: 'rgba(255,255,255,0.7)',
+                    fontWeight: 700,
+                    px: 3,
+                    py: 1.4,
+                    fontSize: '1.05rem',
+                    '&:hover': {
+                      borderColor: '#fff',
+                      bgcolor: 'rgba(255,255,255,0.08)',
+                    },
+                  }}
+                >
+                  {t(
+                    'forBusiness.cta.restaurant',
+                    'Get started as a restaurant'
+                  )}
+                </Button>
               </Stack>
               <Stack
                 direction="row"

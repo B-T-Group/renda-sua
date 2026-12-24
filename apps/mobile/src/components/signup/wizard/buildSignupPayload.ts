@@ -46,6 +46,7 @@ export function buildSignupPayload({
       postal_code: loc.postal_code.trim() || undefined,
       ...(loc.latitude != null ? { latitude: loc.latitude } : {}),
       ...(loc.longitude != null ? { longitude: loc.longitude } : {}),
+      ...(values.isRestaurant ? { is_restaurant: true } : {}),
     };
   }
 

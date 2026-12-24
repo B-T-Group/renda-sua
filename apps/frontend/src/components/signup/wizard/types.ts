@@ -38,6 +38,8 @@ export interface SignupFormValues {
   business: SignupBusinessValues;
   country: string;
   storeLocation: SignupStoreLocationValues;
+  /** True when the pre-signup Restaurant choice should create a restaurant location. */
+  isRestaurant: boolean;
   /** OTP delivery preference when both email and phone are present. */
   otpChannel: 'email' | 'sms';
 }
@@ -74,6 +76,7 @@ export const DEFAULT_SIGNUP_VALUES: SignupFormValues = {
     referralAgentCode: '',
   },
   country: '',
+  isRestaurant: false,
   otpChannel: 'email',
   storeLocation: {
     street: '',
@@ -87,12 +90,23 @@ export type SignupIntent =
   | 'client'
   | 'agent'
   | 'business_sell'
-  | 'business_rent';
+  | 'business_rent'
+  | 'business_restaurant';
 
 export function personasFromIntent(intent: SignupIntent | null): PersonaId[] {
   if (intent === 'agent') return ['agent'];
-  if (intent === 'business_sell' || intent === 'business_rent') return ['business'];
+  if (
+    intent === 'business_sell' ||
+    intent === 'business_rent' ||
+    intent === 'business_restaurant'
+  ) {
+    return ['business'];
+  }
   return ['client'];
+}
+
+export function isRestaurantFromIntent(intent: SignupIntent | null): boolean {
+  return intent === 'business_restaurant';
 }
 
 export function mainInterestFromIntent(
@@ -107,7 +121,8 @@ export function parseSignupIntent(raw: string | null): SignupIntent | null {
     raw === 'client' ||
     raw === 'agent' ||
     raw === 'business_sell' ||
-    raw === 'business_rent'
+    raw === 'business_rent' ||
+    raw === 'business_restaurant'
   ) {
     return raw;
   }

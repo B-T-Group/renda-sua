@@ -12,9 +12,14 @@ type Props = {
   onSelect: (intent: PersonaIntent) => void;
 };
 
-type IntentIcon = 'shopping-outline' | 'storefront-outline' | 'key-variant' | 'moped';
+type IntentIcon =
+  | 'shopping-outline'
+  | 'storefront-outline'
+  | 'silverware-fork-knife'
+  | 'key-variant'
+  | 'moped';
 
-/** Buy or rent, Sell, Rent out, Agent. `deliver` is the Agent goal (deliveries and referring businesses). */
+/** Buy or rent, Sell, Restaurant, Rent out, Agent. `deliver` is the Agent goal (deliveries and referring businesses). */
 const CARDS: Array<{
   intent: PersonaIntent;
   icon: IntentIcon;
@@ -38,6 +43,14 @@ const CARDS: Array<{
     titleDefault: 'Sell',
     subtitleKey: 'ftue.intent.sellSubtitle',
     subtitleDefault: 'Open your store in minutes',
+  },
+  {
+    intent: 'restaurant',
+    icon: 'silverware-fork-knife',
+    titleKey: 'ftue.intent.restaurant',
+    titleDefault: 'Restaurant',
+    subtitleKey: 'ftue.intent.restaurantSubtitle',
+    subtitleDefault: 'Put your menu online',
   },
   {
     intent: 'rent',

@@ -8,18 +8,27 @@ import type { SignupParams } from '../../../navigation/types';
  */
 export function applySignupPreselection(
   values: SignupWizardValues,
-  params: Pick<SignupParams, 'preselectedPersona' | 'preselectedMainInterest'> | undefined
+  params:
+    | Pick<
+        SignupParams,
+        'preselectedPersona' | 'preselectedMainInterest' | 'preselectedRestaurant'
+      >
+    | undefined
 ): SignupWizardValues {
   const persona = params?.preselectedPersona;
   if (!persona) return values;
   const mainInterest: SignupMainInterest | undefined =
     persona === 'business' ? params?.preselectedMainInterest : undefined;
+  const isRestaurant =
+    persona === 'business' ? params?.preselectedRestaurant === true : false;
   const personasSame = values.personas.length === 1 && values.personas[0] === persona;
   const interestSame = !mainInterest || values.business.mainInterest === mainInterest;
-  if (personasSame && interestSame) return values;
+  const restaurantSame = values.isRestaurant === isRestaurant;
+  if (personasSame && interestSame && restaurantSame) return values;
   return {
     ...values,
     personas: [persona],
     business: mainInterest ? { ...values.business, mainInterest } : values.business,
+    isRestaurant,
   };
 }

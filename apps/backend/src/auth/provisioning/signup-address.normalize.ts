@@ -8,6 +8,8 @@ export interface NormalizedSignupAddress {
   longitude?: number;
   /** True when only country was provided (no street/city) — timezone/currency seed. */
   countryOnly: boolean;
+  /** First location should be created as a restaurant. */
+  is_restaurant?: boolean;
 }
 
 export interface SignupAddressInput {
@@ -19,6 +21,7 @@ export interface SignupAddressInput {
     postal_code?: string;
     latitude?: number;
     longitude?: number;
+    is_restaurant?: boolean;
   };
   /** @deprecated legacy mobile / in-flight shape */
   address?: {
@@ -60,6 +63,7 @@ export function normalizeSignupAddress(
       latitude: input.store_location.latitude,
       longitude: input.store_location.longitude,
       countryOnly: false,
+      is_restaurant: input.store_location.is_restaurant === true,
     };
   }
 

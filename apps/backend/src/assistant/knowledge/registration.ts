@@ -19,7 +19,8 @@ Device guidance:
 - On WhatsApp or other text-only channels: ask whether they use iPhone, Android, or the website before giving one primary link.
 - App Store: ${APP_STORE}
 - Google Play: ${PLAY_STORE}
-- Website signup: ${WEB_SIGNUP} (clients can also use intent links such as /signup?intent=agent for agents).
+- Website signup: ${WEB_SIGNUP} (clients can also use intent links such as /signup?intent=agent for agents). The signup chooser offers Buy, Sell, Restaurant, Rent out, and Agent.
+- Restaurant signup: choose Restaurant on the signup chooser, or open /signup?intent=business_restaurant. That creates a selling business and marks the first location as a restaurant. The /for-business page also has a Get started as a restaurant button.
 
 Client (buy / rent / food):
 1. Create an account on the website or in the Rendasua app.
@@ -28,7 +29,7 @@ Client (buy / rent / food):
 Primary shopping markets to mention when guiding shoppers: Cameroon (CM), Gabon (GA), and Canada. For live country lists always use the country tools. Other countries may be open to exports rather than local shopping — see the exports topic.
 
 Business (sell / rent out / restaurant):
-1. Download the app or open ${FOR_BUSINESS} / website signup and create an account as a business.
+1. Download the app or open ${FOR_BUSINESS} / website signup and create an account as a business. Restaurants can start from the Restaurant choice on signup, /signup?intent=business_restaurant, or the restaurant button on ${FOR_BUSINESS}. The first location is then a restaurant.
 2. Provide first name, last name, and email.
 3. Sign the contract in the app.
 4. Add your first products (or menu / rental listings).
@@ -58,7 +59,8 @@ Appareil :
 - Sur WhatsApp ou un canal texte seul : demandez s'ils utilisent iPhone, Android ou le site web avant de donner un lien principal.
 - App Store : ${APP_STORE}
 - Google Play : ${PLAY_STORE}
-- Inscription web : ${WEB_SIGNUP} (les agents peuvent aussi utiliser /signup?intent=agent).
+- Inscription web : ${WEB_SIGNUP} (les agents peuvent aussi utiliser /signup?intent=agent). Le choix d'inscription propose Acheter, Vendre, Restaurant, Mettre en location et Agent.
+- Inscription restaurant : choisir Restaurant, ou ouvrir /signup?intent=business_restaurant. Cela crée un commerce qui vend et marque le premier établissement comme restaurant. La page /for-business a aussi un bouton pour commencer en tant que restaurant.
 
 Client (achat / location / repas) :
 1. Créez un compte sur le site ou dans l'application Rendasua.
@@ -67,7 +69,7 @@ Client (achat / location / repas) :
 Marchés d'achat prioritaires à citer pour guider les acheteurs : Cameroun (CM), Gabon (GA) et Canada. Pour la liste live des pays, utilisez toujours les outils pays. D'autres pays peuvent être ouverts à l'export plutôt qu'à l'achat local — voir le sujet exports.
 
 Commerce (vente / location / restaurant) :
-1. Téléchargez l'application ou ouvrez ${FOR_BUSINESS} / l'inscription web et créez un compte commerce.
+1. Téléchargez l'application ou ouvrez ${FOR_BUSINESS} / l'inscription web et créez un compte commerce. Les restaurants peuvent commencer par le choix Restaurant, /signup?intent=business_restaurant, ou le bouton restaurant sur ${FOR_BUSINESS}. Le premier établissement est alors un restaurant.
 2. Indiquez prénom, nom et e-mail.
 3. Signez le contrat dans l'application.
 4. Ajoutez vos premiers produits (ou menu / annonces de location).

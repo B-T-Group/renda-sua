@@ -90,6 +90,7 @@ interface SignupStartPayload {
     postal_code?: string;
     latitude?: number;
     longitude?: number;
+    is_restaurant?: boolean;
   };
   address?: {
     address_line_1: string;

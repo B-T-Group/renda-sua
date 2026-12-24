@@ -10,3 +10,4 @@ export const FB_HERO_GRADIENT = `linear-gradient(135deg, ${brandTokens.text.prim
 
 export const SIGNUP_SELL = '/signup?intent=business_sell';
 export const SIGNUP_RENT = '/signup?intent=business_rent';
+export const SIGNUP_RESTAURANT = '/signup?intent=business_restaurant';

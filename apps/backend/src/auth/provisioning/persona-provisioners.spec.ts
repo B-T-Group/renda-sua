@@ -57,6 +57,27 @@ describe('buildPersonaFragments', () => {
     expect(frags[0].objectField).toContain('address:');
     expect(frags[0].vars.bl_name).toBe('Acme - Montreal');
     expect(frags[0].vars.addr_postal).toBe('H2X1Y4');
+    expect(frags[0].objectField).toContain('is_restaurant: $bl_is_restaurant');
+    expect(frags[0].vars.bl_is_restaurant).toBe(false);
+  });
+
+  it('marks the first location as a restaurant when store address says so', () => {
+    const frags = buildPersonaFragments({
+      personas: ['business'],
+      business_name: 'Chez Amina',
+      main_interest: 'sell_items',
+      storeAddress: {
+        address_line_1: '1 Main',
+        country: 'CM',
+        city: 'Douala',
+        state: 'Littoral',
+        postal_code: '',
+        countryOnly: false,
+        is_restaurant: true,
+      },
+    });
+    expect(frags[0].objectField).toContain('is_restaurant: $bl_is_restaurant');
+    expect(frags[0].vars.bl_is_restaurant).toBe(true);
   });
 
   it('writes referred_by_business_id for B2B business referral', () => {

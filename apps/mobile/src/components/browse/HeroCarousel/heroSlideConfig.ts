@@ -98,7 +98,11 @@ export function buildHeroSlides(options: HeroSlideOptions): HeroSlideConfig[] {
     return prioritize(slides, 'become_courier');
   }
 
-  if (options.personaIntent === 'sell' || options.personaIntent === 'rent') {
+  if (
+    options.personaIntent === 'sell' ||
+    options.personaIntent === 'rent' ||
+    options.personaIntent === 'restaurant'
+  ) {
     return prioritize(slides, 'grow_business');
   }
   if (options.personaIntent === 'deliver') {

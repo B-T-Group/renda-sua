@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -108,6 +109,14 @@ class SignupStoreLocationDto {
   @IsOptional()
   @IsNumber()
   longitude?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'When true, the first business location is created as a restaurant',
+  })
+  @IsOptional()
+  @IsBoolean()
+  is_restaurant?: boolean;
 }
 
 export class SignupStartDto {

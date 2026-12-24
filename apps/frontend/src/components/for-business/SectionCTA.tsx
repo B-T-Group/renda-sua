@@ -3,7 +3,12 @@ import { Button, Stack } from '@mui/material';
 import React from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useForBusinessTracking } from '../../hooks/useForBusinessTracking';
-import { FB_ACCENT, FB_ACCENT_DARK, SIGNUP_RENT } from './forBusinessTheme';
+import {
+  FB_ACCENT,
+  FB_ACCENT_DARK,
+  SIGNUP_RENT,
+  SIGNUP_RESTAURANT,
+} from './forBusinessTheme';
 
 interface SectionCTAProps {
   primaryLabel: string;
@@ -11,14 +16,35 @@ interface SectionCTAProps {
   ctaLocation: string;
   secondaryLabel?: string;
   secondaryTo?: string;
+  tertiaryLabel?: string;
+  tertiaryTo?: string;
   compact?: boolean;
 }
+
+function attributedHref(
+  to: string,
+  signupHref: (intent?: string) => string
+): string {
+  if (to === SIGNUP_RENT) return signupHref('business_rent');
+  if (to === SIGNUP_RESTAURANT) return signupHref('business_restaurant');
+  return to;
+}
+
+const outlinedSx = {
+  borderColor: FB_ACCENT,
+  color: FB_ACCENT,
+  fontWeight: 600,
+  borderWidth: 2,
+  '&:hover': { borderWidth: 2, borderColor: FB_ACCENT_DARK },
+};
 
 const SectionCTA: React.FC<SectionCTAProps> = ({
   primaryLabel,
   ctaLocation,
   secondaryLabel,
   secondaryTo,
+  tertiaryLabel,
+  tertiaryTo,
   compact = false,
 }) => {
   const { signupHref, trackCtaClick } = useForBusinessTracking();
@@ -49,18 +75,25 @@ const SectionCTA: React.FC<SectionCTAProps> = ({
       {secondaryLabel && secondaryTo ? (
         <Button
           component={RouterLink}
-          to={secondaryTo === SIGNUP_RENT ? signupHref('business_rent') : secondaryTo}
+          to={attributedHref(secondaryTo, signupHref)}
           variant="outlined"
           size={compact ? 'medium' : 'large'}
-          sx={{
-            borderColor: FB_ACCENT,
-            color: FB_ACCENT,
-            fontWeight: 600,
-            borderWidth: 2,
-            '&:hover': { borderWidth: 2, borderColor: FB_ACCENT_DARK },
-          }}
+          sx={outlinedSx}
         >
           {secondaryLabel}
+        </Button>
+      ) : null}
+      {tertiaryLabel && tertiaryTo ? (
+        <Button
+          component={RouterLink}
+          to={attributedHref(tertiaryTo, signupHref)}
+          onClick={() => trackCtaClick(`${ctaLocation}_restaurant`)}
+          variant="outlined"
+          size={compact ? 'medium' : 'large'}
+          data-testid="for-business-restaurant-cta"
+          sx={outlinedSx}
+        >
+          {tertiaryLabel}
         </Button>
       ) : null}
     </Stack>

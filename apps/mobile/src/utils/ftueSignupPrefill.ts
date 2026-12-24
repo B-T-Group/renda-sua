@@ -26,6 +26,7 @@ const PERSONA_FOR_INTENT: Record<PersonalizeIntent, SignupWizardValues['personas
   buy: 'client',
   sell: 'business',
   rent: 'business',
+  restaurant: 'business',
   deliver: 'agent',
 };
 

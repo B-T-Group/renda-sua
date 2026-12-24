@@ -64,6 +64,28 @@ describe('applySignupPreselection', () => {
     expect(out.business.mainInterest).toBe(v.business.mainInterest);
   });
 
+  it('marks the first location as a restaurant from the Restaurant pre-signup choice', () => {
+    const out = applySignupPreselection(base(), {
+      preselectedPersona: 'business',
+      preselectedMainInterest: 'sell_items',
+      preselectedRestaurant: true,
+    });
+    expect(out.personas).toEqual(['business']);
+    expect(out.business.mainInterest).toBe('sell_items');
+    expect(out.isRestaurant).toBe(true);
+
+    const payload = buildSignupPayload({
+      values: {
+        ...out,
+        contact: { ...out.contact, firstName: 'Ada', lastName: 'Lovelace', email: 'ada@example.com' },
+        business: { ...out.business, name: 'Chez Amina' },
+        storeLocation: { ...out.storeLocation, address_line_1: '123 Main', city: 'Douala', state: 'Littoral' },
+      },
+      phoneE164: '+237670000000',
+    });
+    expect(payload.store_location?.is_restaurant).toBe(true);
+  });
+
   it('returns the same object when already applied', () => {
     const once = applySignupPreselection(base(), {
       preselectedPersona: 'business',

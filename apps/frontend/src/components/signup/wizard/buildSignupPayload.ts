@@ -22,6 +22,7 @@ export interface SignupStartPayload {
     postal_code?: string;
     latitude?: number;
     longitude?: number;
+    is_restaurant?: boolean;
   };
   referral_agent_code?: string;
 }
@@ -60,6 +61,7 @@ export function buildSignupPayload(
       postal_code: values.storeLocation.postalCode.trim() || undefined,
       latitude: values.storeLocation.latitude,
       longitude: values.storeLocation.longitude,
+      ...(values.isRestaurant ? { is_restaurant: true } : {}),
     };
   }
 

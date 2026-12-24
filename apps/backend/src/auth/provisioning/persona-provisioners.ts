@@ -200,11 +200,13 @@ function buildBusinessFragment(
       '$addr_postal: String!',
       '$addr_country: String!',
       '$addr_lat: numeric',
-      '$addr_lng: numeric'
+      '$addr_lng: numeric',
+      '$bl_is_restaurant: Boolean!'
     );
     vars.bl_name = buildBusinessLocationName(ctx.business_name, store.city);
     vars.bl_location_type = 'office';
     vars.bl_is_primary = true;
+    vars.bl_is_restaurant = store.is_restaurant === true;
     vars.addr_line1 = store.address_line_1;
     vars.addr_city = store.city;
     vars.addr_state = store.state;
@@ -221,6 +223,7 @@ function buildBusinessFragment(
         name: $bl_name,
         location_type: $bl_location_type,
         is_primary: $bl_is_primary,
+        is_restaurant: $bl_is_restaurant,
         address: {
           data: {
             address_line_1: $addr_line1,

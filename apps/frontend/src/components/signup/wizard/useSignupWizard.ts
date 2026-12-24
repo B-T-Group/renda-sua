@@ -5,6 +5,7 @@ import { buildSignupSchema } from '../schemas/signupSchema';
 import { buildWizardSteps, type WizardStepDefinition } from './stepRegistry';
 import {
   DEFAULT_SIGNUP_VALUES,
+  isRestaurantFromIntent,
   mainInterestFromIntent,
   parseSignupIntent,
   personasFromIntent,
@@ -75,12 +76,17 @@ export function useSignupWizard({
           mainInterest:
             signupIntent === 'business_rent'
               ? 'rent_items'
-              : draft.values.business?.mainInterest || 'sell_items',
+              : signupIntent === 'business_restaurant'
+                ? 'sell_items'
+                : draft.values.business?.mainInterest || 'sell_items',
         },
         storeLocation: {
           ...DEFAULT_SIGNUP_VALUES.storeLocation,
           ...draft.values.storeLocation,
         },
+        isRestaurant:
+          isRestaurantFromIntent(signupIntent) ||
+          Boolean(draft.values.isRestaurant),
         otpChannel:
           draft.values.otpChannel === 'sms' || draft.values.otpChannel === 'email'
             ? draft.values.otpChannel
@@ -94,6 +100,7 @@ export function useSignupWizard({
         ...DEFAULT_SIGNUP_VALUES.business,
         mainInterest: mainInterestFromIntent(signupIntent),
       },
+      isRestaurant: isRestaurantFromIntent(signupIntent),
     };
   }, [draft, signupIntent]);
 

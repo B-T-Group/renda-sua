@@ -17,7 +17,7 @@ type Props = {
  */
 export const SIGNUP_INTENT_COMPACT_MQ = '@media (max-width: 600px) and (max-height: 700px)';
 
-/** Buy, Sell, Rent, Agent: one big card per goal, then that role's intro slides, then signup. */
+/** Buy, Sell, Restaurant, Rent, Agent: one big card per goal, then that role's intro slides, then signup. */
 export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
   const { t } = useTranslation();
   return (
