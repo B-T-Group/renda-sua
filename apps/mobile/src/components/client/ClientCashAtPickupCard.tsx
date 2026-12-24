@@ -96,9 +96,9 @@ export function ClientCashAtPickupCard({ order, onDisputeSubmitted }: ClientCash
         </Text>
       ) : null}
 
-      {order.eat_in && order.eat_in_table_label ? (
+      {order.eat_in && order.table_label ? (
         <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }}>
-          {t('cashAtPickup.clientOrder.tableLabel', 'Table: {{table}}', { table: order.eat_in_table_label })}
+          {t('cashAtPickup.clientOrder.tableLabel', 'Table: {{table}}', { table: order.table_label })}
         </Text>
       ) : null}
 
