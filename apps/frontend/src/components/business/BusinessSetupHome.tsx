@@ -4,6 +4,7 @@ import {
   RadioButtonUnchecked,
 } from '@mui/icons-material';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -15,6 +16,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import type { BusinessVerificationStatus } from '../../hooks/useBusinessVerification';
+import { isCashOnlyVerificationStatus } from '../../utils/cashAtPickup';
 import {
   isStorePreviewDone,
   markStorePreviewDone,
@@ -155,6 +157,20 @@ export const BusinessSetupHome: React.FC<BusinessSetupHomeProps> = ({
             </Typography>
           </Box>
         </Stack>
+
+        {isCashOnlyVerificationStatus(status) ? (
+          <Alert severity="info" sx={{ mb: 2 }} data-testid="setup-cash-only-banner">
+            {t(
+              'business.cashAtPickup.cashOnlyBannerTitle',
+              'Cash at Pickup active · Mobile Money coming soon'
+            )}
+            {' — '}
+            {t(
+              'business.cashAtPickup.cashOnlySetupSub',
+              'No payout setup required. Sign the agreement, add your products or menu, and share your store right away.'
+            )}
+          </Alert>
+        ) : null}
 
         <Stack spacing={1.5}>
           {steps.map((step) => (

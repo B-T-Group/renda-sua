@@ -41,6 +41,12 @@ import { useCurrentLocationAddress } from '../../hooks/useCurrentLocationAddress
 import { useApiClient } from '../../hooks/useApiClient';
 import { useCheckout } from '../../hooks/useCheckout';
 import { useCheckoutPreflight } from '../../hooks/useCheckoutPreflight';
+import { CashAtPickupPaymentSelector } from '../checkout/CashAtPickupPaymentSelector';
+import {
+  type CheckoutPaymentMethodChoice,
+  findCashPickupBlocker,
+  resolveCheckoutPaymentMethodChoice,
+} from '../../utils/cashAtPickup';
 import { useDiscountCode } from '../../hooks/useDiscountCode';
 import { useFastDeliveryConfig } from '../../hooks/useFastDeliveryConfig';
 import { useUpdateRecipient } from '../../hooks/useRecipients';
@@ -163,6 +169,8 @@ interface OrderSummaryProps {
     percent: number | null;
   } | null;
   serviceFeeByBusinessId?: Record<string, number>;
+  cashAtPickupActive?: boolean;
+  preflightSubtotalByBusinessId?: Record<string, number>;
 }
 
 const OrderSummary: React.FC<OrderSummaryProps> = ({
@@ -182,6 +190,8 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
   showTaxAtCheckoutNotice = false,
   depositBreakdown = null,
   serviceFeeByBusinessId = {},
+  cashAtPickupActive = false,
+  preflightSubtotalByBusinessId = {},
 }) => {
   const { t } = useTranslation();
   const { getCartByBusiness } = useCart();
@@ -194,10 +204,15 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
 
   // Calculate totals per business order
   const businessTotals = Array.from(cartByBusiness.entries()).map(([businessId, items]) => {
-    const subtotal = items.reduce(
+    const cartSubtotal = items.reduce(
       (sum, item) => sum + item.itemData.price * item.quantity,
       0
     );
+    const serverSubtotal = preflightSubtotalByBusinessId[businessId];
+    const subtotal =
+      cashAtPickupActive && serverSubtotal != null && Number.isFinite(serverSubtotal)
+        ? serverSubtotal
+        : cartSubtotal;
     const deliveryFeeData = businessDeliveryFees.get(businessId);
     const deliveryFee = deliveryFeeData?.deliveryFee || 0;
     // The delivery quote already includes the fast base (fast replaces normal): never add it again.
@@ -397,7 +412,21 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
                 </Box>
               )}
 
-            {feeFor(business.businessId) > 0 ? (
+            {cashAtPickupActive ? (
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                <Box>
+                  <Typography variant="body2" color="success.main" fontWeight="medium">
+                    {t('checkout.serviceFee', 'Service fee')}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t('checkout.cashAtPickup.zeroFeesNote', '0% commission & $0 service fee')}
+                  </Typography>
+                </Box>
+                <Typography variant="body2" fontWeight="bold" color="success.main">
+                  {t('checkout.cashAtPickup.freeBadge', 'Free ($0 fee)')}
+                </Typography>
+              </Box>
+            ) : feeFor(business.businessId) > 0 ? (
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
                 <Box>
                   <Typography variant="body2" color="text.secondary">
@@ -672,6 +701,8 @@ const CheckoutPage: React.FC = () => {
     reorderPrefill?.fulfillmentMethod === 'pickup' ? 'pickup' : 'delivery'
   );
   const [eatIn, setEatIn] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] =
+    useState<CheckoutPaymentMethodChoice>('online');
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     reorderPrefill?.deliveryAddressId ?? ''
   );
@@ -769,6 +800,9 @@ const CheckoutPage: React.FC = () => {
         };
       }),
       fulfillment_method: fulfillment,
+      ...(fulfillment === 'pickup'
+        ? { payment_method: selectedPaymentMethod }
+        : {}),
       ...(fulfillment === 'delivery' && selectedAddressId
         ? { delivery_address_id: selectedAddressId }
         : {}),
@@ -779,6 +813,7 @@ const CheckoutPage: React.FC = () => {
   }, [
     cartItems,
     fulfillment,
+    selectedPaymentMethod,
     selectedAddressId,
     sendingToSomeoneElse,
     recipientPayload,
@@ -895,6 +930,42 @@ const CheckoutPage: React.FC = () => {
   const pickupEligible =
     preflightGroups.length > 0 &&
     preflightGroups.every((g) => g.pickup_eligible === true);
+  const cashOnlyMarket = checkoutPreflight?.cash_only_market === true;
+  const hasActiveOnlineRail = checkoutPreflight?.has_active_online_rail !== false;
+  const cashAtPickupEligible = checkoutPreflight?.cash_at_pickup_eligible === true;
+  const effectivePaymentMethod = resolveCheckoutPaymentMethodChoice({
+    fulfillment,
+    selected: selectedPaymentMethod,
+    cashOnlyMarket,
+    hasActiveOnlineRail,
+    cashAtPickupEligible,
+  });
+  const cashAtPickupActive =
+    checkoutPreflight?.cash_at_pickup_active === true ||
+    (fulfillment === 'pickup' && effectivePaymentMethod === 'cash_at_pickup');
+  const cashPickupBlocker = findCashPickupBlocker(
+    checkoutPreflight?.blocking_errors
+  );
+
+  // In cash-only markets, auto-select Store Pickup and Cash at Pickup.
+  useEffect(() => {
+    if (!cashOnlyMarket) return;
+    if (pickupEligible && fulfillment !== 'pickup') {
+      setFulfillment('pickup');
+      setRequiresFastDelivery(false);
+      setDeliveryWindow(null);
+    }
+    if (selectedPaymentMethod !== 'cash_at_pickup') {
+      setSelectedPaymentMethod('cash_at_pickup');
+    }
+  }, [cashOnlyMarket, pickupEligible, fulfillment, selectedPaymentMethod]);
+
+  // Switching back to delivery resets payment method to online.
+  useEffect(() => {
+    if (fulfillment === 'delivery' && selectedPaymentMethod === 'cash_at_pickup') {
+      setSelectedPaymentMethod('online');
+    }
+  }, [fulfillment, selectedPaymentMethod]);
   // Eat in / take out: every group is pickup-eligible and its lines are all cooked
   // food or all from a restaurant location (server eat_in_eligible).
   const eatInAvailable =
@@ -1292,7 +1363,8 @@ const CheckoutPage: React.FC = () => {
         },
         paymentPhoneId,
         eatIn && isPickup && eatInAvailable,
-        ageConfirmationRequired && ageConfirmed
+        ageConfirmationRequired && ageConfirmed,
+        isPickup ? effectivePaymentMethod : 'online'
       );
 
       if (isPickup) {
@@ -1302,13 +1374,17 @@ const CheckoutPage: React.FC = () => {
         });
       }
 
-      // Stripe-currency single order: redirect to hosted Checkout.
-      const redirected = await maybeRedirectToStripeCheckout(orders);
-      if (redirected) return;
+      const isCashAtPickupSubmit = isPickup && effectivePaymentMethod === 'cash_at_pickup';
+      if (!isCashAtPickupSubmit) {
+        // Stripe-currency single order: redirect to hosted Checkout.
+        const redirected = await maybeRedirectToStripeCheckout(orders);
+        if (redirected) return;
+      }
 
       // Navigate on the create response (authoritative), not the possibly stale preflight.
       const createdPayAfter = resolveCreatedPayAfter(orders);
       const momoAwaiting =
+        !isCashAtPickupSubmit &&
         checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
         !createdPayAfter &&
         paymentTiming === 'pay_now' &&
@@ -1834,8 +1910,35 @@ const CheckoutPage: React.FC = () => {
                 {t('checkout.paymentInformation', 'Payment Information')}
               </Typography>
 
-              {/* Locked Payment Method Display */}
-              {checkoutPreflight?.checkout_method && (
+              {/* Cash at Pickup / Online selector on Store Pickup & Eat-In */}
+              {fulfillment === 'pickup' && (cashAtPickupEligible || cashOnlyMarket || cashPickupBlocker) ? (
+                <CashAtPickupPaymentSelector
+                  value={effectivePaymentMethod}
+                  onChange={setSelectedPaymentMethod}
+                  hasActiveOnlineRail={hasActiveOnlineRail}
+                  cashOnlyMarket={cashOnlyMarket}
+                  cashAtPickupEligible={cashAtPickupEligible}
+                  onlineMethod={checkoutPreflight?.checkout_method}
+                  maxCashOrderAmount={checkoutPreflight?.max_cash_order_amount}
+                  currency={preflightGroups[0]?.currency}
+                  formatCurrency={formatCurrency}
+                  blocker={cashPickupBlocker}
+                  disabled={checkoutLoading || isCheckoutInProgress}
+                  onSwitchToPickup={handleSwitchToPickup}
+                />
+              ) : cashPickupBlocker ? (
+                <CashAtPickupPaymentSelector
+                  value="online"
+                  onChange={setSelectedPaymentMethod}
+                  hasActiveOnlineRail={hasActiveOnlineRail}
+                  cashOnlyMarket={cashOnlyMarket}
+                  cashAtPickupEligible={false}
+                  onlineMethod={checkoutPreflight?.checkout_method}
+                  blocker={cashPickupBlocker}
+                  disabled={checkoutLoading || isCheckoutInProgress}
+                  onSwitchToPickup={handleSwitchToPickup}
+                />
+              ) : checkoutPreflight?.checkout_method ? (
                 <Box sx={{ mb: 3 }}>
                   <Typography variant="subtitle2" sx={{ mb: 1.5, color: 'text.secondary' }}>
                     {t('checkout.paymentMethod', 'Payment method')}
@@ -1879,10 +1982,10 @@ const CheckoutPage: React.FC = () => {
                     <Lock sx={{ color: 'action.disabled', fontSize: 20 }} />
                   </Card>
                 </Box>
-              )}
+              ) : null}
 
-              {/* Mobile Payment Method - MoMo only */}
-              {checkoutPreflight?.checkout_method === 'MOBILE_MONEY' && (
+              {/* Mobile Payment Method - MoMo only (hidden when Cash at Pickup is selected) */}
+              {!cashAtPickupActive && checkoutPreflight?.checkout_method === 'MOBILE_MONEY' && (
                 <ClientMobileMoneyPhoneSection
                   variant="checkout"
                   requireLinkedPhone
@@ -1956,8 +2059,14 @@ const CheckoutPage: React.FC = () => {
             serviceFeeByBusinessId={Object.fromEntries(
               preflightGroups.map((group) => [
                 group.business_id,
-                Number(group.service_fee) || 0,
+                cashAtPickupActive ? 0 : Number(group.service_fee) || 0,
               ])
+            )}
+            cashAtPickupActive={cashAtPickupActive}
+            preflightSubtotalByBusinessId={Object.fromEntries(
+              preflightGroups
+                .filter((group) => group.subtotal != null)
+                .map((group) => [group.business_id, Number(group.subtotal)])
             )}
           />
 
@@ -1997,7 +2106,10 @@ const CheckoutPage: React.FC = () => {
               recipientIncomplete ||
               (ageConfirmationRequired && !ageConfirmed) ||
               Boolean(cookedFoodClosedMessage) ||
-              (checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
+              Boolean(cashPickupBlocker) ||
+              checkoutPreflight?.can_proceed === false ||
+              (!cashAtPickupActive &&
+                checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
                 !linkedPaymentPhoneId &&
                 !checkoutPreflight?.suggested_payment_phone_id) ||
               (fulfillment === 'delivery' &&

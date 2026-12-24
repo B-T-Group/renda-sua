@@ -22,6 +22,8 @@ import {
 } from '../../hooks/useBusinessLocations';
 import { useBusinessFocus } from '../../hooks/useBusinessFocus';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
+import { useBusinessVerification } from '../../hooks/useBusinessVerification';
+import { isCashOnlyVerificationStatus } from '../../utils/cashAtPickup';
 import { useLocationAggregates } from '../../hooks/useLocationAggregates';
 import { usePermissions } from '../../hooks/usePermissions';
 import { DELEGATION_PERMISSIONS } from '../../types/delegation';
@@ -102,6 +104,8 @@ const BusinessLocationSettingsBody: React.FC = () => {
   const { isStripeRail, loading: railLoading } = useIsStripeRail();
   const { can } = usePermissions();
   const businessId = profile?.business?.id;
+  const { status: verificationStatus } = useBusinessVerification(Boolean(businessId));
+  const cashOnlyMarket = isCashOnlyVerificationStatus(verificationStatus);
   const dedicatedPath = routerLocation.pathname.includes('/dedicated-agents');
   const section: LocationSettingId | undefined = dedicatedPath
     ? 'dedicated-agents'
@@ -151,6 +155,7 @@ const BusinessLocationSettingsBody: React.FC = () => {
         locations,
         businessId,
         isStripeRail,
+        cashOnlyMarket,
         railLoading,
         isOwnBusiness: !isViewingOtherBusiness,
         updateLocation: update,
@@ -207,6 +212,7 @@ const BusinessLocationSettingsBody: React.FC = () => {
         focus={focus ?? 'sell_items'}
         currency={profile?.currency || 'XAF'}
         isStripeRail={isStripeRail}
+        cashOnlyMarket={cashOnlyMarket}
         canDedicatedAgents={can(DELEGATION_PERMISSIONS.DEDICATED_AGENTS_MANAGE) || !isViewingOtherBusiness}
         isOwnBusiness={!isViewingOtherBusiness}
       />

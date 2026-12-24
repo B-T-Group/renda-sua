@@ -32,6 +32,7 @@ interface CreateOrderRequest {
   requires_fast_delivery?: boolean;
   discount_code?: string;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup';
   eat_in?: boolean;
   delivery_window?: {
     slot_id: string;
@@ -71,6 +72,7 @@ interface OrderResult {
   payment_reference?: string;
   payment_status?: string;
   payment_timing?: string;
+  payment_method?: string;
   /** Resolved by the create call (authoritative; the preflight may be stale). */
   pay_after_merchant_confirm?: boolean;
 }
@@ -199,7 +201,8 @@ export const useCheckout = () => {
       diaspora?: DiasporaCheckoutOptions,
       mobilePaymentPhoneId?: string,
       eatIn?: boolean,
-      alcoholAgeConfirmed?: boolean
+      alcoholAgeConfirmed?: boolean,
+      paymentMethod?: 'online' | 'cash_at_pickup'
     ): Promise<OrderResult[]> => {
       if (!apiClient) {
         throw new Error('API client not available');
@@ -245,6 +248,7 @@ export const useCheckout = () => {
             ? { mobile_payment_phone_id: mobilePaymentPhoneId }
             : {}),
           payment_timing: paymentTiming,
+          ...(paymentMethod ? { payment_method: paymentMethod } : {}),
           eventId: checkoutEventId,
           ...diasporaPayload,
           ...browser,
@@ -357,6 +361,7 @@ export const useCheckout = () => {
             requires_fast_delivery:
               fulfillmentMethod === 'pickup' ? false : requiresFastDelivery,
             payment_timing: paymentTiming,
+            ...(paymentMethod ? { payment_method: paymentMethod } : {}),
             ...(deliveryWindow ? { delivery_window: deliveryWindow } : {}),
           ...diasporaPayload,
           ...browser,

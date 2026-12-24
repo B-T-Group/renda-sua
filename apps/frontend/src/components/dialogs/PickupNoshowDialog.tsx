@@ -19,6 +19,7 @@ import {
 } from '../../contexts/OrdersApiPrefixContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import type { OrderData } from '../../hooks/useOrderById';
+import { isCashAtPickupOrder } from '../../utils/cashAtPickup';
 
 interface PickupFailureReason {
   id: string;
@@ -37,6 +38,8 @@ interface NoshowPreview {
   currency: string;
   /** > 0 for an unpaid pay-at-pickup order: the held deposit is the no-show penalty (no fee). */
   depositForfeitAmount?: number;
+  graceMinutes?: number;
+  isCashAtPickup?: boolean;
 }
 
 interface Props {
@@ -104,8 +107,10 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
     }
   };
 
+  const isCashOrder = isCashAtPickupOrder(order) || preview?.isCashAtPickup === true;
+
   const cancelPickup = async () => {
-    if (!reasonId) {
+    if (!isCashOrder && !reasonId) {
       enqueueSnackbar(
         t('orders.failPickup.selectReasonRequired', 'Please select a failure reason'),
         { variant: 'warning' }
@@ -120,16 +125,21 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
           `/orders/${order.id}/cancel-uncollected-pickup`
         ),
         {
-        failure_reason_id: reasonId,
+        ...(reasonId ? { failure_reason_id: reasonId } : {}),
         notes: notes.trim() || undefined,
       });
       enqueueSnackbar(
-        (preview?.depositForfeitAmount ?? 0) > 0
+        isCashOrder
           ? t(
-              'orders.pickupNoshow.cancelledDeposit',
-              "Pickup cancelled. The client's reservation deposit is kept as the no-show penalty."
+              'orders.cashAtPickup.merchant.noShowSuccess',
+              'Order marked as no-show. Inventory released and a buyer strike has been recorded.'
             )
-          : t('orders.pickupNoshow.cancelled', 'Pickup cancelled. The client is refunded except for the fee.'),
+          : (preview?.depositForfeitAmount ?? 0) > 0
+            ? t(
+                'orders.pickupNoshow.cancelledDeposit',
+                "Pickup cancelled. The client's reservation deposit is kept as the no-show penalty."
+              )
+            : t('orders.pickupNoshow.cancelled', 'Pickup cancelled. The client is refunded except for the fee.'),
         { variant: 'success' }
       );
       onSuccess?.();
@@ -172,7 +182,11 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{t('orders.pickupNoshow.title', 'Client pickup')}</DialogTitle>
+      <DialogTitle>
+        {isCashOrder
+          ? t('orders.cashAtPickup.merchant.markNoShowTitle', 'Mark Cash at Pickup No-Show')
+          : t('orders.pickupNoshow.title', 'Client pickup')}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Typography variant="body2">
@@ -189,7 +203,14 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
             <CircularProgress size={20} />
           ) : preview.canCancel ? (
             <Stack spacing={1.5}>
-              <Typography variant="body2">{feeLine}</Typography>
+              <Typography variant="body2">
+                {isCashOrder
+                  ? t(
+                      'orders.cashAtPickup.merchant.noShowExplain',
+                      'No online payment was collected. Marking this order as a no-show releases your inventory and records a no-show strike on the buyer’s account.'
+                    )
+                  : feeLine}
+              </Typography>
               <TextField
                 select
                 SelectProps={{ native: true }}
@@ -212,11 +233,17 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
             </Stack>
           ) : (
             <Typography variant="body2" color="text.secondary">
-              {t(
-                'orders.pickupNoshow.wait',
-                'You can cancel for a no-show after the order has been ready for {{hours}} hours.',
-                { hours: preview.hours }
-              )}
+              {isCashOrder && preview.graceMinutes
+                ? t(
+                    'orders.cashAtPickup.merchant.noShowWaitMinutes',
+                    'You can mark this order as a no-show after it has been ready for {{minutes}} minutes.',
+                    { minutes: preview.graceMinutes }
+                  )
+                : t(
+                    'orders.pickupNoshow.wait',
+                    'You can cancel for a no-show after the order has been ready for {{hours}} hours.',
+                    { hours: preview.hours }
+                  )}
             </Typography>
           )}
         </Stack>
@@ -225,7 +252,9 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
         <Button onClick={onClose}>{t('common.close', 'Close')}</Button>
         {preview?.canCancel ? (
           <Button color="error" variant="contained" onClick={cancelPickup} disabled={busy}>
-            {t('orders.pickupNoshow.cancel', 'Cancel — client did not pick up')}
+            {isCashOrder
+              ? t('orders.cashAtPickup.merchant.markNoShow', 'Mark No-Show')
+              : t('orders.pickupNoshow.cancel', 'Cancel — client did not pick up')}
           </Button>
         ) : null}
       </DialogActions>
