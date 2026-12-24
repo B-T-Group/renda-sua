@@ -87,14 +87,14 @@ export function BusinessCashPickupBanner({
       ) : null}
 
       {isReady ? (
-        <View style={[styles.actionsRow, { marginTop: spacing.md }]}>
+        <View style={[styles.actionsColumn, { marginTop: spacing.md }]}>
           <Button
             testID="business-cash-received-cta"
             mode="contained"
             loading={acting}
             disabled={acting}
             onPress={() => setConfirmOpen(true)}
-            style={{ flex: 1 }}
+            style={styles.actionButton}
           >
             {t('cashAtPickup.merchant.completeCta', 'Cash received — Complete order')}
           </Button>
@@ -103,6 +103,7 @@ export function BusinessCashPickupBanner({
             mode="outlined"
             disabled={acting}
             onPress={onOpenNoShow}
+            style={styles.actionButton}
           >
             {t('cashAtPickup.merchant.markNoShowCta', 'Mark No-Show')}
           </Button>
@@ -160,7 +161,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  actionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // Stacked full-width so long labels (EN "Cash received — Complete order", FR "Espèces reçues — Terminer la commande") never truncate.
+  actionsColumn: { flexDirection: 'column', alignItems: 'stretch', gap: 8 },
+  actionButton: { width: '100%' },
   backdrop: {
     flex: 1,
     backgroundColor: '#00000066',
