@@ -18,6 +18,7 @@ import { CreditsService } from '../credits/credits.service';
 import { PurchaseCreditsService } from '../payment-programs/purchase-credits.service';
 import type { CreditAllocation, CreditLine } from '../payment-programs/purchase-credit.allocator';
 import { CommissionsService } from '../commissions/commissions.service';
+import { listingCommissionBpsFor } from '../commissions/business-account-type';
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 import {
   AGENT_HOLD_RELEASE_FAILED_MARKER,
@@ -16218,6 +16219,7 @@ export class OrdersService {
           id
           computed_available_quantity
           selling_price
+          commission_bps
           legacy_client_price
           legacy_commission_bps
           is_active
@@ -16735,12 +16737,21 @@ export class OrdersService {
           variant: ctx.variant,
           overrides: ctx.inventory.variant_price_overrides ?? [],
         }),
+        commissionRateBps: checkoutLineCommissionBps(
+          ctx.inventory.commission_bps,
+          checkoutCommission.commissionRateBps,
+          checkoutCommission.promoApplied
+        ),
         // Deals apply to the buyer price exactly as before; net is derived from it.
         buyerUnitPrice: dealsMap[ctx.inventory.id]
           ? this.computeUnitPriceFromBase(
               clientUnitPrice(
                 this.computeUnitPriceFromVariantOrInventory(ctx.inventory, ctx.variant),
-                checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
+                checkoutLineCommissionBps(
+                  ctx.inventory.commission_bps,
+                  checkoutCommission.commissionRateBps,
+                  checkoutCommission.promoApplied
+                ),
                 currency,
                 resolveLegacyClientAnchor({
                   inventory: ctx.inventory,
@@ -21928,4 +21939,15 @@ function dedicatedCoverageSlotKey(
   if (result?.metadata?.coverage !== 'dedicated') return null;
   const key = result.metadata.coverageSlotKey;
   return typeof key === 'string' && key ? key : null;
+}
+
+/** Per-line checkout rate: listing commission_bps, else the order location fallback. */
+function checkoutLineCommissionBps(
+  commissionBps: unknown,
+  fallbackBps: number,
+  promoApplied: boolean
+): number {
+  if (promoApplied) return 0;
+  if (commissionBps == null || commissionBps === '') return fallbackBps;
+  return listingCommissionBpsFor(commissionBps as number | string);
 }

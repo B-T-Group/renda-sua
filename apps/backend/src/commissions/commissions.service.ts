@@ -18,6 +18,7 @@ import { CommissionConfigService } from './commission-config.service';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
 import { fromMinor, percentOfMinor, roundToMinor, toMinor } from './money-rounding';
 import { commissionPercentToBps, PRICING_VERSION_NET } from '../order-pricing/order-pricing.util';
+import { splitBusinessNetByLocation } from './location-net-shares.util';
 
 @Injectable()
 export class CommissionsService {
@@ -354,7 +355,7 @@ export class CommissionsService {
     }
     const businessNet = Number(order.business_net_total);
     if (businessNet > 0) {
-      await this.processOrderSubtotalPayment(order, { business: businessNet, rendasua: 0 });
+      await this.creditBusinessNetByLocation(order, businessNet);
     }
     await this.creditServiceFee(order, rendasuaHQUser);
     await this.recordPortfolioAccrual(order, !!order.commission_promo_applied);
@@ -1437,6 +1438,60 @@ export class CommissionsService {
         order.currency
       );
     }
+  }
+
+  /**
+   * Credit each store its share of the saved business net. Mixed-location carts
+   * keep one order row, but each location wallet is paid for its own lines.
+   */
+  private async creditBusinessNetByLocation(
+    order: any,
+    businessNet: number
+  ): Promise<void> {
+    const shares = await this.locationNetShares(order, businessNet);
+    for (const share of shares) {
+      await this.processOrderSubtotalPayment(
+        { ...order, business_location_id: share.locationId },
+        { business: share.amount, rendasua: 0 }
+      );
+    }
+  }
+
+  private async locationNetShares(
+    order: any,
+    businessNet: number
+  ): Promise<Array<{ locationId: string | null; amount: number }>> {
+    const fallbackId = order.business_location_id ?? order.business_location?.id ?? null;
+    const fallback = [{ locationId: fallbackId, amount: businessNet }];
+    if (!order?.id) return fallback;
+    try {
+      const rows = await this.loadOrderItemLocations(order.id);
+      return splitBusinessNetByLocation(rows, businessNet, fallbackId, order.currency);
+    } catch (error: any) {
+      this.logger.warn(
+        `Location settlement split failed for ${order.id}: ${error?.message ?? error}`
+      );
+      return fallback;
+    }
+  }
+
+  private async loadOrderItemLocations(orderId: string): Promise<
+    Array<{ merchant: number; locationId: string | null }>
+  > {
+    const res = await this.hasuraSystemService.executeQuery(
+      `query OrderItemLocations($id: uuid!) {
+        order_items(where: { order_id: { _eq: $id } }) {
+          quantity
+          merchant_unit_price
+          business_inventory { business_location_id }
+        }
+      }`,
+      { id: orderId }
+    );
+    return (res?.order_items ?? []).map((row: any) => ({
+      merchant: (Number(row.merchant_unit_price) || 0) * (Number(row.quantity) || 0),
+      locationId: row.business_inventory?.business_location_id ?? null,
+    }));
   }
 
   /**
