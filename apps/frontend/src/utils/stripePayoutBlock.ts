@@ -32,7 +32,7 @@ export function isConnectPayoutReady(
  * nothing waiting.
  */
 export function getStripePayoutBlock(input: {
-  paymentRail?: 'stripe' | 'mobile_money' | null;
+  paymentRail?: 'stripe' | 'mobile_money' | 'cash_only' | null;
   /** null/undefined while the Connect status is still loading. */
   payoutReady?: boolean | null;
   accounts?: readonly PayoutWalletRow[] | null;
@@ -55,7 +55,7 @@ export function getStripePayoutBlock(input: {
 
 /** True when the rail is Stripe and Connect is known to be not payout-ready. */
 export function needsPayoutBalanceCheck(input: {
-  paymentRail?: 'stripe' | 'mobile_money' | null;
+  paymentRail?: 'stripe' | 'mobile_money' | 'cash_only' | null;
   payoutReady?: boolean | null;
 }): boolean {
   return input.paymentRail === 'stripe' && input.payoutReady === false;

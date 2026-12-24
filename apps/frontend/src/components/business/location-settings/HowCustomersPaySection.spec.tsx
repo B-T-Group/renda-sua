@@ -33,6 +33,8 @@ function location(overrides: Partial<BusinessLocation> = {}): BusinessLocation {
     created_at: '',
     updated_at: '',
     pay_at_confirm: false,
+    allow_cash_at_pickup: true,
+    max_cash_order_amount: null,
     ...overrides,
   };
 }
@@ -44,6 +46,7 @@ function props(
     location: location(),
     locations: [location()],
     isStripeRail: false,
+    cashOnlyMarket: false,
     railLoading: false,
     isOwnBusiness: true,
     updateLocation: jest.fn().mockResolvedValue({}),
@@ -54,17 +57,21 @@ function props(
 }
 
 describe('HowCustomersPaySection', () => {
-  it('is hidden on the Stripe rail, while loading, and stays visible for a MoMo owner', () => {
+  it('shows Cash at Pickup on Stripe rail without MoMo pay-after, hides while loading, and shows both on MoMo rail', () => {
     const { rerender } = render(
       <HowCustomersPaySection {...props({ isStripeRail: true })} />
     );
-    expect(screen.queryByText('How customers pay')).not.toBeInTheDocument();
+    expect(screen.getByText('How customers pay')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Ask customers to pay after you confirm' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Accept Cash at Pickup' })).toBeInTheDocument();
 
     rerender(<HowCustomersPaySection {...props({ railLoading: true })} />);
     expect(screen.queryByText('How customers pay')).not.toBeInTheDocument();
 
     rerender(<HowCustomersPaySection {...props()} />);
     expect(screen.getByText('How customers pay')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Ask customers to pay after you confirm' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Accept Cash at Pickup' })).toBeInTheDocument();
   });
 
   it('confirms before sending pay_at_confirm', async () => {
@@ -77,6 +84,33 @@ describe('HowCustomersPaySection', () => {
     await waitFor(() =>
       expect(updateLocation).toHaveBeenCalledWith('loc-1', { pay_at_confirm: true })
     );
+  });
+
+  it('saves allow_cash_at_pickup toggle and max_cash_order_amount cap', async () => {
+    const updateLocation = jest.fn().mockResolvedValue({});
+    render(<HowCustomersPaySection {...props({ updateLocation, isStripeRail: true })} />);
+
+    fireEvent.change(screen.getByTestId('max-cash-order-amount-input'), {
+      target: { value: '150' },
+    });
+    fireEvent.click(screen.getByTestId('save-max-cash-order-amount'));
+    await waitFor(() =>
+      expect(updateLocation).toHaveBeenCalledWith('loc-1', { max_cash_order_amount: 150 })
+    );
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Accept Cash at Pickup' }));
+    await waitFor(() =>
+      expect(updateLocation).toHaveBeenCalledWith('loc-1', { allow_cash_at_pickup: false })
+    );
+  });
+
+  it('locks Cash at Pickup on in cash-only markets and hides the toggle', () => {
+    render(<HowCustomersPaySection {...props({ cashOnlyMarket: true })} />);
+    expect(screen.getByTestId('cash-at-pickup-locked-on').textContent).toContain(
+      'Cash at Pickup active · Mobile Money coming soon'
+    );
+    expect(screen.queryByRole('checkbox', { name: 'Accept Cash at Pickup' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('max-cash-order-amount-input')).toBeInTheDocument();
   });
 
   it('shows the owner-only sentence on a 403', async () => {

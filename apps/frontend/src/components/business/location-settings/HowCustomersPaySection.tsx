@@ -1,4 +1,14 @@
-import { Alert, Collapse, Skeleton, Stack, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Collapse,
+  Divider,
+  Skeleton,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useSnackbar } from 'notistack';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,16 +19,30 @@ const SHORT =
   'When on, customers order first. After you confirm, they have 45 minutes to pay with Mobile Money (3 hours for cooked food). Unpaid orders are cancelled and the stock goes back on sale.';
 
 const HowCustomersPaySection: React.FC<LocationSectionActions> = (props) => {
-  const { location, isStripeRail, railLoading, isOwnBusiness, updateLocation } =
-    props;
+  const {
+    location,
+    isStripeRail,
+    cashOnlyMarket = false,
+    railLoading,
+    isOwnBusiness,
+    updateLocation,
+  } = props;
   const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const [checked, setChecked] = useState(location.pay_at_confirm === true);
+  const [allowCash, setAllowCash] = useState(
+    location.allow_cash_at_pickup !== false
+  );
+  const [maxCashDraft, setMaxCashDraft] = useState(
+    location.max_cash_order_amount != null
+      ? String(location.max_cash_order_amount)
+      : ''
+  );
+  const [savingCap, setSavingCap] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   if (railLoading) return <Skeleton variant="rounded" height={96} />;
-  if (isStripeRail) return null;
 
   const commit = async (next: boolean) => {
     if (!isOwnBusiness) return;
@@ -47,33 +71,187 @@ const HowCustomersPaySection: React.FC<LocationSectionActions> = (props) => {
     }
   };
 
+  const commitAllowCash = async (next: boolean) => {
+    if (!isOwnBusiness || cashOnlyMarket) return;
+    const previous = allowCash;
+    setAllowCash(next);
+    setError(null);
+    try {
+      await updateLocation(location.id, { allow_cash_at_pickup: next });
+      enqueueSnackbar(
+        t(
+          'business.locations.cashAtPickup.saved',
+          'Cash at Pickup setting saved'
+        ),
+        { variant: 'success' }
+      );
+    } catch (err: unknown) {
+      setAllowCash(previous);
+      setError(
+        isOwnerForbidden(err)
+          ? t(
+              'business.locations.payAfter.ownerOnly',
+              'Only the business owner can change this.'
+            )
+          : t(
+              'business.locations.cashAtPickup.saveFailed',
+              "Couldn't save Cash at Pickup settings. Please try again."
+            )
+      );
+    }
+  };
+
+  const commitMaxCash = async () => {
+    if (!isOwnBusiness) return;
+    const trimmed = maxCashDraft.trim();
+    let parsed: number | null = null;
+    if (trimmed !== '') {
+      const num = Number(trimmed);
+      if (!Number.isFinite(num) || num <= 0) {
+        setError(
+          t(
+            'business.locations.cashAtPickup.invalidCap',
+            'Enter a positive amount, or leave blank for no limit.'
+          )
+        );
+        return;
+      }
+      parsed = Number(num.toFixed(2));
+    }
+    setSavingCap(true);
+    setError(null);
+    try {
+      await updateLocation(location.id, { max_cash_order_amount: parsed });
+      enqueueSnackbar(
+        t(
+          'business.locations.cashAtPickup.saved',
+          'Cash at Pickup setting saved'
+        ),
+        { variant: 'success' }
+      );
+    } catch (err: unknown) {
+      setError(
+        isOwnerForbidden(err)
+          ? t(
+              'business.locations.payAfter.ownerOnly',
+              'Only the business owner can change this.'
+            )
+          : t(
+              'business.locations.cashAtPickup.saveFailed',
+              "Couldn't save Cash at Pickup settings. Please try again."
+            )
+      );
+    } finally {
+      setSavingCap(false);
+    }
+  };
+
+  const showMaxCap = cashOnlyMarket || allowCash;
+
   return (
-    <Stack spacing={1} component="section" aria-label={t('business.locations.payAfter.section', 'How customers pay')}>
+    <Stack
+      spacing={2}
+      component="section"
+      aria-label={t('business.locations.payAfter.section', 'How customers pay')}
+    >
       <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
         {t('business.locations.payAfter.section', 'How customers pay')}
       </Typography>
-      <SettingToggleRow
-        label={t(
-          'business.locations.payAfter.label',
-          'Ask customers to pay after you confirm'
+
+      {!isStripeRail && !cashOnlyMarket ? (
+        <Stack spacing={1}>
+          <SettingToggleRow
+            label={t(
+              'business.locations.payAfter.label',
+              'Ask customers to pay after you confirm'
+            )}
+            consequence={t('business.locations.payAfter.short', SHORT)}
+            checked={checked}
+            disabled={!isOwnBusiness}
+            onCommit={(next) => void commit(next)}
+            confirmFor={(next) => payConfirm(next, t)}
+          />
+          <Typography
+            variant="body2"
+            color="primary"
+            sx={{ cursor: 'pointer' }}
+            onClick={() => setDetailsOpen((open) => !open)}
+          >
+            {t('business.locations.payAfter.goodToKnow', 'Good to know')}
+          </Typography>
+          <Collapse in={detailsOpen}>
+            <PayAfterDetails />
+          </Collapse>
+          <Divider sx={{ my: 1 }} />
+        </Stack>
+      ) : null}
+
+      <Stack spacing={1.5} data-testid="cash-at-pickup-location-settings">
+        {cashOnlyMarket ? (
+          <Alert severity="info" data-testid="cash-at-pickup-locked-on">
+            {t(
+              'business.cashAtPickup.cashOnlyBannerTitle',
+              'Cash at Pickup active · Mobile Money coming soon'
+            )}
+          </Alert>
+        ) : (
+          <SettingToggleRow
+            label={t(
+              'business.locations.cashAtPickup.toggleLabel',
+              'Accept Cash at Pickup'
+            )}
+            consequence={t(
+              'business.locations.cashAtPickup.toggleHelp',
+              'Customers can pay cash directly when collecting pickup or eat-in orders. 0% Rendasua commission and $0 client service fee.'
+            )}
+            checked={allowCash}
+            disabled={!isOwnBusiness}
+            onCommit={(next) => void commitAllowCash(next)}
+          />
         )}
-        consequence={t('business.locations.payAfter.short', SHORT)}
-        checked={checked}
-        disabled={!isOwnBusiness}
-        onCommit={(next) => void commit(next)}
-        confirmFor={(next) => payConfirm(next, t)}
-      />
-      <Typography
-        variant="body2"
-        color="primary"
-        sx={{ cursor: 'pointer' }}
-        onClick={() => setDetailsOpen((open) => !open)}
-      >
-        {t('business.locations.payAfter.goodToKnow', 'Good to know')}
-      </Typography>
-      <Collapse in={detailsOpen}>
-        <PayAfterDetails />
-      </Collapse>
+
+        {showMaxCap ? (
+          <Box>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1.5}
+              alignItems={{ sm: 'flex-start' }}
+            >
+              <TextField
+                type="number"
+                size="small"
+                label={t(
+                  'business.locations.cashAtPickup.maxAmountLabel',
+                  'Max cash order amount (optional)'
+                )}
+                helperText={t(
+                  'business.locations.cashAtPickup.maxAmountHelp',
+                  'Leave blank for no limit. Larger orders will require online payment.'
+                )}
+                value={maxCashDraft}
+                onChange={(e) => setMaxCashDraft(e.target.value)}
+                disabled={!isOwnBusiness || savingCap}
+                inputProps={{
+                  min: 0,
+                  step: 'any',
+                  'data-testid': 'max-cash-order-amount-input',
+                }}
+                sx={{ maxWidth: 320 }}
+              />
+              <Button
+                variant="outlined"
+                onClick={() => void commitMaxCash()}
+                disabled={!isOwnBusiness || savingCap}
+                data-testid="save-max-cash-order-amount"
+                sx={{ mt: { sm: 0.25 } }}
+              >
+                {t('common.save', 'Save')}
+              </Button>
+            </Stack>
+          </Box>
+        ) : null}
+      </Stack>
+
       <Typography variant="caption" color="text.secondary">
         {t(
           'business.locations.payAfter.ownerOnly',
@@ -97,7 +275,7 @@ function payConfirm(
       ),
       body: t(
         'business.locations.payAfter.turnOnBody',
-        `${SHORT} Customers will see 'Pay after the store confirms' on this location's items.`
+        SHORT + " Customers will see 'Pay after the store confirms' on this location's items."
       ),
       confirmLabel: t('business.locations.payAfter.turnOn', 'Turn on'),
     };
@@ -115,27 +293,24 @@ function payConfirm(
   };
 }
 
-function PayAfterDetails() {
+const PayAfterDetails: React.FC = () => {
   const { t } = useTranslation();
-  const bullets = [
-    t('business.locations.payAfter.bulletMomo', 'Applies to Mobile Money pickup and delivery orders.'),
-    t('business.locations.payAfter.bulletAsap', "Customers can only order for as soon as possible — they can't schedule for later."),
-    t('business.locations.payAfter.bulletCart', 'If a basket has items from this location, the whole basket is paid after you confirm.'),
-    t('business.locations.payAfter.bulletWallet', 'Customers whose Rendasua wallet covers the order still pay right away.'),
-    t('business.locations.payAfter.bulletDeposit', 'No reservation deposit is taken.'),
-    t('business.locations.payAfter.bulletCancel', 'You can cancel an order even after it\'s paid (for example, out of stock). The customer is refunded in full.'),
-    t('business.locations.payAfter.bulletShipping', "Shipping and rentals aren't affected."),
-    t('business.locations.payAfter.bulletFood', 'Cooked food is already paid after you confirm, whether or not this is on.'),
-  ];
   return (
-    <Stack component="ul" spacing={0.5} sx={{ pl: 2, m: 0 }}>
-      {bullets.map((text) => (
-        <Typography key={text} component="li" variant="body2" color="text.secondary">
-          {text}
-        </Typography>
-      ))}
+    <Stack spacing={0.75} sx={{ pl: 1, pt: 0.5 }}>
+      <Typography variant="body2" color="text.secondary">
+        {t(
+          'business.locations.payAfter.detailTiming',
+          'Applies to ASAP Mobile Money orders at this location. Scheduled orders keep their usual payment timing.'
+        )}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t(
+          'business.locations.payAfter.detailStock',
+          'Stock is reserved while you confirm and while the customer pays, then released automatically if they do not pay in time.'
+        )}
+      </Typography>
     </Stack>
   );
-}
+};
 
 export default HowCustomersPaySection;

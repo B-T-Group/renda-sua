@@ -22,6 +22,7 @@ import {
 import { suspendedReasonMessage } from '../../utils/suspendedReasonMessage';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { VerifiedBadgeTip } from './VerifiedBadgeTip';
+import { isCashOnlyVerificationStatus } from '../../utils/cashAtPickup';
 
 function needsMobilePaymentPhone(status: BusinessVerificationStatus): boolean {
   if (status.paymentRail !== 'mobile_money') return false;
@@ -101,9 +102,27 @@ export const BusinessVerificationBanner: React.FC<
     </Alert>
   ) : null;
 
+  const cashOnlyBanner = isCashOnlyVerificationStatus(status) ? (
+    <Alert severity="info" sx={{ mb: 2 }} data-testid="cash-only-market-banner">
+      <AlertTitle>
+        {t(
+          'business.cashAtPickup.cashOnlyBannerTitle',
+          'Cash at Pickup active · Mobile Money coming soon'
+        )}
+      </AlertTitle>
+      <Typography variant="body2">
+        {t(
+          'business.cashAtPickup.cashOnlyBannerBody',
+          'No payout setup is needed right now. Add your items or menu, share your store link or QR code, and collect cash directly at pickup with 0% Rendasua commission.'
+        )}
+      </Typography>
+    </Alert>
+  ) : null;
+
   if (status.can_accept_orders) {
     return (
       <>
+        {cashOnlyBanner}
         {phoneCta}
         <VerifiedBadgeTip status={status} businessId={businessId} />
       </>
@@ -124,6 +143,7 @@ export const BusinessVerificationBanner: React.FC<
 
   return (
     <>
+      {cashOnlyBanner}
       {phoneCta}
       <Alert severity="warning" sx={{ mb: 3 }}>
         <AlertTitle>

@@ -26,7 +26,10 @@ import {
 } from 'react-phone-number-input';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useOrdersApiPrefix } from '../../contexts/OrdersApiPrefixContext';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../../contexts/OrdersApiPrefixContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   ConfirmOrderData,
@@ -55,6 +58,9 @@ import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import FailPickupDialog from '../dialogs/FailPickupDialog';
 import PickupNoshowDialog from '../dialogs/PickupNoshowDialog';
 import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
+import { isCashAtPickupOrder } from '../../utils/cashAtPickup';
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
+import { formatMoney } from '../../utils/money';
 import RequestPayAtPickupPaymentDialog from '../dialogs/RequestPayAtPickupPaymentDialog';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import type { MobilePaymentPhone } from '../../hooks/useMobilePaymentPhones';
@@ -357,6 +363,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
   const [pickupPaymentDialogOpen, setPickupPaymentDialogOpen] = useState(false);
   const [failPickupDialogOpen, setFailPickupDialogOpen] = useState(false);
   const [noshowDialogOpen, setNoshowDialogOpen] = useState(false);
+  const [cashCompleteDialogOpen, setCashCompleteDialogOpen] = useState(false);
 
   const handleGenerateOverwriteCode = async () => {
     setLoading(true);
@@ -538,6 +545,24 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           break;
         }
         if (order.fulfillment_method === 'pickup') {
+          if (isCashAtPickupOrder(order)) {
+            actions.push({
+              label: t(
+                'orders.cashAtPickup.merchant.completeCta',
+                'Cash received — Complete order'
+              ),
+              action: () => setCashCompleteDialogOpen(true),
+              color: 'success' as const,
+              icon: <CheckCircle />,
+            });
+            actions.push({
+              label: t('orders.cashAtPickup.merchant.markNoShow', 'Mark No-Show'),
+              action: () => setNoshowDialogOpen(true),
+              color: 'error' as const,
+              icon: <Cancel />,
+            });
+            break;
+          }
           actions.push({
             label: t('orderActions.pickupFollowUp', 'Pickup follow-up'),
             action: () => setNoshowDialogOpen(true),
@@ -866,6 +891,86 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
             disabled={loading}
           >
             {t('orders.reconciliation.confirm', 'Mark reconciled')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={cashCompleteDialogOpen}
+        onClose={() => !loading && setCashCompleteDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>
+          {t(
+            'orders.cashAtPickup.merchant.completeConfirmTitle',
+            'Confirm cash received'
+          )}
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" sx={{ mb: 1.5 }}>
+            {t(
+              'orders.cashAtPickup.merchant.completeConfirmBody',
+              'Confirm that you have collected {{amount}} in cash for order #{{orderNumber}}. This will complete the order with 0% Rendasua commission.',
+              {
+                amount: formatMoney(
+                  businessOrderItemsAmount(order),
+                  order.currency
+                ),
+                orderNumber: order.order_number,
+              }
+            )}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setCashCompleteDialogOpen(false)}
+            disabled={loading}
+          >
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="contained"
+            color="success"
+            disabled={loading}
+            data-testid="confirm-cash-pickup-complete"
+            onClick={async () => {
+              if (!apiClient) return;
+              setLoading(true);
+              try {
+                await apiClient.post(
+                  withOrdersApiPrefix(
+                    ordersPrefix,
+                    '/orders/' + order.id + '/complete-cash-pickup'
+                  )
+                );
+                setCashCompleteDialogOpen(false);
+                onShowNotification?.(
+                  t(
+                    'orders.cashAtPickup.merchant.completedSuccess',
+                    'Cash received — order completed.'
+                  ),
+                  'success'
+                );
+                onActionComplete?.();
+              } catch (err: any) {
+                onShowNotification?.(
+                  err?.response?.data?.message ||
+                    t(
+                      'orders.cashAtPickup.merchant.completeError',
+                      'Could not complete this Cash at Pickup order.'
+                    ),
+                  'error'
+                );
+              } finally {
+                setLoading(false);
+              }
+            }}
+          >
+            {t(
+              'orders.cashAtPickup.merchant.completeCta',
+              'Cash received — Complete order'
+            )}
           </Button>
         </DialogActions>
       </Dialog>

@@ -8,6 +8,7 @@ export interface LocationSectionActions {
   locations: BusinessLocation[];
   businessId?: string;
   isStripeRail: boolean;
+  cashOnlyMarket?: boolean;
   railLoading: boolean;
   isOwnBusiness: boolean;
   updateLocation: (

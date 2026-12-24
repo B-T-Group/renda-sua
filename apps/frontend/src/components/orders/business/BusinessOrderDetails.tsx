@@ -13,6 +13,7 @@ import {
   ProductList,
 } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
+import { CashAtPickupMerchantCard } from './CashAtPickupMerchantCard';
 import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
 import { BusinessEarningsCard, hasBusinessEarnings } from './BusinessEarningsCard';
 
@@ -93,6 +94,8 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
           />
         ) : null}
       </HeroActionCard>
+
+      <CashAtPickupMerchantCard order={order} />
 
       <Box sx={{ mb: 2 }}>
         <DeliveryWindowCard order={order} />

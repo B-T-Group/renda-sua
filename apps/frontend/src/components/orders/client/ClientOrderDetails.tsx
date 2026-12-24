@@ -14,6 +14,7 @@ import {
   Timeline,
 } from '../shared';
 import ClientOrderActions from './ClientOrderActions';
+import { CashAtPickupClientCard } from './CashAtPickupClientCard';
 import { PickupStoreLocator } from './PickupStoreLocator';
 import { OrderReceiptActions } from './OrderReceiptActions';
 import {
@@ -98,6 +99,12 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
           />
         ) : null}
       </HeroActionCard>
+
+      <CashAtPickupClientCard
+        order={order}
+        onActionComplete={onActionComplete}
+        onShowNotification={onShowNotification}
+      />
 
       {alerts}
 
