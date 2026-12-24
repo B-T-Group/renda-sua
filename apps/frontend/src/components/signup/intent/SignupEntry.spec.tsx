@@ -67,7 +67,7 @@ describe('SignupEntry', () => {
     fireEvent.click(screen.getByTestId('brand-intro'));
     expect(hasSeenBrandIntro()).toBe(true);
     expect(screen.getByText('What would you like to do today?')).toBeTruthy();
-    for (const id of ['buy', 'sell', 'rent', 'agent']) expect(screen.getByTestId(`signup-intent-${id}`)).toBeTruthy();
+    for (const id of ['buy', 'sell', 'restaurant', 'rent', 'agent']) expect(screen.getByTestId(`signup-intent-${id}`)).toBeTruthy();
     expect(screen.getByText('Delivery and business agent')).toBeTruthy();
     expect(screen.queryByTestId('wizard')).toBeNull();
   });
@@ -116,6 +116,19 @@ describe('SignupEntry', () => {
     expect(screen.getByTestId('where').textContent).toBe('/signup?intent=agent');
     expect(screen.getByTestId('wizard')).toBeTruthy();
     expect(hasSeenRoleIntro('agent')).toBe(true);
+  });
+
+  it('Restaurant shows the business slides and opens signup as business_restaurant', () => {
+    markBrandIntroSeen();
+    renderAt('/signup');
+    fireEvent.click(screen.getByTestId('signup-intent-restaurant'));
+    const slides = screen.getByTestId('slides');
+    expect(slides.getAttribute('data-persona')).toBe('business');
+    expect(slides.getAttribute('data-track')).toBe('business');
+    fireEvent.click(slides);
+    expect(screen.getByTestId('where').textContent).toBe(
+      '/signup?intent=business_restaurant'
+    );
   });
 
   it('Rent shows the rent slides for a business and opens signup as business_rent', () => {

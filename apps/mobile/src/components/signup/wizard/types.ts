@@ -30,6 +30,8 @@ export interface SignupWizardValues {
   business: SignupBusinessState;
   country: string;
   storeLocation: DeliveryAddressFormValue;
+  /** True when the first location should be created as a restaurant. */
+  isRestaurant: boolean;
 }
 
 export interface StepContext {
@@ -77,6 +79,7 @@ export function createDefaultSignupValues(
     },
     country: iso,
     storeLocation: emptyStoreLocation(iso),
+    isRestaurant: false,
   };
 }
 

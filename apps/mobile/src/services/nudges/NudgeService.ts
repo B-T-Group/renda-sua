@@ -113,7 +113,12 @@ function triggerOk(
   const views = ftue.browseCounters.sessionProductViews;
   switch (def.id) {
     case NUDGE_IDS.sellHere:
-      return intent === 'sell' || intent === 'rent' || views >= NUDGE_PRODUCT_VIEWS_THRESHOLD;
+      return (
+        intent === 'sell' ||
+        intent === 'rent' ||
+        intent === 'restaurant' ||
+        views >= NUDGE_PRODUCT_VIEWS_THRESHOLD
+      );
     case NUDGE_IDS.saveFavorites:
       return views >= NUDGE_PRODUCT_VIEWS_THRESHOLD;
     case NUDGE_IDS.becomeCourier:

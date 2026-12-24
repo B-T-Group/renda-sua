@@ -36,6 +36,7 @@ export interface SignupStoreLocation {
   postal_code?: string;
   latitude?: number;
   longitude?: number;
+  is_restaurant?: boolean;
 }
 
 export interface SignupStartPayload {

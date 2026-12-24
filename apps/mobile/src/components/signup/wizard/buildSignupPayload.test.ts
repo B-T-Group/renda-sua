@@ -93,6 +93,28 @@ describe('buildSignupPayload', () => {
     });
     expect(payload.referral_agent_code).toBe('ABC123');
     expect(payload.address).toBeUndefined();
+    expect(payload.store_location?.is_restaurant).toBeUndefined();
+  });
+
+  it('sends is_restaurant on store_location for restaurant signup', () => {
+    const values = createDefaultSignupValues('CM');
+    values.contact.firstName = 'Amina';
+    values.contact.lastName = 'Ngono';
+    values.contact.email = 'amina@example.com';
+    values.personas = ['business'];
+    values.business.name = 'Chez Amina';
+    values.isRestaurant = true;
+    values.storeLocation = {
+      address_line_1: '1 Main',
+      address_line_2: '',
+      city: 'Douala',
+      state: 'Littoral',
+      postal_code: '',
+      country: 'CM',
+    };
+    const payload = buildSignupPayload({ values, phoneE164: '+237670000000' });
+    expect(payload.profile.main_interest).toBe('sell_items');
+    expect(payload.store_location?.is_restaurant).toBe(true);
   });
 
   it('sends the Both focus so the backend stamps the confirmation', () => {

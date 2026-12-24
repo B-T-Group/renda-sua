@@ -28,7 +28,27 @@ describe('normalizeSignupAddress', () => {
       latitude: undefined,
       longitude: undefined,
       countryOnly: false,
+      is_restaurant: false,
     });
+  });
+
+  it('keeps is_restaurant true from store_location', () => {
+    expect(
+      normalizeSignupAddress({
+        country: 'CM',
+        store_location: {
+          street: '1 Main',
+          city: 'Douala',
+          region: 'Littoral',
+          is_restaurant: true,
+        },
+      })
+    ).toEqual(
+      expect.objectContaining({
+        is_restaurant: true,
+        countryOnly: false,
+      })
+    );
   });
 
   it('maps legacy address and detects country-only', () => {

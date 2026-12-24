@@ -74,6 +74,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const defaultCountry = useMemo(() => getDeviceDefaultCountryCode(), []);
   const preselectedPersona = route.params?.preselectedPersona;
   const preselectedMainInterest = route.params?.preselectedMainInterest;
+  const preselectedRestaurant = route.params?.preselectedRestaurant;
   const signupSource = route.params?.source ?? 'organic';
 
   const [values, setValues] = useState<SignupWizardValues>(() => {
@@ -130,7 +131,11 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
       if (draft?.values) {
         setValues(
           applyFtueSignupPrefill(
-            applySignupPreselection(draft.values, { preselectedPersona, preselectedMainInterest }),
+            applySignupPreselection(draft.values, {
+              preselectedPersona,
+              preselectedMainInterest,
+              preselectedRestaurant,
+            }),
             prefill,
             { allowCountry: false }
           )
@@ -149,14 +154,18 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     return () => {
       active = false;
     };
-  }, [preselectedPersona, preselectedMainInterest]);
+  }, [preselectedPersona, preselectedMainInterest, preselectedRestaurant]);
 
   useEffect(() => {
     if (!preselectedPersona) return;
     setValues((prev) =>
-      applySignupPreselection(prev, { preselectedPersona, preselectedMainInterest })
+      applySignupPreselection(prev, {
+        preselectedPersona,
+        preselectedMainInterest,
+        preselectedRestaurant,
+      })
     );
-  }, [preselectedPersona, preselectedMainInterest]);
+  }, [preselectedPersona, preselectedMainInterest, preselectedRestaurant]);
 
   useEffect(() => {
     if (!restoredStepId) return;

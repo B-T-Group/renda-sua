@@ -2,7 +2,7 @@ import { Box, Container, Typography, alpha } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import SectionCTA from './SectionCTA';
-import { FB_ACCENT, SIGNUP_RENT } from './forBusinessTheme';
+import { FB_ACCENT, SIGNUP_RENT, SIGNUP_RESTAURANT } from './forBusinessTheme';
 
 const FinalCTA: React.FC = () => {
   const { t } = useTranslation();
@@ -39,6 +39,11 @@ const FinalCTA: React.FC = () => {
             )}
             secondaryLabel={t('forBusiness.hero.rentalCta', 'Open Rental Account')}
             secondaryTo={SIGNUP_RENT}
+            tertiaryLabel={t(
+              'forBusiness.cta.restaurant',
+              'Get started as a restaurant'
+            )}
+            tertiaryTo={SIGNUP_RESTAURANT}
           />
         </Box>
       </Container>

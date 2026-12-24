@@ -14,6 +14,7 @@ import {
 describe('personalizeKindFor', () => {
   it('maps each pre-signup choice to one question', () => {
     expect(personalizeKindFor('sell')).toBe('storeName');
+    expect(personalizeKindFor('restaurant')).toBe('storeName');
     expect(personalizeKindFor('rent')).toBe('storeName');
     expect(personalizeKindFor('buy')).toBe('city');
     expect(personalizeKindFor('deliver')).toBe('firstName');

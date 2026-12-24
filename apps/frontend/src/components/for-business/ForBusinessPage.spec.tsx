@@ -127,14 +127,24 @@ describe('/for-business page', () => {
       expect(href).toContain('fbclid=IwAR1');
     }
     const sellLinks = links.filter((a) => a.getAttribute('href')?.includes('intent=business_sell'));
-    expect(sellLinks.length).toBe(links.length - links.filter((a) => a.getAttribute('href')?.includes('business_rent')).length);
+    const rentLinks = links.filter((a) => a.getAttribute('href')?.includes('intent=business_rent'));
+    const restaurantLinks = links.filter((a) =>
+      a.getAttribute('href')?.includes('intent=business_restaurant')
+    );
+    expect(sellLinks.length).toBe(
+      links.length - rentLinks.length - restaurantLinks.length
+    );
+    expect(restaurantLinks.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('hero has a single primary CTA that tracks the click and fires Meta Lead', () => {
+  it('hero keeps the store CTA primary and adds a restaurant start button', () => {
     renderPage('/for-business?utm_source=facebook');
     const hero = screen.getByTestId('for-business-hero-cta').closest('section') as HTMLElement;
-    expect(hero.querySelectorAll('a, button')).toHaveLength(1);
+    expect(hero.querySelectorAll('a, button')).toHaveLength(2);
     expect(screen.queryByText('See a demo')).toBeNull();
+    expect(screen.getByTestId('for-business-hero-restaurant-cta').getAttribute('href')).toBe(
+      '/signup?intent=business_restaurant&utm_source=facebook'
+    );
     fetchMock.mockClear();
     fireEvent.click(screen.getByTestId('for-business-hero-cta'));
     const clicks = bodies(fetchMock).filter((b) => b.eventType === 'for_business.cta_clicked');
@@ -154,6 +164,18 @@ describe('/for-business page', () => {
     );
     expect(screen.getByTestId('where').textContent).toBe(
       '/signup?intent=business_sell&utm_source=facebook'
+    );
+  });
+
+  it('restaurant hero CTA goes to intent=business_restaurant with attribution', () => {
+    renderPage('/for-business?utm_source=facebook&fbclid=IwAR1');
+    fetchMock.mockClear();
+    fireEvent.click(screen.getByTestId('for-business-hero-restaurant-cta'));
+    const clicks = bodies(fetchMock).filter((b) => b.eventType === 'for_business.cta_clicked');
+    expect(clicks).toHaveLength(1);
+    expect(clicks[0].metadata.cta_location).toBe('hero_restaurant');
+    expect(screen.getByTestId('where').textContent).toBe(
+      '/signup?intent=business_restaurant&utm_source=facebook&fbclid=IwAR1'
     );
   });
 

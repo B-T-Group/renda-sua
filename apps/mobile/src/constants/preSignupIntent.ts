@@ -8,6 +8,7 @@ import type { SignupParams } from '../navigation/types';
  *
  * - Buy or rent → client (shoppers who want to rent items start here)
  * - Sell → business (selling items)
+ * - Restaurant → business (selling items); first location is created as a restaurant
  * - Rent out → business with "renting out items" as the main interest (same as the web
  *   `?intent=business_rent`). People who want to rent something start from Buy or rent:
  *   the shopper slides cover renting.
@@ -29,6 +30,17 @@ export function preSignupPlan(intent: PersonaIntent): PreSignupPlan | null {
         persona: 'business',
         track: 'business',
         signup: { preselectedPersona: 'business', preselectedMainInterest: 'sell_items', source: 'onboarding' },
+      };
+    case 'restaurant':
+      return {
+        persona: 'business',
+        track: 'business',
+        signup: {
+          preselectedPersona: 'business',
+          preselectedMainInterest: 'sell_items',
+          preselectedRestaurant: true,
+          source: 'onboarding',
+        },
       };
     case 'rent':
       return {

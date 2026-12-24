@@ -18,6 +18,8 @@ export type SignupParams = {
   preselectedPersona?: 'client' | 'agent' | 'business';
   /** With the business persona: start with "renting out items" as the main interest. */
   preselectedMainInterest?: 'sell_items' | 'rent_items';
+  /** With the business persona: first location should be created as a restaurant. */
+  preselectedRestaurant?: boolean;
   /** Attribution source for analytics. */
   source?: 'onboarding' | 'hero' | 'nudge' | 'organic';
 };

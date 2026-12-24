@@ -99,6 +99,8 @@
     "buySubtitle": "Shop or rent items near you",
     "sell": "Sell",
     "sellSubtitle": "Open your store in minutes",
+    "restaurant": "Restaurant",
+    "restaurantSubtitle": "Put your menu online",
     "rent": "Rent out",
     "rentSubtitle": "Rent out your items",
     "agent": "Agent",
@@ -10917,7 +10919,8 @@
     "cta": {
       "primary": "Create my store for free",
       "startToday": "Start selling today",
-      "sellOn": "Sell on Rendasua"
+      "sellOn": "Sell on Rendasua",
+      "restaurant": "Get started as a restaurant"
     },
     "metrics": {
       "merchants": {

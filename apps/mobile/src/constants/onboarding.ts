@@ -1,8 +1,8 @@
 /** Bump only for major FTUE redesigns that should re-trigger for existing users. */
 export const ONBOARDING_VERSION = 1;
 
-/** `deliver` is the Agent card (deliveries and referring businesses). `rent` means renting out items. */
-export type PersonaIntent = 'buy' | 'sell' | 'rent' | 'deliver' | 'explore';
+/** `deliver` is the Agent card (deliveries and referring businesses). `rent` means renting out items. `restaurant` means a selling business whose first location is a restaurant. */
+export type PersonaIntent = 'buy' | 'sell' | 'rent' | 'restaurant' | 'deliver' | 'explore';
 
 export type OnboardingOutcome = 'completed' | 'skipped';
 
