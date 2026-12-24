@@ -18,6 +18,31 @@ describe('dashboardDataCache', () => {
     jest.restoreAllMocks();
   });
 
+  it('keeps locations and location stats separate per business', () => {
+    writeDashboardCache(dashboardCacheKeys.locations('biz-1'), {
+      locations: [{ id: 'loc-1' }],
+    });
+    writeDashboardCache(dashboardCacheKeys.locations('biz-2'), {
+      locations: [{ id: 'loc-2' }],
+    });
+    writeDashboardCache(dashboardCacheKeys.locationAggregates('biz-1'), {
+      'loc-1': { itemCount: 3 },
+    });
+
+    expect(readDashboardCache(dashboardCacheKeys.locations('biz-1'))?.value).toEqual({
+      locations: [{ id: 'loc-1' }],
+    });
+    expect(readDashboardCache(dashboardCacheKeys.locations('biz-2'))?.value).toEqual({
+      locations: [{ id: 'loc-2' }],
+    });
+    expect(
+      readDashboardCache(dashboardCacheKeys.locationAggregates('biz-1'))?.value
+    ).toEqual({ 'loc-1': { itemCount: 3 } });
+    expect(dashboardCacheKeys.locations('biz-1')).not.toBe(
+      dashboardCacheKeys.locationAggregates('biz-1')
+    );
+  });
+
   it('keeps each business aggregates entry separate from verification', () => {
     writeDashboardCache(dashboardCacheKeys.aggregates('biz-1'), { orders: 4 });
     writeDashboardCache(dashboardCacheKeys.aggregates('biz-2'), { orders: 9 });

@@ -387,6 +387,58 @@ describe('SignupService', () => {
       );
     });
 
+    it('stores the restaurant flag on the signup attempt payload', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
+      hasuraSystemService.executeMutation.mockImplementation(
+        async (mutation: string, variables?: Record<string, unknown>) => {
+          if (mutation.includes('CleanupExpiredSignupAttempts')) {
+            return { update_signup_attempts: { affected_rows: 0 } };
+          }
+          if (mutation.includes('SupersedeSignupAttempts')) {
+            return { update_signup_attempts: { affected_rows: 0 } };
+          }
+          if (mutation.includes('InsertSignupAttempt')) {
+            return {
+              insert_signup_attempts_one: {
+                ...pendingAttempt,
+                channel: variables?.channel || 'email',
+                email: variables?.email ?? pendingAttempt.email,
+                phone_number:
+                  variables?.phone_number ?? pendingAttempt.phone_number,
+              },
+            };
+          }
+          return {};
+        }
+      );
+
+      await service.startSignup({
+        first_name: 'Amina',
+        last_name: 'Ngono',
+        email: 'amina@example.com',
+        personas: ['business'],
+        profile: { name: 'Chez Amina', main_interest: 'sell_items' },
+        country: 'CM',
+        store_location: {
+          street: '1 Main',
+          city: 'Douala',
+          region: 'Littoral',
+          is_restaurant: true,
+        },
+      });
+
+      const insertCall = hasuraSystemService.executeMutation.mock.calls.find(
+        ([mutation]) => String(mutation).includes('InsertSignupAttempt')
+      );
+      expect(insertCall?.[1]).toEqual(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            store_location: expect.objectContaining({ is_restaurant: true }),
+          }),
+        })
+      );
+    });
+
     it('rejects store_location without country', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
 
@@ -626,6 +678,107 @@ describe('SignupService', () => {
       ).toHaveBeenCalled();
       expect(result.response.user.id).toBe('user-123');
       expect(result.response.access_token).toBe('token');
+    });
+
+    it('creates the first location as a restaurant after OTP verification', async () => {
+      auth0Service.verifyEmailOtp.mockResolvedValue(auth0Token);
+      userProvisioning.createPendingUser.mockResolvedValue({
+        user: { ...insertedUser, user_type_id: 'business' },
+        entities: [{ id: 'biz-123', type: 'business' }],
+      });
+
+      const emailAttempt = {
+        ...pendingAttempt,
+        channel: 'email' as const,
+        payload: {
+          ...pendingAttempt.payload,
+          first_name: 'Amina',
+          last_name: 'Ngono',
+          personas: ['business' as const],
+          profile: { name: 'Chez Amina', main_interest: 'sell_items' as const },
+          country: 'CM',
+          store_location: {
+            street: '1 Main',
+            city: 'Douala',
+            region: 'Littoral',
+            is_restaurant: true,
+          },
+        },
+      };
+      hasuraSystemService.executeQuery.mockReset();
+      hasuraSystemService.executeQuery
+        .mockResolvedValueOnce({ signup_attempts_by_pk: emailAttempt })
+        .mockResolvedValue({ users: [] });
+      hasuraSystemService.executeMutation.mockImplementation(
+        async (mutation: string) => {
+          if (mutation.includes('ClaimSignupAttempt')) {
+            return { update_signup_attempts: { affected_rows: 1 } };
+          }
+          return { update_signup_attempts_by_pk: { id: 'attempt-123' } };
+        }
+      );
+
+      await service.verifySignupOtp({
+        attemptId: 'attempt-123',
+        otp: '123456',
+      });
+
+      expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personas: ['business'],
+          storeAddress: expect.objectContaining({
+            city: 'Douala',
+            countryOnly: false,
+            is_restaurant: true,
+          }),
+        })
+      );
+    });
+
+    it('does not nest a store address for a client signup', async () => {
+      auth0Service.verifyEmailOtp.mockResolvedValue(auth0Token);
+      userProvisioning.createPendingUser.mockResolvedValue({
+        user: insertedUser,
+        entities: [{ id: 'client-123', type: 'client' }],
+      });
+
+      const emailAttempt = {
+        ...pendingAttempt,
+        payload: {
+          ...pendingAttempt.payload,
+          country: 'CM',
+          store_location: {
+            street: '1 Main',
+            city: 'Douala',
+            region: 'Littoral',
+            is_restaurant: true,
+          },
+        },
+      };
+      hasuraSystemService.executeQuery.mockReset();
+      hasuraSystemService.executeQuery
+        .mockResolvedValueOnce({ signup_attempts_by_pk: emailAttempt })
+        .mockResolvedValue({ users: [] });
+      hasuraSystemService.executeMutation.mockImplementation(
+        async (mutation: string) => {
+          if (mutation.includes('ClaimSignupAttempt')) {
+            return { update_signup_attempts: { affected_rows: 1 } };
+          }
+          return { update_signup_attempts_by_pk: { id: 'attempt-123' } };
+        }
+      );
+
+      await service.verifySignupOtp({
+        attemptId: 'attempt-123',
+        otp: '123456',
+      });
+
+      expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personas: ['client'],
+          storeAddress: undefined,
+        })
+      );
     });
 
     it('creates a web session on first signup verify and omits refresh_token from JSON', async () => {
