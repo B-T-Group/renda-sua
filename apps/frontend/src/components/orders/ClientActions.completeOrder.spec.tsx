@@ -101,3 +101,32 @@ describe('ClientActions: Complete order', () => {
     expect(screen.queryByRole('button', { name: 'Complete order' })).toBeNull();
   });
 });
+
+describe('ClientActions Cash at Pickup', () => {
+  const cashReady = {
+    id: 'cash-1',
+    current_status: 'ready_for_pickup',
+    fulfillment_method: 'pickup',
+    payment_timing: 'pay_at_pickup',
+    payment_status: 'pending',
+    payment_method: 'cash_at_pickup',
+  };
+
+  it.each(['pending', 'confirmed', 'preparing', 'ready_for_pickup'])(
+    'does not show Pay now for a cash order in %s',
+    (status) => {
+      show({ ...cashReady, current_status: status });
+      expect(screen.queryByRole('button', { name: /pay now/i })).toBeNull();
+    }
+  );
+
+  it('still lets the client cancel a cash order when allowed', () => {
+    show(cashReady);
+    expect(screen.getByRole('button', { name: /cancel order/i })).toBeTruthy();
+  });
+
+  it('still shows Pay now for an unpaid pay-at-pickup order that is ready', () => {
+    show({ ...cashReady, payment_method: 'pay_at_pickup', payment_source: 'mobile_payment' });
+    expect(screen.getByRole('button', { name: /pay now/i })).toBeTruthy();
+  });
+});

@@ -160,6 +160,13 @@ const READY_PICKUP_PAY_AT_PICKUP: StepTemplate = {
     'When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.',
 };
 
+const READY_PICKUP_CASH_AT_PICKUP: StepTemplate = {
+  ...READY_PICKUP,
+  whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappensCashAtPickup',
+  whatHappensDefault:
+    'When you arrive, pay the store in cash when you collect your order. The store will complete the order.',
+};
+
 const READY_PICKUP_COMPLETE_PAID: StepTemplate = {
   ...READY_PICKUP,
   whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappensCompletePaid',
@@ -238,11 +245,13 @@ function readyPickupTemplate(
     ClientFirstOrderOrder,
     | 'payment_timing'
     | 'payment_status'
+    | 'payment_method'
     | 'pay_after_merchant_confirm'
     | 'is_cooked_food_pickup'
   >
 ): StepTemplate {
   const mode = resolvePickupReadyCopyMode(order);
+  if (mode === 'cash_at_pickup') return READY_PICKUP_CASH_AT_PICKUP;
   if (mode === 'pay_at_pickup') return READY_PICKUP_PAY_AT_PICKUP;
   if (mode === 'complete_paid') return READY_PICKUP_COMPLETE_PAID;
   return READY_PICKUP;
@@ -255,6 +264,7 @@ function templatesForPath(
     ClientFirstOrderOrder,
     | 'payment_timing'
     | 'payment_status'
+    | 'payment_method'
     | 'pay_after_merchant_confirm'
     | 'is_cooked_food_pickup'
   >

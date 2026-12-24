@@ -1376,6 +1376,7 @@
       "cookedFoodWaitPaymentBusiness": "Waiting for the client to pay. Do not start cooking until payment succeeds.",
       "cookedFoodWaitPaymentClient": "Approve the payment request on your phone so the restaurant can start cooking.",
       "readyPickupPayAtPickupClient": "When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+      "readyPickupCashAtPickupClient": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
       "readyPickupWaitClientPayBusiness": "The client will tap Complete order in the app when they arrive to pay and finish pickup.",
       "readyPickupBusiness": "Ask the client to tap Complete order in the app when they arrive.",
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",
@@ -6165,6 +6166,7 @@
         "next": "Head to the store and slide to complete once you have your order.",
         "nextPin": "Head to the store and slide to complete once you have your order.",
         "nextPayAtPickup": "When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+        "nextCashAtPickup": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
         "nextCompletePaid": "When you arrive, collect your order, then slide to complete once you have it."
       },
       "shippingPending": {
@@ -6257,6 +6259,7 @@
         "now": "Your food is ready. It will be served at Table {{table}}.",
         "next": "Slide to complete once you’ve been served.",
         "nextPayAtPickup": "Tap Pay now, then approve the Mobile Money request.",
+        "nextCashAtPickup": "Pay the store in cash. The store will complete the order.",
         "nowNoTable": "Your food is ready. It will be served at your table."
       }
     },
@@ -6309,6 +6312,7 @@
           "title": "Ready at the store",
           "whatHappens": "Head to the store and slide to complete once you have your order.",
           "whatHappensPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+          "whatHappensCashAtPickup": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
           "whatHappensCompletePaid": "When you arrive, collect your order, then slide to complete once you have it."
         },
         "pickedUp": {

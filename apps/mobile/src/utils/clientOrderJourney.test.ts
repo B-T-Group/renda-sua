@@ -155,3 +155,21 @@ describe('getClientOrderJourney eat-in copy', () => {
     ).toBe('client.orderJourney.readyPickup.title');
   });
 });
+
+describe('getClientOrderJourney Cash at Pickup', () => {
+  it('does not tell the client to tap Pay now on a ready cash order', () => {
+    const journey = getClientOrderJourney(
+      order({
+        fulfillment_method: 'pickup',
+        current_status: 'ready_for_pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+        payment_method: 'cash_at_pickup',
+      })
+    );
+    const text = `${journey.nextDefault ?? ''} ${journey.nowDefault ?? ''}`;
+    expect(text).not.toMatch(/pay now/i);
+    expect(text).not.toMatch(/slide to complete/i);
+    expect(text).toMatch(/cash/i);
+  });
+});
