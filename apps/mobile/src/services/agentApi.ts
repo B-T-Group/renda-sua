@@ -232,6 +232,15 @@ const orders = {
   createOrder: (body: CreateOrderPayload): Promise<CreateOrderResponse> =>
     api.post<CreateOrderResponse>('/orders', body),
 
+  disputeCashPickupStrike: (
+    orderId: string,
+    notes: string
+  ): Promise<{ success: boolean; message?: string }> =>
+    api.post<{ success: boolean; message?: string }>(
+      `/orders/${orderId}/cash-pickup-strike/dispute`,
+      { notes }
+    ),
+
   getOpen: (): Promise<OpenOrdersResponse> =>
     api.get<OpenOrdersResponse>('/orders/open'),
 

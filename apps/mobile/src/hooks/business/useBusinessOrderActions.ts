@@ -90,6 +90,12 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
           finish();
           return true;
         }
+        if (actionId === 'completeCashPickup') {
+          await ordersApi.completeCashPickup(order.id);
+          await syncTerminalPin(order, 'complete');
+          finish();
+          return true;
+        }
         if (actionId === 'completeOrder') {
           if (!ordersApi.complete) {
             finish();

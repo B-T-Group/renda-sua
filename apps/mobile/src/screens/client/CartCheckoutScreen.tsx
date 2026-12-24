@@ -65,6 +65,12 @@ import { DiasporaCheckoutBanner } from '../../components/checkout/DiasporaChecko
 import { RecipientPicker } from '../../components/checkout/RecipientPicker';
 import { PayerChargeSummary } from '../../components/checkout/PayerChargeSummary';
 import { CheckoutChoiceSummary } from '../../components/checkout/CheckoutChoiceSummary';
+import { CashAtPickupSelectorCard } from '../../components/checkout/CashAtPickupSelectorCard';
+import type { CheckoutPaymentMethod } from '../../types/checkout';
+import {
+  getCashAtPickupBlockerCopy,
+  isCashAtPickupBlockerCode,
+} from '../../utils/cashAtPickup';
 import { CheckoutProgressStepper } from '../../components/checkout/CheckoutProgressStepper';
 import { GuidedCheckoutCard } from '../../components/checkout/GuidedCheckoutCard';
 import { PaymentMethodLockedRow } from '../../components/checkout/PaymentMethodLockedRow';
@@ -167,6 +173,7 @@ export default observer(function CartCheckoutScreen() {
     cart.items,
     reorderPrefill?.fulfillmentMethod
   );
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutPaymentMethod>('online');
   const [fulfillment, setFulfillment] = useState<Fulfillment>(
     (reorderPrefill?.fulfillmentMethod as Fulfillment) || modeHint?.fulfillment || 'pickup'
   );
@@ -232,12 +239,13 @@ export default observer(function CartCheckoutScreen() {
       return {
         items: cartItemsForPreflight,
         fulfillment_method: fulfillment,
+        ...(fulfillment === 'pickup' ? { payment_method: selectedPaymentMethod } : {}),
         ...(provisionalCountry ? { provisional_country: provisionalCountry } : {}),
         ...address,
       };
     }
     return null;
-  }, [cartItemsForPreflight, deliveryAddressId, fulfillment, provisionalCountry]);
+  }, [cartItemsForPreflight, deliveryAddressId, fulfillment, provisionalCountry, selectedPaymentMethod]);
   const {
     config: preflightConfig,
     loading: preflightLoading,
@@ -288,8 +296,22 @@ export default observer(function CartCheckoutScreen() {
   // Diaspora orders require Stripe pay-now only; someone else always receives.
   const diasporaContext = preflightConfig?.diaspora;
   const isDiaspora = requiresStripePayNow(diasporaContext);
+  const cashOnlyMarket = preflightConfig?.cash_only_market === true;
+  const cashAtPickupEligible = preflightConfig?.cash_at_pickup_eligible === true;
+  const hasActiveOnlineRail = preflightConfig?.has_active_online_rail !== false;
+  const cashAtPickupActive =
+    fulfillment === 'pickup' &&
+    !isDiaspora &&
+    (preflightConfig?.cash_at_pickup_active === true ||
+      cashOnlyMarket ||
+      (cashAtPickupEligible && selectedPaymentMethod === 'cash_at_pickup'));
+  useEffect(() => {
+    if (cashOnlyMarket && fulfillment === 'pickup' && selectedPaymentMethod !== 'cash_at_pickup') {
+      setSelectedPaymentMethod('cash_at_pickup');
+    }
+  }, [cashOnlyMarket, fulfillment, selectedPaymentMethod]);
   const needsLinkedMoMoPhone =
-    fulfillmentConfirmed && !isDiaspora && !resolvedIsStripeRail;
+    fulfillmentConfirmed && !isDiaspora && !resolvedIsStripeRail && !cashAtPickupActive;
   const linkedMoMo = useCheckoutLinkedMoMoPhone(needsLinkedMoMoPhone);
   const someoneElseReceiving = isDiaspora;
   const captureRecipientAddress = needsRecipientDeliveryAddress(
@@ -1254,7 +1276,8 @@ export default observer(function CartCheckoutScreen() {
         ? { alcohol_age_confirmed: true }
         : {}),
       payment_timing: payTiming,
-      ...(!resolvedIsStripeRail && linkedMoMo.selectedPhoneId
+      ...(cashAtPickupActive ? { payment_method: 'cash_at_pickup' as const } : {}),
+      ...(!cashAtPickupActive && !resolvedIsStripeRail && linkedMoMo.selectedPhoneId
         ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
         : {}),
       ...(singleBusiness && discountCode.appliedCode ? { discount_code: discountCode.appliedCode } : {}),
@@ -1726,6 +1749,19 @@ export default observer(function CartCheckoutScreen() {
           <>
             <CheckoutChoiceSummary rows={choiceSummaryRows} onEdit={goToReceiveStep} />
 
+            {fulfillmentConfirmed && fulfillment === 'pickup' && !isDiaspora ? (
+              <CashAtPickupSelectorCard
+                selectedMethod={cashAtPickupActive ? 'cash_at_pickup' : selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                cashEligible={cashAtPickupEligible}
+                cashOnlyMarket={cashOnlyMarket}
+                hasActiveOnlineRail={hasActiveOnlineRail}
+                maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
+                currency={preflightConfig?.groups?.[0]?.currency}
+                blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
+              />
+            ) : null}
+
             {fulfillmentConfirmed && fulfillment === 'shipping' ? (
               <NoticeBanner
                 style={{ marginBottom: spacing.sm }}
@@ -1953,7 +1989,10 @@ export default observer(function CartCheckoutScreen() {
               <NoticeBanner
                 tone="error"
                 icon="alert-circle-outline"
-                message={checkoutBlocker.message}
+                message={
+                  getCashAtPickupBlockerCopy(checkoutBlocker, t)?.body ??
+                  checkoutBlocker.message
+                }
                 style={{ marginTop: spacing.sm }}
               />
             ) : null}

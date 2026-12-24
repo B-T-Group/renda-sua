@@ -47,6 +47,7 @@ export type OrdersApi = {
     body: { tracking_number: string; carrier?: string }
   ) => Promise<OrderActionResponse>;
   complete?: (body: OrderActionPayload) => Promise<OrderActionResponse>;
+  completeCashPickup: (orderId: string) => Promise<unknown>;
   /** Eat-in only: assign, change or clear (null) the table. */
   assignTable: (
     orderId: string,
@@ -110,6 +111,7 @@ function buildOwnerOrdersApi(): OrdersApi {
     updateTracking: (id, body) => businessApi.orders.updateTracking(id, body),
     assignTable: (id, table, tableId) => businessApi.orders.assignTable(id, table, tableId),
     complete: (b) => businessApi.orders.complete(b),
+    completeCashPickup: (id) => businessApi.orders.completeCashPickup(id),
     initiatePayAtPickupPayment: (id, body) =>
       businessApi.orders.initiatePayAtPickupPayment(id, body),
     generateDeliveryOverwriteCode: (id) =>
@@ -149,6 +151,7 @@ function buildDelegateOrdersApi(): OrdersApi {
     markShipped: (id, body) => delegateApi.orders.markShipped(id, body),
     updateTracking: (id, body) => delegateApi.orders.updateTracking(id, body),
     assignTable: (id, table, tableId) => delegateApi.orders.assignTable(id, table, tableId),
+    completeCashPickup: (id) => delegateApi.orders.completeCashPickup(id),
     initiatePayAtPickupPayment: (id, body) =>
       delegateApi.orders.initiatePayAtPickupPayment(id, body),
     getMessages: (id) => delegateApi.orders.getMessages(id),

@@ -31,6 +31,7 @@ import { shouldPollOrderStatus, useOrderStatusPolling } from '../../../hooks/use
 import { useMyOrdersLive } from '../../../hooks/useMyOrdersLive';
 import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
+import { ClientCashAtPickupCard } from '../../../components/client/ClientCashAtPickupCard';
 import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
 import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
@@ -949,6 +950,8 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         {!firstOrderJourney && payAfterPayByDeadline(order) ? (
           <OrderPhaseBanner order={order} role="client" omitNextStep />
         ) : null}
+
+        <ClientCashAtPickupCard order={order} onDisputeSubmitted={() => void refetch()} />
 
         {isDeliveryOverdue(order) ? (
           <DeliveryOverdueNotice style={{ marginBottom: spacing.md }} />

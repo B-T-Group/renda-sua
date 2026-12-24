@@ -11,11 +11,13 @@ import {
   isCookedFoodReadyFailEligible,
 } from './cookedFoodOrder';
 import { hasCashExceptionBlockingDeposit } from './depositResume';
+import { isCashAtPickupOrder } from './cashAtPickup';
 
 export type BusinessOrderActionId =
   | 'confirm'
   | 'completePreparation'
   | 'completeOrder'
+  | 'completeCashPickup'
   | 'cancel'
   | 'manageRefunds'
   | 'reconcileCash'
@@ -215,6 +217,22 @@ function standardOrderActions(
       }
       break;
     case 'ready_for_pickup':
+      if (order.fulfillment_method === 'pickup' && isCashAtPickupOrder(order)) {
+        actions.push(
+          {
+            id: 'completeCashPickup',
+            labelKey: 'cashAtPickup.merchant.completeCta',
+            defaultLabel: 'Cash received — Complete order',
+            primary: true,
+          },
+          {
+            id: 'pickupFollowUp',
+            labelKey: 'cashAtPickup.merchant.markNoShowCta',
+            defaultLabel: 'Mark No-Show',
+          }
+        );
+        break;
+      }
       if (order.fulfillment_method === 'pickup') {
         actions.push({
           id: 'pickupFollowUp',

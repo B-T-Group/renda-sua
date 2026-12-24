@@ -29,7 +29,7 @@ export function BusinessLocationEditView({ form, navigation }: { form: Form; nav
   }, [location?.name, navigation]);
   if (!location) return null;
 
-  const showMomo = !form.railLoading && !form.isStripeRail;
+  const showMomo = !form.railLoading && !form.isStripeRail && !form.isCashOnlyMarket;
   const expectations = buildLocationExpectations(location, expectationCtx(form, location), (key, fallback) =>
     t(key, fallback)
   );
@@ -49,6 +49,7 @@ export function BusinessLocationEditView({ form, navigation }: { form: Form; nav
       {form.railLoading ? <NoticeBanner tone="info" message={t('common.loading', 'Loading...')} /> : null}
       {showMomo ? <PayoutOption form={form} /> : null}
       {showMomo ? <PayOption form={form} onToggle={setPayOpen} /> : null}
+      <CashAtPickupOption form={form} />
       <AlertsOption form={form} />
       <BasicsOption form={form} />
       <MoreOption form={form} />
@@ -160,6 +161,69 @@ function PayOption({ form, onToggle }: { form: Form; onToggle: (next: boolean) =
         value={form.payAtConfirm}
         onChange={onToggle}
       />
+    </SoftOption>
+  );
+}
+
+function CashAtPickupOption({ form }: { form: Form }) {
+  const { t } = useTranslation();
+  return (
+    <SoftOption
+      art="pay"
+      title={t('cashAtPickup.locationSettings.title', 'Cash at Pickup')}
+      line={
+        form.isCashOnlyMarket
+          ? t(
+              'cashAtPickup.onboarding.cashOnlyStatus',
+              'Cash at Pickup active · Mobile Money coming soon'
+            )
+          : t(
+              'cashAtPickup.locationSettings.line',
+              'Let customers pay cash in store (0% commission).'
+            )
+      }
+      help={t(
+        'cashAtPickup.locationSettings.help',
+        'Customers pay cash directly at pickup with $0 commission and $0 service fee. You can also set an optional maximum cash order total.'
+      )}
+    >
+      {form.isCashOnlyMarket ? (
+        <Text testID="cash-only-location-locked-note">
+          {t(
+            'cashAtPickup.locationSettings.alwaysOnCashOnly',
+            'Cash at Pickup is always enabled in this market while Mobile Money is being set up.'
+          )}
+        </Text>
+      ) : (
+        <SwitchRow
+          label={t('cashAtPickup.locationSettings.acceptToggle', 'Accept Cash at Pickup')}
+          value={form.allowCashAtPickup}
+          onChange={(next) => {
+            form.setAllowCashAtPickup(next);
+            void form.saveCashAtPickup(next);
+          }}
+        />
+      )}
+      <TextInput
+        testID="max-cash-order-amount-input"
+        mode="outlined"
+        keyboardType="numeric"
+        label={t(
+          'cashAtPickup.locationSettings.maxAmountLabel',
+          'Max cash order amount (optional)'
+        )}
+        placeholder={t('cashAtPickup.locationSettings.maxAmountPlaceholder', 'No limit')}
+        value={form.maxCashOrderAmount}
+        onChangeText={form.setMaxCashOrderAmount}
+      />
+      <Button
+        testID="save-cash-at-pickup-settings"
+        mode="contained"
+        loading={form.saving}
+        onPress={() => void form.saveCashAtPickup()}
+      >
+        {t('cashAtPickup.locationSettings.save', 'Save Cash at Pickup settings')}
+      </Button>
     </SoftOption>
   );
 }

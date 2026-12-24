@@ -11,6 +11,7 @@ export type CheckoutMethod = 'STRIPE' | 'MOBILE_MONEY';
 export type VerificationMethod = 'EMAIL' | 'PHONE';
 export type PaymentRail = 'stripe' | 'mobile_money';
 export type PaymentTiming = 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
+export type CheckoutPaymentMethod = 'online' | 'cash_at_pickup';
 export type FulfillmentMethod = 'delivery' | 'pickup' | 'shipping';
 
 /** Stable error codes returned by the preflight endpoint and enforced by POST /orders. */
@@ -42,6 +43,15 @@ export type CheckoutErrorCode =
   | 'DISCOUNT_CODE_SELF_USE_NOT_ALLOWED'
   | 'STRIPE_RETRY_UNSUPPORTED'
   | 'MERCHANT_NOT_ACCEPTING_ORDERS'
+  | 'CASH_PICKUP_PHONE_UNVERIFIED'
+  | 'CASH_PICKUP_MAX_OPEN_ORDERS'
+  | 'CASH_PICKUP_COOLDOWN'
+  | 'CASH_PICKUP_DISABLED'
+  | 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED'
+  | 'CASH_ONLY_MARKET_PICKUP_ONLY'
+  | 'CASH_AT_PICKUP_PICKUP_ONLY'
+  | 'CASH_AT_PICKUP_NOT_ENABLED'
+  | 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED'
   | string; // forward-compatible
 
 export interface CookedFoodStoreClosedHourSlot {
@@ -169,6 +179,16 @@ export interface CheckoutGroup {
   pay_after_merchant_confirm_eligible?: boolean;
   /** True when every line is cooked food (kitchen wording); false for flagged-location goods. */
   all_cooked_food?: boolean;
+  /** True when Cash at Pickup is eligible for this seller group. */
+  cash_at_pickup_eligible?: boolean;
+  /** True when this seller group is priced as Cash at Pickup ($0 commission, $0 service fee). */
+  cash_at_pickup_active?: boolean;
+  /** True when the seller country has no active online payment rail. */
+  cash_only_market?: boolean;
+  /** True when the seller country has an active online payment rail. */
+  has_active_online_rail?: boolean;
+  /** Optional per-location maximum Cash at Pickup order total. */
+  max_cash_order_amount?: number | null;
   /** Eat in / take out can be offered: pickup-eligible and all cooked food or all from a restaurant location. */
   eat_in_eligible?: boolean;
   /** MoMo deposit configuration (when available). */
@@ -272,6 +292,25 @@ export interface ResolvedCheckoutConfig {
   deposit_minimum_applied?: boolean | null;
   deposit_percent?: number | null;
   deposit_status?: 'none' | 'pending' | 'paid' | 'failed' | 'forfeited' | 'refunded' | null;
+  /** True when Cash at Pickup is eligible for all groups in this checkout. */
+  cash_at_pickup_eligible?: boolean;
+  /** True when this preflight is priced as Cash at Pickup ($0 commission, $0 service fee). */
+  cash_at_pickup_active?: boolean;
+  /** True when the market has no active online payment rail (cash-only market). */
+  cash_only_market?: boolean;
+  /** True when the market has an active online payment rail. */
+  has_active_online_rail?: boolean;
+  /** Hoisted per-location maximum Cash at Pickup order total. */
+  max_cash_order_amount?: number | null;
+  /** Authenticated buyer Cash at Pickup standing. */
+  cash_at_pickup_standing?: {
+    eligible: boolean;
+    strikes_90d: number;
+    open_cash_orders: number;
+    max_open_cash_orders: number;
+    cooldown_until: string | null;
+    disabled: boolean;
+  } | null;
   /** Purchase credits that will auto-apply to item subtotals. */
   purchase_credits?: {
     total: number;
@@ -295,6 +334,7 @@ export interface CheckoutPreflightRequest {
   provisional_country?: string;
   fulfillment_method?: FulfillmentMethod;
   payment_timing?: PaymentTiming;
+  payment_method?: CheckoutPaymentMethod;
   mobile_payment_phone_id?: string;
   /** @deprecated Prefer mobile_payment_phone_id */
   phone_number?: string;

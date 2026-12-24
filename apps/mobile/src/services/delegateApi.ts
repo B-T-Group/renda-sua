@@ -181,6 +181,16 @@ export const delegateApi = {
         lastReadMessageId,
       }),
 
+    completeCashPickup: async (orderId: string) => {
+      const res = await api.post<{ success: boolean; message?: string }>(
+        `/delegate/orders/${orderId}/complete-cash-pickup`
+      );
+      if (!res?.success) {
+        throw new Error(res?.message || 'Failed to complete Cash at Pickup order');
+      }
+      return res;
+    },
+
     pickupNoshowPreview: (orderId: string) =>
       api.get(`/delegate/orders/${orderId}/pickup-noshow`),
 
