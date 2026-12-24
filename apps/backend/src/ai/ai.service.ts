@@ -27,9 +27,12 @@ import {
   fetchFittedCleanupImage,
 } from './cleanup-image-fetch';
 import {
+  CLEANUP_QUOTA_CIRCUIT_MS,
   CLEANUP_UNAVAILABLE_MESSAGE,
   CleanupProviderHttpException,
   classifyOpenAiCleanupError,
+  isCleanupQuotaFailure,
+  providerUnavailableHttpStatus,
   reportCleanupProviderFailure,
   type CleanupFailureDiagnostic,
 } from './openai-cleanup-error.util';
@@ -162,6 +165,8 @@ export class AiService {
     'https://api.openai.com/v1/images/generations';
   private static readonly IMAGE_ITEM_VISION_MAX_IMAGES = 10;
   private static readonly IMAGE_FETCH_MAX_BYTES = 10 * 1024 * 1024;
+  private openaiQuotaBlockedUntilMs = 0;
+  private openaiQuotaDiagnostic: CleanupFailureDiagnostic | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -338,6 +343,8 @@ export class AiService {
         diagnostic
       );
     }
+
+    this.throwIfCleanupQuotaCircuitOpen();
 
     try {
       const { buffer, mimeType, filename } =
@@ -563,6 +570,16 @@ export class AiService {
     error: unknown,
     diagnostic: CleanupFailureDiagnostic
   ): never {
+    this.logOpenAiCleanupError(diagnostic);
+    if (diagnostic.kind === 'bad_input') {
+      throw this.badInputCleanupException(diagnostic);
+    }
+    reportCleanupProviderFailure(diagnostic);
+    this.tripCleanupQuotaCircuit(diagnostic);
+    throw this.providerUnavailableException(error, diagnostic);
+  }
+
+  private logOpenAiCleanupError(diagnostic: CleanupFailureDiagnostic): void {
     this.logger.error(
       `OpenAI image edit error: status=${diagnostic.status ?? 'network'} code=${
         diagnostic.code ?? 'unknown'
@@ -570,30 +587,55 @@ export class AiService {
         diagnostic.model ?? 'unknown'
       } message=${diagnostic.message ?? ''}`
     );
-    if (diagnostic.kind === 'bad_input') {
-      throw new CleanupProviderHttpException(
-        {
-          message: 'Failed to cleanup image',
-          error: diagnostic.message || 'The image could not be cleaned up',
-        },
-        HttpStatus.BAD_REQUEST,
-        diagnostic
-      );
-    }
-    reportCleanupProviderFailure(diagnostic);
+  }
+
+  private badInputCleanupException(
+    diagnostic: CleanupFailureDiagnostic
+  ): CleanupProviderHttpException {
+    return new CleanupProviderHttpException(
+      {
+        message: 'Failed to cleanup image',
+        error: diagnostic.message || 'The image could not be cleaned up',
+      },
+      HttpStatus.BAD_REQUEST,
+      diagnostic
+    );
+  }
+
+  private providerUnavailableException(
+    error: unknown,
+    diagnostic: CleanupFailureDiagnostic
+  ): CleanupProviderHttpException {
     const code = (error as { code?: string } | null)?.code;
     if (diagnostic.status === null && code === 'ECONNABORTED') {
-      throw new CleanupProviderHttpException(
+      return new CleanupProviderHttpException(
         'Request timeout. Please try again.',
         HttpStatus.REQUEST_TIMEOUT,
         diagnostic
       );
     }
+    return new CleanupProviderHttpException(
+      CLEANUP_UNAVAILABLE_MESSAGE,
+      providerUnavailableHttpStatus(diagnostic),
+      diagnostic
+    );
+  }
+
+  private tripCleanupQuotaCircuit(diagnostic: CleanupFailureDiagnostic): void {
+    if (!isCleanupQuotaFailure(diagnostic)) return;
+    this.openaiQuotaBlockedUntilMs = Date.now() + CLEANUP_QUOTA_CIRCUIT_MS;
+    this.openaiQuotaDiagnostic = diagnostic;
+  }
+
+  private throwIfCleanupQuotaCircuitOpen(): void {
+    const diagnostic = this.openaiQuotaDiagnostic;
+    if (!diagnostic || Date.now() >= this.openaiQuotaBlockedUntilMs) return;
+    this.logger.warn(
+      `Skipping OpenAI image cleanup: quota circuit open (code=${diagnostic.code})`
+    );
     throw new CleanupProviderHttpException(
       CLEANUP_UNAVAILABLE_MESSAGE,
-      diagnostic.status === 429
-        ? HttpStatus.TOO_MANY_REQUESTS
-        : HttpStatus.SERVICE_UNAVAILABLE,
+      HttpStatus.SERVICE_UNAVAILABLE,
       diagnostic
     );
   }

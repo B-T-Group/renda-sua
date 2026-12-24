@@ -3,10 +3,13 @@ import * as Sentry from '@sentry/nestjs';
 import { AxiosError } from 'axios';
 import { AiService } from './ai.service';
 import {
+  CLEANUP_QUOTA_CIRCUIT_MS,
   CLEANUP_UNAVAILABLE_MESSAGE,
   CleanupProviderHttpException,
   classifyOpenAiCleanupError,
   getCleanupFailureDiagnostic,
+  isCleanupQuotaFailure,
+  providerUnavailableHttpStatus,
   reportCleanupProviderFailure,
   sanitizeProviderMessage,
   toCleanupErrorDetail,
@@ -61,6 +64,33 @@ describe('classifyOpenAiCleanupError', () => {
     expect(d?.kind).toBe('provider');
     expect(d?.status).toBe(status);
     expect(d?.model).toBe('m');
+  });
+
+  it('treats OpenAI quota codes as quota failures on 400 or 429', () => {
+    const quota429 = classifyOpenAiCleanupError(
+      axiosError(429, {
+        error: {
+          code: 'credit_balance_exhausted',
+          type: 'insufficient_quota',
+          message: 'You have no credits remaining',
+        },
+      })
+    )!;
+    const quota400 = classifyOpenAiCleanupError(
+      axiosError(400, { error: { code: 'insufficient_quota', message: 'quota' } })
+    )!;
+    const rateLimit = classifyOpenAiCleanupError(
+      axiosError(429, { error: { code: 'rate_limit_exceeded', message: 'slow' } })
+    )!;
+    expect(isCleanupQuotaFailure(quota429)).toBe(true);
+    expect(isCleanupQuotaFailure(quota400)).toBe(true);
+    expect(isCleanupQuotaFailure(rateLimit)).toBe(false);
+    expect(providerUnavailableHttpStatus(quota429)).toBe(
+      HttpStatus.SERVICE_UNAVAILABLE
+    );
+    expect(providerUnavailableHttpStatus(rateLimit)).toBe(
+      HttpStatus.TOO_MANY_REQUESTS
+    );
   });
 
   it('keeps true bad-input 400s distinguishable by OpenAI code or type', () => {
@@ -134,6 +164,7 @@ describe('Sentry report + detail', () => {
     expect(scope.setTag).toHaveBeenCalledWith('openai_status', '400');
     expect(scope.setTag).toHaveBeenCalledWith('openai_code', 'billing_hard_limit_reached');
     expect(scope.setTag).toHaveBeenCalledWith('openai_model', 'gpt-image-2.6-flare');
+    expect(scope.setTag).toHaveBeenCalledWith('openai_quota', 'yes');
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
   });
 
@@ -188,13 +219,27 @@ describe('AiService.cleanupProductImage error mapping', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it.each([
-    [401, HttpStatus.SERVICE_UNAVAILABLE],
-    [403, HttpStatus.SERVICE_UNAVAILABLE],
-    [404, HttpStatus.SERVICE_UNAVAILABLE],
-    [429, HttpStatus.TOO_MANY_REQUESTS],
-    [500, HttpStatus.SERVICE_UNAVAILABLE],
-  ])('maps %s to the temporarily-unavailable message', async (status, http) => {
-    const e = await failWith(make(), axiosError(status, { error: { code: 'c' } }));
+    [401, HttpStatus.SERVICE_UNAVAILABLE, { error: { code: 'c' } }],
+    [403, HttpStatus.SERVICE_UNAVAILABLE, { error: { code: 'c' } }],
+    [404, HttpStatus.SERVICE_UNAVAILABLE, { error: { code: 'c' } }],
+    [
+      429,
+      HttpStatus.TOO_MANY_REQUESTS,
+      { error: { code: 'rate_limit_exceeded' } },
+    ],
+    [
+      429,
+      HttpStatus.SERVICE_UNAVAILABLE,
+      {
+        error: {
+          code: 'credit_balance_exhausted',
+          type: 'insufficient_quota',
+        },
+      },
+    ],
+    [500, HttpStatus.SERVICE_UNAVAILABLE, { error: { code: 'c' } }],
+  ])('maps %s to HTTP %s', async (status, http, body) => {
+    const e = await failWith(make(), axiosError(status, body));
     expect(e).toBeInstanceOf(CleanupProviderHttpException);
     expect(e.message).toBe(CLEANUP_UNAVAILABLE_MESSAGE);
     expect(e.getStatus()).toBe(http);
@@ -222,6 +267,96 @@ describe('AiService.cleanupProductImage error mapping', () => {
     const timeout = await failWith(make(), axiosError(null, undefined, { code: 'ECONNABORTED' }));
     expect(timeout.message).toBe('Request timeout. Please try again.');
     expect(getCleanupFailureDiagnostic(timeout)?.code).toBe('ECONNABORTED');
+  });
+
+  it('opens a quota circuit so later cleanups skip OpenAI and Sentry', async () => {
+    const service = make();
+    const axiosPost = jest
+      .spyOn(require('axios').default, 'post')
+      .mockRejectedValue(
+        axiosError(429, {
+          error: {
+            code: 'credit_balance_exhausted',
+            type: 'insufficient_quota',
+            message: 'You have no credits remaining',
+          },
+        })
+      );
+    (Sentry.captureException as jest.Mock).mockClear();
+
+    const first = await service
+      .cleanupProductImage({ imageUrl: 'https://x/a.jpg' })
+      .then(
+        () => null,
+        (e) => e
+      );
+    expect(first.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+
+    axiosPost.mockClear();
+    (Sentry.captureException as jest.Mock).mockClear();
+    const second = await service
+      .cleanupProductImage({ imageUrl: 'https://x/a.jpg' })
+      .then(
+        () => null,
+        (e) => e
+      );
+    expect(axiosPost).not.toHaveBeenCalled();
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+    expect(second.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(getCleanupFailureDiagnostic(second)?.code).toBe(
+      'credit_balance_exhausted'
+    );
+  });
+
+  it('calls OpenAI again after the quota circuit expires', async () => {
+    const service = make();
+    const now = 1_700_000_000_000;
+    jest.spyOn(Date, 'now').mockReturnValue(now);
+    const axiosPost = jest
+      .spyOn(require('axios').default, 'post')
+      .mockRejectedValue(
+        axiosError(429, {
+          error: { code: 'credit_balance_exhausted', type: 'insufficient_quota' },
+        })
+      );
+    await service.cleanupProductImage({ imageUrl: 'https://x/a.jpg' }).catch(() => undefined);
+
+    jest.spyOn(Date, 'now').mockReturnValue(now + CLEANUP_QUOTA_CIRCUIT_MS + 1);
+    axiosPost.mockClear();
+    axiosPost.mockRejectedValueOnce(
+      axiosError(429, { error: { code: 'rate_limit_exceeded' } })
+    );
+    const after = await service
+      .cleanupProductImage({ imageUrl: 'https://x/a.jpg' })
+      .then(
+        () => null,
+        (e) => e
+      );
+    expect(axiosPost).toHaveBeenCalled();
+    expect(after.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
+  });
+
+  it('does not open the quota circuit for a true rate-limit 429', async () => {
+    const service = make();
+    const axiosPost = jest
+      .spyOn(require('axios').default, 'post')
+      .mockRejectedValue(
+        axiosError(429, { error: { code: 'rate_limit_exceeded', message: 'slow' } })
+      );
+    await service.cleanupProductImage({ imageUrl: 'https://x/a.jpg' }).catch(() => undefined);
+    axiosPost.mockClear();
+    axiosPost.mockRejectedValueOnce(
+      axiosError(500, { error: { code: 'server_error' } })
+    );
+    const second = await service
+      .cleanupProductImage({ imageUrl: 'https://x/a.jpg' })
+      .then(
+        () => null,
+        (e) => e
+      );
+    expect(axiosPost).toHaveBeenCalled();
+    expect(second.getStatus()).toBe(HttpStatus.SERVICE_UNAVAILABLE);
   });
 
   it('never exposes the diagnostic in the client response body', async () => {
