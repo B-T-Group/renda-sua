@@ -17,6 +17,8 @@ export const CUISINE_LABEL_MAX_LENGTH = 60;
 export const OWNER_ONLY_BUSINESS_LOCATION_FIELDS = [
   'pay_at_confirm',
   'is_restaurant',
+  'allow_cash_at_pickup',
+  'max_cash_order_amount',
   'cuisine_label',
 ] as const;
 
@@ -123,6 +125,22 @@ export class UpdateBusinessLocationDto extends RentalDefaultBufferHoursDto {
   @IsString()
   @MaxLength(CUISINE_LABEL_MAX_LENGTH)
   cuisine_label?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether Cash at Pickup is accepted at this location in online-ready markets (default: true). Always on in cash-only markets.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  allow_cash_at_pickup?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Optional maximum Cash at Pickup order total in the location currency (null = no cap).',
+    nullable: true,
+  })
+  @IsOptional()
+  max_cash_order_amount?: number | null;
 }
 
 /** Keys the service copies into business_locations_set_input (single source of truth). */

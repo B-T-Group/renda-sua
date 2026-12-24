@@ -1407,6 +1407,26 @@ export class BusinessItemsService {
     if (typeof setInput.cuisine_label === 'string') {
       setInput.cuisine_label = setInput.cuisine_label.trim().slice(0, 60) || null;
     }
+    if (setInput.max_cash_order_amount !== undefined) {
+      if (
+        setInput.max_cash_order_amount === null ||
+        setInput.max_cash_order_amount === ''
+      ) {
+        setInput.max_cash_order_amount = null;
+      } else {
+        const parsedCap = Number(setInput.max_cash_order_amount);
+        if (!Number.isFinite(parsedCap) || parsedCap <= 0) {
+          throw new HttpException(
+            {
+              success: false,
+              error: 'max_cash_order_amount must be a positive number or null',
+            },
+            HttpStatus.BAD_REQUEST
+          );
+        }
+        setInput.max_cash_order_amount = Number(parsedCap.toFixed(2));
+      }
+    }
     if (data.is_restaurant === true && loc.is_restaurant !== true) {
       setInput.hours_confirmed = false;
     }
@@ -1446,6 +1466,8 @@ export class BusinessItemsService {
           rental_return_buffer_hours
           is_restaurant
           cuisine_label
+          allow_cash_at_pickup
+          max_cash_order_amount
           mobile_payment_phone {
             id phone_e164 is_verified verified_at
           }

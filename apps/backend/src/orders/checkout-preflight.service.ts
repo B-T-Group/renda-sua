@@ -103,6 +103,13 @@ import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculatio
 import type { CheckoutTaxPreviewLineInput } from '../stripe-tax/stripe-tax-calculation.service';
 import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
 import { requiresAlcoholAgeConfirmation } from './alcohol-age.util';
+import { CashAtPickupService } from './cash-at-pickup.service';
+import {
+  checkMaxCashOrderAmount,
+  isCashAtPickupRequested,
+  isLocationCashAtPickupEnabled,
+} from './cash-at-pickup.util';
+import { isPhoneSigninCapable } from '../users/phone-signin-capable.util';
 
 const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   query GetInventoryForPreflight($ids: [uuid!]!) {
@@ -129,6 +136,8 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         business_id
         is_active
         is_restaurant
+        allow_cash_at_pickup
+        max_cash_order_amount
         hours_confirmed
         pay_at_confirm
         operating_hours
@@ -271,7 +280,9 @@ export class CheckoutPreflightService {
     @Optional()
     private readonly dedicatedCheckoutCoverage?: DedicatedCheckoutCoverageService,
     @Optional()
-    private readonly taxCalculationService?: StripeTaxCalculationService
+    private readonly taxCalculationService?: StripeTaxCalculationService,
+    @Optional()
+    private readonly cashAtPickupService?: CashAtPickupService
   ) {}
 
   private async safeUserId(): Promise<string | null> {
@@ -687,6 +698,53 @@ export class CheckoutPreflightService {
           inv.item?.shipping_enabled === true &&
           this.isValidShippingPrice(inv.item?.shipping_price)
       );
+
+      const hasActiveOnlineRail =
+        typeof this.paymentRoutingService.hasActiveOnlinePaymentRail ===
+        'function'
+          ? await this.paymentRoutingService.hasActiveOnlinePaymentRail(
+              group.sellerCountry
+            )
+          : true;
+      const cashOnlyMarket = !hasActiveOnlineRail;
+      const groupLocation = group.inventoryRows[0]?.business_location;
+      const locationCashEnabled = isLocationCashAtPickupEnabled(
+        groupLocation,
+        hasActiveOnlineRail
+      );
+      const cashAtPickupRequested = isCashAtPickupRequested(dto);
+      const cashAtPickupEligible =
+        !isDiaspora && allPayAtPickup && locationCashEnabled;
+      const cashAtPickupActive =
+        (cashAtPickupRequested || (cashOnlyMarket && fulfillment === 'pickup')) &&
+        fulfillment === 'pickup' &&
+        !isDiaspora;
+
+      if (cashAtPickupRequested && fulfillment !== 'pickup') {
+        blockers.push({
+          code: 'CASH_AT_PICKUP_PICKUP_ONLY',
+          message:
+            'Cash at Pickup is only available for store pickup and eat-in orders.',
+        });
+      } else if (cashAtPickupRequested && isDiaspora) {
+        blockers.push({
+          code: 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED',
+          message:
+            'Cash at Pickup is not available for diaspora orders paid from abroad.',
+        });
+      } else if (cashAtPickupRequested && !locationCashEnabled) {
+        blockers.push({
+          code: 'CASH_AT_PICKUP_NOT_ENABLED',
+          message: `Cash at Pickup is not enabled at ${group.businessName || 'this store'}.`,
+        });
+      }
+      if (cashOnlyMarket && fulfillment !== 'pickup') {
+        blockers.push({
+          code: 'CASH_ONLY_MARKET_PICKUP_ONLY',
+          message:
+            'Online delivery payment is not yet available in this market. Please select Store Pickup or Eat-In with Cash at Pickup.',
+        });
+      }
       
       // Check momo_pay_now_delivery_enabled flag for this fulfillment country
       const momoPayNowDeliveryEnabled = await this.isMarketFlagEnabled(
@@ -776,7 +834,7 @@ export class CheckoutPreflightService {
           message: `Pay at delivery is not supported for card payment sellers.`,
         });
       }
-      if (requestedTiming === 'pay_at_pickup' && rail === 'stripe') {
+      if (requestedTiming === 'pay_at_pickup' && rail === 'stripe' && !cashAtPickupActive) {
         blockers.push({
           code: 'PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED',
           message: `Pay at pickup is not supported for card payment sellers. Pay online when placing your order.`,
@@ -830,7 +888,7 @@ export class CheckoutPreflightService {
         );
       }
 
-      if (rail === 'mobile_money' && dto.phone_number?.trim() && group.sellerCountry) {
+      if (rail === 'mobile_money' && !cashAtPickupActive && dto.phone_number?.trim() && group.sellerCountry) {
         const phoneOk = validatePhoneNumber(
           dto.phone_number.trim(),
           group.sellerCountry
@@ -863,16 +921,18 @@ export class CheckoutPreflightService {
             variant,
             overrides: inv.variant_price_overrides ?? [],
           });
-          const unitPrice = clientUnitPrice(
-            merchantUnitPrice,
-            listingCommissionBpsFor(inv.commission_bps, fulfillment),
-            currency,
-            resolveLegacyClientAnchor({
-              inventory: inv,
-              variant,
-              overrides: inv.variant_price_overrides ?? [],
-            })
-          );
+          const unitPrice = cashAtPickupActive
+            ? Number(merchantUnitPrice)
+            : clientUnitPrice(
+                merchantUnitPrice,
+                listingCommissionBpsFor(inv.commission_bps, fulfillment),
+                currency,
+                resolveLegacyClientAnchor({
+                  inventory: inv,
+                  variant,
+                  overrides: inv.variant_price_overrides ?? [],
+                })
+              );
           itemLines.push({
             business_inventory_id: line.business_inventory_id,
             quantity: line.quantity,
@@ -944,11 +1004,20 @@ export class CheckoutPreflightService {
       }
 
       const totalFee = shippingFee ?? deliveryFee ?? 0;
-      const serviceFee = await this.serviceFeeService.resolve(
-        group.sellerCountry,
-        currency
-      );
+      const serviceFee = cashAtPickupActive
+        ? 0
+        : await this.serviceFeeService.resolve(group.sellerCountry, currency);
       const grandTotal = subtotal + totalFee + serviceFee;
+      const cashCapCheck = checkMaxCashOrderAmount(
+        grandTotal,
+        groupLocation?.max_cash_order_amount
+      );
+      if (cashAtPickupActive && cashCapCheck.exceeded) {
+        blockers.push({
+          code: 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED',
+          message: `This store accepts Cash at Pickup up to ${cashCapCheck.maxAmount} ${currency}.`,
+        });
+      }
       const taxPreview = await this.previewGroupTax({
         rail,
         fulfillment,
@@ -992,7 +1061,9 @@ export class CheckoutPreflightService {
         locationPayAtConfirm: locationPayAfter,
       });
 
-      const depositQuote = this.quoteMomoItemDeposit({
+      const depositQuote = cashAtPickupActive
+        ? null
+        : this.quoteMomoItemDeposit({
         rail,
         // Pay-after (cooked or flagged location) never takes a reservation deposit.
         groupIsCookedFood: groupIsCookedFood || groupIsCookedFoodPayAfter,
@@ -1076,7 +1147,9 @@ export class CheckoutPreflightService {
             verifiedAgentDelivery: dto.verified_agent_delivery === true,
             // Cooked-food groups keep their own pay-after path (createOrder lets
             // them pay_now for delivery without the market flag): never suppress.
-            deliveryPayable: deliveryHasPayableMethod({
+            deliveryPayable:
+              hasActiveOnlineRail &&
+              deliveryHasPayableMethod({
               rail,
               momoPayNowDeliveryEnabled,
               locationPayAfter: deliveryLocationPayAfter,
@@ -1107,6 +1180,11 @@ export class CheckoutPreflightService {
         schedule_allowed: !groupHasCookedFood && !groupIsCookedFoodPayAfter,
         pay_after_merchant_confirm_eligible: groupIsCookedFoodPayAfter,
         all_cooked_food: groupIsCookedFood,
+        cash_at_pickup_eligible: cashAtPickupEligible,
+        cash_at_pickup_active: cashAtPickupActive,
+        cash_only_market: cashOnlyMarket,
+        has_active_online_rail: hasActiveOnlineRail,
+        max_cash_order_amount: cashCapCheck.maxAmount,
         // Eat in / take out choice: pickup-eligible group whose lines are all
         // cooked food or all sold by a restaurant location (same rule as createOrder).
         eat_in_eligible:
@@ -1158,12 +1236,49 @@ export class CheckoutPreflightService {
     let buyerRail: 'stripe' | 'mobile_money' | null = null;
     let canPayWithWallet: boolean | null = null;
     let walletBalance: number | null = null;
+    let cashAtPickupStanding: {
+      eligible: boolean;
+      strikes_90d: number;
+      open_cash_orders: number;
+      max_open_cash_orders: number;
+      cooldown_until: string | null;
+      disabled: boolean;
+    } | null = null;
+    const anyCashAtPickupActive = groups.some((g) => g.cash_at_pickup_active === true);
+    const anyCashAtPickupEligible = groups.some((g) => g.cash_at_pickup_eligible === true);
 
     if (isAuthenticated) {
       try {
         const user = await this.hasuraUserService.getUser();
         if (user?.id) {
           buyerRail = await this.paymentRoutingService.resolveRailForUser(user.id);
+          if (
+            this.cashAtPickupService &&
+            (anyCashAtPickupActive || anyCashAtPickupEligible) &&
+            user.client?.id
+          ) {
+            const standing = await this.cashAtPickupService.getBuyerCashStanding({
+              userId: user.id,
+              clientId: user.client.id,
+              hasVerifiedPhone: isPhoneSigninCapable(user),
+            });
+            cashAtPickupStanding = {
+              eligible: standing.eligible,
+              strikes_90d: standing.strikes90d,
+              open_cash_orders: standing.openCashOrdersCount,
+              max_open_cash_orders: standing.maxOpenCashOrders,
+              cooldown_until: standing.cooldownUntil,
+              disabled: standing.disabled,
+            };
+            if (anyCashAtPickupActive && !standing.eligible && standing.blockerCode) {
+              blockers.push({
+                code: standing.blockerCode,
+                message:
+                  standing.blockerMessage ??
+                  'Cash at Pickup is currently unavailable for your account.',
+              });
+            }
+          }
           if (groups.length === 1 && groups[0].currency) {
             const account = await this.hasuraSystemService.getAccount(
               user.id,
@@ -1309,6 +1424,17 @@ export class CheckoutPreflightService {
       deposit_percent: groups[0]?.deposit_percent,
       momo_pay_now_delivery_enabled: groups[0]?.momo_pay_now_delivery_enabled,
       requires_age_confirmation: requiresAlcoholAgeConfirmation(inventories),
+      cash_at_pickup_eligible:
+        groups.length > 0 &&
+        groups.every((g) => g.cash_at_pickup_eligible === true),
+      cash_at_pickup_active: anyCashAtPickupActive,
+      cash_only_market:
+        groups.length > 0 && groups.every((g) => g.cash_only_market === true),
+      has_active_online_rail:
+        groups.length > 0 &&
+        groups.some((g) => g.has_active_online_rail === true),
+      max_cash_order_amount: groups[0]?.max_cash_order_amount ?? null,
+      cash_at_pickup_standing: cashAtPickupStanding,
     };
   }
 

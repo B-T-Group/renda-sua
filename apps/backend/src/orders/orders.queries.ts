@@ -43,6 +43,8 @@ export const GET_ORDERS = gql`
       payment_method
       payment_status
       payment_source
+      cash_collected_at
+      cash_collected_by_user_id
       payment_timing
       reconciliation_status
       fulfillment_method
@@ -913,6 +915,8 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       items_tax_exempt
       business_net_total
       payment_source
+      cash_collected_at
+      cash_collected_by_user_id
       discount_amount
       tax_jurisdiction
       tax_breakdown

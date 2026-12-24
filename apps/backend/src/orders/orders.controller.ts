@@ -1033,6 +1033,53 @@ export class OrdersController {
     });
   }
 
+  @Get('cash-pickup/standing')
+  @ApiOperation({
+    summary: 'Get authenticated client Cash at Pickup standing',
+    description:
+      'Returns active 90-day no-show strikes, open Cash at Pickup order count, and cooldown/disabled state.',
+  })
+  @ApiResponse({ status: 200, description: 'Client Cash at Pickup standing' })
+  getMyCashPickupStanding() {
+    return this.ordersService.getMyCashPickupStanding();
+  }
+
+  @Post(':orderId/complete-cash-pickup')
+  @ApiOperation({
+    summary: 'Complete a Cash at Pickup order after receiving cash',
+    description:
+      'Business owner completes a ready_for_pickup Cash at Pickup order upon receiving cash. Zero commission, zero service fee, zero wallet movement.',
+  })
+  @ApiParam({ name: 'orderId', description: 'Order ID' })
+  @ApiResponse({ status: 200, description: 'Cash at Pickup order completed' })
+  completeCashPickupOrder(@Param('orderId') orderId: string) {
+    return this.ordersService.completeCashPickupOrder(orderId);
+  }
+
+  @Post(':orderId/cash-pickup-strike/dispute')
+  @ApiOperation({
+    summary: 'Dispute a Cash at Pickup no-show strike within 24 hours',
+    description:
+      'Client submits a dispute explanation within 24 hours of a recorded no-show strike.',
+  })
+  @ApiParam({ name: 'orderId', description: 'Order ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['notes'],
+      properties: {
+        notes: { type: 'string' },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Strike dispute submitted' })
+  disputeCashPickupStrike(
+    @Param('orderId') orderId: string,
+    @Body() body: { notes: string }
+  ) {
+    return this.ordersService.disputeCashPickupStrike(orderId, body?.notes);
+  }
+
   @Get(':orderId/pickup-noshow')
   @ApiOperation({
     summary: 'Preview a pickup no-show cancel',

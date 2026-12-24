@@ -31,6 +31,8 @@ export type OrderStatusUpdateOptions = {
   viaConfirmEndpoint?: boolean;
   /** Business fail-pickup from ready_for_pickup (POST /orders/:id/fail-pickup). */
   viaFailPickupEndpoint?: boolean;
+  /** Business/delegate Cash at Pickup completion from ready_for_pickup (POST /orders/:id/complete-cash-pickup). */
+  viaCashPickupCompleteEndpoint?: boolean;
   /**
    * Cancel compare-and-set: the status the caller validated. If the order is no
    * longer in this status (or is already cancelled), throw 409 before any write.
@@ -227,6 +229,13 @@ export class OrderStatusService {
         options?.viaFailPickupEndpoint,
         isBusinessOwner
       );
+    } else if (
+      order.current_status === 'ready_for_pickup' &&
+      newStatus === 'complete' &&
+      options?.viaCashPickupCompleteEndpoint &&
+      isBusinessOwner
+    ) {
+      // Cash at Pickup completion authorized via POST /orders/:orderId/complete-cash-pickup
     } else if (!validTransitions.includes(newStatus)) {
       const replay = this.replaySameStatus(order, newStatus, options);
       if (replay) return replay;

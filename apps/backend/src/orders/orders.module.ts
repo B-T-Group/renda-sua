@@ -28,6 +28,7 @@ import { StripeTaxModule } from '../stripe-tax/stripe-tax.module';
 import { StripeAuthReconcilerService } from '../stripe-payments/stripe-auth-reconciler.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { CheckoutPreflightService } from './checkout-preflight.service';
+import { CashAtPickupService } from './cash-at-pickup.service';
 import { FailedDeliveriesController } from './failed-deliveries.controller';
 import { AdminFailedDeliveriesController } from './admin-failed-deliveries.controller';
 import { FailedDeliveriesService } from './failed-deliveries.service';
@@ -183,6 +184,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     FailedPickupsService,
     OrderPaymentCallbackHandler,
     CheckoutPreflightService,
+    CashAtPickupService,
     CancellationPolicyService,
     OrderCleanupService,
     OrderCleanupCronService,
@@ -221,6 +223,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     CookedFoodPickupFlowService,
   ],
   exports: [
+    CashAtPickupService,
     OrdersService,
     BusinessOrderSalesService,
     OrderStatusService,
