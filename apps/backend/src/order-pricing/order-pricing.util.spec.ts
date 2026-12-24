@@ -56,6 +56,22 @@ describe('order-pricing.util', () => {
     expect(p.lines.reduce((s, l) => s + l.clientLineTotal, 0)).toBeCloseTo(27.98, 2);
   });
 
+  it('prices each line with its own location commission', () => {
+    const p = buildNetPricing({
+      lines: [
+        { merchantUnitPrice: 10000, quantity: 1, commissionRateBps: 700 },
+        { merchantUnitPrice: 10000, quantity: 1, commissionRateBps: 500 },
+      ],
+      commissionRateBps: 500,
+      promoApplied: false,
+      currency: 'XAF',
+    });
+    expect(p.lines[0].clientUnitPrice).toBe(10700);
+    expect(p.lines[1].clientUnitPrice).toBe(10500);
+    expect(p.clientItemsSubtotal).toBe(21200);
+    expect(p.merchantItemsSubtotal).toBe(20000);
+  });
+
   it('promoApplied=true yields zero commission and buyer pays merchant price', () => {
     const p = buildNetPricing({
       lines: [{ merchantUnitPrice: 3000, quantity: 2 }],

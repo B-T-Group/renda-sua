@@ -159,6 +159,8 @@ export interface NetPricingLineInput {
    * derived from that discounted buyer price, so the buyer's discount and total never drift.
    */
   buyerUnitPrice?: number | null;
+  /** Location rate for this line. Falls back to the order rate when omitted. */
+  commissionRateBps?: number | null;
 }
 
 export interface NetPricingLine {
@@ -198,11 +200,12 @@ export function buildNetPricing(params: {
   let exactLinesMinor = 0;
   const lines = params.lines.map((line) => {
     const qty = Math.max(0, Math.floor(Number(line.quantity) || 0));
+    const lineBps = lineCommissionBps(line.commissionRateBps, bps, params.promoApplied);
     if (line.buyerUnitPrice != null && Number.isFinite(Number(line.buyerUnitPrice))) {
       const buyerUnit = Math.max(0, Number(line.buyerUnitPrice));
       const exact = buyerUnit * factor * qty;
       const lineMinor = Math.round(exact);
-      const merchantLine = merchantMinorFromBuyerMinor(lineMinor, bps);
+      const merchantLine = merchantMinorFromBuyerMinor(lineMinor, lineBps);
       const commissionLine = lineMinor - merchantLine;
       merchantMinor += merchantLine;
       commissionMinor += commissionLine;
@@ -220,7 +223,7 @@ export function buildNetPricing(params: {
     const unitMinor = Math.max(0, toMinor(line.merchantUnitPrice, params.currency));
     const unitCommission = anchoredUnitCommissionMinor(
       line.merchantUnitPrice,
-      bps,
+      lineBps,
       params.currency,
       line.anchor
     );
@@ -248,6 +251,16 @@ export function buildNetPricing(params: {
     commissionAmount: fromMinor(commissionMinor, params.currency),
     clientItemsSubtotal: fromMinor(merchantMinor + commissionMinor, params.currency),
   };
+}
+
+function lineCommissionBps(
+  lineBps: number | null | undefined,
+  orderBps: number,
+  promoApplied: boolean
+): number {
+  if (promoApplied) return 0;
+  if (lineBps == null || !Number.isFinite(Number(lineBps))) return orderBps;
+  return Math.max(0, Number(lineBps));
 }
 
 /**

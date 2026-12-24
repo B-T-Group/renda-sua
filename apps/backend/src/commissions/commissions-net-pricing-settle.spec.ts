@@ -103,6 +103,68 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
     ]);
   });
 
+  it('credits each location wallet its share of a mixed-location order', async () => {
+    const hasura = {
+      executeQuery: jest.fn().mockImplementation((query: string) => {
+        if (String(query).includes('OrderItemLocations')) {
+          return Promise.resolve({
+            order_items: [
+              {
+                quantity: 1,
+                merchant_unit_price: 10000,
+                business_inventory: { business_location_id: 'shop' },
+              },
+              {
+                quantity: 1,
+                merchant_unit_price: 10000,
+                business_inventory: { business_location_id: 'resto' },
+              },
+            ],
+          });
+        }
+        return Promise.resolve({
+          orders_by_pk: {
+            pricing_version: 2,
+            merchant_items_subtotal: 20000,
+            commission_amount: 1200,
+            commission_rate_bps: 500,
+            commission_promo_applied: false,
+            item_tax_amount: 0,
+            business_net_total: 20000,
+          },
+        });
+      }),
+      executeMutation: jest.fn().mockResolvedValue({}),
+    };
+    const service = new CommissionsService(
+      {} as any,
+      hasura as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { consumePromoOrder: jest.fn(), restorePromoOrder: jest.fn() } as any
+    );
+    jest.spyOn(service, 'getRendasuaHQUser').mockResolvedValue({ id: 'hq-1' });
+    jest.spyOn(service, 'getActivePartners').mockResolvedValue([]);
+    const pay = jest.spyOn(service as any, 'payCommission').mockResolvedValue(undefined);
+
+    await service.distributeItemCommissions({
+      ...order,
+      business_location_id: 'resto',
+      currency: 'XAF',
+      service_fee: 0,
+    });
+
+    const businessPays = pay.mock.calls
+      .filter((call) => call[2] === 'business')
+      .map((call) => [call[7], call[4]]);
+    expect(businessPays).toEqual([
+      ['shop', 10000],
+      ['resto', 10000],
+    ]);
+  });
+
   it('legacy orders keep the legacy settlement', async () => {
     const { service, legacy } = createService({ pricing_version: 1 });
     legacy.mockResolvedValue(undefined);
