@@ -283,6 +283,7 @@ import { OrderReassignmentService } from './order-reassignment.service';
 import { OrderSystemJobsService } from './order-system-jobs.service';
 import { WaitAndExecuteScheduleService } from './wait-and-execute-schedule.service';
 import { checkFoodOrderable } from '../food/food-order-guard.util';
+import { checkoutLocationIds } from './location-pause.util';
 import {
   checkoutServingWindow,
   scheduledSlotFitsServingWindow,
@@ -16609,6 +16610,45 @@ export class OrdersService {
     return address;
   }
 
+  /** Block checkout when any cart location, or the business, is paused. */
+  private async assertCheckoutLocationsAccepting(
+    rows: Array<{
+      business_location_id?: string | null;
+      business_location?: { id?: string | null } | null;
+    }>,
+    businessId: string
+  ): Promise<void> {
+    if (await this.checkoutLocationsAccepting(rows, businessId)) return;
+    throw new HttpException(
+      {
+        success: false,
+        error: 'MERCHANT_PAUSED',
+        message:
+          'This merchant is temporarily not accepting orders. Please try again later.',
+      },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async checkoutLocationsAccepting(
+    rows: Array<{
+      business_location_id?: string | null;
+      business_location?: { id?: string | null } | null;
+    }>,
+    businessId: string
+  ): Promise<boolean> {
+    const locationIds = checkoutLocationIds(rows);
+    if (locationIds.length === 0) {
+      return this.orderAcceptanceService.isBusinessAcceptingOrders(businessId);
+    }
+    for (const locationId of locationIds) {
+      const open =
+        await this.orderAcceptanceService.isLocationAcceptingOrders(locationId);
+      if (!open) return false;
+    }
+    return true;
+  }
+
   /**
    * Create a new order with validation and fund withholding
    */
@@ -16915,26 +16955,10 @@ export class OrdersService {
     }
 
     const merchantBusinessId = businessIds[0] as string;
-    const merchantLocationId =
-      businessInventories[0].business_location?.id ?? '';
-    const merchantAccepting = merchantLocationId
-      ? await this.orderAcceptanceService.isLocationAcceptingOrders(
-          merchantLocationId
-        )
-      : await this.orderAcceptanceService.isBusinessAcceptingOrders(
-          merchantBusinessId
-        );
-    if (!merchantAccepting) {
-      throw new HttpException(
-        {
-          success: false,
-          error: 'MERCHANT_PAUSED',
-          message:
-            'This merchant is temporarily not accepting orders. Please try again later.',
-        },
-        HttpStatus.BAD_REQUEST
-      );
-    }
+    await this.assertCheckoutLocationsAccepting(
+      businessInventories,
+      merchantBusinessId
+    );
 
     this.assertCookedFoodAsapOnly(businessInventories, orderData.delivery_window);
 
