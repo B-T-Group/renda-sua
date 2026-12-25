@@ -1,9 +1,37 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
 
+export const AGENT_CONTRACT_ID_TYPES = [
+  'id_card',
+  'passport',
+  'driver_license',
+] as const;
+
+export type AgentContractIdType = (typeof AGENT_CONTRACT_ID_TYPES)[number];
+
+export const AGENT_CONTRACT_ACTIVITIES = [
+  'business_development',
+  'courier',
+  'both',
+] as const;
+
+export type AgentContractActivity = (typeof AGENT_CONTRACT_ACTIVITIES)[number];
+
+export interface AgentContractEnsureBody {
+  language?: 'en' | 'fr';
+  nationality?: string;
+  idType?: string;
+  idNumber?: string;
+  idIssueDate?: string;
+  idExpiryDate?: string;
+  activity?: AgentContractActivity;
+}
+
 export interface AgentContractLanguageNeeds {
   needsNationality: boolean;
   needsIdNumber: boolean;
+  needsIdDetails?: boolean;
+  needsActivity?: boolean;
 }
 
 export interface AgentContractStatus {
@@ -15,6 +43,8 @@ export interface AgentContractStatus {
   byLanguage?: Record<'en' | 'fr', AgentContractLanguageNeeds>;
   needsNationality: boolean;
   needsIdNumber: boolean;
+  needsIdDetails?: boolean;
+  needsActivity?: boolean;
   missingPhone: boolean;
   missingEmail: boolean;
   signerEmail: string | null;
@@ -102,7 +132,7 @@ export function useAgentContract(enabled = true) {
   const submit = useCallback(
     async (
       path: 'ensure' | 'resend' | 'refresh',
-      body?: { language?: 'en' | 'fr'; nationality?: string; idNumber?: string }
+      body?: AgentContractEnsureBody
     ): Promise<AgentContractStatus | null> => {
       setLoading(true);
       setError(null);
