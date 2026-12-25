@@ -26,6 +26,7 @@ const mockState = {
   actions: [] as { kind?: string; title: string; count?: number }[],
   verification: null as Record<string, unknown> | null,
   reelsEnabled: false,
+  setupComplete: undefined as boolean | undefined,
 };
 const mockSaveFocus = jest.fn(async () => undefined);
 const mockShare = jest.fn(async () => undefined);
@@ -40,7 +41,13 @@ jest.mock('../../contexts/UserProfileContext', () => ({
     profile: {
       id: 'u1',
       currency: 'XAF',
-      business: { id: 'b1', name: 'Boutique', main_interest: mockState.focus, main_interest_confirmed_at: null },
+      business: {
+        id: 'b1',
+        name: 'Boutique',
+        main_interest: mockState.focus,
+        main_interest_confirmed_at: null,
+        setup_complete: mockState.setupComplete,
+      },
     },
   }),
 }));
@@ -455,6 +462,21 @@ describe('business Home', () => {
       expect(screen.getByTestId('home-orders-empty').closest('[data-testid="home-side-column"]')).toBeNull();
     } finally {
       window.matchMedia = original;
+    }
+  });
+
+  it('skips the setup-card skeleton and reveals Home immediately when business.setup_complete is true', () => {
+    mockState.setupComplete = true;
+    mockState.verificationLoaded = false;
+    mockState.verification = null;
+    try {
+      renderHome();
+      expect(screen.queryByTestId('business-operational-setup-card-skeleton')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('business-operational-setup-card')).not.toBeInTheDocument();
+      expect(screen.getByTestId('home-today-block')).toBeInTheDocument();
+    } finally {
+      mockState.setupComplete = undefined;
+      mockState.verificationLoaded = true;
     }
   });
 });

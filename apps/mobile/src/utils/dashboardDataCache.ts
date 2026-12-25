@@ -10,6 +10,7 @@
 import type { DashboardAggregates } from '../types/business/dashboard';
 import type { MeResponse, MeUser } from '../types/me';
 import type { BusinessVerificationStatus } from '../services/businessVerificationApi';
+import type { AgentContractStatus } from '../services/agentContractApi';
 
 export type CacheEntry<T> = { value: T; updatedAt: number };
 
@@ -22,12 +23,14 @@ export const DASHBOARD_CACHE_KEYS = {
   aggregates: 'dashboard:aggregates',
   profileMe: 'dashboard:profileMe',
   verification: 'dashboard:verification',
+  agentContract: 'agent:contractStatus',
 } as const;
 
 let generation = 0;
 let aggregatesCache: CacheEntry<DashboardAggregates> | null = null;
 let profileCache: CacheEntry<ProfileMeCache> | null = null;
 let verificationCache: CacheEntry<BusinessVerificationStatus> | null = null;
+let agentContractCache: CacheEntry<AgentContractStatus> | null = null;
 const inflight = new Map<string, Promise<unknown>>();
 
 export function getDashboardCacheGeneration(): number {
@@ -66,6 +69,14 @@ export function getVerificationStatusCache(): CacheEntry<BusinessVerificationSta
 
 export function setVerificationStatusCache(value: BusinessVerificationStatus): void {
   verificationCache = { value, updatedAt: Date.now() };
+}
+
+export function getAgentContractStatusCache(): CacheEntry<AgentContractStatus> | null {
+  return agentContractCache;
+}
+
+export function setAgentContractStatusCache(value: AgentContractStatus): void {
+  agentContractCache = { value, updatedAt: Date.now() };
 }
 
 export function isCoreDashboardCacheFresh(maxAgeMs: number): boolean {
@@ -142,5 +153,6 @@ export function clearDashboardDataCache(): void {
   aggregatesCache = null;
   profileCache = null;
   verificationCache = null;
+  agentContractCache = null;
   inflight.clear();
 }

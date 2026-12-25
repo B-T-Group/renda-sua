@@ -25,29 +25,79 @@ interface StatusResponse {
   data: AgentContractStatus;
 }
 
+const CONTRACT_CACHE_TTL_MS = 10_000;
+let cachedStatus: { value: AgentContractStatus; updatedAt: number; api: unknown } | null = null;
+let inflightRequest: { promise: Promise<AgentContractStatus>; api: unknown } | null = null;
+
+export function clearAgentContractCache(): void {
+  cachedStatus = null;
+  inflightRequest = null;
+}
+
 export function useAgentContract(enabled = true) {
   const api = useApiClient();
-  const [status, setStatus] = useState<AgentContractStatus | null>(null);
-  const [loading, setLoading] = useState(enabled);
+  const initialCached =
+    enabled &&
+    cachedStatus &&
+    cachedStatus.api === api &&
+    Date.now() - cachedStatus.updatedAt < CONTRACT_CACHE_TTL_MS
+      ? cachedStatus.value
+      : null;
+  const [status, setStatus] = useState<AgentContractStatus | null>(initialCached);
+  const [loading, setLoading] = useState(enabled && !initialCached);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    if (!enabled) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.get<StatusResponse>('/agent-contracts/status');
-      setStatus(res.data.data);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || err?.message || 'Failed to load agreement');
-    } finally {
-      setLoading(false);
-    }
-  }, [api, enabled]);
+  const load = useCallback(
+    async (force = false) => {
+      if (!enabled) return;
+      if (
+        !force &&
+        cachedStatus &&
+        cachedStatus.api === api &&
+        Date.now() - cachedStatus.updatedAt < CONTRACT_CACHE_TTL_MS
+      ) {
+        setStatus(cachedStatus.value);
+        setLoading(false);
+        setError(null);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        let promise: Promise<AgentContractStatus>;
+        if (!force && inflightRequest && inflightRequest.api === api) {
+          promise = inflightRequest.promise;
+        } else {
+          promise = api
+            .get<StatusResponse>('/agent-contracts/status')
+            .then((res) => {
+              const data = res.data.data;
+              cachedStatus = { value: data, updatedAt: Date.now(), api };
+              return data;
+            })
+            .finally(() => {
+              if (inflightRequest?.promise === promise) {
+                inflightRequest = null;
+              }
+            });
+          inflightRequest = { promise, api };
+        }
+        const data = await promise;
+        setStatus(data);
+      } catch (err: any) {
+        setError(err?.response?.data?.message || err?.message || 'Failed to load agreement');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [api, enabled]
+  );
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load]);
+
+  const reload = useCallback(() => load(true), [load]);
 
   const submit = useCallback(
     async (
@@ -58,8 +108,10 @@ export function useAgentContract(enabled = true) {
       setError(null);
       try {
         const res = await api.post<StatusResponse>(`/agent-contracts/${path}`, body ?? {});
-        setStatus(res.data.data);
-        return res.data.data;
+        const data = res.data.data;
+        cachedStatus = { value: data, updatedAt: Date.now(), api };
+        setStatus(data);
+        return data;
       } catch (err: any) {
         setError(err?.response?.data?.message || err?.message || 'Failed to update agreement');
         return null;
@@ -70,5 +122,5 @@ export function useAgentContract(enabled = true) {
     [api]
   );
 
-  return { status, loading, error, reload: load, submit };
+  return { status, loading, error, reload, submit };
 }

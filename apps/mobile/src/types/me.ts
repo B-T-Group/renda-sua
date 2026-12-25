@@ -23,6 +23,9 @@ export interface MeUser {
     id?: string;
     name?: string;
     is_verified?: boolean;
+    lifecycle_status?: string | null;
+    can_accept_orders?: boolean;
+    setup_complete?: boolean;
     main_interest?: 'sell_items' | 'rent_items' | 'both';
     /** Null = the business never picked a focus; ask "What does your business do?" once. */
     main_interest_confirmed_at?: string | null;

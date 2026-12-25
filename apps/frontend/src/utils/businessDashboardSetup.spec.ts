@@ -36,18 +36,18 @@ function makeStatus(
 }
 
 describe('resolveDashboardSetupState (PE-195 simplified non-Stripe onboarding)', () => {
-  it('shows only 2 steps (contract + products) for non-Stripe merchants and no MoMo payout step', () => {
+  it('shows only 1 step (contract) for non-Stripe merchants with no products or MoMo payout step', () => {
     const state = resolveDashboardSetupState(makeStatus());
     expect(state.visible).toBe(true);
     expect(state.doneCount).toBe(0);
-    expect(state.totalCount).toBe(2);
+    expect(state.totalCount).toBe(1);
     expect(state.contract.done).toBe(false);
-    expect(state.products.applicable).toBe(true);
-    expect(state.products.done).toBe(false);
+    expect(state.products.applicable).toBe(false);
+    expect(state.products.done).toBe(true);
     expect(state.payouts.applicable).toBe(false);
   });
 
-  it('hides the card for non-Stripe merchants once contract and first product are done even when MoMo phone is unconfirmed', () => {
+  it('hides the card for non-Stripe merchants once contract is signed even with zero items and unconfirmed MoMo phone', () => {
     const state = resolveDashboardSetupState(
       makeStatus({
         lifecycle_status: 'active',
@@ -62,42 +62,14 @@ describe('resolveDashboardSetupState (PE-195 simplified non-Stripe onboarding)',
         },
         steps: {
           agreement: { complete: true },
-          catalog: { complete: true, hasApprovedItem: true },
+          catalog: { complete: false, hasApprovedItem: false, hasPendingItem: false },
           mobilePaymentPhone: { complete: false, status: 'unverified' },
         },
       })
     );
     expect(state.visible).toBe(false);
-    expect(state.doneCount).toBe(2);
-    expect(state.totalCount).toBe(2);
-  });
-
-  it('counts a pending first product as the catalog step done', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        lifecycle_status: 'active',
-        contract: {
-          complete: true,
-          status: 'signed',
-          version: 'v2',
-          acceptedAt: '2026-12-01T00:00:00Z',
-          contractId: null,
-          canDownload: true,
-          boldSignEnabled: false,
-        },
-        steps: {
-          agreement: { complete: true },
-          catalog: {
-            complete: false,
-            hasApprovedItem: false,
-            hasPendingItem: true,
-          },
-          mobilePaymentPhone: { complete: false, status: 'unverified' },
-        },
-      })
-    );
-    expect(state.products.done).toBe(true);
-    expect(state.visible).toBe(false);
+    expect(state.doneCount).toBe(1);
+    expect(state.totalCount).toBe(1);
   });
 
   it('keeps Stripe-rail merchants on contract + Stripe payout setup unchanged', () => {

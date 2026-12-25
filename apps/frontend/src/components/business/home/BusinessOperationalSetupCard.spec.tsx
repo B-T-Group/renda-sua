@@ -78,12 +78,12 @@ describe('BusinessOperationalSetupCard', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('renders only Sign your contract and Add your first products for non-Stripe merchants', () => {
+  it('renders only Sign your contract for non-Stripe merchants without an item step', () => {
     renderCard(makeStatus());
     expect(screen.getByTestId('business-setup-step-contract')).toBeTruthy();
-    expect(screen.getByTestId('business-setup-step-products')).toBeTruthy();
+    expect(screen.queryByTestId('business-setup-step-products')).toBeNull();
     expect(screen.queryByTestId('business-setup-step-payouts')).toBeNull();
-    expect(screen.getByTestId('business-setup-progress-chip').textContent).toContain('0 of 2 done');
+    expect(screen.getByTestId('business-setup-progress-chip').textContent).toContain('0 of 1 done');
   });
 
   it('renders Stripe payout step for Stripe-rail merchants', () => {
@@ -106,7 +106,6 @@ describe('BusinessOperationalSetupCard', () => {
     renderCard(makeStatus());
     expect(screen.getByText('Finalisez la configuration de votre boutique')).toBeTruthy();
     expect(screen.getByText('Signer le contrat')).toBeTruthy();
-    expect(screen.getByText('Ajouter des produits')).toBeTruthy();
   });
 
   it('shows a skeleton instead of stale pending steps while the status is loading or refreshing', () => {

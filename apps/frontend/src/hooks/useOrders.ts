@@ -162,6 +162,8 @@ export interface OrderFilters {
 interface UseOrdersOptions {
   /** When false, skips the initial fetch (e.g. when user is not signed in). Default true. */
   enabled?: boolean;
+  /** Optional server-side row cap (GET /orders?limit=N). */
+  limit?: number;
 }
 
 interface UseOrdersReturn {
@@ -174,6 +176,7 @@ interface UseOrdersReturn {
 
 export const useOrders = (options?: UseOrdersOptions): UseOrdersReturn => {
   const enabled = options?.enabled !== false;
+  const limit = options?.limit;
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
@@ -213,6 +216,10 @@ export const useOrders = (options?: UseOrdersOptions): UseOrdersReturn => {
           }
         }
 
+        if (typeof limit === 'number' && limit > 0) {
+          queryParams.append('limit', String(limit));
+        }
+
         const url = queryParams.toString()
           ? `/orders?${queryParams.toString()}`
           : '/orders';
@@ -232,7 +239,7 @@ export const useOrders = (options?: UseOrdersOptions): UseOrdersReturn => {
         if (!silent) setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, limit]
   );
 
   const refreshOrders = useCallback(async (silent = false) => {

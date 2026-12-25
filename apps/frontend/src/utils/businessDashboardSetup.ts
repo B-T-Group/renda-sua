@@ -100,8 +100,8 @@ export function resolveDashboardSetupState(
   let payoutsDone = true;
   let payoutsInProgress = false;
 
-  let productsApplicable = false;
-  let productsDone = true;
+  const productsApplicable = false;
+  const productsDone = true;
 
   if (isStripe) {
     payoutsApplicable = true;
@@ -112,15 +112,6 @@ export function resolveDashboardSetupState(
       !payoutsDone &&
       (sc?.connected === true ||
         (sc?.status != null && sc.status !== 'not_started'));
-  } else if (isMobileMoney) {
-    productsApplicable = true;
-    const cat = status.steps?.catalog;
-    productsDone =
-      cat?.complete === true ||
-      cat?.hasApprovedItem === true ||
-      cat?.hasPendingItem === true ||
-      cat?.hasApprovedRental === true ||
-      cat?.hasPendingRental === true;
   }
 
   const secondStepApplicable = payoutsApplicable || productsApplicable;

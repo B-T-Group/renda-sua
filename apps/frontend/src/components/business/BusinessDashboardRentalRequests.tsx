@@ -48,7 +48,7 @@ export function BusinessDashboardRentalRequests({
   const [requestsLoaded, setRequestsLoaded] = useState(false);
   const wantsRequests = show !== 'returns';
   const wantsReturns = show !== 'requests';
-  const enabled = wantsRequests && loaded && (homeBlock || flags.rentals_dashboard_requests_enabled === true);
+  const enabled = wantsRequests && (homeBlock || (loaded && flags.rentals_dashboard_requests_enabled === true));
   const returns = useBusinessReturnConfirmations(
     wantsReturns && loaded && flags.rentals_renter_return_report_enabled === true
   );

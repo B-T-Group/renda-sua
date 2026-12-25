@@ -882,7 +882,26 @@ export const GET_OPEN_ORDERS = gql`
       business_net_total
       total_amount
       currency
+      fulfillment_timing
+      preferred_delivery_time
       estimated_delivery_time
+      promised_fulfill_by
+      delivery_time_window_id
+      delivery_time_windows(order_by: { is_confirmed: desc, created_at: desc }, limit: 5) {
+        id
+        slot_id
+        preferred_date
+        time_slot_start
+        time_slot_end
+        is_confirmed
+        slot {
+          id
+          slot_name
+          slot_type
+          start_time
+          end_time
+        }
+      }
       special_instructions
       requires_fast_delivery
       per_km_delivery_fee

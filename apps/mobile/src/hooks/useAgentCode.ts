@@ -1,30 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
-import { agentApi } from '../services/agentApi';
+import { useCallback, useMemo } from 'react';
+import { useProfileMe } from './useProfileMe';
 
 /** Prefers user-level referral_code; falls back to legacy agent_code. */
 export function useAgentCode() {
-  const [agentCode, setAgentCode] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { me, loading, refetch: refetchMe } = useProfileMe(true);
 
-  const fetchCode = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await agentApi.users.getMe();
-      const code =
-        res?.user?.referral_code?.trim() ||
-        res?.user?.agent?.agent_code?.trim() ||
-        null;
-      setAgentCode(code || null);
-    } catch {
-      setAgentCode(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const agentCode = useMemo(() => {
+    const code =
+      me?.referral_code?.trim() ||
+      me?.agent?.agent_code?.trim() ||
+      null;
+    return code || null;
+  }, [me?.referral_code, me?.agent?.agent_code]);
 
-  useEffect(() => {
-    fetchCode();
-  }, [fetchCode]);
+  const refetch = useCallback(async () => {
+    await refetchMe({ silent: false });
+  }, [refetchMe]);
 
-  return { agentCode, loading, refetch: fetchCode };
+  return { agentCode, loading, refetch };
 }

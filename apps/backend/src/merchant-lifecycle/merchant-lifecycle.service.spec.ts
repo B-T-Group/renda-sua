@@ -428,4 +428,47 @@ describe('MerchantLifecycleService (MoMo capability sync)', () => {
       notificationsService.sendMerchantPaymentReviewPendingEmail
     ).toHaveBeenCalledTimes(1);
   });
+
+  it('skips DB write and second snapshot read when lifecycle, visibility, and verified badge are unchanged', async () => {
+    businessSnapshot = {
+      ...businessSnapshot,
+      lifecycle_status: 'active',
+      can_accept_orders: true,
+      is_storefront_visible: true,
+      is_verified: true,
+    };
+    uploads = [{ is_approved: true, note: null }];
+    momoAccounts = [{ capability_status: 'verified' }];
+
+    const result = await service.recompute('biz-1', 'verification_status', undefined, {
+      contractSigned: true,
+    });
+
+    expect(result?.lifecycle_status).toBe('active');
+    expect(contractsService.hasValidSignedContract).not.toHaveBeenCalled();
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+    const snapshotQueries = hasuraSystemService.executeQuery.mock.calls.filter(
+      ([q]: [string]) => q.includes('BusinessLifecycle')
+    );
+    expect(snapshotQueries).toHaveLength(1);
+  });
+
+  it('skips DB write for suspended business whose storefront is already hidden', async () => {
+    businessSnapshot = {
+      ...businessSnapshot,
+      lifecycle_status: 'suspended',
+      can_accept_orders: false,
+      is_storefront_visible: false,
+    };
+
+    const result = await service.recompute('biz-1', 'verification_status');
+
+    expect(result?.lifecycle_status).toBe('suspended');
+    expect(result?.is_storefront_visible).toBe(false);
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+    const snapshotQueries = hasuraSystemService.executeQuery.mock.calls.filter(
+      ([q]: [string]) => q.includes('BusinessLifecycle')
+    );
+    expect(snapshotQueries).toHaveLength(1);
+  });
 });

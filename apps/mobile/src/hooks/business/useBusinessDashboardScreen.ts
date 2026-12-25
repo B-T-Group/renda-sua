@@ -106,6 +106,11 @@ export function useBusinessDashboardScreen(
     );
   }, [incomingOrder, refresh]);
   const { me, loading: profileLoading, refetch: refetchMe } = useProfileMe();
+  const mainInterest = me?.business?.main_interest ?? 'sell_items';
+  const sells = mainInterest !== 'rent_items';
+  const businessSetupKnownHidden =
+    me?.business?.setup_complete === true ||
+    me?.business?.lifecycle_status === 'suspended';
   const verification = useBusinessVerificationStatus();
   const [tipEpoch, setTipEpoch] = useState(0);
   const [activeOrderCtaOrder, setActiveOrderCtaOrder] =
@@ -212,8 +217,9 @@ export function useBusinessDashboardScreen(
     [t, data, navigation, colors.error.dark]
   );
 
+  // Failed pickups are sale orders: rent-only stores never show the card, so skip the request.
   const { count: pendingFailedPickupsCount, refresh: refreshFailedPickups } =
-    usePendingFailedPickupsCount(isHomeDashboard);
+    usePendingFailedPickupsCount(isHomeDashboard && sells);
 
   const failedPickupsModule: BusinessModuleCardModel = useMemo(
     () => ({
@@ -328,7 +334,7 @@ export function useBusinessDashboardScreen(
       isHomeDashboard ? activeOrdersState.refresh() : Promise.resolve(),
       isHomeDashboard ? cashOrdersState.refresh() : Promise.resolve(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
-      isHomeDashboard ? refreshFailedPickups() : Promise.resolve(),
+      isHomeDashboard && sells ? refreshFailedPickups() : Promise.resolve(),
     ]);
   }, [
     refresh,
@@ -339,6 +345,7 @@ export function useBusinessDashboardScreen(
     activeOrdersState.refresh,
     cashOrdersState.refresh,
     isHomeDashboard,
+    sells,
     isMobileMoneyRail,
     fetchPhones,
     refreshFailedPickups,
@@ -368,7 +375,7 @@ export function useBusinessDashboardScreen(
         : Promise.resolve(),
       refreshAiReady(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
-      isHomeDashboard ? refreshFailedPickups() : Promise.resolve(),
+      isHomeDashboard && sells ? refreshFailedPickups() : Promise.resolve(),
     ]);
   }, [
     refresh,
@@ -378,6 +385,7 @@ export function useBusinessDashboardScreen(
     isMobileMoneyRail,
     fetchPhones,
     isHomeDashboard,
+    sells,
     refreshFailedPickups,
   ]);
 
@@ -392,7 +400,6 @@ export function useBusinessDashboardScreen(
     }, [refreshOnReturn, refreshAiReady])
   );
 
-  const mainInterest = me?.business?.main_interest ?? 'sell_items';
   const quietCatalogModules = useMemo(() => {
     if (mainInterest === 'both') {
       return [itemsModule, rentalsModule, locationsModule];
@@ -417,9 +424,9 @@ export function useBusinessDashboardScreen(
   const aggregatesReady = !loading;
   const rentalItemCount = data?.rentalItemCount ?? 0;
   const itemCount = data?.itemCount ?? 0;
-  // Hide modules while the first verification fetch is in flight (loading starts true).
+  // Hide modules while the first verification fetch is in flight unless /users/me already confirms setup is complete.
   const setupMode =
-    (verification.loading && verification.status == null) ||
+    (!businessSetupKnownHidden && verification.loading && verification.status == null) ||
     isSetupMode(verification.status);
   const interestItemCount =
     mainInterest === 'both'

@@ -84,6 +84,8 @@ interface ItemsPageFilterProps {
   onClearFilters?: () => void;
   /** `/items?focus=search` puts the caret in the catalog search field. */
   autoFocusSearch?: boolean;
+  /** Called the first time the shopper opens the filters drawer or interacts with a filter control. */
+  onOpenFilters?: () => void;
 }
 
 const ItemsPageFilter: React.FC<ItemsPageFilterProps> = ({
@@ -98,6 +100,7 @@ const ItemsPageFilter: React.FC<ItemsPageFilterProps> = ({
   onBusinessFilterChange,
   onClearFilters,
   autoFocusSearch = false,
+  onOpenFilters,
 }) => {
   const { t } = useTranslation();
   const browserGeo = usePublicBrowserGeo(true);
@@ -787,7 +790,10 @@ const ItemsPageFilter: React.FC<ItemsPageFilterProps> = ({
                   variant="outlined"
                   size="large"
                   startIcon={<FilterListIcon />}
-                  onClick={() => setDrawerOpen(true)}
+                  onClick={() => {
+                    onOpenFilters?.();
+                    setDrawerOpen(true);
+                  }}
                   sx={{ minHeight: 52, px: 2, borderRadius: 2.5 }}
                 >
                   {t('common.filters', 'Filters')}
@@ -800,7 +806,7 @@ const ItemsPageFilter: React.FC<ItemsPageFilterProps> = ({
 
       {!isMobile ? (
         /* Desktop: inline filters */
-        <Box>
+        <Box onMouseDown={() => onOpenFilters?.()} onFocus={() => onOpenFilters?.()}>
           <Grid container sx={{ width: '100%' }} spacing={2}>
             <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <FormControl fullWidth size="small">
