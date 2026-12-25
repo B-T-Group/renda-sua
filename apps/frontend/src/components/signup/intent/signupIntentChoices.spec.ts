@@ -1,6 +1,11 @@
 import en from '../../../../public/locales/en.json';
 import fr from '../../../../public/locales/fr.json';
-import { mainInterestFromIntent, personasFromIntent } from '../wizard/types';
+import {
+  isRestaurantFromIntent,
+  mainInterestFromIntent,
+  parseSignupIntent,
+  personasFromIntent,
+} from '../wizard/types';
 import { SIGNUP_INTENT_CHOICES, choiceForIntent, signupPathForChoice } from './signupIntentChoices';
 
 const byId = (id: string) => SIGNUP_INTENT_CHOICES.find((c) => c.id === id)!;
@@ -65,4 +70,13 @@ describe('signup intent choices', () => {
     expect(choiceForIntent('business_restaurant')?.id).toBe('restaurant');
     expect(choiceForIntent('client')?.id).toBe('buy');
     expect(choiceForIntent(null)).toBeNull();
+  });
+
+  it('accepts only known signup intents and marks restaurant only for business_restaurant', () => {
+    expect(parseSignupIntent('business_restaurant')).toBe('business_restaurant');
+    expect(parseSignupIntent('restaurant')).toBeNull();
+    expect(parseSignupIntent('business')).toBeNull();
+    expect(isRestaurantFromIntent('business_restaurant')).toBe(true);
+    expect(isRestaurantFromIntent('business_sell')).toBe(false);
+    expect(isRestaurantFromIntent(null)).toBe(false);
   });

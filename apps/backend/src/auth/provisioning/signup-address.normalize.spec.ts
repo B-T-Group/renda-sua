@@ -51,6 +51,36 @@ describe('normalizeSignupAddress', () => {
     );
   });
 
+  it.each([false, undefined, 'true', 1] as const)(
+    'does not mark a restaurant unless is_restaurant is boolean true (%p)',
+    (is_restaurant) => {
+      expect(
+        normalizeSignupAddress({
+          country: 'CM',
+          store_location: {
+            street: '1 Main',
+            city: 'Douala',
+            region: 'Littoral',
+            is_restaurant: is_restaurant as unknown as boolean,
+          },
+        })
+      ).toEqual(expect.objectContaining({ is_restaurant: false }));
+    }
+  );
+
+  it('does not mark a restaurant from a legacy address', () => {
+    const result = normalizeSignupAddress({
+      address: {
+        address_line_1: '1 Main',
+        country: 'CM',
+        city: 'Douala',
+        state: 'Littoral',
+      },
+    });
+    expect(result?.countryOnly).toBe(false);
+    expect(result?.is_restaurant).toBeUndefined();
+  });
+
   it('maps legacy address and detects country-only', () => {
     expect(
       normalizeSignupAddress({
