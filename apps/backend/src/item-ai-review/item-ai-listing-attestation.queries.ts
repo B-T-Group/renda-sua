@@ -241,7 +241,7 @@ export const GET_DRAFT_CLEANUP_STATE = `
       status
       results(where: { status: { _eq: ready } }) {
         id
-        item_image_id
+        business_image_id
         original_image_url
         cleaned_image_url
         confidence_tier

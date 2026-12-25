@@ -64,6 +64,34 @@ export interface ReadyCleanedPhotoView {
   status: string;
 }
 
+interface DraftCleanupResultRow {
+  id: string;
+  business_image_id: string | null;
+  original_image_url: string | null;
+  cleaned_image_url: string | null;
+  confidence_tier: string | null;
+  status: string;
+}
+
+function mapReadyCleanedPhotos(
+  jobId: string,
+  results: DraftCleanupResultRow[] | undefined
+): ReadyCleanedPhotoView[] {
+  return (results ?? [])
+    .filter((r): r is DraftCleanupResultRow & { business_image_id: string } =>
+      !!r.business_image_id
+    )
+    .map((r) => ({
+      jobId,
+      resultId: r.id,
+      itemImageId: r.business_image_id,
+      originalImageUrl: r.original_image_url,
+      cleanedImageUrl: r.cleaned_image_url,
+      confidenceTier: r.confidence_tier,
+      status: r.status,
+    }));
+}
+
 export interface DraftSuggestionsView {
   itemId: string;
   attestationId: string | null;
@@ -652,14 +680,7 @@ export class ItemAiListingAttestationService {
       ai_image_cleanup_jobs: Array<{
         id: string;
         status: string;
-        results: Array<{
-          id: string;
-          item_image_id: string;
-          original_image_url: string | null;
-          cleaned_image_url: string | null;
-          confidence_tier: string | null;
-          status: string;
-        }>;
+        results: Array<DraftCleanupResultRow>;
       }>;
     }>(AQ.GET_DRAFT_CLEANUP_STATE, { itemId });
 
@@ -669,15 +690,7 @@ export class ItemAiListingAttestationService {
     }
     return {
       openJobStatus: job.status,
-      readyCleanedPhotos: (job.results ?? []).map((r) => ({
-        jobId: job.id,
-        resultId: r.id,
-        itemImageId: r.item_image_id,
-        originalImageUrl: r.original_image_url,
-        cleanedImageUrl: r.cleaned_image_url,
-        confidenceTier: r.confidence_tier,
-        status: r.status,
-      })),
+      readyCleanedPhotos: mapReadyCleanedPhotos(job.id, job.results),
     };
   }
 }

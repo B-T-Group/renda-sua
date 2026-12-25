@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { GET_DRAFT_CLEANUP_STATE } from './item-ai-listing-attestation.queries';
 import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
 import { computeListingAttestationFingerprint } from './item-ai-listing-attestation.util';
 
@@ -320,7 +321,7 @@ describe('ItemAiListingAttestationService', () => {
             results: [
               {
                 id: 'res-1',
-                item_image_id: 'img-1',
+                business_image_id: 'img-1',
                 original_image_url: 'https://cdn.example/orig.jpg',
                 cleaned_image_url: 'https://cdn.example/cleaned.jpg',
                 confidence_tier: 'high',
@@ -344,5 +345,73 @@ describe('ItemAiListingAttestationService', () => {
     expect(view.readyCleanedPhotos[0].cleanedImageUrl).toBe(
       'https://cdn.example/cleaned.jpg'
     );
+    expect(view.readyCleanedPhotos[0].itemImageId).toBe('img-1');
+  });
+
+  it('maps cleanup results via business_image_id and skips rows without it', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: {
+          id: itemId,
+          business_id: businessId,
+          moderation_status: 'draft',
+          name: 'Nivea',
+          description: '',
+        },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [] })
+      .mockResolvedValueOnce({
+        ai_image_cleanup_jobs: [
+          {
+            id: 'job-1',
+            status: 'ready_for_review',
+            results: [
+              {
+                id: 'res-keep',
+                business_image_id: 'img-1',
+                original_image_url: 'https://cdn.example/orig.jpg',
+                cleaned_image_url: 'https://cdn.example/cleaned.jpg',
+                confidence_tier: 'high',
+                status: 'ready',
+              },
+              {
+                id: 'res-skip',
+                business_image_id: null,
+                original_image_url: 'https://cdn.example/variant.jpg',
+                cleaned_image_url: 'https://cdn.example/variant-cleaned.jpg',
+                confidence_tier: 'medium',
+                status: 'ready',
+              },
+            ],
+          },
+        ],
+      });
+
+    const view = await service.getDraftSuggestions(businessId, itemId);
+    const cleanupQuery = hasura.executeQuery.mock.calls.find(([q]) =>
+      String(q).includes('GetDraftCleanupState')
+    )?.[0] as string;
+
+    expect(cleanupQuery).toContain('business_image_id');
+    expect(cleanupQuery).not.toContain('item_image_id');
+    expect(view.readyCleanedPhotos).toEqual([
+      {
+        jobId: 'job-1',
+        resultId: 'res-keep',
+        itemImageId: 'img-1',
+        originalImageUrl: 'https://cdn.example/orig.jpg',
+        cleanedImageUrl: 'https://cdn.example/cleaned.jpg',
+        confidenceTier: 'high',
+        status: 'ready',
+      },
+    ]);
+  });
+});
+
+describe('GET_DRAFT_CLEANUP_STATE', () => {
+  it('selects business_image_id on ai_image_cleanup_results, not item_image_id', () => {
+    expect(GET_DRAFT_CLEANUP_STATE).toContain('business_image_id');
+    expect(GET_DRAFT_CLEANUP_STATE).not.toMatch(/\bitem_image_id\b/);
   });
 });
