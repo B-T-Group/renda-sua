@@ -3497,7 +3497,8 @@
       "seeSuggestions": "See the suggestions",
       "decideLater": "Decide later",
       "titleCounter": "{{count}}/{{max}}",
-      "publishWithChanges": "Publish with {{count}} changes",
+      "publishWithChanges_one": "Publish with {{count}} change",
+      "publishWithChanges_other": "Publish with {{count}} changes",
       "askNewSuggestion": "Ask for a new suggestion",
       "photo": {
         "compareA11y": "Compare before and after",

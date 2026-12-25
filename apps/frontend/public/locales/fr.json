@@ -3170,7 +3170,8 @@
       "seeSuggestions": "Voir les suggestions",
       "decideLater": "Décider plus tard",
       "titleCounter": "{{count}}/{{max}}",
-      "publishWithChanges": "Publier avec {{count}} modifications",
+      "publishWithChanges_one": "Publier avec {{count}} modification",
+      "publishWithChanges_other": "Publier avec {{count}} modifications",
       "askNewSuggestion": "Demander une nouvelle suggestion",
       "photo": {
         "compareA11y": "Comparer avant et après",

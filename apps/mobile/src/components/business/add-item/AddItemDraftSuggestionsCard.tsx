@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
@@ -6,9 +6,14 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraftSuggestions';
+import { deriveDraftSuggestionItems } from '../../../utils/draftSuggestions';
 
 export interface AddItemDraftSuggestionsCardProps {
   draftSuggestions: UseDraftSuggestionsResult;
+  /** Current draft title; a suggested title identical to it is hidden. */
+  currentTitle?: string | null;
+  /** Current draft description; a suggested description identical to it is hidden. */
+  currentDescription?: string | null;
 }
 
 /**
@@ -18,11 +23,13 @@ export interface AddItemDraftSuggestionsCardProps {
  */
 export function AddItemDraftSuggestionsCard({
   draftSuggestions,
+  currentTitle,
+  currentDescription,
 }: AddItemDraftSuggestionsCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, swiftRadius, shadows } = useTheme();
   const {
-    derived,
+    view,
     busyKey,
     error,
     applyField,
@@ -31,6 +38,14 @@ export function AddItemDraftSuggestionsCard({
     acceptCleanedPhoto,
     rejectCleanedPhoto,
   } = draftSuggestions;
+  const derived = useMemo(
+    () =>
+      deriveDraftSuggestionItems(view, {
+        title: currentTitle,
+        description: currentDescription,
+      }),
+    [view, currentTitle, currentDescription]
+  );
 
   if (!derived.hasAnyContent) {
     return null;

@@ -70,3 +70,40 @@ describe('deriveDraftSuggestionItems (web)', () => {
     expect(isPublishApproved(undefined)).toBe(false);
   });
 });
+
+describe('deriveDraftSuggestionItems hides suggestions identical to the current draft copy', () => {
+  const view = () =>
+    makeView({
+      suggestions: {
+        proposedTitle: 'visine  sterile red eye relief eye drops',
+        proposedDescription: 'New description',
+        imageActions: [],
+      },
+    });
+
+  it('drops a title suggestion identical to the current title but keeps a different description', () => {
+    const d = deriveDraftSuggestionItems(view(), {
+      title: 'Visine Sterile Red Eye Relief Eye Drops',
+      description: 'Old description',
+    });
+    expect(d.pendingTitle).toBeNull();
+    expect(d.pendingDescription).toBe('New description');
+    expect(d.hasAnyContent).toBe(true);
+  });
+
+  it('reports no content when every suggestion is identical to the current copy', () => {
+    const d = deriveDraftSuggestionItems(view(), {
+      title: 'Visine Sterile Red Eye Relief Eye Drops',
+      description: 'New description',
+    });
+    expect(d.pendingTitle).toBeNull();
+    expect(d.pendingDescription).toBeNull();
+    expect(d.hasAnyContent).toBe(false);
+  });
+
+  it('keeps suggestions when no current copy is passed', () => {
+    expect(deriveDraftSuggestionItems(view()).pendingTitle).toBe(
+      'visine  sterile red eye relief eye drops'
+    );
+  });
+});

@@ -2431,7 +2431,8 @@
       "seeSuggestions": "Voir les suggestions",
       "decideLater": "Décider plus tard",
       "titleCounter": "{{count}}/{{max}}",
-      "publishWithChanges": "Publier avec {{count}} modifications",
+      "publishWithChanges": "Publier avec {{count}} modification",
+      "publishWithChanges_plural": "Publier avec {{count}} modifications",
       "askNewSuggestion": "Demander une nouvelle suggestion",
       "photo": {
         "compareA11y": "Comparer avant et après",

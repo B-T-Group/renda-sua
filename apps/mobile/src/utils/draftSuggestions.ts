@@ -1,3 +1,4 @@
+import { isDifferentSuggestion } from './aiSuggestionText';
 export type DraftSuggestionImageActionKind =
   | 'keep'
   | 'cleanup'
@@ -58,8 +59,14 @@ export interface DerivedDraftSuggestions {
   hasAnyContent: boolean;
 }
 
+export interface DraftSuggestionCurrentCopy {
+  title?: string | null;
+  description?: string | null;
+}
+
 export function deriveDraftSuggestionItems(
-  view: DraftSuggestionsView | null | undefined
+  view: DraftSuggestionsView | null | undefined,
+  current?: DraftSuggestionCurrentCopy
 ): DerivedDraftSuggestions {
   if (!view) {
     return {
@@ -76,9 +83,19 @@ export function deriveDraftSuggestionItems(
   const decisions = view.suggestionDecisions ?? {};
   const rawTitle = view.suggestions?.proposedTitle?.trim() || null;
   const rawDescription = view.suggestions?.proposedDescription?.trim() || null;
-  const pendingTitle = rawTitle && !decisions.title ? rawTitle : null;
+  // Hide a suggestion that is identical to what the draft already says
+  // (older stored suggestions included), so the seller is never offered
+  // a "change" that changes nothing.
+  const titleDiffers =
+    !current || isDifferentSuggestion(rawTitle, current.title);
+  const descriptionDiffers =
+    !current || isDifferentSuggestion(rawDescription, current.description);
+  const pendingTitle =
+    rawTitle && !decisions.title && titleDiffers ? rawTitle : null;
   const pendingDescription =
-    rawDescription && !decisions.description ? rawDescription : null;
+    rawDescription && !decisions.description && descriptionDiffers
+      ? rawDescription
+      : null;
 
   const readyCleanedPhotos = Array.isArray(view.readyCleanedPhotos)
     ? view.readyCleanedPhotos

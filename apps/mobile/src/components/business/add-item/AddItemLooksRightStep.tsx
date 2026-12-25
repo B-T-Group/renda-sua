@@ -373,7 +373,11 @@ export function AddItemLooksRightStep({
         ) : null}
 
         {draftSuggestions ? (
-          <AddItemDraftSuggestionsCard draftSuggestions={draftSuggestions} />
+          <AddItemDraftSuggestionsCard
+            draftSuggestions={draftSuggestions}
+            currentTitle={values.name}
+            currentDescription={values.description}
+          />
         ) : null}
 
         <View
