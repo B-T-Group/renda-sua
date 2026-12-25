@@ -20,6 +20,7 @@ export function navigateBusinessOrdersTab(
       screen: 'BusinessOrders',
       params: {
         cashReconciliation: params?.cashReconciliation === true,
+        queue: params?.queue,
         locationId: params?.locationId,
         locationName: params?.locationName,
         initialPeriod: params?.initialPeriod,

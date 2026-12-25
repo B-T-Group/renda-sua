@@ -51,6 +51,7 @@ import { ordersListLayoutFor } from '@/utils/ordersListLayout';
 import { compareCounterOrders } from '@/utils/businessOrderCounterDisplay';
 import { ClosedOrdersMore, OrdersClosedSections } from '@/components/orders/OrdersClosedSections';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useOrdersApi } from '@/contexts/OrdersApiContext';
 import { useStore } from '@/stores/RootStore';
 import type { BusinessOrder } from '@/types/business/orders';
@@ -135,7 +136,10 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
   const tableLayout = layout !== 'compact';
   const [incomingNumber, setIncomingNumber] = useState<string | null>(null);
   const seenIds = useRef<Set<string> | null>(null);
-  const listBottomPadding = 24 + insets.bottom;
+  const tabListBottomPadding = useMainTabContentBottomPadding(24);
+  // The Orders tab sits above the docked bottom tab bar; stack screens do not.
+  const listBottomPadding =
+    route.name === 'BusinessOrders' ? tabListBottomPadding : 24 + insets.bottom;
   const [localSearch, setLocalSearch] = useState('');
   const search = searchProp ?? localSearch;
   const [localQueue, setLocalQueue] = useState<BusinessOrderQueue>('all');
@@ -297,6 +301,7 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
         <ActivityIndicator style={{ marginTop: 32 }} />
       ) : (
         <FlatList
+          testID="business-orders-live-list"
           data={pane === 'history' && !historySearching ? [] : filtered}
           keyExtractor={(item) => item.id}
           extraData={locationId ?? layout}
@@ -387,7 +392,10 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const layout = ordersListLayoutFor(windowWidth);
-  const listBottomPadding = 24 + insets.bottom;
+  const tabListBottomPadding = useMainTabContentBottomPadding(24);
+  // The Orders tab sits above the docked bottom tab bar; stack screens do not.
+  const listBottomPadding =
+    route.name === 'BusinessOrders' ? tabListBottomPadding : 24 + insets.bottom;
   const ordersApi = useOrdersApi();
   const { persona, incomingOrder } = useStore();
   const ordersNavAt = (route.params as { ordersNavAt?: number } | undefined)?.ordersNavAt;
