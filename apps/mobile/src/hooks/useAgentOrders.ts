@@ -68,8 +68,11 @@ export function useAgentHasCompletedDelivery(enabled: boolean) {
  * Agent orders. `activeOnly` (Home) asks the server for orders still in play
  * only; the Orders screen keeps the full list.
  */
-export function useAgentOrders(options: { activeOnly?: boolean } = {}) {
+export function useAgentOrders(
+  options: { activeOnly?: boolean; enabled?: boolean } = {}
+) {
   const activeOnly = options.activeOnly === true;
+  const enabled = options.enabled !== false;
   const { ordersSignal } = useStore();
   const [orders, setOrders] = useState<Order[]>([]);
   const [categorized, setCategorized] = useState<{ active: Order[]; completed: Order[]; cancelled: Order[] }>({
@@ -77,10 +80,14 @@ export function useAgentOrders(options: { activeOnly?: boolean } = {}) {
     completed: [],
     cancelled: [],
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const fetchOrders = useCallback(async () => {
+    if (!enabled) {
+      setLoading(false);
+      return [];
+    }
     setLoading(true);
     setError(null);
     try {
@@ -102,11 +109,15 @@ export function useAgentOrders(options: { activeOnly?: boolean } = {}) {
     } finally {
       setLoading(false);
     }
-  }, [activeOnly]);
+  }, [activeOnly, enabled]);
 
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    if (enabled) {
+      void fetchOrders();
+    } else {
+      setLoading(false);
+    }
+  }, [enabled, fetchOrders]);
 
   const runStatusAction = useCallback(
     async <T extends { success: boolean; message?: string }>(action: () => Promise<T>): Promise<T> => {

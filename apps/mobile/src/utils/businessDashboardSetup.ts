@@ -63,8 +63,8 @@ const HIDDEN_STATE: DashboardSetupState = {
 
 /**
  * Pure state resolver for the prominent Business Dashboard setup card.
- * - Non-Stripe (Mobile Money): 2 steps only — Sign your contract + Add your first products.
- * - Stripe-rail: Sign your contract + Set up Stripe payouts (unchanged).
+ * - Non-Stripe (Mobile Money / cash-only): Sign your contract (adding a first item is handled by its own CTA).
+ * - Stripe-rail: Sign your contract + Set up Stripe payouts.
  */
 export function resolveDashboardSetupState(
   status: BusinessVerificationStatus | null | undefined
@@ -106,8 +106,8 @@ export function resolveDashboardSetupState(
   let payoutsDone = true;
   let payoutsInProgress = false;
 
-  let productsApplicable = false;
-  let productsDone = true;
+  const productsApplicable = false;
+  const productsDone = true;
 
   if (isStripe) {
     payoutsApplicable = true;
@@ -118,15 +118,6 @@ export function resolveDashboardSetupState(
       !payoutsDone &&
       (sc?.connected === true ||
         (sc?.status != null && sc.status !== 'not_started'));
-  } else if (isMobileMoney || isCashOnly) {
-    productsApplicable = true;
-    const cat = status.steps?.catalog;
-    productsDone =
-      cat?.complete === true ||
-      cat?.hasApprovedItem === true ||
-      cat?.hasPendingItem === true ||
-      cat?.hasApprovedRental === true ||
-      cat?.hasPendingRental === true;
   }
 
   const secondStepApplicable = payoutsApplicable || productsApplicable;

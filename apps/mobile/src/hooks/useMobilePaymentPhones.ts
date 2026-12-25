@@ -12,6 +12,17 @@ export function useMobilePaymentPhones(autoFetch = true) {
   const [loading, setLoading] = useState(!!autoFetch);
   const [settled, setSettled] = useState(!autoFetch);
   const [error, setError] = useState<string | null>(null);
+  const [prevAutoFetch, setPrevAutoFetch] = useState(autoFetch);
+  if (autoFetch !== prevAutoFetch) {
+    setPrevAutoFetch(autoFetch);
+    if (autoFetch) {
+      setLoading(true);
+      setSettled(false);
+    } else {
+      setLoading(false);
+      setSettled(true);
+    }
+  }
 
   const fetchPhones = useCallback(async () => {
     setLoading(true);

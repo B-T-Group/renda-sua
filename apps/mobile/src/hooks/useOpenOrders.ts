@@ -5,7 +5,7 @@ import type { Order } from '../types/agent';
 import type { OpenOrdersResponse } from '../types/agent';
 import { mergeOpenOrderDropoff, openOrderNeedsDropoff } from '../utils/agentOpenOrderCard';
 
-async function withDropoffTimes(orders: Order[]): Promise<Order[]> {
+export async function withDropoffTimes(orders: Order[]): Promise<Order[]> {
   return Promise.all(
     orders.map(async (order) => {
       if (!openOrderNeedsDropoff(order)) return order;
@@ -19,17 +19,21 @@ async function withDropoffTimes(orders: Order[]): Promise<Order[]> {
   );
 }
 
-export function useOpenOrders() {
+export function useOpenOrders(enabled = true) {
   const { ordersSignal } = useStore();
   const [openOrders, setOpenOrders] = useState<Order[]>([]);
   const [canClaim, setCanClaim] = useState(false);
   const [previewMode, setPreviewMode] = useState<'country' | 'region' | undefined>();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const requestId = useRef(0);
 
   const fetchOpenOrders = useCallback(async () => {
+    if (!enabled) {
+      setLoading(false);
+      return [];
+    }
     const id = ++requestId.current;
     setLoading(true);
     setError(null);
@@ -57,11 +61,15 @@ export function useOpenOrders() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
-    fetchOpenOrders();
-  }, [fetchOpenOrders]);
+    if (enabled) {
+      void fetchOpenOrders();
+    } else {
+      setLoading(false);
+    }
+  }, [enabled, fetchOpenOrders]);
 
   const claimOrder = useCallback(async (orderId: string) => {
     const res = await agentApi.orders.claimOrder(orderId);

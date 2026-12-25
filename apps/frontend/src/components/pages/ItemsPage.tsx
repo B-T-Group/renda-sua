@@ -408,6 +408,17 @@ const ItemsPage: React.FC = () => {
     }
   }, [discoveryEnabled, inventorySearch, resetRecovery]);
 
+  const [facetsRequested, setFacetsRequested] = useState(false);
+  const shouldFetchFacets =
+    facetsRequested ||
+    Boolean(
+      filters.category.trim() ||
+        filters.subcategory.trim() ||
+        filters.brand.trim() ||
+        filters.business.trim() ||
+        filters.collection.trim()
+    );
+
   const {
     inventoryItems: facetInventoryItems,
     loading: facetLoading,
@@ -418,6 +429,7 @@ const ItemsPage: React.FC = () => {
     sort: 'relevance',
     business_location_id: businessLocationId ?? undefined,
     anonymousOrigin: browserGeo,
+    enabled: shouldFetchFacets,
   });
 
   const {
@@ -629,12 +641,15 @@ const ItemsPage: React.FC = () => {
     enabled: !collectionSlug && !searchTerm.trim(),
   });
 
-  // Only fetch orders when signed in (avoids unnecessary /orders request for anonymous users)
-  const { orders, refreshOrders } = useOrders({ enabled: isAuthenticated });
+  // Only fetch recent orders when signed in (Home renders at most 2 live orders; avoid downloading full history)
+  const { orders, refreshOrders } = useOrders({ enabled: isAuthenticated, limit: 5 });
+
+  const effectiveFacetItems =
+    facetInventoryItems.length > 0 ? facetInventoryItems : inventoryItems;
 
   const topCategoryChips = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const inv of facetInventoryItems) {
+    for (const inv of effectiveFacetItems) {
       const name = inv.item.item_sub_category?.item_category?.name?.trim();
       if (!name) continue;
       counts.set(name, (counts.get(name) ?? 0) + 1);
@@ -643,7 +658,7 @@ const ItemsPage: React.FC = () => {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 6)
       .map(([name]) => name);
-  }, [facetInventoryItems]);
+  }, [effectiveFacetItems]);
 
   const resultsCountLabel = useMemo(() => {
     if (loading) {
@@ -747,7 +762,9 @@ const ItemsPage: React.FC = () => {
 
   /** Catalog list is server-paginated; filter panel only drives `filters` + API query. */
   const handleCatalogFilterPanelItems = useCallback(
-    (_items: InventoryItem[]) => {},
+    (_items: InventoryItem[]) => {
+      void _items;
+    },
     []
   );
 
@@ -1028,7 +1045,8 @@ const ItemsPage: React.FC = () => {
 
           {/* Unified filter for all users (contains search bar) */}
           <ItemsPageFilter
-            items={facetInventoryItems}
+            items={effectiveFacetItems}
+            onOpenFilters={() => setFacetsRequested(true)}
             searchTerm={searchTerm}
             onSearchSubmit={setSearchTerm}
             suggestionsQuery={{
@@ -1040,7 +1058,7 @@ const ItemsPage: React.FC = () => {
             filters={filters}
             onFiltersChange={handleFiltersChange}
             onFilterChange={handleCatalogFilterPanelItems}
-            loading={loading || facetLoading}
+            loading={loading || (shouldFetchFacets && facetLoading)}
             onBusinessFilterChange={(name) => {
               if (!name) {
                 setBusinessLocationId(null);

@@ -179,6 +179,7 @@ export default function HomeScreen() {
   const referralSchedule = businessReferralPayoutSchedule(
     payoutCountryCode(meCountry, market.selectedCountryCode)
   );
+  const knownVerified = me?.agent?.is_verified === true;
   const {
     openOrders,
     loading: openOrdersLoading,
@@ -186,15 +187,15 @@ export default function HomeScreen() {
     canClaim: ordersCanClaim,
     claimOrder,
     claimOrderWithTopup,
-  } = useOpenOrders();
-  const contractStatus = useAgentContractStatus();
+  } = useOpenOrders(showDelivery);
+  const contractStatus = useAgentContractStatus(showDelivery);
   const {
     isVerified,
     idDocumentStatus,
     loading: verificationLoading,
     error: verificationError,
     refetch: refetchVerification,
-  } = useAgentVerificationStatus();
+  } = useAgentVerificationStatus({ enabled: showDelivery, knownVerified });
   const {
     categorized: agentOrdersCategorized,
     loading: agentOrdersLoading,
@@ -205,7 +206,7 @@ export default function HomeScreen() {
     markDelivered,
     completeDelivery,
     initiatePayAtDeliveryPayment,
-  } = useAgentOrders({ activeOnly: true });
+  } = useAgentOrders({ activeOnly: true, enabled: showDelivery });
   const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
@@ -234,13 +235,23 @@ export default function HomeScreen() {
     startStripeOnboarding,
   } = useAgentXafWallet(!!auth.isAuthenticated, meCurrency);
 
+  // Wait until the payment rail is settled before fetching MoMo phones so Stripe-rail
+  // agents never fire /mobile-payment-phones, and skip the activation probe when already verified.
+  const shouldFetchMomoPhones =
+    showDelivery && walletStripeSettled && !walletIsStripeRail && !knownVerified;
   const {
     phones,
     fetchPhones,
-    hasVerifiedPhone,
-    settled: phonesSettled,
+    hasVerifiedPhone: rawHasVerifiedPhone,
+    settled: rawPhonesSettled,
     error: phonesError,
-  } = useMobilePaymentPhones(!walletIsStripeRail);
+  } = useMobilePaymentPhones(shouldFetchMomoPhones);
+  const hasVerifiedPhone = knownVerified ? true : rawHasVerifiedPhone;
+  const phonesSettled = knownVerified
+    ? true
+    : !walletStripeSettled
+      ? false
+      : rawPhonesSettled;
 
   const displayCurrency = resolveDisplayCurrency(
     walletCurrency,
@@ -310,10 +321,10 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       setHomeFocused(true);
-      void refetchVerification();
+      if (showDelivery && !knownVerified) void refetchVerification();
       void refetchProfile({ silent: true });
       return () => setHomeFocused(false);
-    }, [refetchVerification, refetchProfile, setHomeFocused])
+    }, [showDelivery, knownVerified, refetchVerification, refetchProfile, setHomeFocused])
   );
 
   // After Stripe Connect becomes ready, backend sets agent.is_verified; refresh
@@ -348,7 +359,8 @@ export default function HomeScreen() {
   );
   // Active deliveries are top priority: pinned first on Home whatever the tab or focus.
   const showActiveOrdersSection = deliveriesSettled && activeOrders.length > 0;
-  const showActivationChecklist = showDeliveriesView;
+  // Already-verified agents skip the activation checklist & its probes on Home.
+  const showActivationChecklist = showDeliveriesView && !knownVerified;
   const completedProbe = useAgentHasCompletedDelivery(showActivationChecklist);
   const refreshCompletedProbe = completedProbe.refresh;
   // Home loads active orders only; the checklist's "first delivery done" comes from a one-row probe.
@@ -400,14 +412,14 @@ export default function HomeScreen() {
     try {
       await Promise.all([
         refetchEarnings(),
-        refetchOpenOrders(),
-        refetchAgentOrders(),
+        showDelivery ? refetchOpenOrders() : Promise.resolve(),
+        showDelivery ? refetchAgentOrders() : Promise.resolve(),
         refetchWallet(),
         refetchStripe(),
         refetchPayBoard(),
-        refetchVerification(),
+        showDelivery && !knownVerified ? refetchVerification() : Promise.resolve(),
         refetchProfile(),
-        fetchPhones(),
+        shouldFetchMomoPhones ? fetchPhones() : Promise.resolve(),
         refreshActionsNeeded(),
       ]);
     } finally {
@@ -415,6 +427,9 @@ export default function HomeScreen() {
     }
   }, [
     refetchEarnings,
+    showDelivery,
+    knownVerified,
+    shouldFetchMomoPhones,
     refetchOpenOrders,
     refetchAgentOrders,
     refetchWallet,

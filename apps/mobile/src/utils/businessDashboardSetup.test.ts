@@ -37,13 +37,27 @@ function makeStatus(
 }
 
 describe('resolveDashboardSetupState (mobile)', () => {
-  it('shows only 2 steps (contract + products) for non-Stripe merchants', () => {
+  it('shows only 1 step (contract) for non-Stripe merchants and does not require adding an item', () => {
     const state = resolveDashboardSetupState(makeStatus());
     expect(state.visible).toBe(true);
     expect(state.doneCount).toBe(0);
-    expect(state.totalCount).toBe(2);
-    expect(state.products.applicable).toBe(true);
+    expect(state.totalCount).toBe(1);
+    expect(state.products.applicable).toBe(false);
     expect(state.payouts.applicable).toBe(false);
+
+    const signedNoItems = resolveDashboardSetupState(
+      makeStatus({
+        lifecycle_status: 'active',
+        steps: {
+          agreement: { complete: true },
+          catalog: { complete: false, hasApprovedItem: false, hasPendingItem: false },
+          mobilePaymentPhone: { complete: false, hasVerifiedPhone: false },
+        },
+      })
+    );
+    expect(signedNoItems.visible).toBe(false);
+    expect(signedNoItems.doneCount).toBe(1);
+    expect(signedNoItems.totalCount).toBe(1);
   });
 
   it('keeps Stripe-rail merchants on contract + Stripe payouts', () => {
