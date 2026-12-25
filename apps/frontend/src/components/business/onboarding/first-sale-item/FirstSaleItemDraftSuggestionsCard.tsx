@@ -8,20 +8,25 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseDraftSuggestionsResult } from '../../../../hooks/useDraftSuggestions';
+import { deriveDraftSuggestionItems } from '../../../../utils/draftSuggestions';
 
 export interface FirstSaleItemDraftSuggestionsCardProps {
   draftSuggestions: UseDraftSuggestionsResult;
+  /** Current draft title; a suggested title identical to it is hidden. */
+  currentTitle?: string | null;
+  /** Current draft description; a suggested description identical to it is hidden. */
+  currentDescription?: string | null;
 }
 
 const FirstSaleItemDraftSuggestionsCard: React.FC<
   FirstSaleItemDraftSuggestionsCardProps
-> = ({ draftSuggestions }) => {
+> = ({ draftSuggestions, currentTitle, currentDescription }) => {
   const { t } = useTranslation();
   const {
-    derived,
+    view,
     busyKey,
     error,
     applyField,
@@ -30,6 +35,14 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
     acceptCleanedPhoto,
     rejectCleanedPhoto,
   } = draftSuggestions;
+  const derived = useMemo(
+    () =>
+      deriveDraftSuggestionItems(view, {
+        title: currentTitle,
+        description: currentDescription,
+      }),
+    [view, currentTitle, currentDescription]
+  );
 
   if (!derived.hasAnyContent) {
     return null;

@@ -23,6 +23,7 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { businessApi } from '../../services/businessApi';
 import { proposalChangeCount } from '../../utils/reviewQueue';
+import { isDifferentSuggestion } from '../../utils/aiSuggestionText';
 import { PRODUCT_TITLE_MAX_LENGTH } from '@/utils/productTitle';
 import type { BusinessItemAiProposalPayload } from '../../types/adminItems';
 import {
@@ -61,6 +62,16 @@ export default function BusinessItemAiProposalScreen() {
 
   const original = data?.item;
   const proposal = data?.proposal;
+  // Older stored proposals can carry a "suggested" title/description identical
+  // to the current copy; never offer those as a change.
+  const hasTitleSuggestion = isDifferentSuggestion(
+    proposal?.proposed_title,
+    original?.name
+  );
+  const hasDescriptionSuggestion = isDifferentSuggestion(
+    proposal?.proposed_description,
+    original?.description
+  );
   const priceReview = proposal?.price_review;
   const showPrice = !!priceReview?.flagged && !!original;
   const currencyCode = original?.currency || 'XAF';
@@ -72,9 +83,9 @@ export default function BusinessItemAiProposalScreen() {
     : ({ kind: 'keep' } as const);
   const changeCount = proposalChangeCount({
     applyTitle,
-    hasTitle: !!proposal?.proposed_title,
+    hasTitle: hasTitleSuggestion,
     applyDescription,
-    hasDescription: !!proposal?.proposed_description,
+    hasDescription: hasDescriptionSuggestion,
     priceChanged: priceChoice.kind === 'change',
   });
 
@@ -100,8 +111,16 @@ export default function BusinessItemAiProposalScreen() {
           res.item?.description ??
           ''
       );
-      setApplyTitle(!!res.proposal?.proposed_title);
-      setApplyDescription(!!res.proposal?.proposed_description);
+      // A stored suggestion identical to the current copy is not a change.
+      setApplyTitle(
+        isDifferentSuggestion(res.proposal?.proposed_title, res.item?.name)
+      );
+      setApplyDescription(
+        isDifferentSuggestion(
+          res.proposal?.proposed_description,
+          res.item?.description
+        )
+      );
       setPriceText(draft?.price ?? priceToInput(res.item?.price));
       setCleanupJobOpen(!!openRes?.data?.open);
       setWaitingOnPhotos(!!openRes?.data?.waiting_on_photo_review);
@@ -398,7 +417,7 @@ export default function BusinessItemAiProposalScreen() {
           {t('business.items.aiProposal.currentTitle', 'Current title')}
         </Text>
         <Text style={{ color: colors.text.primary }}>{original?.name}</Text>
-        {proposal?.proposed_title ? (
+        {hasTitleSuggestion ? (
           <>
             <View style={[styles.toggleRow, { marginTop: spacing.md }]}>
               <Text style={{ color: colors.text.primary, flex: 1 }}>
@@ -426,7 +445,7 @@ export default function BusinessItemAiProposalScreen() {
         <Text style={{ color: colors.text.primary }}>
           {original?.description || '—'}
         </Text>
-        {proposal?.proposed_description ? (
+        {hasDescriptionSuggestion ? (
           <>
             <View style={[styles.toggleRow, { marginTop: spacing.md }]}>
               <Text style={{ color: colors.text.primary, flex: 1 }}>

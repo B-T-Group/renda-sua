@@ -30,6 +30,7 @@ import {
   proposalChangeCount,
   proposalDraftKey,
 } from '../../utils/reviewQueue';
+import { isDifferentSuggestion } from '../../utils/aiSuggestionText';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   priceCurrencyLabel,
@@ -111,8 +112,16 @@ const BusinessItemAiProposalPage: React.FC = () => {
             res.item?.description ??
             ''
         );
-        setApplyTitle(!!res.proposal?.proposed_title);
-        setApplyDescription(!!res.proposal?.proposed_description);
+        // A stored suggestion identical to the current copy is not a change.
+        setApplyTitle(
+          isDifferentSuggestion(res.proposal?.proposed_title, res.item?.name)
+        );
+        setApplyDescription(
+          isDifferentSuggestion(
+            res.proposal?.proposed_description,
+            res.item?.description
+          )
+        );
         setPriceText(draft?.price ?? priceToInput(res.item?.price));
         setCleanupJobOpen(!!open.open);
         setWaitingOnPhotos(!!open.waiting_on_photo_review);
@@ -146,6 +155,16 @@ const BusinessItemAiProposalPage: React.FC = () => {
 
   const original = data?.item;
   const proposal = data?.proposal;
+  // Older stored proposals can carry a "suggested" title/description identical
+  // to the current copy; never offer those as a change.
+  const hasTitleSuggestion = isDifferentSuggestion(
+    proposal?.proposed_title,
+    original?.name
+  );
+  const hasDescriptionSuggestion = isDifferentSuggestion(
+    proposal?.proposed_description,
+    original?.description
+  );
   const priceReview = proposal?.price_review;
   const showPrice = !!priceReview?.flagged && !!original;
   const currencyCode = original?.currency || 'XAF';
@@ -161,9 +180,9 @@ const BusinessItemAiProposalPage: React.FC = () => {
     : ({ kind: 'keep' } as const);
   const changeCount = proposalChangeCount({
     applyTitle,
-    hasTitle: !!proposal?.proposed_title,
+    hasTitle: hasTitleSuggestion,
     applyDescription,
-    hasDescription: !!proposal?.proposed_description,
+    hasDescription: hasDescriptionSuggestion,
     priceChanged: priceChoice.kind === 'change',
   });
 
@@ -414,7 +433,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
                 {t('business.items.aiProposal.currentTitle', 'Current title')}
               </Typography>
               <Typography sx={{ mb: 1 }}>{original?.name}</Typography>
-              {proposal?.proposed_title ? (
+              {hasTitleSuggestion ? (
                 <>
                   <FormControlLabel
                     control={
@@ -455,7 +474,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
               <Typography sx={{ mb: 1, whiteSpace: 'pre-wrap' }}>
                 {original?.description || '—'}
               </Typography>
-              {proposal?.proposed_description ? (
+              {hasDescriptionSuggestion ? (
                 <>
                   <FormControlLabel
                     control={
