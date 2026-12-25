@@ -1,9 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useLayoutEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  type NativeStackScreenProps,
+} from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StyleSheet, View } from 'react-native';
-import { Button } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { HeaderSettingsButton } from '../components/common/HeaderSettingsButton';
 import { useTheme } from '../contexts/ThemeContext';
@@ -145,6 +147,7 @@ import {
 } from './tabBarGeometry';
 import { renderFloatingAnimatedTabBar } from './floatingTabBarVisibility';
 import { useClientFlags } from '../contexts/ClientFlagsContext';
+import { navigateBusinessOrdersTab } from '../utils/navigateBusinessTabs';
 
 const Tab = createBottomTabNavigator<BusinessMainTabParamList>();
 const RootStack = createNativeStackNavigator<BusinessRootStackParamList>();
@@ -201,46 +204,36 @@ function BusinessMainTabsScreen() {
           ),
         }}
       />
-      {tabIds.includes('orders') ? (
-        <Tab.Screen
-          name="BusinessOrders"
-          component={BusinessOrdersListScreen}
-          options={({ navigation }) => ({
-            headerShown: true,
-            title: t('business.orders.title', 'Orders'),
-            headerTitleAlign: 'center',
-            headerLeft: () => (
-              <Button
-                testID="business-orders-home"
-                icon="home-outline"
-                textColor={colors.primary.contrast}
-                contentStyle={{ minHeight: 44 }}
-                onPress={() => navigation.navigate('BusinessDashboard')}
-              >
-                {t('business.tabs.dashboard', 'Home')}
-              </Button>
-            ),
-            tabBarStyle: { display: 'none' },
-            tabBarLabel: t('business.tabs.orders', 'Orders'),
-            tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
-            headerStyle: { backgroundColor: colors.primary.main },
-            headerTintColor: colors.primary.contrast,
-            headerTitleStyle: { ...typography.h6, color: colors.primary.contrast },
-            headerShadowVisible: false,
-            tabBarIcon: ({ color, focused }) => (
-              <TabBarIconContent focused={focused} label={t('business.tabs.orders', 'Orders')}>
-                <MaterialCommunityIcons
-                  name={focused ? 'clipboard-text' : 'clipboard-text-outline'}
-                  size={24}
-                  color={color}
-                />
-              </TabBarIconContent>
-            ),
-            tabBarBadge: needsActionCount > 0 ? needsActionCount : undefined,
-            tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
-          })}
-        />
-      ) : null}
+      <Tab.Screen
+        name="BusinessOrders"
+        component={BusinessOrdersListScreen}
+        options={{
+          headerShown: true,
+          title: t('business.orders.title', 'Orders'),
+          headerTitleAlign: 'center',
+          // Rent focus has no Orders tab button, but the Orders screen still
+          // lives in the tabs so it keeps the docked bottom tab bar.
+          tabBarItemStyle: tabIds.includes('orders') ? undefined : { display: 'none' },
+          tabBarButton: tabIds.includes('orders') ? undefined : () => null,
+          tabBarLabel: t('business.tabs.orders', 'Orders'),
+          tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
+          headerStyle: { backgroundColor: colors.primary.main },
+          headerTintColor: colors.primary.contrast,
+          headerTitleStyle: { ...typography.h6, color: colors.primary.contrast },
+          headerShadowVisible: false,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIconContent focused={focused} label={t('business.tabs.orders', 'Orders')}>
+              <MaterialCommunityIcons
+                name={focused ? 'clipboard-text' : 'clipboard-text-outline'}
+                size={24}
+                color={color}
+              />
+            </TabBarIconContent>
+          ),
+          tabBarBadge: needsActionCount > 0 ? needsActionCount : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
+        }}
+      />
       {tabIds.includes('requests') ? (
         <Tab.Screen
           name="BusinessRequests"
@@ -347,6 +340,27 @@ function BusinessMainTabsScreen() {
   );
 }
 
+/**
+ * Legacy stack entry (Menu for rent focus, engagement pushes, pay-after confirm).
+ * Hands off to the Orders tab so Business Orders always shows the bottom tab bar.
+ */
+function BusinessOrdersListRedirect({
+  navigation,
+  route,
+}: NativeStackScreenProps<BusinessRootStackParamList, 'BusinessOrdersList'>) {
+  useLayoutEffect(() => {
+    const params = route.params ?? {};
+    navigateBusinessOrdersTab(navigation, {
+      cashReconciliation: params.cashReconciliation,
+      queue: params.queue,
+      initialPeriod: params.initialPeriod,
+      initialView: params.initialView,
+      salesNavAt: params.salesNavAt,
+    });
+  }, [navigation, route.params]);
+  return null;
+}
+
 export function BusinessRootNavigator() {
   useBusinessOrdersLive();
   const { t } = useTranslation();
@@ -389,7 +403,7 @@ export function BusinessRootNavigator() {
         />
         <RootStack.Screen
           name="BusinessOrdersList"
-          component={BusinessOrdersListScreen}
+          component={BusinessOrdersListRedirect}
           options={{
             title: t('business.orders.title', 'Orders'),
             headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),

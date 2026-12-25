@@ -349,6 +349,8 @@ export type BusinessMainTabParamList = {
   BusinessOrders:
     | {
         cashReconciliation?: boolean;
+        /** Queue chip to preselect (e.g. Prep from the pay-after confirm dialog). */
+        queue?: 'confirm' | 'prep' | 'pickup' | 'issues' | 'all';
         locationId?: string;
         locationName?: string;
         /** Home "Today" tap-through: open on this period. */

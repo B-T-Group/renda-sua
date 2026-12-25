@@ -85,6 +85,16 @@ describe('Home tap-through params', () => {
     });
   });
 
+  it('navigateBusinessOrdersTab forwards the queue chip (pay-after confirm → Prep)', () => {
+    const calls: unknown[] = [];
+    const nav = { navigate: (arg: unknown) => calls.push(arg) } as never;
+    navigateBusinessOrdersTab(nav, { queue: 'prep' });
+    expect(calls[0]).toMatchObject({
+      name: 'BusinessMainTabs',
+      params: { screen: 'BusinessOrders', params: { queue: 'prep' } },
+    });
+  });
+
   it('navigateBusinessOrdersTab forwards the sales params and still clears cash mode', () => {
     const calls: unknown[] = [];
     const nav = { navigate: (arg: unknown) => calls.push(arg) } as never;
