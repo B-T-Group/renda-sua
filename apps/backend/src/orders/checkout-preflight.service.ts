@@ -105,9 +105,11 @@ import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.ut
 import { requiresAlcoholAgeConfirmation } from './alcohol-age.util';
 import { CashAtPickupService } from './cash-at-pickup.service';
 import {
+  areCartLocationsCashAtPickupEnabled,
+  cashPickupLocationsFromInventory,
   checkMaxCashOrderAmount,
   isCashAtPickupRequested,
-  isLocationCashAtPickupEnabled,
+  strictestMaxCashOrderAmount,
 } from './cash-at-pickup.util';
 import { isPhoneSigninCapable } from '../users/phone-signin-capable.util';
 
@@ -707,9 +709,11 @@ export class CheckoutPreflightService {
             )
           : true;
       const cashOnlyMarket = !hasActiveOnlineRail;
-      const groupLocation = group.inventoryRows[0]?.business_location;
-      const locationCashEnabled = isLocationCashAtPickupEnabled(
-        groupLocation,
+      const cashPickupLocations = cashPickupLocationsFromInventory(
+        group.inventoryRows
+      );
+      const locationCashEnabled = areCartLocationsCashAtPickupEnabled(
+        cashPickupLocations,
         hasActiveOnlineRail
       );
       const cashAtPickupRequested = isCashAtPickupRequested(dto);
@@ -1010,7 +1014,7 @@ export class CheckoutPreflightService {
       const grandTotal = subtotal + totalFee + serviceFee;
       const cashCapCheck = checkMaxCashOrderAmount(
         grandTotal,
-        groupLocation?.max_cash_order_amount
+        strictestMaxCashOrderAmount(cashPickupLocations)
       );
       if (cashAtPickupActive && cashCapCheck.exceeded) {
         blockers.push({

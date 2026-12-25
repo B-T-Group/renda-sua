@@ -1,6 +1,8 @@
 import {
+  areCartLocationsCashAtPickupEnabled,
   buildBuyerReliabilitySummary,
   CASH_AT_PICKUP_MAX_OPEN_ORDERS,
+  cashPickupLocationsFromInventory,
   checkMaxCashOrderAmount,
   DEFAULT_CASH_PICKUP_GRACE_MINUTES_FOOD,
   DEFAULT_CASH_PICKUP_GRACE_MINUTES_RETAIL,
@@ -11,6 +13,7 @@ import {
   isWithinDisputeWindow,
   penaltyForStrikeCount,
   resolveCashPickupGraceMinutes,
+  strictestMaxCashOrderAmount,
 } from './cash-at-pickup.util';
 
 describe('cash-at-pickup.util', () => {
@@ -29,6 +32,34 @@ describe('cash-at-pickup.util', () => {
       expect(
         isLocationCashAtPickupEnabled({ allow_cash_at_pickup: false }, true)
       ).toBe(false);
+    });
+  });
+
+  describe('mixed-location cart cash gates', () => {
+    const shop = {
+      id: 'loc-shop',
+      allow_cash_at_pickup: true,
+      max_cash_order_amount: null,
+    };
+    const restaurant = {
+      id: 'loc-resto',
+      allow_cash_at_pickup: false,
+      max_cash_order_amount: 8000,
+    };
+
+    it('blocks cash when any cart location opted out, regardless of row order', () => {
+      const locations = cashPickupLocationsFromInventory([
+        { business_location: shop },
+        { business_location: restaurant },
+      ]);
+      expect(areCartLocationsCashAtPickupEnabled(locations, true)).toBe(false);
+    });
+
+    it('uses the lowest cash cap across cart locations', () => {
+      expect(strictestMaxCashOrderAmount([shop, restaurant])).toBe(8000);
+      expect(
+        checkMaxCashOrderAmount(8001, strictestMaxCashOrderAmount([shop, restaurant]))
+      ).toEqual({ exceeded: true, maxAmount: 8000 });
     });
   });
 

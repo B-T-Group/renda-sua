@@ -107,6 +107,59 @@ export function isLocationCashAtPickupEnabled(
   return location?.allow_cash_at_pickup !== false;
 }
 
+export type CashPickupLocationSettings = {
+  id?: string | null;
+  allow_cash_at_pickup?: boolean | null;
+  max_cash_order_amount?: number | string | null;
+};
+
+/** Unique cart locations. Hasura `_in` does not preserve cart order. */
+export function cashPickupLocationsFromInventory(
+  rows: Array<{
+    business_location?: CashPickupLocationSettings | null;
+  } | null | undefined>
+): CashPickupLocationSettings[] {
+  const seen = new Set<string>();
+  const locations: CashPickupLocationSettings[] = [];
+  for (const row of rows) {
+    const location = row?.business_location;
+    if (!location) continue;
+    if (location.id) {
+      if (seen.has(location.id)) continue;
+      seen.add(location.id);
+    }
+    locations.push(location);
+  }
+  return locations;
+}
+
+export function areCartLocationsCashAtPickupEnabled(
+  locations: Array<CashPickupLocationSettings | null | undefined>,
+  hasActiveOnlineRail: boolean
+): boolean {
+  if (locations.length === 0) {
+    return isLocationCashAtPickupEnabled(null, hasActiveOnlineRail);
+  }
+  return locations.every((location) =>
+    isLocationCashAtPickupEnabled(location, hasActiveOnlineRail)
+  );
+}
+
+/** Lowest positive cap across cart locations; null means no cap. */
+export function strictestMaxCashOrderAmount(
+  locations: Array<{
+    max_cash_order_amount?: number | string | null;
+  } | null | undefined>
+): number | null {
+  let minCap: number | null = null;
+  for (const location of locations) {
+    const cap = Number(location?.max_cash_order_amount);
+    if (!Number.isFinite(cap) || cap <= 0) continue;
+    minCap = minCap == null ? cap : Math.min(minCap, cap);
+  }
+  return minCap;
+}
+
 export function checkMaxCashOrderAmount(
   orderTotal: number,
   maxCashOrderAmount: number | string | null | undefined

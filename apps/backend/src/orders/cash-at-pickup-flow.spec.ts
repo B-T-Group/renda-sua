@@ -122,10 +122,17 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       };
       const hasuraSystemService = {
         executeMutation: jest.fn().mockResolvedValue({
-          update_orders_by_pk: {
-            ...order,
-            current_status: 'complete',
-            payment_status: 'paid',
+          update_orders: {
+            affected_rows: 1,
+            returning: [
+              {
+                ...order,
+                current_status: 'complete',
+                payment_status: 'paid',
+                cash_collected_at: '2026-12-25T12:00:00.000Z',
+                cash_collected_by_user_id: 'merchant-user-1',
+              },
+            ],
           },
         }),
         executeQuery: jest.fn().mockResolvedValue({ failed_pickups: [] }),
@@ -169,7 +176,7 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         'ord-cash-1',
         'complete',
         undefined,
-        { viaCashPickupCompleteEndpoint: true }
+        expect.objectContaining({ viaCashPickupCompleteEndpoint: true })
       );
       expect(hasuraSystemService.executeMutation).toHaveBeenCalledTimes(1);
       expect(svc.updateInventoryOnCompletion).toHaveBeenCalledTimes(1);
@@ -177,6 +184,67 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         userId: 'buyer-user-1',
         clientId: 'client-1',
       });
+    });
+
+    it('does not decrement inventory when a concurrent complete already won', async () => {
+      const cashSvc = {
+        applyCompletedOrderForgiveness: jest.fn(),
+      };
+      const order = {
+        id: 'ord-cash-race',
+        order_number: 'RS-1002',
+        payment_method: 'cash_at_pickup',
+        current_status: 'ready_for_pickup',
+        client_id: 'client-1',
+        client: { user_id: 'buyer-user-1' },
+        order_items: [{ business_inventory_id: 'inv-1', quantity: 2 }],
+      };
+      const collected = {
+        ...order,
+        current_status: 'complete',
+        cash_collected_at: '2026-12-25T12:00:00.000Z',
+        cash_collected_by_user_id: 'merchant-user-1',
+      };
+      const { svc, orderStatusService } = makeOrdersService(order, cashSvc);
+      svc.requireOrder = jest
+        .fn()
+        .mockResolvedValueOnce(order)
+        .mockResolvedValueOnce(collected);
+      orderStatusService.updateOrderStatus = jest.fn(
+        async (_id: string, _status: string, _actor: unknown, options?: any) => {
+          options?.onSameStatusReplay?.();
+          return collected;
+        }
+      );
+
+      const res = await svc.completeCashPickupOrder('ord-cash-race');
+      expect(res.already_complete).toBe(true);
+      expect(svc.updateInventoryOnCompletion).not.toHaveBeenCalled();
+      expect(cashSvc.applyCompletedOrderForgiveness).not.toHaveBeenCalled();
+    });
+
+    it('repairs a complete Cash at Pickup order that never stamped cash collection', async () => {
+      const cashSvc = {
+        applyCompletedOrderForgiveness: jest
+          .fn()
+          .mockResolvedValue({ forgiven: false }),
+      };
+      const order = {
+        id: 'ord-cash-repair',
+        payment_method: 'cash_at_pickup',
+        current_status: 'complete',
+        cash_collected_at: null,
+        client_id: 'client-1',
+        client: { user_id: 'buyer-user-1' },
+        order_items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+      };
+      const { svc, orderStatusService } = makeOrdersService(order, cashSvc);
+
+      const res = await svc.completeCashPickupOrder('ord-cash-repair');
+      expect(res.success).toBe(true);
+      expect(res.already_complete).toBe(false);
+      expect(orderStatusService.updateOrderStatus).not.toHaveBeenCalled();
+      expect(svc.updateInventoryOnCompletion).toHaveBeenCalledTimes(1);
     });
 
     it('rejects completeCashPickupOrder for non-cash orders', async () => {
@@ -270,6 +338,10 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       hasActiveOnlineRail?: boolean;
       allowCashAtPickup?: boolean;
       maxCashOrderAmount?: number | null;
+      secondLocation?: {
+        allowCashAtPickup?: boolean;
+        maxCashOrderAmount?: number | null;
+      };
       standing?: {
         eligible: boolean;
         blockerCode: string | null;
@@ -334,6 +406,58 @@ describe('Cash at Pickup end-to-end backend flows', () => {
                     item_variants: [],
                   },
                 },
+                ...(opts.secondLocation
+                  ? [
+                      {
+                        id: 'inv-2',
+                        selling_price: 5000,
+                        commission_bps: 700,
+                        computed_available_quantity: 10,
+                        is_active: true,
+                        variant_price_overrides: [],
+                        business_location: {
+                          id: 'loc-2',
+                          business_id: 'biz-1',
+                          is_active: true,
+                          is_restaurant: false,
+                          allow_cash_at_pickup:
+                            opts.secondLocation.allowCashAtPickup ?? true,
+                          max_cash_order_amount:
+                            opts.secondLocation.maxCashOrderAmount ?? null,
+                          hours_confirmed: true,
+                          pay_at_confirm: false,
+                          operating_hours: null,
+                          mobile_payment_phone: { is_verified: true },
+                          accepting_orders: true,
+                          paused_until: null,
+                          business: {
+                            id: 'biz-1',
+                            name: 'Boutique Test',
+                            can_accept_orders: true,
+                            accepting_orders: true,
+                            paused_until: null,
+                            is_tax_exempt: false,
+                            default_estimated_prep_minutes: 30,
+                            user: { id: 'owner-1', country },
+                          },
+                          address: { country, state: 'Centre', city: 'Yaounde' },
+                        },
+                        item: {
+                          id: 'item-2',
+                          name: 'Poulet',
+                          currency: 'XAF',
+                          weight: 1,
+                          pay_on_delivery_enabled: false,
+                          export_available: false,
+                          moderation_status: 'approved',
+                          pay_at_pickup_enabled: true,
+                          shipping_enabled: false,
+                          is_cooked_food: false,
+                          item_variants: [],
+                        },
+                      },
+                    ]
+                  : []),
               ],
             });
           }
@@ -499,6 +623,58 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       );
       expect(r2.can_proceed).toBe(false);
       expect(r2.blocking_errors.some((b: any) => b.code === 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED')).toBe(true);
+    });
+
+    it('blocks mixed-location cash checkout when the second store opted out or capped the total', async () => {
+      const { service: optOutSvc } = makePreflight({
+        country: 'CM',
+        hasActiveOnlineRail: true,
+        allowCashAtPickup: true,
+        secondLocation: { allowCashAtPickup: false },
+      });
+      const optedOut = await optOutSvc.resolve(
+        {
+          items: [
+            { business_inventory_id: 'inv-1', quantity: 1 },
+            { business_inventory_id: 'inv-2', quantity: 1 },
+          ],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(optedOut.can_proceed).toBe(false);
+      expect(optedOut.blocking_errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ code: 'CASH_AT_PICKUP_NOT_ENABLED' }),
+        ])
+      );
+
+      const { service: capSvc } = makePreflight({
+        country: 'CM',
+        hasActiveOnlineRail: true,
+        maxCashOrderAmount: null,
+        secondLocation: { maxCashOrderAmount: 8000 },
+      });
+      const capped = await capSvc.resolve(
+        {
+          items: [
+            { business_inventory_id: 'inv-1', quantity: 1 },
+            { business_inventory_id: 'inv-2', quantity: 1 },
+          ],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(capped.can_proceed).toBe(false);
+      expect(
+        capped.blocking_errors.some(
+          (b: any) => b.code === 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED'
+        )
+      ).toBe(true);
     });
 
     it('unlocks cash-only markets (Togo) automatically with $0 fees and blocks delivery', async () => {

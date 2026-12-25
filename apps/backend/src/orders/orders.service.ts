@@ -261,10 +261,12 @@ import {
   CASH_AT_PICKUP_PAYMENT_METHOD,
   CASH_AT_PICKUP_PAYMENT_SOURCE,
   cashAtPickupOnlinePaymentNotAllowedError,
+  areCartLocationsCashAtPickupEnabled,
+  cashPickupLocationsFromInventory,
   checkMaxCashOrderAmount,
   isCashAtPickupOrder,
   isCashAtPickupRequested,
-  isLocationCashAtPickupEnabled,
+  strictestMaxCashOrderAmount,
 } from './cash-at-pickup.util';
 import { isPhoneSigninCapable } from '../users/phone-signin-capable.util';
 import { OrderOffersService } from './order-offers.service';
@@ -8634,6 +8636,28 @@ export class OrdersService {
       actor
     );
     const order = await this.requireOrder(orderId);
+    this.assertCashPickupCompletable(order);
+    if (this.isCashPickupAlreadyCollected(order)) {
+      return this.alreadyCollectedCashPickupResult(order);
+    }
+    if (order.current_status === 'complete') {
+      return this.claimCashPickupCollection(order, userId);
+    }
+
+    let lostRace = false;
+    await this.orderStatusService.updateOrderStatus(orderId, 'complete', actor, {
+      viaCashPickupCompleteEndpoint: true,
+      onSameStatusReplay: () => {
+        lostRace = true;
+      },
+    });
+    if (lostRace) {
+      return this.finishCashPickupAfterLostRace(orderId, userId);
+    }
+    return this.claimCashPickupCollection(order, userId);
+  }
+
+  private assertCashPickupCompletable(order: Orders): void {
     if (!isCashAtPickupOrder(order)) {
       throw new HttpException(
         {
@@ -8644,35 +8668,86 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
-    if (order.current_status === 'complete' && (order as any).cash_collected_at) {
-      return {
-        success: true,
-        already_complete: true,
-        order,
-        cash_collected_at: (order as any).cash_collected_at,
-        cash_collected_by_user_id: (order as any).cash_collected_by_user_id,
-        strike_forgiven: false,
-      };
+    if (
+      order.current_status === 'ready_for_pickup' ||
+      order.current_status === 'complete'
+    ) {
+      return;
     }
-    if (order.current_status !== 'ready_for_pickup') {
-      throw new HttpException(
-        {
-          success: false,
-          error: 'ORDER_NOT_READY_FOR_PICKUP',
-          message: `Cash at Pickup order must be ready_for_pickup to complete (currently ${order.current_status}).`,
-        },
-        HttpStatus.BAD_REQUEST
+    throw new HttpException(
+      {
+        success: false,
+        error: 'ORDER_NOT_READY_FOR_PICKUP',
+        message: `Cash at Pickup order must be ready_for_pickup to complete (currently ${order.current_status}).`,
+      },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private isCashPickupAlreadyCollected(order: Orders): boolean {
+    return (
+      order.current_status === 'complete' &&
+      Boolean((order as any).cash_collected_at)
+    );
+  }
+
+  private alreadyCollectedCashPickupResult(order: Orders) {
+    return {
+      success: true,
+      already_complete: true,
+      order,
+      cash_collected_at: (order as any).cash_collected_at,
+      cash_collected_by_user_id: (order as any).cash_collected_by_user_id,
+      strike_forgiven: false,
+    };
+  }
+
+  private async finishCashPickupAfterLostRace(orderId: string, userId: string) {
+    const fresh = await this.requireOrder(orderId);
+    if (this.isCashPickupAlreadyCollected(fresh)) {
+      return this.alreadyCollectedCashPickupResult(fresh);
+    }
+    if (fresh.current_status === 'complete') {
+      return this.claimCashPickupCollection(fresh, userId);
+    }
+    throw new HttpException(
+      {
+        success: false,
+        error: 'ORDER_NOT_READY_FOR_PICKUP',
+        message: `Cash at Pickup order must be ready_for_pickup to complete (currently ${fresh.current_status}).`,
+      },
+      HttpStatus.CONFLICT
+    );
+  }
+
+  private async claimCashPickupCollection(order: Orders, userId: string) {
+    const cashCollectedAt = new Date().toISOString();
+    const claimed = await this.stampCashPickupCollected(
+      order.id,
+      cashCollectedAt,
+      userId
+    );
+    if (!claimed) {
+      return this.alreadyCollectedCashPickupResult(
+        await this.requireOrder(order.id)
       );
     }
+    await this.runCashPickupCompletionTail(order, userId);
+    return {
+      success: true,
+      already_complete: false,
+      order: claimed,
+      cash_collected_at: cashCollectedAt,
+      cash_collected_by_user_id: userId,
+      strike_forgiven: await this.forgiveCashPickupStrike(order),
+    };
+  }
 
-    await this.orderStatusService.updateOrderStatus(
-      orderId,
-      'complete',
-      actor,
-      { viaCashPickupCompleteEndpoint: true }
-    );
-
-    const cashCollectedAt = new Date().toISOString();
+  private async stampCashPickupCollected(
+    orderId: string,
+    cashCollectedAt: string,
+    collectedByUserId: string
+  ) {
     const updatedRes = await this.hasuraSystemService.executeMutation(
       `
       mutation MarkCashPickupCollected(
@@ -8680,35 +8755,42 @@ export class OrdersService {
         $cashCollectedAt: timestamptz!
         $collectedByUserId: uuid!
       ) {
-        update_orders_by_pk(
-          pk_columns: { id: $orderId }
+        update_orders(
+          where: {
+            id: { _eq: $orderId }
+            payment_method: { _eq: "cash_at_pickup" }
+            cash_collected_at: { _is_null: true }
+          }
           _set: {
             payment_status: "paid"
             cash_collected_at: $cashCollectedAt
             cash_collected_by_user_id: $collectedByUserId
           }
         ) {
-          id
-          order_number
-          current_status
-          payment_status
-          payment_method
-          cash_collected_at
-          cash_collected_by_user_id
-          completed_at
+          affected_rows
+          returning {
+            id
+            order_number
+            current_status
+            payment_status
+            payment_method
+            cash_collected_at
+            cash_collected_by_user_id
+            completed_at
+          }
         }
       }
       `,
-      {
-        orderId,
-        cashCollectedAt,
-        collectedByUserId: userId,
-      }
+      { orderId, cashCollectedAt, collectedByUserId }
     );
+    if (updatedRes?.update_orders?.affected_rows !== 1) return null;
+    return updatedRes.update_orders.returning?.[0] ?? null;
+  }
 
+  private async runCashPickupCompletionTail(order: Orders, userId: string) {
     try {
       await this.createStatusHistoryEntry(
-        orderId,
+        order.id,
         'complete',
         'Cash received at pickup',
         'business',
@@ -8716,44 +8798,36 @@ export class OrdersService {
       );
     } catch (error: any) {
       this.logger.warn(
-        `Failed to write cash pickup completion history for ${orderId}: ${error?.message}`
+        `Failed to write cash pickup completion history for ${order.id}: ${error?.message}`
       );
     }
-
     try {
       await this.updateInventoryOnCompletion(order.order_items || []);
     } catch (error: any) {
       this.logger.error(
-        `Failed to update inventory after cash pickup completion for ${orderId}: ${error?.message}`
+        `Failed to update inventory after cash pickup completion for ${order.id}: ${error?.message}`
       );
     }
+  }
 
-    let strikeForgiven = false;
+  private async forgiveCashPickupStrike(order: Orders): Promise<boolean> {
     const clientUserId =
       (order.client as any)?.user_id ?? (order.client as any)?.user?.id;
-    if (this.cashAtPickupService && clientUserId && order.client_id) {
-      try {
-        const res =
-          await this.cashAtPickupService.applyCompletedOrderForgiveness({
-            userId: clientUserId,
-            clientId: order.client_id,
-          });
-        strikeForgiven = res.forgiven;
-      } catch (error: any) {
-        this.logger.warn(
-          `Cash pickup strike forgiveness skipped for ${orderId}: ${error?.message}`
-        );
-      }
+    if (!this.cashAtPickupService || !clientUserId || !order.client_id) {
+      return false;
     }
-
-    return {
-      success: true,
-      already_complete: false,
-      order: updatedRes?.update_orders_by_pk ?? order,
-      cash_collected_at: cashCollectedAt,
-      cash_collected_by_user_id: userId,
-      strike_forgiven: strikeForgiven,
-    };
+    try {
+      const res = await this.cashAtPickupService.applyCompletedOrderForgiveness({
+        userId: clientUserId,
+        clientId: order.client_id,
+      });
+      return res.forgiven;
+    } catch (error: any) {
+      this.logger.warn(
+        `Cash pickup strike forgiveness skipped for ${order.id}: ${error?.message}`
+      );
+      return false;
+    }
   }
 
   /**
@@ -17230,10 +17304,13 @@ export class OrdersService {
       (cashAtPickupRequested || (cashOnlyMarket && fulfillmentMethod === 'pickup')) &&
       fulfillmentMethod === 'pickup';
 
+    const cashPickupLocations = cashPickupLocationsFromInventory(
+      businessInventories
+    );
     if (isCashAtPickup) {
       if (
-        !isLocationCashAtPickupEnabled(
-          businessInventories[0]?.business_location,
+        !areCartLocationsCashAtPickupEnabled(
+          cashPickupLocations,
           hasActiveOnlineRail
         )
       ) {
@@ -17503,7 +17580,7 @@ export class OrdersService {
     if (isCashAtPickup) {
       const cashCap = checkMaxCashOrderAmount(
         total_amount,
-        businessInventories[0]?.business_location?.max_cash_order_amount
+        strictestMaxCashOrderAmount(cashPickupLocations)
       );
       if (cashCap.exceeded) {
         throw new HttpException(
