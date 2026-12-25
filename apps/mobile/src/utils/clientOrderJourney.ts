@@ -172,6 +172,13 @@ function readyDeliveryWaiting(): ClientOrderJourney {
 function pickupReadyNextCopy(
   mode: PickupReadyCopyMode
 ): { key: string; defaultValue: string } {
+  if (mode === 'cash_at_pickup') {
+    return {
+      key: 'client.orderJourney.readyPickup.nextCashAtPickup',
+      defaultValue:
+        'When you arrive, pay the store in cash when you collect your order. The store will complete the order.',
+    };
+  }
   if (mode === 'pay_at_pickup') {
     return {
       key: 'client.orderJourney.readyPickup.nextPayAtPickup',
@@ -195,6 +202,7 @@ function pickupReadyNextCopy(
 
 function readyEatInStage(mode: PickupReadyCopyMode, table: string | null): ClientOrderJourney {
   const payAtPickup = mode === 'pay_at_pickup';
+  const cashAtPickup = mode === 'cash_at_pickup';
   return stage({
     stageId: 'ready_pickup',
     titleKey: 'client.orderJourney.readyEatIn.title',
@@ -205,12 +213,16 @@ function readyEatInStage(mode: PickupReadyCopyMode, table: string | null): Clien
     nowDefault: table
       ? 'Your food is ready. It will be served at Table {{table}}.'
       : 'Your food is ready. It will be served at your table.',
-    nextKey: payAtPickup
-      ? 'client.orderJourney.readyEatIn.nextPayAtPickup'
-      : 'client.orderJourney.readyEatIn.next',
-    nextDefault: payAtPickup
-      ? 'Tap Pay now, then approve the Mobile Money request.'
-      : 'Slide to complete once you’ve been served.',
+    nextKey: cashAtPickup
+      ? 'client.orderJourney.readyEatIn.nextCashAtPickup'
+      : payAtPickup
+        ? 'client.orderJourney.readyEatIn.nextPayAtPickup'
+        : 'client.orderJourney.readyEatIn.next',
+    nextDefault: cashAtPickup
+      ? 'Pay the store in cash. The store will complete the order.'
+      : payAtPickup
+        ? 'Tap Pay now, then approve the Mobile Money request.'
+        : 'Slide to complete once you’ve been served.',
     tone: 'success',
     illustrationId: 'pickupReady',
     agentFirstName: null,

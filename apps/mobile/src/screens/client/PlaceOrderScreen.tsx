@@ -55,6 +55,12 @@ import { DiasporaCheckoutBanner } from '../../components/checkout/DiasporaChecko
 import { RecipientPicker } from '../../components/checkout/RecipientPicker';
 import { PayerChargeSummary } from '../../components/checkout/PayerChargeSummary';
 import { CheckoutChoiceSummary } from '../../components/checkout/CheckoutChoiceSummary';
+import { CashAtPickupSelectorCard } from '../../components/checkout/CashAtPickupSelectorCard';
+import type { CheckoutPaymentMethod } from '../../types/checkout';
+import {
+  getCashAtPickupBlockerCopy,
+  isCashAtPickupBlockerCode,
+} from '../../utils/cashAtPickup';
 import { CheckoutProgressStepper } from '../../components/checkout/CheckoutProgressStepper';
 import { PaymentMethodLockedRow } from '../../components/checkout/PaymentMethodLockedRow';
 import { ReservationDepositExplainer } from '../../components/checkout/ReservationDepositExplainer';
@@ -186,6 +192,7 @@ export default function PlaceOrderScreen() {
   const [hasChosenFulfillment, setHasChosenFulfillment] = useState(true);
   // Default to pay_at_delivery (safe default when momo_pay_now_delivery_enabled may be false)
   const [payTiming, setPayTiming] = useState<PayTiming>('pay_at_delivery');
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutPaymentMethod>('online');
   const [instructions, setInstructions] = useState('');
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
@@ -268,8 +275,12 @@ export default function PlaceOrderScreen() {
 
   const preflightRequest = useMemo(() => {
     if (!basePreflightRequest) return null;
-    return { ...basePreflightRequest, payment_timing: payTiming };
-  }, [basePreflightRequest, payTiming]);
+    return {
+      ...basePreflightRequest,
+      payment_timing: payTiming,
+      ...(fulfillment === 'pickup' ? { payment_method: selectedPaymentMethod } : {}),
+    };
+  }, [basePreflightRequest, fulfillment, payTiming, selectedPaymentMethod]);
 
   const {
     config: preflightConfig,
@@ -297,8 +308,22 @@ export default function PlaceOrderScreen() {
     : isStripeRail;
 
   const isDiasporaEarly = requiresStripePayNow(preflightConfig?.diaspora);
+  const cashOnlyMarket = preflightConfig?.cash_only_market === true;
+  const cashAtPickupEligible = preflightConfig?.cash_at_pickup_eligible === true;
+  const hasActiveOnlineRail = preflightConfig?.has_active_online_rail !== false;
+  const cashAtPickupActive =
+    fulfillment === 'pickup' &&
+    !isDiasporaEarly &&
+    (preflightConfig?.cash_at_pickup_active === true ||
+      cashOnlyMarket ||
+      (cashAtPickupEligible && selectedPaymentMethod === 'cash_at_pickup'));
+  useEffect(() => {
+    if (cashOnlyMarket && fulfillment === 'pickup' && selectedPaymentMethod !== 'cash_at_pickup') {
+      setSelectedPaymentMethod('cash_at_pickup');
+    }
+  }, [cashOnlyMarket, fulfillment, selectedPaymentMethod]);
   const needsLinkedMoMoPhone =
-    fulfillmentConfirmed && !isDiasporaEarly && !resolvedIsStripeRail;
+    fulfillmentConfirmed && !isDiasporaEarly && !resolvedIsStripeRail && !cashAtPickupActive;
   const linkedMoMo = useCheckoutLinkedMoMoPhone(needsLinkedMoMoPhone);
 
   // Delivery is offered only after the shared check returns available.
@@ -1478,7 +1503,8 @@ export default function PlaceOrderScreen() {
         ? { alcohol_age_confirmed: true }
         : {}),
       payment_timing: payTiming,
-      ...(!resolvedIsStripeRail && linkedMoMo.selectedPhoneId
+      ...(cashAtPickupActive ? { payment_method: 'cash_at_pickup' as const } : {}),
+      ...(!cashAtPickupActive && !resolvedIsStripeRail && linkedMoMo.selectedPhoneId
         ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
         : {}),
       ...(discountCode.appliedCode ? { discount_code: discountCode.appliedCode } : {}),
@@ -2008,6 +2034,19 @@ export default function PlaceOrderScreen() {
           <>
             <CheckoutChoiceSummary rows={choiceSummaryRows} onEdit={goToReceiveStep} />
 
+            {fulfillmentConfirmed && fulfillment === 'pickup' && !isDiaspora ? (
+              <CashAtPickupSelectorCard
+                selectedMethod={cashAtPickupActive ? 'cash_at_pickup' : selectedPaymentMethod}
+                onSelectMethod={setSelectedPaymentMethod}
+                cashEligible={cashAtPickupEligible}
+                cashOnlyMarket={cashOnlyMarket}
+                hasActiveOnlineRail={hasActiveOnlineRail}
+                maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
+                currency={currency}
+                blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
+              />
+            ) : null}
+
             {depositAmount != null &&
             depositAmount > 0 &&
             !isCookedFoodOrder &&
@@ -2230,7 +2269,10 @@ export default function PlaceOrderScreen() {
               <NoticeBanner
                 tone="error"
                 icon="alert-circle-outline"
-                message={checkoutBlocker.message}
+                message={
+                  getCashAtPickupBlockerCopy(checkoutBlocker, t)?.body ??
+                  checkoutBlocker.message
+                }
                 style={{ marginTop: spacing.sm }}
               />
             ) : null}

@@ -1384,6 +1384,7 @@
       "cookedFoodWaitPaymentBusiness": "En attente du paiement client. Ne commencez pas à cuisiner tant que le paiement n’a pas réussi.",
       "cookedFoodWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone pour que le restaurant puisse commencer à cuisiner.",
       "readyPickupPayAtPickupClient": "À votre arrivée, appuyez sur Payer maintenant et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+      "readyPickupCashAtPickupClient": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
       "readyPickupWaitClientPayBusiness": "Le client appuiera sur Terminer la commande dans l’application à son arrivée pour payer et finaliser le retrait.",
       "readyPickupBusiness": "Demandez au client d’appuyer sur Terminer la commande dans l’application à son arrivée.",
       "readyDeliveryClient": "En attente qu’un livreur prenne votre commande.",
@@ -6130,6 +6131,7 @@
         "next": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
         "nextPin": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
         "nextPayAtPickup": "À votre arrivée, appuyez sur Payer maintenant et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+        "nextCashAtPickup": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
         "nextCompletePaid": "À votre arrivée, récupérez votre commande, puis glissez pour terminer une fois qu’elle est entre vos mains."
       },
       "shippingPending": {
@@ -6222,6 +6224,7 @@
         "now": "Votre repas est prêt. Il vous sera servi à la table {{table}}.",
         "next": "Glissez pour terminer une fois votre repas servi.",
         "nextPayAtPickup": "Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money.",
+        "nextCashAtPickup": "Payez le magasin en espèces. Le magasin finalisera la commande.",
         "nowNoTable": "Votre repas est prêt. Il vous sera servi à votre table."
       }
     },
@@ -6274,6 +6277,7 @@
           "title": "Prête en magasin",
           "whatHappens": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
           "whatHappensPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
+          "whatHappensCashAtPickup": "À votre arrivée, payez le magasin en espèces lorsque vous récupérez votre commande. Le magasin finalisera la commande.",
           "whatHappensCompletePaid": "À votre arrivée, récupérez votre commande, puis glissez pour terminer une fois qu’elle est entre vos mains."
         },
         "pickedUp": {
@@ -12100,5 +12104,90 @@
     "invalid": "Ce n’est pas un code QR de boutique Rendasua",
     "scanAgain": "Scanner à nouveau",
     "unavailable": "Le scan de codes QR n’est pas disponible dans cette version de l’application. Mettez Rendasua à jour depuis la boutique d’applications pour scanner les codes QR des boutiques."
+  },
+  "cashAtPickup": {
+    "checkout": {
+      "title": "Comment souhaitez-vous payer ?",
+      "onlineLabel": "Paiement en ligne",
+      "onlineDesc": "Payez dans l’application par Mobile Money ou carte",
+      "cashLabel": "Paiement en espèces au retrait",
+      "freeBadge": "Gratuit · 0 frais",
+      "cashDesc": "Payez directement en espèces en boutique — 0 % de commission et 0 frais de service.",
+      "maxAmountHint": "Limite espèces de la boutique : {{amount}}",
+      "noShowReminder": "Veuillez récupérer votre commande à temps. Les absences répétées peuvent suspendre temporairement le paiement en espèces au retrait."
+    },
+    "blockers": {
+      "phoneUnverifiedTitle": "Vérifiez votre téléphone pour payer en espèces",
+      "phoneUnverifiedBody": "Confirmez votre numéro de téléphone pour passer des commandes avec paiement en espèces au retrait.",
+      "maxOpenOrdersTitle": "Limite de commandes espèces actives atteinte",
+      "maxOpenOrdersBody": "Vous pouvez avoir jusqu’à 2 commandes actives avec paiement en espèces au retrait. Récupérez ou terminez une commande existante d’abord.",
+      "cooldownTitle": "Paiement en espèces temporairement suspendu",
+      "cooldownBody": "Le paiement en espèces au retrait est suspendu pendant 14 jours sur votre compte suite à des absences récentes.",
+      "disabledTitle": "Paiement en espèces indisponible",
+      "disabledBody": "Le paiement en espèces au retrait est désactivé sur votre compte après des absences répétées. Vous pouvez toujours payer en ligne lorsqu’il est disponible.",
+      "maxAmountTitle": "La commande dépasse la limite espèces",
+      "maxAmountBody": "Cette boutique fixe un montant maximum pour le paiement en espèces au retrait. Réduisez votre panier ou payez en ligne.",
+      "cashOnlyPickupOnlyTitle": "Retrait en boutique requis dans ce marché",
+      "cashOnlyPickupOnlyBody": "Le paiement en ligne pour la livraison n’est pas encore disponible ici. Choisissez le retrait en boutique ou sur place avec paiement en espèces (gratuit, 0 frais).",
+      "pickupOnlyTitle": "Réservé aux commandes à retirer",
+      "pickupOnlyBody": "Passez au retrait en boutique ou sur place pour payer en espèces.",
+      "notEnabledTitle": "Paiement en espèces non accepté ici",
+      "notEnabledBody": "Cette boutique n’accepte pas le paiement en espèces au retrait. Choisissez le paiement en ligne pour continuer.",
+      "diasporaTitle": "Indisponible pour les commandes depuis l’étranger",
+      "diasporaBody": "Utilisez le paiement en ligne lorsque vous commandez depuis l’étranger."
+    },
+    "clientOrder": {
+      "badge": "Espèces au retrait · Gratuit (0 frais)",
+      "bringCash": "Apportez {{amount}} en espèces",
+      "paidCash": "{{amount}} payés en espèces au retrait",
+      "tableLabel": "Table : {{table}}",
+      "pickupWindow": "Heure de retrait prévue : {{time}}"
+    },
+    "dispute": {
+      "cta": "Contester l’avertissement d’absence",
+      "modalTitle": "Contester l’avertissement d’absence",
+      "modalBody": "Expliquez-nous ce qui s’est passé dans les 24 heures afin que notre équipe examine cet avertissement.",
+      "placeholder": "ex. La boutique était fermée à mon arrivée",
+      "notesRequired": "Veuillez expliquer ce qui s’est passé.",
+      "submit": "Envoyer la contestation",
+      "submitted": "Votre contestation d’absence a été envoyée pour examen.",
+      "submitError": "Impossible d’envoyer votre contestation."
+    },
+    "reliability": {
+      "verifiedOne": "Vérifié · 1 commande",
+      "verifiedMany": "Vérifié · {{count}} commandes",
+      "newBuyer": "Nouvel acheteur",
+      "priorNoShowOne": "1 absence récente",
+      "priorNoShowMany": "{{count}} absences récentes"
+    },
+    "merchant": {
+      "cashChip": "Espèces au retrait",
+      "bannerTitle": "Encaissez en espèces au retrait",
+      "zeroCommission": "0 % de commission",
+      "cashCollected": "Espèces reçues — commande terminée",
+      "completeCta": "Espèces reçues — Terminer la commande",
+      "markNoShowCta": "Signaler une absence",
+      "confirmModalTitle": "Confirmer les espèces reçues",
+      "confirmModalBody": "Confirmez que vous avez reçu {{amount}} en espèces du client pour terminer cette commande (0 % de commission).",
+      "confirmModalAction": "Confirmer et terminer"
+    },
+    "noshow": {
+      "strikeLine": "Aucun frais. Signaler cette commande comme non récupérée l’annule et enregistre un avertissement de 90 jours sur le compte de l’acheteur.",
+      "countdown": "Signaler une absence sera disponible dans {{countdown}}."
+    },
+    "onboarding": {
+      "cashOnlyStatus": "Paiement en espèces au retrait actif · Mobile Money bientôt disponible"
+    },
+    "locationSettings": {
+      "title": "Paiement en espèces au retrait",
+      "line": "Permettez aux clients de payer en espèces en boutique (0 % de commission).",
+      "help": "Les clients paient directement en espèces au retrait avec 0 % de commission et 0 frais de service. Vous pouvez aussi définir un montant maximum facultatif.",
+      "alwaysOnCashOnly": "Le paiement en espèces au retrait est toujours activé sur ce marché en attendant Mobile Money.",
+      "acceptToggle": "Accepter le paiement en espèces au retrait",
+      "maxAmountLabel": "Montant maximum en espèces (facultatif)",
+      "maxAmountPlaceholder": "Aucune limite",
+      "invalidMaxAmount": "Saisissez un montant positif valide ou laissez vide pour aucune limite.",
+      "save": "Enregistrer les paramètres espèces"
+    }
   }
 }

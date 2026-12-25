@@ -10,6 +10,7 @@ import { AssistantRentalService } from './assistant-rental.service';
 import { AssistantIdentityService } from './assistant-identity.service';
 import { AssistantMarketsCatalogService } from './assistant-markets-catalog.service';
 import { AssistantService } from './assistant.service';
+import { AssistantQueryLogService } from './assistant-query-log.service';
 import { AssistantToolsService } from './assistant-tools.service';
 
 @Module({
@@ -31,6 +32,7 @@ import { AssistantToolsService } from './assistant-tools.service';
     AssistantRentalService,
     AssistantRentalCronService,
     AssistantService,
+    AssistantQueryLogService,
   ],
   exports: [AssistantService, AssistantIdentityService],
 })

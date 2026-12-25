@@ -205,6 +205,8 @@ select_permissions:
         - payment_method
         - payment_status
         - payment_source
+        - cash_collected_at
+        - cash_collected_by_user_id
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -330,6 +332,8 @@ select_permissions:
         - payment_method
         - payment_status
         - payment_source
+        - cash_collected_at
+        - cash_collected_by_user_id
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -463,6 +467,8 @@ select_permissions:
         - payment_method
         - payment_status
         - payment_source
+        - cash_collected_at
+        - cash_collected_by_user_id
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id

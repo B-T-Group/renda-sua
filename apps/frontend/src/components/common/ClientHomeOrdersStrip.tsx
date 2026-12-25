@@ -48,6 +48,15 @@ function ctaFor(order: Order, action: OrderPrimaryActionId): {
       color: 'cta',
     };
   }
+  // Cash at Pickup: the store completes the order, so the card just opens the order.
+  if (action === 'complete' && order.payment_method === 'cash_at_pickup') {
+    return {
+      key: 'client.home.liveOrders.ctaView',
+      defaultValue: 'View order',
+      icon: <ShoppingBag />,
+      color: 'primary',
+    };
+  }
   if (action !== 'none' && ORDER_PRIMARY_ACTION_LABEL[action]?.[1]) {
     const [key, defaultValue] = ORDER_PRIMARY_ACTION_LABEL[action];
     const icon =

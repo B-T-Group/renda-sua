@@ -134,6 +134,8 @@ select_permissions:
         - auto_withdraw_commissions
         - logo_url
         - is_restaurant
+        - allow_cash_at_pickup
+        - max_cash_order_amount
         - cuisine_label
         - created_at
         - updated_at
@@ -159,6 +161,8 @@ select_permissions:
         - auto_withdraw_commissions
         - logo_url
         - is_restaurant
+        - allow_cash_at_pickup
+        - max_cash_order_amount
         - cuisine_label
         - created_at
         - updated_at
@@ -186,6 +190,8 @@ select_permissions:
         - pay_at_confirm
         - logo_url
         - is_restaurant
+        - allow_cash_at_pickup
+        - max_cash_order_amount
         - cuisine_label
         - created_at
         - updated_at
@@ -218,6 +224,8 @@ select_permissions:
         - auto_withdraw_commissions
         - logo_url
         - is_restaurant
+        - allow_cash_at_pickup
+        - max_cash_order_amount
         - cuisine_label
         - created_at
         - updated_at
@@ -243,6 +251,8 @@ select_permissions:
         - rendasua_item_commission_percentage
         - logo_url
         - is_restaurant
+        - allow_cash_at_pickup
+        - max_cash_order_amount
         - cuisine_label
         - created_at
         - updated_at
@@ -263,6 +273,8 @@ update_permissions:
         - operating_hours
         - logo_url
         - is_restaurant
+        - allow_cash_at_pickup
+        - max_cash_order_amount
         - cuisine_label
         - updated_at
         - rental_pickup_window_hours

@@ -35,6 +35,8 @@ interface ClientActionsProps {
 }
 
 function clientCanPayAtPickup(order: OrderData): boolean {
+  // Cash at Pickup orders are paid in cash at the counter; the store completes them.
+  if (order.payment_method === 'cash_at_pickup') return false;
   return (
     order.fulfillment_method === 'pickup' &&
     order.current_status === 'ready_for_pickup' &&

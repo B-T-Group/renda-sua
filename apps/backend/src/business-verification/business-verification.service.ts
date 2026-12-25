@@ -434,11 +434,46 @@ export class BusinessVerificationService {
 
   private async buildStatus(businessId: string, user: any) {
     const agreement = await this.getAgreementStep(businessId, user.business);
+    const countryCode =
+      typeof this.agreementProvider?.getBusinessCountryCode === 'function'
+        ? await this.agreementProvider.getBusinessCountryCode(businessId)
+        : null;
+    const hasActiveOnlineRail =
+      countryCode &&
+      typeof this.paymentRoutingService?.hasActiveOnlinePaymentRail ===
+        'function'
+        ? await this.paymentRoutingService.hasActiveOnlinePaymentRail(
+            countryCode
+          )
+        : true;
+    if (!hasActiveOnlineRail) {
+      return this.buildCashOnlyStatus(user, agreement);
+    }
     const rail = await this.paymentRoutingService.resolveRailForUser(user.id);
     if (rail === 'stripe') {
       return this.buildStripeStatus(user, agreement);
     }
     return this.buildMobileMoneyStatus(user, agreement);
+  }
+
+  private async buildCashOnlyStatus(
+    user: any,
+    agreement: { complete: boolean }
+  ) {
+    const catalog = await this.merchantLifecycleService.getCatalogStep(
+      user.business!.id
+    );
+    const nextAction = this.resolveNextAction(agreement);
+    return {
+      is_verified: false,
+      accountFullName: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
+      steps: { agreement, catalog },
+      nextAction,
+      requiresMerchantAction: this.requiresMerchantAction(nextAction),
+      paymentRail: 'cash_only' as const,
+      hasActiveOnlineRail: false,
+      cashOnlyMarket: true,
+    };
   }
 
   private async buildMobileMoneyStatus(
@@ -462,6 +497,8 @@ export class BusinessVerificationService {
       nextAction,
       requiresMerchantAction: this.requiresMerchantAction(nextAction),
       paymentRail: 'mobile_money' as const,
+      hasActiveOnlineRail: true,
+      cashOnlyMarket: false,
     };
   }
 
@@ -479,6 +516,8 @@ export class BusinessVerificationService {
       nextAction,
       requiresMerchantAction: this.requiresMerchantAction(nextAction),
       paymentRail: 'stripe' as const,
+      hasActiveOnlineRail: true,
+      cashOnlyMarket: false,
     };
   }
 

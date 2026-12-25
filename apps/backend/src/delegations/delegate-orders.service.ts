@@ -289,6 +289,11 @@ export class DelegateOrdersService {
     );
   }
 
+  async completeCashPickup(ctx: DelegationAccessContext, orderId: string) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.completeCashPickupOrder(orderId, this.actor(ctx));
+  }
+
   async pickupNoshowPreview(ctx: DelegationAccessContext, orderId: string) {
     await this.requireOrderInLocation(ctx, orderId);
     return this.orders.getPickupNoshowPreview(orderId, this.actor(ctx));

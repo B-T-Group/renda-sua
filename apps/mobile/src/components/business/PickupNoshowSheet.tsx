@@ -8,6 +8,9 @@ import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessOrder } from '../../types/business/orders';
 import { formatMoney } from '../../utils/money';
+import { formatNoshowCountdown, isCashAtPickupOrder } from '../../utils/cashAtPickup';
+import type { BuyerReliabilitySummary } from '../../types/agent';
+import { BuyerReliabilityBadge } from './BuyerReliabilityBadge';
 
 type Reason = { id: string; reason: string };
 type Preview = {
@@ -20,6 +23,10 @@ type Preview = {
   currency: string;
   /** > 0 for an unpaid pay-at-pickup order: the held deposit is the no-show penalty (no fee). */
   depositForfeitAmount?: number;
+  graceMinutes?: number;
+  opensAt?: string | null;
+  noshowPenalty?: 'strike' | string;
+  buyer_reliability?: BuyerReliabilitySummary | null;
 };
 
 type Props = {
@@ -112,6 +119,11 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
         >
           <ScrollView>
             <Text variant="titleLarge">{t('orders.pickupNoshow.title', 'Client pickup')}</Text>
+            {(preview?.buyer_reliability ?? order.buyer_reliability) && isCashAtPickupOrder(order) ? (
+              <View style={{ marginTop: spacing.xs }}>
+                <BuyerReliabilityBadge reliability={preview?.buyer_reliability ?? order.buyer_reliability} />
+              </View>
+            ) : null}
             <Text variant="bodyMedium" style={{ marginTop: spacing.sm }}>
               {t(
                 'orders.pickupNoshow.remindBody',
@@ -125,7 +137,12 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
             {preview?.canCancel ? (
               <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
                 <Text variant="bodySmall">
-                  {(preview.depositForfeitAmount ?? 0) > 0
+                  {preview.noshowPenalty === 'strike' || isCashAtPickupOrder(order)
+                    ? t(
+                        'cashAtPickup.noshow.strikeLine',
+                        'No fee. Marking this order as a no-show cancels it and records a 90-day no-show strike on the buyer’s account.'
+                      )
+                    : (preview.depositForfeitAmount ?? 0) > 0
                     ? t(
                         'orders.pickupNoshow.depositLine',
                         "No fee. The client's {{amount}} reservation deposit is kept by Rendasua as the no-show penalty.",
@@ -162,11 +179,21 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
               </View>
             ) : preview ? (
               <Text variant="bodySmall" style={{ marginTop: spacing.md, color: colors.text.secondary }}>
-                {t(
-                  'orders.pickupNoshow.wait',
-                  'You can cancel for a no-show after the order has been ready for {{hours}} hours.',
-                  { hours: preview.hours }
-                )}
+                {(() => {
+                  const countdown = formatNoshowCountdown(preview.opensAt);
+                  if (countdown && (preview.noshowPenalty === 'strike' || isCashAtPickupOrder(order))) {
+                    return t(
+                      'cashAtPickup.noshow.countdown',
+                      'Mark No-Show unlocks in {{countdown}}.',
+                      { countdown }
+                    );
+                  }
+                  return t(
+                    'orders.pickupNoshow.wait',
+                    'You can cancel for a no-show after the order has been ready for {{hours}} hours.',
+                    { hours: preview.hours }
+                  );
+                })()}
               </Text>
             ) : null}
             {error ? (

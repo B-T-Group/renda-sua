@@ -142,3 +142,65 @@ describe('StripePaymentsController', () => {
     });
   });
 });
+
+describe('StripePaymentsController initiate vs Cash at Pickup', () => {
+  const ctx = {} as any;
+  let controller: StripePaymentsController;
+  let executeQuery: jest.Mock;
+  let createCheckout: jest.Mock;
+
+  beforeEach(() => {
+    executeQuery = jest.fn();
+    createCheckout = jest.fn().mockResolvedValue({ paymentUrl: 'https://stripe.test' });
+    controller = new StripePaymentsController(
+      {} as any,
+      {} as any,
+      { getUser: jest.fn().mockResolvedValue({ id: 'user-123', email: 'c@example.com' }) } as any,
+      { executeQuery } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { createCheckout } as any,
+      {} as any,
+      {} as any
+    );
+    jest.spyOn(controller as any, 'resolveUserEmail').mockResolvedValue('c@example.com');
+  });
+
+  const body = {
+    amount: 1500,
+    currency: 'XAF',
+    accountId: 'account-1',
+    paymentEntity: 'order',
+    entityId: 'ORD-1',
+  } as any;
+
+  it('rejects a Stripe checkout for a Cash at Pickup order', async () => {
+    executeQuery.mockResolvedValue({ orders: [{ payment_method: 'cash_at_pickup' }] });
+    let error: HttpException | undefined;
+    try {
+      await controller.initiate(ctx, body);
+    } catch (caught: any) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(HttpException);
+    expect(error?.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(error?.getResponse()).toMatchObject({
+      error: 'CASH_AT_PICKUP_ONLINE_PAYMENT_NOT_ALLOWED',
+    });
+    expect(createCheckout).not.toHaveBeenCalled();
+  });
+
+  it('still creates a checkout for a normal online order', async () => {
+    executeQuery.mockResolvedValue({ orders: [{ payment_method: 'online' }] });
+    await expect(controller.initiate(ctx, body)).resolves.toMatchObject({ success: true });
+    expect(createCheckout).toHaveBeenCalled();
+  });
+
+  it('does not look up orders for non-order payments', async () => {
+    await expect(
+      controller.initiate(ctx, { ...body, paymentEntity: 'account', entityId: 'account-1' })
+    ).resolves.toMatchObject({ success: true });
+    expect(executeQuery).not.toHaveBeenCalled();
+  });
+});

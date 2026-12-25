@@ -81,7 +81,14 @@ export interface OrderData {
   requires_fast_delivery: boolean;
   payment_method?: string;
   payment_status: string;
-  payment_source?: 'wallet' | 'mobile_payment' | 'credit_card';
+  payment_source?: 'wallet' | 'mobile_payment' | 'credit_card' | 'cash';
+  cash_collected_at?: string | null;
+  cash_collected_by_user_id?: string | null;
+  buyer_reliability?: {
+    completed_orders_count: number;
+    noshow_strikes_90d: number;
+    is_new_buyer: boolean;
+  } | null;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
   reconciliation_status?: 'none' | 'pending_manual_reconciliation' | 'reconciled';
   deposit_amount?: number | null;

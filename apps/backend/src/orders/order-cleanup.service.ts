@@ -1,3 +1,7 @@
+import {
+  CASH_AT_PICKUP_PAYMENT_METHOD,
+  DEFAULT_CASH_PICKUP_STALE_EXPIRE_HOURS,
+} from './cash-at-pickup.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Configuration } from '../config/configuration';
@@ -131,9 +135,13 @@ export class OrderCleanupService {
       storePickupDays,
       limit
     );
+    const cashPickup = await this.cancelStaleCashPickupOrders(
+      DEFAULT_CASH_PICKUP_STALE_EXPIRE_HOURS,
+      limit
+    );
     const missed = await this.cancelMissedPickupOrders(grace, limit);
     const agentPickup = await this.cancelMissedAgentPickupOrders(grace, limit);
-    const readyCancelled = storePickup + missed;
+    const readyCancelled = storePickup + cashPickup + missed;
     // In-delivery orders (item with the agent) are never auto-failed here; the
     // hourly OrderDeliveryOverdueService marks, reminds and escalates them.
     this.logger.log(
@@ -226,6 +234,8 @@ export class OrderCleanupService {
       allowPendingUnpaid?: boolean;
       /** Cooked-food MoMo: cancel after confirm if still unpaid. */
       allowConfirmedUnpaid?: boolean;
+      /** Cash at Pickup: auto-expire uncollected ready_for_pickup orders after 24h. */
+      allowReadyForPickupUnpaid?: boolean;
       releaseInventory?: boolean;
     }
   ): Promise<{ cancelled: boolean; skipped?: boolean; reason?: string }> {
@@ -255,13 +265,16 @@ export class OrderCleanupService {
       reason?: 'timeout' | 'payment_failed_grace';
       allowPendingUnpaid?: boolean;
       allowConfirmedUnpaid?: boolean;
+      allowReadyForPickupUnpaid?: boolean;
     }
   ): string | null {
     const status = order.current_status;
     const allowed =
       status === 'pending_payment' ||
       (options?.allowPendingUnpaid === true && status === 'pending') ||
-      (options?.allowConfirmedUnpaid === true && status === 'confirmed');
+      (options?.allowConfirmedUnpaid === true && status === 'confirmed') ||
+      (options?.allowReadyForPickupUnpaid === true &&
+        status === 'ready_for_pickup');
     if (!allowed) {
       return `status_${status}`;
     }
@@ -1144,5 +1157,72 @@ export class OrderCleanupService {
         `Atomic inventory release skipped ${result.skipped} row(s)`
       );
     }
+  }
+
+  /**
+   * Auto-expire stale Cash at Pickup orders sitting in ready_for_pickup longer
+   * than expireHours (default 24h). Releases inventory with zero wallet/refund moves.
+   */
+  async cancelStaleCashPickupOrders(
+    expireHours: number = DEFAULT_CASH_PICKUP_STALE_EXPIRE_HOURS,
+    limit = 100
+  ): Promise<number> {
+    const cutoff = new Date(
+      Date.now() - expireHours * 60 * 60 * 1000
+    ).toISOString();
+    const query = `
+      query StaleCashPickupOrders($cutoff: timestamptz!, $limit: Int!, $paymentMethod: String!) {
+        orders(
+          where: {
+            payment_method: { _eq: $paymentMethod }
+            current_status: { _eq: ready_for_pickup }
+            updated_at: { _lt: $cutoff }
+          }
+          order_by: { updated_at: asc }
+          limit: $limit
+        ) {
+          id
+          order_number
+          current_status
+          order_items {
+            business_inventory_id
+            quantity
+          }
+        }
+      }
+    `;
+    let cancelled = 0;
+    try {
+      const res = await this.hasuraSystemService.executeQuery(query, {
+        cutoff,
+        limit,
+        paymentMethod: CASH_AT_PICKUP_PAYMENT_METHOD,
+      });
+      const rows: Array<{
+        id: string;
+        order_number: string;
+        order_items?: Array<{ business_inventory_id: string; quantity: number }>;
+      }> = res?.orders ?? [];
+      for (const row of rows) {
+        try {
+          const outcome = await this.cancelUnpaidPendingPaymentAsSystem(
+            row.id,
+            `Auto-expired uncollected Cash at Pickup order after ${expireHours}h`,
+            { allowReadyForPickupUnpaid: true, releaseInventory: true }
+          );
+          if (!outcome.cancelled) continue;
+          cancelled += 1;
+        } catch (err: any) {
+          this.logger.warn(
+            `Failed to auto-expire stale cash pickup order ${row.id}: ${err?.message}`
+          );
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(
+        `Stale Cash at Pickup cleanup query failed: ${error?.message}`
+      );
+    }
+    return cancelled;
   }
 }

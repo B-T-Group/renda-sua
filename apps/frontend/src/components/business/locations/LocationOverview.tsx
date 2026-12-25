@@ -51,6 +51,7 @@ export default function LocationOverview({
   focus,
   currency,
   isStripeRail,
+  cashOnlyMarket = false,
   canDedicatedAgents,
   isOwnBusiness,
 }: {
@@ -61,6 +62,7 @@ export default function LocationOverview({
   focus: unknown;
   currency: string;
   isStripeRail: boolean;
+  cashOnlyMarket?: boolean;
   canDedicatedAgents: boolean;
   isOwnBusiness: boolean;
 }) {
@@ -288,31 +290,39 @@ export default function LocationOverview({
           icon={<AccountBalanceWalletOutlined />}
           title={t('business.locations.gettingPaid.title', 'Getting paid')}
           summary={
-            isStripeRail
-              ? t('business.locations.hub.stripePayout', 'Card payouts for this location')
-              : location.mobile_payment_phone?.phone_e164 ||
-                t('business.locations.gettingPaid.noNumber', 'No number yet')
+            cashOnlyMarket
+              ? t('business.cashAtPickup.cashOnlyBannerTitle', 'Cash at Pickup active · Mobile Money coming soon')
+              : isStripeRail
+                ? t('business.locations.hub.stripePayout', 'Card payouts for this location')
+                : location.mobile_payment_phone?.phone_e164 ||
+                  t('business.locations.gettingPaid.noNumber', 'No number yet')
           }
           warning={
-            needsPhone
+            !cashOnlyMarket && needsPhone
               ? t('business.locations.hub.payoutUnverified', 'Payout number not verified')
               : undefined
           }
           onClick={() => go('payments')}
         />
-        {!isStripeRail ? (
-          <LocationSettingRow
-            testId="setting-customer-pay"
-            icon={<PaymentsOutlined />}
-            title={t('business.locations.payAfter.section', 'How customers pay')}
-            summary={
-              location.pay_at_confirm
-                ? t('business.locations.hub.payAfterOn', 'Customers pay after you confirm')
-                : t('business.locations.hub.payAtOrder', 'Customers pay when they order')
-            }
-            onClick={() => go('customer-pay')}
-          />
-        ) : null}
+        <LocationSettingRow
+          testId="setting-customer-pay"
+          icon={<PaymentsOutlined />}
+          title={t('business.locations.payAfter.section', 'How customers pay')}
+          summary={
+            cashOnlyMarket
+              ? t('business.locations.cashAtPickup.lockedSummary', 'Cash at Pickup active (0% commission)')
+              : isStripeRail
+                ? location.allow_cash_at_pickup === false
+                  ? t('business.locations.cashAtPickup.offSummary', 'Online payment only')
+                  : t('business.locations.cashAtPickup.onSummary', 'Online payment & Cash at Pickup')
+                : location.pay_at_confirm
+                  ? t('business.locations.hub.payAfterOn', 'Customers pay after you confirm')
+                  : location.allow_cash_at_pickup === false
+                    ? t('business.locations.hub.payAtOrder', 'Customers pay when they order')
+                    : t('business.locations.cashAtPickup.onSummary', 'Online payment & Cash at Pickup')
+          }
+          onClick={() => go('customer-pay')}
+        />
       </Group>
       <Group title={t('business.locations.hub.manage', 'Manage location')}>
         <LocationSettingRow

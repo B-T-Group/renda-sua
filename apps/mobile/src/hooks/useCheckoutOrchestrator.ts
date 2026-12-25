@@ -220,7 +220,11 @@ export function useCheckoutOrchestrator(): UseCheckoutOrchestratorResult {
   );
 
   const executeOrderResponse = useCallback(
-    async (response: CreateOrderResponse, resolvedConfig: ResolvedCheckoutConfig | null): Promise<CheckoutOutcome> => {
+    async (
+      response: CreateOrderResponse,
+      resolvedConfig: ResolvedCheckoutConfig | null,
+      requestedPaymentMethod?: 'online' | 'cash_at_pickup'
+    ): Promise<CheckoutOutcome> => {
       if (!response.success || !response.order) {
         const code = response.data?.errorCode ?? response.error;
         return {
@@ -231,6 +235,18 @@ export function useCheckoutOrchestrator(): UseCheckoutOrchestratorResult {
       }
 
       const order = response.order;
+      const isCashAtPickup =
+        order.payment_method === 'cash_at_pickup' ||
+        requestedPaymentMethod === 'cash_at_pickup' ||
+        resolvedConfig?.cash_at_pickup_active === true;
+      if (isCashAtPickup) {
+        return {
+          type: 'success',
+          orderIds: [order.id],
+          orderNumbers: [order.order_number ?? order.id],
+          paymentRail: null,
+        };
+      }
       const walletPaid =
         order.payment_transaction?.mode === 'wallet' ||
         order.payment_transaction?.message === 'Paid from Rendasua account';
@@ -264,12 +280,18 @@ export function useCheckoutOrchestrator(): UseCheckoutOrchestratorResult {
         });
         try {
           const augmented: CreateOrderPayload =
-            resolvedConfig?.checkout_method === 'STRIPE' && payload.payment_timing === 'pay_now'
+            payload.payment_method !== 'cash_at_pickup' &&
+            resolvedConfig?.checkout_method === 'STRIPE' &&
+            payload.payment_timing === 'pay_now'
               ? { ...payload, stripe_payment_method: 'payment_sheet' }
               : payload;
 
           const response = await agentApi.orders.createOrder(augmented);
-          const outcome = await executeOrderResponse(response, resolvedConfig);
+          const outcome = await executeOrderResponse(
+            response,
+            resolvedConfig,
+            payload.payment_method
+          );
           if (outcome.type === 'error') {
             setSubmitError(outcome.message);
             checkoutAnalytics.checkoutFailed({
@@ -343,12 +365,18 @@ export function useCheckoutOrchestrator(): UseCheckoutOrchestratorResult {
         try {
           for (const payload of payloads) {
             const augmented: CreateOrderPayload =
-              isStripe && payload.payment_timing === 'pay_now'
+              payload.payment_method !== 'cash_at_pickup' &&
+              isStripe &&
+              payload.payment_timing === 'pay_now'
                 ? { ...payload, stripe_payment_method: 'payment_sheet' }
                 : payload;
 
             const response = await agentApi.orders.createOrder(augmented);
-            const outcome = await executeOrderResponse(response, resolvedConfig);
+            const outcome = await executeOrderResponse(
+              response,
+              resolvedConfig,
+              payload.payment_method
+            );
 
             if (outcome.type === 'error') {
               setSubmitError(outcome.message);

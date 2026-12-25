@@ -113,3 +113,32 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.heroImageUrl).toBe('https://img/c.jpg');
   });
 });
+
+describe('buildClientHomeOrderCardModel Cash at Pickup', () => {
+  it('does not offer Pay now or Complete for a ready cash order', () => {
+    const model = buildClientHomeOrderCardModel(
+      order({
+        fulfillment_method: 'pickup',
+        current_status: 'ready_for_pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+        payment_method: 'cash_at_pickup',
+      })
+    );
+    expect(model.ctaDefault).not.toMatch(/pay now/i);
+    expect(model.ctaDefault).not.toMatch(/complete/i);
+  });
+
+  it('still offers Pay now for a ready unpaid pay-at-pickup order', () => {
+    const model = buildClientHomeOrderCardModel(
+      order({
+        fulfillment_method: 'pickup',
+        current_status: 'ready_for_pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+        payment_method: 'pay_at_pickup',
+      })
+    );
+    expect(model.ctaDefault).toMatch(/pay now/i);
+  });
+});

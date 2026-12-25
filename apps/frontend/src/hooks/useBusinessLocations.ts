@@ -80,6 +80,10 @@ export interface BusinessLocation {
   cuisine_label?: string | null;
   /** True after the owner saves restaurant hours. */
   hours_confirmed?: boolean;
+  /** Owner-only. Whether Cash at Pickup is accepted at this location (default true). Always on in cash-only markets. */
+  allow_cash_at_pickup?: boolean;
+  /** Owner-only. Optional maximum Cash at Pickup order total in the location currency (null = no cap). */
+  max_cash_order_amount?: number | null;
 }
 
 export interface AddBusinessLocationData {
@@ -123,6 +127,10 @@ export interface UpdateBusinessLocationData {
   /** Owner-only. */
   is_restaurant?: boolean;
   cuisine_label?: string | null;
+  /** Owner-only. */
+  allow_cash_at_pickup?: boolean;
+  /** Owner-only. */
+  max_cash_order_amount?: number | null;
   logo_url?: string | null;
   address?: {
     address_line_1?: string;
@@ -357,6 +365,12 @@ export const useBusinessLocations = (
           }),
           ...(locationData.pay_at_confirm !== undefined && {
             pay_at_confirm: locationData.pay_at_confirm,
+          }),
+          ...(locationData.allow_cash_at_pickup !== undefined && {
+            allow_cash_at_pickup: locationData.allow_cash_at_pickup,
+          }),
+          ...(locationData.max_cash_order_amount !== undefined && {
+            max_cash_order_amount: locationData.max_cash_order_amount,
           }),
           ...(locationData.is_restaurant !== undefined && {
             is_restaurant: locationData.is_restaurant,

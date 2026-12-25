@@ -80,7 +80,15 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
       case 'ready_for_pickup':
         if (order.fulfillment_method === 'pickup') {
           const readyMode = resolvePickupReadyCopyMode(order);
-          if (readyMode === 'pay_at_pickup') {
+          if (readyMode === 'cash_at_pickup') {
+            alerts.push({
+              severity: 'success' as const,
+              message: t(
+                'client.orders.storeReadyCashAtPickup',
+                'When you arrive, pay the store in cash when you collect your order. The store will complete the order.'
+              ),
+            });
+          } else if (readyMode === 'pay_at_pickup') {
             alerts.push({
               severity: 'success' as const,
               message: t(

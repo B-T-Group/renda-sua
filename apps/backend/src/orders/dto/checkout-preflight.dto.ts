@@ -106,6 +106,15 @@ export class CheckoutPreflightDto {
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
 
   @ApiPropertyOptional({
+    enum: ['online', 'cash_at_pickup'],
+    description:
+      'Optional payment method override. Use cash_at_pickup for zero-fee Cash at Pickup / Eat-In orders.',
+  })
+  @IsOptional()
+  @IsIn(['online', 'cash_at_pickup'])
+  payment_method?: 'online' | 'cash_at_pickup';
+
+  @ApiPropertyOptional({
     description:
       'Client Mobile Money registry phone id. Preferred over raw phone_number for checkout.',
     format: 'uuid',
@@ -568,6 +577,32 @@ export class CheckoutGroupDto {
   all_cooked_food?: boolean;
 
   @ApiPropertyOptional({
+    description: 'True when Cash at Pickup is eligible for this seller group.',
+  })
+  cash_at_pickup_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when this seller group is currently priced as Cash at Pickup ($0 commission, $0 service fee).',
+  })
+  cash_at_pickup_active?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when the seller country has no active online payment rail (Cash at Pickup is the sole payment method).',
+  })
+  cash_only_market?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when the seller country has an active online payment rail (Stripe or Mobile Money).',
+  })
+  has_active_online_rail?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Optional per-location maximum Cash at Pickup order total.',
+  })
+  max_cash_order_amount?: number | null;
+
+  @ApiPropertyOptional({
     description:
       'True when the group can be ordered to eat in: every line allows pickup and the lines are all cooked food or all sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
   })
@@ -863,4 +898,43 @@ export class CheckoutPreflightResponseDto {
       'True when the cart contains alcohol: checkout shows "I confirm I\'m of legal drinking age" and POST /orders needs alcohol_age_confirmed: true.',
   })
   requires_age_confirmation?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when Cash at Pickup is eligible for all groups in this checkout.',
+  })
+  cash_at_pickup_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when this preflight is priced as Cash at Pickup ($0 commission, $0 service fee).',
+  })
+  cash_at_pickup_active?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when the market has no active online payment rail (cash-only market).',
+  })
+  cash_only_market?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when the market has an active online payment rail.',
+  })
+  has_active_online_rail?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Hoisted per-location maximum Cash at Pickup order total.',
+  })
+  max_cash_order_amount?: number | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Authenticated buyer Cash at Pickup standing (strikes, open cash orders, cooldown).',
+  })
+  cash_at_pickup_standing?: {
+    eligible: boolean;
+    strikes_90d: number;
+    open_cash_orders: number;
+    max_open_cash_orders: number;
+    cooldown_until: string | null;
+    disabled: boolean;
+  } | null;
 }

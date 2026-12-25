@@ -69,7 +69,9 @@ export interface BusinessVerificationStatus {
   nextAction: VerificationNextAction;
   /** True when nextAction is a merchant setup step (agreement, payouts, or ID). */
   requiresMerchantAction?: boolean;
-  paymentRail?: 'stripe' | 'mobile_money';
+  paymentRail?: 'stripe' | 'mobile_money' | 'cash_only';
+  hasActiveOnlineRail?: boolean;
+  cashOnlyMarket?: boolean;
   contract?: MerchantContractStatus;
   steps: {
     agreement: {

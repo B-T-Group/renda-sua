@@ -45,6 +45,10 @@ jest.mock('../../hooks/useLocationAggregates', () => ({
   }),
 }));
 
+jest.mock('../../hooks/useBusinessVerification', () => ({
+  useBusinessVerification: () => ({ status: null, loading: false, loaded: true, error: null, refresh: jest.fn(), outdated: false }),
+}));
+
 jest.mock('../../hooks/useIsStripeRail', () => ({
   useIsStripeRail: () => ({ isStripeRail: true, loading: false }),
 }));

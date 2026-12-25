@@ -256,6 +256,17 @@ import {
   loadPickupNoshowClock,
   reminderCoolingDown,
 } from './pickup-noshow.logic';
+import { CashAtPickupService } from './cash-at-pickup.service';
+import {
+  CASH_AT_PICKUP_PAYMENT_METHOD,
+  CASH_AT_PICKUP_PAYMENT_SOURCE,
+  cashAtPickupOnlinePaymentNotAllowedError,
+  checkMaxCashOrderAmount,
+  isCashAtPickupOrder,
+  isCashAtPickupRequested,
+  isLocationCashAtPickupEnabled,
+} from './cash-at-pickup.util';
+import { isPhoneSigninCapable } from '../users/phone-signin-capable.util';
 import { OrderOffersService } from './order-offers.service';
 import { OrderQueueService } from './order-queue.service';
 import { OrderRefundsService } from './order-refunds.service';
@@ -913,7 +924,9 @@ export class OrdersService {
     @Optional()
     private readonly designatedFirst?: DesignatedFirstService,
     @Optional()
-    private readonly orderTaxLifecycle?: OrderTaxLifecycleService
+    private readonly orderTaxLifecycle?: OrderTaxLifecycleService,
+    @Optional()
+    private readonly cashAtPickupService?: CashAtPickupService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -5177,6 +5190,13 @@ export class OrdersService {
       );
     }
 
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
       | 'pay_at_delivery'
@@ -5418,6 +5438,13 @@ export class OrdersService {
     actor?: AuthorizedBusinessActor
   ) {
     const order = await this.loadOrderForPayAtPickup(orderId, actor);
+
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
 
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
@@ -5843,6 +5870,13 @@ export class OrdersService {
       );
     }
 
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const paymentStatus = (order as any).payment_status;
     const paymentTiming = (order as any).payment_timing;
     const paidOrAuthorized =
@@ -6110,6 +6144,13 @@ export class OrdersService {
       throw new HttpException(
         'Unauthorized to retry payment for this order',
         HttpStatus.FORBIDDEN
+      );
+    }
+
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
       );
     }
 
@@ -7384,6 +7425,13 @@ export class OrdersService {
       );
     }
 
+    if (isCashAtPickupOrder(order as any)) {
+      throw new HttpException(
+        cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
       | 'pay_at_delivery'
@@ -8450,6 +8498,35 @@ export class OrdersService {
       actor
     );
     const order = await this.requireOrder(orderId);
+    if (isCashAtPickupOrder(order) && this.cashAtPickupService) {
+      const clock = await this.cashAtPickupService.loadCashPickupNoshowClock(
+        order as any
+      );
+      const eligible =
+        order.fulfillment_method === 'pickup' &&
+        order.current_status === 'ready_for_pickup';
+      const reliabilityMap = order.client_id
+        ? await this.cashAtPickupService.getBuyerReliabilityMap([
+            order.client_id,
+          ])
+        : new Map();
+      const buyerReliability = order.client_id
+        ? reliabilityMap.get(order.client_id) ?? null
+        : null;
+      return {
+        success: true,
+        ...clock,
+        noshowPenalty: 'strike' as const,
+        cancellationFee: 0,
+        cancellationFeePercent: 0,
+        merchantShare: 0,
+        depositForfeitAmount: 0,
+        canCancel: clock.canCancel && eligible,
+        buyer_reliability: buyerReliability,
+        pickupReminderLastSentAt:
+          (order as any).pickup_reminder_last_sent_at ?? null,
+      };
+    }
     const clock = await loadPickupNoshowClock(this.hasuraSystemService, order as any, this.logger);
     const quote = await this.quoteNoshowOutcome(order);
     return {
@@ -8495,6 +8572,350 @@ export class OrdersService {
     return { success: true, message: 'Pickup reminder sent' };
   }
 
+  /**
+   * Returns the authenticated client's Cash at Pickup standing
+   * (strikes in rolling 90 days, open cash orders, cooldown/disabled state).
+   */
+  async getMyCashPickupStanding() {
+    const user = await this.hasuraUserService.getUser();
+    if (!user?.id || !user.client?.id) {
+      throw new HttpException(
+        'Only client users can view Cash at Pickup standing',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    if (!this.cashAtPickupService) {
+      return {
+        success: true,
+        standing: {
+          eligible: true,
+          strikes_90d: 0,
+          open_cash_orders: 0,
+          max_open_cash_orders: 2,
+          cooldown_until: null,
+          disabled: false,
+        },
+      };
+    }
+    const standing = await this.cashAtPickupService.getBuyerCashStanding({
+      userId: user.id,
+      clientId: user.client.id,
+      hasVerifiedPhone: isPhoneSigninCapable(user),
+    });
+    return {
+      success: true,
+      standing: {
+        eligible: standing.eligible,
+        blocker_code: standing.blockerCode,
+        blocker_message: standing.blockerMessage,
+        strikes_90d: standing.strikes90d,
+        open_cash_orders: standing.openCashOrdersCount,
+        max_open_cash_orders: standing.maxOpenCashOrders,
+        completed_cash_orders: standing.completedCashOrdersCount,
+        cooldown_until: standing.cooldownUntil,
+        disabled: standing.disabled,
+      },
+    };
+  }
+
+  /**
+   * Merchant or authorized delegate confirms receiving cash for a Cash at Pickup
+   * order. Completes the order with $0 commission, $0 service fee, and zero
+   * wallet/payout ledger movement. Applies 5-completed-order strike forgiveness.
+   */
+  async completeCashPickupOrder(
+    orderId: string,
+    actor?: AuthorizedBusinessActor
+  ) {
+    const userId = await this.requireBusinessOrderAccess(
+      orderId,
+      'Only business users can complete Cash at Pickup orders',
+      'Unauthorized to complete this order',
+      actor
+    );
+    const order = await this.requireOrder(orderId);
+    if (!isCashAtPickupOrder(order)) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_AT_PICKUP_REQUIRED',
+          message: 'This endpoint is only for Cash at Pickup orders.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (order.current_status === 'complete' && (order as any).cash_collected_at) {
+      return {
+        success: true,
+        already_complete: true,
+        order,
+        cash_collected_at: (order as any).cash_collected_at,
+        cash_collected_by_user_id: (order as any).cash_collected_by_user_id,
+        strike_forgiven: false,
+      };
+    }
+    if (order.current_status !== 'ready_for_pickup') {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'ORDER_NOT_READY_FOR_PICKUP',
+          message: `Cash at Pickup order must be ready_for_pickup to complete (currently ${order.current_status}).`,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    await this.orderStatusService.updateOrderStatus(
+      orderId,
+      'complete',
+      actor,
+      { viaCashPickupCompleteEndpoint: true }
+    );
+
+    const cashCollectedAt = new Date().toISOString();
+    const updatedRes = await this.hasuraSystemService.executeMutation(
+      `
+      mutation MarkCashPickupCollected(
+        $orderId: uuid!
+        $cashCollectedAt: timestamptz!
+        $collectedByUserId: uuid!
+      ) {
+        update_orders_by_pk(
+          pk_columns: { id: $orderId }
+          _set: {
+            payment_status: "paid"
+            cash_collected_at: $cashCollectedAt
+            cash_collected_by_user_id: $collectedByUserId
+          }
+        ) {
+          id
+          order_number
+          current_status
+          payment_status
+          payment_method
+          cash_collected_at
+          cash_collected_by_user_id
+          completed_at
+        }
+      }
+      `,
+      {
+        orderId,
+        cashCollectedAt,
+        collectedByUserId: userId,
+      }
+    );
+
+    try {
+      await this.createStatusHistoryEntry(
+        orderId,
+        'complete',
+        'Cash received at pickup',
+        'business',
+        userId
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to write cash pickup completion history for ${orderId}: ${error?.message}`
+      );
+    }
+
+    try {
+      await this.updateInventoryOnCompletion(order.order_items || []);
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to update inventory after cash pickup completion for ${orderId}: ${error?.message}`
+      );
+    }
+
+    let strikeForgiven = false;
+    const clientUserId =
+      (order.client as any)?.user_id ?? (order.client as any)?.user?.id;
+    if (this.cashAtPickupService && clientUserId && order.client_id) {
+      try {
+        const res =
+          await this.cashAtPickupService.applyCompletedOrderForgiveness({
+            userId: clientUserId,
+            clientId: order.client_id,
+          });
+        strikeForgiven = res.forgiven;
+      } catch (error: any) {
+        this.logger.warn(
+          `Cash pickup strike forgiveness skipped for ${orderId}: ${error?.message}`
+        );
+      }
+    }
+
+    return {
+      success: true,
+      already_complete: false,
+      order: updatedRes?.update_orders_by_pk ?? order,
+      cash_collected_at: cashCollectedAt,
+      cash_collected_by_user_id: userId,
+      strike_forgiven: strikeForgiven,
+    };
+  }
+
+  /**
+   * Marks an unpaid Cash at Pickup order in ready_for_pickup as no-show after
+   * the food (45 min) or retail (2h) grace window, releases inventory, and
+   * records a rolling 90-day buyer no-show strike. Zero wallet/refund movement.
+   */
+  private async markCashPickupNoShow(
+    order: Orders,
+    request: { orderId: string; failure_reason_id?: string; notes?: string },
+    userId: string,
+    actor?: AuthorizedBusinessActor
+  ) {
+    const existing = await this.findFailedPickupByOrderId(order.id);
+    if (order.current_status === 'failed' && existing) {
+      return {
+        success: true,
+        order,
+        refund_amount: 0,
+        fee_retained: 0,
+        message: 'Cash at Pickup order already marked as no-show',
+      };
+    }
+    if (order.current_status !== 'ready_for_pickup') {
+      throw new HttpException(
+        `Cannot mark Cash at Pickup order as no-show in ${order.current_status} status`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!this.cashAtPickupService) {
+      throw new HttpException(
+        'Cash at Pickup service is unavailable',
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+
+    const clock = await this.cashAtPickupService.loadCashPickupNoshowClock(
+      order as any
+    );
+    if (!clock.canCancel) {
+      const when = clock.opensAt ? ` after ${clock.opensAt}` : '';
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_PICKUP_NOSHOW_WINDOW_NOT_OPEN',
+          message: `This Cash at Pickup order can be marked as no-show only after ${clock.graceMinutes} minutes in ready_for_pickup${when}`,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    if (request.failure_reason_id) {
+      await this.assertActivePickupFailureReason(request.failure_reason_id);
+      if (!existing) {
+        await this.insertFailedPickupRecord({
+          orderId: order.id,
+          businessId: order.business_id,
+          reasonId: request.failure_reason_id,
+          notes: request.notes,
+          refundAmount: 0,
+          feeRetained: 0,
+          currency: order.currency,
+          fulfillmentMethod: order.fulfillment_method ?? null,
+        });
+      }
+    }
+
+    let updatedOrder;
+    try {
+      updatedOrder = await this.orderStatusService.updateOrderStatus(
+        order.id,
+        'failed',
+        actor,
+        { viaFailPickupEndpoint: true }
+      );
+    } catch (error: any) {
+      if (request.failure_reason_id && !existing) {
+        await this.deleteFailedPickupByOrderId(order.id);
+      }
+      throw error;
+    }
+
+    try {
+      await this.createStatusHistoryEntry(
+        order.id,
+        'failed',
+        'Cash at Pickup no-show',
+        'business',
+        userId,
+        request.notes
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to write cash pickup no-show history for ${order.id}: ${error?.message}`
+      );
+    }
+
+    try {
+      await this.updateReservedQuantities(order.order_items || [], 'decrement');
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to release reserved inventory after cash pickup no-show for ${order.id}: ${error?.message}`
+      );
+    }
+
+    const clientUserId =
+      (order.client as any)?.user_id ?? (order.client as any)?.user?.id;
+    let strikeResult: {
+      id: string;
+      strikes_90d: number;
+      penalty: string;
+      cooldown_until: string | null;
+    } | null = null;
+    if (clientUserId && order.client_id) {
+      const recorded = await this.cashAtPickupService.recordNoShowStrike({
+        orderId: order.id,
+        userId: clientUserId,
+        clientId: order.client_id,
+        businessId: order.business_id,
+        businessLocationId: order.business_location_id,
+        recordedByUserId: userId,
+        notes: request.notes,
+      });
+      strikeResult = {
+        id: recorded.strikeId,
+        strikes_90d: recorded.strikes90d,
+        penalty: recorded.penalty,
+        cooldown_until: recorded.cooldownUntil,
+      };
+    }
+
+    return {
+      success: true,
+      order: updatedOrder,
+      refund_amount: 0,
+      fee_retained: 0,
+      strike: strikeResult,
+      message: 'Cash at Pickup order marked as no-show',
+    };
+  }
+
+  /**
+   * Client submits a 24-hour dispute against a recorded Cash at Pickup no-show strike.
+   */
+  async disputeCashPickupStrike(orderId: string, notes: string) {
+    const user = await this.hasuraUserService.getUser();
+    if (!user?.id) {
+      throw new HttpException('Unauthorized', HttpStatus.UNAUTHORIZED);
+    }
+    if (!this.cashAtPickupService) {
+      throw new HttpException(
+        'Cash at Pickup service is unavailable',
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    return this.cashAtPickupService.disputeNoShowStrike({
+      orderId,
+      userId: user.id,
+      notes,
+    });
+  }
+
   async cancelUncollectedPickup(
     request: {
       orderId: string;
@@ -8510,6 +8931,9 @@ export class OrdersService {
       actor
     );
     const order = await this.requireOrder(request.orderId);
+    if (isCashAtPickupOrder(order)) {
+      return this.markCashPickupNoShow(order, request, userId, actor);
+    }
     const resumed = await this.resumeNoshowDepositForfeit(order);
     if (resumed) return resumed;
     if (this.isCookedFailPickupOrder(order)) return this.failPickup(request, actor);
@@ -8542,6 +8966,9 @@ export class OrdersService {
     const order = await this.getOrderDetails(request.orderId);
     if (!order) {
       throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    if (isCashAtPickupOrder(order)) {
+      return this.markCashPickupNoShow(order, request, userId, actor);
     }
 
     const existing = await this.findFailedPickupByOrderId(request.orderId);
@@ -10600,7 +11027,9 @@ export class OrdersService {
     // net pricing (the payout, not the buyer subtotal). Never includes the service fee.
     const listedOrders =
       persona === 'business'
-        ? await this.withBusinessItemsAmounts(visibleOrders)
+        ? await this.withBuyerReliability(
+            await this.withBusinessItemsAmounts(visibleOrders)
+          )
         : visibleOrders;
 
     // Transform orders for agents to show commission amounts
@@ -10632,6 +11061,34 @@ export class OrdersService {
     } catch (error: any) {
       // The list is load-bearing: a failed payout lookup must not break it.
       this.logger.error(`business_items_amount skipped: ${error?.message}`);
+      return orders;
+    }
+  }
+
+  /**
+   * Attaches `buyer_reliability` ({ completed_orders_count, noshow_strikes_90d, is_new_buyer })
+   * to Cash at Pickup orders in a single batched indexed query (zero N+1; zero queries when
+   * no Cash at Pickup orders are in the list).
+   */
+  async withBuyerReliability(orders: any[]): Promise<any[]> {
+    if (!this.cashAtPickupService || !orders.length) return orders;
+    const cashOrders = orders.filter((o) => isCashAtPickupOrder(o));
+    if (cashOrders.length === 0) return orders;
+    const clientIds = cashOrders
+      .map((o) => o.client_id ?? o.client?.id)
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    if (clientIds.length === 0) return orders;
+    try {
+      const reliabilityMap =
+        await this.cashAtPickupService.getBuyerReliabilityMap(clientIds);
+      return orders.map((order) => {
+        if (!isCashAtPickupOrder(order)) return order;
+        const cid = order.client_id ?? order.client?.id;
+        const summary = cid ? reliabilityMap.get(cid) : undefined;
+        return summary ? { ...order, buyer_reliability: summary } : order;
+      });
+    } catch (error: any) {
+      this.logger.warn(`buyer_reliability skipped: ${error?.message}`);
       return orders;
     }
   }
@@ -11296,6 +11753,8 @@ export class OrdersService {
           payment_method
           payment_status
           payment_source
+          cash_collected_at
+          cash_collected_by_user_id
           payment_timing
           reconciliation_status
           is_cooked_food_pickup
@@ -11545,6 +12004,8 @@ export class OrdersService {
           payment_method
           payment_status
           payment_source
+          cash_collected_at
+          cash_collected_by_user_id
           payment_timing
           reconciliation_status
           is_cooked_food_pickup
@@ -11808,7 +12269,9 @@ export class OrdersService {
     // Buyers never see staff notes or staff identities in status history.
     const orderForViewer = isActivePersona(user, 'client')
       ? withClientSafeStatusHistory(orderData, user.id)
-      : orderData;
+      : isCashAtPickupOrder(orderData)
+        ? (await this.withBuyerReliability([orderData]))[0]
+        : orderData;
 
     return {
       ...withDeliveryContact(orderForViewer),
@@ -12286,6 +12749,8 @@ export class OrdersService {
           payment_method
           payment_status
           payment_source
+          cash_collected_at
+          cash_collected_by_user_id
           payment_timing
           payment_failed_at
           payment_failure_message
@@ -12512,6 +12977,8 @@ export class OrdersService {
           payment_method
           payment_status
           payment_source
+          cash_collected_at
+          cash_collected_by_user_id
           payment_timing
           reconciliation_status
           is_cooked_food_pickup
@@ -15423,6 +15890,8 @@ export class OrdersService {
           verified_agent_delivery
           fulfillment_method
           payment_source
+          cash_collected_at
+          cash_collected_by_user_id
           payment_timing
           payment_status
           deposit_amount
@@ -16262,6 +16731,8 @@ export class OrdersService {
             business_id
             is_active
             is_restaurant
+            allow_cash_at_pickup
+            max_cash_order_amount
             hours_confirmed
             pay_at_confirm
             operating_hours
@@ -16684,6 +17155,45 @@ export class OrdersService {
       businessInventories
     );
 
+    // Cash at Pickup / cash-only markets are pickup-only. These checks run BEFORE the
+    // delivery availability gate so cash + delivery always gets the specific pickup-only
+    // error instead of DELIVERY_UNAVAILABLE when delivery cannot be served.
+    const cashAtPickupRequested = isCashAtPickupRequested(orderData);
+    const earlySellerCountry = resolveItemCountry(
+      businessInventories[0]?.business_location?.address?.country,
+      businessInventories[0]?.business_location?.business?.user?.country
+    );
+    const hasActiveOnlineRail =
+      typeof this.paymentRoutingService.hasActiveOnlinePaymentRail === 'function'
+        ? await this.paymentRoutingService.hasActiveOnlinePaymentRail(
+            earlySellerCountry
+          )
+        : true;
+    const cashOnlyMarket = !hasActiveOnlineRail;
+
+    if (cashAtPickupRequested && fulfillmentMethod !== 'pickup') {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_AT_PICKUP_PICKUP_ONLY',
+          message:
+            'Cash at Pickup is only available for store pickup and eat-in orders.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (cashOnlyMarket && fulfillmentMethod !== 'pickup') {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_ONLY_MARKET_PICKUP_ONLY',
+          message:
+            'Online delivery payment is not yet available in this market. Please choose Store Pickup or Eat-In with Cash at Pickup.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     // Hard delivery availability gate — clients must not be able to place a
     // delivery order the platform cannot currently fulfill. The public error
     // intentionally carries no internal reason.
@@ -16716,11 +17226,59 @@ export class OrdersService {
     // The rate depends on the order type: pickup (incl. eat-in) pays the pickup rate, delivery
     // and shipping the plan rate (getItemCommissionPercent). It is snapshotted on the order, so
     // a later switch to pickup (switchToPickup) keeps the rate the client paid at checkout.
-    const checkoutCommission = await this.commissionsService.resolveCheckoutCommission({
-      businessLocationId: businessInventories[0]?.business_location_id ?? null,
-      businessId: businessInventories[0]?.business_location?.business_id ?? null,
-      fulfillment: fulfillmentMethod,
-    });
+    const isCashAtPickup =
+      (cashAtPickupRequested || (cashOnlyMarket && fulfillmentMethod === 'pickup')) &&
+      fulfillmentMethod === 'pickup';
+
+    if (isCashAtPickup) {
+      if (
+        !isLocationCashAtPickupEnabled(
+          businessInventories[0]?.business_location,
+          hasActiveOnlineRail
+        )
+      ) {
+        throw new HttpException(
+          {
+            success: false,
+            error: 'CASH_AT_PICKUP_NOT_ENABLED',
+            message: 'Cash at Pickup is not enabled at this store location.',
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      if (this.cashAtPickupService) {
+        const standing = await this.cashAtPickupService.getBuyerCashStanding({
+          userId: user.id,
+          clientId: client.id,
+          hasVerifiedPhone: isPhoneSigninCapable(user),
+        });
+        if (!standing.eligible) {
+          throw new HttpException(
+            {
+              success: false,
+              error: standing.blockerCode ?? 'CASH_AT_PICKUP_BLOCKED',
+              message:
+                standing.blockerMessage ??
+                'Cash at Pickup is not available for your account.',
+              cooldown_until: standing.cooldownUntil,
+            },
+            standing.blockerCode === 'CASH_PICKUP_DISABLED' ||
+              standing.blockerCode === 'CASH_PICKUP_COOLDOWN'
+              ? HttpStatus.FORBIDDEN
+              : HttpStatus.BAD_REQUEST
+          );
+        }
+      }
+      paymentTiming = 'pay_at_pickup';
+    }
+
+    const checkoutCommission = isCashAtPickup
+      ? { commissionRateBps: 0, promoApplied: false }
+      : await this.commissionsService.resolveCheckoutCommission({
+          businessLocationId: businessInventories[0]?.business_location_id ?? null,
+          businessId: businessInventories[0]?.business_location?.business_id ?? null,
+          fulfillment: fulfillmentMethod,
+        });
     const itemsTaxExempt =
       businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
     const netPricing = buildNetPricing({
@@ -16938,8 +17496,26 @@ export class OrdersService {
       }
     }
 
-    const serviceFee = await this.serviceFeeService.resolve(sellerCountry, currency);
+    const serviceFee = isCashAtPickup
+      ? 0
+      : await this.serviceFeeService.resolve(sellerCountry, currency);
     total_amount = Number((total_amount + serviceFee).toFixed(2));
+    if (isCashAtPickup) {
+      const cashCap = checkMaxCashOrderAmount(
+        total_amount,
+        businessInventories[0]?.business_location?.max_cash_order_amount
+      );
+      if (cashCap.exceeded) {
+        throw new HttpException(
+          {
+            success: false,
+            error: 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED',
+            message: `This store accepts Cash at Pickup up to ${cashCap.maxAmount} ${currency}.`,
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+    }
 
     const phoneNumber = await this.resolveCheckoutChargePhone({
       userId: user.id,
@@ -17104,7 +17680,20 @@ export class OrdersService {
       !isZeroOrNegativeOrder &&
       paymentRail === 'stripe';
 
+    if (isCashAtPickup && railResolution.isDiaspora) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED',
+          message:
+            'Cash at Pickup is not available for diaspora orders paid from abroad.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     if (
+      !isCashAtPickup &&
       (paymentTiming === 'pay_at_pickup' || paymentTiming === 'pay_at_delivery') &&
       paymentRail === 'stripe'
     ) {
@@ -17177,7 +17766,9 @@ export class OrdersService {
       );
     }
     const eatIn = orderData.eat_in === true;
-    const payAfterMerchantConfirm = resolvePayAfterConfirm({
+    const payAfterMerchantConfirm = isCashAtPickup
+      ? false
+      : resolvePayAfterConfirm({
       lines: itemCookedFlags,
       fulfillment: fulfillmentMethod,
       rail: railResolution.rail,
@@ -17222,7 +17813,7 @@ export class OrdersService {
     // so acceptance SLA does not start before the deposit is paid.
     let collectInitialDeposit = false;
     let current_status: string;
-    if (payAfterMerchantConfirm) {
+    if (isCashAtPickup || payAfterMerchantConfirm) {
       current_status = 'pending';
     } else if (paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup') {
       const railForDepositCheck = getDepositRailForPayAtTiming();
@@ -17238,21 +17829,24 @@ export class OrdersService {
     }
     
     const business_id = businessInventories[0].business_location.business_id;
-    const payment_method =
-      paymentTiming === 'pay_at_delivery'
+    const payment_method = isCashAtPickup
+      ? CASH_AT_PICKUP_PAYMENT_METHOD
+      : paymentTiming === 'pay_at_delivery'
         ? 'pay_on_delivery'
         : paymentTiming === 'pay_at_pickup'
           ? 'pay_at_pickup'
           : 'online';
     const payment_status = 'pending';
-    const payment_source: 'wallet' | 'mobile_payment' | 'credit_card' =
-      paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup'
-        ? 'mobile_payment'
-        : canPayWithWallet || isZeroOrNegativeOrder
-          ? 'wallet'
-          : useStripeRail
-            ? 'credit_card'
-            : 'mobile_payment';
+    const payment_source: 'wallet' | 'mobile_payment' | 'credit_card' | 'cash' =
+      isCashAtPickup
+        ? CASH_AT_PICKUP_PAYMENT_SOURCE
+        : paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup'
+          ? 'mobile_payment'
+          : canPayWithWallet || isZeroOrNegativeOrder
+            ? 'wallet'
+            : useStripeRail
+              ? 'credit_card'
+              : 'mobile_payment';
     const special_instructions = orderData.special_instructions || '';
     const estimated_delivery_time = null;
     const preferred_delivery_time = null;
@@ -17262,11 +17856,13 @@ export class OrdersService {
     const requires_fast_delivery =
       fulfillmentMethod === 'pickup' ? false : !!orderData.requires_fast_delivery;
     const payer_payment_rail =
-      payment_source === 'credit_card'
-        ? 'stripe'
-        : payment_source === 'wallet'
-          ? 'wallet'
-          : 'mobile_money';
+      payment_source === 'cash'
+        ? 'cash'
+        : payment_source === 'credit_card'
+          ? 'stripe'
+          : payment_source === 'wallet'
+            ? 'wallet'
+            : 'mobile_money';
     // Display-only conversion for the payer; settlement stays in `currency`.
     const fxEstimate = railResolution.isDiaspora
       ? this.fxEstimateService.estimate({
@@ -17416,6 +18012,8 @@ export class OrdersService {
           payment_method
           payment_status
           payment_source
+          cash_collected_at
+          cash_collected_by_user_id
           payment_timing
           reconciliation_status
           base_delivery_fee
@@ -17877,10 +18475,11 @@ export class OrdersService {
     }
 
     if (
-      !payAfterMerchantConfirm &&
-      !cookedFoodFulfillment &&
-      (paymentTiming === 'pay_at_delivery' ||
-        paymentTiming === 'pay_at_pickup')
+      isCashAtPickup ||
+      (!payAfterMerchantConfirm &&
+        !cookedFoodFulfillment &&
+        (paymentTiming === 'pay_at_delivery' ||
+          paymentTiming === 'pay_at_pickup'))
     ) {
     // No deposit required — proceed with normal deferred payment
       // Deferred-payment orders are not finalized at placement time, but we still want the
@@ -17991,12 +18590,14 @@ export class OrdersService {
         payment_transaction: {
           success: true,
           transaction_id: null,
-          message:
-            paymentTiming === 'pay_at_pickup'
+          message: isCashAtPickup
+            ? 'Cash at Pickup selected'
+            : paymentTiming === 'pay_at_pickup'
               ? 'Pay at pickup selected'
               : 'Pay at delivery selected',
-          mode:
-            paymentTiming === 'pay_at_pickup'
+          mode: isCashAtPickup
+            ? ('cash_at_pickup' as const)
+            : paymentTiming === 'pay_at_pickup'
               ? ('pay_at_pickup' as const)
               : ('pay_at_delivery' as const),
         },

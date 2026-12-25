@@ -77,6 +77,70 @@ export class PaymentRoutingService {
     }
   }
 
+
+  /**
+   * Returns true when the given ISO alpha-2 country has at least one active
+   * online payment provider in `supported_payment_systems` (either an active
+   * Stripe row for a Stripe-enabled country, or any active Mobile Money row).
+   * Countries with no active online rail (e.g. TG, CD, CG, CI) operate as
+   * cash-only markets via Cash at Pickup until an online rail is activated.
+   */
+  async hasActiveOnlinePaymentRail(
+    countryCode: string | undefined | null
+  ): Promise<boolean> {
+    if (!countryCode) return false;
+    const code = countryCode.trim().toUpperCase();
+    if (!code) return false;
+    const query = `
+      query ActiveOnlinePaymentSystemsForCountry($country: bpchar!) {
+        supported_payment_systems(
+          where: {
+            country: { _eq: $country }
+            active: { _eq: true }
+          }
+        ) {
+          name
+        }
+      }
+    `;
+    try {
+      const response = await this.hasuraService.executeQuery(query, {
+        country: code,
+      });
+      const rows: Array<{ name?: string | null }> =
+        response?.supported_payment_systems ?? [];
+      return rows.some((row) => {
+        const name = String(row.name ?? '').trim().toLowerCase();
+        if (!name) return false;
+        if (name === 'stripe') return this.enabledCountries.includes(code);
+        return true;
+      });
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to check active online payment rail for ${code}: ${error?.message || error}`
+      );
+      return false;
+    }
+  }
+
+  async resolveRailInfoForCountry(
+    countryCode: string | undefined | null
+  ): Promise<{
+    rail: PaymentRail;
+    hasActiveOnlineRail: boolean;
+    cashOnlyMarket: boolean;
+  }> {
+    const [rail, hasActiveOnlineRail] = await Promise.all([
+      this.resolveRailForCountry(countryCode ?? undefined),
+      this.hasActiveOnlinePaymentRail(countryCode),
+    ]);
+    return {
+      rail,
+      hasActiveOnlineRail,
+      cashOnlyMarket: !hasActiveOnlineRail,
+    };
+  }
+
   private get diasporaConfig(): DiasporaConfig | undefined {
     return this.configService.get<DiasporaConfig>('diaspora');
   }

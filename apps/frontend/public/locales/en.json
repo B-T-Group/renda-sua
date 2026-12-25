@@ -6533,6 +6533,18 @@
         "promptYes": "Mark as restaurant",
         "promptNo": "Not now",
         "promptFailed": "Couldn’t mark this location as a restaurant. You can do it later in Location settings."
+      },
+      "cashAtPickup": {
+        "toggleLabel": "Accept Cash at Pickup",
+        "toggleHelp": "Customers can pay cash directly when collecting pickup or eat-in orders. 0% Rendasua commission and $0 client service fee.",
+        "maxAmountLabel": "Max cash order amount (optional)",
+        "maxAmountHelp": "Leave blank for no limit. Larger orders will require online payment.",
+        "invalidCap": "Enter a positive amount, or leave blank for no limit.",
+        "saved": "Cash at Pickup setting saved",
+        "saveFailed": "Couldn't save Cash at Pickup settings. Please try again.",
+        "lockedSummary": "Cash at Pickup active (0% commission)",
+        "onSummary": "Online payment & Cash at Pickup",
+        "offSummary": "Online payment only"
       }
     },
     "orders": {
@@ -6804,6 +6816,11 @@
         "orders": "No orders in this period.",
         "items": "No items sold in this period."
       }
+    },
+    "cashAtPickup": {
+      "cashOnlyBannerTitle": "Cash at Pickup active · Mobile Money coming soon",
+      "cashOnlyBannerBody": "No payout setup is needed right now. Add your items or menu, share your store link or QR code, and collect cash directly at pickup with 0% Rendasua commission.",
+      "cashOnlySetupSub": "No payout setup required. Sign the agreement, add your products or menu, and share your store right away."
     }
   },
   "client": {
@@ -6864,6 +6881,7 @@
         "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
       },
       "storeReadyPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+      "storeReadyCashAtPickup": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
       "storeReadyCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it.",
       "pickedUpNotice": "🏃‍♂️ Your order is on the move! Our agent has picked it up and is heading your way. Get ready to enjoy your purchase!",
       "refundedNotice": "💰 Your {{orderTotal}} refund has been processed and should appear in your account within 3-5 business days. Thank you for your patience.",
@@ -8709,6 +8727,7 @@
       "cookedFoodWaitPaymentBusiness": "Waiting for the client to pay. Do not start cooking until payment succeeds.",
       "cookedFoodWaitPaymentClient": "Approve the payment request on your phone so the restaurant can start cooking.",
       "readyPickupPayAtPickupClient": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+      "readyPickupCashAtPickupClient": "When you arrive, pay the store in cash when you collect your order. The store will complete the order.",
       "readyPickupWaitClientPayBusiness": "The client will pay in the app when they arrive. You can still request a payment if they need help.",
       "readyPickupBusiness": "Payment is captured when you confirm pickup.",
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",
@@ -8876,6 +8895,53 @@
       "paid": "Paid",
       "unpaid": "Unpaid",
       "table": "Table {{table}}"
+    },
+    "cashAtPickup": {
+      "reliability": {
+        "reliable": "Reliable buyer · {{count}} completed",
+        "newBuyer": "New buyer",
+        "oneNoShow": "1 no-show (90d)",
+        "multipleNoShows": "{{count}} no-shows (90d)"
+      },
+      "client": {
+        "title": "Cash at Pickup — Free ($0 fee)",
+        "paidTitle": "Cash paid at pickup",
+        "amountToBring": "Exact cash to bring",
+        "amountPaid": "Cash paid",
+        "table": "Table {{table}}",
+        "pickupBy": "Pickup target: {{time}}",
+        "graceNote": "Pay cash directly to the store staff when you pick up. Unclaimed orders after the pickup window may count as a no-show."
+      },
+      "dispute": {
+        "cta": "Dispute no-show strike",
+        "banner": "This Cash at Pickup order was marked as a no-show. You have 24 hours to dispute the strike if there was a mistake.",
+        "pendingNotice": "Dispute submitted. Our team will review it.",
+        "dialogTitle": "Dispute no-show strike",
+        "dialogHelp": "Tell us briefly what happened (for example, the store was closed or you picked up the order).",
+        "notesLabel": "Explanation",
+        "submit": "Submit dispute",
+        "submitted": "Your no-show strike dispute has been submitted for review.",
+        "error": "Could not submit your dispute. Please try again."
+      },
+      "merchant": {
+        "collectTitle": "Collect cash at pickup",
+        "collectedTitle": "Cash collected",
+        "zeroCommissionBadge": "0% commission",
+        "amountToCollect": "Cash to collect",
+        "amountCollected": "Cash received",
+        "keep100": "0% Rendasua commission — keep 100% of your listed price",
+        "collectedAt": "Marked paid on {{time}}",
+        "completeCta": "Cash received — Complete order",
+        "completeConfirmTitle": "Confirm cash received",
+        "completeConfirmBody": "Confirm that you have collected {{amount}} in cash for order #{{orderNumber}}. This will complete the order with 0% Rendasua commission.",
+        "completedSuccess": "Cash received — order completed.",
+        "completeError": "Could not complete this Cash at Pickup order.",
+        "markNoShow": "Mark No-Show",
+        "markNoShowTitle": "Mark Cash at Pickup No-Show",
+        "noShowExplain": "No online payment was collected. Marking this order as a no-show releases your inventory and records a no-show strike on the buyer’s account.",
+        "noShowWaitMinutes": "You can mark this order as a no-show after it has been ready for {{minutes}} minutes.",
+        "noShowSuccess": "Order marked as no-show. Inventory released and a buyer strike has been recorded."
+      }
     }
   },
   "items": {
@@ -10666,7 +10732,29 @@
       "selectPrompt": "Select a recipient for this order",
       "selectRequired": "Required before you can place your order"
     },
-    "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later."
+    "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later.",
+    "cashAtPickup": {
+      "onlineOptionLabel": "Online payment",
+      "onlineOptionSub": "Pay now in the app",
+      "optionTitle": "Cash at Pickup",
+      "freeBadge": "Free ($0 fee)",
+      "optionSub": "Pay cash directly at the store · 0% commission & $0 service fee",
+      "cashOnlySub": "Pay cash directly at the store · Mobile Money coming soon",
+      "zeroFeesNote": "0% commission & $0 service fee",
+      "maxCapHint": "Store limit: up to {{amount}} per cash order",
+      "noShowReminder": "Pay the exact cash amount when you collect your order. Please only order what you plan to pick up — repeated no-shows can pause Cash at Pickup on your account.",
+      "switchToOnline": "Pay online",
+      "blockers": {
+        "phoneUnverified": "Verify your phone number to place Cash at Pickup orders.",
+        "maxOpenOrders": "You already have 2 open Cash at Pickup orders. Complete or cancel an existing order before placing another.",
+        "cooldown": "Cash at Pickup is temporarily paused on your account due to missed pickups.",
+        "disabled": "Cash at Pickup is disabled on your account due to repeated missed pickups. You can still pay online where available.",
+        "maxAmountExceeded": "This order exceeds this store’s Cash at Pickup limit. Pay online or reduce the order amount.",
+        "cashOnlyPickupOnly": "Online payments are coming soon in this market. Switch to Store Pickup to pay cash at the store.",
+        "notEnabled": "This store does not accept Cash at Pickup for this order.",
+        "pickupOnly": "Cash at Pickup is only available for store pickup and eat-in orders."
+      }
+    }
   },
   "recipients": {
     "title": "Saved Recipients",

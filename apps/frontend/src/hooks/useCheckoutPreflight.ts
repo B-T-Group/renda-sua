@@ -14,6 +14,7 @@ export interface CheckoutPreflightRequest {
   delivery_address_id?: string;
   fulfillment_method?: 'delivery' | 'pickup';
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup';
   phone_number?: string;
   mobile_payment_phone_id?: string;
   /** ISO 3166-1 alpha-2 billing country of the payer. */
@@ -51,6 +52,8 @@ export interface CheckoutPreflightGroup {
   business_location_id?: string;
   /** ISO 4217 currency the merchant is actually paid in. */
   currency?: string;
+  /** Group subtotal in the merchant currency. */
+  subtotal?: number;
   /** Group total in the merchant currency. */
   total?: number;
   /** Flat service fee included in total. 0 when this seller country has no fee. */
@@ -67,6 +70,11 @@ export interface CheckoutPreflightGroup {
   /** Eat in / take out can be offered: pickup-eligible and all cooked food or all from a restaurant location. */
   eat_in_eligible?: boolean;
   pay_after_merchant_confirm_eligible?: boolean;
+  cash_at_pickup_eligible?: boolean;
+  cash_at_pickup_active?: boolean;
+  cash_only_market?: boolean;
+  has_active_online_rail?: boolean;
+  max_cash_order_amount?: number | null;
 }
 
 export interface CookedFoodStoreClosedHourSlot {
@@ -93,6 +101,19 @@ export interface CheckoutPreflightResult {
   can_proceed?: boolean;
   /** The cart has alcohol: the buyer must confirm they are of legal drinking age. */
   requires_age_confirmation?: boolean;
+  cash_at_pickup_eligible?: boolean;
+  cash_at_pickup_active?: boolean;
+  cash_only_market?: boolean;
+  has_active_online_rail?: boolean;
+  max_cash_order_amount?: number | null;
+  cash_at_pickup_standing?: {
+    eligible: boolean;
+    strikes_90d: number;
+    open_cash_orders: number;
+    max_open_cash_orders: number;
+    cooldown_until: string | null;
+    disabled: boolean;
+  } | null;
   blocking_errors?: CheckoutPreflightBlocker[];
   groups?: CheckoutPreflightGroup[];
   /**
