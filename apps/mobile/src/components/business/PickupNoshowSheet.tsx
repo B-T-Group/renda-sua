@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Text, TextInput } from 'react-native-paper';
@@ -11,6 +11,14 @@ import { formatMoney } from '../../utils/money';
 import { formatNoshowCountdown, isCashAtPickupOrder } from '../../utils/cashAtPickup';
 import type { BuyerReliabilitySummary } from '../../types/agent';
 import { BuyerReliabilityBadge } from './BuyerReliabilityBadge';
+import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
+
+/** iOS freezes if a second Modal presents while another is still dismissing. */
+function waitForModalDismiss(ms = 350): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 type Reason = { id: string; reason: string };
 type Preview = {
@@ -33,7 +41,8 @@ type Props = {
   visible: boolean;
   order: BusinessOrder;
   onDismiss: () => void;
-  onSuccess: () => void;
+  /** May return the screen refresh promise; the blocking loader waits for it. */
+  onSuccess: () => void | Promise<unknown>;
 };
 
 export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Props) {
@@ -47,6 +56,11 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** No-show submission in flight: sheet hidden, full-screen blocker shown instead. */
+  const [submittingNoShow, setSubmittingNoShow] = useState(false);
+  /** Blocker appears only after the sheet finished dismissing (iOS modal sequencing). */
+  const [noShowLoaderVisible, setNoShowLoaderVisible] = useState(false);
+  const submitInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -83,29 +97,52 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
   };
 
   const cancelPickup = async () => {
+    if (submitInFlightRef.current) return;
     if (!reasonId) {
       setError(t('orders.failPickup.selectReasonRequired', 'Please select a failure reason'));
       return;
     }
+    submitInFlightRef.current = true;
     setBusy(true);
     setError(null);
+    // Hide the sheet, then block the whole screen until the no-show and the refresh settle.
+    setSubmittingNoShow(true);
     try {
+      await waitForModalDismiss();
+      setNoShowLoaderVisible(true);
       await ordersApi.cancelUncollectedPickup(
         order.id,
         reasonId,
         notes.trim() || undefined
       );
-      onSuccess();
+      try {
+        await onSuccess();
+      } catch {
+        // A failed refresh must not surface as a no-show error.
+      }
     } catch (err: any) {
+      // Bring the sheet back with the error so the merchant can retry or close.
       setError(err?.message || t('orders.pickupNoshow.cancelError', 'Could not cancel this pickup'));
     } finally {
+      setNoShowLoaderVisible(false);
+      setSubmittingNoShow(false);
       setBusy(false);
+      submitInFlightRef.current = false;
     }
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
-      <Pressable style={{ flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end' }} onPress={onDismiss}>
+    <>
+    <Modal
+      visible={visible && !submittingNoShow}
+      transparent
+      animationType="fade"
+      onRequestClose={busy ? () => {} : onDismiss}
+    >
+      <Pressable
+        style={{ flex: 1, backgroundColor: '#00000066', justifyContent: 'flex-end' }}
+        onPress={busy ? undefined : onDismiss}
+      >
         <Pressable
           onPress={(event) => event.stopPropagation()}
           style={{
@@ -202,7 +239,9 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
               </Text>
             ) : null}
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: spacing.md, gap: spacing.sm }}>
-              <Button onPress={onDismiss}>{t('common.close', 'Close')}</Button>
+              <Button onPress={onDismiss} disabled={busy}>
+                {t('common.close', 'Close')}
+              </Button>
               {preview?.canCancel ? (
                 <Button mode="contained" buttonColor={colors.error.main} onPress={cancelPickup} loading={busy}>
                   {t('orders.pickupNoshow.cancel', 'Cancel — client did not pick up')}
@@ -213,5 +252,7 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
         </Pressable>
       </Pressable>
     </Modal>
+    <ActionLoadingDialog visible={visible && noShowLoaderVisible} action="record_no_show" />
+    </>
   );
 }

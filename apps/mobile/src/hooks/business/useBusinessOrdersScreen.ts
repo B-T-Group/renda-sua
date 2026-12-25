@@ -146,8 +146,11 @@ export function useBusinessOrdersScreen(options: {
     await Promise.all(jobs);
   }, [feeds, sections, issuesSelected]);
 
-  /** A row action finished: coalesces with the live-update event that follows it. */
-  const onOrderMutated = useCallback(() => feeds.active.signal(), [feeds]);
+  /**
+   * A row action finished: coalesces with the live-update event that follows it.
+   * Returns the refresh promise so blocking loaders can stay up until the list is fresh.
+   */
+  const onOrderMutated = useCallback(() => refresh(), [refresh]);
 
   return { feeds, sections, search, refresh, onOrderMutated };
 }

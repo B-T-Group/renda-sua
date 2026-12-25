@@ -127,9 +127,8 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
   const [cashActing, setCashActing] = useState(false);
   const [cashNoshowOpen, setCashNoshowOpen] = useState(false);
 
-  const onOrderMutated = useCallback(() => {
-    void refetch();
-  }, [refetch]);
+  // Returns the refetch promise so blocking loaders stay up until the detail is fresh.
+  const onOrderMutated = useCallback(() => refetch(), [refetch]);
 
   if (loading && !order) {
     return (
@@ -206,7 +205,11 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
             try {
               await ordersApi.completeCashPickup(order.id);
               setSnack(t('cashAtPickup.merchant.cashCollected', 'Cash received — order completed'));
-              onOrderMutated();
+              try {
+                await onOrderMutated();
+              } catch {
+                // A failed refresh must not surface as a completion error.
+              }
             } catch (e: unknown) {
               setSnack(e instanceof Error ? e.message : t('business.orders.actionFailed', 'Action failed'));
             } finally {
@@ -435,9 +438,14 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         visible={cashNoshowOpen}
         order={order}
         onDismiss={() => setCashNoshowOpen(false)}
-        onSuccess={() => {
-          setCashNoshowOpen(false);
-          onOrderMutated();
+        onSuccess={async () => {
+          try {
+            await onOrderMutated();
+          } catch {
+            // Ignore refresh failures; the no-show itself succeeded.
+          } finally {
+            setCashNoshowOpen(false);
+          }
         }}
       />
 
