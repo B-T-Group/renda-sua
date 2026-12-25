@@ -13,6 +13,7 @@ import { ItemAiReviewService } from './item-ai-review.service';
 import * as Q from './item-ai-review.queries';
 import { AcceptAiProposalDto } from './dto/item-ai-review.dto';
 import { buildAiProposalView } from './item-ai-proposal-view';
+import { dropIdenticalSuggestion } from './strip-identical-copy-suggestions';
 
 @Injectable()
 export class ItemAiProposalService {
@@ -31,13 +32,28 @@ export class ItemAiProposalService {
     const data = await this.loadProposal(itemId);
     const review = data.item_ai_reviews?.[0] ?? null;
     const currentPrice = data.items_by_pk?.price;
+    const view = review
+      ? buildAiProposalView(
+          review,
+          currentPrice == null ? null : Number(currentPrice)
+        )
+      : null;
     return {
       item: data.items_by_pk,
-      proposal: review
-        ? buildAiProposalView(
-            review,
-            currentPrice == null ? null : Number(currentPrice)
-          )
+      // Older stored proposals may carry a "suggested" title/description that
+      // is identical to the current copy; never return those as suggestions.
+      proposal: view
+        ? {
+            ...view,
+            proposed_title: dropIdenticalSuggestion(
+              view.proposed_title as string | null | undefined,
+              data.items_by_pk?.name
+            ),
+            proposed_description: dropIdenticalSuggestion(
+              view.proposed_description as string | null | undefined,
+              data.items_by_pk?.description
+            ),
+          }
         : null,
     };
   }
