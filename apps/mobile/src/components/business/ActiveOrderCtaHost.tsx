@@ -56,7 +56,8 @@ type Props = {
   requestId: number;
   /** Run this action instead of the order's primary one, e.g. 'cancel' for Decline. */
   actionId?: BusinessOrderActionId | null;
-  onSuccess?: () => void;
+  /** May return the screen refresh promise; the blocking loader waits for it. */
+  onSuccess?: () => void | Promise<unknown>;
   onNavigateDetail?: (orderId: string) => void;
 };
 
@@ -130,6 +131,23 @@ export function ActiveOrderCtaHost({
       }
     },
     [navigation, runImmediateAction, t]
+  );
+
+  // Cash at Pickup completion from a home card CTA has no confirm dialog; still block the screen while it runs.
+  const cashPickupInFlightRef = useRef(false);
+  const runCashPickupWithLoader = useCallback(
+    async (actionOrder: BusinessOrder) => {
+      if (cashPickupInFlightRef.current) return;
+      cashPickupInFlightRef.current = true;
+      setImmediateKind('complete_cash_pickup');
+      try {
+        await runAction(actionOrder, 'completeCashPickup');
+      } finally {
+        setImmediateKind(null);
+        cashPickupInFlightRef.current = false;
+      }
+    },
+    [runAction]
   );
 
   const openMmPhoneGate = useCallback(() => {
@@ -217,6 +235,10 @@ export function ActiveOrderCtaHost({
         });
         return;
       }
+      if (actionId === 'completeCashPickup') {
+        void runCashPickupWithLoader(actionOrder);
+        return;
+      }
       if (actionId === 'completeOrder') {
         setPendingConfirm({
           actionId,
@@ -231,7 +253,7 @@ export function ActiveOrderCtaHost({
       }
       void runAction(actionOrder, actionId);
     },
-    [isStripeRail, navigation, openMmPhoneGate, runAction, t]
+    [isStripeRail, navigation, openMmPhoneGate, runAction, runCashPickupWithLoader, t]
   );
 
   useEffect(() => {
@@ -383,9 +405,12 @@ export function ActiveOrderCtaHost({
           visible={noshowOpen}
           order={order}
           onDismiss={() => setNoshowOpen(false)}
-          onSuccess={() => {
-            setNoshowOpen(false);
-            onSuccess?.();
+          onSuccess={async () => {
+            try {
+              await onSuccess?.();
+            } finally {
+              setNoshowOpen(false);
+            }
           }}
         />
       ) : null}
@@ -408,7 +433,7 @@ export function ActiveOrderCtaHost({
       </BottomOverlaySnackbar>
 
       <ActionLoadingDialog
-        visible={acting && !!immediateKind}
+        visible={!!immediateKind}
         action={immediateKind ?? 'generic_update'}
       />
     </>

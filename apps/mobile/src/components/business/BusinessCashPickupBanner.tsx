@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Text } from 'react-native-paper';
@@ -8,6 +8,14 @@ import type { BusinessOrder } from '../../types/business/orders';
 import { formatMoney } from '../../utils/money';
 import { isCashAtPickupOrder, resolveMerchantCashCollectAmount } from '../../utils/cashAtPickup';
 import { BuyerReliabilityBadge } from './BuyerReliabilityBadge';
+import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
+
+/** iOS freezes if a second Modal presents while another is still dismissing. */
+function waitForModalDismiss(ms = 350): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 export interface BusinessCashPickupBannerProps {
   order: BusinessOrder;
@@ -29,6 +37,9 @@ export function BusinessCashPickupBanner({
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  /** Confirm tapped: full-screen blocker until the completion and the refresh settle. */
+  const [completing, setCompleting] = useState(false);
+  const confirmInFlightRef = useRef(false);
 
   if (!isCashAtPickupOrder(order)) return null;
 
@@ -38,8 +49,21 @@ export function BusinessCashPickupBanner({
   const isCompleted = order.current_status === 'complete' || Boolean(order.cash_collected_at);
 
   const handleConfirm = async () => {
+    if (confirmInFlightRef.current) return;
+    confirmInFlightRef.current = true;
     setConfirmOpen(false);
-    await onConfirmCashReceived();
+    try {
+      await waitForModalDismiss();
+      setCompleting(true);
+      try {
+        await onConfirmCashReceived();
+      } catch {
+        // The caller reports its own error (snackbar); never leave an unhandled rejection.
+      }
+    } finally {
+      setCompleting(false);
+      confirmInFlightRef.current = false;
+    }
   };
 
   return (
@@ -92,7 +116,7 @@ export function BusinessCashPickupBanner({
             testID="business-cash-received-cta"
             mode="contained"
             loading={acting}
-            disabled={acting}
+            disabled={acting || completing}
             onPress={() => setConfirmOpen(true)}
             style={styles.actionButton}
           >
@@ -101,7 +125,7 @@ export function BusinessCashPickupBanner({
           <Button
             testID="business-cash-noshow-cta"
             mode="outlined"
-            disabled={acting}
+            disabled={acting || completing}
             onPress={onOpenNoShow}
             style={styles.actionButton}
           >
@@ -146,6 +170,7 @@ export function BusinessCashPickupBanner({
           </Pressable>
         </Pressable>
       </Modal>
+      <ActionLoadingDialog visible={completing} action="complete_cash_pickup" />
     </View>
   );
 }

@@ -14,7 +14,10 @@ export type BusinessImmediateActionResult =
 
 type PinOrder = Pick<BusinessOrder, 'id' | 'business_id' | 'created_at'>;
 
-export function useBusinessOrderActions(onSuccess?: () => void) {
+/** Called after a successful action; may return the refresh promise so callers can wait for it. */
+export type BusinessOrderActionSuccess = () => void | Promise<unknown>;
+
+export function useBusinessOrderActions(onSuccess?: BusinessOrderActionSuccess) {
   const { t } = useTranslation();
   const { ftue } = useStore();
   const ordersApi = useOrdersApi();
@@ -31,9 +34,15 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
     [ftue]
   );
 
-  const finish = useCallback(() => {
-    onSuccess?.();
-    setActingId(null);
+  const finish = useCallback(async () => {
+    try {
+      // Stay "acting" until the screen's refresh settles so blocking loaders cover it.
+      await onSuccess?.();
+    } catch {
+      // A failed refresh must not turn a successful action into an error.
+    } finally {
+      setActingId(null);
+    }
   }, [onSuccess]);
 
   const fail = useCallback((e: unknown, fallback: string) => {
@@ -46,7 +55,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
       setActingId(payload.orderId);
       try {
         const result = await ordersApi.confirm(payload);
-        finish();
+        await finish();
         return result;
       } catch (e: unknown) {
         fail(e, t('business.orders.confirmFailed', 'Failed to confirm order'));
@@ -69,7 +78,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
           cancellationReasonId: payload.cancellationReasonId,
         });
         await syncTerminalPin(order, 'cancelled');
-        finish();
+        await finish();
       } catch (e: unknown) {
         fail(e, t('orders.cancelFailed', 'Failed to cancel order'));
         throw e;
@@ -87,43 +96,43 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
       try {
         if (actionId === 'completePreparation') {
           await ordersApi.completePreparation({ orderId: order.id });
-          finish();
+          await finish();
           return true;
         }
         if (actionId === 'completeCashPickup') {
           await ordersApi.completeCashPickup(order.id);
           await syncTerminalPin(order, 'complete');
-          finish();
+          await finish();
           return true;
         }
         if (actionId === 'completeOrder') {
           if (!ordersApi.complete) {
-            finish();
+            await finish();
             return true;
           }
           await ordersApi.complete({ orderId: order.id });
           await syncTerminalPin(order, 'complete');
-          finish();
+          await finish();
           return true;
         }
         if (actionId === 'manageRefunds') {
-          finish();
+          await finish();
           return { type: 'manageRefunds' as const };
         }
         if (actionId === 'generateOverwriteCode') {
           if (!ordersApi.generateDeliveryOverwriteCode) {
-            finish();
+            await finish();
             return true;
           }
           const res = await ordersApi.generateDeliveryOverwriteCode(order.id);
-          finish();
+          await finish();
           return { type: 'overwriteCode', code: res.overwriteCode };
         }
         if (actionId === 'printLabel') {
           setActingId(null);
           return { type: 'printLabelHint' };
         }
-        finish();
+        await finish();
         return true;
       } catch (e: unknown) {
         fail(e, t('business.orders.actionFailed', 'Action failed'));
@@ -141,7 +150,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
           orderId,
           phoneNumber ? { phone_number: phoneNumber } : undefined
         );
-        finish();
+        await finish();
       } catch (e: unknown) {
         fail(e, t('business.orders.pickupPaymentFailed', 'Failed to send payment request'));
         throw e;
@@ -155,7 +164,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
       setActingId(orderId);
       try {
         await ordersApi.markShipped(orderId, fields);
-        finish();
+        await finish();
       } catch (e: unknown) {
         fail(e, t('orders.shipping.markShippedFailed', 'Failed to mark as shipped'));
         throw e;
@@ -169,7 +178,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
       setActingId(orderId);
       try {
         await ordersApi.updateTracking(orderId, fields);
-        finish();
+        await finish();
       } catch (e: unknown) {
         fail(e, t('orders.shipping.updateTrackingFailed', 'Failed to update tracking'));
         throw e;
@@ -183,7 +192,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
       setActingId(orderId);
       try {
         if (!ordersApi.reconcileCashException) {
-          finish();
+          await finish();
           return;
         }
         await ordersApi.reconcileCashException(orderId, {
@@ -191,7 +200,7 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
           reference,
           notes,
         });
-        finish();
+        await finish();
       } catch (e: unknown) {
         fail(e, t('business.orders.reconcileFailed', 'Reconciliation failed'));
         throw e;

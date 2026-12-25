@@ -968,11 +968,16 @@ export function useBusinessDashboardScreen(
     [incomingOrder.visible, incomingOrder.orderId]
   );
 
-  const onActiveOrderCtaSuccess = useCallback(() => {
-    void activeOrdersState.refresh();
-    void cashOrdersState.refresh();
-    void refreshActionsNeeded();
-  }, [activeOrdersState.refresh, cashOrdersState.refresh, refreshActionsNeeded]);
+  // Returns a promise that settles once the home lists are fresh, so blocking loaders cover the refresh.
+  const onActiveOrderCtaSuccess = useCallback(
+    () =>
+      Promise.all([
+        activeOrdersState.refresh(),
+        cashOrdersState.refresh(),
+        refreshActionsNeeded(),
+      ]),
+    [activeOrdersState.refresh, cashOrdersState.refresh, refreshActionsNeeded]
+  );
 
   const onMerchantTipAction = useCallback(() => {
     if (!merchantTip) return;

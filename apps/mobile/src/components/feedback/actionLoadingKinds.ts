@@ -20,6 +20,8 @@ export type ActionLoadingKind =
   | 'cancel_order'
   | 'refund'
   | 'ready_for_pickup'
+  | 'complete_cash_pickup'
+  | 'record_no_show'
   | 'request_pay_at_delivery'
   | 'request_pickup_payment'
   | 'mark_paid_cash'
@@ -56,6 +58,8 @@ export const ACTION_LOTTIE: Partial<Record<ActionLoadingKind, AnimationObject>> 
   batch_start_transit: DELIVERY,
   batch_out_for_delivery: DELIVERY,
   ready_for_pickup: DELIVERY,
+  complete_cash_pickup: CONFIRM,
+  record_no_show: CANCEL,
   confirm_order: CONFIRM,
   complete_delivery: CONFIRM,
   submit_rating: CONFIRM,
@@ -123,6 +127,14 @@ export const ACTION_CAPTION: Record<ActionLoadingKind, Caption> = {
   ready_for_pickup: {
     key: 'actionLoading.readyForPickup',
     fallback: 'Marking ready for pickup…',
+  },
+  complete_cash_pickup: {
+    key: 'actionLoading.completeCashPickup',
+    fallback: 'Completing order…',
+  },
+  record_no_show: {
+    key: 'actionLoading.recordNoShow',
+    fallback: 'Recording no-show…',
   },
   request_pay_at_delivery: {
     key: 'actionLoading.requestPayAtDelivery',
