@@ -17,7 +17,10 @@ describe('buildAgentContractFormFields', () => {
     country: 'Cameroon',
     address: '1 Main',
     city: 'Douala',
+    idType: 'passport',
     idNumber: 'ID9',
+    idIssueDate: '2020-01-15',
+    idExpiryDate: '2030-01-15',
     agentCode: 'AG42',
     repCommission: '10%',
     deliveryBase: '80%',
@@ -36,6 +39,10 @@ describe('buildAgentContractFormFields', () => {
           { id: 'referred_by', value: 'REC1' },
           { id: 'rep_commission', value: '10%' },
           { id: 'rep_referral_number', value: 'AG42' },
+          { id: 'rep_id_type', value: 'passport' },
+          { id: 'rep_id_number', value: 'ID9' },
+          { id: 'rep_id_issue_date', value: '2020-01-15' },
+          { id: 'rep_id_expiration_date', value: '2030-01-15' },
         ])
       );
       expect(fields.some((field) => field.id.startsWith('Initial'))).toBe(false);

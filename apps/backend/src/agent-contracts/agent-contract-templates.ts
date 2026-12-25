@@ -6,6 +6,8 @@ export interface AgentContractTemplate {
   boldsignTemplateId: string;
   needsNationality: boolean;
   needsIdNumber: boolean;
+  needsIdDetails: boolean;
+  needsActivity: boolean;
 }
 
 export const AGENT_CONTRACT_TEMPLATES: Record<
@@ -17,14 +19,18 @@ export const AGENT_CONTRACT_TEMPLATES: Record<
     locale: 'en',
     boldsignTemplateId: '41fe7358-919a-46c2-b575-51a813ad195e',
     needsNationality: true,
-    needsIdNumber: false,
+    needsIdNumber: true,
+    needsIdDetails: true,
+    needsActivity: true,
   },
   representative_fr: {
     key: 'representative_fr',
     locale: 'fr',
     boldsignTemplateId: '80541011-9884-430e-8a17-243fbd5400eb',
     needsNationality: true,
-    needsIdNumber: false,
+    needsIdNumber: true,
+    needsIdDetails: true,
+    needsActivity: true,
   },
 };
 
