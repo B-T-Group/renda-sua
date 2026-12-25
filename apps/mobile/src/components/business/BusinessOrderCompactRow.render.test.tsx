@@ -186,3 +186,22 @@ describe('BusinessOrderCompactRow', () => {
     expect(screen.getAllByText(/^Arrived · /)).toHaveLength(2);
   });
 });
+
+describe('BusinessOrderCompactRow: ready Cash at Pickup order', () => {
+  const cash = (id: string) =>
+    order({ id, current_status: 'ready_for_pickup', fulfillment_method: 'pickup', payment_method: 'cash_at_pickup' } as Partial<BusinessOrder> & { id: string });
+
+  it.each(['compact', 'table', 'wide'] as const)('%s: shows Complete (cash received) and Mark No-Show stacked on the row', async (layout) => {
+    await renderWithProviders(ui(cash('c1'), layout));
+    const actions = screen.getByTestId('order-row-cash-actions-c1');
+    expect(within(actions).getByText('Cash received — Complete order')).toBeTruthy();
+    expect(within(actions).getByText('Mark No-Show')).toBeTruthy();
+    expect(screen.queryByTestId('order-row-c1-main-completeCashPickup')).toBeNull();
+  });
+
+  it('phone: a normal ready pickup order keeps its existing inline action', async () => {
+    await renderWithProviders(ui(order({ id: 'p9', current_status: 'ready_for_pickup', fulfillment_method: 'pickup' }), 'compact'));
+    expect(screen.queryByTestId('order-row-cash-actions-p9')).toBeNull();
+    expect(screen.getByTestId('order-row-p9-main-pickupFollowUp')).toBeTruthy();
+  });
+});
