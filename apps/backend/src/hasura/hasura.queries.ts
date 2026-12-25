@@ -53,6 +53,8 @@ export const GET_USER_BY_ID_WITH_RELATIONS = gql`
         main_interest
         main_interest_confirmed_at
         is_verified
+        lifecycle_status
+        can_accept_orders
         ai_tokens
         merchant_agreement_version
         merchant_agreement_accepted_at

@@ -11255,13 +11255,20 @@ export class OrdersService {
           delivery_time_window_id
           verified_agent_delivery
           created_at
-          delivery_time_windows(order_by: { created_at: desc }, limit: 1) {
+          delivery_time_windows(order_by: { is_confirmed: desc, created_at: desc }, limit: 5) {
             id
+            slot_id
             preferred_date
             time_slot_start
             time_slot_end
             is_confirmed
-            slot { slot_name }
+            slot {
+              id
+              slot_name
+              slot_type
+              start_time
+              end_time
+            }
           }
           order_items {
             id

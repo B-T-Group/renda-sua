@@ -714,3 +714,85 @@ describe('BusinessVerificationService merchant agreement PDF retry', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });
+
+describe('BusinessVerificationService.getStatus read-path optimization', () => {
+  it('calls getContractStatus once and reuses recompute snapshot without extra getBusinessSnapshot call', async () => {
+    const snapshot = {
+      id: 'biz-1',
+      lifecycle_status: 'active',
+      is_storefront_visible: true,
+      can_accept_orders: true,
+      is_verified: true,
+      created_at: '2026-08-01T00:00:00Z',
+    };
+    const merchantLifecycle = {
+      recompute: jest.fn().mockResolvedValue(snapshot),
+      getBusinessSnapshot: jest.fn(),
+      getCatalogStep: jest.fn().mockResolvedValue({
+        complete: true,
+        hasLocation: true,
+        hasApprovedItem: true,
+        hasPendingItem: false,
+        hasApprovedRental: false,
+        hasPendingRental: false,
+      }),
+      getLatestSuspension: jest.fn(),
+      upsertPaymentAccount: jest.fn(),
+    };
+    const contracts = {
+      getContractStatus: jest.fn().mockResolvedValue({
+        complete: true,
+        boldSignEnabled: false,
+        version: 'v2',
+        acceptedAt: '2026-08-01T00:00:00Z',
+        status: 'accepted',
+        contractId: null,
+      }),
+    };
+    const hasuraUser = {
+      getUser: jest.fn().mockResolvedValue({
+        id: 'user-1',
+        first_name: 'Ada',
+        last_name: 'Lovelace',
+        business: {
+          id: 'biz-1',
+          merchant_agreement_version: 'v2',
+          merchant_agreement_accepted_at: '2026-08-01T00:00:00Z',
+        },
+      }),
+      executeQuery: jest.fn().mockResolvedValue({ user_uploads: [] }),
+    };
+    const service = new BusinessVerificationService(
+      hasuraUser as unknown as HasuraUserService,
+      {} as HasuraSystemService,
+      {} as any,
+      {} as any,
+      { resolveRailForUser: jest.fn().mockResolvedValue('mobile_money') } as unknown as PaymentRoutingService,
+      {} as any,
+      merchantLifecycle as unknown as MerchantLifecycleService,
+      contracts as unknown as BusinessContractsService,
+      {
+        getBusinessPhoneVerificationStep: jest.fn().mockResolvedValue({
+          complete: true,
+          status: 'verified',
+        }),
+      } as unknown as MobilePaymentPhonesService,
+      {} as any,
+      { getSlotForBusiness: jest.fn().mockResolvedValue(null) } as any,
+      { getS3Client: jest.fn() } as any
+    );
+
+    const status = await service.getStatus();
+
+    expect(contracts.getContractStatus).toHaveBeenCalledTimes(1);
+    expect(merchantLifecycle.recompute).toHaveBeenCalledWith(
+      'biz-1',
+      'verification_status',
+      undefined,
+      { contractSigned: true }
+    );
+    expect(merchantLifecycle.getBusinessSnapshot).not.toHaveBeenCalled();
+    expect(status.lifecycle_status).toBe('active');
+    expect(status.contract.complete).toBe(true);
+  });
+});

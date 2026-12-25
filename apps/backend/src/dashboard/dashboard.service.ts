@@ -384,6 +384,8 @@ export class DashboardService {
       ordersPending,
       cashCount,
       failedCount,
+      transferPending,
+      cleanupPending,
     ] = await Promise.all([
       this.listItemsByModeration(businessId, 'proposal_pending'),
       this.listItemsByModeration(businessId, 'rejected'),
@@ -392,8 +394,6 @@ export class DashboardService {
       this.countOrdersByStatus(businessId, 'pending'),
       this.getPendingCashReconciliationCount(businessId),
       this.getPendingFailedDeliveriesCount(businessId),
-    ]);
-    const [transferPending, cleanupPending] = await Promise.all([
       this.loadTransferPendingSafe(businessId),
       this.loadCleanupPendingSafe(),
     ]);

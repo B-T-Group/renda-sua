@@ -54,10 +54,16 @@ export class MerchantLifecycleService {
   async recompute(
     businessId: string,
     reason = 'system_recompute',
-    changedByUserId?: string
+    changedByUserId?: string,
+    options?: { contractSigned?: boolean }
   ): Promise<BusinessLifecycleSnapshot | null> {
     try {
-      return await this.recomputeInternal(businessId, reason, changedByUserId);
+      return await this.recomputeInternal(
+        businessId,
+        reason,
+        changedByUserId,
+        options
+      );
     } catch (error: any) {
       this.logger.warn(
         `Lifecycle recompute failed for ${businessId}: ${error?.message}`
@@ -246,19 +252,43 @@ export class MerchantLifecycleService {
   private async recomputeInternal(
     businessId: string,
     reason: string,
-    changedByUserId?: string
+    changedByUserId?: string,
+    options?: { contractSigned?: boolean }
   ): Promise<BusinessLifecycleSnapshot | null> {
     const current = await this.getBusinessSnapshot(businessId);
     if (!current) return null;
     if (current.lifecycle_status === 'suspended') {
-      await this.syncStorefrontVisibility(businessId, 'suspended');
-      return this.getBusinessSnapshot(businessId);
+      const expectedVisible = deriveStorefrontVisibility('suspended');
+      if (current.is_storefront_visible === expectedVisible) {
+        return current;
+      }
+      await this.syncStorefrontVisibility(
+        businessId,
+        'suspended',
+        expectedVisible
+      );
+      return {
+        ...current,
+        is_storefront_visible: expectedVisible,
+      };
     }
-    const contractSigned = await this.hasSignedContract(businessId);
-    const paymentCapability = await this.resolvePaymentCapability(businessId);
+    const [contractSigned, paymentCapability] = await Promise.all([
+      typeof options?.contractSigned === 'boolean'
+        ? Promise.resolve(options.contractSigned)
+        : this.hasSignedContract(businessId),
+      this.resolvePaymentCapability(businessId, current.user?.id),
+    ]);
     const next = deriveLifecycleStatus(contractSigned);
     const isVerified = deriveVerifiedBadge(paymentCapability);
+    const nextVisible = deriveStorefrontVisibility(next);
     const statusChanged = next !== current.lifecycle_status;
+    const visibleChanged = nextVisible !== current.is_storefront_visible;
+    const verifiedChanged = isVerified !== Boolean(current.is_verified);
+
+    if (!statusChanged && !visibleChanged && !verifiedChanged) {
+      return current;
+    }
+
     await this.persistLifecycleState(
       businessId,
       next,
@@ -395,9 +425,10 @@ export class MerchantLifecycleService {
   }
 
   private async resolvePaymentCapability(
-    businessId: string
+    businessId: string,
+    knownUserId?: string | null
   ): Promise<PaymentCapabilityStatus> {
-    const userId = await this.getBusinessUserId(businessId);
+    const userId = knownUserId ?? (await this.getBusinessUserId(businessId));
     if (!userId) {
       const accounts = await this.listPaymentAccounts(businessId);
       if (!accounts.length) return 'NOT_STARTED';
