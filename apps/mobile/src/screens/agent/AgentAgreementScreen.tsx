@@ -508,8 +508,10 @@ function canSend(
 
 function hasIdDetails(draft: DetailDraft): boolean {
   if (!draft.idType || !draft.idNumber.trim()) return false;
-  if (!isIsoDate(draft.idIssueDate) || !isIsoDate(draft.idExpiryDate)) return false;
-  return draft.idExpiryDate >= draft.idIssueDate;
+  const issueDate = draft.idIssueDate.trim();
+  const expiryDate = draft.idExpiryDate.trim();
+  if (!isIsoDate(issueDate) || !isIsoDate(expiryDate)) return false;
+  return expiryDate >= issueDate;
 }
 
 function isIsoDate(value: string): boolean {
