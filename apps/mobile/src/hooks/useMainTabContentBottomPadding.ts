@@ -11,7 +11,7 @@ export function useTabBarOverlayHeight(): number {
 
 /**
  * Bottom padding for scroll content on tab-root screens so the last controls stay
- * above the floating tab bar.
+ * above the docked bottom tab bar.
  */
 export function useMainTabContentBottomPadding(extra = 16): number {
   return extra + useTabBarOverlayHeight();

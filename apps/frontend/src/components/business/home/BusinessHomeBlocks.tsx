@@ -16,6 +16,9 @@ import type { TFunction } from 'i18next';
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BusinessOrder } from '../../../hooks/useBusinessOrders';
+import BusinessActions from '../../orders/BusinessActions';
+import type { OrderData } from '../../../hooks/useOrderById';
+import { isCashAtPickupOrder } from '../../../utils/cashAtPickup';
 import {
   HOME_NEEDS_YOU_LIMIT,
   HOME_NEEDS_YOU_LIMIT_WIDE,
@@ -129,12 +132,19 @@ function NeedsYouOrderCard({
   order,
   wide,
   onOpenOrder,
+  onOrdersChanged,
 }: {
   order: HomeOrder;
   wide: boolean;
   onOpenOrder: (order: HomeOrder) => void;
+  onOrdersChanged?: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  // Ready Cash at Pickup: the business either collected the cash (complete) or the customer never came (no-show).
+  const cashReady =
+    order.current_status === 'ready_for_pickup' &&
+    order.fulfillment_method === 'pickup' &&
+    isCashAtPickupOrder(order);
   const facts = homeOrderCardFacts(order);
   const waiting =
     order.current_status === 'pending' || isCashReconciliationOrder(order) || facts.dueAt == null
@@ -226,6 +236,20 @@ function NeedsYouOrderCard({
           </Typography>
         ) : null}
       </CardActionArea>
+      {cashReady ? (
+        <Box
+          data-testid={'home-order-cash-actions-' + order.id}
+          sx={{
+            px: 1.75,
+            pb: 1.75,
+            // Stack the two cash actions full width so long EN/FR labels never truncate.
+            '& > div:first-of-type': { flexDirection: 'column', alignItems: 'stretch', gap: 1 },
+            '& > div:first-of-type .MuiButton-root': { width: '100%', whiteSpace: 'normal', textTransform: 'none' },
+          }}
+        >
+          <BusinessActions order={order as unknown as OrderData} onActionComplete={onOrdersChanged} />
+        </Box>
+      ) : (
       <Box sx={{ px: 1.75, pb: 1.75 }}>
         <Button
           fullWidth
@@ -238,6 +262,7 @@ function NeedsYouOrderCard({
           {t(homeOrderCtaKey(order))}
         </Button>
       </Box>
+      )}
     </Card>
   );
 }
@@ -247,10 +272,12 @@ function NeedsYouCards({
   orders,
   wide,
   onOpenOrder,
+  onOrdersChanged,
 }: {
   orders: HomeOrder[];
   wide: boolean;
   onOpenOrder: (order: HomeOrder) => void;
+  onOrdersChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -307,7 +334,7 @@ function NeedsYouCards({
         }
       >
         {orders.map((order) => (
-          <NeedsYouOrderCard key={order.id} order={order} wide={wide} onOpenOrder={onOpenOrder} />
+          <NeedsYouOrderCard key={order.id} order={order} wide={wide} onOpenOrder={onOpenOrder} onOrdersChanged={onOrdersChanged} />
         ))}
       </Box>
     </Box>
@@ -324,12 +351,14 @@ export function BusinessOrdersBlock({
   wide = false,
   onHandleOrders,
   onOpenOrder,
+  onOrdersChanged,
 }: {
   orders: HomeOrder[];
   loading: boolean;
   wide?: boolean;
   onHandleOrders: () => void;
   onOpenOrder: (order: HomeOrder) => void;
+  onOrdersChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const split = useMemo(
@@ -370,7 +399,7 @@ export function BusinessOrdersBlock({
     <Box data-testid="home-orders-block" sx={{ mb: 1.5 }}>
       {split.shownNeedsYou.length > 0 ? (
         <Box data-testid="home-orders-needs-you">
-          <NeedsYouCards orders={split.shownNeedsYou} wide={wide} onOpenOrder={onOpenOrder} />
+          <NeedsYouCards orders={split.shownNeedsYou} wide={wide} onOpenOrder={onOpenOrder} onOrdersChanged={onOrdersChanged} />
         </Box>
       ) : null}
       {split.shownInProgress.length > 0 ? (

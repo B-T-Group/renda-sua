@@ -1,3 +1,17 @@
+jest.mock('expo-crypto', () => ({ digestStringAsync: jest.fn(), CryptoDigestAlgorithm: {} }));
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: jest.fn() }),
+}));
+jest.mock('@/hooks/useIsStripeRail', () => ({ useIsStripeRail: () => ({ isStripeRail: false }) }));
+jest.mock('@/services/apolloClient', () => ({
+  getClient: () => ({ subscribe: () => ({ subscribe: () => ({ unsubscribe: jest.fn() }) }) }),
+  terminateHasuraWebsocket: jest.fn(),
+}));
+
+jest.mock('@/stores/RootStore', () => ({
+  useStore: () => ({ persona: { activeDelegation: null }, ftue: { convertNudge: jest.fn() } }),
+}));
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithProviders } from '@/__tests__/test-utils';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -134,5 +148,59 @@ describe('BusinessOrdersBlock on Home', () => {
   it('shows the empty state with no live orders', async () => {
     await renderWithProviders(ui([order({ id: 'x', current_status: 'complete' })]));
     expect(screen.getByTestId('home-orders-empty')).toBeTruthy();
+  });
+});
+
+describe('BusinessOrdersBlock: ready Cash at Pickup card', () => {
+  const cashReady = () =>
+    order({
+      id: 'cash1',
+      current_status: 'ready_for_pickup',
+      fulfillment_method: 'pickup',
+      payment_method: 'cash_at_pickup',
+    } as Partial<BusinessOrder> & { id: string });
+
+  it('shows Cash received — Complete order and Mark No-Show instead of Pickup follow-up', async () => {
+    await renderWithProviders(ui([cashReady()]));
+    await layOut();
+    expect(screen.getByTestId('home-order-cash-actions-cash1')).toBeTruthy();
+    expect(screen.getByText('Cash received — Complete order')).toBeTruthy();
+    expect(screen.getByText('Mark No-Show')).toBeTruthy();
+    expect(screen.queryByText('Pickup follow-up')).toBeNull();
+    expect(screen.queryByTestId('home-order-cta-cash1')).toBeNull();
+  });
+
+  it('opens the cash confirmation from Complete', async () => {
+    await renderWithProviders(ui([cashReady()]));
+    await layOut();
+    await fireEvent.press(screen.getByText('Cash received — Complete order'));
+    expect(await screen.findByText('Confirm cash received')).toBeTruthy();
+  });
+
+  it('opens the no-show sheet from Mark No-Show', async () => {
+    await renderWithProviders(ui([cashReady()]));
+    await layOut();
+    await fireEvent.press(screen.getByText('Mark No-Show'));
+    expect(await screen.findByText('Client pickup')).toBeTruthy();
+    expect(screen.queryByText('Confirm cash received')).toBeNull();
+  });
+
+  it('still opens the order when the card body is tapped', async () => {
+    const onOpenOrder = jest.fn();
+    await renderWithProviders(ui([cashReady()], { onOpenOrder }));
+    await layOut();
+    await fireEvent.press(screen.getByTestId('home-order-open-cash1'));
+    expect(onOpenOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Pickup follow-up on a normal (non-cash) ready pickup order', async () => {
+    await renderWithProviders(
+      ui([order({ id: 'rp2', current_status: 'ready_for_pickup', fulfillment_method: 'pickup' })])
+    );
+    await layOut();
+    expect(screen.getByTestId('home-order-cta-rp2')).toBeTruthy();
+    expect(screen.getByText('Pickup follow-up')).toBeTruthy();
+    expect(screen.queryByTestId('home-order-cash-actions-rp2')).toBeNull();
+    expect(screen.queryByText('Cash received — Complete order')).toBeNull();
   });
 });

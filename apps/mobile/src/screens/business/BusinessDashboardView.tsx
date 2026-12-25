@@ -376,6 +376,7 @@ export function BusinessDashboardView(props: Props) {
       onOpenOrder={onOpenActiveOrder}
       onPressCta={onActiveOrderCta}
       onDecline={onActiveOrderDecline}
+      onOrdersChanged={onActiveOrderCtaSuccess}
       wide={wide}
     />
   );

@@ -28,6 +28,7 @@ import {
 import { useOrderViewModelContext } from '../../../orders/model/useOrderViewModelContext';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 import { isReadyCtaKey, readyButtonColors } from '../../../utils/readyAction';
+import { isCashAtPickupOrder } from '../../../utils/cashAtPickup';
 
 /** Orders the business has to act on now (accept, prepare, hand over). */
 export function ordersNeedingAction(orders: BusinessOrder[]): BusinessOrder[] {
@@ -204,6 +205,17 @@ function CardButton({
 }
 
 /**
+ * Cash at Pickup actions for a Needs you card, loaded only when such a card renders.
+ * A static import would pull the order-actions store chain (biometrics, secure store)
+ * into every Home render test that imports these blocks.
+ */
+function CashPickupCardActions({ order, onSuccess }: { order: BusinessOrder; onSuccess?: () => void }) {
+  const { BusinessOrderRowActions } =
+    require('../BusinessOrderRowActions') as typeof import('../BusinessOrderRowActions');
+  return <BusinessOrderRowActions order={order} onSuccess={onSuccess} variant="full" />;
+}
+
+/**
  * One Needs you order, with what the business needs to decide: what was
  * ordered (photo, name, quantity), total, delivery or pickup and where, how
  * long it has waited, the customer's note, and the action buttons.
@@ -214,12 +226,15 @@ export function NeedsYouOrderCard({
   onOpenOrder,
   onPressCta,
   onDecline,
+  onOrdersChanged,
 }: {
   order: BusinessOrder;
   width?: number;
   onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onPressCta: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onDecline: (order: BusinessOrder) => void;
+  /** Refresh Home after a Cash at Pickup complete / no-show from the card. */
+  onOrdersChanged?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, borderRadius, shadows, swiftRadius } = useTheme();
@@ -230,6 +245,11 @@ export function NeedsYouOrderCard({
   const status = homeOrderStatusCopy(order, '');
   const pending = order.current_status === 'pending' && !isCashReconciliationOrder(order);
   const cta = homeOrderCtaCopy(model.ctaKey, model.ctaDefault);
+  // Ready Cash at Pickup: the business either collected the cash (complete) or the customer never came (no-show).
+  const cashReady =
+    order.current_status === 'ready_for_pickup' &&
+    order.fulfillment_method === 'pickup' &&
+    isCashAtPickupOrder(order);
   const chip = pending
     ? t('business.home.orders.card.waiting', 'Waiting {{duration}}', {
         duration: waitingDuration(order.created_at, i18n.language),
@@ -331,7 +351,11 @@ export function NeedsYouOrderCard({
           </View>
         ) : null}
       </Pressable>
-      {model.showCta ? (
+      {cashReady ? (
+        <View testID={'home-order-cash-actions-' + order.id}>
+          <CashPickupCardActions order={order} onSuccess={onOrdersChanged} />
+        </View>
+      ) : model.showCta ? (
         <View style={styles.actions}>
           {pending && facts.canDecline ? (
             <CardButton
@@ -361,12 +385,14 @@ function NeedsYouCards({
   onOpenOrder,
   onPressCta,
   onDecline,
+  onOrdersChanged,
 }: {
   orders: BusinessOrder[];
   wide: boolean;
   onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onPressCta: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onDecline: (order: BusinessOrder) => void;
+  onOrdersChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -385,6 +411,7 @@ function NeedsYouCards({
       onOpenOrder={onOpenOrder}
       onPressCta={onPressCta}
       onDecline={onDecline}
+      onOrdersChanged={onOrdersChanged}
     />
   );
 
@@ -455,6 +482,7 @@ export function BusinessOrdersBlock({
   onOpenOrder,
   onPressCta,
   onDecline,
+  onOrdersChanged,
 }: {
   orders: BusinessOrder[];
   loading: boolean;
@@ -463,6 +491,7 @@ export function BusinessOrdersBlock({
   onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onPressCta: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onDecline: (order: BusinessOrder) => void;
+  onOrdersChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const { colors, spacing, card } = useCard();
@@ -506,6 +535,7 @@ export function BusinessOrdersBlock({
             onOpenOrder={onOpenOrder}
             onPressCta={onPressCta}
             onDecline={onDecline}
+            onOrdersChanged={onOrdersChanged}
           />
         </View>
       ) : null}

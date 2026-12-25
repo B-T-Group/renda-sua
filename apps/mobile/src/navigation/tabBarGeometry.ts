@@ -11,18 +11,23 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useClientFlags } from '../contexts/ClientFlagsContext';
 import { useTheme } from '../contexts/ThemeContext';
+import {
+  DOCKED_ICON_HIT,
+  DOCKED_TAB_BAR_CONTENT_HEIGHT,
+  DOCKED_TOP_PADDING,
+  dockedTabBarBottomPadding,
+  tabBarGeometry,
+  type TabBarGeometryBase,
+} from './tabBarDockedMetrics';
 
-/** Horizontal inset of the floating pill from screen edges. */
-export const TAB_BAR_HORIZONTAL_MARGIN = 14;
-/** Inner left/right padding so end icons clear the capsule curve. */
-const FLOATING_INNER_HORIZONTAL_PADDING = 18;
-/** Capsule corner radius (Facebook-style floating bar). */
-export const TAB_BAR_RADIUS = 28;
-/** Content height of the floating pill (icons only). */
-export const FLOATING_PILL_HEIGHT = 56;
-/** Gap between home-indicator / screen bottom and the pill. */
-const FLOATING_BOTTOM_GAP = 4;
-const FLOATING_ICON_HIT = 40;
+export {
+  DOCKED_MIN_BOTTOM_PADDING,
+  DOCKED_TAB_BAR_CONTENT_HEIGHT,
+  dockedTabBarBottomPadding,
+  dockedTabBarHeight,
+  tabBarGeometry,
+  tabBarHideDistance,
+} from './tabBarDockedMetrics';
 
 type TabBarOptions = {
   showShadow?: boolean;
@@ -33,39 +38,9 @@ type TabBarOptions = {
 
 type AppTheme = ReturnType<typeof useTheme>;
 
-export type TabBarGeometry = {
-  bottomInset: number;
-  tabBarHeight: number;
-  tabBarBottomOffset: number;
-  tabBarOverlayHeight: number;
+export type TabBarGeometry = TabBarGeometryBase & {
   floatingNavEnabled: boolean;
 };
-
-export function tabBarGeometry(
-  bottomInset: number,
-  floatingNavEnabled = false
-): Omit<TabBarGeometry, 'floatingNavEnabled'> {
-  if (floatingNavEnabled) {
-    const tabBarBottomOffset = Math.max(bottomInset, 0) + FLOATING_BOTTOM_GAP;
-    return {
-      bottomInset,
-      tabBarHeight: FLOATING_PILL_HEIGHT,
-      tabBarBottomOffset,
-      tabBarOverlayHeight: FLOATING_PILL_HEIGHT + tabBarBottomOffset + 8,
-    };
-  }
-
-  const verticalPadding = Platform.OS === 'ios' ? 20 : 10;
-  const heightBase = Platform.OS === 'ios' ? 56 : 52;
-  const tabBarHeight = heightBase + bottomInset + verticalPadding / 2;
-  const raisedOffset = bottomInset > 0 ? bottomInset - 4 : 8;
-  return {
-    bottomInset,
-    tabBarHeight,
-    tabBarBottomOffset: 0,
-    tabBarOverlayHeight: tabBarHeight + raisedOffset,
-  };
-}
 
 export function useTabBarGeometry(): TabBarGeometry {
   const insets = useSafeAreaInsets();
@@ -77,7 +52,7 @@ export function useTabBarGeometry(): TabBarGeometry {
   };
 }
 
-/** Zero insets when floating — we already offset the pill above the home indicator. */
+/** Zero insets when the docked bar is on — the bar applies its own bottom safe-area padding. */
 export function useFloatingTabBarSafeAreaInsets():
   | { top: number; right: number; bottom: number; left: number }
   | undefined {
@@ -117,17 +92,21 @@ export function createFloatingTabBarStyle(args: {
   const { theme, geometry, showShadow, floatingHosted } = args;
   const chrome = floatingTabBarChrome(theme, showShadow);
 
+  const dockedLayout = {
+    height: geometry.tabBarHeight,
+    paddingTop: DOCKED_TOP_PADDING,
+    paddingBottom: dockedTabBarBottomPadding(geometry.bottomInset),
+    paddingHorizontal: 0,
+  };
+
   if (floatingHosted) {
     // Chrome lives on FloatingAnimatedTabBar host — keep RN tab bar invisible.
     return {
-      height: FLOATING_PILL_HEIGHT,
+      ...dockedLayout,
       backgroundColor: 'transparent',
       borderWidth: 0,
       borderTopWidth: 0,
       borderRadius: 0,
-      paddingBottom: 0,
-      paddingTop: 0,
-      paddingHorizontal: FLOATING_INNER_HORIZONTAL_PADDING,
       elevation: 0,
       shadowOpacity: 0,
       shadowRadius: 0,
@@ -136,27 +115,24 @@ export function createFloatingTabBarStyle(args: {
   }
 
   return {
-    height: FLOATING_PILL_HEIGHT,
+    ...dockedLayout,
     ...chrome,
-    paddingBottom: 0,
-    paddingTop: 0,
-    paddingHorizontal: FLOATING_INNER_HORIZONTAL_PADDING,
-    overflow: 'hidden' as const,
     position: 'absolute' as const,
-    left: TAB_BAR_HORIZONTAL_MARGIN,
-    right: TAB_BAR_HORIZONTAL_MARGIN,
-    bottom: geometry.tabBarBottomOffset,
+    left: 0,
+    right: 0,
+    bottom: 0,
   };
 }
 
+/** Docked bar chrome: solid surface, square corners, hairline top divider, subtle upward shadow. */
 export function floatingTabBarChrome(theme: AppTheme, showShadow = true) {
   return {
     backgroundColor: theme.colors.pageBackground,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: 'rgba(0, 0, 0, 0.1)',
-    borderRadius: TAB_BAR_RADIUS,
-    ...tabBarShadowStyle(showShadow, true, false),
+    borderWidth: 0,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: theme.colors.divider,
+    borderRadius: 0,
+    ...tabBarShadowStyle(showShadow, false, false),
   };
 }
 
@@ -185,14 +161,13 @@ function FloatingTabBarButton(props: BottomTabBarButtonProps) {
       props.style,
       {
         flex: 1,
-        height: FLOATING_PILL_HEIGHT,
-        maxHeight: FLOATING_PILL_HEIGHT,
-        justifyContent: 'center',
+        height: DOCKED_TAB_BAR_CONTENT_HEIGHT - DOCKED_TOP_PADDING,
+        justifyContent: 'flex-start',
         alignItems: 'center',
         paddingTop: 0,
         paddingBottom: 0,
         paddingVertical: 0,
-        overflow: 'hidden',
+        paddingHorizontal: 0,
       },
     ],
   });
@@ -232,7 +207,9 @@ export function useTabBarScreenOptions(
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary.main,
         tabBarInactiveTintColor: theme.colors.text.secondary,
-        tabBarShowLabel: false,
+        // Docked bar shows labels (full width gives French labels room).
+        tabBarShowLabel: true,
+        tabBarAllowFontScaling: false,
         // Force BottomTabBar's default `colors.card` fill off — chrome is on the host.
         tabBarBackground: floatingHosted
           ? () => React.createElement(View, { pointerEvents: 'none' })
@@ -243,11 +220,23 @@ export function useTabBarScreenOptions(
           showShadow,
           floatingHosted,
         }),
+        tabBarLabelStyle: {
+          ...theme.typography.caption,
+          fontSize: 10,
+          lineHeight: 13,
+          fontWeight: '600',
+          marginTop: 2,
+          marginHorizontal: 1,
+        },
         tabBarItemStyle: {
-          height: FLOATING_PILL_HEIGHT,
           paddingTop: 0,
           paddingBottom: 0,
-          justifyContent: 'center',
+          paddingHorizontal: 0,
+          justifyContent: 'flex-start',
+        },
+        tabBarIconStyle: {
+          width: DOCKED_ICON_HIT,
+          height: DOCKED_ICON_HIT,
         },
         tabBarButton: FloatingTabBarButton,
       };
@@ -291,9 +280,9 @@ export function TabBarIconContent({
       style: {
         alignItems: 'center',
         justifyContent: 'center',
-        width: FLOATING_ICON_HIT,
-        height: FLOATING_ICON_HIT,
-        borderRadius: FLOATING_ICON_HIT / 2,
+        width: DOCKED_ICON_HIT + 16,
+        height: DOCKED_ICON_HIT,
+        borderRadius: DOCKED_ICON_HIT / 2,
         backgroundColor: focused ? focusBg : 'transparent',
       },
       accessibilityElementsHidden: true,
