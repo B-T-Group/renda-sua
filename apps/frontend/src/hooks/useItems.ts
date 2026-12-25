@@ -561,6 +561,66 @@ export const useItems = (
     [apiClient, businessId]
   );
 
+  const getDraftSuggestions = useCallback(
+    async (
+      itemId: string
+    ): Promise<import('../utils/draftSuggestions').DraftSuggestionsView | null> => {
+      const { data } = await apiClient.get<{
+        success: boolean;
+        data?: import('../utils/draftSuggestions').DraftSuggestionsView;
+      }>(
+        `/business-items/items/${encodeURIComponent(itemId)}/draft-suggestions`,
+        businessItemsApiParams(businessId)
+      );
+      return data?.success && data.data ? data.data : null;
+    },
+    [apiClient, businessId]
+  );
+
+  const applyDraftSuggestion = useCallback(
+    async (
+      itemId: string,
+      field: 'title' | 'description'
+    ): Promise<import('../utils/draftSuggestions').DraftSuggestionsView | null> => {
+      const { data } = await apiClient.post<{
+        success: boolean;
+        data?: import('../utils/draftSuggestions').DraftSuggestionsView;
+        error?: string;
+      }>(
+        `/business-items/items/${encodeURIComponent(itemId)}/draft-suggestions/apply`,
+        { field },
+        businessItemsApiParams(businessId)
+      );
+      if (!data?.success) {
+        throw new Error(data?.error || 'Could not apply suggestion');
+      }
+      return data.data ?? null;
+    },
+    [apiClient, businessId]
+  );
+
+  const dismissDraftSuggestion = useCallback(
+    async (
+      itemId: string,
+      body: { field: 'title' | 'description' | 'image'; imageId?: string }
+    ): Promise<import('../utils/draftSuggestions').DraftSuggestionsView | null> => {
+      const { data } = await apiClient.post<{
+        success: boolean;
+        data?: import('../utils/draftSuggestions').DraftSuggestionsView;
+        error?: string;
+      }>(
+        `/business-items/items/${encodeURIComponent(itemId)}/draft-suggestions/dismiss`,
+        body,
+        businessItemsApiParams(businessId)
+      );
+      if (!data?.success) {
+        throw new Error(data?.error || 'Could not dismiss suggestion');
+      }
+      return data.data ?? null;
+    },
+    [apiClient, businessId]
+  );
+
   useEffect(() => {
     console.log('useItems: useEffect triggered, businessId:', businessId);
     if (businessId && !options?.skipInitialItemsFetch) {
@@ -587,6 +647,9 @@ export const useItems = (
     fetchItemAiProposal,
     acceptItemAiProposal,
     declineItemAiProposal,
+    getDraftSuggestions,
+    applyDraftSuggestion,
+    dismissDraftSuggestion,
   };
 };
 

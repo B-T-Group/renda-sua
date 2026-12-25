@@ -6,6 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Alert } from 'react-native';
 import { businessApi } from '../../services/businessApi';
+import { useDraftSuggestions } from './useDraftSuggestions';
 import { uploadSingleBusinessImage } from '../../services/businessImageUpload';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessLocation } from '../../types/business/locations';
@@ -1232,6 +1233,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         currency,
         locationId: form.locationId,
         isCookedFood: isFoodItem || isFoodCategoryName(form.categoryName),
+        moderationStatus: res.data?.item?.moderation_status ?? null,
       });
       const wasAiFilled = aiFilled;
       finishRun();
@@ -1444,6 +1446,22 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   // Cleaned photos only replace the hero after the business reviews them, so
   // the looks step shows the original; no polling for an enhanced preview.
 
+  const draftItemId = createdItem?.id ?? createdItemIdRef.current;
+  const draftSuggestions = useDraftSuggestions({
+    itemId: draftItemId,
+    enabled: step === SALE_STEP.looks && Boolean(draftItemId),
+    onAppliedField: (field, value) => {
+      setForm((prev) =>
+        field === 'title' ? { ...prev, name: value } : { ...prev, description: value }
+      );
+    },
+    onAcceptedCleanedPhoto: (photo) => {
+      if (photo.cleanedImageUrl) {
+        setEnhancedPreviewUrl(photo.cleanedImageUrl);
+      }
+    },
+  });
+
   const previewImageUri = enhancedPreviewUrl || assets[0]?.uri || null;
   const previewIsEnhanced = !!enhancedPreviewUrl;
 
@@ -1534,6 +1552,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     currency,
     previewImageUri,
     previewIsEnhanced,
+    draftSuggestions,
     processingStages,
     processingComplete,
     processingFailed,

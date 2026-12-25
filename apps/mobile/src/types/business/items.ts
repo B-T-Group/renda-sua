@@ -270,4 +270,6 @@ export interface CreatedSaleItemSummary {
   locationId?: string;
   /** Cooked food (flag or "Restaurant & Cooked Food" category) at publish time. */
   isCookedFood?: boolean;
+  /** Moderation status returned by publish / quick-publish (e.g. 'approved' for fast-path). */
+  moderationStatus?: string | null;
 }

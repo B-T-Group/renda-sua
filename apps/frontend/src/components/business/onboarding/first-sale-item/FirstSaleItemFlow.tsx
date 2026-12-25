@@ -352,6 +352,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
             itemId={itemId}
             imageIds={imageIds}
             form={reviewForm}
+            onFormChange={setReviewForm}
             merchantHint={merchantHint}
             isFoodItem={isFoodItem}
             initialDepositEnabled={initialDepositEnabled}

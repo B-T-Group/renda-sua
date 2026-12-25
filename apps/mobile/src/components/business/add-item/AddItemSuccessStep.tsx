@@ -8,6 +8,7 @@ import LottieView, { type AnimationObject } from 'lottie-react-native';
 import type { CreatedSaleItemSummary } from '../../../types/business/items';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
+import { isPublishApproved } from '../../../utils/draftSuggestions';
 import { formatMoney } from '../../../utils/money';
 import { reelAiTokenCost } from '../../../utils/reelAiTokenCost';
 import { ProductEnrichmentNudge } from './ProductEnrichmentNudge';
@@ -70,9 +71,12 @@ export function AddItemSuccessStep({
     lottieRef.current?.play();
   }, [item.id, savedAsDraft]);
 
+  const isLiveNow = !savedAsDraft && isPublishApproved(item.moderationStatus);
   const heroLabel = savedAsDraft
     ? t('business.onboarding.firstSale.success.draftTitle', 'Draft saved')
-    : t('business.addItem.done.title', 'It’s in your store');
+    : isLiveNow
+      ? t('business.addItem.done.liveTitle', 'Your item is live')
+      : t('business.addItem.done.title', 'It’s in your store');
 
   return (
     <ScrollView
@@ -113,10 +117,15 @@ export function AddItemSuccessStep({
               'business.addItem.done.draftBody',
               'Find it in your items when you’re ready to publish.'
             )
-          : t(
-              'business.addItem.done.body',
-              'Buyers can find it once our team approves it.'
-            )}
+          : isLiveNow
+            ? t(
+                'business.addItem.done.liveBody',
+                'Buyers can find and order it right away.'
+              )
+            : t(
+                'business.addItem.done.body',
+                'Buyers can find it once our team approves it.'
+              )}
       </Text>
 
       <View

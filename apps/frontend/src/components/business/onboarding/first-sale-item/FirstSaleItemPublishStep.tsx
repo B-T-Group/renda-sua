@@ -22,7 +22,10 @@ import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
 import { useApiClient } from '../../../../hooks/useApiClient';
 import { useBusinessImages } from '../../../../hooks/useBusinessImages';
 import { useBusinessLocations } from '../../../../hooks/useBusinessLocations';
+import { useDraftSuggestions } from '../../../../hooks/useDraftSuggestions';
 import { useItems } from '../../../../hooks/useItems';
+import { isPublishApproved } from '../../../../utils/draftSuggestions';
+import FirstSaleItemDraftSuggestionsCard from './FirstSaleItemDraftSuggestionsCard';
 import { FOOD_CATEGORY_NAME, isFoodCategoryName } from '../../../../constants/food';
 import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import { trackProductCreateEvent } from '../../../../utils/productCreateAnalytics';
@@ -41,6 +44,7 @@ export interface FirstSaleItemPublishStepProps {
   itemId: string;
   imageIds: string[];
   form: ReviewFormValues;
+  onFormChange?: (next: ReviewFormValues) => void;
   merchantHint: string;
   /** Merchant toggled "This is a cooked food item" on the description step. */
   isFoodItem?: boolean;
@@ -59,6 +63,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
   itemId,
   imageIds,
   form,
+  onFormChange,
   merchantHint,
   isFoodItem = false,
   initialDepositEnabled = false,
@@ -84,9 +89,29 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     fetchLocations,
   } = useBusinessLocations(profile?.business?.id);
 
+  const [currentForm, setCurrentForm] = useState<ReviewFormValues>(form);
   const [quantity, setQuantity] = useState('1');
   const [locationId, setLocationId] = useState(initialLocationId ?? '');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setCurrentForm(form);
+  }, [form]);
+
+  const draftSuggestions = useDraftSuggestions({
+    itemId,
+    businessId: profile?.business?.id,
+    onAppliedField: (field, value) => {
+      setCurrentForm((prev) => {
+        const next =
+          field === 'title'
+            ? { ...prev, name: value }
+            : { ...prev, description: value };
+        onFormChange?.(next);
+        return next;
+      });
+    },
+  });
 
   useEffect(() => {
     if (profile?.business?.id) void fetchLocations();
@@ -113,9 +138,9 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
 
   const { client: gqlClient } = useGraphQLClient();
   const { isViewingOtherBusiness } = useBusinessCatalogScope();
-  const priceNum = Number.parseFloat(form.price);
+  const priceNum = Number.parseFloat(currentForm.price);
   const canPublish =
-    !!form.name.trim() &&
+    !!currentForm.name.trim() &&
     !Number.isNaN(priceNum) &&
     priceNum > 0 &&
     !!locationId &&
@@ -123,24 +148,24 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
 
   const persistAndFinish = async (asDraft: boolean) => {
     if (!canPublish && !asDraft) return;
-    if (asDraft && !form.name.trim()) return;
+    if (asDraft && !currentForm.name.trim()) return;
     setBusy(true);
     try {
       const treatAsCookedFood =
-        isFoodItem || isFoodCategoryName(form.categoryName);
+        isFoodItem || isFoodCategoryName(currentForm.categoryName);
       const patch: Record<string, unknown> = {
-        name: form.name.trim(),
+        name: currentForm.name.trim(),
         price: priceNum > 0 ? priceNum : undefined,
-        currency: form.currency,
+        currency: currentForm.currency,
         categoryName: treatAsCookedFood
           ? FOOD_CATEGORY_NAME
-          : form.categoryName.trim() || undefined,
+          : currentForm.categoryName.trim() || undefined,
         subCategoryName: treatAsCookedFood
-          ? cookedDishSubcategory(form.subCategoryName)
-          : form.subCategoryName.trim() || undefined,
-        brandName: form.brandName.trim() || undefined,
-        is_used: form.isUsed,
-        dimensions: form.dimensions.trim() || undefined,
+          ? cookedDishSubcategory(currentForm.subCategoryName)
+          : currentForm.subCategoryName.trim() || undefined,
+        brandName: currentForm.brandName.trim() || undefined,
+        is_used: currentForm.isUsed,
+        dimensions: currentForm.dimensions.trim() || undefined,
         ...(treatAsCookedFood
           ? {
               is_cooked_food: true,
@@ -149,12 +174,12 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
             }
           : depositPatch(initialDepositEnabled, initialDepositPercent)),
       };
-      const prepMinutes = Number.parseInt(form.preparationMinutes ?? '', 10);
+      const prepMinutes = Number.parseInt(currentForm.preparationMinutes ?? '', 10);
       if (Number.isFinite(prepMinutes) && prepMinutes >= 0) {
         patch.preparation_minutes = prepMinutes;
       }
-      if (form.description.trim()) {
-        patch.description = form.description.trim();
+      if (currentForm.description.trim()) {
+        patch.description = currentForm.description.trim();
       }
       await updateItem(itemId, patch as any);
 
@@ -168,9 +193,9 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
 
       const summary: CreatedSaleItemSummary = {
         id: itemId,
-        name: form.name.trim(),
+        name: currentForm.name.trim(),
         price: priceNum > 0 ? priceNum : undefined,
-        currency: form.currency,
+        currency: currentForm.currency,
       };
 
       if (asDraft) {
@@ -178,16 +203,23 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         return;
       }
 
-      await quickPublishItem(itemId, {
+      const quickPublishResult = await quickPublishItem(itemId, {
         locationId,
         quantity: Math.max(0, Number.parseInt(quantity, 10) || 0),
         sellingPrice: priceNum,
       });
+      const moderationStatus = quickPublishResult?.item?.moderation_status ?? null;
+      summary.moderationStatus = moderationStatus;
       enqueueSnackbar(
-        t(
-          'business.onboarding.firstSale.review.submitted',
-          'Product submitted for approval'
-        ),
+        isPublishApproved(moderationStatus)
+          ? t(
+              'business.onboarding.firstSale.review.publishedLive',
+              'Product is live now'
+            )
+          : t(
+              'business.onboarding.firstSale.review.submitted',
+              'Product submitted for approval'
+            ),
         { variant: 'success' }
       );
       trackProductCreateEvent(apiClient, 'product_create.published', {
@@ -232,6 +264,8 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         )}
       </Typography>
 
+      <FirstSaleItemDraftSuggestionsCard draftSuggestions={draftSuggestions} />
+
       <TextField
         label={t('business.onboarding.firstSale.location.quantity', 'Quantity')}
         value={quantity}
@@ -275,7 +309,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         </Button>
         <Button
           variant="text"
-          disabled={busy || !form.name.trim()}
+          disabled={busy || !currentForm.name.trim()}
           onClick={() => void persistAndFinish(true)}
           fullWidth={isNarrow}
         >

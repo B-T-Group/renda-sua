@@ -243,20 +243,23 @@ export default function ItemViewPage() {
     setPublishing(true);
     try {
       const published = await publishItem(item.id);
+      const isApproved = published?.moderation_status === 'approved';
       setItem((prev) =>
         prev
           ? {
               ...prev,
               moderation_status: published?.moderation_status ?? 'pending',
-              is_active: false,
+              is_active: isApproved,
             }
           : prev
       );
       enqueueSnackbar(
-        t(
-          'business.items.moderation.publishSuccess',
-          'Item submitted for approval'
-        ),
+        isApproved
+          ? t('business.items.moderation.publishLiveSuccess', 'Item is now live')
+          : t(
+              'business.items.moderation.publishSuccess',
+              'Item submitted for approval'
+            ),
         { variant: 'success' }
       );
     } catch (error: any) {
