@@ -2584,7 +2584,9 @@
         "reelCost": "A short video for your store. Uses {{count}} AI reel token.",
         "reelCost_other": "A short video for your store. Uses {{count}} AI reel tokens.",
         "addAnother": "Add another item",
-        "home": "Back to Home"
+        "home": "Back to Home",
+        "liveTitle": "Your item is live",
+        "liveBody": "Buyers can find and order it right away."
       },
       "resume": {
         "title": "Finish your item",
@@ -2605,6 +2607,24 @@
         "note": "We’ll use what you enter to fill in the category, description and price from your photo.",
         "skip": "Skip, take a photo",
         "continue": "Continue to photos"
+      },
+      "draftSuggestions": {
+        "title": "Suggestions before you publish",
+        "proposedTitle": "Suggested title",
+        "proposedDescription": "Suggested description",
+        "apply": "Apply",
+        "dismiss": "Dismiss",
+        "cleanupPhotoTitle": "Optional photo cleanup",
+        "cleanupPhotoBody": "Clean up the background and lighting on this photo (optional, uses an AI token).",
+        "cleanPhotoOptional": "Clean photo (optional)",
+        "replacePhotoTitle": "Replace photo for instant approval",
+        "replacePhotoBody": "This photo needs to be replaced before the listing can be approved automatically.",
+        "cleanedPhotoReady": "Cleaned photo ready",
+        "originalLabel": "Original",
+        "cleanedLabel": "Cleaned",
+        "useCleanedPhoto": "Use cleaned photo",
+        "keepOriginal": "Keep original",
+        "cleanupRunning": "Photo cleanup is still running. You can publish now and your listing will finish automatically once it’s done."
       }
     },
     "itemList": {
@@ -5484,7 +5504,8 @@
         "publishSuccess": "Item submitted for approval",
         "publishFailed": "Could not publish item",
         "resubmitHint": "If this item was rejected, saving changes will send it for review again.",
-        "rejectionReason": "Why this item was rejected"
+        "rejectionReason": "Why this item was rejected",
+        "publishLiveSuccess": "Item is now live"
       },
       "recovery": {
         "status": {

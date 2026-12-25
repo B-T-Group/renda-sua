@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
+import { isPublishApproved } from '../../../../utils/draftSuggestions';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import ProductEnrichmentNudge from './ProductEnrichmentNudge';
 import type { SaleItemFromImageIntent } from './saleItemFromImageIntent';
@@ -43,17 +44,21 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
     ? `/business/items/add-from-image?location=${encodeURIComponent(initialLocationId)}`
     : '/business/items/add-from-image';
 
+  const isLiveNow = !savedAsDraft && isPublishApproved(item.moderationStatus);
+
   const title = savedAsDraft
     ? t('business.onboarding.firstSale.success.draftTitle', 'Draft saved')
-    : isFirst
-      ? t(
-          'business.onboarding.firstSale.success.title',
-          'Your first product was submitted'
-        )
-      : t(
-          'business.onboarding.firstSale.success.titleAdditional',
-          'Product submitted for approval'
-        );
+    : isLiveNow
+      ? t('business.onboarding.firstSale.success.liveTitle', 'Your product is live')
+      : isFirst
+        ? t(
+            'business.onboarding.firstSale.success.title',
+            'Your first product was submitted'
+          )
+        : t(
+            'business.onboarding.firstSale.success.titleAdditional',
+            'Product submitted for approval'
+          );
 
   const bodyText = savedAsDraft
     ? locationName
@@ -67,21 +72,33 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
           '{{name}} is saved as a draft. Open the product and publish when you are ready for review.',
           { name: item.name }
         )
-    : locationName
-      ? t(
-          isFirst
-            ? 'business.onboarding.firstSale.success.bodyWithLocation'
-            : 'business.onboarding.firstSale.success.bodyAdditionalWithLocation',
-          '{{name}} is stocked at {{locationName}} and awaits review before it appears in the public catalog.',
-          { name: item.name, locationName }
-        )
-      : t(
-          isFirst
-            ? 'business.onboarding.firstSale.success.body'
-            : 'business.onboarding.firstSale.success.bodyAdditional',
-          '{{name}} awaits review before it appears in the public catalog.',
-          { name: item.name }
-        );
+    : isLiveNow
+      ? locationName
+        ? t(
+            'business.onboarding.firstSale.success.liveBodyWithLocation',
+            '{{name}} is stocked at {{locationName}} and live in your store.',
+            { name: item.name, locationName }
+          )
+        : t(
+            'business.onboarding.firstSale.success.liveBody',
+            '{{name}} is live in your store and ready for buyers.',
+            { name: item.name }
+          )
+      : locationName
+        ? t(
+            isFirst
+              ? 'business.onboarding.firstSale.success.bodyWithLocation'
+              : 'business.onboarding.firstSale.success.bodyAdditionalWithLocation',
+            '{{name}} is stocked at {{locationName}} and awaits review before it appears in the public catalog.',
+            { name: item.name, locationName }
+          )
+        : t(
+            isFirst
+              ? 'business.onboarding.firstSale.success.body'
+              : 'business.onboarding.firstSale.success.bodyAdditional',
+            '{{name}} awaits review before it appears in the public catalog.',
+            { name: item.name }
+          );
 
   return (
     <Stack

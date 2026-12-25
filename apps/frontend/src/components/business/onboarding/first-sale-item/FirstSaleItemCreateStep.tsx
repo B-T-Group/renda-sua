@@ -44,6 +44,7 @@ export interface CreatedSaleItemSummary {
   name: string;
   price?: number;
   currency: string;
+  moderationStatus?: string | null;
 }
 
 interface FirstSaleItemCreateStepProps {
