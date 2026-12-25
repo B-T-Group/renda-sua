@@ -22,6 +22,9 @@ describe('resolveAgentContractTemplate', () => {
       '41fe7358-919a-46c2-b575-51a813ad195e'
     );
     expect(template.needsNationality).toBe(true);
+    expect(template.needsIdNumber).toBe(true);
+    expect(template.needsIdDetails).toBe(true);
+    expect(template.needsActivity).toBe(true);
   });
 
   it('uses French for Togo when the language tag starts with fr', () => {

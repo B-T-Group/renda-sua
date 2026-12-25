@@ -35,13 +35,18 @@ import {
 export interface AgentContractEnsureInput {
   language?: 'en' | 'fr' | null;
   nationality?: string | null;
+  idType?: string | null;
   idNumber?: string | null;
+  idIssueDate?: string | null;
+  idExpiryDate?: string | null;
   activity?: AgentContractActivity | null;
 }
 
 export interface AgentContractLanguageNeeds {
   needsNationality: boolean;
   needsIdNumber: boolean;
+  needsIdDetails: boolean;
+  needsActivity: boolean;
 }
 
 export interface AgentContractStatusView {
@@ -53,6 +58,8 @@ export interface AgentContractStatusView {
   byLanguage: Record<'en' | 'fr', AgentContractLanguageNeeds>;
   needsNationality: boolean;
   needsIdNumber: boolean;
+  needsIdDetails: boolean;
+  needsActivity: boolean;
   missingPhone: boolean;
   missingEmail: boolean;
   signerEmail: string | null;
@@ -167,7 +174,8 @@ export class AgentContractsService {
     // Email only: BoldSign sends the signing link by email; a phone is never required.
     if (!profile.email) return false;
     if (template.needsNationality && !this.nationality(input)) return false;
-    if (template.needsIdNumber && !this.idNumber(input)) return false;
+    if (template.needsIdDetails && !this.hasIdDetails(input)) return false;
+    if (template.needsActivity && !this.activity(input)) return false;
     return true;
   }
 
@@ -255,8 +263,7 @@ export class AgentContractsService {
         contract,
         input,
         rates,
-        this.nationality(input),
-        this.idNumber(input)
+        this.nationality(input)
       )
     );
   }
@@ -343,19 +350,32 @@ export class AgentContractsService {
   }
 
   private nationality(input?: AgentContractEnsureInput): string | null {
-    return input?.nationality?.trim() || null;
+    return trimmed(input?.nationality);
   }
 
-  private idNumber(input?: AgentContractEnsureInput): string | null {
-    return input?.idNumber?.trim() || null;
+  private activity(input?: AgentContractEnsureInput): AgentContractActivity | null {
+    return snapshotActivity(input?.activity);
+  }
+
+  private hasIdDetails(input?: AgentContractEnsureInput): boolean {
+    return Boolean(
+      trimmed(input?.idType) &&
+        trimmed(input?.idNumber) &&
+        trimmed(input?.idIssueDate) &&
+        trimmed(input?.idExpiryDate)
+    );
   }
 
   private snapshot(input?: AgentContractEnsureInput): Record<string, string> {
     const language = input?.language;
     return {
       ...(language === 'en' || language === 'fr' ? { language } : {}),
-      ...(this.nationality(input) ? { nationality: this.nationality(input)! } : {}),
-      ...(this.idNumber(input) ? { idNumber: this.idNumber(input)! } : {}),
+      ...textSnapshot('nationality', this.nationality(input)),
+      ...textSnapshot('idType', trimmed(input?.idType)),
+      ...textSnapshot('idNumber', trimmed(input?.idNumber)),
+      ...textSnapshot('idIssueDate', trimmed(input?.idIssueDate)),
+      ...textSnapshot('idExpiryDate', trimmed(input?.idExpiryDate)),
+      ...textSnapshot('activity', this.activity(input)),
     };
   }
 
@@ -400,6 +420,8 @@ function statusView(
     byLanguage,
     needsNationality: byLanguage[language].needsNationality,
     needsIdNumber: byLanguage[language].needsIdNumber,
+    needsIdDetails: byLanguage[language].needsIdDetails,
+    needsActivity: byLanguage[language].needsActivity,
     // Kept for older clients; a phone is no longer required (email-only signing).
     missingPhone: false,
     missingEmail: !profile.email,
@@ -433,7 +455,14 @@ function needsForLocale(
   });
   return {
     needsNationality: needsDetail(required, signed, awaiting, template.needsNationality),
-    needsIdNumber: needsDetail(required, signed, awaiting, template.needsIdNumber),
+    needsIdDetails: needsDetail(required, signed, awaiting, template.needsIdDetails),
+    needsIdNumber: needsDetail(
+      required,
+      signed,
+      awaiting,
+      template.needsIdDetails || template.needsIdNumber
+    ),
+    needsActivity: needsDetail(required, signed, awaiting, template.needsActivity),
   };
 }
 
@@ -449,11 +478,13 @@ function idleStatus(required: boolean): AgentContractStatusView {
     templateKey: null,
     language: 'en',
     byLanguage: {
-      en: { needsNationality: false, needsIdNumber: false },
-      fr: { needsNationality: false, needsIdNumber: false },
+      en: idleLanguageNeeds(),
+      fr: idleLanguageNeeds(),
     },
     needsNationality: false,
     needsIdNumber: false,
+    needsIdDetails: false,
+    needsActivity: false,
     missingPhone: false,
     missingEmail: false,
     signerEmail: null,
@@ -492,7 +523,10 @@ function snapshotInput(
   return {
     language: snapshotLocale(snapshot?.language),
     nationality: snapshotText(snapshot?.nationality),
+    idType: snapshotText(snapshot?.idType),
     idNumber: snapshotText(snapshot?.idNumber),
+    idIssueDate: snapshotText(snapshot?.idIssueDate),
+    idExpiryDate: snapshotText(snapshot?.idExpiryDate),
     activity: snapshotActivity(snapshot?.activity),
   };
 }
@@ -504,8 +538,11 @@ function mergeEnsureInput(
   return {
     language: input?.language || saved.language || null,
     nationality: input?.nationality?.trim() || saved.nationality || null,
+    idType: input?.idType?.trim() || saved.idType || null,
     idNumber: input?.idNumber?.trim() || saved.idNumber || null,
-    activity: input?.activity || saved.activity || null,
+    idIssueDate: input?.idIssueDate?.trim() || saved.idIssueDate || null,
+    idExpiryDate: input?.idExpiryDate?.trim() || saved.idExpiryDate || null,
+    activity: snapshotActivity(input?.activity) || saved.activity || null,
   };
 }
 
@@ -517,14 +554,30 @@ function snapshotText(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
+function trimmed(value?: string | null): string | null {
+  return value?.trim() || null;
+}
+
+function textSnapshot(key: string, value: string | null): Record<string, string> {
+  return value ? { [key]: value } : {};
+}
+
+function idleLanguageNeeds(): AgentContractLanguageNeeds {
+  return {
+    needsNationality: false,
+    needsIdNumber: false,
+    needsIdDetails: false,
+    needsActivity: false,
+  };
+}
+
 function prefillFrom(
   profile: AgentContractProfile,
   template: AgentContractTemplate,
   contract: AgentContractRow,
   input: AgentContractEnsureInput | undefined,
   rates: { repCommission: string; deliveryBase: string; revenuePerKm: string },
-  nationality: string | null,
-  idNumber: string | null
+  nationality: string | null
 ) {
   return {
     contractNumber: contract.contract_number,
@@ -538,8 +591,11 @@ function prefillFrom(
     country: displayCountry(profile, template.locale),
     address: profile.addressLine,
     city: profile.city,
-    idNumber,
-    activity: input?.activity ?? null,
+    idType: trimmed(input?.idType),
+    idNumber: trimmed(input?.idNumber),
+    idIssueDate: trimmed(input?.idIssueDate),
+    idExpiryDate: trimmed(input?.idExpiryDate),
+    activity: snapshotActivity(input?.activity),
     agentCode: profile.agentCode,
     ...rates,
   };

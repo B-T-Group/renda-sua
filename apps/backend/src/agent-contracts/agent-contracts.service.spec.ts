@@ -60,6 +60,15 @@ describe('AgentContractsService webhook', () => {
   });
 });
 
+const completeDetails = {
+  nationality: 'Canadian',
+  idType: 'passport',
+  idNumber: 'AB123',
+  idIssueDate: '2020-01-15',
+  idExpiryDate: '2030-01-15',
+  activity: 'courier' as const,
+};
+
 describe('AgentContractsService ensure', () => {
   const profile = {
     userId: 'u1',
@@ -78,13 +87,13 @@ describe('AgentContractsService ensure', () => {
     referralCode: null,
   };
 
-  it('reuses nationality from the failed prefill when retrying without a body', async () => {
+  it('reuses ID details and activity from the failed prefill when retrying without a body', async () => {
     const failed = {
       id: 'c-failed',
       agent_id: 'a1',
       status: 'failed',
       boldsign_document_id: 'doc-failed',
-      prefill_snapshot: { nationality: 'Canadian' },
+      prefill_snapshot: completeDetails,
     };
     const db = {
       getInFlight: jest.fn().mockResolvedValue(null),
@@ -120,6 +129,13 @@ describe('AgentContractsService ensure', () => {
         { id: 'rep_first_name', value: 'Sam' },
         { id: 'referred_by', value: 'N/A' },
         { id: 'rep_commission', value: '1%' },
+        { id: 'rep_id_type', value: 'passport' },
+        { id: 'rep_id_number', value: 'AB123' },
+        { id: 'rep_id_issue_date', value: '2020-01-15' },
+        { id: 'rep_id_expiration_date', value: '2030-01-15' },
+        { id: 'activity_courier', value: 'on', isReadOnly: true },
+        { id: 'activity_business_development', value: 'off', isReadOnly: true },
+        { id: 'activity_both', value: 'off', isReadOnly: true },
       ])
     );
     expect(boldsign.sendUsingTemplate.mock.calls[0][0].templateId).toBe(
@@ -151,8 +167,7 @@ describe('AgentContractsService ensure', () => {
 
     await service.ensureForUser('u1', {
       language: 'fr',
-      nationality: 'Canadian',
-      idNumber: 'AB123',
+      ...completeDetails,
     });
 
     expect(boldsign.sendUsingTemplate).toHaveBeenCalledWith(
@@ -196,7 +211,7 @@ describe('AgentContractsService email-only signer (no phone required)', () => {
 
   it('sends to an agent with an email and no phone; signer is email only, phone label gets a placeholder', async () => {
     const { service, boldsign } = build(noPhone);
-    await service.ensureForUser('u2', { nationality: 'Cameroonian', idNumber: 'ID1' } as never);
+    await service.ensureForUser('u2', { ...completeDetails, nationality: 'Cameroonian' });
     expect(boldsign.sendUsingTemplate).toHaveBeenCalledTimes(1);
     const params = boldsign.sendUsingTemplate.mock.calls[0][0];
     expect(params.signerEmail).toBe('nophone@example.com');
@@ -216,8 +231,70 @@ describe('AgentContractsService email-only signer (no phone required)', () => {
 
   it('still requires an email', async () => {
     const { service, boldsign } = build({ ...noPhone, email: '' });
-    await service.ensureForUser('u2', { nationality: 'Cameroonian', idNumber: 'ID1' } as never);
+    await service.ensureForUser('u2', { ...completeDetails, nationality: 'Cameroonian' });
     expect(boldsign.sendUsingTemplate).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentContractsService send gate', () => {
+  const profile = {
+    userId: 'u1',
+    agentId: 'a1',
+    agentCode: 'X1',
+    email: 'agent@example.com',
+    phone: '+237600000000',
+    firstName: 'Sam',
+    lastName: 'Agent',
+    signerName: 'Sam Agent',
+    preferredLanguage: 'en',
+    country: 'CM',
+    addressCountry: null,
+    addressLine: null,
+    city: null,
+    referralCode: null,
+  };
+
+  function build() {
+    const db = {
+      getInFlight: jest.fn().mockResolvedValue(null),
+      getLatest: jest.fn().mockResolvedValue(null),
+      hasSigned: jest.fn().mockResolvedValue(false),
+      insertContract: jest.fn().mockImplementation(async (row) => ({ id: 'c-new', ...row })),
+      updateContract: jest.fn().mockResolvedValue(undefined),
+    };
+    const boldsign = {
+      isConfigured: jest.fn().mockReturnValue(true),
+      sendUsingTemplate: jest.fn().mockResolvedValue({ documentId: 'doc-new' }),
+    };
+    const service = new AgentContractsService(
+      db as never,
+      { isRequired: jest.fn().mockResolvedValue(true) } as never,
+      { forUser: jest.fn().mockResolvedValue(profile) } as never,
+      boldsign as never,
+      {} as never,
+      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
+    );
+    return { service, boldsign, db };
+  }
+
+  it.each([
+    ['idType', { ...completeDetails, idType: undefined }],
+    ['idNumber', { ...completeDetails, idNumber: undefined }],
+    ['idIssueDate', { ...completeDetails, idIssueDate: undefined }],
+    ['idExpiryDate', { ...completeDetails, idExpiryDate: undefined }],
+    ['activity', { ...completeDetails, activity: undefined }],
+  ])('does not send when %s is missing', async (_field, input) => {
+    const { service, boldsign, db } = build();
+    await service.ensureForUser('u1', input);
+    expect(boldsign.sendUsingTemplate).not.toHaveBeenCalled();
+    expect(db.insertContract).not.toHaveBeenCalled();
+  });
+
+  it('sends when nationality, ID details, and activity are present', async () => {
+    const { service, boldsign } = build();
+    await service.ensureForUser('u1', completeDetails);
+    expect(boldsign.sendUsingTemplate).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -267,6 +344,22 @@ describe('AgentContractsService status', () => {
     const { service, boldsign } = serviceFor(null);
     await service.statusForUser('u1');
     expect(boldsign.sendUsingTemplate).not.toHaveBeenCalled();
+  });
+
+  it('asks both languages for nationality, ID details, and activity while unsigned', async () => {
+    const { service } = serviceFor(null);
+    const status = await service.statusForUser('u1');
+    expect(status.needsNationality).toBe(true);
+    expect(status.needsIdDetails).toBe(true);
+    expect(status.needsIdNumber).toBe(true);
+    expect(status.needsActivity).toBe(true);
+    expect(status.byLanguage.en).toEqual({
+      needsNationality: true,
+      needsIdNumber: true,
+      needsIdDetails: true,
+      needsActivity: true,
+    });
+    expect(status.byLanguage.fr).toEqual(status.byLanguage.en);
   });
 
   it('does not send again when the latest contract already failed', async () => {
