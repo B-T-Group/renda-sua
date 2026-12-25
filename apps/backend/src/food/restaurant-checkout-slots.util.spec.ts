@@ -80,5 +80,35 @@ describe('checkoutServingWindow', () => {
     expect(
       scheduledSlotFitsServingWindow(slots, '2026-08-24', '11:30', '12:30')
     ).toBe(false);
+    expect(
+      scheduledSlotFitsServingWindow(slots, '2026-08-25', '09:00', '10:00')
+    ).toBe(false);
+  });
+
+  it('blocks a mixed cart whose item windows do not overlap', () => {
+    const window = checkoutServingWindow([
+      {
+        business_location: location,
+        food_settings: [
+          {
+            availability_slots: [
+              { day_of_week: 1, start_time: '09:00', end_time: '12:00' },
+            ],
+          },
+        ],
+      },
+      {
+        business_location: location,
+        food_settings: [
+          {
+            availability_slots: [
+              { day_of_week: 1, start_time: '13:00', end_time: '17:00' },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(window.blocked).toBe(true);
+    expect(window.slots).toEqual([]);
   });
 });

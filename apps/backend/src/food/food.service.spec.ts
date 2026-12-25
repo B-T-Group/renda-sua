@@ -266,6 +266,34 @@ describe('FoodService', () => {
     expect(executeMutation).not.toHaveBeenCalled();
   });
 
+  it('rejects item hours until restaurant hours are confirmed', async () => {
+    const { service, executeMutation } = createService({
+      location: {
+        ...OWNED_LOCATION,
+        is_restaurant: true,
+        hours_confirmed: false,
+        operating_hours: {
+          monday: { open: '09:00', close: '17:00' },
+          tuesday: { open: '09:00', close: '17:00' },
+          wednesday: { open: '09:00', close: '17:00' },
+          thursday: { open: '09:00', close: '17:00' },
+          friday: { open: '09:00', close: '17:00' },
+          saturday: { closed: true },
+          sunday: { closed: true },
+        },
+      },
+    });
+
+    await expectHttpStatus(
+      service.replaceAvailabilitySlots(BUSINESS_ID, ITEM_ID, LOCATION_ID, [
+        { day_of_week: 1, start_time: '09:00', end_time: '12:00' },
+      ]),
+      HttpStatus.BAD_REQUEST,
+      'Confirm restaurant hours before setting item hours'
+    );
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
   it('exposes sold-out separately from a still-open serving window', async () => {
     const { service } = createService({
       settingsRows: [

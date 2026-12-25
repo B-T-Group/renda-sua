@@ -405,3 +405,95 @@ describe('DelegateOrdersService status PATCH side effects', () => {
     expect(orderStatus.updateOrderStatus).not.toHaveBeenCalled();
   });
 });
+
+describe('DelegateOrdersService pickup, chat, and sales scope', () => {
+  const ctx: DelegationAccessContext = {
+    userId: 'user-1',
+    delegationId: 'grant-1',
+    businessId: 'biz-1',
+    locationId: 'loc-1',
+    role: { id: 'role-om', key: 'order_manager', name: 'Order Manager' },
+    permissions: ['delegation.orders.manage'],
+  };
+  const actor = {
+    userId: 'user-1',
+    businessId: 'biz-1',
+    locationId: 'loc-1',
+  };
+
+  let hasura: { executeQuery: jest.Mock };
+  let orders: { failPickup: jest.Mock };
+  let messaging: { getOrderMessagesForActor: jest.Mock };
+  let sales: { getSales: jest.Mock };
+  let service: DelegateOrdersService;
+
+  beforeEach(() => {
+    hasura = { executeQuery: jest.fn() };
+    orders = { failPickup: jest.fn().mockResolvedValue({ success: true }) };
+    messaging = {
+      getOrderMessagesForActor: jest.fn().mockResolvedValue([{ id: 'm1' }]),
+    };
+    sales = { getSales: jest.fn().mockResolvedValue({ period: 'today' }) };
+    service = new DelegateOrdersService(
+      hasura as any,
+      orders as any,
+      {} as any,
+      {} as any,
+      messaging as any,
+      {} as any,
+      {} as any,
+      sales as any,
+      {} as any
+    );
+  });
+
+  it('fails a pickup only after the order is in the assigned location', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      orders_by_pk: {
+        id: 'ord-1',
+        business_id: 'biz-1',
+        business_location_id: 'loc-1',
+      },
+    });
+
+    await service.failPickup(ctx, 'ord-1', { failure_reason_id: 'reason-1' });
+
+    expect(orders.failPickup).toHaveBeenCalledWith(
+      { orderId: 'ord-1', failure_reason_id: 'reason-1', notes: undefined },
+      actor
+    );
+  });
+
+  it('does not fail a pickup or read chat for another location', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      orders_by_pk: {
+        id: 'ord-2',
+        business_id: 'biz-1',
+        business_location_id: 'loc-other',
+      },
+    });
+
+    await expect(
+      service.failPickup(ctx, 'ord-2', { failure_reason_id: 'reason-1' })
+    ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
+    await expect(service.messages(ctx, 'ord-2')).rejects.toMatchObject({
+      status: HttpStatus.FORBIDDEN,
+    });
+    expect(orders.failPickup).not.toHaveBeenCalled();
+    expect(messaging.getOrderMessagesForActor).not.toHaveBeenCalled();
+  });
+
+  it('loads sales for the delegated location only', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      business_locations_by_pk: { id: 'loc-1', business_id: 'biz-1' },
+    });
+
+    await expect(
+      service.sales(ctx, { period: 'today', status: 'all' })
+    ).resolves.toEqual({ period: 'today' });
+    expect(sales.getSales).toHaveBeenCalledWith(
+      { businessId: 'biz-1', locationId: 'loc-1' },
+      { period: 'today', status: 'all' }
+    );
+  });
+});

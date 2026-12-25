@@ -329,6 +329,19 @@ describe('OrderReorderService', () => {
     expect(result.navigation_hint).toBe('cart');
   });
 
+  it('uses the ordered location pause, not the business-wide switch', async () => {
+    orderAcceptance.isBusinessAcceptingOrders.mockResolvedValue(true);
+    orderAcceptance.isLocationAcceptingOrders.mockResolvedValue(false);
+    mockOrderAndInventory(baseOrder, [baseInventory]);
+    const result = await service.reorder('order-1');
+    expect(orderAcceptance.isLocationAcceptingOrders).toHaveBeenCalledWith(
+      'loc-1'
+    );
+    expect(orderAcceptance.isBusinessAcceptingOrders).not.toHaveBeenCalled();
+    expect(result.fulfillment.business_accepting_orders).toBe(false);
+    expect(result.navigation_hint).toBe('cart');
+  });
+
   it('hints cart when delivery address is invalid', async () => {
     deliveryAvailability.evaluate.mockResolvedValue({ available: false });
     mockOrderAndInventory(baseOrder, [baseInventory]);
