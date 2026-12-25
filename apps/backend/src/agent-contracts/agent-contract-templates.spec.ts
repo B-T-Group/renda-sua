@@ -1,51 +1,58 @@
 import { resolveAgentContractTemplate } from './agent-contract-templates';
 
 describe('resolveAgentContractTemplate', () => {
-  it('uses Canada French for a Canadian agent who prefers French', () => {
+  it('uses the French representative template when the agent prefers French', () => {
     const template = resolveAgentContractTemplate({
       country: 'CA',
       preferredLanguage: 'fr',
     });
-    expect(template.key).toBe('canada_fr');
+    expect(template.key).toBe('representative_fr');
     expect(template.boldsignTemplateId).toBe(
-      'a6d79255-d0d4-4b02-b218-d55a8dcd367b'
+      '80541011-9884-430e-8a17-243fbd5400eb'
     );
   });
 
-  it('uses Central Africa English for Cameroon', () => {
+  it('uses the English representative template for Cameroon', () => {
     const template = resolveAgentContractTemplate({
       country: 'Cameroon',
       preferredLanguage: 'en',
     });
-    expect(template.key).toBe('central_africa_en');
-    expect(template.needsNationality).toBe(false);
+    expect(template.key).toBe('representative_en');
+    expect(template.boldsignTemplateId).toBe(
+      '41fe7358-919a-46c2-b575-51a813ad195e'
+    );
+    expect(template.needsNationality).toBe(true);
   });
 
-  it('uses West Africa French for Togo', () => {
+  it('uses French for Togo when the language tag starts with fr', () => {
     const template = resolveAgentContractTemplate({
       country: 'TG',
       preferredLanguage: 'fr-FR',
     });
-    expect(template.key).toBe('west_africa_fr');
-    expect(template.rendasuaAddress).toBeNull();
+    expect(template.key).toBe('representative_fr');
   });
 
-  it('falls back to Canada English when the country has no template', () => {
+  it('falls back to English when the country has no regional template', () => {
     const template = resolveAgentContractTemplate({
       country: 'PH',
-      preferredLanguage: 'fr',
+      preferredLanguage: 'en',
     });
-    expect(template.key).toBe('canada_en');
+    expect(template.key).toBe('representative_en');
     expect(template.boldsignTemplateId).toBe(
-      '0b3e56d6-72ba-40e9-aa31-4c114aa579a1'
+      '41fe7358-919a-46c2-b575-51a813ad195e'
     );
   });
 
-  it('uses the address country when the user country is missing', () => {
-    const template = resolveAgentContractTemplate({
+  it('ignores country and uses the address only for display helpers', () => {
+    const french = resolveAgentContractTemplate({
       addressCountry: 'GA',
       preferredLanguage: 'fr',
     });
-    expect(template.key).toBe('central_africa_fr');
+    const english = resolveAgentContractTemplate({
+      country: 'PH',
+      preferredLanguage: null,
+    });
+    expect(french.key).toBe('representative_fr');
+    expect(english.key).toBe('representative_en');
   });
 });

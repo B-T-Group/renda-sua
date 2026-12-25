@@ -1,126 +1,107 @@
 import type { BoldSignExistingFormField } from '../business-contracts/boldsign-merchant-form-fields';
 import type { AgentContractTemplateKey } from './agent-contract-templates';
 
+export type AgentContractActivity =
+  | 'business_development'
+  | 'courier'
+  | 'both';
+
 export interface AgentContractPrefill {
   contractNumber?: string | null;
-  signerName?: string | null;
-  nationality?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  fullName?: string | null;
+  address?: string | null;
   phone?: string | null;
   email?: string | null;
-  referralCode?: string | null;
-  country?: string | null;
-  rendasuaAddress?: string | null;
-  address?: string | null;
-  city?: string | null;
+  nationality?: string | null;
+  referredBy?: string | null;
+  idType?: string | null;
   idNumber?: string | null;
+  idIssueDate?: string | null;
+  idExpiryDate?: string | null;
+  country?: string | null;
+  city?: string | null;
+  activity?: AgentContractActivity | null;
+  repCommission?: string | null;
+  deliveryBase?: string | null;
+  revenuePerKm?: string | null;
+  agentCode?: string | null;
 }
 
-const FIELD_IDS: Record<
-  AgentContractTemplateKey,
-  Partial<Record<keyof AgentContractPrefill, string[]>>
-> = {
-  canada_en: {
-    contractNumber: ['contract_id'],
-    signerName: ['Name1', 'Name2'],
-    nationality: ['rep_nationality'],
-    phone: ['rep_phone_number'],
-    email: ['rep_email', 'Email1'],
-    referralCode: ['Recruiter_referral_code'],
-    country: ['rep_country_of_residence'],
-    rendasuaAddress: ['rendasua_address'],
-    address: ['rep_address'],
-    city: ['rep_city_of_residence'],
-    idNumber: ['rep_id_number'],
-  },
-  canada_fr: {
-    contractNumber: ['contract_number'],
-    signerName: ['Name1', 'Name2'],
-    nationality: ['rep_nationality'],
-    phone: ['agent_phone_number'],
-    email: ['agent_email', 'Email1'],
-    referralCode: ['Recruiter_referral_code'],
-    country: ['rep_country_of_residence'],
-    rendasuaAddress: ['rendasua_address'],
-    address: ['rep_address'],
-    city: ['rep_residence_city'],
-    idNumber: ['rep_id_number'],
-  },
-  central_africa_en: {
-    contractNumber: ['contract_id_number'],
-    signerName: ['Name1', 'Name2'],
-    phone: ['rep_phone_number'],
-    email: ['Email1', 'Email2'],
-    referralCode: ['Recruiter_referral_code'],
-    country: ['client_country'],
-    rendasuaAddress: ['rendasua_address'],
-    address: ['rep_address'],
-    city: ['client_city_of_residence'],
-    idNumber: ['rep_id_number'],
-  },
-  central_africa_fr: {
-    contractNumber: ['contract_id_number'],
-    signerName: ['Name1', 'Name2'],
-    nationality: ['rep_nationality'],
-    phone: ['rep_phone_number'],
-    email: ['Email1', 'Email2'],
-    referralCode: ['Recruiter_reference_code'],
-    country: ['rep_country_of_residence'],
-    rendasuaAddress: ['rendasua_address'],
-    address: ['rep_address'],
-    city: ['rep_city_of_residence'],
-    idNumber: ['rep_id_number'],
-  },
-  west_africa_en: {
-    contractNumber: ['Contract_id_number'],
-    signerName: ['Name1', 'Name2'],
-    nationality: ['rep_nationality'],
-    phone: ['rep_phone_umber'],
-    email: ['Email1', 'Email2'],
-    referralCode: ['Recruiter_referral_code'],
-    country: ['rep_country_of_residence'],
-    rendasuaAddress: ['rendasua_address'],
-    address: ['rep_address'],
-    city: ['rep_city_of_residence'],
-    idNumber: ['id_number'],
-  },
-  west_africa_fr: {
-    contractNumber: ['Contract_id_number'],
-    signerName: ['Name1', 'Name2'],
-    nationality: ['rep_nationality'],
-    phone: ['rep_phone_number'],
-    email: ['rep_email', 'Email1'],
-    referralCode: ['Recruiter_referral_code'],
-    country: ['rep_country'],
-    address: ['rep_address'],
-    city: ['rep_city_of_residence'],
-    idNumber: ['rep_id_number'],
-  },
+const TEXT_FIELDS: Array<{
+  key: keyof AgentContractPrefill;
+  ids: string[];
+}> = [
+  { key: 'contractNumber', ids: ['contract_id_number'] },
+  { key: 'lastName', ids: ['rep_last_name'] },
+  { key: 'firstName', ids: ['rep_first_name'] },
+  { key: 'fullName', ids: ['rep_full_name'] },
+  { key: 'address', ids: ['rep_address'] },
+  { key: 'phone', ids: ['rep_phone1'] },
+  { key: 'email', ids: ['rep_email', 'rep_email_page4'] },
+  { key: 'nationality', ids: ['rep_nationality'] },
+  { key: 'idType', ids: ['rep_id_type'] },
+  { key: 'idNumber', ids: ['rep_id_number'] },
+  { key: 'idIssueDate', ids: ['rep_id_issue_date'] },
+  { key: 'idExpiryDate', ids: ['rep_id_expiration_date'] },
+  { key: 'country', ids: ['rep_country_of_activities'] },
+  { key: 'city', ids: ['rep_city_of_activities'] },
+  { key: 'repCommission', ids: ['rep_commission'] },
+  { key: 'deliveryBase', ids: ['delivery_base'] },
+  { key: 'revenuePerKm', ids: ['revenue_per_km'] },
+  { key: 'agentCode', ids: ['rep_referral_number'] },
+];
+
+const ACTIVITY_IDS: Record<AgentContractActivity, string> = {
+  business_development: 'activity_business_development',
+  courier: 'activity_courier',
+  both: 'activity_both',
 };
 
-export function agentContractFieldIds(
-  key: AgentContractTemplateKey
-): Partial<Record<keyof AgentContractPrefill, string[]>> {
-  return FIELD_IDS[key];
+export function referredByPrefill(referralCode?: string | null): string {
+  return referralCode?.trim() || 'N/A';
 }
 
 export function buildAgentContractFormFields(
-  key: AgentContractTemplateKey,
+  _key: AgentContractTemplateKey,
   input: AgentContractPrefill
 ): BoldSignExistingFormField[] {
   const fields: BoldSignExistingFormField[] = [];
-  const ids = FIELD_IDS[key];
-  (Object.keys(ids) as (keyof AgentContractPrefill)[]).forEach((name) => {
-    pushMapped(fields, ids[name], input[name]);
-  });
+  TEXT_FIELDS.forEach((field) => pushText(fields, field.ids, textValue(input, field.key)));
+  pushText(fields, ['referred_by'], referredByPrefill(input.referredBy));
+  pushActivity(fields, input.activity);
   return fields;
 }
 
-function pushMapped(
+function textValue(
+  input: AgentContractPrefill,
+  key: keyof AgentContractPrefill
+): string | null {
+  const value = input[key];
+  return typeof value === 'string' ? value : null;
+}
+
+function pushText(
   fields: BoldSignExistingFormField[],
-  ids: string[] | undefined,
+  ids: string[],
   value?: string | null
 ): void {
   const trimmed = value?.trim();
-  if (!trimmed || !ids?.length) return;
+  if (!trimmed) return;
   ids.forEach((id) => fields.push({ id, value: trimmed }));
+}
+
+function pushActivity(
+  fields: BoldSignExistingFormField[],
+  activity?: AgentContractActivity | null
+): void {
+  if (!activity || !ACTIVITY_IDS[activity]) return;
+  (Object.keys(ACTIVITY_IDS) as AgentContractActivity[]).forEach((choice) => {
+    fields.push({
+      id: ACTIVITY_IDS[choice],
+      value: choice === activity ? 'on' : 'off',
+      isReadOnly: true,
+    });
+  });
 }

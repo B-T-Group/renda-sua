@@ -17,6 +17,7 @@ export const MERCHANT_CONTRACT_FIELD_IDS = {
 export interface BoldSignExistingFormField {
   id: string;
   value: string;
+  isReadOnly?: boolean;
 }
 
 export interface MerchantContractPrefillInput {

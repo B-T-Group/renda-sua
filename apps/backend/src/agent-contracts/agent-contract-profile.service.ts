@@ -8,6 +8,8 @@ export interface AgentContractProfile {
   agentCode: string | null;
   email: string;
   phone: string;
+  firstName: string;
+  lastName: string;
   signerName: string;
   preferredLanguage: string | null;
   country: string | null;
@@ -84,6 +86,8 @@ function toProfile(user: UserRow): AgentContractProfile | null {
     agentCode: user.agent.agent_code ?? null,
     email: user.email?.trim() ?? '',
     phone: user.phone_number?.trim() ?? '',
+    firstName: user.first_name?.trim() ?? '',
+    lastName: user.last_name?.trim() ?? '',
     signerName: signerName(user),
     preferredLanguage: user.preferred_language ?? null,
     country: user.country ?? null,
