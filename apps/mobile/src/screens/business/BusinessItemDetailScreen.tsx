@@ -108,7 +108,12 @@ function BusinessItemHub({ route, navigation }: Props) {
     try {
       const res = await businessApi.catalog.publishItem(itemId);
       if (!res.success) throw new Error(res.error || 'Publish failed');
-      setSnack({ text: t('business.items.moderation.publishSuccess', 'Item submitted for approval') });
+      const isApproved = res.data?.item?.moderation_status === 'approved';
+      setSnack({
+        text: isApproved
+          ? t('business.items.moderation.publishLiveSuccess', 'Item is now live')
+          : t('business.items.moderation.publishSuccess', 'Item submitted for approval'),
+      });
       await load({ soft: true });
     } catch (e: unknown) {
       setSnack({ text: e instanceof Error ? e.message : t('business.items.moderation.publishFailed', 'Could not publish item') });

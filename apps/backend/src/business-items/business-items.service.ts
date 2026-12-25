@@ -2640,6 +2640,15 @@ export class BusinessItemsService {
         HttpStatus.BAD_REQUEST
       );
     }
+    const fastApproved = this.itemAiReviewService.tryFastPathApproval
+      ? await this.itemAiReviewService.tryFastPathApproval(itemId)
+      : false;
+    if (fastApproved) {
+      return {
+        id: row.id,
+        moderation_status: 'approved',
+      };
+    }
     void this.itemAiReviewService.requestReview(itemId);
     return row;
   }
@@ -3507,7 +3516,7 @@ export class BusinessItemsService {
   async createItemFromImage(
     businessId: string,
     dto: CreateItemFromImageDto,
-    preferredLanguage = 'en'
+    _preferredLanguage = 'en'
   ): Promise<any> {
     const image = await this.businessImagesService.getImageForBusiness(
       businessId,
@@ -3543,13 +3552,9 @@ export class BusinessItemsService {
         HttpStatus.BAD_REQUEST
       );
     }
-    const generatedDescription = await this.generateDescriptionFromImageIfMissing(
-      dto,
-      image.image_url,
-      image.caption,
-      image.alt_text,
-      preferredLanguage
-    );
+    // Eager drafts skip the hidden vision call here; the client requests
+    // POST /ai/image-item-suggestions once to draft and vet in a single pass.
+    const generatedDescription = dto.description?.trim() ?? '';
 
     // Drafts are filled from AI output or a free-text hint, so a long title is
     // shortened (never rejected) and the seller can still edit it.
@@ -3621,28 +3626,6 @@ export class BusinessItemsService {
       name: (newItem.name as string) ?? name,
       sku: (newItem.sku as string | null) ?? sku,
     };
-  }
-
-  private async generateDescriptionFromImageIfMissing(
-    dto: CreateItemFromImageDto,
-    imageUrl: string,
-    caption: string | null,
-    altText: string | null,
-    preferredLanguage: string
-  ): Promise<string> {
-    const providedDescription = dto.description?.trim();
-    if (providedDescription) {
-      return providedDescription;
-    }
-    const aiSuggestion = await this.aiService.generateImageItemSuggestions({
-      imageUrls: [imageUrl],
-      caption,
-      altText,
-      hint: dto.hint?.trim() || dto.name?.trim() || null,
-      defaultCurrency: 'XAF',
-      preferredLanguage,
-    });
-    return aiSuggestion.description?.trim() ?? '';
   }
 
   private buildSkuBase(name: string): string {

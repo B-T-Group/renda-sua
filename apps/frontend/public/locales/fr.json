@@ -4472,7 +4472,8 @@
           "publishFailed": "Impossible de publier le produit",
           "isUsed": "Cet article est d’occasion",
           "size": "Taille",
-          "sizeHelper": "ex. M, 42, 50ml"
+          "sizeHelper": "ex. M, 42, 50ml",
+          "publishedLive": "Le produit est en ligne"
         },
         "steps": {
           "upload": "Photos",
@@ -4559,7 +4560,28 @@
           "backToItems": "Retour aux articles",
           "viewItem": "Voir le produit",
           "publishFromItem": "Ouvrir le produit pour publier",
-          "addAnother": "Ajouter un autre produit"
+          "addAnother": "Ajouter un autre produit",
+          "liveTitle": "Votre produit est en ligne",
+          "liveBody": "{{name}} est en ligne dans votre boutique et prêt pour les acheteurs.",
+          "liveBodyWithLocation": "{{name}} est en stock à {{locationName}} et visible dans votre boutique."
+        },
+        "draftSuggestions": {
+          "title": "Suggestions avant de publier",
+          "proposedTitle": "Titre suggéré",
+          "proposedDescription": "Description suggérée",
+          "apply": "Appliquer",
+          "dismiss": "Ignorer",
+          "cleanupPhotoTitle": "Nettoyage photo facultatif",
+          "cleanupPhotoBody": "Améliorez l’arrière-plan et l’éclairage de cette photo (facultatif, utilise un jeton IA).",
+          "cleanPhotoOptional": "Nettoyer la photo (facultatif)",
+          "replacePhotoTitle": "Remplacez la photo pour une approbation immédiate",
+          "replacePhotoBody": "Cette photo doit être remplacée avant que l’article puisse être approuvé automatiquement.",
+          "cleanedPhotoReady": "Photo nettoyée prête",
+          "originalLabel": "Originale",
+          "cleanedLabel": "Nettoyée",
+          "useCleanedPhoto": "Utiliser la photo nettoyée",
+          "keepOriginal": "Garder l’originale",
+          "cleanupRunning": "Le nettoyage de la photo est toujours en cours. Vous pouvez publier maintenant et la mise en ligne se terminera automatiquement dès qu’il sera prêt."
         }
       },
       "firstRental": {
@@ -5476,7 +5498,8 @@
         "publishFailed": "Impossible de publier l’article",
         "activateRequiresApproval": "L’article doit être approuvé avant d’être activé.",
         "resubmitHint": "Si cet article a été refusé, l’enregistrement du nom ou de la description le renverra pour vérification.",
-        "rejectionReason": "Pourquoi cet article a été refusé"
+        "rejectionReason": "Pourquoi cet article a été refusé",
+        "publishLiveSuccess": "L’article est maintenant en ligne"
       },
       "recovery": {
         "status": {
@@ -11994,7 +12017,17 @@
     "emailed": "Consultez {{email}} pour le courriel BoldSign, puis actualisez.",
     "yourEmail": "votre e-mail",
     "nationality": "Nationalité",
+    "idType": "Type de pièce d’identité",
+    "idTypeIdCard": "Carte d’identité",
+    "idTypePassport": "Passeport",
+    "idTypeDriverLicense": "Permis de conduire",
     "idNumber": "Numéro de pièce d’identité",
+    "idIssueDate": "Date d’émission",
+    "idExpiryDate": "Date d’expiration",
+    "activity": "Activité",
+    "activityBusinessDevelopment": "Agent de développement commercial",
+    "activityCourier": "Coursier",
+    "activityBoth": "Les deux",
     "resend": "Renvoyer le courriel",
     "refresh": "J’ai signé – retour au tableau de bord",
     "send": "Recevoir le contrat par e-mail",

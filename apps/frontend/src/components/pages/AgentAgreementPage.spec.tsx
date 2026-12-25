@@ -14,7 +14,16 @@ jest.mock('react-i18next', () => ({
 jest.mock('../../contexts/SessionAuthContext', () => ({ useSessionAuth: () => ({ logout: mockLogout }) }));
 jest.mock('../../contexts/AgentContractContext', () => ({
   useAgentContractContext: () => ({
-    status: { signed: false, status: 'not_sent', signerEmail: 'a@b.co', missingEmail: false },
+    status: {
+      signed: false,
+      status: 'not_sent',
+      signerEmail: 'a@b.co',
+      missingEmail: false,
+      needsNationality: true,
+      needsIdNumber: true,
+      needsIdDetails: true,
+      needsActivity: true,
+    },
     loading: false,
     error: null,
     submit: jest.fn(),
@@ -40,5 +49,21 @@ describe('AgentAgreementPage', () => {
     );
     fireEvent.click(screen.getByTestId('agent-agreement-logout'));
     expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for ID details and one activity before sending', () => {
+    render(
+      <MemoryRouter>
+        <AgentAgreementPage />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('combobox', { name: /ID type/ })).toBeTruthy();
+    expect(screen.getByLabelText(/ID number/)).toBeTruthy();
+    expect(screen.getByLabelText(/Issue date/)).toBeTruthy();
+    expect(screen.getByLabelText(/Expiry date/)).toBeTruthy();
+    expect(screen.getByLabelText('Business Development Agent')).toBeTruthy();
+    expect(screen.getByLabelText('Courier')).toBeTruthy();
+    expect(screen.getByLabelText('Both')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Email me the agreement' })).toBeTruthy();
   });
 });

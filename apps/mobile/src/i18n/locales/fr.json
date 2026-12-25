@@ -2549,7 +2549,9 @@
         "reelCost": "Une courte vidéo pour votre boutique. Utilise {{count}} jeton reel IA.",
         "reelCost_other": "Une courte vidéo pour votre boutique. Utilise {{count}} jetons reel IA.",
         "addAnother": "Ajouter un autre article",
-        "home": "Retour à l’accueil"
+        "home": "Retour à l’accueil",
+        "liveTitle": "Votre article est en ligne",
+        "liveBody": "Les acheteurs peuvent le trouver et le commander dès maintenant."
       },
       "resume": {
         "title": "Terminez votre article",
@@ -2570,6 +2572,24 @@
         "note": "Nous utilisons ce que vous saisissez pour remplir la catégorie, la description et le prix à partir de votre photo.",
         "skip": "Passer, prendre une photo",
         "continue": "Continuer vers les photos"
+      },
+      "draftSuggestions": {
+        "title": "Suggestions avant de publier",
+        "proposedTitle": "Titre suggéré",
+        "proposedDescription": "Description suggérée",
+        "apply": "Appliquer",
+        "dismiss": "Ignorer",
+        "cleanupPhotoTitle": "Nettoyage photo facultatif",
+        "cleanupPhotoBody": "Améliorez l’arrière-plan et l’éclairage de cette photo (facultatif, utilise un jeton IA).",
+        "cleanPhotoOptional": "Nettoyer la photo (facultatif)",
+        "replacePhotoTitle": "Remplacez la photo pour une approbation immédiate",
+        "replacePhotoBody": "Cette photo doit être remplacée avant que l’article puisse être approuvé automatiquement.",
+        "cleanedPhotoReady": "Photo nettoyée prête",
+        "originalLabel": "Originale",
+        "cleanedLabel": "Nettoyée",
+        "useCleanedPhoto": "Utiliser la photo nettoyée",
+        "keepOriginal": "Garder l’originale",
+        "cleanupRunning": "Le nettoyage de la photo est toujours en cours. Vous pouvez publier maintenant et la mise en ligne se terminera automatiquement dès qu’il sera prêt."
       }
     },
     "itemList": {
@@ -5427,7 +5447,8 @@
         "publishSuccess": "Article soumis pour approbation",
         "publishFailed": "Impossible de publier l’article",
         "resubmitHint": "Si cet article a été refusé, l’enregistrer à nouveau le renverra en revue.",
-        "rejectionReason": "Pourquoi cet article a été refusé"
+        "rejectionReason": "Pourquoi cet article a été refusé",
+        "publishLiveSuccess": "L’article est maintenant en ligne"
       },
       "recovery": {
         "status": {
@@ -11069,7 +11090,17 @@
     "emailed": "Consultez {{email}} pour le courriel BoldSign, puis actualisez.",
     "yourEmail": "votre e-mail",
     "nationality": "Nationalité",
+    "idType": "Type de pièce d’identité",
+    "idTypeIdCard": "Carte d’identité",
+    "idTypePassport": "Passeport",
+    "idTypeDriverLicense": "Permis de conduire",
     "idNumber": "Numéro de pièce d’identité",
+    "idIssueDate": "Date d’émission",
+    "idExpiryDate": "Date d’expiration",
+    "activity": "Activité",
+    "activityBusinessDevelopment": "Agent de développement commercial",
+    "activityCourier": "Coursier",
+    "activityBoth": "Les deux",
     "resend": "Renvoyer le courriel",
     "refresh": "J’ai signé – retour au tableau de bord",
     "send": "Recevoir le contrat par e-mail",

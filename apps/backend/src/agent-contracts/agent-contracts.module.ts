@@ -3,6 +3,7 @@ import { AwsModule } from '../aws/aws.module';
 import { BusinessContractsModule } from '../business-contracts/business-contracts.module';
 import { HasuraModule } from '../hasura/hasura.module';
 import { AgentContractArtifactsService } from './agent-contract-artifacts.service';
+import { AgentContractCommissionService } from './agent-contract-commissions';
 import { AgentContractGateService } from './agent-contract-gate.service';
 import { AgentContractProfileService } from './agent-contract-profile.service';
 import { AgentContractsController } from './agent-contracts.controller';
@@ -20,6 +21,7 @@ import { AgentContractsService } from './agent-contracts.service';
     AgentContractsDatabaseService,
     AgentContractGateService,
     AgentContractProfileService,
+    AgentContractCommissionService,
     AgentContractArtifactsService,
     AgentContractsService,
   ],

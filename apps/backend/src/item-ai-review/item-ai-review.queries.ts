@@ -574,3 +574,29 @@ export const FAIL_RUNNING_AI_REVIEWS_FOR_ITEM = `
     }
   }
 `;
+
+export const APPLY_FAST_PATH_APPROVAL_IF_PENDING_OR_REVIEWING = `
+  mutation ApplyFastPathApprovalIfPendingOrReviewing(
+    $id: uuid!
+    $moderatedAt: timestamptz!
+    $source: String!
+    $aiReviewedAt: timestamptz!
+  ) {
+    update_items(
+      where: {
+        id: { _eq: $id }
+        moderation_status: { _in: [pending, ai_reviewing] }
+      }
+      _set: {
+        moderation_status: approved
+        rejection_category: null
+        is_active: true
+        moderated_at: $moderatedAt
+        moderation_source: $source
+        ai_reviewed_at: $aiReviewedAt
+      }
+    ) {
+      affected_rows
+    }
+  }
+`;

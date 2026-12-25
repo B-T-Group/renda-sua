@@ -180,6 +180,7 @@ export default function BusinessAddItemFromImageScreen() {
           onUseNameSuggestion={wizard.applyNameSuggestion}
           sellerKept={wizard.sellerKept}
           sellerPriceKept={wizard.sellerPriceKept}
+          draftSuggestions={wizard.draftSuggestions}
         />
       ) : null}
 

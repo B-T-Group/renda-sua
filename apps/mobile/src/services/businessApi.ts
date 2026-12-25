@@ -777,6 +777,43 @@ export const businessApi = {
         body
       ),
 
+    getDraftSuggestions: (
+      itemId: string
+    ): Promise<{
+      success: boolean;
+      data?: import('../utils/draftSuggestions').DraftSuggestionsView;
+      error?: string;
+    }> =>
+      api.get(
+        `/business-items/items/${encodeURIComponent(itemId)}/draft-suggestions`
+      ),
+
+    applyDraftSuggestion: (
+      itemId: string,
+      field: 'title' | 'description'
+    ): Promise<{
+      success: boolean;
+      data?: import('../utils/draftSuggestions').DraftSuggestionsView;
+      error?: string;
+    }> =>
+      api.post(
+        `/business-items/items/${encodeURIComponent(itemId)}/draft-suggestions/apply`,
+        { field }
+      ),
+
+    dismissDraftSuggestion: (
+      itemId: string,
+      body: { field: 'title' | 'description' | 'image'; imageId?: string }
+    ): Promise<{
+      success: boolean;
+      data?: import('../utils/draftSuggestions').DraftSuggestionsView;
+      error?: string;
+    }> =>
+      api.post(
+        `/business-items/items/${encodeURIComponent(itemId)}/draft-suggestions/dismiss`,
+        body
+      ),
+
     setItemTags: (
       itemId: string,
       tags: string[]

@@ -35,6 +35,8 @@ import {
 } from '../../../utils/restaurantMenuSections';
 import { NoticeBanner } from '../../common/NoticeBanner';
 import { ListingPreviewSheet } from '../ListingPreviewSheet';
+import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraftSuggestions';
+import { AddItemDraftSuggestionsCard } from './AddItemDraftSuggestionsCard';
 import { ItemFulfillmentMethods } from '../ItemFulfillmentMethods';
 import {
   ItemFormOptionDialog,
@@ -76,6 +78,8 @@ export interface AddItemLooksRightStepProps {
   sellerKept?: KeptPill;
   /** The price is the one the seller typed before the photo. */
   sellerPriceKept?: boolean;
+  /** Pre-publish AI suggestions & ready cleaned photos for the draft. */
+  draftSuggestions?: UseDraftSuggestionsResult;
   /** Captures only: open these sections. */
   initialOpen?: { delivery?: boolean; more?: boolean };
 }
@@ -113,6 +117,7 @@ export function AddItemLooksRightStep({
   onUseNameSuggestion,
   sellerKept = null,
   sellerPriceKept = false,
+  draftSuggestions,
   initialOpen,
 }: AddItemLooksRightStepProps) {
   const { t, i18n } = useTranslation();
@@ -365,6 +370,10 @@ export function AddItemLooksRightStep({
             onAction={() => onAddStockToDuplicate?.(topDuplicate.itemId)}
             style={{ marginTop: spacing.md }}
           />
+        ) : null}
+
+        {draftSuggestions ? (
+          <AddItemDraftSuggestionsCard draftSuggestions={draftSuggestions} />
         ) : null}
 
         <View

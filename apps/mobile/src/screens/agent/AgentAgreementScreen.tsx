@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
-import { Button, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { Button, RadioButton, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentAgreementIllustration } from '../../components/illustrations/AgentAgreementIllustration';
 import { SearchablePickerModal, type PickerRow } from '../../components/forms/SearchablePickerModal';
@@ -11,7 +11,11 @@ import { filterSignupEnabledCountries, useSupportedCountries } from '../../hooks
 import { useLanguage } from '../../hooks/useLanguage';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import {
+  AGENT_CONTRACT_ACTIVITIES,
+  AGENT_CONTRACT_ID_TYPES,
   agentContractApi,
+  type AgentContractActivity,
+  type AgentContractIdType,
   type AgentContractStatus,
 } from '../../services/agentContractApi';
 import { agentApi } from '../../services/agentApi';
@@ -27,8 +31,7 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const [status, setStatus] = useState<AgentContractStatus | null>(null);
-  const [nationality, setNationality] = useState('');
-  const [idNumber, setIdNumber] = useState('');
+  const [draft, setDraft] = useState<DetailDraft>(emptyDraft());
   const [language, setLanguage] = useState<'en' | 'fr' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -50,7 +53,6 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
     }, [load])
   );
 
-  // "I have signed": wait up to 60 s for the BoldSign webhook, then show the real status.
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<SignatureCheckResult | null>(null);
   const cancelled = useRef(false);
@@ -69,8 +71,6 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
     polls.current = 0;
     const result = await waitForAgentSignature(
       async () => {
-        // Poll the stored status (set by the BoldSign webhook); every 5th check also
-        // asks BoldSign directly in case the webhook was missed.
         polls.current += 1;
         const res =
           polls.current % 5 === 1 ? await agentContractApi.refresh() : await agentContractApi.status();
@@ -113,15 +113,11 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
     void savePreferredLanguage(next);
   };
 
+  const patch = (next: Partial<DetailDraft>) => setDraft((current) => ({ ...current, ...next }));
+
   const send = () => {
     setNotSignedYet(false);
-    void run(() =>
-      agentContractApi.ensure({
-        language: contractLanguage,
-        nationality: needs.needsNationality ? nationality.trim() || undefined : undefined,
-        idNumber: needs.needsIdNumber ? idNumber.trim() || undefined : undefined,
-      })
-    );
+    void run(() => agentContractApi.ensure(ensureBody(contractLanguage, needs, draft)));
   };
 
   const run = async (call: () => Promise<{ data: AgentContractStatus }>) => {
@@ -170,13 +166,10 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
           waiting={waiting}
           loading={loading}
           notSignedYet={notSignedYet}
-          nationality={nationality}
-          idNumber={idNumber}
+          draft={draft}
           language={contractLanguage}
-          needsNationality={needs.needsNationality}
-          needsIdNumber={needs.needsIdNumber}
-          onNationality={setNationality}
-          onIdNumber={setIdNumber}
+          needs={needs}
+          onDraft={patch}
           onLanguage={selectLanguage}
           onSend={send}
           onResend={() => void run(() => agentContractApi.resend())}
@@ -188,28 +181,90 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
   );
 }
 
+type FieldNeeds = ReturnType<typeof fieldNeeds>;
+type DetailDraft = {
+  nationality: string;
+  idType: AgentContractIdType | '';
+  idNumber: string;
+  idIssueDate: string;
+  idExpiryDate: string;
+  activity: AgentContractActivity | '';
+};
+
+function emptyDraft(): DetailDraft {
+  return {
+    nationality: '',
+    idType: '',
+    idNumber: '',
+    idIssueDate: '',
+    idExpiryDate: '',
+    activity: '',
+  };
+}
+
 function AgreementForm(props: {
   status: AgentContractStatus | null;
   waiting: boolean;
   loading: boolean;
   notSignedYet: boolean;
-  nationality: string;
-  idNumber: string;
+  draft: DetailDraft;
   language: 'en' | 'fr';
-  needsNationality: boolean;
-  needsIdNumber: boolean;
-  onNationality: (value: string) => void;
-  onIdNumber: (value: string) => void;
+  needs: FieldNeeds;
+  onDraft: (next: Partial<DetailDraft>) => void;
   onLanguage: (value: 'en' | 'fr') => void;
   onSend: () => void;
   onResend: () => void;
   onRefresh: () => void;
   onProfile: () => void;
 }) {
-  const { t } = useTranslation();
-  const blocked = !canSend(props.status, props.nationality, props.idNumber, props);
+  const blocked = !canSend(props.status, props.draft, props.needs);
   return (
     <View style={styles.form}>
+      <FormNotices
+        status={props.status}
+        waiting={props.waiting}
+        notSignedYet={props.notSignedYet}
+        onProfile={props.onProfile}
+      />
+      {props.waiting ? null : (
+        <LanguageSelect value={props.language} onChange={props.onLanguage} />
+      )}
+      {props.needs.needsNationality ? (
+        <NationalitySelect
+          value={props.draft.nationality}
+          onChange={(nationality) => props.onDraft({ nationality })}
+        />
+      ) : null}
+      {props.needs.needsIdDetails ? (
+        <IdDetailsFields draft={props.draft} onDraft={props.onDraft} />
+      ) : null}
+      {props.needs.needsActivity ? (
+        <ActivityChoice
+          value={props.draft.activity}
+          onChange={(activity) => props.onDraft({ activity })}
+        />
+      ) : null}
+      <FormActions
+        waiting={props.waiting}
+        loading={props.loading}
+        blocked={blocked}
+        onSend={props.onSend}
+        onResend={props.onResend}
+        onRefresh={props.onRefresh}
+      />
+    </View>
+  );
+}
+
+function FormNotices(props: {
+  status: AgentContractStatus | null;
+  waiting: boolean;
+  notSignedYet: boolean;
+  onProfile: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
       {props.status?.missingEmail ? (
         <>
           <Text>
@@ -242,26 +297,27 @@ function AgreementForm(props: {
           )}
         </Text>
       ) : null}
-      {props.waiting ? null : (
-        <LanguageSelect value={props.language} onChange={props.onLanguage} />
-      )}
-      {props.needsNationality ? (
-        <NationalitySelect value={props.nationality} onChange={props.onNationality} />
-      ) : null}
-      {props.needsIdNumber ? (
-        <TextInput
-          mode="outlined"
-          label={t('agentContract.idNumber', 'ID number')}
-          value={props.idNumber}
-          onChangeText={props.onIdNumber}
-        />
-      ) : null}
+    </>
+  );
+}
+
+function FormActions(props: {
+  waiting: boolean;
+  loading: boolean;
+  blocked: boolean;
+  onSend: () => void;
+  onResend: () => void;
+  onRefresh: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
       {props.waiting ? (
         <Button mode="contained" onPress={props.onRefresh}>
           {t('agentContract.refresh', 'I have signed – return to dashboard')}
         </Button>
       ) : (
-        <Button mode="contained" disabled={blocked || props.loading} onPress={props.onSend}>
+        <Button mode="contained" disabled={props.blocked || props.loading} onPress={props.onSend}>
           {t('agentContract.send', 'Email me the agreement')}
         </Button>
       )}
@@ -270,6 +326,106 @@ function AgreementForm(props: {
           {t('agentContract.resend', 'Resend email')}
         </Button>
       ) : null}
+    </>
+  );
+}
+
+function IdDetailsFields(props: {
+  draft: DetailDraft;
+  onDraft: (next: Partial<DetailDraft>) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <IdTypeSelect
+        value={props.draft.idType}
+        onChange={(idType) => props.onDraft({ idType })}
+      />
+      <TextInput
+        mode="outlined"
+        label={t('agentContract.idNumber', 'ID number')}
+        value={props.draft.idNumber}
+        onChangeText={(idNumber) => props.onDraft({ idNumber })}
+        testID="agent-agreement-id-number"
+      />
+      <TextInput
+        mode="outlined"
+        label={t('agentContract.idIssueDate', 'Issue date')}
+        placeholder="YYYY-MM-DD"
+        value={props.draft.idIssueDate}
+        onChangeText={(idIssueDate) => props.onDraft({ idIssueDate })}
+        testID="agent-agreement-id-issue-date"
+      />
+      <TextInput
+        mode="outlined"
+        label={t('agentContract.idExpiryDate', 'Expiry date')}
+        placeholder="YYYY-MM-DD"
+        value={props.draft.idExpiryDate}
+        onChangeText={(idExpiryDate) => props.onDraft({ idExpiryDate })}
+        testID="agent-agreement-id-expiry"
+      />
+    </>
+  );
+}
+
+function IdTypeSelect({
+  value,
+  onChange,
+}: {
+  value: AgentContractIdType | '';
+  onChange: (value: AgentContractIdType) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const rows: PickerRow[] = AGENT_CONTRACT_ID_TYPES.map((id) => ({
+    id,
+    title: idTypeLabel(t, id),
+  }));
+  return (
+    <>
+      <Button
+        mode="outlined"
+        onPress={() => setOpen(true)}
+        testID="agent-agreement-id-type"
+      >
+        {value ? idTypeLabel(t, value) : t('agentContract.idType', 'ID type')}
+      </Button>
+      <SearchablePickerModal
+        visible={open}
+        title={t('agentContract.idType', 'ID type')}
+        rows={rows}
+        searchPlaceholder={t('addresses.pickerSearch', 'Search…')}
+        onDismiss={() => setOpen(false)}
+        onSelect={(row) => {
+          onChange(row.id as AgentContractIdType);
+          setOpen(false);
+        }}
+      />
+    </>
+  );
+}
+
+function ActivityChoice(props: {
+  value: AgentContractActivity | '';
+  onChange: (value: AgentContractActivity) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View testID="agent-agreement-activity">
+      <Text variant="labelLarge">{t('agentContract.activity', 'Activity')}</Text>
+      <RadioButton.Group
+        value={props.value}
+        onValueChange={(next) => props.onChange(next as AgentContractActivity)}
+      >
+        {AGENT_CONTRACT_ACTIVITIES.map((value) => (
+          <RadioButton.Item
+            key={value}
+            label={activityLabel(t, value)}
+            value={value}
+            mode="android"
+          />
+        ))}
+      </RadioButton.Group>
     </View>
   );
 }
@@ -340,14 +496,42 @@ function LanguageSelect({
 
 function canSend(
   status: AgentContractStatus | null,
-  nationality: string,
-  idNumber: string,
-  needs: { needsNationality: boolean; needsIdNumber: boolean }
+  draft: DetailDraft,
+  needs: FieldNeeds
 ): boolean {
   if (!status || status.missingEmail) return false;
-  if (needs.needsNationality && !nationality.trim()) return false;
-  if (needs.needsIdNumber && !idNumber.trim()) return false;
+  if (needs.needsNationality && !draft.nationality.trim()) return false;
+  if (needs.needsIdDetails && !hasIdDetails(draft)) return false;
+  if (needs.needsActivity && !draft.activity) return false;
   return true;
+}
+
+function hasIdDetails(draft: DetailDraft): boolean {
+  if (!draft.idType || !draft.idNumber.trim()) return false;
+  const issueDate = draft.idIssueDate.trim();
+  const expiryDate = draft.idExpiryDate.trim();
+  if (!isIsoDate(issueDate) || !isIsoDate(expiryDate)) return false;
+  return expiryDate >= issueDate;
+}
+
+function isIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+}
+
+function ensureBody(
+  language: 'en' | 'fr',
+  needs: FieldNeeds,
+  draft: DetailDraft
+) {
+  return {
+    language,
+    nationality: needs.needsNationality ? draft.nationality.trim() || undefined : undefined,
+    idType: needs.needsIdDetails ? draft.idType || undefined : undefined,
+    idNumber: needs.needsIdDetails ? draft.idNumber.trim() || undefined : undefined,
+    idIssueDate: needs.needsIdDetails ? draft.idIssueDate.trim() || undefined : undefined,
+    idExpiryDate: needs.needsIdDetails ? draft.idExpiryDate.trim() || undefined : undefined,
+    activity: needs.needsActivity ? draft.activity || undefined : undefined,
+  };
 }
 
 function appLocale(language?: string | null): 'en' | 'fr' {
@@ -380,9 +564,15 @@ function chosenLanguage(
 }
 
 function fieldNeeds(status: AgentContractStatus | null, language: 'en' | 'fr') {
-  return status?.byLanguage?.[language] ?? {
-    needsNationality: Boolean(status?.needsNationality),
-    needsIdNumber: Boolean(status?.needsIdNumber),
+  const source = status?.byLanguage?.[language] ?? status;
+  return {
+    needsNationality: Boolean(source?.needsNationality),
+    needsIdNumber: Boolean(source?.needsIdNumber),
+    needsIdDetails:
+      source?.needsIdDetails != null
+        ? Boolean(source.needsIdDetails)
+        : Boolean(source?.needsIdNumber),
+    needsActivity: Boolean(source?.needsActivity),
   };
 }
 
@@ -393,6 +583,26 @@ function countryMatch(
   const code = country?.trim().toUpperCase();
   const match = options.find((option) => option.code.toUpperCase() === code);
   return match ? match.name || match.code : null;
+}
+
+function idTypeLabel(
+  t: (key: string, fallback: string) => string,
+  value: AgentContractIdType
+): string {
+  if (value === 'id_card') return t('agentContract.idTypeIdCard', 'ID card');
+  if (value === 'passport') return t('agentContract.idTypePassport', 'Passport');
+  return t('agentContract.idTypeDriverLicense', 'Driver license');
+}
+
+function activityLabel(
+  t: (key: string, fallback: string) => string,
+  value: AgentContractActivity
+): string {
+  if (value === 'business_development') {
+    return t('agentContract.activityBusinessDevelopment', 'Business Development Agent');
+  }
+  if (value === 'courier') return t('agentContract.activityCourier', 'Courier');
+  return t('agentContract.activityBoth', 'Both');
 }
 
 const styles = StyleSheet.create({

@@ -4828,7 +4828,8 @@
           "publishFailed": "Could not publish product",
           "isUsed": "This item is used",
           "size": "Size",
-          "sizeHelper": "e.g. M, 42, 50ml"
+          "sizeHelper": "e.g. M, 42, 50ml",
+          "publishedLive": "Product is live now"
         },
         "steps": {
           "upload": "Photos",
@@ -4915,7 +4916,28 @@
           "backToItems": "Back to items",
           "viewItem": "View product",
           "publishFromItem": "Open product to publish",
-          "addAnother": "Add another product"
+          "addAnother": "Add another product",
+          "liveTitle": "Your product is live",
+          "liveBody": "{{name}} is live in your store and ready for buyers.",
+          "liveBodyWithLocation": "{{name}} is stocked at {{locationName}} and live in your store."
+        },
+        "draftSuggestions": {
+          "title": "Suggestions before you publish",
+          "proposedTitle": "Suggested title",
+          "proposedDescription": "Suggested description",
+          "apply": "Apply",
+          "dismiss": "Dismiss",
+          "cleanupPhotoTitle": "Optional photo cleanup",
+          "cleanupPhotoBody": "Clean up the background and lighting on this photo (optional, uses an AI token).",
+          "cleanPhotoOptional": "Clean photo (optional)",
+          "replacePhotoTitle": "Replace photo for instant approval",
+          "replacePhotoBody": "This photo needs to be replaced before the listing can be approved automatically.",
+          "cleanedPhotoReady": "Cleaned photo ready",
+          "originalLabel": "Original",
+          "cleanedLabel": "Cleaned",
+          "useCleanedPhoto": "Use cleaned photo",
+          "keepOriginal": "Keep original",
+          "cleanupRunning": "Photo cleanup is still running. You can publish now and your listing will finish automatically once it’s done."
         }
       },
       "firstRental": {
@@ -5832,7 +5854,8 @@
         "publishFailed": "Could not publish item",
         "activateRequiresApproval": "Item must be approved before it can be activated.",
         "resubmitHint": "If this item was rejected, saving name or description changes will send it for review again.",
-        "rejectionReason": "Why this item was rejected"
+        "rejectionReason": "Why this item was rejected",
+        "publishLiveSuccess": "Item is now live"
       },
       "recovery": {
         "status": {
@@ -12010,7 +12033,17 @@
     "emailed": "Check {{email}} for the BoldSign email, then refresh.",
     "yourEmail": "your email",
     "nationality": "Nationality",
+    "idType": "ID type",
+    "idTypeIdCard": "ID card",
+    "idTypePassport": "Passport",
+    "idTypeDriverLicense": "Driver license",
     "idNumber": "ID number",
+    "idIssueDate": "Issue date",
+    "idExpiryDate": "Expiry date",
+    "activity": "Activity",
+    "activityBusinessDevelopment": "Business Development Agent",
+    "activityCourier": "Courier",
+    "activityBoth": "Both",
     "resend": "Resend email",
     "refresh": "I have signed – return to dashboard",
     "send": "Email me the agreement",

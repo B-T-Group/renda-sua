@@ -12,7 +12,8 @@ Primary page: always share ${BECOME_AGENT} when someone asks about the advantage
 How to join:
 1. Open ${BECOME_AGENT} or download the Rendasua app (App Store: ${APP_STORE}; Google Play: ${PLAY_STORE}).
 2. Create an account and select Delivery Agent as your role (web signup with agent intent is also available).
-3. Complete onboarding in the app (identity and payout setup as shown there), then start accepting delivery requests near you.
+3. Complete onboarding in the app (identity and payout setup as shown there).
+4. Sign the Independent Representative Agreement before claiming work or receiving offers. Choose English or French, fill ID type, ID number, issue date, and expiry, and pick one activity (Business Development Agent, Courier, or Both). The agreement is emailed for signature. Agents who already signed an earlier agent agreement stay eligible and do not need to sign again.
 Flexible hours; no fixed shifts or minimum hours described on the agent landing page. Secure delivery PIN, in-app navigation, chat with businesses and customers, and earnings history are part of the agent experience.
 
 Delivery earnings:
@@ -38,7 +39,8 @@ Page principale : partagez toujours ${BECOME_AGENT} quand on demande les avantag
 Comment rejoindre :
 1. Ouvrez ${BECOME_AGENT} ou téléchargez l'application Rendasua (App Store : ${APP_STORE} ; Google Play : ${PLAY_STORE}).
 2. Créez un compte et sélectionnez Agent de livraison (l'inscription web avec intention agent est aussi disponible).
-3. Terminez l'onboarding dans l'application (identité et paiements comme indiqué), puis acceptez des livraisons près de vous.
+3. Terminez l'onboarding dans l'application (identité et paiements comme indiqué).
+4. Signez le contrat de représentant indépendant avant de prendre des courses ou de recevoir des offres. Choisissez l'anglais ou le français, indiquez le type de pièce, le numéro, la date de délivrance et la date d'expiration, et choisissez une activité (agent de développement commercial, livreur, ou les deux). Le contrat est envoyé par e-mail pour signature. Les agents qui ont déjà signé un contrat agent antérieur restent éligibles et n'ont pas à signer à nouveau.
 Horaires flexibles ; pas d'horaires fixes ni d'heures minimales décrits sur la page agent. Code PIN de livraison, navigation dans l'app, chat avec commerces et clients, et historique des gains font partie de l'expérience.
 
 Gains de livraison :
