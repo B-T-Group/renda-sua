@@ -30,9 +30,8 @@ import { useClientFlags } from '../contexts/ClientFlagsContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import {
-  FLOATING_PILL_HEIGHT,
   floatingTabBarChrome,
-  TAB_BAR_HORIZONTAL_MARGIN,
+  tabBarHideDistance,
   useTabBarGeometry,
 } from './tabBarGeometry';
 
@@ -118,7 +117,7 @@ export function useFloatingTabBarVisibility(): FloatingTabBarVisibilityValue | n
   return useContext(FloatingTabBarVisibilityContext);
 }
 
-/** Scroll reporter for Catalog / Reels; no-op when floating nav or provider is off. */
+/** Scroll reporter for Catalog / Reels; no-op when the docked hide-on-scroll bar or provider is off. */
 export function useReportTabBarScroll(): {
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onTabFocusShow: () => void;
@@ -155,8 +154,8 @@ export function FloatingAnimatedTabBar(props: BottomTabBarProps) {
   const earnFlowCovering = useAgentEarnFlowCovering();
   const tabBarHidden = isTabBarDisplayNone(focusedOptions?.tabBarStyle) || earnFlowCovering;
 
-  const hideDistance =
-    FLOATING_PILL_HEIGHT + geometry.tabBarBottomOffset + 24;
+  // Slide the whole docked bar (content + safe-area padding) past the bottom edge.
+  const hideDistance = tabBarHideDistance(geometry.bottomInset);
 
   useEffect(() => {
     if (!tabBarHidden) ctx?.showTabBar();
@@ -183,7 +182,7 @@ export function FloatingAnimatedTabBar(props: BottomTabBarProps) {
     return <BottomTabBar {...props} />;
   }
 
-  // Guest auth (Signup/OTP/etc.) sets display:none — hide the floating host too,
+  // Guest auth (Signup/OTP/etc.) sets display:none — hide the docked host too,
   // otherwise an empty pill covers the sticky footer buttons.
   if (tabBarHidden) {
     return null;
@@ -193,11 +192,10 @@ export function FloatingAnimatedTabBar(props: BottomTabBarProps) {
 
   const hostStyle = {
     position: 'absolute' as const,
-    left: TAB_BAR_HORIZONTAL_MARGIN,
-    right: TAB_BAR_HORIZONTAL_MARGIN,
-    bottom: geometry.tabBarBottomOffset,
-    height: FLOATING_PILL_HEIGHT,
-    overflow: 'hidden' as const,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: geometry.tabBarHeight,
     ...chrome,
   };
 
