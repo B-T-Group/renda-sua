@@ -21,6 +21,7 @@ describe('AgentContractsService webhook', () => {
       profiles as never,
       {} as never,
       artifacts as never,
+      {} as never,
       {} as never
     );
 
@@ -48,6 +49,7 @@ describe('AgentContractsService webhook', () => {
       {} as never,
       {} as never,
       { storeSigned: jest.fn() } as never,
+      {} as never,
       {} as never
     );
     await service.handleWebhookEvent({
@@ -65,6 +67,8 @@ describe('AgentContractsService ensure', () => {
     agentCode: 'X1',
     email: 'agent@example.com',
     phone: '+237600000000',
+    firstName: 'Sam',
+    lastName: 'Agent',
     signerName: 'Sam Agent',
     preferredLanguage: 'en',
     country: 'CA',
@@ -102,18 +106,28 @@ describe('AgentContractsService ensure', () => {
       { forUser: jest.fn().mockResolvedValue(profile) } as never,
       boldsign as never,
       {} as never,
-      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never
+      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
 
     await service.ensureForUser('u1');
 
     const fields = boldsign.sendUsingTemplate.mock.calls[0][0].existingFormFields;
     expect(fields).toEqual(
-      expect.arrayContaining([{ id: 'rep_nationality', value: 'Canadian' }])
+      expect.arrayContaining([
+        { id: 'rep_nationality', value: 'Canadian' },
+        { id: 'rep_last_name', value: 'Agent' },
+        { id: 'rep_first_name', value: 'Sam' },
+        { id: 'referred_by', value: 'N/A' },
+        { id: 'rep_commission', value: '1%' },
+      ])
+    );
+    expect(boldsign.sendUsingTemplate.mock.calls[0][0].templateId).toBe(
+      '41fe7358-919a-46c2-b575-51a813ad195e'
     );
   });
 
-  it('sends the French Canada template when the agent chooses French', async () => {
+  it('sends the French representative template when the agent chooses French', async () => {
     const db = {
       getInFlight: jest.fn().mockResolvedValue(null),
       getLatest: jest.fn().mockResolvedValue(null),
@@ -131,7 +145,8 @@ describe('AgentContractsService ensure', () => {
       { forUser: jest.fn().mockResolvedValue(profile) } as never,
       boldsign as never,
       {} as never,
-      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never
+      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
 
     await service.ensureForUser('u1', {
@@ -142,7 +157,7 @@ describe('AgentContractsService ensure', () => {
 
     expect(boldsign.sendUsingTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
-        templateId: 'a6d79255-d0d4-4b02-b218-d55a8dcd367b',
+        templateId: '80541011-9884-430e-8a17-243fbd5400eb',
       })
     );
   });
@@ -151,6 +166,7 @@ describe('AgentContractsService ensure', () => {
 describe('AgentContractsService email-only signer (no phone required)', () => {
   const noPhone = {
     userId: 'u2', agentId: 'a2', agentCode: 'X2', email: 'nophone@example.com', phone: '',
+    firstName: 'No', lastName: 'Phone',
     signerName: 'No Phone', preferredLanguage: 'en', country: 'CM', addressCountry: null,
     addressLine: null, city: null, referralCode: null,
   };
@@ -172,7 +188,8 @@ describe('AgentContractsService email-only signer (no phone required)', () => {
       { forUser: jest.fn().mockResolvedValue(profile) } as never,
       boldsign as never,
       {} as never,
-      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never
+      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
     return { service, boldsign };
   }
@@ -211,6 +228,8 @@ describe('AgentContractsService status', () => {
     agentCode: 'X1',
     email: 'agent@example.com',
     phone: '+237600000000',
+    firstName: 'Sam',
+    lastName: 'Agent',
     signerName: 'Sam Agent',
     preferredLanguage: 'en',
     country: 'CM',
@@ -238,7 +257,8 @@ describe('AgentContractsService status', () => {
       { forUser: jest.fn().mockResolvedValue(profile) } as never,
       boldsign as never,
       {} as never,
-      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never
+      { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
     return { service, boldsign, db };
   }

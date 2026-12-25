@@ -9,6 +9,7 @@ import type { BoldSignWebhookPayload } from '../business-contracts/business-cont
 import type { ContractStatus } from '../business-contracts/business-contracts.types';
 import type { Configuration } from '../config/configuration';
 import { AgentContractArtifactsService } from './agent-contract-artifacts.service';
+import { AgentContractCommissionService } from './agent-contract-commissions';
 import { AgentContractGateService } from './agent-contract-gate.service';
 import {
   AgentContractProfile,
@@ -17,6 +18,7 @@ import {
 } from './agent-contract-profile.service';
 import {
   agentContractNumber,
+  agentCountryCode,
   resolveAgentContractTemplate,
   type AgentContractTemplate,
 } from './agent-contract-templates';
@@ -24,12 +26,17 @@ import {
   AgentContractRow,
   AgentContractsDatabaseService,
 } from './agent-contracts-database.service';
-import { buildAgentContractFormFields } from './boldsign-agent-form-fields';
+import {
+  buildAgentContractFormFields,
+  referredByPrefill,
+  type AgentContractActivity,
+} from './boldsign-agent-form-fields';
 
 export interface AgentContractEnsureInput {
   language?: 'en' | 'fr' | null;
   nationality?: string | null;
   idNumber?: string | null;
+  activity?: AgentContractActivity | null;
 }
 
 export interface AgentContractLanguageNeeds {
@@ -63,7 +70,8 @@ export class AgentContractsService {
     private readonly profiles: AgentContractProfileService,
     private readonly boldsign: BoldsignClientService,
     private readonly artifacts: AgentContractArtifactsService,
-    private readonly configService: ConfigService<Configuration>
+    private readonly configService: ConfigService<Configuration>,
+    private readonly commissions: AgentContractCommissionService
   ) {}
 
   scheduleForUser(_userId: string): void {
@@ -209,7 +217,12 @@ export class AgentContractsService {
         message: signMessage(template.locale),
         expirationDays: this.boldsignConfig.expirationDays,
         reminderIntervalDays: this.boldsignConfig.reminderIntervalDays,
-        existingFormFields: this.formFields(profile, template, contract, input),
+        existingFormFields: await this.formFields(
+          profile,
+          template,
+          contract,
+          input
+        ),
       });
       await this.db.updateContract(contract.id, {
         boldsign_document_id: documentId,
@@ -227,30 +240,25 @@ export class AgentContractsService {
     }
   }
 
-  private formFields(
+  private async formFields(
     profile: AgentContractProfile,
     template: AgentContractTemplate,
     contract: AgentContractRow,
     input?: AgentContractEnsureInput
   ) {
-    const referral = template.referralRequired
-      ? profile.referralCode || '—'
-      : profile.referralCode;
-    return buildAgentContractFormFields(template.key, {
-      contractNumber: contract.contract_number,
-      signerName: profile.signerName,
-      nationality: this.nationality(input),
-      // The BoldSign templates mark the phone label as required; a phone is optional
-      // for agents (email-only signing), so send a placeholder when there is none.
-      phone: profile.phone || '—',
-      email: profile.email,
-      referralCode: referral,
-      country: displayCountry(profile, template.locale),
-      rendasuaAddress: template.rendasuaAddress,
-      address: profile.addressLine,
-      city: profile.city,
-      idNumber: this.idNumber(input),
-    });
+    const rates = await this.commissions.labelsFor(agentCountryCode(profile));
+    return buildAgentContractFormFields(
+      template.key,
+      prefillFrom(
+        profile,
+        template,
+        contract,
+        input,
+        rates,
+        this.nationality(input),
+        this.idNumber(input)
+      )
+    );
   }
 
   private async remind(
@@ -485,6 +493,7 @@ function snapshotInput(
     language: snapshotLocale(snapshot?.language),
     nationality: snapshotText(snapshot?.nationality),
     idNumber: snapshotText(snapshot?.idNumber),
+    activity: snapshotActivity(snapshot?.activity),
   };
 }
 
@@ -496,6 +505,7 @@ function mergeEnsureInput(
     language: input?.language || saved.language || null,
     nationality: input?.nationality?.trim() || saved.nationality || null,
     idNumber: input?.idNumber?.trim() || saved.idNumber || null,
+    activity: input?.activity || saved.activity || null,
   };
 }
 
@@ -505,6 +515,41 @@ function snapshotLocale(value: unknown): 'en' | 'fr' | null {
 
 function snapshotText(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function prefillFrom(
+  profile: AgentContractProfile,
+  template: AgentContractTemplate,
+  contract: AgentContractRow,
+  input: AgentContractEnsureInput | undefined,
+  rates: { repCommission: string; deliveryBase: string; revenuePerKm: string },
+  nationality: string | null,
+  idNumber: string | null
+) {
+  return {
+    contractNumber: contract.contract_number,
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    fullName: profile.signerName,
+    nationality,
+    phone: profile.phone || '—',
+    email: profile.email,
+    referredBy: referredByPrefill(profile.referralCode),
+    country: displayCountry(profile, template.locale),
+    address: profile.addressLine,
+    city: profile.city,
+    idNumber,
+    activity: input?.activity ?? null,
+    agentCode: profile.agentCode,
+    ...rates,
+  };
+}
+
+function snapshotActivity(value: unknown): AgentContractActivity | null {
+  if (value === 'business_development' || value === 'courier' || value === 'both') {
+    return value;
+  }
+  return null;
 }
 
 function boldSignError(error: any): string {
