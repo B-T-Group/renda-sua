@@ -13,6 +13,10 @@ import { BusinessOrdersListView } from './BusinessOrdersListScreen';
 import { BusinessTodayBlock } from '@/components/business/home/BusinessHomeBlocks';
 
 const mockRoute: { name: string; params?: Record<string, unknown> } = { name: 'BusinessOrders', params: undefined };
+
+afterEach(() => {
+  mockRoute.name = 'BusinessOrders';
+});
 const mockLegacyList = jest.fn();
 const mockLegacyRefresh = jest.fn(async () => undefined);
 
@@ -33,7 +37,7 @@ const mockLiveSignals = observable({ liveRevision: 0, ordersRefreshEpoch: 0 });
 jest.mock('@/stores/RootStore', () => ({
   useStore: () => ({ persona: { activeDelegation: null }, incomingOrder: mockLiveSignals }),
 }));
-jest.mock('@/hooks/useMainTabContentBottomPadding', () => ({ useMainTabContentBottomPadding: () => 24 }));
+jest.mock('@/hooks/useMainTabContentBottomPadding', () => ({ useMainTabContentBottomPadding: () => 96 }));
 jest.mock('@/components/business/locations/LocationOrdersAvailability', () => ({
   LocationOrdersAvailability: () => null,
 }));
@@ -167,6 +171,34 @@ async function renderScreen(delegate = false, onOpenOrder = jest.fn()) {
 }
 
 describe('Business Orders: periods and sales by item', () => {
+  describe('bottom padding above the docked tab bar', () => {
+    function listPadding(testID?: string): unknown {
+      const list = screen.getByTestId(testID ?? 'business-orders-live-list');
+      const flat = StyleSheet.flatten(list.props.contentContainerStyle) as { paddingBottom?: number };
+      return flat.paddingBottom;
+    }
+
+    it('Orders tab reserves the tab bar height so the list is not covered', async () => {
+      mockRoute.name = 'BusinessOrders';
+      await renderScreen();
+      expect(listPadding()).toBe(96);
+    });
+
+    it('Orders tab reserves the tab bar height on the period list too', async () => {
+      mockRoute.name = 'BusinessOrders';
+      mockRoute.params = { initialPeriod: 'today', initialView: 'orders', salesNavAt: 1 };
+      await renderScreen();
+      await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
+      expect(listPadding('orders-period-list')).toBe(96);
+    });
+
+    it('delegate Orders tab keeps its own wrapper spacing (no tab-bar padding inside the list)', async () => {
+      mockRoute.name = 'DelegateOrders';
+      await renderScreen(true);
+      expect(listPadding()).toBe(24);
+    });
+  });
+
   it('All + Orders shows the existing list and never calls GET /orders/sales', async () => {
     await renderScreen();
     expect(screen.getByTestId('orders-surface-live')).toBeTruthy();
