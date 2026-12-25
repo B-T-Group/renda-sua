@@ -3,7 +3,12 @@ import {
   Box,
   Button,
   Container,
+  FormControl,
+  FormControlLabel,
+  FormLabel,
   MenuItem,
+  Radio,
+  RadioGroup,
   Stack,
   TextField,
   Typography,
@@ -17,7 +22,13 @@ import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useSupportedCountries } from '../../hooks/useSupportedCountries';
-import type { AgentContractStatus } from '../../hooks/useAgentContract';
+import {
+  AGENT_CONTRACT_ACTIVITIES,
+  AGENT_CONTRACT_ID_TYPES,
+  type AgentContractActivity,
+  type AgentContractIdType,
+  type AgentContractStatus,
+} from '../../hooks/useAgentContract';
 import { AgentAgreementIllustration } from '../agent/AgentAgreementIllustration';
 import { SignatureCheckPanel } from '../agent/SignatureCheckPanel';
 import { waitForAgentSignature, type SignatureCheckResult } from '../../utils/waitForAgentSignature';
@@ -31,7 +42,11 @@ const AgentAgreementPage: React.FC = () => {
   const apiClient = useApiClient();
   const { logout } = useSessionAuth();
   const [nationality, setNationality] = useState('');
+  const [idType, setIdType] = useState<AgentContractIdType | ''>('');
   const [idNumber, setIdNumber] = useState('');
+  const [idIssueDate, setIdIssueDate] = useState('');
+  const [idExpiryDate, setIdExpiryDate] = useState('');
+  const [activity, setActivity] = useState<AgentContractActivity | ''>('');
   const [language, setLanguage] = useState<'en' | 'fr' | null>(null);
   const [notSignedYet, setNotSignedYet] = useState(false);
   const contractLanguage = chosenLanguage(language, status, i18n.language);
@@ -49,14 +64,11 @@ const AgentAgreementPage: React.FC = () => {
 
   const send = () => {
     setNotSignedYet(false);
-    void submit('ensure', {
-      language: contractLanguage,
-      nationality: needs.needsNationality ? nationality.trim() || undefined : undefined,
-      idNumber: needs.needsIdNumber ? idNumber.trim() || undefined : undefined,
-    });
+    void submit('ensure', ensureBody(contractLanguage, needs, {
+      nationality, idType, idNumber, idIssueDate, idExpiryDate, activity,
+    }));
   };
 
-  // "I have signed": wait up to 60 s for the BoldSign webhook, then show the real status.
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<SignatureCheckResult | null>(null);
   const cancelled = useRef(false);
@@ -78,8 +90,6 @@ const AgentAgreementPage: React.FC = () => {
     polls.current = 0;
     const result = await waitForAgentSignature(
       async () => {
-        // Poll the stored status (set by the BoldSign webhook); every 5th check also
-        // asks BoldSign directly in case the webhook was missed.
         polls.current += 1;
         if (polls.current % 5 === 1) {
           const next = await submit('refresh');
@@ -111,7 +121,6 @@ const AgentAgreementPage: React.FC = () => {
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
       <Stack spacing={2} alignItems="flex-start">
-        {/* Never trap an agent behind the contract: log out is always one click away. */}
         <Button
           color="inherit"
           size="small"
@@ -149,12 +158,19 @@ const AgentAgreementPage: React.FC = () => {
             loading={loading}
             status={status}
             nationality={nationality}
+            idType={idType}
             idNumber={idNumber}
+            idIssueDate={idIssueDate}
+            idExpiryDate={idExpiryDate}
+            activity={activity}
             language={contractLanguage}
-            needsNationality={needs.needsNationality}
-            needsIdNumber={needs.needsIdNumber}
+            needs={needs}
             onNationality={setNationality}
+            onIdType={setIdType}
             onIdNumber={setIdNumber}
+            onIdIssueDate={setIdIssueDate}
+            onIdExpiryDate={setIdExpiryDate}
+            onActivity={setActivity}
             onLanguage={selectLanguage}
             onSend={send}
             onResend={() => void submit('resend')}
@@ -212,27 +228,68 @@ function SignedState({ onDone }: { onDone: () => void }) {
   );
 }
 
+type FieldNeeds = ReturnType<typeof fieldNeeds>;
+type DetailDraft = {
+  nationality: string;
+  idType: AgentContractIdType | '';
+  idNumber: string;
+  idIssueDate: string;
+  idExpiryDate: string;
+  activity: AgentContractActivity | '';
+};
+
 function PendingState(props: {
   loading: boolean;
   status: AgentContractStatus | null;
   nationality: string;
+  idType: AgentContractIdType | '';
   idNumber: string;
+  idIssueDate: string;
+  idExpiryDate: string;
+  activity: AgentContractActivity | '';
   language: 'en' | 'fr';
-  needsNationality: boolean;
-  needsIdNumber: boolean;
+  needs: FieldNeeds;
   onNationality: (value: string) => void;
+  onIdType: (value: AgentContractIdType | '') => void;
   onIdNumber: (value: string) => void;
+  onIdIssueDate: (value: string) => void;
+  onIdExpiryDate: (value: string) => void;
+  onActivity: (value: AgentContractActivity | '') => void;
   onLanguage: (value: 'en' | 'fr') => void;
   onSend: () => void;
   onResend: () => void;
   onRefresh: () => void;
   notSignedYet: boolean;
 }) {
-  const { t } = useTranslation();
   const status = props.status;
   const waiting = status?.status === 'sent' || status?.status === 'viewed';
   return (
     <Stack spacing={2} sx={{ width: '100%' }}>
+      <PendingAlerts status={status} notSignedYet={props.notSignedYet} waiting={waiting} />
+      {waiting ? null : (
+        <LanguageSelect value={props.language} onChange={props.onLanguage} />
+      )}
+      {props.needs.needsNationality ? (
+        <NationalitySelect value={props.nationality} onChange={props.onNationality} />
+      ) : null}
+      {props.needs.needsIdDetails ? <IdDetailsFields {...props} /> : null}
+      {props.needs.needsActivity ? (
+        <ActivityChoice value={props.activity} onChange={props.onActivity} />
+      ) : null}
+      <PendingActions waiting={waiting} loading={props.loading} canSendNow={canSend(status, props)} onSend={props.onSend} onResend={props.onResend} onRefresh={props.onRefresh} />
+    </Stack>
+  );
+}
+
+function PendingAlerts(props: {
+  status: AgentContractStatus | null;
+  notSignedYet: boolean;
+  waiting: boolean;
+}) {
+  const { t } = useTranslation();
+  const status = props.status;
+  return (
+    <>
       {status?.missingEmail ? (
         <Alert
           severity="info"
@@ -260,44 +317,161 @@ function PendingState(props: {
           )}
         </Alert>
       ) : null}
-      {waiting ? (
+      {props.waiting ? (
         <Alert severity="info">
           {t('agentContract.emailed', 'Check {{email}} for the BoldSign email, then refresh.', {
             email: status?.signerEmail || t('agentContract.yourEmail', 'your email'),
           })}
         </Alert>
       ) : null}
-      {waiting ? null : (
-        <LanguageSelect value={props.language} onChange={props.onLanguage} />
-      )}
-      {props.needsNationality ? (
-        <NationalitySelect value={props.nationality} onChange={props.onNationality} />
-      ) : null}
-      {props.needsIdNumber ? (
-        <TextField
-          label={t('agentContract.idNumber', 'ID number')}
-          value={props.idNumber}
-          onChange={(event) => props.onIdNumber(event.target.value)}
-          fullWidth
-        />
-      ) : null}
-      <Box>
-        {waiting ? (
-          <Stack direction="row" spacing={1}>
-            <Button variant="outlined" disabled={props.loading} onClick={props.onResend}>
-              {t('agentContract.resend', 'Resend email')}
-            </Button>
-            <Button variant="contained" onClick={props.onRefresh}>
-              {t('agentContract.refresh', 'I have signed – return to dashboard')}
-            </Button>
-          </Stack>
-        ) : (
-          <Button variant="contained" disabled={props.loading || !canSend(status, props)} onClick={props.onSend}>
-            {t('agentContract.send', 'Email me the agreement')}
-          </Button>
-        )}
-      </Box>
-    </Stack>
+    </>
+  );
+}
+
+function PendingActions(props: {
+  waiting: boolean;
+  loading: boolean;
+  canSendNow: boolean;
+  onSend: () => void;
+  onResend: () => void;
+  onRefresh: () => void;
+}) {
+  const { t } = useTranslation();
+  if (props.waiting) {
+    return (
+      <Stack direction="row" spacing={1}>
+        <Button variant="outlined" disabled={props.loading} onClick={props.onResend}>
+          {t('agentContract.resend', 'Resend email')}
+        </Button>
+        <Button variant="contained" onClick={props.onRefresh}>
+          {t('agentContract.refresh', 'I have signed – return to dashboard')}
+        </Button>
+      </Stack>
+    );
+  }
+  return (
+    <Box>
+      <Button variant="contained" disabled={props.loading || !props.canSendNow} onClick={props.onSend}>
+        {t('agentContract.send', 'Email me the agreement')}
+      </Button>
+    </Box>
+  );
+}
+
+function IdDetailsFields(props: {
+  idType: AgentContractIdType | '';
+  idNumber: string;
+  idIssueDate: string;
+  idExpiryDate: string;
+  onIdType: (value: AgentContractIdType | '') => void;
+  onIdNumber: (value: string) => void;
+  onIdIssueDate: (value: string) => void;
+  onIdExpiryDate: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <IdTypeSelect value={props.idType} onChange={props.onIdType} />
+      <TextField
+        required
+        fullWidth
+        label={t('agentContract.idNumber', 'ID number')}
+        value={props.idNumber}
+        onChange={(event) => props.onIdNumber(event.target.value)}
+        inputProps={{ 'data-testid': 'agent-agreement-id-number' }}
+      />
+      <IdDateFields
+        idIssueDate={props.idIssueDate}
+        idExpiryDate={props.idExpiryDate}
+        onIdIssueDate={props.onIdIssueDate}
+        onIdExpiryDate={props.onIdExpiryDate}
+      />
+    </>
+  );
+}
+
+function IdTypeSelect(props: {
+  value: AgentContractIdType | '';
+  onChange: (value: AgentContractIdType | '') => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <TextField
+      select
+      fullWidth
+      required
+      label={t('agentContract.idType', 'ID type')}
+      value={props.value}
+      onChange={(event) => props.onChange(event.target.value as AgentContractIdType)}
+      inputProps={{ 'data-testid': 'agent-agreement-id-type' }}
+    >
+      {AGENT_CONTRACT_ID_TYPES.map((value) => (
+        <MenuItem key={value} value={value}>
+          {idTypeLabel(t, value)}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+function IdDateFields(props: {
+  idIssueDate: string;
+  idExpiryDate: string;
+  onIdIssueDate: (value: string) => void;
+  onIdExpiryDate: (value: string) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <TextField
+        required
+        fullWidth
+        type="date"
+        label={t('agentContract.idIssueDate', 'Issue date')}
+        value={props.idIssueDate}
+        onChange={(event) => props.onIdIssueDate(event.target.value)}
+        InputLabelProps={{ shrink: true }}
+        inputProps={{ 'data-testid': 'agent-agreement-id-issue-date' }}
+      />
+      <TextField
+        required
+        fullWidth
+        type="date"
+        label={t('agentContract.idExpiryDate', 'Expiry date')}
+        value={props.idExpiryDate}
+        onChange={(event) => props.onIdExpiryDate(event.target.value)}
+        InputLabelProps={{ shrink: true }}
+        inputProps={{
+          'data-testid': 'agent-agreement-id-expiry',
+          min: props.idIssueDate || undefined,
+        }}
+      />
+    </>
+  );
+}
+
+function ActivityChoice(props: {
+  value: AgentContractActivity | '';
+  onChange: (value: AgentContractActivity | '') => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <FormControl required data-testid="agent-agreement-activity">
+      <FormLabel>{t('agentContract.activity', 'Activity')}</FormLabel>
+      <RadioGroup
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value as AgentContractActivity)}
+      >
+        {AGENT_CONTRACT_ACTIVITIES.map((value) => (
+          <FormControlLabel
+            key={value}
+            value={value}
+            control={<Radio />}
+            label={activityLabel(t, value)}
+          />
+        ))}
+      </RadioGroup>
+    </FormControl>
   );
 }
 
@@ -359,14 +533,35 @@ function LanguageSelect({
   );
 }
 
-function canSend(
-  status: AgentContractStatus | null,
-  props: { nationality: string; idNumber: string; needsNationality: boolean; needsIdNumber: boolean }
-): boolean {
+function canSend(status: AgentContractStatus | null, props: DetailDraft & { needs: FieldNeeds }): boolean {
   if (!status || status.missingEmail) return false;
-  if (props.needsNationality && !props.nationality.trim()) return false;
-  if (props.needsIdNumber && !props.idNumber.trim()) return false;
+  if (props.needs.needsNationality && !props.nationality.trim()) return false;
+  if (props.needs.needsIdDetails && !hasIdDetails(props)) return false;
+  if (props.needs.needsActivity && !props.activity) return false;
   return true;
+}
+
+function hasIdDetails(props: DetailDraft): boolean {
+  if (!props.idType || !props.idNumber.trim() || !props.idIssueDate || !props.idExpiryDate) {
+    return false;
+  }
+  return props.idExpiryDate >= props.idIssueDate;
+}
+
+function ensureBody(
+  language: 'en' | 'fr',
+  needs: FieldNeeds,
+  draft: DetailDraft
+) {
+  return {
+    language,
+    nationality: needs.needsNationality ? draft.nationality.trim() || undefined : undefined,
+    idType: needs.needsIdDetails ? draft.idType || undefined : undefined,
+    idNumber: needs.needsIdDetails ? draft.idNumber.trim() || undefined : undefined,
+    idIssueDate: needs.needsIdDetails ? draft.idIssueDate || undefined : undefined,
+    idExpiryDate: needs.needsIdDetails ? draft.idExpiryDate || undefined : undefined,
+    activity: needs.needsActivity ? draft.activity || undefined : undefined,
+  };
 }
 
 function appLocale(language?: string | null): 'en' | 'fr' {
@@ -403,9 +598,14 @@ function chosenLanguage(
 }
 
 function fieldNeeds(status: AgentContractStatus | null, language: 'en' | 'fr') {
-  return status?.byLanguage?.[language] ?? {
-    needsNationality: Boolean(status?.needsNationality),
-    needsIdNumber: Boolean(status?.needsIdNumber),
+  const source = status?.byLanguage?.[language] ?? status;
+  return {
+    needsNationality: Boolean(source?.needsNationality),
+    needsIdNumber: Boolean(source?.needsIdNumber),
+    needsIdDetails: source?.needsIdDetails != null
+      ? Boolean(source.needsIdDetails)
+      : Boolean(source?.needsIdNumber),
+    needsActivity: Boolean(source?.needsActivity),
   };
 }
 
@@ -416,6 +616,26 @@ function countryMatch(
   const code = country?.trim().toUpperCase();
   const match = options.find((option) => option.code.toUpperCase() === code);
   return match ? match.name || match.code : null;
+}
+
+function idTypeLabel(
+  t: (key: string, fallback: string) => string,
+  value: AgentContractIdType
+): string {
+  if (value === 'id_card') return t('agentContract.idTypeIdCard', 'ID card');
+  if (value === 'passport') return t('agentContract.idTypePassport', 'Passport');
+  return t('agentContract.idTypeDriverLicense', 'Driver license');
+}
+
+function activityLabel(
+  t: (key: string, fallback: string) => string,
+  value: AgentContractActivity
+): string {
+  if (value === 'business_development') {
+    return t('agentContract.activityBusinessDevelopment', 'Business Development Agent');
+  }
+  if (value === 'courier') return t('agentContract.activityCourier', 'Courier');
+  return t('agentContract.activityBoth', 'Both');
 }
 
 export default AgentAgreementPage;
