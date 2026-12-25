@@ -294,3 +294,57 @@ describe('ItemAiProposalService accept title limit', () => {
     expect(copyUpdate()[1]._set).toEqual({ name: 'My knife' });
   });
 });
+
+describe('ItemAiProposalService getProposal identical suggestions', () => {
+  function buildGet(proposedTitle: string | null, proposedDescription: string | null) {
+    const hasuraSystem = {
+      executeMutation: jest.fn(),
+      executeQuery: jest.fn().mockResolvedValue({
+        items_by_pk: {
+          id: 'item-1',
+          business_id: 'b1',
+          moderation_status: 'proposal_pending',
+          price: 1,
+          name: 'Visine Sterile Red Eye Relief Eye Drops',
+          description: 'Eye drops for red eyes.',
+        },
+        item_ai_reviews: [
+          {
+            ...review({ issues: [] }),
+            proposed_title: proposedTitle,
+            proposed_description: proposedDescription,
+          },
+        ],
+      }),
+    };
+    return new ItemAiProposalService(
+      hasuraSystem as never,
+      {
+        getUser: jest.fn().mockResolvedValue({
+          active_persona: 'business',
+          business: { id: 'b1' },
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+      { recompute: jest.fn() } as never
+    );
+  }
+
+  it('hides a stored proposed title identical to the current title', async () => {
+    const service = buildGet(
+      'visine sterile  red eye relief eye drops',
+      'A clearer description'
+    );
+    const res = await service.getProposal('item-1');
+    expect(res.proposal?.proposed_title).toBeNull();
+    expect(res.proposal?.proposed_description).toBe('A clearer description');
+  });
+
+  it('keeps a proposed title that actually differs', async () => {
+    const service = buildGet('Visine Red Eye Drops', 'Eye drops for red eyes.');
+    const res = await service.getProposal('item-1');
+    expect(res.proposal?.proposed_title).toBe('Visine Red Eye Drops');
+    expect(res.proposal?.proposed_description).toBeNull();
+  });
+});

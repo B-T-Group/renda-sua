@@ -23,6 +23,10 @@ import {
   categoryFromAiIssues,
 } from '../item-appeals/item-recovery.constants';
 import { stripRedundantCleanupRecommendations } from './strip-redundant-cleanup-recommendations';
+import {
+  resolveEmptyPropose,
+  stripIdenticalCopySuggestions,
+} from './strip-identical-copy-suggestions';
 import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
 import {
   AiReviewModelResult,
@@ -373,11 +377,22 @@ export class ItemAiReviewService {
       qualityAssessment,
       images
     );
-    const finalResult = stripRedundantCleanupRecommendations(guarded, {
+    const dedupedCleanup = stripRedundantCleanupRecommendations(guarded, {
       cleanupJobOpen: false,
       cleanedImageIds: new Set(
         images.filter((img) => !!img.is_ai_cleaned).map((img) => img.id)
       ),
+    });
+    // Never store a "suggested" title/description identical to the current copy.
+    const strippedCopy = stripIdenticalCopySuggestions(dedupedCleanup, {
+      title: item.name,
+      description: item.description,
+    });
+    const finalResult = resolveEmptyPropose(strippedCopy.result, {
+      imageQualityBlocksApproval:
+        qualityAssessment.mustReject || qualityAssessment.mustNotApprove,
+      strippedTitle: strippedCopy.strippedTitle,
+      strippedDescription: strippedCopy.strippedDescription,
     });
     await this.applyDecision(item, reviewId, finalResult, modelMeta);
   }

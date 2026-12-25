@@ -264,7 +264,11 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         )}
       </Typography>
 
-      <FirstSaleItemDraftSuggestionsCard draftSuggestions={draftSuggestions} />
+      <FirstSaleItemDraftSuggestionsCard
+        draftSuggestions={draftSuggestions}
+        currentTitle={currentForm.name}
+        currentDescription={currentForm.description}
+      />
 
       <TextField
         label={t('business.onboarding.firstSale.location.quantity', 'Quantity')}
