@@ -4866,6 +4866,55 @@ describe('OrdersService', () => {
       expect(result.orders).toHaveLength(0);
       expect(result.canClaim).toBe(false);
     });
+
+    it('includes dropoff timing fields and delivery_time_windows in GET /orders/open', async () => {
+      hasuraUserService.getUser.mockResolvedValue(previewAgentUser);
+      const timedOrder = {
+        ...openOrderRow,
+        fulfillment_timing: 'scheduled',
+        preferred_delivery_time: '2026-12-26T16:00:00Z',
+        estimated_delivery_time: '2026-12-26T17:00:00Z',
+        promised_fulfill_by: '2026-12-26T18:00:00Z',
+        delivery_time_window_id: 'win-1',
+        delivery_time_windows: [
+          {
+            id: 'win-1',
+            slot_id: 'slot-1',
+            preferred_date: '2026-12-26',
+            time_slot_start: '16:00:00',
+            time_slot_end: '20:00:00',
+            is_confirmed: true,
+            slot: {
+              id: 'slot-1',
+              slot_name: 'Evening',
+              slot_type: 'standard',
+              start_time: '16:00:00',
+              end_time: '20:00:00',
+            },
+          },
+        ],
+      };
+      let capturedOpenQuery = '';
+      hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('GetAgentStatus')) {
+          return { agents_by_pk: { status: 'active' } };
+        }
+        if (query.includes('OpenOrders')) {
+          capturedOpenQuery = query;
+          return { orders: [timedOrder] };
+        }
+        return {};
+      });
+
+      const result = await service.getOpenOrders();
+
+      expect(capturedOpenQuery).toContain('fulfillment_timing');
+      expect(capturedOpenQuery).toContain('delivery_time_windows');
+      expect(capturedOpenQuery).toContain('slot_id');
+      expect(result.orders[0].fulfillment_timing).toBe('scheduled');
+      expect(result.orders[0].delivery_time_window_id).toBe('win-1');
+      expect(result.orders[0].delivery_time_windows?.[0]?.slot?.slot_name).toBe('Evening');
+    });
   });
 
   describe('claimOrder verification', () => {

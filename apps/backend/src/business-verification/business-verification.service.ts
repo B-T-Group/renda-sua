@@ -81,35 +81,39 @@ export class BusinessVerificationService {
   async getStatus() {
     const user = await this.requireBusinessUser();
     const businessId = user.business!.id;
-    // Keep lifecycle in sync when dashboard/status is opened (e.g. after
-    // item approval paths that missed an explicit recompute).
-    await this.merchantLifecycleService.recompute(
-      businessId,
-      'verification_status'
-    );
-    const base = await this.buildStatus(businessId, user);
-    const lifecycle = await this.merchantLifecycleService.getBusinessSnapshot(
+    const contract = await this.businessContractsService.getContractStatus(
       businessId
     );
-    const suspension =
-      lifecycle?.lifecycle_status === 'suspended'
-        ? await this.merchantLifecycleService.getLatestSuspension(businessId)
-        : null;
+    // Keep lifecycle in sync when dashboard/status is opened (e.g. after
+    // item approval paths that missed an explicit recompute).
+    const recomputed = await this.merchantLifecycleService.recompute(
+      businessId,
+      'verification_status',
+      undefined,
+      { contractSigned: contract.complete }
+    );
+    const lifecycle =
+      recomputed ??
+      (await this.merchantLifecycleService.getBusinessSnapshot(businessId));
     const lifecycleStatus = lifecycle?.lifecycle_status ?? 'created';
     const canAcceptOrders = lifecycle?.can_accept_orders ?? false;
     const storefrontVisible = lifecycle?.is_storefront_visible ?? false;
     const isVerified = lifecycle?.is_verified ?? false;
+
+    const [base, launchPromo, suspension] = await Promise.all([
+      this.buildStatus(businessId, user, contract),
+      this.launchPromoService.getSlotForBusiness(businessId),
+      lifecycleStatus === 'suspended'
+        ? this.merchantLifecycleService.getLatestSuspension(businessId)
+        : Promise.resolve(null),
+    ]);
     const needsFirstPaidOrderPrompt =
       base.paymentRail === 'mobile_money' &&
       'mobilePaymentPhone' in base.steps &&
       base.steps.mobilePaymentPhone?.complete !== true;
-    const [launchPromo, firstPaidOrder, contract] = await Promise.all([
-      this.launchPromoService.getSlotForBusiness(businessId),
-      needsFirstPaidOrderPrompt
-        ? this.getFirstPaidOrderForBusiness(businessId)
-        : Promise.resolve(null),
-      this.businessContractsService.getContractStatus(businessId),
-    ]);
+    const firstPaidOrder = needsFirstPaidOrderPrompt
+      ? await this.getFirstPaidOrderForBusiness(businessId)
+      : null;
     return {
       ...base,
       is_verified: isVerified,
@@ -432,12 +436,19 @@ export class BusinessVerificationService {
     return Mustache.render(template, data);
   }
 
-  private async buildStatus(businessId: string, user: any) {
-    const agreement = await this.getAgreementStep(businessId, user.business);
-    const countryCode =
+  private async buildStatus(
+    businessId: string,
+    user: any,
+    preloadedContract?: Awaited<
+      ReturnType<BusinessContractsService['getContractStatus']>
+    >
+  ) {
+    const [agreement, countryCode] = await Promise.all([
+      this.getAgreementStep(businessId, user.business, preloadedContract),
       typeof this.agreementProvider?.getBusinessCountryCode === 'function'
-        ? await this.agreementProvider.getBusinessCountryCode(businessId)
-        : null;
+        ? this.agreementProvider.getBusinessCountryCode(businessId)
+        : Promise.resolve(null),
+    ]);
     const hasActiveOnlineRail =
       countryCode &&
       typeof this.paymentRoutingService?.hasActiveOnlinePaymentRail ===
@@ -480,8 +491,8 @@ export class BusinessVerificationService {
     user: any,
     agreement: { complete: boolean }
   ) {
-    const identity = await this.getIdentityStep(user.id);
-    const [mobilePaymentPhone, catalog] = await Promise.all([
+    const [identity, mobilePaymentPhone, catalog] = await Promise.all([
+      this.getIdentityStep(user.id),
       this.mobilePaymentPhonesService.getBusinessPhoneVerificationStep(
         user.id,
         user.business!.id
@@ -545,10 +556,16 @@ export class BusinessVerificationService {
     return 'complete';
   }
 
-  private async getAgreementStep(businessId: string, business: any) {
-    const contract = await this.businessContractsService.getContractStatus(
-      businessId
-    );
+  private async getAgreementStep(
+    businessId: string,
+    business: any,
+    preloadedContract?: Awaited<
+      ReturnType<BusinessContractsService['getContractStatus']>
+    >
+  ) {
+    const contract =
+      preloadedContract ??
+      (await this.businessContractsService.getContractStatus(businessId));
     // Already-signed BoldSign rows still count after a country switches to in-app.
     if (contract.complete) {
       return {

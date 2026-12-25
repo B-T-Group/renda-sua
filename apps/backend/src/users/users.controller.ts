@@ -10,6 +10,7 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  Optional,
   Param,
   Post,
 } from '@nestjs/common';
@@ -48,6 +49,7 @@ import { BusinessContractsService } from '../business-contracts/business-contrac
 import { LaunchPromoService } from '../launch-promo/launch-promo.service';
 import { MobilePaymentPhoneSeedService } from '../mobile-payment-phones/mobile-payment-phone-seed.service';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
+import { StripeConnectService } from '../stripe-payments/stripe-connect.service';
 import { AccountDeletionService } from './account-deletion.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -174,7 +176,8 @@ export class UsersController {
     private readonly mobilePaymentPhoneSeedService: MobilePaymentPhoneSeedService,
     private readonly launchPromoService: LaunchPromoService,
     private readonly locationDelegationsFlag: LocationDelegationsFlagService,
-    private readonly delegationAccess: DelegationAccessService
+    private readonly delegationAccess: DelegationAccessService,
+    @Optional() private readonly stripeConnectService?: StripeConnectService
   ) {}
 
   private scheduleEnsureContract(businessId: string): void {
@@ -378,50 +381,13 @@ export class UsersController {
       }
       const user = await this.hasuraUserService.getUser(ctx);
       this.healStaleSessionRoles(ctx, auth0User, derivePersonas(user));
-      const verifiedViaAuthSession =
-        await this.syncVerificationAndContractAfterAuth(user, auth0User?.sub);
-      const verifiedFlags = verifiedViaAuthSession
-        ? this.verifiedFlagsForAuthChannel(user, auth0User?.sub)
-        : {};
-      const country = await this.resolveUserCountry(user);
-      const currency = country
-        ? await this.addressesService.resolveCurrencyFromCountry(country)
-        : 'XAF';
-      let personalAccountCreated = false;
-      if (country && currency) {
-        personalAccountCreated =
-          await this.addressesService.ensurePersonalAccount(user.id, currency);
-      }
-      const isStripeEnabled = country
-        ? (await this.paymentRoutingService.resolveRailForCountry(country)) ===
-          'stripe'
-        : false;
-
-      const access = await this.rbacService.getEffectiveAccess(user.id);
+      const { enrichedUser, personalAccountCreated } =
+        await this.enrichCurrentUser(user, auth0User);
 
       return {
         success: true,
         active_persona: user.active_persona,
-        user: {
-          ...user,
-          email_verified:
-            verifiedFlags.email_verified === true
-              ? true
-              : user.email_verified,
-          phone_number_verified:
-            verifiedFlags.phone_number_verified === true
-              ? true
-              : user.phone_number_verified,
-          phone_signin_capable: isPhoneSigninCapable(user, verifiedFlags),
-          personas: derivePersonas(user),
-          country,
-          currency,
-          is_stripe_enabled: isStripeEnabled,
-          roles: access.roles,
-          permissions: access.isSuperuser ? ['*'] : access.permissions,
-          is_superuser: access.isSuperuser,
-          admin_scopes: adminScopesFromGrants(access.grants),
-        },
+        user: enrichedUser,
         personalAccountCreated,
         userId: this.hasuraUserService.getUserId(ctx),
         auth0User: {
@@ -522,32 +488,69 @@ export class UsersController {
     ctx: RequestContext,
     delegations: DelegationGrant[]
   ) {
-    const verifiedViaAuthSession =
-      await this.syncVerificationAndContractAfterAuth(user, auth0User?.sub);
-    const verifiedFlags = verifiedViaAuthSession
-      ? this.verifiedFlagsForAuthChannel(user, auth0User?.sub)
-      : {};
-    const country = await this.resolveUserCountry(user);
-    const currency = country
-      ? await this.addressesService.resolveCurrencyFromCountry(country)
-      : 'XAF';
-    let personalAccountCreated = false;
-    if (country && currency) {
-      personalAccountCreated =
-        await this.addressesService.ensurePersonalAccount(user.id, currency);
-    }
-    const isStripeEnabled = country
-      ? (await this.paymentRoutingService.resolveRailForCountry(country)) ===
-        'stripe'
-      : false;
-    const access = await this.rbacService.getEffectiveAccess(user.id);
+    const { enrichedUser, personalAccountCreated } =
+      await this.enrichCurrentUser(user, auth0User);
     return {
       success: true,
       active_persona: user.active_persona,
       delegations,
       active_context: this.resolveActiveContext(ctx, user.active_persona, delegations),
-      user: {
+      user: enrichedUser,
+      personalAccountCreated,
+      userId: this.hasuraUserService.getUserId(ctx),
+      auth0User: {
+        sub: auth0User.sub,
+        email: auth0User.email,
+        email_verified: auth0User.email_verified,
+      },
+    };
+  }
+
+  private async enrichCurrentUser(user: any, auth0User: any) {
+    const [verifiedViaAuthSession, country, access] = await Promise.all([
+      this.syncVerificationAndContractAfterAuth(user, auth0User?.sub),
+      this.resolveUserCountry(user),
+      this.rbacService.getEffectiveAccess(user.id),
+    ]);
+    const verifiedFlags = verifiedViaAuthSession
+      ? this.verifiedFlagsForAuthChannel(user, auth0User?.sub)
+      : {};
+    const [currency, rail] = await Promise.all([
+      country
+        ? this.addressesService.resolveCurrencyFromCountry(country)
+        : Promise.resolve('XAF'),
+      country
+        ? this.paymentRoutingService.resolveRailForCountry(country)
+        : Promise.resolve(null),
+    ]);
+    const isStripeEnabled = rail === 'stripe';
+    const [personalAccountCreated, setupComplete] = await Promise.all([
+      country && currency
+        ? this.addressesService.ensurePersonalAccount(user.id, currency)
+        : Promise.resolve(false),
+      user.business
+        ? this.computeBusinessSetupComplete(
+            user.id,
+            user.business,
+            isStripeEnabled
+          )
+        : Promise.resolve(undefined),
+    ]);
+
+    const business = user.business
+      ? {
+          ...user.business,
+          lifecycle_status: user.business.lifecycle_status ?? null,
+          can_accept_orders: user.business.can_accept_orders ?? false,
+          setup_complete: setupComplete === true,
+        }
+      : user.business;
+
+    return {
+      personalAccountCreated,
+      enrichedUser: {
         ...user,
+        business,
         email_verified:
           verifiedFlags.email_verified === true ? true : user.email_verified,
         phone_number_verified:
@@ -564,14 +567,79 @@ export class UsersController {
         is_superuser: access.isSuperuser,
         admin_scopes: adminScopesFromGrants(access.grants),
       },
-      personalAccountCreated,
-      userId: this.hasuraUserService.getUserId(ctx),
-      auth0User: {
-        sub: auth0User.sub,
-        email: auth0User.email,
-        email_verified: auth0User.email_verified,
-      },
     };
+  }
+
+  /**
+   * Computes whether the business dashboard setup card is already complete:
+   * - Suspended businesses hide the setup card (setup_complete = true).
+   * - Mobile Money / cash-only rail: contract signed (lifecycle_status === 'active'
+   *   or valid signed contract / agreement).
+   * - Stripe rail: contract signed AND Stripe Connect charges + payouts enabled.
+   */
+  private async computeBusinessSetupComplete(
+    userId: string,
+    business: {
+      id?: string;
+      lifecycle_status?: string | null;
+      merchant_agreement_version?: string | null;
+      merchant_agreement_accepted_at?: string | null;
+    },
+    isStripeEnabled: boolean
+  ): Promise<boolean> {
+    if (business.lifecycle_status === 'suspended') {
+      return true;
+    }
+
+    let contractSigned = business.lifecycle_status === 'active';
+    if (!contractSigned) {
+      if (
+        business.id &&
+        typeof this.businessContractsService?.hasValidSignedContract ===
+          'function'
+      ) {
+        try {
+          contractSigned =
+            await this.businessContractsService.hasValidSignedContract(
+              business.id
+            );
+        } catch (error: any) {
+          this.logger.warn(
+            `Contract check during /users/me failed for ${business.id}: ${error?.message}`
+          );
+          contractSigned = false;
+        }
+      } else {
+        contractSigned = Boolean(
+          business.merchant_agreement_version &&
+            business.merchant_agreement_accepted_at
+        );
+      }
+    }
+
+    if (!contractSigned) {
+      return false;
+    }
+    if (!isStripeEnabled) {
+      return true;
+    }
+    if (
+      !this.stripeConnectService ||
+      typeof this.stripeConnectService.getByUserId !== 'function'
+    ) {
+      return false;
+    }
+    try {
+      const account = await this.stripeConnectService.getByUserId(userId);
+      return Boolean(
+        account && account.charges_enabled && account.payouts_enabled
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `Stripe Connect check during /users/me failed for ${userId}: ${error?.message}`
+      );
+      return false;
+    }
   }
 
   private resolveActiveContext(
