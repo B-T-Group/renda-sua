@@ -18,7 +18,7 @@ import {
   Alert,
   Stack,
 } from '@mui/material';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { Country } from 'react-phone-number-input';
 import {
   getCountryCallingCode,
@@ -135,7 +135,8 @@ const PRINT_LABEL_STATUSES = [
 
 interface BusinessActionsProps {
   order: OrderData;
-  onActionComplete?: () => void;
+  /** May return the refresh promise; the cash dialog stays blocking until it settles. */
+  onActionComplete?: () => void | Promise<unknown>;
   onShowNotification?: (
     message: string,
     severity: 'success' | 'error' | 'warning' | 'info'
@@ -167,6 +168,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
   } = useBackendOrders();
   const { printLabelAndPrint, loading: printLabelLoading } = useShippingLabels();
   const [loading, setLoading] = useState(false);
+  const cashCompleteInFlightRef = useRef(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [cookedFoodConfirmOpen, setCookedFoodConfirmOpen] = useState(false);
@@ -934,8 +936,12 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
             color="success"
             disabled={loading}
             data-testid="confirm-cash-pickup-complete"
+            startIcon={
+              loading ? <CircularProgress size={16} color="inherit" /> : undefined
+            }
             onClick={async () => {
-              if (!apiClient) return;
+              if (!apiClient || loading || cashCompleteInFlightRef.current) return;
+              cashCompleteInFlightRef.current = true;
               setLoading(true);
               try {
                 await apiClient.post(
@@ -952,7 +958,11 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
                   ),
                   'success'
                 );
-                onActionComplete?.();
+                try {
+                  await onActionComplete?.();
+                } catch {
+                  // A failed refresh must not surface as a completion error.
+                }
               } catch (err: any) {
                 onShowNotification?.(
                   err?.response?.data?.message ||
@@ -964,6 +974,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
                 );
               } finally {
                 setLoading(false);
+                cashCompleteInFlightRef.current = false;
               }
             }}
           >

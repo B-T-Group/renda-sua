@@ -178,6 +178,8 @@
     "cancelOrder": "Annulation de la commande…",
     "refund": "Traitement du remboursement…",
     "readyForPickup": "Marquage comme prêt à enlever…",
+    "completeCashPickup": "Finalisation de la commande…",
+    "recordNoShow": "Enregistrement de l’absence…",
     "requestPayAtDelivery": "Demande de paiement…",
     "requestPickupPayment": "Demande de paiement…",
     "markPaidCash": "Enregistrement du paiement en espèces…",

@@ -178,6 +178,8 @@
     "cancelOrder": "Cancelling order…",
     "refund": "Processing refund…",
     "readyForPickup": "Marking ready for pickup…",
+    "completeCashPickup": "Completing order…",
+    "recordNoShow": "Recording no-show…",
     "requestPayAtDelivery": "Requesting payment…",
     "requestPickupPayment": "Requesting payment…",
     "markPaidCash": "Recording cash payment…",

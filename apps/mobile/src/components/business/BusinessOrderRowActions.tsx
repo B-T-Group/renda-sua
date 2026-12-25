@@ -1,6 +1,6 @@
 import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { resolveMerchantCashCollectAmount } from '../../utils/cashAtPickup';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -55,7 +55,8 @@ function waitForModalDismiss(ms = 350): Promise<void> {
 
 type Props = {
   order: BusinessOrder;
-  onSuccess?: () => void;
+  /** May return the screen refresh promise; the blocking loader waits for it. */
+  onSuccess?: () => void | Promise<unknown>;
   /** full: stacked full-width buttons (order card, details). inline: slim buttons for a list row. */
   variant?: 'full' | 'inline';
   /** inline only: also show Decline / Cancel next to the main action (tablets). */
@@ -109,6 +110,8 @@ export function BusinessOrderRowActions({
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [immediateKind, setImmediateKind] = useState<ActionLoadingKind | null>(null);
+  // Synchronous guard: `acting` only flips after a re-render, so a fast double tap could submit twice.
+  const confirmInFlightRef = useRef(false);
 
   const runAction = useCallback(
     async (actionId: BusinessOrderActionId) => {
@@ -256,15 +259,21 @@ export function BusinessOrderRowActions({
   );
 
   const handleConfirmPending = useCallback(async () => {
-    if (!pendingConfirm || acting) return;
+    if (!pendingConfirm || acting || confirmInFlightRef.current) return;
+    confirmInFlightRef.current = true;
     const { actionId } = pendingConfirm;
     // Dismiss confirm first; presenting ActionLoadingDialog in the same frame
     // freezes iOS ("presentation is in progress").
     setPendingConfirm(null);
-    const showLoader = actionId === 'completePreparation';
-    if (showLoader) {
+    const loaderKind: ActionLoadingKind | null =
+      actionId === 'completePreparation'
+        ? 'ready_for_pickup'
+        : actionId === 'completeCashPickup'
+          ? 'complete_cash_pickup'
+          : null;
+    if (loaderKind) {
       await waitForModalDismiss();
-      setImmediateKind('ready_for_pickup');
+      setImmediateKind(loaderKind);
     }
     try {
       const ok = await runAction(actionId);
@@ -278,9 +287,11 @@ export function BusinessOrderRowActions({
         }
       }
     } finally {
+      // Cleared only after the mutation and the screen refresh have both settled.
       setImmediateKind(null);
+      confirmInFlightRef.current = false;
     }
-  }, [acting, pendingConfirm, runAction]);
+  }, [acting, order, pendingConfirm, runAction]);
 
   if (actions.length === 0) return null;
 
@@ -430,9 +441,12 @@ export function BusinessOrderRowActions({
         visible={noshowOpen}
         order={order}
         onDismiss={() => setNoshowOpen(false)}
-        onSuccess={() => {
-          setNoshowOpen(false);
-          onSuccess?.();
+        onSuccess={async () => {
+          try {
+            await onSuccess?.();
+          } finally {
+            setNoshowOpen(false);
+          }
         }}
       />
       <ReconcileCashDialog
@@ -448,7 +462,8 @@ export function BusinessOrderRowActions({
       </BottomOverlaySnackbar>
 
       <ActionLoadingDialog
-        visible={acting && !!immediateKind}
+        // Driven by the kind alone so the blocker also covers the refresh after the mutation.
+        visible={!!immediateKind}
         action={immediateKind ?? 'generic_update'}
       />
     </>

@@ -46,7 +46,8 @@ interface Props {
   open: boolean;
   order: OrderData;
   onClose: () => void;
-  onSuccess?: () => void;
+  /** May return the refresh promise; the dialog stays blocking until it settles. */
+  onSuccess?: () => void | Promise<unknown>;
 }
 
 const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }) => {
@@ -110,6 +111,7 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
   const isCashOrder = isCashAtPickupOrder(order) || preview?.isCashAtPickup === true;
 
   const cancelPickup = async () => {
+    if (busy) return;
     if (!isCashOrder && !reasonId) {
       enqueueSnackbar(
         t('orders.failPickup.selectReasonRequired', 'Please select a failure reason'),
@@ -142,7 +144,11 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
             : t('orders.pickupNoshow.cancelled', 'Pickup cancelled. The client is refunded except for the fee.'),
         { variant: 'success' }
       );
-      onSuccess?.();
+      try {
+        await onSuccess?.();
+      } catch {
+        // A failed refresh must not surface as a no-show error.
+      }
       onClose();
     } catch (error: any) {
       enqueueSnackbar(
@@ -181,7 +187,13 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
       : null);
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={() => !busy && onClose()}
+      disableEscapeKeyDown={busy}
+      fullWidth
+      maxWidth="sm"
+    >
       <DialogTitle>
         {isCashOrder
           ? t('orders.cashAtPickup.merchant.markNoShowTitle', 'Mark Cash at Pickup No-Show')
@@ -249,9 +261,17 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t('common.close', 'Close')}</Button>
+        <Button onClick={onClose} disabled={busy}>
+          {t('common.close', 'Close')}
+        </Button>
         {preview?.canCancel ? (
-          <Button color="error" variant="contained" onClick={cancelPickup} disabled={busy}>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={cancelPickup}
+            disabled={busy}
+            startIcon={busy ? <CircularProgress size={16} color="inherit" /> : undefined}
+          >
             {isCashOrder
               ? t('orders.cashAtPickup.merchant.markNoShow', 'Mark No-Show')
               : t('orders.pickupNoshow.cancel', 'Cancel — client did not pick up')}
