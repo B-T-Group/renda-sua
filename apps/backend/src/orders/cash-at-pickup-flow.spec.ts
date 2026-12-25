@@ -169,7 +169,7 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         'ord-cash-1',
         'complete',
         undefined,
-        { viaCashPickupCompleteEndpoint: true }
+        expect.objectContaining({ viaCashPickupCompleteEndpoint: true })
       );
       expect(hasuraSystemService.executeMutation).toHaveBeenCalledTimes(1);
       expect(svc.updateInventoryOnCompletion).toHaveBeenCalledTimes(1);
@@ -177,6 +177,55 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         userId: 'buyer-user-1',
         clientId: 'client-1',
       });
+    });
+
+    it('loser of a parallel cash complete skips inventory and cash-collected writes', async () => {
+      const cashSvc = {
+        applyCompletedOrderForgiveness: jest.fn(),
+      };
+      const order = {
+        id: 'ord-cash-race',
+        order_number: 'RS-1002',
+        payment_method: 'cash_at_pickup',
+        current_status: 'ready_for_pickup',
+        cash_collected_at: null,
+        client_id: 'client-1',
+        client: { user_id: 'buyer-user-1' },
+        order_items: [{ business_inventory_id: 'inv-1', quantity: 2 }],
+      };
+      const { svc, orderStatusService, hasuraSystemService } = makeOrdersService(
+        order,
+        cashSvc
+      );
+      orderStatusService.updateOrderStatus = jest.fn(
+        async (_id: string, _s: string, _actor: unknown, options?: { onSameStatusReplay?: () => void }) => {
+          options?.onSameStatusReplay?.();
+          return {
+            ...order,
+            current_status: 'complete',
+            cash_collected_at: '2026-12-25T12:00:00.000Z',
+            cash_collected_by_user_id: 'merchant-user-1',
+          };
+        }
+      );
+      svc.requireOrder = jest
+        .fn()
+        .mockResolvedValueOnce(order)
+        .mockResolvedValueOnce({
+          ...order,
+          current_status: 'complete',
+          cash_collected_at: '2026-12-25T12:00:00.000Z',
+          cash_collected_by_user_id: 'merchant-user-1',
+        });
+
+      const res = await svc.completeCashPickupOrder('ord-cash-race');
+
+      expect(res.success).toBe(true);
+      expect(res.already_complete).toBe(true);
+      expect(svc.updateInventoryOnCompletion).not.toHaveBeenCalled();
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+      expect(svc.createStatusHistoryEntry).not.toHaveBeenCalled();
+      expect(cashSvc.applyCompletedOrderForgiveness).not.toHaveBeenCalled();
     });
 
     it('rejects completeCashPickupOrder for non-cash orders', async () => {
