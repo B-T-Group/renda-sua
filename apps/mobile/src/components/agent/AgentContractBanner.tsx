@@ -1,30 +1,12 @@
-import { useCallback, useState } from 'react';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { Banner } from 'react-native-paper';
-import { agentContractApi, type AgentContractStatus } from '../../services/agentContractApi';
+import { useAgentContractStatus } from '../../hooks/useAgentContractStatus';
 
 export function AgentContractBanner() {
   const { t } = useTranslation();
   const navigation = useNavigation<any>();
-  const [status, setStatus] = useState<AgentContractStatus | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void agentContractApi
-        .status()
-        .then((res) => {
-          if (active) setStatus(res.data);
-        })
-        .catch(() => {
-          if (active) setStatus(null);
-        });
-      return () => {
-        active = false;
-      };
-    }, [])
-  );
+  const status = useAgentContractStatus();
 
   if (!status?.required || status.signed) return null;
 

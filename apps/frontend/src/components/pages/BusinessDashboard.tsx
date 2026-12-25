@@ -242,8 +242,11 @@ const BusinessDashboard: React.FC = () => {
   // adds a banner or row (status chip, orders, to-do items, AI-ready cards,
   // rental requests) is known, so nothing pops in after the content.
   // Refreshes keep the content on screen.
+  const businessSetupKnownHidden =
+    profile?.business?.setup_complete === true ||
+    profile?.business?.lifecycle_status === 'suspended';
   const homePending =
-    (!!businessId && !verificationLoaded) ||
+    (!!businessId && !businessSetupKnownHidden && !verificationLoaded) ||
     !actionsLoaded ||
     (!!businessId && !aiReady.loaded) ||
     (sells && ordersLoading) ||
@@ -614,7 +617,10 @@ const BusinessDashboard: React.FC = () => {
       <BusinessOperationalSetupCard
         status={verificationStatus}
         loading={
-          (!!businessId && !verificationLoaded && !verificationStatus) ||
+          (!!businessId &&
+            !businessSetupKnownHidden &&
+            !verificationLoaded &&
+            !verificationStatus) ||
           verificationOutdated
         }
       />

@@ -116,6 +116,9 @@ export interface UserProfile {
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;
     is_verified: boolean;
+    lifecycle_status?: string | null;
+    can_accept_orders?: boolean;
+    setup_complete?: boolean;
     ai_tokens?: number;
     account_type?: 'STANDARD' | 'PREMIUM' | 'ELITE';
     account_type_locked_until?: string | null;

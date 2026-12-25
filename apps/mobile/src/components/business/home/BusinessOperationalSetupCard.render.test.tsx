@@ -31,10 +31,9 @@ describe('BusinessOperationalSetupCard', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('renders only 2 steps (contract + products) for non-Stripe merchants', async () => {
+  it('renders only 1 step (contract) for non-Stripe merchants without an item step', async () => {
     const onSignContract = jest.fn();
     const onSetupStripePayouts = jest.fn();
-    const onAddProducts = jest.fn();
 
     const { getByTestId, queryByTestId, getByText } = await renderWithProviders(
       <ThemeProvider>
@@ -42,21 +41,18 @@ describe('BusinessOperationalSetupCard', () => {
           status={makeStatus()}
           onSignContract={onSignContract}
           onSetupStripePayouts={onSetupStripePayouts}
-          onAddProducts={onAddProducts}
         />
       </ThemeProvider>
     );
 
     expect(getByTestId('business-operational-setup-card')).toBeTruthy();
     expect(getByTestId('business-setup-step-contract')).toBeTruthy();
-    expect(getByTestId('business-setup-step-products')).toBeTruthy();
+    expect(queryByTestId('business-setup-step-products')).toBeNull();
     expect(queryByTestId('business-setup-step-payouts')).toBeNull();
-    expect(getByText('0 of 2 done')).toBeTruthy();
+    expect(getByText('0 of 1 done')).toBeTruthy();
 
     await fireEvent.press(getByTestId('business-setup-contract-cta'));
-    await fireEvent.press(getByTestId('business-setup-products-cta'));
     expect(onSignContract).toHaveBeenCalledTimes(1);
-    expect(onAddProducts).toHaveBeenCalledTimes(1);
   });
 
   it('renders Stripe payout step for Stripe-rail merchants', async () => {
@@ -96,7 +92,6 @@ describe('BusinessOperationalSetupCard', () => {
 
     expect(getByText('Finalisez la configuration de votre boutique')).toBeTruthy();
     expect(getByText('Signer le contrat')).toBeTruthy();
-    expect(getByText('Ajouter des produits')).toBeTruthy();
   });
 
   it('shows a skeleton instead of stale pending steps while the status is loading or refreshing', async () => {
@@ -160,6 +155,21 @@ describe('BusinessOperationalSetupCard', () => {
             },
           })}
           loading
+          onSignContract={jest.fn()}
+          onSetupStripePayouts={jest.fn()}
+        />
+      </ThemeProvider>
+    );
+    expect(queryByTestId('business-operational-setup-card-skeleton')).toBeNull();
+    expect(queryByTestId('business-operational-setup-card')).toBeNull();
+  });
+
+  it('hides the skeleton before verification loads when loading is suppressed by setup_complete', async () => {
+    const { queryByTestId } = await renderWithProviders(
+      <ThemeProvider>
+        <BusinessOperationalSetupCard
+          status={null}
+          loading={false}
           onSignContract={jest.fn()}
           onSetupStripePayouts={jest.fn()}
         />

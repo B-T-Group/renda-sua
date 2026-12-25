@@ -5,24 +5,58 @@ import {
   type AgentContractStatus,
 } from '../services/agentContractApi';
 import { agentNeedsContract } from '../utils/agentClaimSetupGate';
+import {
+  DASHBOARD_CACHE_KEYS,
+  getAgentContractStatusCache,
+  getDashboardCacheGeneration,
+  setAgentContractStatusCache,
+  shareInflight,
+} from '../utils/dashboardDataCache';
 
-export function useAgentContractStatus(): AgentContractStatus | null {
-  const [status, setStatus] = useState<AgentContractStatus | null>(null);
-  useFocusEffect(useCallback(() => loadContractStatus(setStatus), []));
-  return status;
+const AGENT_CONTRACT_FRESH_MS = 10_000;
+
+async function fetchSharedContractStatus(): Promise<AgentContractStatus | null> {
+  const cached = getAgentContractStatusCache();
+  if (cached && Date.now() - cached.updatedAt < AGENT_CONTRACT_FRESH_MS) {
+    return cached.value;
+  }
+  const gen = getDashboardCacheGeneration();
+  const res = await shareInflight(DASHBOARD_CACHE_KEYS.agentContract, () =>
+    agentContractApi.status()
+  );
+  if (res?.data && getDashboardCacheGeneration() === gen) {
+    setAgentContractStatusCache(res.data);
+  }
+  return res?.data ?? null;
+}
+
+export function useAgentContractStatus(enabled = true): AgentContractStatus | null {
+  const cached = enabled ? getAgentContractStatusCache() : null;
+  const [status, setStatus] = useState<AgentContractStatus | null>(
+    cached?.value ?? null
+  );
+  useFocusEffect(
+    useCallback(() => {
+      if (!enabled) return undefined;
+      return loadContractStatus(setStatus);
+    }, [enabled])
+  );
+  return enabled ? status : null;
 }
 
 export function useAgentEntryGate() {
-  const [status, setStatus] = useState<AgentContractStatus | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = getAgentContractStatusCache();
+  const [status, setStatus] = useState<AgentContractStatus | null>(
+    cached?.value ?? null
+  );
+  const [loading, setLoading] = useState(!cached);
   const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void agentContractApi
-      .status()
-      .then((res) => {
-        if (active) setStatus(res.data);
+    void fetchSharedContractStatus()
+      .then((data) => {
+        if (active) setStatus(data);
       })
       .catch(() => {
         if (active) setStatus(null);
@@ -45,10 +79,9 @@ function loadContractStatus(
   setStatus: (value: AgentContractStatus | null) => void
 ): () => void {
   let active = true;
-  void agentContractApi
-    .status()
-    .then((res) => {
-      if (active) setStatus(res.data);
+  void fetchSharedContractStatus()
+    .then((data) => {
+      if (active) setStatus(data);
     })
     .catch(() => {
       if (active) setStatus(null);

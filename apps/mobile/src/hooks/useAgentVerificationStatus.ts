@@ -34,28 +34,57 @@ export interface AgentVerificationStatus {
   refetch: () => Promise<void>;
 }
 
-export function useAgentVerificationStatus(): AgentVerificationStatus {
+export interface UseAgentVerificationStatusOptions {
+  enabled?: boolean;
+  /** When /users/me already confirms agent.is_verified, skip the ID document probe. */
+  knownVerified?: boolean;
+}
+
+export function useAgentVerificationStatus(
+  options: UseAgentVerificationStatusOptions = {}
+): AgentVerificationStatus {
+  const enabled = options.enabled !== false;
+  const knownVerified = options.knownVerified === true;
   const [agentStatus, setAgentStatus] = useState<AgentStatus>('active');
-  const [isVerified, setIsVerified] = useState(false);
-  const [hasIdDocument, setHasIdDocument] = useState(false);
-  const [idDocumentStatus, setIdDocumentStatus] = useState<IdDocumentStatus>('missing');
-  const [loading, setLoading] = useState(true);
+  const [isVerified, setIsVerified] = useState(knownVerified);
+  const [hasIdDocument, setHasIdDocument] = useState(knownVerified);
+  const [idDocumentStatus, setIdDocumentStatus] = useState<IdDocumentStatus>(
+    knownVerified ? 'approved' : 'missing'
+  );
+  const [loading, setLoading] = useState(enabled && !knownVerified);
   const [error, setError] = useState<string | null>(null);
 
   const fetch = useCallback(async () => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
+    if (knownVerified) {
+      setIsVerified(true);
+      setHasIdDocument(true);
+      setIdDocumentStatus('approved');
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const [meRes, idRes] = await Promise.all([
-        loadMe(),
-        shareInflight('agent:idDocument', () =>
-          api.get<IdDocumentResponse>('/uploads/me/has-id-document')
-        ),
-      ]);
-
+      const meRes = await loadMe();
       const agent = meRes?.user?.agent;
-      setIsVerified(!!agent?.is_verified);
+      const verified = !!agent?.is_verified;
+      setIsVerified(verified);
       setAgentStatus((agent?.status ?? 'active') as AgentStatus);
+
+      if (verified) {
+        setHasIdDocument(true);
+        setIdDocumentStatus('approved');
+        return;
+      }
+
+      const idRes = await shareInflight('agent:idDocument', () =>
+        api.get<IdDocumentResponse>('/uploads/me/has-id-document')
+      );
 
       const hasDoc = !!idRes?.hasIdDocument;
       setHasIdDocument(hasDoc);
@@ -72,18 +101,22 @@ export function useAgentVerificationStatus(): AgentVerificationStatus {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled, knownVerified]);
 
   useEffect(() => {
-    fetch();
-  }, [fetch]);
+    if (enabled) {
+      void fetch();
+    } else {
+      setLoading(false);
+    }
+  }, [enabled, fetch]);
 
   return {
     agentStatus,
-    isVerified,
-    hasIdDocument,
-    idDocumentStatus,
-    loading,
+    isVerified: knownVerified || isVerified,
+    hasIdDocument: knownVerified || hasIdDocument,
+    idDocumentStatus: knownVerified ? 'approved' : idDocumentStatus,
+    loading: enabled ? (knownVerified ? false : loading) : false,
     error,
     refetch: fetch,
   };

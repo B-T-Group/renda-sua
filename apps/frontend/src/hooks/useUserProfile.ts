@@ -29,6 +29,9 @@ export interface UserProfile {
     main_interest?: 'sell_items' | 'rent_items' | 'both';
     is_admin: boolean;
     is_verified: boolean;
+    lifecycle_status?: string | null;
+    can_accept_orders?: boolean;
+    setup_complete?: boolean;
     created_at: string;
     updated_at: string;
   };

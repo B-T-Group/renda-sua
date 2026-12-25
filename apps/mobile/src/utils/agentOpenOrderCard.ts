@@ -24,6 +24,10 @@ export function agentDropoffFact(order: Order, locale: string): AgentDropoffFact
 
 /** True when the list payload cannot show a drop-off time yet. */
 export function openOrderNeedsDropoff(order: Order): boolean {
+  // GET /orders/open now returns full dropoff timing and delivery_time_windows.
+  // When delivery_time_windows is already present (even if empty), a per-order
+  // GET /orders/:id would return the exact same timing fields.
+  if (Array.isArray(order.delivery_time_windows)) return false;
   const fact = agentDropoffFact(order, 'en');
   if (!fact) return true;
   return fact.kind === 'scheduled' && !fact.when;

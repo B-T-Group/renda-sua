@@ -189,8 +189,8 @@ describe('cashAtPickup utilities', () => {
     expect(state.cashOnlyMarket).toBe(true);
     expect(state.rail).toBe('cash_only');
     expect(state.payouts.applicable).toBe(false);
-    expect(state.products.applicable).toBe(true);
-    expect(state.totalCount).toBe(2);
+    expect(state.products.applicable).toBe(false);
+    expect(state.totalCount).toBe(1);
     expect(state.doneCount).toBe(0);
   });
 

@@ -208,9 +208,12 @@ export function BusinessDashboardView(props: Props) {
   // adds a banner or row (focus, status chip, orders, to-do items, AI-ready
   // cards, the local draft, rental requests) is known, so nothing pops in
   // after the content. Refreshes keep the content on screen.
+  const businessSetupKnownHidden =
+    focusMe?.business?.setup_complete === true ||
+    focusMe?.business?.lifecycle_status === 'suspended';
   const homePending =
     (focusLoading && !focusMe?.business) ||
-    (verificationLoading && !verificationStatus) ||
+    (!businessSetupKnownHidden && verificationLoading && !verificationStatus) ||
     !homeOrdersLoaded ||
     !actionsNeededLoaded ||
     !aiReady.loaded ||
@@ -709,7 +712,9 @@ export function BusinessDashboardView(props: Props) {
         <BusinessOperationalSetupCard
           status={verificationStatus}
           loading={
-            (!verificationStatus && verificationLoading) ||
+            (!businessSetupKnownHidden &&
+              !verificationStatus &&
+              verificationLoading) ||
             !!verificationOutdated
           }
           onSignContract={props.onSetupSignAgreement}
