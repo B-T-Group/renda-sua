@@ -248,9 +248,13 @@ describe('assistant intents', () => {
     expect(en).toMatch(/On WhatsApp/);
     expect(en).toMatch(/Stripe Connect/);
     expect(en).toMatch(/Cameroon \(CM\), Gabon \(GA\), and Canada/);
+    expect(en).toMatch(/Independent Representative Agreement/);
+    expect(en).toMatch(/already signed an earlier agent agreement stay eligible/);
     expect(fr).toMatch(/Client — acheter/);
     expect(fr).toMatch(/Sur WhatsApp/);
     expect(fr).toMatch(/Stripe Connect/);
+    expect(fr).toMatch(/contrat de représentant indépendant/);
+    expect(fr).toMatch(/déjà signé un contrat agent antérieur restent éligibles/);
     expect(fr).not.toEqual(en);
   });
 
@@ -283,15 +287,17 @@ describe('assistant intents', () => {
   it('returns agent faq with delivery share and referral example', () => {
     const en = getKnowledgeSection({ topic: 'agent_faq', locale: 'en' });
     const fr = getKnowledgeSection({ topic: 'agent_faq', locale: 'fr' });
-    expect(en).toMatch(/80% of the base delivery fee/);
-    expect(en).toMatch(/7,500 XAF/);
+    expect(en).toMatch(/documented share: 80%/);
     expect(en).toMatch(/Boutique Marie/);
     expect(en).toMatch(/become-a-delivery-agent/);
     expect(en).toMatch(/advantages of being an agent/);
-    expect(fr).toMatch(/80 % des frais de base/);
-    expect(fr).toMatch(/7 500 XAF/);
+    expect(en).toMatch(/Independent Representative Agreement/);
+    expect(en).toMatch(/already signed an earlier agent agreement stay eligible/);
+    expect(fr).toMatch(/part documentée : 80 %/);
     expect(fr).toMatch(/Boutique Marie/);
     expect(fr).toMatch(/avantages d'être agent/);
+    expect(fr).toMatch(/contrat de représentant indépendant/);
+    expect(fr).toMatch(/déjà signé un contrat agent antérieur restent éligibles/);
     expect(fr).not.toEqual(en);
   });
 

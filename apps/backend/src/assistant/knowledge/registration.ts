@@ -39,7 +39,8 @@ Businesses should use the app (not only the website) so order notifications arri
 Agent (deliver + network):
 1. Download the app or open ${BECOME_AGENT} / signup with agent intent.
 2. Create an account and select Delivery Agent.
-3. Complete onboarding in the app, then accept delivery requests near you.
+3. Complete onboarding in the app.
+4. Sign the Independent Representative Agreement before claiming work or receiving offers. Agents who already signed an earlier agent agreement stay eligible.
 Agents also earn by referring new stores — see agent_faq.
 
 Enterprise / larger merchants:
@@ -79,7 +80,8 @@ Les commerces doivent utiliser l'application (pas seulement le site) pour recevo
 Agent (livraison + réseau) :
 1. Téléchargez l'application ou ouvrez ${BECOME_AGENT} / l'inscription avec l'intention agent.
 2. Créez un compte et sélectionnez Agent de livraison.
-3. Terminez l'onboarding dans l'application, puis acceptez des livraisons près de vous.
+3. Terminez l'onboarding dans l'application.
+4. Signez le contrat de représentant indépendant avant de prendre des courses ou de recevoir des offres. Les agents qui ont déjà signé un contrat agent antérieur restent éligibles.
 Les agents gagnent aussi en parrainant de nouveaux magasins — voir agent_faq.
 
 Entreprise / grands commerces :
