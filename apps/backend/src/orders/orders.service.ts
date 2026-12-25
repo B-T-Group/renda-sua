@@ -8665,12 +8665,32 @@ export class OrdersService {
       );
     }
 
+    // Same CAS replay as completeDelivery: two Complete taps (or owner +
+    // delegate) both load ready_for_pickup; the loser must not decrement
+    // reserved_quantity and quantity a second time.
+    let lostCompletionRace = false;
     await this.orderStatusService.updateOrderStatus(
       orderId,
       'complete',
       actor,
-      { viaCashPickupCompleteEndpoint: true }
+      {
+        viaCashPickupCompleteEndpoint: true,
+        onSameStatusReplay: () => {
+          lostCompletionRace = true;
+        },
+      }
     );
+    if (lostCompletionRace) {
+      const current = await this.requireOrder(orderId);
+      return {
+        success: true,
+        already_complete: true,
+        order: current,
+        cash_collected_at: (current as any).cash_collected_at,
+        cash_collected_by_user_id: (current as any).cash_collected_by_user_id,
+        strike_forgiven: false,
+      };
+    }
 
     const cashCollectedAt = new Date().toISOString();
     const updatedRes = await this.hasuraSystemService.executeMutation(
