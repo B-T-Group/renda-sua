@@ -44,6 +44,7 @@ describe('BusinessItemsService createItemFromImage / quickPublish', () => {
     const itemAiReviewService = {
       requestReview: jest.fn(),
       resubmitIfRejected: jest.fn(),
+      tryFastPathApproval: jest.fn().mockResolvedValue(false),
     };
     const paymentRoutingService = {
       resolveRailForBusiness: jest.fn().mockResolvedValue('stripe'),
@@ -525,6 +526,73 @@ describe('BusinessItemsService createItemFromImage / quickPublish', () => {
       await expect(
         service.quickPublishBusinessItem(businessId, itemId, { locationId })
       ).rejects.toBeInstanceOf(HttpException);
+    });
+
+    it('does not invoke hidden vision description generation when description is omitted in createItemFromImage', async () => {
+      const {
+        service,
+        businessImagesService,
+        hasuraSystemService,
+        itemsService,
+        aiService,
+      } = createService();
+
+      businessImagesService.getImageForBusiness.mockResolvedValue({
+        id: imageId,
+        image_url: 'https://cdn.example/img.jpg',
+        caption: null,
+        alt_text: null,
+        item_id: null,
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({ items: [] });
+      itemsService.createItem.mockResolvedValue({
+        id: itemId,
+        name: 'Untitled product',
+        sku: 'UNTITLED-PRO',
+      });
+
+      await service.createItemFromImage(businessId, { imageId });
+
+      expect(aiService.generateImageItemSuggestions).not.toHaveBeenCalled();
+      expect(itemsService.createItem).toHaveBeenCalledWith(
+        businessId,
+        expect.objectContaining({ description: '' })
+      );
+    });
+
+    it('returns approved immediately when tryFastPathApproval succeeds on publish', async () => {
+      const { service, hasuraSystemService, itemAiReviewService } =
+        createService();
+
+      hasuraSystemService.executeQuery
+        .mockResolvedValueOnce({
+          items_by_pk: {
+            id: itemId,
+            business_id: businessId,
+            moderation_status: 'draft',
+            status: 'active',
+          },
+        })
+        .mockResolvedValueOnce({
+          items_by_pk: {
+            id: itemId,
+            business_id: businessId,
+            price: 5000,
+            export_available: false,
+          },
+        });
+      hasuraSystemService.executeMutation.mockResolvedValueOnce({
+        update_items: {
+          affected_rows: 1,
+          returning: [{ id: itemId, moderation_status: 'pending' }],
+        },
+      });
+      itemAiReviewService.tryFastPathApproval.mockResolvedValueOnce(true);
+
+      const res = await service.publishBusinessItem(businessId, itemId);
+
+      expect(res).toEqual({ id: itemId, moderation_status: 'approved' });
+      expect(itemAiReviewService.requestReview).not.toHaveBeenCalled();
     });
   });
 });

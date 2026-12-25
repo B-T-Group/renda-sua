@@ -39,6 +39,18 @@ import {
   PRODUCT_TITLE_MAX_LENGTH,
   shortenProductTitle,
 } from '../common/product-title';
+import {
+  ITEM_AI_REVIEW_RUBRIC_RULES,
+  UNIFIED_LISTING_PROMPT_VERSION,
+} from '../item-ai-review/item-ai-review.prompt';
+import { stripRedundantCleanupRecommendations } from '../item-ai-review/strip-redundant-cleanup-recommendations';
+import type {
+  AiImageAction,
+  AiImageActionType,
+  AiReviewDecision,
+  AiReviewIssue,
+  AiReviewIssueField,
+} from '../item-ai-review/item-ai-review.types';
 
 export interface GenerateDescriptionResponse {
   success: boolean;
@@ -104,6 +116,30 @@ export interface ImageItemSuggestionResult {
   confidence?: ImageItemSuggestionConfidence;
   categoryAlternates?: string[];
   subCategoryAlternates?: string[];
+  /** Unified moderation rubric verdict & actionable draft suggestions from the same vision call. */
+  review?: UnifiedListingReviewResult;
+}
+
+export interface UnifiedListingImageMeta {
+  id: string;
+  width?: number | null;
+  height?: number | null;
+  qualityScore?: number | null;
+  validationErrors?: unknown;
+  validationWarnings?: unknown;
+  alreadyCleaned?: boolean;
+}
+
+export interface UnifiedListingReviewResult {
+  decision: AiReviewDecision;
+  reason: string;
+  issues: AiReviewIssue[];
+  proposedTitle: string | null;
+  proposedDescription: string | null;
+  imageActions: AiImageAction[];
+  alignmentScore?: number;
+  rubric?: Record<string, unknown>;
+  promptVersion: string;
 }
 
 /** AI refinement for an existing catalog item (price/currency excluded). */
@@ -638,6 +674,10 @@ export class AiService {
     isFoodItem?: boolean | null;
     /** The item is being added to a restaurant location (business_locations.is_restaurant, checked server-side). */
     isRestaurant?: boolean | null;
+    /** Optional per-image metadata for the unified moderation rubric pass. */
+    imageMetadata?: UnifiedListingImageMeta[];
+    /** True when an AI image cleanup job is already queued/processing/ready for this draft. */
+    cleanupAlreadyQueued?: boolean;
   }): Promise<ImageItemSuggestionResult> {
     const urls = (input.imageUrls ?? []).filter((u) => !!u?.trim());
     const defaultCurrency = input.defaultCurrency || 'XAF';
@@ -725,7 +765,9 @@ export class AiService {
       defaultCurrency,
       languageLabel,
       textContext,
-      !!input.hint?.trim()
+      !!input.hint?.trim(),
+      input.imageMetadata,
+      input.cleanupAlreadyQueued
     );
     const resolvedImages = await this.resolveVisionImageUrls(urls);
     const visionUserContent = this.buildVisionUserContentParts(
@@ -739,7 +781,7 @@ export class AiService {
         { role: 'system', content: visionSystem },
         { role: 'user', content: visionUserContent },
       ],
-      max_tokens: 900,
+      max_tokens: 1400,
       temperature: 0.1,
       response_format: { type: 'json_object' },
     };
@@ -772,7 +814,9 @@ export class AiService {
       const suggestion = this.parseImageItemSuggestion(
         parsed,
         defaultCurrency,
-        !!input.hint?.trim()
+        !!input.hint?.trim(),
+        input.imageMetadata,
+        input.cleanupAlreadyQueued
       );
       const barcode = suggestion.barcodeValues?.find((v) => !!v)?.trim();
       if (!barcode) {
@@ -846,7 +890,9 @@ export class AiService {
   private parseImageItemSuggestion(
     parsed: Record<string, unknown>,
     defaultCurrency: string,
-    hasHint: boolean
+    hasHint: boolean,
+    imageMetadata?: UnifiedListingImageMeta[],
+    cleanupAlreadyQueued?: boolean
   ): ImageItemSuggestionResult {
     const confRaw =
       parsed.confidence && typeof parsed.confidence === 'object'
@@ -935,6 +981,159 @@ export class AiService {
       confidence: { ...defaults, ...confidence },
       categoryAlternates,
       subCategoryAlternates,
+      review: this.parseUnifiedListingReview(
+        parsed.review,
+        {
+          draftName: name,
+          draftDescription: description,
+          imageMetadata,
+          cleanupAlreadyQueued: cleanupAlreadyQueued === true,
+        }
+      ),
+    };
+  }
+
+  private parseUnifiedListingReview(
+    raw: unknown,
+    opts: {
+      draftName?: string;
+      draftDescription?: string;
+      imageMetadata?: UnifiedListingImageMeta[];
+      cleanupAlreadyQueued: boolean;
+    }
+  ): UnifiedListingReviewResult | undefined {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const obj = raw as Record<string, unknown>;
+    const validDecisions = new Set<AiReviewDecision>([
+      'approve',
+      'propose',
+      'reject',
+    ]);
+    const decision: AiReviewDecision =
+      typeof obj.decision === 'string' &&
+      validDecisions.has(obj.decision as AiReviewDecision)
+        ? (obj.decision as AiReviewDecision)
+        : 'propose';
+
+    const validFields = new Set<AiReviewIssueField>([
+      'title',
+      'description',
+      'images',
+      'price',
+    ]);
+    const issues: AiReviewIssue[] = Array.isArray(obj.issues)
+      ? obj.issues
+          .filter((i): i is Record<string, unknown> => !!i && typeof i === 'object')
+          .map((i) => ({
+            field: validFields.has(i.field as AiReviewIssueField)
+              ? (i.field as AiReviewIssueField)
+              : 'title',
+            code: typeof i.code === 'string' ? i.code : 'unspecified',
+            message: typeof i.message === 'string' ? i.message : '',
+          }))
+          .filter((i) => i.field !== 'price')
+      : [];
+
+    const validActions = new Set<AiImageActionType>([
+      'keep',
+      'cleanup',
+      'replace_required',
+    ]);
+    const knownImageIds = new Set((opts.imageMetadata ?? []).map((m) => m.id));
+    const imageActions: AiImageAction[] = Array.isArray(obj.imageActions)
+      ? obj.imageActions
+          .filter((a): a is Record<string, unknown> => !!a && typeof a === 'object')
+          .map((a) => ({
+            imageId: typeof a.imageId === 'string' ? a.imageId : '',
+            action: validActions.has(a.action as AiImageActionType)
+              ? (a.action as AiImageActionType)
+              : 'keep',
+            note: typeof a.note === 'string' ? a.note : undefined,
+          }))
+          .filter(
+            (a) =>
+              !!a.imageId &&
+              (knownImageIds.size === 0 || knownImageIds.has(a.imageId))
+          )
+      : [];
+
+    const rawProposedTitle =
+      typeof obj.proposedTitle === 'string' && obj.proposedTitle.trim()
+        ? shortenProductTitle(obj.proposedTitle.trim())
+        : null;
+    const rawProposedDescription =
+      typeof obj.proposedDescription === 'string' &&
+      obj.proposedDescription.trim()
+        ? obj.proposedDescription.trim()
+        : null;
+
+    const norm = (s?: string | null) =>
+      (s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const proposedTitle =
+      rawProposedTitle && norm(rawProposedTitle) !== norm(opts.draftName)
+        ? rawProposedTitle
+        : null;
+    const proposedDescription =
+      rawProposedDescription &&
+      norm(rawProposedDescription) !== norm(opts.draftDescription)
+        ? rawProposedDescription
+        : null;
+
+    const cleanedImageIds = new Set(
+      (opts.imageMetadata ?? [])
+        .filter((m) => m.alreadyCleaned)
+        .map((m) => m.id)
+    );
+    const stripped = stripRedundantCleanupRecommendations(
+      {
+        decision,
+        reason: typeof obj.reason === 'string' ? obj.reason.trim() : '',
+        issues,
+        proposedTitle,
+        proposedDescription,
+        imageActions,
+        alignmentScore:
+          typeof obj.alignmentScore === 'number'
+            ? obj.alignmentScore
+            : undefined,
+        rubric:
+          obj.rubric && typeof obj.rubric === 'object'
+            ? (obj.rubric as Record<string, unknown>)
+            : undefined,
+      },
+      {
+        cleanupJobOpen: opts.cleanupAlreadyQueued,
+        cleanedImageIds,
+      }
+    );
+
+    let finalDecision = stripped.decision;
+    const rubric = stripped.rubric;
+    const hasActionableSuggestion =
+      !!stripped.proposedTitle ||
+      !!stripped.proposedDescription ||
+      stripped.imageActions.some((a) => a.action !== 'keep');
+    if (
+      finalDecision === 'propose' &&
+      !hasActionableSuggestion &&
+      rubric?.appropriate !== false &&
+      rubric?.imagesOk !== false &&
+      rubric?.titleOk !== false &&
+      rubric?.descriptionOk !== false
+    ) {
+      finalDecision = 'approve';
+    }
+
+    return {
+      decision: finalDecision,
+      reason: stripped.reason,
+      issues: stripped.issues,
+      proposedTitle: stripped.proposedTitle,
+      proposedDescription: stripped.proposedDescription,
+      imageActions: stripped.imageActions,
+      alignmentScore: stripped.alignmentScore,
+      rubric: stripped.rubric,
+      promptVersion: UNIFIED_LISTING_PROMPT_VERSION,
     };
   }
 
@@ -1204,10 +1403,15 @@ Do not include any text outside the JSON.`;
 
   private buildImageItemVisionSystemPrompt(): string {
     return (
-      'You are an AI assistant that reads product photos (OCR, labels, price tags, barcodes) ' +
-      'and returns a single JSON object. Do not invent fields you cannot read clearly; use null when uncertain. ' +
+      'You are an AI assistant and marketplace product moderator for Rendasua sale items. ' +
+      'In a single pass, read the product photos (OCR, labels, price tags, barcodes) to draft the listing fields ' +
+      'AND evaluate your drafted listing + photos against the Rendasua moderation rubric. ' +
+      'Do not invent fields you cannot read clearly; use null when uncertain. ' +
       'CRITICAL: Never use placeholder or demo product names (e.g. "Test product", "Test product API", "Sample product", "Dummy product"). ' +
-      'If the real product name is not clearly readable on the image, set name to null (leave blank). Prefer null over guessing.'
+      'If the real product name is not clearly readable on the image, set name to null (leave blank). Prefer null over guessing. ' +
+      'Moderation rubric (do NOT judge price here; the seller sets price after drafting): ' +
+      ITEM_AI_REVIEW_RUBRIC_RULES +
+      ` prompt_version=${UNIFIED_LISTING_PROMPT_VERSION}`
     );
   }
 
@@ -1215,7 +1419,9 @@ Do not include any text outside the JSON.`;
     defaultCurrency: string,
     languageLabel: string,
     textContext: string,
-    hasMerchantHint = false
+    hasMerchantHint = false,
+    imageMetadata?: UnifiedListingImageMeta[],
+    cleanupAlreadyQueued = false
   ): string {
     const hintRules = hasMerchantHint
       ? `
@@ -1258,6 +1464,16 @@ Name rules:
 ${hintRules}
 Additional text context from the image record (may be empty):
 ${textContext || 'N/A'}
+${imageMetadata?.length ? `
+Image moderation metadata (cleanup_already_queued=${cleanupAlreadyQueued ? 'true' : 'false'}):
+${imageMetadata
+  .map((img, i) => {
+    const dims = img.width && img.height ? `${img.width}x${img.height}` : 'unknown';
+    const errs = img.validationErrors ? JSON.stringify(img.validationErrors) : '[]';
+    const warns = img.validationWarnings ? JSON.stringify(img.validationWarnings) : '[]';
+    return `Image ${i + 1} id=${img.id} dimensions=${dims} quality=${img.qualityScore ?? 'n/a'} already_cleaned=${img.alreadyCleaned ? 'true' : 'false'} validation_errors=${errs} validation_warnings=${warns}`;
+  })
+  .join('\n')}` : ''}
 
 Return ONLY a single JSON object with this exact shape:
 {
@@ -1284,6 +1500,21 @@ Return ONLY a single JSON object with this exact shape:
     "brandName": "high" | "medium" | "low",
     "description": "high" | "medium" | "low",
     "price": "high" | "medium" | "low"
+  },
+  "review": {
+    "decision": "approve" | "propose" | "reject",
+    "reason": string,
+    "issues": [{ "field": "title" | "description" | "images", "code": string, "message": string }],
+    "proposedTitle": string | null (max ${PRODUCT_TITLE_MAX_LENGTH} characters; null when name is already good),
+    "proposedDescription": string | null (null when description is already good),
+    "imageActions": [{ "imageId": string, "action": "keep" | "cleanup" | "replace_required", "note": string }],
+    "alignmentScore": number (0.0 to 1.0),
+    "rubric": {
+      "titleOk": boolean,
+      "descriptionOk": boolean,
+      "imagesOk": boolean,
+      "appropriate": boolean
+    }
   }
 }
 

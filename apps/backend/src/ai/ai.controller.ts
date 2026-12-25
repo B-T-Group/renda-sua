@@ -3,6 +3,7 @@ import {
   Controller,
   HttpException,
   HttpStatus,
+  Optional,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -30,6 +31,7 @@ import {
   nameSimilarity,
 } from './listing-quality.util';
 import { CategoriesService } from '../categories/categories.service';
+import { ItemAiListingAttestationService } from '../item-ai-review/item-ai-listing-attestation.service';
 import {
   formatCatalogForVisionPrompt,
   remapImageItemSuggestionCategories,
@@ -50,7 +52,9 @@ export class AiController {
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly businessImagesService: BusinessImagesService,
     private readonly businessItemsService: BusinessItemsService,
-    private readonly categoriesService: CategoriesService
+    private readonly categoriesService: CategoriesService,
+    @Optional()
+    private readonly attestationService?: ItemAiListingAttestationService
   ) {}
 
   @Post('generate-description')
@@ -198,12 +202,20 @@ export class AiController {
       .map((img) => img!.alt_text)
       .filter((a): a is string => !!a?.trim());
 
-    const [currency, country, catalogItems, categoryTree, isRestaurant] = await Promise.all([
+    const [currency, country, catalogItems, categoryTree, isRestaurant, unifiedCtx] = await Promise.all([
       this.hasuraSystemService.resolveBusinessCurrency(businessId),
       this.hasuraSystemService.getBusinessPrimaryAddressCountry(businessId),
       this.businessItemsService.getItems(businessId),
       this.categoriesService.listCategoryTree(),
       this.resolveRestaurantLocation(businessId, body.businessLocationId),
+      this.attestationService
+        ? this.attestationService.loadUnifiedPassContext(businessId, ids)
+        : Promise.resolve({
+            images: [],
+            imageMetadata: [],
+            draftItemId: null,
+            cleanupAlreadyQueued: false,
+          }),
     ]);
 
     const linkedItemIds = new Set(
@@ -249,11 +261,25 @@ export class AiController {
       existingCatalogPrompt: formatCatalogForVisionPrompt(categoryTree),
       isFoodItem: body.isFoodItem === true ? true : undefined,
       isRestaurant,
+      imageMetadata: unifiedCtx.imageMetadata.length
+        ? unifiedCtx.imageMetadata
+        : undefined,
+      cleanupAlreadyQueued: unifiedCtx.cleanupAlreadyQueued,
     });
     const suggestion = remapImageItemSuggestionCategories(
       suggestionRaw,
       categoryTree
     );
+
+    const attestationMeta =
+      this.attestationService && unifiedCtx.draftItemId && suggestion.review
+        ? await this.attestationService.recordAttestation({
+            businessId,
+            itemId: unifiedCtx.draftItemId,
+            suggestion,
+            images: unifiedCtx.images,
+          })
+        : null;
 
     if (suggestion.barcodeValues?.length) {
       await this.businessImagesService.storeBarcodeValuesOnImage(
@@ -319,6 +345,22 @@ export class AiController {
         subCategoryAlternates: suggestion.subCategoryAlternates ?? [],
         duplicateCandidates,
         listingQuality,
+        ...(suggestion.review
+          ? {
+              review: {
+                verdict: suggestion.review.decision,
+                reason: suggestion.review.reason,
+                issues: suggestion.review.issues,
+                proposedTitle: suggestion.review.proposedTitle,
+                proposedDescription: suggestion.review.proposedDescription,
+                imageActions: suggestion.review.imageActions,
+                alignmentScore: suggestion.review.alignmentScore,
+                rubric: suggestion.review.rubric,
+                attestationId: attestationMeta?.attestationId ?? null,
+                expiresAt: attestationMeta?.expiresAt ?? null,
+              },
+            }
+          : {}),
       },
     };
   }

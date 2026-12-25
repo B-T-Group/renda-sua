@@ -2,18 +2,28 @@ import { AI_REVIEW_IMAGE_QUALITY_RULES } from '../common/ai-review-image-quality
 import { PRODUCT_TITLE_MAX_LENGTH } from '../common/product-title';
 import { PROMPT_VERSION } from './item-ai-review.types';
 
+/**
+ * Shared marketplace moderation rubric used by both the unified listing AI
+ * (draft creation) and the post-save review AI (fallback moderation).
+ */
+export const ITEM_AI_REVIEW_RUBRIC_RULES = [
+  'Decide exactly one of: approve, propose, reject.',
+  'approve — title, description, and images are aligned, appropriate, and meet strict marketplace quality standards.',
+  'propose — salvageable: suggest improved title and/or description and/or image cleanup (the seller can apply or dismiss before publishing).',
+  'reject — inappropriate, prohibited/counterfeit, mismatched product vs text, or image quality too poor to fix with cleanup alone.',
+  'Never recommend image cleanup (action=cleanup) for an image marked already_cleaned=true, or when cleanup_already_queued=true for the item.',
+  AI_REVIEW_IMAGE_QUALITY_RULES,
+  `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
+].join(' ');
+
+export const UNIFIED_LISTING_PROMPT_VERSION = `${PROMPT_VERSION}+unified-v1`;
+
 export function buildAiReviewSystemPrompt(): string {
   return [
     'You are a marketplace product moderator for Rendasua sale items.',
     'Review the product title, description, images, and price for alignment, quality, and appropriateness.',
-    'Decide exactly one of: approve, propose, reject.',
-    'approve — title, description, images, and price are aligned, appropriate, and meet strict marketplace quality standards.',
-    'propose — salvageable: suggest improved title and/or description and/or image cleanup, or a corrected price when the price looks clearly too low or too high for the product (the seller can fix it).',
-    'reject — inappropriate, mismatched product vs text, misleading price, or image quality too poor to fix with cleanup alone.',
-    'Never recommend image cleanup (action=cleanup) for an image marked already_cleaned=true, or when cleanup_already_queued=true for the item.',
-    AI_REVIEW_IMAGE_QUALITY_RULES,
-    'When the price looks wrong, add an issue with field=price (and set rubric.priceOk=false) and set proposedPrice to ONE realistic price as a plain number in the same currency as the item; use null when you cannot estimate it confidently. Never change the price in the title or description. The seller always decides.',
-    `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
+    ITEM_AI_REVIEW_RUBRIC_RULES,
+    'For post-save review, also check the price: when the price looks clearly too low or too high for the product, use propose (or reject if misleading), add an issue with field=price (and set rubric.priceOk=false) and set proposedPrice to ONE realistic price as a plain number in the same currency as the item; use null when you cannot estimate it confidently. Never change the price in the title or description. The seller always decides.',
     'Return JSON only matching the schema. Be concise in reason and issue messages.',
     `prompt_version=${PROMPT_VERSION}`,
   ].join(' ');
@@ -80,7 +90,7 @@ export function buildAiReviewUserPrompt(input: {
         descriptionOk: true,
         imagesOk: true,
         priceOk: true,
-        titleImageMatch: true,
+        appropriate: true,
       },
     }),
   ].join('\n');
