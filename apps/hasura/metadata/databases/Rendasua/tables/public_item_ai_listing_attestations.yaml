@@ -1,0 +1,10 @@
+table:
+  name: item_ai_listing_attestations
+  schema: public
+object_relationships:
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
+  - name: item
+    using:
+      foreign_key_constraint_on: item_id

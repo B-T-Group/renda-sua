@@ -14,6 +14,7 @@ import { ItemAiReviewAdminService } from './item-ai-review-admin.service';
 import { ItemAiReviewInternalController } from './item-ai-review-internal.controller';
 import { ItemAiReviewModelService } from './item-ai-review-model.service';
 import { ItemAiReviewQueueService } from './item-ai-review-queue.service';
+import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
 import { ItemAiReviewService } from './item-ai-review.service';
 import { ItemAiReviewSweeperService } from './item-ai-review-sweeper.service';
 
@@ -33,12 +34,14 @@ import { ItemAiReviewSweeperService } from './item-ai-review-sweeper.service';
   providers: [
     ItemAiReviewQueueService,
     ItemAiReviewModelService,
+    ItemAiListingAttestationService,
     ItemAiReviewService,
     ItemAiProposalService,
     ItemAiReviewAdminService,
     ItemAiReviewSweeperService,
   ],
   exports: [
+    ItemAiListingAttestationService,
     ItemAiReviewService,
     ItemAiReviewAdminService,
     ItemAiProposalService,

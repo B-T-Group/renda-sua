@@ -81,6 +81,7 @@
 - "!include public_google_product_categories.yaml"
 - "!include public_id_document_ai_reviews.yaml"
 - "!include public_item_ai_proposed_images.yaml"
+- "!include public_item_ai_listing_attestations.yaml"
 - "!include public_item_ai_reviews.yaml"
 - "!include public_item_appeals.yaml"
 - "!include public_item_categories.yaml"

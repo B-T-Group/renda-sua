@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Optional,
   Param,
   Patch,
   Post,
@@ -41,6 +42,11 @@ import { UpdateItemDto } from './dto/update-item.dto';
 import { CreateItemFromImageDto } from './dto/create-item-from-image.dto';
 import { CreateInventoryDto } from './dto/create-inventory.dto';
 import { QuickPublishDto } from './dto/quick-publish.dto';
+import {
+  ApplyDraftSuggestionDto,
+  DismissDraftSuggestionDto,
+} from './dto/draft-suggestion.dto';
+import { ItemAiListingAttestationService } from '../item-ai-review/item-ai-listing-attestation.service';
 import { UpdateItemPromotionDto } from './dto/update-item-promotion.dto';
 import { SetItemFavoriteDto } from './dto/set-item-favorite.dto';
 import { SetItemTagsDto } from './dto/set-item-tags.dto';
@@ -71,7 +77,9 @@ export class BusinessItemsController {
     private readonly accessService: BusinessItemsAccessService,
     private readonly transferService: BusinessLocationTransferService,
     private readonly businessAccountTypeService: BusinessAccountTypeService,
-    private readonly foodService: FoodService
+    private readonly foodService: FoodService,
+    @Optional()
+    private readonly attestationService?: ItemAiListingAttestationService
   ) {}
 
   @Get('business/account-type')
@@ -905,6 +913,95 @@ export class BusinessItemsController {
       }
     );
     return { success: true, data: result };
+  }
+
+  @Get('items/:id/draft-suggestions')
+  @ApiOperation({
+    summary:
+      'Get pre-publish unified AI suggestions and ready cleaned photos for a draft item',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  @ApiResponse({ status: 200, description: 'Draft suggestions retrieved' })
+  @ApiResponse({ status: 404, description: 'Item not found' })
+  async getDraftSuggestions(
+    @Param('id') itemId: string,
+    @Query('businessId') businessId: string | undefined
+  ) {
+    if (!this.attestationService) {
+      throw new HttpException(
+        { success: false, error: 'Draft suggestions unavailable' },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const data = await this.attestationService.getDraftSuggestions(
+      ctx.targetBusinessId,
+      itemId
+    );
+    return { success: true, data };
+  }
+
+  @Post('items/:id/draft-suggestions/apply')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Apply a server-vetted AI title or description suggestion to a draft item',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  @ApiBody({ type: ApplyDraftSuggestionDto })
+  @ApiResponse({ status: 200, description: 'Suggestion applied to draft' })
+  @ApiResponse({ status: 400, description: 'Suggestion unavailable or item not a draft' })
+  @ApiResponse({ status: 404, description: 'Item or attestation not found' })
+  @ApiResponse({ status: 410, description: 'Draft suggestions expired' })
+  async applyDraftSuggestion(
+    @Param('id') itemId: string,
+    @Query('businessId') businessId: string | undefined,
+    @Body() body: ApplyDraftSuggestionDto
+  ) {
+    if (!this.attestationService) {
+      throw new HttpException(
+        { success: false, error: 'Draft suggestions unavailable' },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const data = await this.attestationService.applyDraftSuggestion(
+      ctx.targetBusinessId,
+      itemId,
+      body.field
+    );
+    return { success: true, data };
+  }
+
+  @Post('items/:id/draft-suggestions/dismiss')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Dismiss a pre-publish AI suggestion on a draft item',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  @ApiBody({ type: DismissDraftSuggestionDto })
+  @ApiResponse({ status: 200, description: 'Suggestion dismissed on draft' })
+  @ApiResponse({ status: 400, description: 'Invalid input or item not a draft' })
+  @ApiResponse({ status: 404, description: 'Item or attestation not found' })
+  @ApiResponse({ status: 410, description: 'Draft suggestions expired' })
+  async dismissDraftSuggestion(
+    @Param('id') itemId: string,
+    @Query('businessId') businessId: string | undefined,
+    @Body() body: DismissDraftSuggestionDto
+  ) {
+    if (!this.attestationService) {
+      throw new HttpException(
+        { success: false, error: 'Draft suggestions unavailable' },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const data = await this.attestationService.dismissDraftSuggestion(
+      ctx.targetBusinessId,
+      itemId,
+      { field: body.field, imageId: body.imageId }
+    );
+    return { success: true, data };
   }
 
   @Put('items/:itemId/tags')

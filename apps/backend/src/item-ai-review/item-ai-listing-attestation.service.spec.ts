@@ -1,0 +1,348 @@
+import axios from 'axios';
+import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
+import { computeListingAttestationFingerprint } from './item-ai-listing-attestation.util';
+
+jest.mock('axios');
+const mockedAxios = axios as jest.Mocked<typeof axios>;
+
+describe('ItemAiListingAttestationService', () => {
+  const businessId = 'biz-1';
+  const itemId = 'item-1';
+  const futureIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+  const baseSnapshot = {
+    title: 'Nivea Body Lotion 400ml',
+    description: 'Rich moisturizing body lotion for dry skin.',
+    categoryName: 'Beauty',
+    subCategoryName: 'Skincare',
+    brandName: 'Nivea',
+    isUsed: false,
+    dimensions: '400ml',
+    photoLineage: ['img-1:uploads/orig-1.jpg'],
+  };
+
+  const baseFingerprint = computeListingAttestationFingerprint(baseSnapshot);
+
+  const makeAttestation = (overrides: Record<string, unknown> = {}) => ({
+    id: 'att-1',
+    item_id: itemId,
+    business_id: businessId,
+    fingerprint: baseFingerprint,
+    verdict: 'approve' as const,
+    reason: 'Aligned and marketplace ready',
+    alignment_score: 0.96,
+    rubric: { titleOk: true, descriptionOk: true, imagesOk: true, appropriate: true },
+    issues: [],
+    suggestions: {
+      proposedTitle: null,
+      proposedDescription: null,
+      imageActions: [],
+    },
+    suggestion_decisions: {},
+    confidence: {
+      name: 'high',
+      description: 'high',
+      categoryName: 'high',
+      subCategoryName: 'high',
+      brandName: 'high',
+      price: 'low',
+    },
+    vetted_snapshot: baseSnapshot,
+    prompt_version: 'item-ai-review-v4+unified-v1',
+    expires_at: futureIso,
+    used_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...overrides,
+  });
+
+  const makeFastPathItem = (overrides: Record<string, unknown> = {}) => ({
+    id: itemId,
+    name: 'Nivea Body Lotion 400ml',
+    description: 'Rich moisturizing body lotion for dry skin.',
+    price: 4500,
+    currency: 'XAF',
+    business_id: businessId,
+    moderation_status: 'pending',
+    ai_review_version: 0,
+    is_active: false,
+    is_used: false,
+    dimensions: '400ml',
+    item_sub_category: {
+      id: 10,
+      name: 'Skincare',
+      item_category: { id: 2, name: 'Beauty' },
+    },
+    brand: { id: 5, name: 'Nivea' },
+    business: { user_id: 'user-1', name: 'Test Shop' },
+    item_images: [
+      {
+        id: 'img-1',
+        image_url: 'https://cdn.example/orig-1.jpg',
+        display_order: 0,
+        s3_key: 'uploads/orig-1.jpg',
+        original_s3_key: null,
+        content_hash: 'hash-1',
+        width: 1024,
+        height: 1024,
+        validation_errors: [],
+        validation_warnings: [],
+        quality_score: 92,
+        is_ai_cleaned: false,
+      },
+    ],
+    ...overrides,
+  });
+
+  const createSut = () => {
+    const hasura = {
+      executeQuery: jest.fn(),
+      executeMutation: jest.fn(),
+    };
+    const activationValidation = {
+      assertItemCanActivateAsSystem: jest.fn().mockResolvedValue(undefined),
+    };
+    const imageLoader = {
+      loadFromBuffer: jest.fn().mockResolvedValue({
+        buffer: Buffer.from('png'),
+        width: 1024,
+        height: 1024,
+        format: 'png',
+        mimeType: 'image/png',
+        clientIndex: 0,
+      }),
+    };
+    const rekognitionModeration = {
+      analyzeBatch: jest
+        .fn()
+        .mockResolvedValue([{ clientIndex: 0, safe: true, categories: [] }]),
+    };
+
+    mockedAxios.get.mockResolvedValue({
+      status: 200,
+      data: Buffer.from('fake-jpeg'),
+      headers: { 'content-type': 'image/jpeg' },
+    } as any);
+
+    const service = new ItemAiListingAttestationService(
+      hasura as any,
+      activationValidation as any,
+      imageLoader as any,
+      rekognitionModeration as any
+    );
+
+    return {
+      service,
+      hasura,
+      activationValidation,
+      imageLoader,
+      rekognitionModeration,
+    };
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('approves fast-path when attestation matches, cleanup is closed, and server Rekognition passes', async () => {
+    const { service, hasura, rekognitionModeration } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res.eligible).toBe(true);
+    expect(rekognitionModeration.analyzeBatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays eligible after accepting AI photo cleanup on the same photo (Decision 6)', async () => {
+    const { service, hasura } = createSut();
+    const cleanedItem = makeFastPathItem({
+      item_images: [
+        {
+          id: 'img-1',
+          image_url: 'https://cdn.example/cleaned-1.jpg',
+          display_order: 0,
+          s3_key: 'cleaned/enhanced-1.jpg',
+          original_s3_key: 'uploads/orig-1.jpg',
+          content_hash: 'hash-1',
+          width: 1024,
+          height: 1024,
+          validation_errors: [],
+          validation_warnings: [],
+          quality_score: 95,
+          is_ai_cleaned: true,
+        },
+      ],
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: cleanedItem });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res.eligible).toBe(true);
+  });
+
+  it('falls back to review when an AI cleanup job is still open', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({
+        ai_image_cleanup_jobs: [{ id: 'job-1', status: 'ready_for_review' }],
+      });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({ eligible: false, reason: 'cleanup_job_open' });
+  });
+
+  it('falls back to review when title was edited by hand', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({
+        items_by_pk: makeFastPathItem({ name: 'Different Product Name' }),
+      });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({ eligible: false, reason: 'fingerprint_mismatch' });
+  });
+
+  it('falls back to review when server-side Rekognition flags an image (Decision 1)', async () => {
+    const { service, hasura, rekognitionModeration } = createSut();
+    rekognitionModeration.analyzeBatch.mockResolvedValueOnce([
+      { clientIndex: 0, safe: false, categories: ['Explicit'] },
+    ]);
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({
+      eligible: false,
+      reason: 'server_rekognition_flagged',
+    });
+  });
+
+  it('applies a server-stored title suggestion and updates the vetted fingerprint', async () => {
+    const { service, hasura } = createSut();
+    const att = makeAttestation({
+      verdict: 'propose',
+      suggestions: {
+        proposedTitle: 'Nivea Body Lotion 400ml Dry Skin',
+        proposedDescription: null,
+        imageActions: [],
+      },
+    });
+    const updatedAtt = makeAttestation({
+      verdict: 'propose',
+      suggestions: att.suggestions,
+      suggestion_decisions: {
+        title: {
+          status: 'applied',
+          value: 'Nivea Body Lotion 400ml Dry Skin',
+          decidedAt: '2026-12-25T16:00:00.000Z',
+        },
+      },
+    });
+
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Old', description: '' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [att] })
+      // getDraftSuggestions reload:
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Nivea Body Lotion 400ml Dry Skin', description: '' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [updatedAtt] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] });
+
+    hasura.executeMutation
+      .mockResolvedValueOnce({ update_items: { affected_rows: 1 } })
+      .mockResolvedValueOnce({ update_item_ai_listing_attestations_by_pk: { id: 'att-1' } });
+
+    const view = await service.applyDraftSuggestion(businessId, itemId, 'title');
+
+    expect(hasura.executeMutation).toHaveBeenCalledWith(
+      expect.stringContaining('UpdateDraftItemFields'),
+      expect.objectContaining({
+        changes: { name: 'Nivea Body Lotion 400ml Dry Skin' },
+      })
+    );
+    const expectedNewFp = computeListingAttestationFingerprint({
+      ...baseSnapshot,
+      title: 'Nivea Body Lotion 400ml Dry Skin',
+    });
+    expect(hasura.executeMutation).toHaveBeenCalledWith(
+      expect.stringContaining('UpdateAttestationDecisions'),
+      expect.objectContaining({
+        fingerprint: expectedNewFp,
+      })
+    );
+    expect(view.suggestionDecisions.title?.status).toBe('applied');
+  });
+
+  it('dismisses a suggestion on the draft and returns ready cleaned photos', async () => {
+    const { service, hasura } = createSut();
+    const att = makeAttestation({
+      verdict: 'propose',
+      suggestions: {
+        proposedTitle: 'Nivea Lotion',
+        proposedDescription: null,
+        imageActions: [],
+      },
+    });
+    const dismissedAtt = makeAttestation({
+      ...att,
+      suggestion_decisions: {
+        title: { status: 'dismissed', decidedAt: '2026-12-25T16:00:00.000Z' },
+      },
+    });
+
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Nivea', description: '' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [att] })
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Nivea', description: '' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [dismissedAtt] })
+      .mockResolvedValueOnce({
+        ai_image_cleanup_jobs: [
+          {
+            id: 'job-1',
+            status: 'ready_for_review',
+            results: [
+              {
+                id: 'res-1',
+                item_image_id: 'img-1',
+                original_image_url: 'https://cdn.example/orig.jpg',
+                cleaned_image_url: 'https://cdn.example/cleaned.jpg',
+                confidence_tier: 'high',
+                status: 'ready',
+              },
+            ],
+          },
+        ],
+      });
+
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_item_ai_listing_attestations_by_pk: { id: 'att-1' },
+    });
+
+    const view = await service.dismissDraftSuggestion(businessId, itemId, {
+      field: 'title',
+    });
+    expect(view.suggestionDecisions.title?.status).toBe('dismissed');
+    expect(view.openCleanupJobStatus).toBe('ready_for_review');
+    expect(view.readyCleanedPhotos).toHaveLength(1);
+    expect(view.readyCleanedPhotos[0].cleanedImageUrl).toBe(
+      'https://cdn.example/cleaned.jpg'
+    );
+  });
+});

@@ -46,6 +46,8 @@ import { TextDetectionValidator } from './validators/text-detection.validator';
     ImageValidationService,
     DuplicateImageDetectorService,
     ItemActivationValidationService,
+    ImageLoaderService,
+    RekognitionModerationService,
   ],
 })
 export class ImageValidationModule {}

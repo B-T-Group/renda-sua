@@ -11,6 +11,21 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 @Injectable()
 export class ImageLoaderService {
+  async loadFromBuffer(
+    buffer: Buffer,
+    mimeType: string,
+    fileName: string | undefined,
+    clientIndex: number
+  ): Promise<ValidatedImage> {
+    if (buffer.length > MAX_BYTES) {
+      throw new HttpException(
+        'Image exceeds maximum size of 10MB',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    return this.normalize(buffer, mimeType, fileName, clientIndex);
+  }
+
   async loadFromBase64(
     data: string,
     mimeType: string,

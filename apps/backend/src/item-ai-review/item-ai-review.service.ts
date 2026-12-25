@@ -23,6 +23,7 @@ import {
   categoryFromAiIssues,
 } from '../item-appeals/item-recovery.constants';
 import { stripRedundantCleanupRecommendations } from './strip-redundant-cleanup-recommendations';
+import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
 import {
   AiReviewModelResult,
   ItemForAiReview,
@@ -44,7 +45,9 @@ export class ItemAiReviewService {
     private readonly collectionAutoAssignService: CollectionAutoAssignService,
     private readonly itemRejections: ItemRejectionsService,
     @Optional()
-    private readonly representativeCompensationService?: RepresentativeCompensationService
+    private readonly representativeCompensationService?: RepresentativeCompensationService,
+    @Optional()
+    private readonly attestationService?: ItemAiListingAttestationService
   ) {}
 
   isEnabled(): boolean {
@@ -111,6 +114,84 @@ export class ItemAiReviewService {
    * Does not auto-resubmit already-rejected items (admin or AI) — only
    * deferred `ai_reviewing` / still-`pending` queues.
    */
+  /**
+   * Attempt instant fast-path approval for an item published with a valid
+   * unified listing AI attestation. Returns true if approved immediately,
+   * or false to fall back to the standard post-save SQS review pipeline.
+   */
+  async tryFastPathApproval(itemId: string): Promise<boolean> {
+    if (!this.isEnabled() || !this.attestationService) {
+      return false;
+    }
+    try {
+      const evaluation =
+        await this.attestationService.evaluateFastPathForItem(itemId);
+      if (!evaluation.eligible) {
+        this.logger.debug(
+          `Fast-path skipped for ${itemId}: ${evaluation.reason}`
+        );
+        return false;
+      }
+
+      const consumed = await this.attestationService.consumeAttestation(
+        evaluation.attestation.id
+      );
+      if (!consumed) {
+        return false;
+      }
+
+      const { item, attestation } = evaluation;
+      const reviewId = await this.createRunningReview(
+        item,
+        attestation.prompt_version
+      );
+      const modelResult: AiReviewModelResult = {
+        decision: 'approve',
+        reason:
+          attestation.reason || 'Approved via unified listing AI attestation',
+        issues: attestation.issues ?? [],
+        proposedTitle: attestation.suggestions?.proposedTitle ?? null,
+        proposedDescription:
+          attestation.suggestions?.proposedDescription ?? null,
+        imageActions: attestation.suggestions?.imageActions ?? [],
+        alignmentScore: attestation.alignment_score ?? undefined,
+        rubric: attestation.rubric ?? undefined,
+      };
+      await this.completeReview(reviewId, 'approved', modelResult, {
+        provider: 'unified_listing_fast_path',
+        attestationId: attestation.id,
+        verdict: attestation.verdict,
+      });
+
+      const now = new Date().toISOString();
+      const patchRes = await this.hasura.executeMutation<{
+        update_items: { affected_rows: number };
+      }>(Q.APPLY_FAST_PATH_APPROVAL_IF_PENDING_OR_REVIEWING, {
+        id: item.id,
+        moderatedAt: now,
+        source: 'ai',
+        aiReviewedAt: now,
+      });
+      if ((patchRes.update_items?.affected_rows ?? 0) < 1) {
+        this.logger.warn(
+          `Skipped fast-path approve for ${item.id}; item left pending/ai_reviewing`
+        );
+        return false;
+      }
+
+      await this.runApproveSideEffects(item);
+      return true;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `Fast-path approval error for ${itemId}, falling back to review: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return false;
+    }
+  }
+
+
   async resumeReviewAfterCleanup(itemId: string): Promise<void> {
     if (!this.isEnabled()) return;
     if (await this.isCleanupJobOpen(itemId)) {
@@ -121,6 +202,13 @@ export class ItemAiReviewService {
     }
     const row = await this.loadModerationRow(itemId);
     if (!row) return;
+    if (
+      row.moderation_status === 'ai_reviewing' ||
+      row.moderation_status === 'pending'
+    ) {
+      const fastApproved = await this.tryFastPathApproval(itemId);
+      if (fastApproved) return;
+    }
     if (row.moderation_status === 'ai_reviewing') {
       await this.enqueueExistingReview(itemId, row.ai_review_version);
       return;
@@ -420,7 +508,10 @@ export class ItemAiReviewService {
     return row;
   }
 
-  private async createRunningReview(item: ItemForAiReview): Promise<string> {
+  private async createRunningReview(
+    item: ItemForAiReview,
+    promptVersion: string = PROMPT_VERSION
+  ): Promise<string> {
     const snapshot = {
       title: item.name,
       description: item.description,
@@ -441,7 +532,7 @@ export class ItemAiReviewService {
     }>(Q.INSERT_AI_REVIEW_RUNNING, {
       itemId: item.id,
       reviewVersion: item.ai_review_version,
-      promptVersion: PROMPT_VERSION,
+      promptVersion,
       inputSnapshot: snapshot,
     });
     const id = r.insert_item_ai_reviews_one?.id;
@@ -486,6 +577,10 @@ export class ItemAiReviewService {
       );
       return;
     }
+    await this.runApproveSideEffects(item);
+  }
+
+  private async runApproveSideEffects(item: ItemForAiReview): Promise<void> {
     void this.itemRejections.noteApproved(item.id, 'ai');
     await this.notifications.sendSaleItemApprovedEmail({
       itemId: item.id,
