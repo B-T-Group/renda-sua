@@ -61,3 +61,34 @@ describe('item AI review price handling', () => {
     expect(parse('   ')).toBeNull();
   });
 });
+
+describe('item AI review resolution and no-op suggestion rules', () => {
+  it('does not label missing dimensions as unknown and tells the model not to guess resolution', () => {
+    const user = buildAiReviewUserPrompt({
+      title: 'Visine Sterile Red Eye Relief Eye Drops',
+      description: '',
+      price: 1,
+      currency: 'XAF',
+      images: [{ id: 'img-1', width: null, height: null }],
+    });
+    expect(user).toContain('dimensions=not_provided');
+    expect(user).not.toContain('dimensions=unknown');
+    const known = buildAiReviewUserPrompt({
+      title: 'T',
+      description: '',
+      price: 1,
+      currency: 'XAF',
+      images: [{ id: 'img-1', width: 1200, height: 900 }],
+    });
+    expect(known).toContain('dimensions=1200x900');
+    expect(buildAiReviewSystemPrompt()).toContain(
+      'never propose or reject because pixel resolution is unknown'
+    );
+  });
+
+  it('tells the model never to propose a title or description identical to the current one', () => {
+    expect(buildAiReviewSystemPrompt()).toContain(
+      'never return a proposedTitle or proposedDescription identical to the current title or description'
+    );
+  });
+});

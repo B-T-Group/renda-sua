@@ -1468,7 +1468,7 @@ ${imageMetadata?.length ? `
 Image moderation metadata (cleanup_already_queued=${cleanupAlreadyQueued ? 'true' : 'false'}):
 ${imageMetadata
   .map((img, i) => {
-    const dims = img.width && img.height ? `${img.width}x${img.height}` : 'unknown';
+    const dims = img.width && img.height ? `${img.width}x${img.height}` : 'not_provided';
     const errs = img.validationErrors ? JSON.stringify(img.validationErrors) : '[]';
     const warns = img.validationWarnings ? JSON.stringify(img.validationWarnings) : '[]';
     return `Image ${i + 1} id=${img.id} dimensions=${dims} quality=${img.qualityScore ?? 'n/a'} already_cleaned=${img.alreadyCleaned ? 'true' : 'false'} validation_errors=${errs} validation_warnings=${warns}`;

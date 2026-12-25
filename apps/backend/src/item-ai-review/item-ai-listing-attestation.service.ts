@@ -15,6 +15,7 @@ import {
   hasStoredValidationErrors,
 } from '../common/ai-review-image-quality.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { dropIdenticalSuggestion } from './strip-identical-copy-suggestions';
 import { ItemActivationValidationService } from '../image-validation/item-activation-validation.service';
 import { ImageLoaderService } from '../image-validation/services/image-loader.service';
 import { RekognitionModerationService } from '../image-validation/services/rekognition-moderation.service';
@@ -215,8 +216,14 @@ export class ItemAiListingAttestationService {
     const expiresAt = new Date(now.getTime() + ATTESTATION_TTL_MS).toISOString();
 
     const suggestions: AttestationSuggestions = {
-      proposedTitle: review.proposedTitle ?? null,
-      proposedDescription: review.proposedDescription ?? null,
+      proposedTitle: dropIdenticalSuggestion(
+        review.proposedTitle,
+        vettedSnapshot.title
+      ),
+      proposedDescription: dropIdenticalSuggestion(
+        review.proposedDescription,
+        vettedSnapshot.description
+      ),
       imageActions: review.imageActions ?? [],
     };
 
@@ -274,11 +281,13 @@ export class ItemAiListingAttestationService {
       verdict: activeAtt?.verdict ?? null,
       reason: activeAtt?.reason ?? null,
       issues: activeAtt?.issues ?? [],
-      suggestions: activeAtt?.suggestions ?? {
-        proposedTitle: null,
-        proposedDescription: null,
-        imageActions: [],
-      },
+      suggestions: activeAtt
+        ? dropIdenticalCopyFromSuggestions(activeAtt.suggestions, item)
+        : {
+            proposedTitle: null,
+            proposedDescription: null,
+            imageActions: [],
+          },
       suggestionDecisions: activeAtt?.suggestion_decisions ?? {},
       confidence: activeAtt?.confidence ?? null,
       expiresAt: activeAtt?.expires_at ?? null,
@@ -427,7 +436,10 @@ export class ItemAiListingAttestationService {
       att.suggestions,
       att.suggestion_decisions
     );
-    if (!verdictCheck.eligible) {
+    if (
+      !verdictCheck.eligible &&
+      !verdictCheck.reason?.startsWith('unresolved_suggestion:')
+    ) {
       return {
         eligible: false,
         reason: verdictCheck.reason ?? 'verdict_not_eligible',
@@ -454,6 +466,25 @@ export class ItemAiListingAttestationService {
     }
     if (item.business_id !== att.business_id) {
       return { eligible: false, reason: 'business_mismatch' };
+    }
+
+    // A stored suggestion identical to the current copy is not actionable, so
+    // it must not block fast-path approval as an "unresolved" suggestion.
+    if (
+      verdictCheck.reason?.startsWith('unresolved_suggestion:') &&
+      isAttestationVerdictEligibleForFastPath(
+        att.verdict,
+        dropIdenticalCopyFromSuggestions(att.suggestions, item),
+        att.suggestion_decisions
+      ).eligible
+    ) {
+      verdictCheck.eligible = true;
+    }
+    if (!verdictCheck.eligible) {
+      return {
+        eligible: false,
+        reason: verdictCheck.reason ?? 'verdict_not_eligible',
+      };
     }
 
     const images = item.item_images ?? [];
@@ -654,7 +685,7 @@ export class ItemAiListingAttestationService {
         status: string;
         results: Array<{
           id: string;
-          item_image_id: string;
+          business_image_id: string | null;
           original_image_url: string | null;
           cleaned_image_url: string | null;
           confidence_tier: string | null;
@@ -669,15 +700,36 @@ export class ItemAiListingAttestationService {
     }
     return {
       openJobStatus: job.status,
-      readyCleanedPhotos: (job.results ?? []).map((r) => ({
-        jobId: job.id,
-        resultId: r.id,
-        itemImageId: r.item_image_id,
-        originalImageUrl: r.original_image_url,
-        cleanedImageUrl: r.cleaned_image_url,
-        confidenceTier: r.confidence_tier,
-        status: r.status,
-      })),
+      readyCleanedPhotos: (job.results ?? [])
+        .filter((r) => !!r.business_image_id)
+        .map((r) => ({
+          jobId: job.id,
+          resultId: r.id,
+          itemImageId: r.business_image_id as string,
+          originalImageUrl: r.original_image_url,
+          cleanedImageUrl: r.cleaned_image_url,
+          confidenceTier: r.confidence_tier,
+          status: r.status,
+        })),
     };
   }
+}
+
+/**
+ * Hide title/description suggestions that match the item's current copy
+ * (trim, collapse whitespace, ignore case), including attestations stored
+ * before identical suggestions were stripped at write time.
+ */
+function dropIdenticalCopyFromSuggestions(
+  suggestions: AttestationSuggestions | null | undefined,
+  item: { name?: string | null; description?: string | null }
+): AttestationSuggestions {
+  return {
+    proposedTitle: dropIdenticalSuggestion(suggestions?.proposedTitle, item.name),
+    proposedDescription: dropIdenticalSuggestion(
+      suggestions?.proposedDescription,
+      item.description
+    ),
+    imageActions: suggestions?.imageActions ?? [],
+  };
 }

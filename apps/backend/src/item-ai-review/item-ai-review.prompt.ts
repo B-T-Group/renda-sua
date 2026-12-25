@@ -12,6 +12,8 @@ export const ITEM_AI_REVIEW_RUBRIC_RULES = [
   'propose — salvageable: suggest improved title and/or description and/or image cleanup (the seller can apply or dismiss before publishing).',
   'reject — inappropriate, prohibited/counterfeit, mismatched product vs text, or image quality too poor to fix with cleanup alone.',
   'Never recommend image cleanup (action=cleanup) for an image marked already_cleaned=true, or when cleanup_already_queued=true for the item.',
+  'Pixel dimensions are verified deterministically by the backend. When an image line says dimensions=not_provided, do not guess, infer, or mention that the resolution is unknown, and never propose or reject because pixel resolution is unknown; judge only what is visible in the image (clarity, blur, lighting, background). Apply the pixel-resolution rules only when dimensions are given.',
+  'Only suggest a title or description that is meaningfully different from the current one. proposedTitle MUST be null when the current title is already good, and proposedDescription MUST be null when the current description is already good; never return a proposedTitle or proposedDescription identical to the current title or description.',
   AI_REVIEW_IMAGE_QUALITY_RULES,
   `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
 ].join(' ');
@@ -54,7 +56,7 @@ export function buildAiReviewUserPrompt(input: {
         ? JSON.stringify(img.validationWarnings)
         : '[]';
       const dims =
-        img.width && img.height ? `${img.width}x${img.height}` : 'unknown';
+        img.width && img.height ? `${img.width}x${img.height}` : 'not_provided';
       return `Image ${i + 1} id=${img.id} dimensions=${dims} quality=${img.qualityScore ?? 'n/a'} already_cleaned=${img.alreadyCleaned ? 'true' : 'false'} validation_errors=${errs} validation_warnings=${warnings}`;
     })
     .join('\n');

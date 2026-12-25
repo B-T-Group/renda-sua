@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
 import { computeListingAttestationFingerprint } from './item-ai-listing-attestation.util';
+import * as AQ from './item-ai-listing-attestation.queries';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -320,7 +321,7 @@ describe('ItemAiListingAttestationService', () => {
             results: [
               {
                 id: 'res-1',
-                item_image_id: 'img-1',
+                business_image_id: 'img-1',
                 original_image_url: 'https://cdn.example/orig.jpg',
                 cleaned_image_url: 'https://cdn.example/cleaned.jpg',
                 confidence_tier: 'high',
@@ -344,5 +345,70 @@ describe('ItemAiListingAttestationService', () => {
     expect(view.readyCleanedPhotos[0].cleanedImageUrl).toBe(
       'https://cdn.example/cleaned.jpg'
     );
+  });
+
+  it('reads ready cleaned photos through business_image_id and maps it to itemImageId (NODE-NESTJS-54)', async () => {
+    const { service, hasura } = createSut();
+    expect(AQ.GET_DRAFT_CLEANUP_STATE).toContain('business_image_id');
+    expect(AQ.GET_DRAFT_CLEANUP_STATE).not.toMatch(/\bitem_image_id\b/);
+
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Nivea', description: '' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [] })
+      .mockResolvedValueOnce({
+        ai_image_cleanup_jobs: [
+          {
+            id: 'job-1',
+            status: 'ready_for_review',
+            results: [
+              {
+                id: 'res-1',
+                business_image_id: 'img-1',
+                original_image_url: 'https://cdn.example/orig.jpg',
+                cleaned_image_url: 'https://cdn.example/cleaned.jpg',
+                confidence_tier: 'high',
+                status: 'ready',
+              },
+            ],
+          },
+        ],
+      });
+
+    const view = await service.getDraftSuggestions(businessId, itemId);
+    expect(view.readyCleanedPhotos).toEqual([
+      {
+        jobId: 'job-1',
+        resultId: 'res-1',
+        itemImageId: 'img-1',
+        originalImageUrl: 'https://cdn.example/orig.jpg',
+        cleanedImageUrl: 'https://cdn.example/cleaned.jpg',
+        confidenceTier: 'high',
+        status: 'ready',
+      },
+    ]);
+  });
+
+  it('hides stored draft title/description suggestions identical to the current draft copy', async () => {
+    const { service, hasura } = createSut();
+    const att = makeAttestation({
+      verdict: 'propose',
+      suggestions: {
+        proposedTitle: 'nivea  lotion ',
+        proposedDescription: 'Soft skin',
+        imageActions: [],
+      },
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Nivea Lotion', description: 'Soft skin' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [att] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] });
+
+    const view = await service.getDraftSuggestions(businessId, itemId);
+    expect(view.suggestions.proposedTitle).toBeNull();
+    expect(view.suggestions.proposedDescription).toBeNull();
   });
 });
