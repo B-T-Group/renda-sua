@@ -24,6 +24,7 @@ import { formatOrderTimeWindowLabel } from '../../utils/businessOrderListDisplay
 import { orderItemImageUrl, orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
 import type { OrdersListLayout } from '../../utils/ordersListLayout';
 import { BusinessOrderRowActions } from './BusinessOrderRowActions';
+import { isCashAtPickupOrder } from '../../utils/cashAtPickup';
 import { OrderGlanceChips } from './OrderGlanceChips';
 
 /**
@@ -151,14 +152,28 @@ export function BusinessOrderCompactRow({
       {children}
     </Pressable>
   );
+  // Ready Cash at Pickup: show both merchant outcomes (cash received / no-show), stacked full width under the row.
+  const cashReady =
+    !hideActions &&
+    status === 'ready_for_pickup' &&
+    order.fulfillment_method === 'pickup' &&
+    isCashAtPickupOrder(order);
   const wrap = (children: ReactNode) => (
     <View style={{ marginBottom: spacing.xs }} testID={'order-row-' + order.id}>
       <View style={cardStyle}>
         <View style={{ width: 4, backgroundColor: stripe }} />
-        {children}
+        <View style={styles.rowBody}>
+          <View style={styles.rowMain}>{children}</View>
+          {cashReady ? (
+            <View style={styles.cashActions} testID={'order-row-cash-actions-' + order.id}>
+              <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="full" />
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   );
+  const rowActionsHidden = hideActions || cashReady;
 
   if (layout === 'compact') {
     return wrap(
@@ -217,7 +232,7 @@ export function BusinessOrderCompactRow({
           <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPressDetails}>
             <Money testID={'order-row-amount-' + order.id} amount={amount} currency={currency} size="md" numberOfLines={1} />
           </Pressable>
-          {hideActions ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />}
+          {rowActionsHidden ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />}
         </View>
       </>
     );
@@ -283,7 +298,7 @@ export function BusinessOrderCompactRow({
           </>
         )}
         <View style={[styles.tableActions, { width: c.actions }]}>
-          {hideActions ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />}
+          {rowActionsHidden ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" />}
         </View>
       </>
     );
@@ -325,7 +340,7 @@ export function BusinessOrderCompactRow({
         </>
       )}
       <View style={[styles.tableActions, { width: c.actions }]}>
-        {hideActions ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" showSecondary />}
+        {rowActionsHidden ? null : <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} variant="inline" showSecondary />}
       </View>
     </>
   );
@@ -372,6 +387,9 @@ export function BusinessOrdersTableHeader({ layout }: { layout: OrdersListLayout
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
+  rowBody: { flex: 1, minWidth: 0 },
+  rowMain: { flexDirection: 'row', flexGrow: 1 },
+  cashActions: { paddingLeft: 12, paddingRight: 12, paddingBottom: 10 },
   compactInfo: { flex: 1, minWidth: 0, paddingVertical: 10, paddingLeft: 12, paddingRight: 8 },
   itemLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
   thumb: { width: 28, height: 28, borderRadius: 6 },
