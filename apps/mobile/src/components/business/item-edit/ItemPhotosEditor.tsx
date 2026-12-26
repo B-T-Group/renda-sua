@@ -278,28 +278,41 @@ export function ItemPhotosEditor({
                   ? t('business.itemEdit.photos.isCover', 'This is the cover')
                   : t('business.itemEdit.photos.makeCover', 'Make cover')}
               </Button>
-              <View style={{ gap: spacing.sm }}>
-                {backgroundRemovalEnabled ? (
+              {selected.is_url_imported === true ? (
+                <Text
+                  variant="bodySmall"
+                  style={{ color: colors.text.secondary }}
+                  testID="item-photo-url-imported-note"
+                >
+                  {t(
+                    'business.urlImport.aiCleanupUnavailableShort',
+                    'Imported from URL — AI cleanup isn’t available.'
+                  )}
+                </Text>
+              ) : (
+                <View style={{ gap: spacing.sm }}>
+                  {backgroundRemovalEnabled ? (
+                    <Button
+                      mode="outlined"
+                      icon="image-off-outline"
+                      disabled={busySelected || hasRembg || openKinds.includes('rembg')}
+                      onPress={() => void cleanup(selected, 'rembg')}
+                      testID="item-photo-rembg"
+                    >
+                      {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
+                    </Button>
+                  ) : null}
                   <Button
                     mode="outlined"
-                    icon="image-off-outline"
-                    disabled={busySelected || hasRembg || openKinds.includes('rembg')}
-                    onPress={() => void cleanup(selected, 'rembg')}
-                    testID="item-photo-rembg"
+                    icon="auto-fix"
+                    disabled={busySelected || hasEnhanced || openKinds.includes('ai') || aiTokens <= 0}
+                    onPress={() => void cleanup(selected, 'ai')}
+                    testID="item-photo-ai"
                   >
-                    {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
+                    {t('business.itemEdit.photos.aiCleanup', 'AI cleanup · 1 token')}
                   </Button>
-                ) : null}
-                <Button
-                  mode="outlined"
-                  icon="auto-fix"
-                  disabled={busySelected || hasEnhanced || openKinds.includes('ai') || aiTokens <= 0}
-                  onPress={() => void cleanup(selected, 'ai')}
-                  testID="item-photo-ai"
-                >
-                  {t('business.itemEdit.photos.aiCleanup', 'AI cleanup · 1 token')}
-                </Button>
-              </View>
+                </View>
+              )}
               {hasRembg || hasEnhanced ? (
                 <ImageActiveVersionPicker
                   value={activeVersionOf(selected)}
