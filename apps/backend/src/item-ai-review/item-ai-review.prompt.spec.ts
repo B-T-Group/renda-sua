@@ -1,5 +1,6 @@
 import { ItemAiReviewModelService } from './item-ai-review-model.service';
 import {
+  ITEM_AI_REVIEW_RUBRIC_RULES,
   buildAiReviewSystemPrompt,
   buildAiReviewUserPrompt,
 } from './item-ai-review.prompt';
@@ -90,5 +91,40 @@ describe('item AI review resolution and no-op suggestion rules', () => {
     expect(buildAiReviewSystemPrompt()).toContain(
       'never return a proposedTitle or proposedDescription identical to the current title or description'
     );
+  });
+});
+
+describe('item AI review language and cosmetic rewrite rules', () => {
+  const rules = [
+    'Keep the language of the listing',
+    'proposedTitle and proposedDescription MUST be written in the same language as the current title and description',
+    'Never translate valid copy into another language',
+    'never propose a cosmetic, minor, or near-identical rewrite',
+    'Never rephrase, polish, paraphrase, translate, or otherwise rewrite copy that is already good',
+  ];
+
+  it('includes the language-preservation and no-cosmetic-rewrite rules in the shared rubric and post-save system prompt', () => {
+    const system = buildAiReviewSystemPrompt();
+    for (const rule of rules) {
+      expect(ITEM_AI_REVIEW_RUBRIC_RULES).toContain(rule);
+      expect(system).toContain(rule);
+    }
+  });
+
+  it('repeats the language and substantive-defect reminder in the post-save user prompt', () => {
+    const user = buildAiReviewUserPrompt({
+      title: "Palmer's Cocoa Butter Formula",
+      description: 'Crème hydratante.',
+      price: 1,
+      currency: 'XAF',
+      images: [],
+    });
+    expect(user).toContain(
+      'Keep any proposedTitle or proposedDescription in the same language as the Title and Description above'
+    );
+  });
+
+  it('bumps the prompt version for the new rules', () => {
+    expect(buildAiReviewSystemPrompt()).toContain('prompt_version=item-ai-review-v5');
   });
 });
