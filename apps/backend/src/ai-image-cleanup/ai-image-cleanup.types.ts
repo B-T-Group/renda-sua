@@ -106,6 +106,7 @@ export type VersionedImageRow = {
   active_version: ImageActiveVersion;
   is_ai_cleaned: boolean;
   is_rembg_cleaned?: boolean;
+  is_url_imported?: boolean;
   rembg_at?: string | null;
   reverted_at: string | null;
   content_hash?: string | null;
