@@ -1,25 +1,17 @@
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
+import {
+  AddItemExtraDetailsForm,
+  type ExtraDetailsInput,
+} from './AddItemExtraDetailsForm';
 import type { ProcessingStageState as ProcessingStage } from '../../../utils/productCreateProcessing';
 
-export interface ExtraDetailsInput {
-  name: string;
-  details?: string;
-}
+export type { ExtraDetailsInput } from './AddItemExtraDetailsForm';
 
 export interface AddItemBuildingStepProps {
   photoUri?: string | null;
@@ -35,6 +27,8 @@ export interface AddItemBuildingStepProps {
   retryingWithDetails?: boolean;
   /** Initial name (if any) to prefill in the extra-details prompt. */
   initialName?: string;
+  /** Initial extra details to prefill in the extra-details prompt. */
+  initialDetails?: string;
   onRetryWithDetails?: (input: ExtraDetailsInput) => void;
   onContinueManually?: (input: ExtraDetailsInput) => void;
   /** Captures only: freeze the scan line. */
@@ -68,6 +62,7 @@ export function AddItemBuildingStep({
   needsExtraDetails = false,
   retryingWithDetails = false,
   initialName = '',
+  initialDetails = '',
   onRetryWithDetails,
   onContinueManually,
   disableAnimation,
@@ -75,15 +70,6 @@ export function AddItemBuildingStep({
   const { t } = useTranslation();
   const { colors, spacing, swiftRadius } = useTheme();
   const scan = useRef(new Animated.Value(0.35)).current;
-  const [extraName, setExtraName] = useState(initialName);
-  const [extraDetails, setExtraDetails] = useState('');
-
-  useEffect(() => {
-    if (initialName && !extraName) {
-      setExtraName(initialName);
-    }
-  }, [initialName, extraName]);
-
   const showPrompt = needsExtraDetails && !failed;
 
   useEffect(() => {
@@ -111,137 +97,15 @@ export function AddItemBuildingStep({
   }, [disableAnimation, failed, retryingWithDetails, scan, showPrompt]);
 
   if (showPrompt) {
-    const canRetryWithDetails =
-      extraName.trim().length > 0 && !retryingWithDetails;
     return (
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={[
-            styles.promptRoot,
-            { padding: spacing.lg, gap: spacing.md },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.promptHeader}>
-            {photoUri ? (
-              <Image
-                source={{ uri: photoUri }}
-                style={[
-                  styles.promptThumb,
-                  { backgroundColor: colors.primaryTint },
-                ]}
-              />
-            ) : null}
-            <View style={{ flex: 1 }}>
-              <Text
-                variant="headlineSmall"
-                style={{
-                  color: colors.text.primary,
-                  fontFamily: fontFamily.displayBold,
-                }}
-              >
-                {t(
-                  'business.addItem.building.needsDetailsTitle',
-                  'Tell us a bit more'
-                )}
-              </Text>
-              <Text
-                variant="bodyMedium"
-                style={{ color: colors.text.secondary, marginTop: 4 }}
-              >
-                {t(
-                  'business.addItem.building.needsDetailsSubtitle',
-                  'We couldn’t identify everything from the photo alone. Add the item name so we can try again.'
-                )}
-              </Text>
-            </View>
-          </View>
-
-          <TextInput
-            mode="outlined"
-            multiline
-            label={t(
-              'business.addItem.building.itemNameLabel',
-              'Item name'
-            )}
-            placeholder={t(
-              'business.addItem.building.itemNamePlaceholder',
-              'e.g. Samsung Galaxy A15 128GB, Ndolé with fish'
-            )}
-            value={extraName}
-            onChangeText={(text) => setExtraName(text.replace(/[\r\n]+/g, ' '))}
-            disabled={retryingWithDetails}
-            returnKeyType="next"
-            testID="autofill-extra-name-input"
-          />
-
-          <TextInput
-            mode="outlined"
-            label={t(
-              'business.addItem.building.extraDetailsLabel',
-              'Extra details (optional)'
-            )}
-            placeholder={t(
-              'business.addItem.building.extraDetailsPlaceholder',
-              'Brand, size, flavor or condition'
-            )}
-            value={extraDetails}
-            onChangeText={setExtraDetails}
-            disabled={retryingWithDetails}
-            multiline
-            numberOfLines={2}
-            testID="autofill-extra-details-input"
-          />
-
-          <View style={{ marginTop: spacing.xs, gap: spacing.xs }}>
-            <Button
-              mode="contained"
-              icon={retryingWithDetails ? undefined : 'auto-fix'}
-              loading={retryingWithDetails}
-              disabled={!canRetryWithDetails}
-              onPress={() =>
-                onRetryWithDetails?.({
-                  name: extraName,
-                  details: extraDetails,
-                })
-              }
-              style={swiftRadius.button}
-              contentStyle={styles.btn}
-              testID="autofill-retry-with-details-btn"
-            >
-              {retryingWithDetails
-                ? t(
-                    'business.addItem.building.retryingWithDetails',
-                    'Trying again…'
-                  )
-                : t(
-                    'business.addItem.building.retryWithDetails',
-                    'Retry with details'
-                  )}
-            </Button>
-
-            <Button
-              mode="text"
-              disabled={retryingWithDetails}
-              onPress={() =>
-                onContinueManually?.({
-                  name: extraName,
-                  details: extraDetails,
-                })
-              }
-              testID="autofill-fill-manually-btn"
-            >
-              {t(
-                'business.addItem.building.fillManually',
-                'Fill in manually'
-              )}
-            </Button>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <AddItemExtraDetailsForm
+        photoUri={photoUri}
+        initialName={initialName}
+        initialDetails={initialDetails}
+        retryingWithDetails={retryingWithDetails}
+        onRetryWithDetails={onRetryWithDetails}
+        onContinueManually={onContinueManually}
+      />
     );
   }
 
@@ -408,9 +272,6 @@ export function AddItemBuildingStep({
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  promptRoot: { flexGrow: 1, justifyContent: 'center' },
-  promptHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  promptThumb: { width: 72, height: 72, borderRadius: 14 },
   photo: { borderRadius: 24, overflow: 'hidden' },
   scan: {
     position: 'absolute',

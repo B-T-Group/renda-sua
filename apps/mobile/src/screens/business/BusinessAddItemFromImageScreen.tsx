@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { ActivityIndicator, Snackbar } from 'react-native-paper';
 import { AddItemBuildingStep } from '../../components/business/add-item/AddItemBuildingStep';
+import { AddItemExtraDetailsForm } from '../../components/business/add-item/AddItemExtraDetailsForm';
 import { AddItemLooksRightStep } from '../../components/business/add-item/AddItemLooksRightStep';
 import { AddItemSuccessStep } from '../../components/business/add-item/AddItemSuccessStep';
 import { AddItemUploadStep } from '../../components/business/add-item/AddItemUploadStep';
@@ -98,7 +99,16 @@ export default function BusinessAddItemFromImageScreen() {
       onBack={wizard.goBack}
       onRestart={wizard.step < SALE_STEP.done ? handleRestart : undefined}
     >
-      {wizard.step === SALE_STEP.photos ? (
+      {wizard.step === SALE_STEP.photos && wizard.editingPhotoDetails ? (
+        <AddItemExtraDetailsForm
+          fromPhotos
+          photoUri={wizard.assets[0]?.uri}
+          initialName={wizard.form.name}
+          initialDetails={wizard.sellerDetails.details ?? ''}
+          onRetryWithDetails={wizard.savePhotoDetails}
+          onBackToPhotos={wizard.closePhotoDetails}
+        />
+      ) : wizard.step === SALE_STEP.photos ? (
         <AddItemUploadStep
           assets={wizard.assets}
           busy={wizard.busy}
@@ -114,6 +124,15 @@ export default function BusinessAddItemFromImageScreen() {
           onRemove={wizard.removeAssetAt}
           onSetMain={wizard.setMainAt}
           onContinue={() => void wizard.startProcessing()}
+          onAddDetails={wizard.openPhotoDetails}
+          savedDetails={
+            wizard.sellerDetails.name
+              ? {
+                  name: wizard.form.name || wizard.sellerDetails.name,
+                  details: wizard.sellerDetails.details,
+                }
+              : undefined
+          }
           uploadedFlags={wizard.assets.map((_, i) => !!wizard.imageIds[i])}
           intro={t(
             'business.addItem.photos.intro',
@@ -135,7 +154,10 @@ export default function BusinessAddItemFromImageScreen() {
           needsExtraDetails={wizard.needsExtraDetails}
           retryingWithDetails={wizard.retryingWithDetails}
           initialName={wizard.form.name}
-          onRetryWithDetails={(input) => void wizard.retryWithExtraDetails(input)}
+          initialDetails={wizard.sellerDetails.details ?? ''}
+          onRetryWithDetails={(input) =>
+            void wizard.retryWithExtraDetails(input)
+          }
           onContinueManually={wizard.continueManuallyFromDetails}
         />
       ) : null}

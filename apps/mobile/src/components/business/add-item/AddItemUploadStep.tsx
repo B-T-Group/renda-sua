@@ -27,6 +27,10 @@ import {
   type CleanupKindsByIndex,
 } from '../../../utils/imageCleanupKinds';
 import { PhotoAngleGuidelines } from './PhotoAngleGuidelines';
+import {
+  AddItemPhotoDetailsTip,
+  type SavedPhotoDetails,
+} from './AddItemPhotoDetailsTip';
 
 export interface AddItemUploadStepProps {
   assets: ImagePickerAsset[];
@@ -54,6 +58,9 @@ export interface AddItemUploadStepProps {
   intro?: string;
   /** Overrides the Continue label. */
   continueLabel?: string;
+  /** Sale flow: open the extra-details form to help AI analysis. */
+  onAddDetails?: () => void;
+  savedDetails?: SavedPhotoDetails;
 }
 
 export function AddItemUploadStep({
@@ -75,6 +82,8 @@ export function AddItemUploadStep({
   uploadedFlags,
   intro,
   continueLabel,
+  onAddDetails,
+  savedDetails,
 }: AddItemUploadStepProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -351,6 +360,14 @@ export function AddItemUploadStep({
           </>
         ) : null}
 
+        {onAddDetails ? (
+          <AddItemPhotoDetailsTip
+            onAddDetails={onAddDetails}
+            savedDetails={savedDetails}
+            disabled={busy}
+          />
+        ) : null}
+
         <View style={styles.actionsColumn}>
           <Button
             mode={hasPhotos ? 'outlined' : 'contained'}
@@ -514,7 +531,9 @@ const styles = StyleSheet.create({
   },
   actionsColumn: { gap: 12, marginTop: 4 },
   actionBtn: { width: '100%', minHeight: 48 },
-  actionBtnContent: { width: '100%' },
+  // Paper's inner touchable area doesn't grow with the outer button's minHeight.
+  // Give the content row the same minimum height so the icon and label are centered.
+  actionBtnContent: { width: '100%', minHeight: 48, alignItems: 'center' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.92)',

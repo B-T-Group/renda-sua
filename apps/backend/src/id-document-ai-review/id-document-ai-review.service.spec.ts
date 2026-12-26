@@ -37,6 +37,7 @@ describe('IdDocumentAiReviewService', () => {
       reasons: string[];
     };
     modelError?: Error;
+    modelConfig?: { model?: string; chatModel?: string };
   }) {
     const approveUpload = jest.fn().mockResolvedValue(undefined);
     const notify = jest.fn().mockResolvedValue(undefined);
@@ -93,7 +94,12 @@ describe('IdDocumentAiReviewService', () => {
           if (key === 'idDocumentAiReview.enabled') {
             return opts?.enabled ?? true;
           }
-          if (key === 'idDocumentAiReview.model') return 'gpt-4.1';
+          if (key === 'idDocumentAiReview.model') {
+            return opts?.modelConfig
+              ? opts.modelConfig.model
+              : 'amazon.nova-lite-v1:0';
+          }
+          if (key === 'bedrock.chatModel') return opts?.modelConfig?.chatModel;
           return undefined;
         },
       } as any
@@ -295,6 +301,41 @@ describe('IdDocumentAiReviewService', () => {
         persona: 'agent',
         adminUrl: '/admin/agents',
       })
+    );
+  });
+  it.each([
+    {
+      name: 'the configured ID review model',
+      modelConfig: {
+        model: ' us.amazon.nova-2-lite-v1:0 ',
+        chatModel: 'amazon.nova-pro-v1:0',
+      },
+      expected: 'us.amazon.nova-2-lite-v1:0',
+    },
+    {
+      name: 'the configured Bedrock chat model',
+      modelConfig: { chatModel: ' amazon.nova-pro-v1:0 ' },
+      expected: 'amazon.nova-pro-v1:0',
+    },
+    {
+      name: 'Nova Lite when neither model is configured',
+      modelConfig: {},
+      expected: 'amazon.nova-lite-v1:0',
+    },
+    {
+      name: 'Nova Lite when both settings are blank',
+      modelConfig: { model: '  ', chatModel: '' },
+      expected: 'amazon.nova-lite-v1:0',
+    },
+  ])('records $name for the review', async ({ modelConfig, expected }) => {
+    const { service, executeMutation } = buildService({
+      uploads: [baseUpload()],
+      modelConfig,
+    });
+    await service.processPendingBatch();
+    expect(executeMutation).toHaveBeenCalledWith(
+      expect.stringContaining('InsertIdDocumentAiReviewRunning'),
+      expect.objectContaining({ model: expected })
     );
   });
 });

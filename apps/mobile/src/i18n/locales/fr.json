@@ -2485,7 +2485,13 @@
         "intro": "Nous remplissons la fiche pour vous.",
         "continue": "Remplir pour moi",
         "uploaded": "Envoyée",
-        "uploading": "Envoi…"
+        "uploading": "Envoi…",
+        "detailsTip": "Astuce : montrez le nom et la marque pour de meilleurs résultats. Pas visibles ?",
+        "addDetails": "Ajouter des détails →",
+        "editDetails": "Modifier les détails →",
+        "detailsSaved": "Détails enregistrés : {{details}}",
+        "detailsSubtitle": "Indiquez le nom de l’article et les détails qui ne sont pas visibles. Nous les utiliserons avec vos photos pour remplir l’annonce.",
+        "saveDetails": "Enregistrer les détails"
       },
       "building": {
         "title": "Nous préparons votre annonce",

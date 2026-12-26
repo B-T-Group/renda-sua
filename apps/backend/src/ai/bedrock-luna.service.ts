@@ -18,6 +18,7 @@ import type {
 import {
   extractConverseOutputText,
   mapChatMessagesToConverse,
+  withBedrockSystemPromptCaching,
 } from './bedrock-converse.mapper';
 import { mapBedrockErrorToHttpException } from './bedrock-luna.errors';
 
@@ -125,6 +126,7 @@ export class BedrockLunaService {
     const model = this.resolveModel(options.model);
     const mapped = await mapChatMessagesToConverse(options.messages, {
       jsonObject: options.jsonObject,
+      modelId: model,
     });
     const raw = await this.converse(
       {
@@ -183,8 +185,12 @@ export class BedrockLunaService {
     options: BedrockConverseWithToolsOptions
   ): Promise<BedrockConverseWithToolsResult> {
     const model = this.resolveModel(options.model);
+    // Nova does not support cache checkpoints inside toolConfig.
     const system: SystemContentBlock[] | undefined = options.system?.trim()
-      ? [{ text: options.system.trim() }]
+      ? withBedrockSystemPromptCaching<SystemContentBlock>(
+          [{ text: options.system.trim() }],
+          model
+        )
       : undefined;
     const input: ConverseCommandInput = {
       modelId: model,
@@ -221,7 +227,23 @@ export class BedrockLunaService {
     let attempt = 0;
     while (true) {
       try {
-        return await this.sendWithTimeout(input, timeoutMs);
+        const response = await this.sendWithTimeout(input, timeoutMs);
+        const usage = response.usage;
+        if (
+          input.system?.some((block) => block.cachePoint) &&
+          usage &&
+          (usage.cacheReadInputTokens != null ||
+            usage.cacheWriteInputTokens != null)
+        ) {
+          this.logger.debug(
+            `Bedrock prompt cache: model=${
+              input.modelId
+            } cacheReadInputTokens=${
+              usage.cacheReadInputTokens ?? 0
+            } cacheWriteInputTokens=${usage.cacheWriteInputTokens ?? 0}`
+          );
+        }
+        return response;
       } catch (error: any) {
         attempt++;
         if (!this.shouldRetry(error, attempt, maxAttempts)) {

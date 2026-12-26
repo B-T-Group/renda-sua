@@ -10,7 +10,11 @@
 import type { AiReviewFormValues } from '../components/business/add-item/addItemFormValues';
 import type { ImageItemSuggestions } from '../types/business/items';
 import { FOOD_CATEGORY_NAME, FOOD_SUB_CATEGORY_NAME } from './foodAvailability';
-import { cookedDishSubcategory, menuSectionFor } from './restaurantMenuSections';
+import { buildAutofillHint } from './addItemPhotoFirst';
+import {
+  cookedDishSubcategory,
+  menuSectionFor,
+} from './restaurantMenuSections';
 
 /** Backend limit for `hint` on `/ai/image-item-suggestions`. */
 export const PRESTEP_HINT_MAX = 200;
@@ -19,6 +23,8 @@ export const PRESTEP_HINT_MAX = 200;
 export interface PrestepEntry {
   name: string;
   price: string;
+  /** Optional brand, size or other details the seller entered for AI analysis. */
+  details?: string;
 }
 
 export const EMPTY_PRESTEP: PrestepEntry = { name: '', price: '' };
@@ -50,6 +56,42 @@ export function prestepHint(name: string): string | undefined {
   const trimmed = name.trim();
   if (!trimmed) return undefined;
   return trimmed.slice(0, PRESTEP_HINT_MAX).trim();
+}
+
+/** Hint for AI analysis: the seller's name plus any extra details they entered. */
+export function sellerAutofillHint(seller: PrestepEntry): string | undefined {
+  if (seller.details?.trim()) {
+    return buildAutofillHint(seller.name, seller.details);
+  }
+  return prestepHint(seller.name);
+}
+
+/**
+ * Save details entered from the photo step. Works with or without photos:
+ * nothing is uploaded or analyzed until the seller continues from photos.
+ */
+export function saveSellerPhotoDetails(
+  form: AiReviewFormValues,
+  previous: PrestepEntry,
+  input: { name: string; details?: string }
+): { form: AiReviewFormValues; seller: PrestepEntry } | null {
+  const name = input.name.trim();
+  const details = (input.details ?? '').trim();
+  if (!name) return null;
+  const oldDetails = previous.details?.trim() ?? '';
+  let description = form.description;
+  // Keep the seller's details as a fallback description, replacing only the
+  // fallback saved earlier. An AI or seller-written description stays as is.
+  if (
+    !description.trim() ||
+    (oldDetails && description.trim() === oldDetails)
+  ) {
+    description = details;
+  }
+  return {
+    form: { ...form, name, description },
+    seller: { name, price: previous.price, ...(details ? { details } : {}) },
+  };
 }
 
 /** Snapshot of the step when the seller leaves it: only real values count. */
