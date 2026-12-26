@@ -78,7 +78,7 @@ export class AdminWhatsAppInboxService {
       `query ListInbox($where: whatsapp_conversations_bool_exp!, $limit: Int!, $offset: Int!) {
         whatsapp_conversations(
           where: $where
-          order_by: [{ unread_count: desc }, { last_message_at: desc }]
+          order_by: [{ last_message_at: desc }, { id: desc }]
           limit: $limit
           offset: $offset
         ) {
