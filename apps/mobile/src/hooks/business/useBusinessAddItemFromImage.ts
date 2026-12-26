@@ -80,7 +80,8 @@ import {
   keptPill,
   isPriceKept,
   mergeSuggestionForm,
-  prestepHint,
+  saveSellerPhotoDetails,
+  sellerAutofillHint,
   type PrestepEntry,
 } from '../../utils/addItemPrestep';
 import { useBackgroundRemovalEnabled } from '../useBackgroundRemovalEnabled';
@@ -140,6 +141,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const [needsExtraDetails, setNeedsExtraDetails] = useState(false);
   /** True while retrying AI autofill with merchant-provided extra details. */
   const [retryingWithDetails, setRetryingWithDetails] = useState(false);
+  /** The optional details form opened from the photo step. */
+  const [editingPhotoDetails, setEditingPhotoDetails] = useState(false);
   /** Name entered during the extra-details fallback; preserved when AI merges suggestions. */
   const [prestep, setPrestep] = useState<PrestepEntry>(EMPTY_PRESTEP);
   /** Last name the AI proposed, offered as a chip when it differs from the seller's. */
@@ -407,6 +410,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       shippingPrice?: string;
       sellerName?: string;
       sellerPrice?: string;
+      sellerDetails?: string;
     } | undefined
   ) => {
     if (!snap) return;
@@ -414,6 +418,9 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     setPrestep({
       name: snap.sellerName?.trim() ?? '',
       price: snap.sellerPrice?.trim() ?? '',
+      ...(snap.sellerDetails?.trim()
+        ? { details: snap.sellerDetails.trim() }
+        : {}),
     });
     setForm((prev) => ({
       ...prev,
@@ -462,6 +469,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         shippingPrice: form.shippingPrice,
         sellerName: prestep.name || undefined,
         sellerPrice: prestep.price || undefined,
+        sellerDetails: prestep.details || undefined,
       },
     });
     if (draft) void writeListingWizardDraft(draft);
@@ -748,7 +756,12 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         });
       }
       setProcessingComplete(true);
-      if (needsExtraDetailsForAutofill(analyzedData)) {
+      // The seller already gave details on the photo step: don't ask again.
+      // The review card is editable and shows when AI could not fill it in.
+      if (
+        needsExtraDetailsForAutofill(analyzedData) &&
+        !pipelineCtxRef.current.prestep.name.trim()
+      ) {
         setNeedsExtraDetails(true);
       } else {
         openLooksRightIfStillBuilding(runId);
@@ -909,7 +922,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     try {
       const data = await withTimeout(
         fetchSuggestions(readyIds, {
-          hint: prestepHint(seller.name),
+          hint: sellerAutofillHint(seller),
           businessLocationId: currentLocationId || undefined,
         }),
         PROCESSING_TIMEOUTS_MS.analyze,
@@ -971,7 +984,11 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       const cleanDetails = (input.details ?? '').trim();
       if (!cleanName) return;
       const hint = buildAutofillHint(cleanName, cleanDetails);
-      const nextPrestep: PrestepEntry = { name: cleanName, price: '' };
+      const nextPrestep: PrestepEntry = {
+        name: cleanName,
+        price: pipelineCtxRef.current.prestep.price,
+        ...(cleanDetails ? { details: cleanDetails } : {}),
+      };
       setPrestep(nextPrestep);
       pipelineCtxRef.current = {
         ...pipelineCtxRef.current,
@@ -1027,7 +1044,11 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       const cleanDetails = (input?.details ?? '').trim();
       if (cleanName || cleanDetails) {
         if (cleanName) {
-          setPrestep({ name: cleanName, price: '' });
+          setPrestep({
+            name: cleanName,
+            price: pipelineCtxRef.current.prestep.price,
+            ...(cleanDetails ? { details: cleanDetails } : {}),
+          });
         }
         setForm((prev) => ({
           ...prev,
@@ -1056,6 +1077,37 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   formRef.current = form;
   const businessIdRef = useRef(businessId);
   businessIdRef.current = businessId;
+
+  const openPhotoDetails = useCallback(() => {
+    setEditingPhotoDetails(true);
+  }, []);
+
+  const closePhotoDetails = useCallback(() => {
+    setEditingPhotoDetails(false);
+  }, []);
+
+  const savePhotoDetails = useCallback(
+    (input: { name: string; details?: string }) => {
+      const previous = pipelineCtxRef.current.prestep;
+      const saved = saveSellerPhotoDetails(formRef.current, previous, input);
+      if (!saved) return;
+      const changed =
+        saved.form.name !== formRef.current.name ||
+        saved.seller.name !== previous.name ||
+        (saved.seller.details ?? '') !== (previous.details ?? '');
+      setPrestep(saved.seller);
+      pipelineCtxRef.current = {
+        ...pipelineCtxRef.current,
+        prestep: saved.seller,
+      };
+      formRef.current = saved.form;
+      setForm(saved.form);
+      // Analyze again with the new details when the seller continues.
+      if (changed) setLastProcessedKey('');
+      setEditingPhotoDetails(false);
+    },
+    []
+  );
 
   const onFormChange = useCallback((values: AiReviewFormValues) => {
     // Remember a location the merchant picks, so the next item starts there.
@@ -1345,6 +1397,10 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   }, [currency, form, locations, persistFormToServer, problemMessage, t]);
 
   const goBack = useCallback(() => {
+    if (step === SALE_STEP.photos && editingPhotoDetails) {
+      setEditingPhotoDetails(false);
+      return;
+    }
     if (step === SALE_STEP.done) {
       navigation.goBack();
       return;
@@ -1373,7 +1429,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         },
       ]
     );
-  }, [assets.length, backToPhotos, navigation, step, t]);
+  }, [assets.length, backToPhotos, editingPhotoDetails, navigation, step, t]);
 
   const clearWizardState = useCallback(() => {
     processingRunRef.current += 1;
@@ -1389,6 +1445,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     setIsFoodItem(false);
     setNeedsExtraDetails(false);
     setRetryingWithDetails(false);
+    setEditingPhotoDetails(false);
     setPrestep(EMPTY_PRESTEP);
     setAiName(null);
     setForm(EMPTY_FORM);
@@ -1452,7 +1509,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     const readyIds = imageIds.filter((id): id is string => !!id);
     setAiFailed(false);
     void fetchSuggestions(readyIds, {
-      hint: prestepHint(prestep.name),
+      hint: sellerAutofillHint(prestep),
       isFoodItem: isFoodItem ? true : undefined,
       businessLocationId: form.locationId || initialLocationId || undefined,
     }).then((data) => {
@@ -1464,7 +1521,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     fetchSuggestions,
     imageIds,
     isFoodItem,
-    prestep.name,
+    prestep,
     form.locationId,
     initialLocationId,
   ]);
@@ -1548,6 +1605,11 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     retryingWithDetails,
     retryWithExtraDetails,
     continueManuallyFromDetails,
+    editingPhotoDetails,
+    openPhotoDetails,
+    closePhotoDetails,
+    savePhotoDetails,
+    sellerDetails: prestep,
     nameSuggestion,
     applyNameSuggestion,
     sellerKept,

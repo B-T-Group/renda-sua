@@ -25,6 +25,8 @@ export interface ListingWizardFormSnapshot {
   sellerName?: string;
   /** Price the seller typed before the photo (version 4+). Kept over the AI price. */
   sellerPrice?: string;
+  /** Extra details the seller entered to help AI analysis. */
+  sellerDetails?: string;
   isFoodItem?: boolean;
   quantity?: string;
   locationId?: string;

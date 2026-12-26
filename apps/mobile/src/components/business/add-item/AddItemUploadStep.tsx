@@ -27,6 +27,10 @@ import {
   type CleanupKindsByIndex,
 } from '../../../utils/imageCleanupKinds';
 import { PhotoAngleGuidelines } from './PhotoAngleGuidelines';
+import {
+  AddItemPhotoDetailsTip,
+  type SavedPhotoDetails,
+} from './AddItemPhotoDetailsTip';
 
 export interface AddItemUploadStepProps {
   assets: ImagePickerAsset[];
@@ -54,6 +58,9 @@ export interface AddItemUploadStepProps {
   intro?: string;
   /** Overrides the Continue label. */
   continueLabel?: string;
+  /** Sale flow: open the extra-details form to help AI analysis. */
+  onAddDetails?: () => void;
+  savedDetails?: SavedPhotoDetails;
 }
 
 export function AddItemUploadStep({
@@ -75,6 +82,8 @@ export function AddItemUploadStep({
   uploadedFlags,
   intro,
   continueLabel,
+  onAddDetails,
+  savedDetails,
 }: AddItemUploadStepProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -349,6 +358,14 @@ export function AddItemUploadStep({
               )}
             </Text>
           </>
+        ) : null}
+
+        {onAddDetails ? (
+          <AddItemPhotoDetailsTip
+            onAddDetails={onAddDetails}
+            savedDetails={savedDetails}
+            disabled={busy}
+          />
         ) : null}
 
         <View style={styles.actionsColumn}>
