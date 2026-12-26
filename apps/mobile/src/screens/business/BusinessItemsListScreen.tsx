@@ -5,6 +5,7 @@ import { ActivityIndicator, Button, Chip, Searchbar, Snackbar, Text } from 'reac
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PrimaryCatalogFab } from '../../components/common/PrimaryCatalogFab';
+import { AddItemMethodSheet } from '../../components/business/AddItemMethodSheet';
 import { BusinessItemListRow } from '../../components/business/BusinessItemListRow';
 import { BusinessIdReviewStatusCard } from '../../components/business/BusinessIdReviewStatusCard';
 import { BusinessVerificationBanner } from '../../components/business/BusinessVerificationBanner';
@@ -79,6 +80,7 @@ export default function BusinessItemsListScreen() {
     }
     navigation.navigate('Documents', { returnToDashboard: true });
   }, [mmSetupIsAgreement, navigation]);
+  const [addChooserOpen, setAddChooserOpen] = useState(false);
   const locationId = routeParams?.locationId;
   const moderationStatus = routeParams?.moderationStatus;
 
@@ -337,16 +339,11 @@ export default function BusinessItemsListScreen() {
                   ) : !debouncedSearch.trim() ? (
                     <Button
                       mode="contained"
-                      icon="image-plus"
+                      icon="plus"
                       style={styles.emptyBtn}
-                      onPress={() =>
-                        navigation.navigate(
-                          'BusinessAddItemFromImage',
-                          locationId ? { locationId } : undefined
-                        )
-                      }
+                      onPress={() => setAddChooserOpen(true)}
                     >
-                      {t('business.items.addFromImage', 'Add from image')}
+                      {t('business.addItem.title', 'Add an item')}
                     </Button>
                   ) : null}
                 </>
@@ -357,13 +354,24 @@ export default function BusinessItemsListScreen() {
       )}
       <PrimaryCatalogFab
         style={[styles.fab, { bottom: fabBottom }]}
-        onPress={() =>
+        onPress={() => setAddChooserOpen(true)}
+        accessibilityLabel={t('business.addItem.title', 'Add an item')}
+      />
+      <AddItemMethodSheet
+        visible={addChooserOpen}
+        onDismiss={() => setAddChooserOpen(false)}
+        onSelectPhotos={() =>
           navigation.navigate(
             'BusinessAddItemFromImage',
             locationId ? { locationId } : undefined
           )
         }
-        accessibilityLabel={t('business.items.addFromImage', 'Add from image')}
+        onSelectUrl={() =>
+          navigation.navigate(
+            'BusinessImportFromUrl',
+            locationId ? { locationId } : undefined
+          )
+        }
       />
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3000}>
         {snack}

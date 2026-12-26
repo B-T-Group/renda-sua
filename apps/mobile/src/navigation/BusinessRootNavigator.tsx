@@ -34,6 +34,7 @@ import DedicatedPostingFormScreen from '../screens/business/DedicatedPostingForm
 import DedicatedApplicantsScreen from '../screens/business/DedicatedApplicantsScreen';
 import BusinessItemsListScreen from '../screens/business/BusinessItemsListScreen';
 import BusinessAddItemFromImageScreen from '../screens/business/BusinessAddItemFromImageScreen';
+import BusinessImportFromUrlScreen from '../screens/business/BusinessImportFromUrlScreen';
 import BusinessMerchantAgreementScreen from '../screens/business/BusinessMerchantAgreementScreen';
 import BusinessSetupStepSuccessScreen from '../screens/business/BusinessSetupStepSuccessScreen';
 import ConfigurePaymentsScreen from '../screens/shared/ConfigurePaymentsScreen';
@@ -559,6 +560,14 @@ export function BusinessRootNavigator() {
           options={{
             headerShown: false,
             title: t('business.items.addFromImage', 'Add from image'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessImportFromUrl"
+          component={BusinessImportFromUrlScreen}
+          options={{
+            title: t('business.urlImport.screenTitle', 'Import from URL'),
+            headerBackTitle: t('business.items.title', 'Items'),
           }}
         />
         <RootStack.Screen

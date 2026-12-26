@@ -431,6 +431,7 @@ export type BusinessRootStackParamList = {
     | { locationId?: string; moderationStatus?: 'rejected' | 'proposal_pending' }
     | undefined;
   BusinessAddItemFromImage: { locationId?: string; returnToDashboard?: boolean } | undefined;
+  BusinessImportFromUrl: { locationId?: string } | undefined;
   BusinessItemDetail: { itemId: string; savedMessage?: string };
   BusinessItemEditor: {
     itemId: string;
