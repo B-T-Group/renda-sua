@@ -48,6 +48,8 @@ import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 function makeInventoryRow(overrides: {
   id?: string;
   businessId?: string;
+  locationId?: string;
+  locationPaused?: boolean;
   ownerUserId?: string;
   sellerCountry?: string;
   businessName?: string;
@@ -77,12 +79,17 @@ function makeInventoryRow(overrides: {
     computed_available_quantity: overrides.available ?? 10,
     is_active: true,
     business_location: {
+      id: overrides.locationId ?? 'loc-1',
       business_id: overrides.businessId ?? 'biz-1',
       is_active: true,
+      accepting_orders: overrides.locationPaused === true ? false : true,
+      paused_until: null,
       business: {
         id: overrides.businessId ?? 'biz-1',
         name: overrides.businessName ?? 'Test Business',
         can_accept_orders: overrides.canAcceptOrders ?? true,
+        accepting_orders: true,
+        paused_until: null,
         user: { id: overrides.ownerUserId ?? 'owner-1' },
       },
       address: { country: sellerCountry },
@@ -1588,6 +1595,53 @@ describe('CheckoutPreflightService', () => {
       result.blocking_errors.some(
         (e) => e.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
       )
+    ).toBe(true);
+  });
+
+  it('blocks checkout when the location is paused', async () => {
+    mockInventory([makeInventoryRow({ locationPaused: true })]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(
+      result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')
+    ).toBe(true);
+  });
+
+  it('blocks a same-business cart when a later location is paused', async () => {
+    mockInventory([
+      makeInventoryRow({
+        id: 'inv-open',
+        locationId: 'loc-open',
+      }),
+      makeInventoryRow({
+        id: 'inv-paused',
+        locationId: 'loc-paused',
+        locationPaused: true,
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [
+          { business_inventory_id: 'inv-open', quantity: 1 },
+          { business_inventory_id: 'inv-paused', quantity: 1 },
+        ],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(
+      result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')
     ).toBe(true);
   });
 

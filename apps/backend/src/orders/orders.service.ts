@@ -16188,6 +16188,49 @@ export class OrdersService {
     );
   }
 
+  private merchantPausedError(): HttpException {
+    return new HttpException(
+      {
+        success: false,
+        error: 'MERCHANT_PAUSED',
+        message:
+          'This merchant is temporarily not accepting orders. Please try again later.',
+      },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private uniqueInventoryLocationIds(
+    inventories: Array<{ business_location?: { id?: string } | null }>
+  ): string[] {
+    return [
+      ...new Set(
+        inventories
+          .map((inv) => inv.business_location?.id)
+          .filter((id): id is string => typeof id === 'string' && !!id)
+      ),
+    ];
+  }
+
+  /** Block place-order when any line's location (not just the first) is paused. */
+  private async assertMerchantLocationsAccepting(
+    inventories: Array<{ business_location?: { id?: string } | null }>,
+    businessId: string
+  ): Promise<void> {
+    const locationIds = this.uniqueInventoryLocationIds(inventories);
+    if (locationIds.length === 0) {
+      if (!(await this.orderAcceptanceService.isBusinessAcceptingOrders(businessId))) {
+        throw this.merchantPausedError();
+      }
+      return;
+    }
+    for (const locationId of locationIds) {
+      if (!(await this.orderAcceptanceService.isLocationAcceptingOrders(locationId))) {
+        throw this.merchantPausedError();
+      }
+    }
+  }
+
   /**
    * ASAP (no window): merchant must be open now.
    * Future slot: slot must fall fully within operating hours on that date.
@@ -16922,26 +16965,10 @@ export class OrdersService {
     }
 
     const merchantBusinessId = businessIds[0] as string;
-    const merchantLocationId =
-      businessInventories[0].business_location?.id ?? '';
-    const merchantAccepting = merchantLocationId
-      ? await this.orderAcceptanceService.isLocationAcceptingOrders(
-          merchantLocationId
-        )
-      : await this.orderAcceptanceService.isBusinessAcceptingOrders(
-          merchantBusinessId
-        );
-    if (!merchantAccepting) {
-      throw new HttpException(
-        {
-          success: false,
-          error: 'MERCHANT_PAUSED',
-          message:
-            'This merchant is temporarily not accepting orders. Please try again later.',
-        },
-        HttpStatus.BAD_REQUEST
-      );
-    }
+    await this.assertMerchantLocationsAccepting(
+      businessInventories,
+      merchantBusinessId
+    );
 
     this.assertCookedFoodAsapOnly(businessInventories, orderData.delivery_window);
 
