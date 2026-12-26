@@ -43,6 +43,7 @@ import {
   type FormOption,
 } from '../item-form/ItemFormOptionDialog';
 import type { AiReviewFormValues } from './addItemFormValues';
+import { buildMoreDetailsPreview } from '../../../utils/addItemMoreDetailsPreview';
 import { ProductTitleInput } from '@/components/common/ProductTitleInput';
 import { isProductTitleBlocked } from '@/utils/productTitle';
 
@@ -142,6 +143,17 @@ export function AddItemLooksRightStep({
   const hasPrice = !Number.isNaN(priceNum) && priceNum > 0;
   const topDuplicate = duplicateCandidates[0];
   const location = locations.find((l) => l.id === values.locationId);
+  const morePreview = buildMoreDetailsPreview({
+    brandName: values.brandName,
+    description: values.description,
+    isUsed: values.isUsed,
+    conditionNew: t('business.items.recovery.condition.new', 'New'),
+    conditionUsed: t('business.items.recovery.condition.used', 'Used'),
+    placeholder: t(
+      'business.addItem.looks.moreValue',
+      'Brand, description, condition'
+    ),
+  });
 
   // The category tree loads only when the merchant opens the picker.
   const openCategoryPicker = useCallback(async () => {
@@ -484,13 +496,18 @@ export function AddItemLooksRightStep({
             <ProductTitleInput
               testID="looks-right-name"
               mode="outlined"
-              dense
+              // Long names wrap onto 2–3 lines inside the outline instead of clipping.
+              multiline
+              scrollEnabled={false}
+              contentStyle={styles.nameContent}
               label={t(
                 'business.onboarding.firstSale.create.name',
                 'Product name'
               )}
               value={values.name}
-              onChangeText={(name) => patch({ name })}
+              onChangeText={(name) =>
+                patch({ name: name.replace(/[\r\n]+/g, ' ') })
+              }
               style={{ backgroundColor: colors.surface }}
             />
             {nameSuggestion ? (
@@ -778,12 +795,13 @@ export function AddItemLooksRightStep({
           {row(
             'tune-variant',
             t('business.addItem.looks.more', 'More details'),
-            t(
-              'business.addItem.looks.moreValue',
-              'Brand, description, condition'
-            ),
+            morePreview.text,
             () => setMoreOpen((v) => !v),
-            { open: moreOpen, testID: 'looks-right-more', muted: true }
+            {
+              open: moreOpen,
+              testID: 'looks-right-more',
+              muted: morePreview.isPlaceholder,
+            }
           )}
           {moreOpen ? (
             <View
@@ -1024,5 +1042,6 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   switchLabel: { flex: 1, minWidth: 0 },
   btn: { minHeight: 52 },
+  nameContent: { paddingTop: 10, paddingBottom: 10 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth },
 });
