@@ -64,6 +64,35 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
     ],
     isEnabled: (ctx) => ctx.personas.includes('business'),
   },
+  {
+    id: 'restaurant',
+    labelKey: 'locationSetup.restaurant.title',
+    labelDefault: 'Is this location a restaurant?',
+    subtitleKey: 'locationSetup.restaurant.subtitle',
+    subtitleDefault:
+      'Your answer determines your commission and where customers find you.',
+    fields: ['isRestaurant'],
+    isEnabled: (ctx) => ctx.personas.includes('business'),
+  },
+  {
+    id: 'commissionModel',
+    labelKey: 'locationSetup.commissionModel.title',
+    labelDefault: 'How should Rendasua’s commission work?',
+    subtitleKey: 'locationSetup.commissionModel.subtitle',
+    subtitleDefault: 'Choose how you set prices at this location.',
+    fields: ['commissionPricingMode'],
+    isEnabled: (ctx) => ctx.personas.includes('business'),
+  },
+  {
+    id: 'workingHours',
+    labelKey: 'locationSetup.workingHours.title',
+    labelDefault: 'What are your working hours?',
+    subtitleKey: 'locationSetup.workingHours.subtitle',
+    subtitleDefault:
+      'Let customers know when they can visit or order from you.',
+    fields: ['workingHoursChoice', 'customOperatingHours'],
+    isEnabled: (ctx) => ctx.personas.includes('business'),
+  },
 ];
 
 export function buildSteps(ctx: StepContext): WizardStepMeta[] {

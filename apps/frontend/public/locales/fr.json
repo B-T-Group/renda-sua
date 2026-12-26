@@ -13179,5 +13179,70 @@
     "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu.",
     "soldOutToday": "Épuisé pour aujourd’hui",
     "notAvailableNow": "Pas disponible pour le moment"
+  },
+  "locationSetup": {
+    "stepOf": "Étape {{current}} sur {{total}}",
+    "prefillBanner": "Prérempli à partir de votre emplacement principal — modifiez si besoin",
+    "steps": {
+      "details": "Détails",
+      "restaurant": "Restaurant",
+      "commissionModel": "Modèle de commission",
+      "workingHours": "Horaires",
+      "review": "Vérification"
+    },
+    "restaurant": {
+      "title": "Cet emplacement est-il un restaurant ?",
+      "subtitle": "Votre réponse détermine votre commission et l’endroit où les clients vous trouvent.",
+      "yesTitle": "Oui, nous servons des repas préparés / plats cuisinés",
+      "yesDescription": "Restaurants, cafés et établissements préparant des repas. Votre emplacement apparaîtra dans Alimentation.",
+      "noTitle": "Non, commerce / produits / autre",
+      "noDescription": "Boutiques vendant des produits, épicerie emballée, locations ou autres articles.",
+      "restaurantCommission": "Commission restaurant",
+      "retailCommission": "Commission commerce",
+      "retailCommissionInMarket": "Commission ({{market}})",
+      "note": "Choisissez Non si vous vendez uniquement des aliments emballés ou de l’épicerie. Vous pourrez modifier ce choix plus tard dans les paramètres de l’emplacement.",
+      "required": "Veuillez choisir Oui ou Non."
+    },
+    "commissionModel": {
+      "title": "Comment la commission Rendasua doit-elle s’appliquer ?",
+      "subtitle": "Choisissez comment vous fixez vos prix pour cet emplacement.",
+      "typeRestaurant": "Restaurant",
+      "typeRetail": "Commerce / autre",
+      "rateSummary": "{{type}} · {{pct}} % de commission",
+      "rateSummaryWithMarket": "{{type}} · {{pct}} % de commission · {{market}}",
+      "exampleHeader": "Exemple : vous saisissez un prix de {{amount}}",
+      "recommended": "Recommandé",
+      "addedSubtitle": "Nous ajoutons notre commission en plus de votre prix.",
+      "includedSubtitle": "Les acheteurs paient votre prix. Nous déduisons notre commission.",
+      "commissionRow": "Commission Rendasua ({{pct}} %)",
+      "buyerSeesRow": "Prix vu par l’acheteur",
+      "footnote": "Exemples de prix hors taxes. Modifiable à tout moment dans les paramètres de l’emplacement."
+    },
+    "workingHours": {
+      "title": "Quels sont vos horaires d’ouverture ?",
+      "subtitle": "Indiquez aux clients quand ils peuvent vous rendre visite ou commander.",
+      "sameAsPrimaryTitle": "Identiques à l’emplacement principal",
+      "orChooseDifferent": "ou choisir d’autres horaires",
+      "presetMonSatTitle": "Lun–Sam · 8h00–19h00",
+      "presetMonSatSubtitle": "Fermé le dimanche",
+      "presetEveryDayTitle": "Tous les jours · 9h00–21h00",
+      "presetEveryDaySubtitle": "Ouvert sept jours sur sept",
+      "customTitle": "Personnaliser les horaires",
+      "customSubtitle": "Définir les horaires jour par jour",
+      "localTimeNote": "Ces horaires sont en heure locale de votre emplacement.",
+      "restaurantConfirmNote": "Les restaurants doivent confirmer leurs horaires avant de recevoir des commandes.",
+      "setLater": "Définir plus tard",
+      "setLaterHelper": "Si vous passez cette étape, nous utiliserons Lun–Ven · 8h00–20h00 jusqu’à modification.",
+      "invalidRange": "L’heure de fermeture doit être postérieure à l’heure d’ouverture.",
+      "allClosedRestaurant": "Les restaurants doivent être ouverts au moins un jour."
+    },
+    "review": {
+      "title": "Vérifiez votre nouvel emplacement",
+      "locationLabel": "Emplacement",
+      "commissionRate": "{{pct}} % de commission",
+      "commissionExample": "Vous saisissez {{entered}} → l’acheteur paie {{buyer}} → vous recevez {{net}}",
+      "hoursSkipped": "Définir plus tard (Lun–Ven · 08:00–20:00 jusqu’à modification)",
+      "createLocation": "Créer l’emplacement"
+    }
   }
 }

@@ -97,6 +97,8 @@ export interface AddBusinessLocationData {
   mobile_payment_phone_id?: string | null;
   email?: string;
   operating_hours?: OperatingHours;
+  is_restaurant?: boolean;
+  commission_pricing_mode?: CommissionPricingMode;
   location_type?: 'store' | 'warehouse' | 'office' | 'pickup_point';
   is_primary?: boolean;
   /** Defaults to true when omitted (server default). */
@@ -283,6 +285,15 @@ export const useBusinessLocations = (
           ...(data.logo_url !== undefined && {
             logo_url: data.logo_url?.trim() ? data.logo_url.trim() : null,
           }),
+          ...(data.is_restaurant !== undefined && {
+            is_restaurant: data.is_restaurant,
+          }),
+          ...(data.commission_pricing_mode !== undefined && {
+            commission_pricing_mode: data.commission_pricing_mode,
+          }),
+          ...(data.operating_hours !== undefined && {
+            operating_hours: data.operating_hours,
+          }),
         };
         const body =
           data.address_id && !data.address
@@ -305,8 +316,9 @@ export const useBusinessLocations = (
         }>('/business-items/locations', body, businessItemsApiParams(businessId));
         if (response.data.success && response.data.data?.business_location) {
           const created = response.data.data.business_location;
-          if (data.operating_hours) {
-            await putLocationHours(created.id, data.operating_hours);
+          if (data.operating_hours || data.is_restaurant) {
+            const { clearRestaurantMenuCache } = await import('./useRestaurants');
+            clearRestaurantMenuCache();
           }
           writeDashboardCache(cacheKey, { locations: [], primaryAddressCountry: null });
           await fetchLocations(true);
@@ -323,7 +335,7 @@ export const useBusinessLocations = (
         setLoading(false);
       }
     },
-    [apiClient, businessId, cacheKey, fetchLocations, onAddressCreated, putLocationHours]
+    [apiClient, businessId, cacheKey, fetchLocations, onAddressCreated]
 
   );
 

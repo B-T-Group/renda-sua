@@ -3,6 +3,9 @@ import { ContactStep } from '../steps/ContactStep';
 import { PersonasStep } from '../steps/PersonasStep';
 import { AgentFocusStep } from '../steps/AgentFocusStep';
 import { StoreLocationStep } from '../steps/StoreLocationStep';
+import { RestaurantStep } from '../steps/RestaurantStep';
+import { CommissionModelStep } from '../steps/CommissionModelStep';
+import { WorkingHoursStep } from '../steps/WorkingHoursStep';
 import { WIZARD_STEP_META, type WizardStepMeta } from './buildSteps';
 import type { WizardStepId } from './types';
 
@@ -18,6 +21,9 @@ const STEP_COMPONENTS: Record<WizardStepId, ComponentType> = {
   personas: PersonasStep,
   agentFocus: AgentFocusStep,
   storeLocation: StoreLocationStep,
+  restaurant: RestaurantStep,
+  commissionModel: CommissionModelStep,
+  workingHours: WorkingHoursStep,
 };
 
 export const WIZARD_STEP_REGISTRY: WizardStepDefinition[] =

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { validateWorkingHoursSelection } from '../../business/location-setup/locationSetupPresets';
+import type { ServiceHoursValue } from '../../admin/ServiceHoursEditor';
 import type { PersonaId } from '../wizard/types';
 
 const personaEnum = z.enum(['client', 'agent', 'business']);
@@ -64,6 +66,16 @@ export function buildSignupSchema(opts: {
       }),
       agentFocus: z.enum(['delivery', 'commercial', 'both', '']).optional(),
       country: z.string(),
+      isRestaurant: z.boolean().nullable().optional(),
+      commissionPricingMode: z
+        .enum(['added_to_price', 'included_in_price'])
+        .optional()
+        .default('added_to_price'),
+      workingHoursChoice: z
+        .enum(['mon_sat', 'every_day', 'custom', 'skip'])
+        .optional()
+        .default('mon_sat'),
+      customOperatingHours: z.record(z.string(), z.any()).optional(),
       otpChannel: z.enum(['email', 'sms']).optional().default('email'),
       storeLocation: z.object({
         street: z.string(),
@@ -128,6 +140,35 @@ export function buildSignupSchema(opts: {
             ctx.addIssue({
               ...issue,
               path: ['storeLocation', ...issue.path],
+            });
+          }
+        }
+
+        if (typeof values.isRestaurant !== 'boolean') {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Please choose Yes or No',
+            path: ['isRestaurant'],
+          });
+        }
+
+        if (values.workingHoursChoice === 'custom' && values.customOperatingHours) {
+          const hoursErr = validateWorkingHoursSelection(
+            'custom',
+            values.customOperatingHours as ServiceHoursValue,
+            values.isRestaurant === true
+          );
+          if (hoursErr === 'invalid_range') {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Closing time must be after opening time',
+              path: ['customOperatingHours'],
+            });
+          } else if (hoursErr === 'all_closed') {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: 'Restaurants must be open at least one day',
+              path: ['customOperatingHours'],
             });
           }
         }

@@ -1,5 +1,5 @@
 import React, { createContext, useContext } from 'react';
-import type { CountryOnboardingUi } from './types';
+import type { CountryOnboardingUi, WizardStepId } from './types';
 
 export interface SignupWizardUiContextValue {
   countries: CountryOnboardingUi[];
@@ -14,6 +14,7 @@ export interface SignupWizardUiContextValue {
   setPhoneTaken: (taken: boolean) => void;
   checkingPhone: boolean;
   setCheckingPhone: (checking: boolean) => void;
+  goToStep?: (stepId: WizardStepId) => void;
 }
 
 const SignupWizardUiContext = createContext<SignupWizardUiContextValue>({
@@ -29,6 +30,7 @@ const SignupWizardUiContext = createContext<SignupWizardUiContextValue>({
   setPhoneTaken: () => undefined,
   checkingPhone: false,
   setCheckingPhone: () => undefined,
+  goToStep: undefined,
 });
 
 export const SignupWizardUiProvider: React.FC<{
