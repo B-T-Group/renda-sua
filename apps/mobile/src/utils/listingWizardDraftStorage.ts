@@ -7,9 +7,10 @@ export type ListingWizardKind = 'sale' | 'rental';
 /**
  * Bump when wizard step indices change so restored drafts can be migrated.
  * 3: photo-first sale flow (Photos, Building, Looks right, Done).
- * 4: optional "Your item" step before Photos. See `restoreSaleWizardStep`.
+ * 4: optional "Your item" step before Photos.
+ * 5: photo-first sale flow (Photos, Building, Looks right, Done) with AI retry fallback. See `restoreSaleWizardStep`.
  */
-export const LISTING_WIZARD_STEP_VERSION = 4;
+export const LISTING_WIZARD_STEP_VERSION = 5;
 
 export interface ListingWizardFormSnapshot {
   name?: string;

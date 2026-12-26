@@ -7,7 +7,6 @@ import {
   type AddItemLooksRightStepProps,
 } from '../AddItemLooksRightStep';
 import { AddItemBuildingStep } from '../AddItemBuildingStep';
-import { AddItemPrestepStep } from '../AddItemPrestepStep';
 import type { AiReviewFormValues } from '../addItemFormValues';
 
 // The buyer price hint reads the business commission rate and promo status (API calls);
@@ -67,7 +66,6 @@ function props(
     isFoodItem: false,
     busy: false,
     onChange: jest.fn(),
-    onFoodItemChange: jest.fn(),
     onUseSuggestedPrice: jest.fn(),
     onRetryAi: jest.fn(),
     onNewLocation: jest.fn(),
@@ -201,51 +199,70 @@ describe('AddItemLooksRightStep with a seller name', () => {
   });
 });
 
-describe('AddItemPrestepStep', () => {
-  function prestepProps(over: Partial<React.ComponentProps<typeof AddItemPrestepStep>> = {}) {
-    return {
-      name: '',
-      price: '',
-      currency: 'XAF',
-      isFoodItem: false,
-      cookedPreset: false,
-      hasValues: false,
-      onNameChange: jest.fn(),
-      onPriceChange: jest.fn(),
-      onFoodItemChange: jest.fn(),
-      onContinue: jest.fn(),
-      ...over,
-    };
-  }
-
-  it('offers to skip when empty', async () => {
-    const p = prestepProps();
-    await wrap(<AddItemPrestepStep {...p} />);
-    expect(screen.getByText('What are you selling?')).toBeTruthy();
-    expect(screen.getByText('For example: Ndolé au poisson, Samsung A15 128 Go')).toBeTruthy();
-    expect(screen.getByText('Leave empty and we’ll suggest a price.')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Skip, take a photo'));
-    expect(p.onContinue).toHaveBeenCalled();
+describe('AddItemLooksRightStep cooked-food toggle removal', () => {
+  it('does not render a manual cooked-food checkbox/toggle', async () => {
+    await wrap(<AddItemLooksRightStep {...props()} />);
+    expect(screen.queryByText('This is a cooked food item')).toBeNull();
   });
+});
 
-  it('continues to photos once filled, and shows the cooked preset pill', async () => {
+describe('AddItemBuildingStep extra-details fallback', () => {
+  const baseStages = [
+    { key: 'upload' as const, status: 'done' as const },
+    { key: 'draft' as const, status: 'done' as const },
+    { key: 'analyze' as const, status: 'error' as const },
+  ];
+
+  it('prompts for extra details and retries with entered name and details', async () => {
+    const onRetryWithDetails = jest.fn();
+    const onContinueManually = jest.fn();
     await wrap(
-      <AddItemPrestepStep
-        {...prestepProps({
-          name: 'Ndolé au poisson',
-          isFoodItem: true,
-          cookedPreset: true,
-          hasValues: true,
-        })}
+      <AddItemBuildingStep
+        photoUri="file:///photo.jpg"
+        stages={baseStages}
+        failed={false}
+        timedOut={false}
+        needsExtraDetails
+        onRetry={jest.fn()}
+        onBackToPhotos={jest.fn()}
+        onRetryWithDetails={onRetryWithDetails}
+        onContinueManually={onContinueManually}
+        disableAnimation
       />
     );
-    expect(screen.getByText('Continue to photos')).toBeTruthy();
-    expect(screen.getByText('On because you sold cooked food before')).toBeTruthy();
-    expect(screen.getByText('We’ll keep your name. You can change it later.')).toBeTruthy();
+    expect(screen.getByText('Tell us a bit more')).toBeTruthy();
+    await fireEvent.changeText(
+      screen.getByTestId('autofill-extra-name-input'),
+      'Samsung Galaxy A15'
+    );
+    await fireEvent.changeText(
+      screen.getByTestId('autofill-extra-details-input'),
+      '128GB black'
+    );
+    await fireEvent.press(screen.getByText('Retry with details'));
+    expect(onRetryWithDetails).toHaveBeenCalledWith({
+      name: 'Samsung Galaxy A15',
+      details: '128GB black',
+    });
   });
 
-  it('flags an invalid price', async () => {
-    await wrap(<AddItemPrestepStep {...prestepProps({ price: '0', hasValues: true })} />);
-    expect(screen.getByText('Must be a positive number')).toBeTruthy();
+  it('lets the merchant fall back to filling in manually', async () => {
+    const onContinueManually = jest.fn();
+    await wrap(
+      <AddItemBuildingStep
+        photoUri="file:///photo.jpg"
+        stages={baseStages}
+        failed={false}
+        timedOut={false}
+        needsExtraDetails
+        onRetry={jest.fn()}
+        onBackToPhotos={jest.fn()}
+        onRetryWithDetails={jest.fn()}
+        onContinueManually={onContinueManually}
+        disableAnimation
+      />
+    );
+    await fireEvent.press(screen.getByText('Fill in manually'));
+    expect(onContinueManually).toHaveBeenCalledWith({ name: '', details: '' });
   });
 });

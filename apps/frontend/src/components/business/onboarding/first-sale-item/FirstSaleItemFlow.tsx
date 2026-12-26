@@ -20,10 +20,8 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
-import { useBusinessLockedCurrency } from '../../../../hooks/useBusinessLockedCurrency';
 import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggestions';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
-import FirstSaleItemDescriptionStep from './FirstSaleItemDescriptionStep';
 import FirstSaleItemProcessingStep from './FirstSaleItemProcessingStep';
 import FirstSaleItemPublishStep from './FirstSaleItemPublishStep';
 import FirstSaleItemReviewStep, {
@@ -37,11 +35,10 @@ export type { SaleItemFromImageIntent } from './saleItemFromImageIntent';
 
 const STEP = {
   photos: 0,
-  description: 1,
-  processing: 2,
-  review: 3,
-  publish: 4,
-  done: 5,
+  processing: 1,
+  review: 2,
+  publish: 3,
+  done: 4,
 } as const;
 
 export interface FirstSaleItemFlowProps {
@@ -59,7 +56,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
-  const { lockedCurrency } = useBusinessLockedCurrency(profile?.business?.id);
   const isFirst = intent === 'first';
   const itemsPath = initialLocationId
     ? `/business/items?location=${encodeURIComponent(initialLocationId)}`
@@ -72,11 +68,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
   const [imageIds, setImageIds] = useState<string[]>([]);
   const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
   const [merchantHint, setMerchantHint] = useState('');
-  const [merchantPrice, setMerchantPrice] = useState('');
-  const [isFoodItem, setIsFoodItem] = useState(false);
-  const [initialDepositEnabled, setInitialDepositEnabled] = useState(false);
-  const [initialDepositPercent, setInitialDepositPercent] = useState('');
-  const [preparationMinutes, setPreparationMinutes] = useState('');
   const [itemId, setItemId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<ImageItemSuggestions | null>(
     null
@@ -102,7 +93,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
 
   const labels = [
     t('business.onboarding.firstSale.steps.upload', 'Photos'),
-    t('business.onboarding.firstSale.steps.description', 'Description'),
     t('business.onboarding.firstSale.steps.processing', 'Processing'),
     t('business.onboarding.firstSale.steps.review', 'Review'),
     t('business.onboarding.firstSale.steps.publish', 'Publish'),
@@ -111,8 +101,8 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
   const stepCount = labels.length;
   const progressPct = ((step + 1) / stepCount) * 100;
   const showChrome = step < STEP.done;
-  const canGoPrevious =
-    step === STEP.description || step === STEP.review || step === STEP.publish;
+  const canGoPrevious = step === STEP.review || step === STEP.publish;
+  const isFoodItem = suggestions?.isFoodItem === true;
 
   const filesMatch = (a: File[], b: File[]) =>
     a.length === b.length &&
@@ -121,13 +111,9 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
     );
 
   const handlePrevious = () => {
-    if (step === STEP.description) {
-      setStep(STEP.photos);
-      return;
-    }
     if (step === STEP.review) {
       // Skip processing so we do not re-queue cleanup / re-analyze.
-      setStep(STEP.description);
+      setStep(STEP.photos);
       return;
     }
     if (step === STEP.publish) {
@@ -276,37 +262,8 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
                 setSuggestions(null);
                 setReviewForm(null);
                 setProcessedCleanup(false);
+                setMerchantHint('');
               }
-              setStep(STEP.description);
-            }}
-          />
-        )}
-        {step === STEP.description && (
-          <FirstSaleItemDescriptionStep
-            hint={merchantHint}
-            price={merchantPrice}
-            currency={lockedCurrency || 'XAF'}
-            isFoodItem={isFoodItem}
-            preparationMinutes={preparationMinutes}
-            onChange={setMerchantHint}
-            onPriceChange={setMerchantPrice}
-            onFoodItemChange={(checked) => {
-              setIsFoodItem(checked);
-              if (checked) {
-                setInitialDepositEnabled(false);
-                setInitialDepositPercent('');
-              }
-            }}
-            initialDepositEnabled={initialDepositEnabled}
-            initialDepositPercent={initialDepositPercent}
-            onInitialDepositEnabledChange={setInitialDepositEnabled}
-            onInitialDepositPercentChange={setInitialDepositPercent}
-            onPreparationMinutesChange={setPreparationMinutes}
-            onContinue={() => {
-              if (!merchantHint.trim()) return;
-              const n = Number.parseFloat(merchantPrice.replace(',', '.'));
-              if (Number.isNaN(n) || n <= 0) return;
-              setReviewForm(null);
               setStep(STEP.processing);
             }}
           />
@@ -315,7 +272,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
           <FirstSaleItemProcessingStep
             files={files}
             merchantHint={merchantHint}
-            isFoodItem={isFoodItem}
             businessLocationId={initialLocationId}
             asyncCleanupRequested={asyncCleanupRequested}
             initialImageIds={imageIds}
@@ -327,6 +283,9 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               setItemId(payload.itemId);
               setSuggestions(payload.suggestions);
               setProcessedCleanup(payload.cleanupQueued);
+              if (payload.merchantHint !== undefined) {
+                setMerchantHint(payload.merchantHint);
+              }
               setReviewForm(null);
               setStep(STEP.review);
             }}
@@ -336,9 +295,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
           <FirstSaleItemReviewStep
             imagePreviewUrls={imagePreviewUrls}
             merchantHint={merchantHint}
-            merchantPrice={merchantPrice}
             isFoodItem={isFoodItem}
-            merchantPreparationMinutes={preparationMinutes}
             suggestions={suggestions}
             initialValues={reviewForm}
             onContinue={(values) => {
@@ -355,8 +312,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
             onFormChange={setReviewForm}
             merchantHint={merchantHint}
             isFoodItem={isFoodItem}
-            initialDepositEnabled={initialDepositEnabled}
-            initialDepositPercent={initialDepositPercent}
             qualityScore={suggestions?.listingQuality?.score}
             initialLocationId={initialLocationId}
             onComplete={(summary, asDraft, locName) => {

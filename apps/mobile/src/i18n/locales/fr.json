@@ -2496,7 +2496,16 @@
         "failedBody": "Vérifiez votre connexion et réessayez. Vos photos sont toujours là.",
         "retry": "Réessayer",
         "backToPhotos": "Revenir aux photos",
-        "slow": "C’est plus long que d’habitude. Nous continuons."
+        "slow": "C’est plus long que d’habitude. Nous continuons.",
+        "needsDetailsTitle": "Donnez-nous un peu plus de détails",
+        "needsDetailsSubtitle": "Nous n’avons pas pu tout identifier à partir de la photo seule. Indiquez le nom de l’article pour réessayer.",
+        "itemNameLabel": "Nom de l’article",
+        "itemNamePlaceholder": "Ex. : Samsung Galaxy A15 128 Go, Ndolé au poisson",
+        "extraDetailsLabel": "Détails supplémentaires (facultatif)",
+        "extraDetailsPlaceholder": "Marque, taille, saveur ou état",
+        "retryWithDetails": "Réessayer avec ces infos",
+        "retryingWithDetails": "Nouvelle tentative…",
+        "fillManually": "Remplir manuellement"
       },
       "looks": {
         "menuSection": "Section du menu",

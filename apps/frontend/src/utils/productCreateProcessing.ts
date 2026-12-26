@@ -82,3 +82,42 @@ export function withTimeout<T>(
     );
   });
 }
+
+/** Backend limit for `hint` on `/ai/image-item-suggestions`. */
+export const AUTOFILL_HINT_MAX = 200;
+
+/**
+ * True when the AI could not reliably autofill from the photo alone
+ * (failed request, missing name, or low confidence on the item name).
+ */
+export function needsExtraDetailsForAutofill(
+  suggestions:
+    | {
+        name?: string | null;
+        confidence?: { name?: 'high' | 'medium' | 'low' } | null;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!suggestions) return true;
+  if (!suggestions.name?.trim()) return true;
+  return suggestions.confidence?.name === 'low';
+}
+
+/**
+ * Combine merchant-provided item name and optional extra details into a
+ * trimmed hint within the backend 200-char limit.
+ */
+export function buildAutofillHint(
+  name: string,
+  extraDetails?: string
+): string | undefined {
+  const cleanName = name.trim().replace(/\s+/g, ' ');
+  const cleanDetails = (extraDetails ?? '').trim().replace(/\s+/g, ' ');
+  const combined =
+    cleanName && cleanDetails
+      ? `${cleanName} — ${cleanDetails}`
+      : cleanName || cleanDetails;
+  if (!combined) return undefined;
+  return combined.slice(0, AUTOFILL_HINT_MAX).trim();
+}

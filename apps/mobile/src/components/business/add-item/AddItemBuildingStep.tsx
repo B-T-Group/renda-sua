@@ -1,11 +1,25 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import type { ProcessingStageState as ProcessingStage } from '../../../utils/productCreateProcessing';
+
+export interface ExtraDetailsInput {
+  name: string;
+  details?: string;
+}
 
 export interface AddItemBuildingStepProps {
   photoUri?: string | null;
@@ -15,6 +29,14 @@ export interface AddItemBuildingStepProps {
   error?: string | null;
   onRetry: () => void;
   onBackToPhotos: () => void;
+  /** True when the AI could not autofill from the photo alone and needs extra details. */
+  needsExtraDetails?: boolean;
+  /** True while retrying AI autofill with the extra details the merchant entered. */
+  retryingWithDetails?: boolean;
+  /** Initial name (if any) to prefill in the extra-details prompt. */
+  initialName?: string;
+  onRetryWithDetails?: (input: ExtraDetailsInput) => void;
+  onContinueManually?: (input: ExtraDetailsInput) => void;
   /** Captures only: freeze the scan line. */
   disableAnimation?: boolean;
 }
@@ -34,7 +56,7 @@ function lineStates(stages: ProcessingStage[]): LineState[] {
   return [merge('upload'), merge('draft'), merge('cleanup', 'analyze')];
 }
 
-/** Short, honest wait screen. It moves on by itself when the draft is ready. */
+/** Short, honest wait screen. Prompts for extra details when AI cannot autofill from the photo alone. */
 export function AddItemBuildingStep({
   photoUri,
   stages,
@@ -43,14 +65,31 @@ export function AddItemBuildingStep({
   error,
   onRetry,
   onBackToPhotos,
+  needsExtraDetails = false,
+  retryingWithDetails = false,
+  initialName = '',
+  onRetryWithDetails,
+  onContinueManually,
   disableAnimation,
 }: AddItemBuildingStepProps) {
   const { t } = useTranslation();
   const { colors, spacing, swiftRadius } = useTheme();
   const scan = useRef(new Animated.Value(0.35)).current;
+  const [extraName, setExtraName] = useState(initialName);
+  const [extraDetails, setExtraDetails] = useState('');
 
   useEffect(() => {
-    if (disableAnimation || failed) return undefined;
+    if (initialName && !extraName) {
+      setExtraName(initialName);
+    }
+  }, [initialName, extraName]);
+
+  const showPrompt = needsExtraDetails && !failed;
+
+  useEffect(() => {
+    if (disableAnimation || failed || (showPrompt && !retryingWithDetails)) {
+      return undefined;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(scan, {
@@ -69,7 +108,141 @@ export function AddItemBuildingStep({
     );
     loop.start();
     return () => loop.stop();
-  }, [disableAnimation, failed, scan]);
+  }, [disableAnimation, failed, retryingWithDetails, scan, showPrompt]);
+
+  if (showPrompt) {
+    const canRetryWithDetails =
+      extraName.trim().length > 0 && !retryingWithDetails;
+    return (
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={[
+            styles.promptRoot,
+            { padding: spacing.lg, gap: spacing.md },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.promptHeader}>
+            {photoUri ? (
+              <Image
+                source={{ uri: photoUri }}
+                style={[
+                  styles.promptThumb,
+                  { backgroundColor: colors.primaryTint },
+                ]}
+              />
+            ) : null}
+            <View style={{ flex: 1 }}>
+              <Text
+                variant="headlineSmall"
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fontFamily.displayBold,
+                }}
+              >
+                {t(
+                  'business.addItem.building.needsDetailsTitle',
+                  'Tell us a bit more'
+                )}
+              </Text>
+              <Text
+                variant="bodyMedium"
+                style={{ color: colors.text.secondary, marginTop: 4 }}
+              >
+                {t(
+                  'business.addItem.building.needsDetailsSubtitle',
+                  'We couldn’t identify everything from the photo alone. Add the item name so we can try again.'
+                )}
+              </Text>
+            </View>
+          </View>
+
+          <TextInput
+            mode="outlined"
+            label={t(
+              'business.addItem.building.itemNameLabel',
+              'Item name'
+            )}
+            placeholder={t(
+              'business.addItem.building.itemNamePlaceholder',
+              'e.g. Samsung Galaxy A15 128GB, Ndolé with fish'
+            )}
+            value={extraName}
+            onChangeText={setExtraName}
+            disabled={retryingWithDetails}
+            returnKeyType="next"
+            testID="autofill-extra-name-input"
+          />
+
+          <TextInput
+            mode="outlined"
+            label={t(
+              'business.addItem.building.extraDetailsLabel',
+              'Extra details (optional)'
+            )}
+            placeholder={t(
+              'business.addItem.building.extraDetailsPlaceholder',
+              'Brand, size, flavor or condition'
+            )}
+            value={extraDetails}
+            onChangeText={setExtraDetails}
+            disabled={retryingWithDetails}
+            multiline
+            numberOfLines={2}
+            testID="autofill-extra-details-input"
+          />
+
+          <View style={{ marginTop: spacing.xs, gap: spacing.xs }}>
+            <Button
+              mode="contained"
+              icon={retryingWithDetails ? undefined : 'auto-fix'}
+              loading={retryingWithDetails}
+              disabled={!canRetryWithDetails}
+              onPress={() =>
+                onRetryWithDetails?.({
+                  name: extraName,
+                  details: extraDetails,
+                })
+              }
+              style={swiftRadius.button}
+              contentStyle={styles.btn}
+              testID="autofill-retry-with-details-btn"
+            >
+              {retryingWithDetails
+                ? t(
+                    'business.addItem.building.retryingWithDetails',
+                    'Trying again…'
+                  )
+                : t(
+                    'business.addItem.building.retryWithDetails',
+                    'Retry with details'
+                  )}
+            </Button>
+
+            <Button
+              mode="text"
+              disabled={retryingWithDetails}
+              onPress={() =>
+                onContinueManually?.({
+                  name: extraName,
+                  details: extraDetails,
+                })
+              }
+              testID="autofill-fill-manually-btn"
+            >
+              {t(
+                'business.addItem.building.fillManually',
+                'Fill in manually'
+              )}
+            </Button>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  }
 
   const states = lineStates(stages);
   const labels = [
@@ -121,68 +294,58 @@ export function AddItemBuildingStep({
         }}
       >
         {failed
-          ? t('business.addItem.building.failedTitle', 'That didn’t go through')
-          : t('business.addItem.building.title', 'Getting your listing ready')}
-      </Text>
-      <Text
-        variant="bodyMedium"
-        style={{
-          color: colors.text.secondary,
-          textAlign: 'center',
-          marginTop: 4,
-        }}
-      >
-        {failed
-          ? error ||
-            t(
-              'business.addItem.building.failedBody',
-              'Check your connection and try again. Your photos are still here.'
+          ? t(
+              'business.addItem.building.failedTitle',
+              'Could not prepare your listing'
             )
-          : t(
-              'business.addItem.building.subtitle',
-              'A few seconds. We open the listing as soon as it’s ready.'
-            )}
+          : t('business.addItem.building.title', 'Getting your listing ready')}
       </Text>
 
       <View
-        style={{ alignSelf: 'stretch', marginTop: spacing.lg, gap: spacing.sm }}
+        style={{
+          width: '100%',
+          maxWidth: 320,
+          marginTop: spacing.lg,
+          gap: spacing.sm,
+        }}
       >
         {labels.map((label, i) => {
           const st = states[i];
           return (
-            <View key={label} style={styles.line} accessibilityLabel={label}>
+            <View key={label} style={styles.line}>
               <View style={styles.lineIcon}>
-                {st === 'active' ? (
-                  <ActivityIndicator size={18} color={colors.primary.main} />
+                {st === 'done' ? (
+                  <MaterialCommunityIcons
+                    name="check-circle"
+                    size={20}
+                    color={colors.success.main}
+                  />
+                ) : st === 'active' ? (
+                  <ActivityIndicator size={16} color={colors.primary.main} />
+                ) : st === 'error' ? (
+                  <MaterialCommunityIcons
+                    name="alert-circle"
+                    size={20}
+                    color={colors.error.main}
+                  />
                 ) : (
                   <MaterialCommunityIcons
-                    name={
-                      st === 'done'
-                        ? 'check-circle'
-                        : st === 'error'
-                        ? 'alert-circle'
-                        : 'circle-outline'
-                    }
-                    size={20}
-                    color={
-                      st === 'done'
-                        ? colors.primary.main
-                        : st === 'error'
-                        ? colors.error.main
-                        : colors.text.disabled
-                    }
+                    name="circle-outline"
+                    size={18}
+                    color={colors.text.disabled}
                   />
                 )}
               </View>
               <Text
-                variant="bodyLarge"
+                variant="bodyMedium"
                 style={{
                   color:
                     st === 'pending'
-                      ? colors.text.secondary
+                      ? colors.text.disabled
+                      : st === 'error'
+                      ? colors.error.main
                       : colors.text.primary,
-                  fontFamily:
-                    st === 'active' ? fontFamily.semibold : fontFamily.regular,
+                  flex: 1,
                 }}
               >
                 {label}
@@ -193,7 +356,19 @@ export function AddItemBuildingStep({
       </View>
 
       {failed ? (
-        <View style={{ alignSelf: 'stretch', marginTop: spacing.lg }}>
+        <View style={{ width: '100%', maxWidth: 320, marginTop: spacing.lg }}>
+          {error ? (
+            <Text
+              variant="bodySmall"
+              style={{
+                color: colors.error.main,
+                textAlign: 'center',
+                marginBottom: spacing.sm,
+              }}
+            >
+              {error}
+            </Text>
+          ) : null}
           <Button
             mode="contained"
             icon="refresh"
@@ -232,6 +407,9 @@ export function AddItemBuildingStep({
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  promptRoot: { flexGrow: 1, justifyContent: 'center' },
+  promptHeader: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  promptThumb: { width: 72, height: 72, borderRadius: 14 },
   photo: { borderRadius: 24, overflow: 'hidden' },
   scan: {
     position: 'absolute',
