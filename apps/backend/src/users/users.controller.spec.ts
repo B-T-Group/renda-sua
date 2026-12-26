@@ -211,6 +211,80 @@ describe('UsersController', () => {
       );
     });
 
+    it('forwards validated location setup fields when adding business persona', async () => {
+      hasuraUserService.getUser.mockResolvedValue({
+        ...currentUser,
+        user_type_id: 'client',
+        client: { id: 'client-1' },
+        personas: ['client'],
+      });
+      addressesService.resolveSourceAddressForPersonaSeed.mockResolvedValue(
+        sourceAddress
+      );
+      hasuraSystemService.executeMutation.mockResolvedValue({
+        insert_businesses_one: { id: 'biz-new', name: 'Chez Amina' },
+      });
+
+      await controller.addPersona(ctx, 'business', {
+        name: 'Chez Amina',
+        main_interest: 'sell_items',
+        is_restaurant: true,
+        commission_pricing_mode: 'included_in_price',
+        operating_hours: {
+          monday: { closed: false, open: '9:00', close: '21:00' },
+          sunday: { closed: true },
+        },
+      });
+
+      expect(
+        addressesService.seedDefaultAddressForNewPersona
+      ).toHaveBeenCalledWith(
+        currentUser.id,
+        'biz-new',
+        'business',
+        sourceAddress,
+        'Chez Amina',
+        {
+          is_restaurant: true,
+          commission_pricing_mode: 'included_in_price',
+          operating_hours: {
+            monday: { closed: false, open: '09:00', close: '21:00' },
+            sunday: { closed: true },
+          },
+          hours_confirmed: true,
+        }
+      );
+    });
+
+    it('rejects invalid commission_pricing_mode or operating_hours before creating business row', async () => {
+      hasuraUserService.getUser.mockResolvedValue({
+        ...currentUser,
+        user_type_id: 'client',
+        client: { id: 'client-1' },
+        personas: ['client'],
+      });
+      addressesService.resolveSourceAddressForPersonaSeed.mockResolvedValue(
+        sourceAddress
+      );
+
+      await expect(
+        controller.addPersona(ctx, 'business', {
+          name: 'Chez Amina',
+          commission_pricing_mode: 'bad_mode' as any,
+        })
+      ).rejects.toThrow(HttpException);
+
+      await expect(
+        controller.addPersona(ctx, 'business', {
+          name: 'Chez Amina',
+          is_restaurant: true,
+          operating_hours: { monday: { closed: true } },
+        })
+      ).rejects.toThrow(HttpException);
+
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+    });
+
     it('skips insert and seed when client persona already exists', async () => {
       hasuraUserService.getUser.mockResolvedValue({
         ...currentUser,

@@ -123,4 +123,44 @@ describe('normalizeSignupAddress', () => {
   it('returns undefined when nothing provided', () => {
     expect(normalizeSignupAddress({})).toBeUndefined();
   });
+
+  it('carries commission_pricing_mode and normalized operating_hours from store_location', () => {
+    const result = normalizeSignupAddress({
+      country: 'cm',
+      store_location: {
+        street: '10 Rue Akwa',
+        city: 'Douala',
+        region: 'Littoral',
+        is_restaurant: true,
+        commission_pricing_mode: 'included_in_price',
+        operating_hours: {
+          monday: { closed: false, open: '8:00', close: '21:00' },
+          sunday: { closed: true },
+        },
+      },
+    });
+    expect(result).toEqual(
+      expect.objectContaining({
+        is_restaurant: true,
+        commission_pricing_mode: 'included_in_price',
+        operating_hours: {
+          monday: { closed: false, open: '08:00', close: '21:00' },
+          sunday: { closed: true },
+        },
+      })
+    );
+  });
+
+  it('omits commission_pricing_mode and operating_hours when not provided', () => {
+    const result = normalizeSignupAddress({
+      country: 'CM',
+      store_location: {
+        street: '10 Rue Akwa',
+        city: 'Douala',
+        region: 'Littoral',
+      },
+    });
+    expect(result?.commission_pricing_mode).toBeUndefined();
+    expect(result?.operating_hours).toBeUndefined();
+  });
 });

@@ -52,6 +52,11 @@ import { SetItemFavoriteDto } from './dto/set-item-favorite.dto';
 import { SetItemTagsDto } from './dto/set-item-tags.dto';
 import { SetItemCollectionsDto } from './dto/set-item-collections.dto';
 import { CreateLocationTransferRequestDto } from './dto/create-location-transfer-request.dto';
+import { type OperatingHours } from '../common/operating-hours.util';
+import {
+  COMMISSION_PRICING_MODES,
+  type CommissionPricingMode,
+} from '../order-pricing/order-pricing.util';
 import {
   OWNER_ONLY_BUSINESS_LOCATION_FIELDS,
   UpdateBusinessLocationDto,
@@ -476,6 +481,23 @@ export class BusinessItemsController {
           nullable: true,
           description: 'Optional public URL for the location logo.',
         },
+        is_restaurant: {
+          type: 'boolean',
+          description:
+            'Owner-only. When true, creates this location as a restaurant.',
+        },
+        commission_pricing_mode: {
+          type: 'string',
+          enum: [...COMMISSION_PRICING_MODES],
+          description:
+            'Owner-only. Commission pricing mode (defaults to added_to_price when omitted).',
+        },
+        operating_hours: {
+          type: 'object',
+          additionalProperties: true,
+          description:
+            'Optional weekly operating hours keyed by day of week; sets hours_confirmed = true when provided.',
+        },
       },
     },
   })
@@ -500,9 +522,17 @@ export class BusinessItemsController {
       is_primary?: boolean;
       auto_withdraw_commissions?: boolean;
       logo_url?: string | null;
+      is_restaurant?: boolean;
+      commission_pricing_mode?: CommissionPricingMode;
+      operating_hours?: OperatingHours;
     }
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);
+    for (const field of OWNER_ONLY_BUSINESS_LOCATION_FIELDS) {
+      if ((body as Record<string, unknown>)?.[field] !== undefined) {
+        this.accessService.assertOwnBusiness(ctx, field);
+      }
+    }
     const location = await this.businessItemsService.createBusinessLocation(
       ctx.targetBusinessId,
       body

@@ -7,6 +7,7 @@ import {
   minutesUntilClose,
   nextOpenAt,
   normalizeOperatingHours,
+  parseAndValidateOperatingHours,
   parseTimeToMinutes,
 } from './operating-hours.util';
 
@@ -191,6 +192,77 @@ describe('operating-hours.util', () => {
         'UTC'
       );
       expect(next?.toISOString()).toBe('2026-08-24T08:00:00.000Z');
+    });
+  });
+
+  describe('parseAndValidateOperatingHours', () => {
+    it('accepts canonical schedules and normalizes HH:mm formatting', () => {
+      const res = parseAndValidateOperatingHours({
+        mon: { closed: false, open: '8:00', close: '19:00' },
+        tuesday: { start: '09:30', end: '21:00' },
+        sunday: { closed: true },
+      });
+      expect(res).toEqual({
+        ok: true,
+        value: {
+          monday: { closed: false, open: '08:00', close: '19:00' },
+          tuesday: { closed: false, open: '09:30', close: '21:00' },
+          sunday: { closed: true },
+        },
+      });
+    });
+
+    it('accepts overnight windows', () => {
+      const res = parseAndValidateOperatingHours({
+        friday: { closed: false, open: '20:00', close: '02:00' },
+      });
+      expect(res.ok).toBe(true);
+    });
+
+    it('rejects non-objects, empty objects, unknown days, and duplicate day keys', () => {
+      expect(parseAndValidateOperatingHours(null).ok).toBe(false);
+      expect(parseAndValidateOperatingHours([]).ok).toBe(false);
+      expect(parseAndValidateOperatingHours({}).ok).toBe(false);
+      expect(
+        parseAndValidateOperatingHours({
+          funday: { closed: false, open: '08:00', close: '18:00' },
+        }).ok
+      ).toBe(false);
+      expect(
+        parseAndValidateOperatingHours({
+          monday: { closed: false, open: '08:00', close: '18:00' },
+          mon: { closed: true },
+        }).ok
+      ).toBe(false);
+    });
+
+    it('rejects open days with invalid or equal times', () => {
+      expect(
+        parseAndValidateOperatingHours({
+          monday: { closed: false, open: '25:00', close: '18:00' },
+        }).ok
+      ).toBe(false);
+      expect(
+        parseAndValidateOperatingHours({
+          monday: { closed: false, open: '08:00', close: '08:00' },
+        }).ok
+      ).toBe(false);
+      expect(
+        parseAndValidateOperatingHours({
+          monday: { closed: false },
+        }).ok
+      ).toBe(false);
+    });
+
+    it('enforces at least one open day when requireOpenDay is true', () => {
+      const allClosed = {
+        monday: { closed: true },
+        tuesday: { closed: true },
+      };
+      expect(parseAndValidateOperatingHours(allClosed).ok).toBe(true);
+      expect(
+        parseAndValidateOperatingHours(allClosed, { requireOpenDay: true }).ok
+      ).toBe(false);
     });
   });
 });
