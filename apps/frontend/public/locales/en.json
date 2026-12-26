@@ -7542,6 +7542,8 @@
     "title": "Order History"
   },
   "orders": {
+    "confirmRequiresMmPhone": "Confirm that your mobile money number can receive payments before accepting this order.",
+    "mmPhoneConfirmedRetry": "Mobile money number confirmed. You can accept the order now.",
     "businessCard": {
       "clientLabel": "Client:",
       "itemsYourPrice": "Items (your price)",

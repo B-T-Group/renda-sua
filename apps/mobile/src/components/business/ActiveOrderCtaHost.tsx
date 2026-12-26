@@ -161,7 +161,7 @@ export function ActiveOrderCtaHost({
       try {
         return await confirmOrder(payload);
       } catch (e: unknown) {
-        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail, order)) {
           openMmPhoneGate();
         }
         throw e;
@@ -327,6 +327,7 @@ export function ActiveOrderCtaHost({
           'mobilePaymentPhone.confirmCta',
           'Confirm mobile money number'
         )}
+        actionsLayout="stacked"
         onDismiss={() => setMmPhoneGateOpen(false)}
         onConfirm={() => {
           setMmPhoneGateOpen(false);

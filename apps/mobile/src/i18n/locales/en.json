@@ -646,6 +646,7 @@
     }
   },
   "orders": {
+    "confirmRequiresMmPhone": "Confirm that your mobile money number can receive payments before accepting this order.",
     "useCurrentLocation": "Use my current location",
     "currentLocationResolving": "Finding your current location…",
     "currentLocationDenied": "Location access was denied",

@@ -282,7 +282,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       setCookedFoodConfirmOpen(false);
       return result;
     } catch (error: unknown) {
-      if (shouldOpenMmPhoneGateOnConfirmError(error, isStripeRail)) {
+      if (shouldOpenMmPhoneGateOnConfirmError(error, isStripeRail, order)) {
         setConfirmModalOpen(false);
         setCookedFoodConfirmOpen(false);
         openMmPhoneConfirm();
