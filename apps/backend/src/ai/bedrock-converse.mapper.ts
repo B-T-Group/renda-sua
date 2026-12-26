@@ -13,10 +13,56 @@ export type ConverseMessage = {
   content: ConverseContentBlock[];
 };
 
+export type ConverseSystemBlock =
+  | { text: string; cachePoint?: never }
+  | { text?: never; cachePoint: { type: 'default' } };
+
 export type MappedConverseRequest = {
-  system?: Array<{ text: string }>;
+  system?: ConverseSystemBlock[];
   messages: ConverseMessage[];
 };
+
+// Explicit allowlist from AWS Bedrock prompt caching docs. Other Nova models
+// (for example Nova Premier, Canvas, Reel and Sonic) are not listed as supported.
+const PROMPT_CACHING_NOVA_MODEL =
+  /^(?:(?:us|eu|apac|global|jp|au|ca)\.)?amazon\.nova-(?:lite|pro|micro|2-lite)-v1:0$/;
+
+export function supportsBedrockSystemPromptCaching(
+  modelId?: string | null
+): boolean {
+  if (!modelId) return false;
+  let id = modelId.trim();
+  const arn =
+    /^arn:aws(?:-[a-z]+)*:bedrock:[a-z0-9-]*:[0-9]*:(?:foundation-model|inference-profile)\/(.+)$/.exec(
+      id
+    );
+  if (arn) id = arn[1];
+  return PROMPT_CACHING_NOVA_MODEL.test(id);
+}
+
+/**
+ * Nova supports cache checkpoints only in system and messages, never toolConfig.
+ * Below the 1K-token minimum, Bedrock still runs inference without caching.
+ * Omit ttl to use Nova's default 5-minute cache.
+ */
+export function withBedrockSystemPromptCaching<
+  T extends { text?: string; cachePoint?: unknown }
+>(
+  system: T[] | undefined,
+  modelId?: string | null
+): Array<T | { cachePoint: { type: 'default' } }> | undefined {
+  if (
+    !system?.length ||
+    !supportsBedrockSystemPromptCaching(modelId) ||
+    !system.some(
+      (block) => typeof block.text === 'string' && block.text.trim()
+    ) ||
+    system.some((block) => block.cachePoint)
+  ) {
+    return system;
+  }
+  return [...system, { cachePoint: { type: 'default' } }];
+}
 
 /** Above the 10MB ID / product upload cap so allowed photos are not dropped. */
 const IMAGE_FETCH_MAX_BYTES = 12 * 1024 * 1024;
@@ -27,7 +73,7 @@ const IMAGE_FETCH_MAX_BYTES = 12 * 1024 * 1024;
  */
 export async function mapChatMessagesToConverse(
   messages: ChatCompletionMessage[],
-  opts?: { jsonObject?: boolean }
+  opts?: { jsonObject?: boolean; modelId?: string }
 ): Promise<MappedConverseRequest> {
   const systemText = buildSystemText(messages, opts?.jsonObject);
   const mapped: ConverseMessage[] = [];
@@ -41,9 +87,12 @@ export async function mapChatMessagesToConverse(
   if (!mapped.length) {
     mapped.push({ role: 'user', content: [{ text: '' }] });
   }
-  return systemText
-    ? { system: [{ text: systemText }], messages: mapped }
-    : { messages: mapped };
+  if (!systemText) return { messages: mapped };
+  const system = withBedrockSystemPromptCaching<ConverseSystemBlock>(
+    [{ text: systemText }],
+    opts?.modelId
+  );
+  return { system, messages: mapped };
 }
 
 export function extractConverseOutputText(output: unknown): string {

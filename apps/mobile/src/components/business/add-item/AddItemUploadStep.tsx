@@ -531,7 +531,9 @@ const styles = StyleSheet.create({
   },
   actionsColumn: { gap: 12, marginTop: 4 },
   actionBtn: { width: '100%', minHeight: 48 },
-  actionBtnContent: { width: '100%' },
+  // Paper's inner touchable area doesn't grow with the outer button's minHeight.
+  // Give the content row the same minimum height so the icon and label are centered.
+  actionBtnContent: { width: '100%', minHeight: 48, alignItems: 'center' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.92)',
