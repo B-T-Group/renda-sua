@@ -18,6 +18,7 @@ export interface BusinessImage {
   tags: string[];
   status: string;
   is_ai_cleaned?: boolean;
+  is_url_imported?: boolean;
   open_cleanup_kinds?: Array<'ai' | 'rembg'>;
   thumbnail?: string | null;
   thumbnail_status?: string | null;

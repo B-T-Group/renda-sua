@@ -78,6 +78,7 @@ function shouldSkipGlobalLoadingForUrl(url: string | undefined): boolean {
     '/ai/item-refinement-suggestions',
     '/ai/variant-suggestions',
     '/business-items/create-from-image',
+    '/business-items/url-import',
     '/business-items/ai-image-cleanup',
     '/aws/presigned-url/image',
     '/business-images/bulk',

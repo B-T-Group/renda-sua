@@ -30,6 +30,7 @@ import FirstSaleItemReviewStep, {
 } from './FirstSaleItemReviewStep';
 import FirstSaleItemSuccessStep from './FirstSaleItemSuccessStep';
 import FirstSaleItemUploadStep from './FirstSaleItemUploadStep';
+import AddItemMethodChooser from '../../url-import/AddItemMethodChooser';
 import type { SaleItemFromImageIntent } from './saleItemFromImageIntent';
 
 export type { SaleItemFromImageIntent } from './saleItemFromImageIntent';
@@ -177,6 +178,10 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               'Add a product from photos'
             )}
       </Typography>
+
+      {!isFirst && step === STEP.photos && (
+        <AddItemMethodChooser active="photos" locationId={initialLocationId} />
+      )}
 
       {showChrome && (
         <Box sx={{ mb: { xs: 2, sm: 3 } }}>
