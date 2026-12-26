@@ -22,6 +22,10 @@ import { agentApi } from '../../services/agentApi';
 import { openAgentDashboard } from '../../navigation/rootNavigationRef';
 import { SignatureCheckPanel } from '../../components/agent/SignatureCheckPanel';
 import { waitForAgentSignature, type SignatureCheckResult } from '../../utils/waitForAgentSignature';
+import {
+  agentAgreementEnsureBody,
+  canSendAgentAgreement,
+} from '../../utils/agentAgreementSendGate';
 import { spacing } from '../../theme';
 
 export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => void }) {
@@ -117,7 +121,7 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
 
   const send = () => {
     setNotSignedYet(false);
-    void run(() => agentContractApi.ensure(ensureBody(contractLanguage, needs, draft)));
+    void run(() => agentContractApi.ensure(agentAgreementEnsureBody(contractLanguage, needs, draft)));
   };
 
   const run = async (call: () => Promise<{ data: AgentContractStatus }>) => {
@@ -217,7 +221,7 @@ function AgreementForm(props: {
   onRefresh: () => void;
   onProfile: () => void;
 }) {
-  const blocked = !canSend(props.status, props.draft, props.needs);
+  const blocked = !canSendAgentAgreement(props.status, props.draft, props.needs);
   return (
     <View style={styles.form}>
       <FormNotices
@@ -492,46 +496,6 @@ function LanguageSelect({
       />
     </>
   );
-}
-
-function canSend(
-  status: AgentContractStatus | null,
-  draft: DetailDraft,
-  needs: FieldNeeds
-): boolean {
-  if (!status || status.missingEmail) return false;
-  if (needs.needsNationality && !draft.nationality.trim()) return false;
-  if (needs.needsIdDetails && !hasIdDetails(draft)) return false;
-  if (needs.needsActivity && !draft.activity) return false;
-  return true;
-}
-
-function hasIdDetails(draft: DetailDraft): boolean {
-  if (!draft.idType || !draft.idNumber.trim()) return false;
-  const issueDate = draft.idIssueDate.trim();
-  const expiryDate = draft.idExpiryDate.trim();
-  if (!isIsoDate(issueDate) || !isIsoDate(expiryDate)) return false;
-  return expiryDate >= issueDate;
-}
-
-function isIsoDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
-}
-
-function ensureBody(
-  language: 'en' | 'fr',
-  needs: FieldNeeds,
-  draft: DetailDraft
-) {
-  return {
-    language,
-    nationality: needs.needsNationality ? draft.nationality.trim() || undefined : undefined,
-    idType: needs.needsIdDetails ? draft.idType || undefined : undefined,
-    idNumber: needs.needsIdDetails ? draft.idNumber.trim() || undefined : undefined,
-    idIssueDate: needs.needsIdDetails ? draft.idIssueDate.trim() || undefined : undefined,
-    idExpiryDate: needs.needsIdDetails ? draft.idExpiryDate.trim() || undefined : undefined,
-    activity: needs.needsActivity ? draft.activity || undefined : undefined,
-  };
 }
 
 function appLocale(language?: string | null): 'en' | 'fr' {

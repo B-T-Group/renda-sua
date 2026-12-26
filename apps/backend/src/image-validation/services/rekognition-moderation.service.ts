@@ -34,20 +34,25 @@ export class RekognitionModerationService {
     });
   }
 
-  async analyzeBatch(images: ValidatedImage[]): Promise<ImageModerationResult[]> {
+  async analyzeBatch(
+    images: ValidatedImage[],
+    options?: { failClosed?: boolean }
+  ): Promise<ImageModerationResult[]> {
     const minConfidence =
       this.configService.get('imageValidation', { infer: true })
         ?.rekognitionMinConfidence ?? 80;
+    const failClosed = options?.failClosed === true;
 
     const results = await Promise.all(
-      images.map((image) => this.analyzeOne(image, minConfidence))
+      images.map((image) => this.analyzeOne(image, minConfidence, failClosed))
     );
     return results;
   }
 
   private async analyzeOne(
     image: ValidatedImage,
-    minConfidence: number
+    minConfidence: number,
+    failClosed = false
   ): Promise<ImageModerationResult> {
     try {
       const response = await this.client.send(
@@ -72,6 +77,9 @@ export class RekognitionModerationService {
           error.message ?? 'unknown'
         }`
       );
+      if (failClosed) {
+        throw error;
+      }
       return { clientIndex: image.clientIndex, safe: true, categories: [] };
     }
   }

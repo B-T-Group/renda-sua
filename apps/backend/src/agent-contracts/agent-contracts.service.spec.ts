@@ -296,6 +296,35 @@ describe('AgentContractsService send gate', () => {
     await service.ensureForUser('u1', completeDetails);
     expect(boldsign.sendUsingTemplate).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['nationality', { ...completeDetails, nationality: '   ' }],
+    ['idNumber', { ...completeDetails, idNumber: '   ' }],
+    ['idIssueDate', { ...completeDetails, idIssueDate: '   ' }],
+    ['idExpiryDate', { ...completeDetails, idExpiryDate: '   ' }],
+    ['activity', { ...completeDetails, activity: 'driver' as never }],
+  ])('does not send when %s is blank or unknown', async (_field, input) => {
+    const { service, boldsign, db } = build();
+    await service.ensureForUser('u1', input);
+    expect(boldsign.sendUsingTemplate).not.toHaveBeenCalled();
+    expect(db.insertContract).not.toHaveBeenCalled();
+  });
+
+  it('does not resume a pending contract when ID details are still missing', async () => {
+    const { service, boldsign, db } = build();
+    db.getInFlight.mockResolvedValue({
+      id: 'c-pending',
+      agent_id: 'a1',
+      status: 'not_sent',
+      boldsign_document_id: 'pending:a1:1',
+      prefill_snapshot: { nationality: 'Cameroonian' },
+    });
+
+    await service.ensureForUser('u1', { nationality: 'Cameroonian' });
+
+    expect(boldsign.sendUsingTemplate).not.toHaveBeenCalled();
+    expect(db.updateContract).not.toHaveBeenCalled();
+  });
 });
 
 describe('AgentContractsService status', () => {
