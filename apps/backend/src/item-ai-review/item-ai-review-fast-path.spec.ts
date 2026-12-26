@@ -194,4 +194,39 @@ describe('ItemAiReviewService fast-path & cleanup resume', () => {
 
     expect(queue.enqueueItemReview).toHaveBeenCalledWith('item-1', 2);
   });
+
+  it('does not approve when another writer already consumed the attestation', async () => {
+    const { service, hasura, notifications, attestationService } = createSut();
+    attestationService.evaluateFastPathForItem.mockResolvedValueOnce({
+      eligible: true,
+      attestation: {
+        id: 'att-1',
+        verdict: 'approve',
+        reason: 'Clean photo and copy',
+        alignment_score: 0.95,
+        rubric: { titleOk: true },
+        issues: [],
+        suggestions: { proposedTitle: null, proposedDescription: null, imageActions: [] },
+        prompt_version: 'item-ai-review-v4+unified-v1',
+      },
+      item: {
+        id: 'item-1',
+        name: 'Nivea Lotion',
+        description: 'Moisturizing',
+        price: 3000,
+        currency: 'XAF',
+        business_id: 'biz-1',
+        moderation_status: 'pending',
+        ai_review_version: 0,
+        is_active: false,
+        business: { user_id: 'u-1', name: 'Shop' },
+        item_images: [],
+      },
+    });
+    attestationService.consumeAttestation.mockResolvedValueOnce(false);
+
+    await expect(service.tryFastPathApproval('item-1')).resolves.toBe(false);
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(notifications.sendSaleItemApprovedEmail).not.toHaveBeenCalled();
+  });
 });

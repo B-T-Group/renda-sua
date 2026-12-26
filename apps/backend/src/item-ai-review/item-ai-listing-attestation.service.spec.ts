@@ -411,4 +411,257 @@ describe('ItemAiListingAttestationService', () => {
     expect(view.suggestions.proposedTitle).toBeNull();
     expect(view.suggestions.proposedDescription).toBeNull();
   });
+
+  async function expectHttp(
+    promise: Promise<unknown>,
+    status: number,
+    error?: string
+  ) {
+    try {
+      await promise;
+      fail('expected HttpException');
+    } catch (caught: any) {
+      expect(caught.getStatus()).toBe(status);
+      if (error) {
+        expect(caught.getResponse()).toMatchObject({ error });
+      }
+    }
+  }
+
+  it('returns 404 when another business reads or applies draft suggestions', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery.mockResolvedValue({
+      items_by_pk: {
+        id: itemId,
+        business_id: 'biz-other',
+        moderation_status: 'draft',
+        name: 'Nivea',
+        description: '',
+      },
+    });
+
+    await expectHttp(service.getDraftSuggestions(businessId, itemId), 404, 'Item not found');
+    await expectHttp(
+      service.applyDraftSuggestion(businessId, itemId, 'title'),
+      404,
+      'Item not found'
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('refuses to apply or dismiss suggestions after the item leaves draft', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery.mockResolvedValue({
+      items_by_pk: {
+        id: itemId,
+        business_id: businessId,
+        moderation_status: 'pending',
+        name: 'Nivea',
+        description: '',
+      },
+    });
+
+    await expectHttp(
+      service.applyDraftSuggestion(businessId, itemId, 'title'),
+      400,
+      'ITEM_NOT_DRAFT'
+    );
+    await expectHttp(
+      service.dismissDraftSuggestion(businessId, itemId, { field: 'title' }),
+      400,
+      'ITEM_NOT_DRAFT'
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('hides expired or used attestations on read and returns 410 on apply', async () => {
+    const { service, hasura } = createSut();
+    const expired = makeAttestation({
+      expires_at: new Date(Date.now() - 60_000).toISOString(),
+      suggestions: {
+        proposedTitle: 'Better title',
+        proposedDescription: null,
+        imageActions: [],
+      },
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: {
+          id: itemId,
+          business_id: businessId,
+          moderation_status: 'draft',
+          name: 'Nivea',
+          description: '',
+        },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [expired] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] });
+
+    const view = await service.getDraftSuggestions(businessId, itemId);
+    expect(view.attestationId).toBeNull();
+    expect(view.suggestions.proposedTitle).toBeNull();
+
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: {
+          id: itemId,
+          business_id: businessId,
+          moderation_status: 'draft',
+          name: 'Nivea',
+          description: '',
+        },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [expired] });
+
+    await expectHttp(
+      service.applyDraftSuggestion(businessId, itemId, 'title'),
+      410,
+      'ATTESTATION_EXPIRED'
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not apply a blank stored suggestion or a lost draft update', async () => {
+    const { service, hasura } = createSut();
+    const blank = makeAttestation({
+      verdict: 'propose',
+      suggestions: {
+        proposedTitle: '   ',
+        proposedDescription: null,
+        imageActions: [],
+      },
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: {
+          id: itemId,
+          business_id: businessId,
+          moderation_status: 'draft',
+          name: 'Nivea',
+          description: '',
+        },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [blank] });
+
+    await expectHttp(
+      service.applyDraftSuggestion(businessId, itemId, 'title'),
+      400,
+      'SUGGESTION_NOT_AVAILABLE'
+    );
+
+    const ready = makeAttestation({
+      verdict: 'propose',
+      suggestions: {
+        proposedTitle: 'Better title',
+        proposedDescription: null,
+        imageActions: [],
+      },
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: {
+          id: itemId,
+          business_id: businessId,
+          moderation_status: 'draft',
+          name: 'Nivea',
+          description: '',
+        },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [ready] });
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_items: { affected_rows: 0 },
+    });
+
+    await expectHttp(
+      service.applyDraftSuggestion(businessId, itemId, 'title'),
+      409,
+      'Draft item could not be updated'
+    );
+    expect(hasura.executeMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires imageId when dismissing an image suggestion', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: {
+          id: itemId,
+          business_id: businessId,
+          moderation_status: 'draft',
+          name: 'Nivea',
+          description: '',
+        },
+      })
+      .mockResolvedValueOnce({
+        item_ai_listing_attestations: [makeAttestation()],
+      });
+
+    await expectHttp(
+      service.dismissDraftSuggestion(businessId, itemId, { field: 'image' }),
+      400
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('fails closed on used, expired, low-confidence, and mismatched fast-path attestations', async () => {
+    const { service, hasura } = createSut();
+
+    hasura.executeQuery.mockResolvedValueOnce({
+      item_ai_listing_attestations: [makeAttestation({ used_at: new Date().toISOString() })],
+    });
+    await expect(service.evaluateFastPathForItem(itemId)).resolves.toEqual({
+      eligible: false,
+      reason: 'attestation_already_used',
+    });
+
+    hasura.executeQuery.mockResolvedValueOnce({
+      item_ai_listing_attestations: [
+        makeAttestation({ expires_at: new Date(Date.now() - 1000).toISOString() }),
+      ],
+    });
+    await expect(service.evaluateFastPathForItem(itemId)).resolves.toEqual({
+      eligible: false,
+      reason: 'attestation_expired',
+    });
+
+    hasura.executeQuery.mockResolvedValueOnce({
+      item_ai_listing_attestations: [
+        makeAttestation({
+          confidence: {
+            name: 'medium',
+            description: 'high',
+            categoryName: 'high',
+          },
+        }),
+      ],
+    });
+    await expect(service.evaluateFastPathForItem(itemId)).resolves.toEqual({
+      eligible: false,
+      reason: 'low_key_field_confidence',
+    });
+
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({
+        items_by_pk: makeFastPathItem({ business_id: 'biz-other' }),
+      });
+    await expect(service.evaluateFastPathForItem(itemId)).resolves.toEqual({
+      eligible: false,
+      reason: 'business_mismatch',
+    });
+  });
+
+  it('consumes an attestation only when the unused-row update wins', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_item_ai_listing_attestations: { affected_rows: 0 },
+    });
+    await expect(service.consumeAttestation('att-1')).resolves.toBe(false);
+
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_item_ai_listing_attestations: { affected_rows: 1 },
+    });
+    await expect(service.consumeAttestation('att-1')).resolves.toBe(true);
+  });
 });
