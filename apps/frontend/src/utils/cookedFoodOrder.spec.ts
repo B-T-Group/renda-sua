@@ -5,6 +5,7 @@ import {
   isCookedFoodPayAfterPaid,
   isNonFoodAsapReadyInOrder,
   isStorePayAfterConfirmOrder,
+  resolvePickupReadyCopyMode,
   shouldUseGuidedConfirmModal,
   isCookedFoodReadyFailEligible,
   isCookedFoodStartCookingPriority,
@@ -333,5 +334,27 @@ describe('non-food ASAP orders ask for a ready time', () => {
     expect(isNonFoodAsapReadyInOrder({ ...goods, pay_after_merchant_confirm: true })).toBe(false);
     expect(isNonFoodAsapReadyInOrder({ ...goods, order_items: [{ is_cooked_food: true }] })).toBe(false);
     expect(isNonFoodAsapReadyInOrder({ ...goods, is_cooked_food_pickup: true })).toBe(false);
+  });
+});
+
+describe('resolvePickupReadyCopyMode', () => {
+  it('uses cash copy for Cash at Pickup even when pay-at-pickup is still unpaid', () => {
+    expect(
+      resolvePickupReadyCopyMode({
+        payment_method: 'cash_at_pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+      })
+    ).toBe('cash_at_pickup');
+  });
+
+  it('still asks unpaid pay-at-pickup clients to pay', () => {
+    expect(
+      resolvePickupReadyCopyMode({
+        payment_method: 'pay_at_pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+      })
+    ).toBe('pay_at_pickup');
   });
 });

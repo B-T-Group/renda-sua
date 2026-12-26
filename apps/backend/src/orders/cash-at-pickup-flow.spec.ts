@@ -38,6 +38,28 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       expect(await svc.hasActiveOnlinePaymentRail('CD')).toBe(false);
       expect(await svc.hasActiveOnlinePaymentRail('CI')).toBe(false);
     });
+
+    it('does not treat a Stripe row as online when Stripe is disabled for that country', async () => {
+      const svc = makeRouting([{ name: 'stripe' }], ['CA']);
+      expect(await svc.hasActiveOnlinePaymentRail('TG')).toBe(false);
+    });
+
+    it('returns false for a blank country and when the rail lookup throws', async () => {
+      const blank = makeRouting([{ name: 'freemopay' }], ['CA']);
+      expect(await blank.hasActiveOnlinePaymentRail('')).toBe(false);
+      expect(await blank.hasActiveOnlinePaymentRail(null)).toBe(false);
+
+      const hasura = {
+        executeQuery: jest.fn().mockRejectedValue(new Error('hasura down')),
+      };
+      const config = {
+        get: jest.fn((key: string) =>
+          key === 'stripe' ? { enabledCountries: ['CA'] } : undefined
+        ),
+      };
+      const failing = new PaymentRoutingService(hasura as never, config as never);
+      expect(await failing.hasActiveOnlinePaymentRail('CM')).toBe(false);
+    });
   });
 
   describe('BusinessVerificationService cash-only market onboarding unlock', () => {
@@ -144,6 +166,52 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       svc.findFailedPickupByOrderId = jest.fn().mockResolvedValue(null);
       return { svc, orderStatusService, hasuraSystemService };
     }
+
+    it('returns already_complete without rewriting a collected cash order', async () => {
+      const cashSvc = {
+        applyCompletedOrderForgiveness: jest.fn(),
+      };
+      const order = {
+        id: 'ord-cash-done',
+        payment_method: 'cash_at_pickup',
+        current_status: 'complete',
+        cash_collected_at: '2026-12-24T15:00:00.000Z',
+        cash_collected_by_user_id: 'merchant-user-1',
+        client_id: 'client-1',
+        client: { user_id: 'buyer-user-1' },
+        order_items: [],
+      };
+      const { svc, orderStatusService, hasuraSystemService } = makeOrdersService(
+        order,
+        cashSvc
+      );
+
+      const res = await svc.completeCashPickupOrder('ord-cash-done');
+      expect(res).toMatchObject({
+        success: true,
+        already_complete: true,
+        strike_forgiven: false,
+        cash_collected_at: '2026-12-24T15:00:00.000Z',
+      });
+      expect(orderStatusService.updateOrderStatus).not.toHaveBeenCalled();
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+      expect(cashSvc.applyCompletedOrderForgiveness).not.toHaveBeenCalled();
+    });
+
+    it('rejects completeCashPickupOrder before the order is ready_for_pickup', async () => {
+      const { svc, orderStatusService } = makeOrdersService(
+        {
+          id: 'ord-cash-prep',
+          payment_method: 'cash_at_pickup',
+          current_status: 'preparing',
+        },
+        {}
+      );
+      await expect(svc.completeCashPickupOrder('ord-cash-prep')).rejects.toMatchObject({
+        status: 400,
+      });
+      expect(orderStatusService.updateOrderStatus).not.toHaveBeenCalled();
+    });
 
     it('completes a ready Cash at Pickup order with zero wallet movement and runs strike forgiveness', async () => {
       const cashSvc = {
@@ -259,6 +327,33 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         'decrement'
       );
     });
+
+    it('returns the existing cash no-show without recording a second strike', async () => {
+      const cashSvc = {
+        loadCashPickupNoshowClock: jest.fn(),
+        recordNoShowStrike: jest.fn(),
+      };
+      const order = {
+        id: 'ord-cash-failed',
+        payment_method: 'cash_at_pickup',
+        fulfillment_method: 'pickup',
+        current_status: 'failed',
+        client_id: 'client-1',
+        client: { user_id: 'buyer-user-1' },
+        order_items: [],
+      };
+      const { svc, orderStatusService } = makeOrdersService(order, cashSvc);
+      svc.findFailedPickupByOrderId = jest.fn().mockResolvedValue({ id: 'fp-1' });
+
+      const res = await svc.cancelUncollectedPickup({
+        orderId: 'ord-cash-failed',
+        failure_reason_id: '',
+      });
+      expect(res.success).toBe(true);
+      expect(res.refund_amount).toBe(0);
+      expect(cashSvc.recordNoShowStrike).not.toHaveBeenCalled();
+      expect(orderStatusService.updateOrderStatus).not.toHaveBeenCalled();
+    });
   });
 
   describe('CheckoutPreflightService.resolve (Cash at Pickup pricing, caps, opt-out, cash-only market & standing)', () => {
@@ -270,6 +365,8 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       hasActiveOnlineRail?: boolean;
       allowCashAtPickup?: boolean;
       maxCashOrderAmount?: number | null;
+      isDiaspora?: boolean;
+      phoneVerified?: boolean;
       standing?: {
         eligible: boolean;
         blockerCode: string | null;
@@ -348,15 +445,15 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         getUser: jest.fn().mockResolvedValue({
           id: 'buyer-1',
           phone_number: '+237670000000',
-          phone_number_verified: true,
+          phone_number_verified: opts.phoneVerified !== false,
           client: { id: 'client-1' },
         }),
       };
       const paymentRouting = {
         resolveOrderRail: jest.fn().mockResolvedValue({
           rail: country === 'CA' ? 'stripe' : 'mobile_money',
-          source: 'seller',
-          isDiaspora: false,
+          source: opts.isDiaspora ? 'payer' : 'seller',
+          isDiaspora: opts.isDiaspora === true,
         }),
         resolveRailForUser: jest.fn().mockResolvedValue(country === 'CA' ? 'stripe' : 'mobile_money'),
         hasActiveOnlinePaymentRail: jest
@@ -418,7 +515,7 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         { evaluate: jest.fn().mockResolvedValue({ available: true, reasons: [] }) },
         { trackInitiateCheckout: jest.fn() },
         fulfillmentPromise,
-        {},
+        { estimate: jest.fn().mockReturnValue(null) },
         depositCalc,
         serviceFeeSvc,
         variantInv,
@@ -561,6 +658,81 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       expect(res.can_proceed).toBe(false);
       expect(res.blocking_errors.some((b: any) => b.code === 'CASH_PICKUP_COOLDOWN')).toBe(true);
       expect(res.cash_at_pickup_standing?.cooldown_until).toBe('2027-01-07T00:00:00.000Z');
+    });
+
+    it('blocks diaspora Cash at Pickup and unverified-phone standing', async () => {
+      const { service: diasporaSvc } = makePreflight({
+        country: 'CM',
+        hasActiveOnlineRail: true,
+        isDiaspora: true,
+      });
+      const diaspora = await diasporaSvc.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(diaspora.can_proceed).toBe(false);
+      expect(
+        diaspora.blocking_errors.some(
+          (b: any) => b.code === 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED'
+        )
+      ).toBe(true);
+
+      const { service: phoneSvc } = makePreflight({
+        country: 'CM',
+        hasActiveOnlineRail: true,
+        phoneVerified: false,
+        standing: {
+          eligible: false,
+          blockerCode: 'CASH_PICKUP_PHONE_UNVERIFIED',
+          blockerMessage: 'Verify your phone number',
+          strikes90d: 0,
+          openCashOrdersCount: 0,
+          maxOpenCashOrders: 2,
+          completedCashOrdersCount: 0,
+          cooldownUntil: null,
+          disabled: false,
+        },
+      });
+      const phone = await phoneSvc.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(phone.can_proceed).toBe(false);
+      expect(
+        phone.blocking_errors.some(
+          (b: any) => b.code === 'CASH_PICKUP_PHONE_UNVERIFIED'
+        )
+      ).toBe(true);
+    });
+
+    it('prices eat-in Cash at Pickup at merchant net with zero service fee', async () => {
+      const { service, serviceFeeSvc } = makePreflight({
+        country: 'CM',
+        hasActiveOnlineRail: true,
+      });
+      const res = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          eat_in: true,
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(res.cash_at_pickup_active).toBe(true);
+      expect(res.groups[0].service_fee).toBe(0);
+      expect(serviceFeeSvc.resolve).not.toHaveBeenCalled();
     });
   });
 });
@@ -709,5 +881,218 @@ describe('OrdersService.createOrder Cash at Pickup pickup-only check order', () 
     expect(r.error?.getStatus?.()).toBe(400);
     expect(r.error?.getResponse?.()).toMatchObject({ error: 'DELIVERY_UNAVAILABLE' });
     expect(r.evaluate).toHaveBeenCalled();
+  });
+});
+
+describe('OrdersService.createOrder Cash at Pickup write-path gates', () => {
+  function pickupInventory(opts: {
+    country: string;
+    allowCashAtPickup?: boolean;
+    maxCashOrderAmount?: number | null;
+  }) {
+    return {
+      id: 'inv-cash-1',
+      computed_available_quantity: 10,
+      selling_price: 5000,
+      is_active: true,
+      business_location_id: 'loc-cash-1',
+      item_variant_id: null,
+      variant_price_overrides: [],
+      item_variant: null,
+      business_location: {
+        id: 'loc-cash-1',
+        business_id: 'biz-cash-1',
+        is_active: true,
+        operating_hours: null,
+        allow_cash_at_pickup: opts.allowCashAtPickup ?? true,
+        max_cash_order_amount: opts.maxCashOrderAmount ?? null,
+        mobile_payment_phone: { is_verified: true },
+        address: { country: opts.country, city: 'Douala', state: 'Littoral' },
+        business: {
+          id: 'biz-cash-1',
+          name: 'Cash Store',
+          can_accept_orders: true,
+          is_verified: true,
+          is_tax_exempt: true,
+          user: { id: 'merchant-cash', country: opts.country },
+        },
+      },
+      item: {
+        id: 'item-cash-1',
+        name: 'Rice',
+        moderation_status: 'approved',
+        pay_on_delivery_enabled: true,
+        pay_at_pickup_enabled: true,
+        shipping_enabled: false,
+        currency: 'XAF',
+        weight: 1,
+        max_order_quantity: null,
+        item_variants: [],
+        item_sub_category: { item_category: { name: 'Groceries' } },
+      },
+    };
+  }
+
+  async function placePickup(opts: {
+    country: string;
+    hasActiveOnlineRail: boolean;
+    paymentMethod?: string;
+    allowCashAtPickup?: boolean;
+    maxCashOrderAmount?: number | null;
+    phoneVerified?: boolean;
+    standing?: Record<string, unknown>;
+    isDiaspora?: boolean;
+  }) {
+    const svc = Object.create(OrdersService.prototype) as any;
+    svc.logger = { warn: jest.fn(), error: jest.fn(), log: jest.fn(), debug: jest.fn() };
+    svc.hasuraUserService = {
+      getUser: jest.fn().mockResolvedValue({
+        id: 'client-user-cash',
+        phone_number: '+237670000000',
+        phone_number_verified: opts.phoneVerified !== false,
+        active_persona: 'client',
+        client: { id: 'client-cash-1' },
+      }),
+      sessionPersonaContext: jest.fn().mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      }),
+    };
+    svc.hasuraSystemService = {
+      getAccount: jest.fn().mockResolvedValue({ available_balance: 0 }),
+      executeQuery: jest.fn(async (q: string) => {
+        if (q.includes('business_inventory(')) {
+          return {
+            business_inventory: [
+              pickupInventory({
+                country: opts.country,
+                allowCashAtPickup: opts.allowCashAtPickup,
+                maxCashOrderAmount: opts.maxCashOrderAmount,
+              }),
+            ],
+          };
+        }
+        if (q.includes('item_deals')) return { item_deals: [] };
+        return { supported_payment_systems: [] };
+      }),
+      executeMutation: jest.fn().mockResolvedValue({}),
+    };
+    svc.configService = { get: jest.fn().mockReturnValue(undefined) };
+    svc.orderAcceptanceService = {
+      isLocationAcceptingOrders: jest.fn().mockResolvedValue(true),
+      isBusinessAcceptingOrders: jest.fn().mockResolvedValue(true),
+      getBusinessTiming: jest.fn().mockResolvedValue({ defaultEstimatedPrepMinutes: 15 }),
+    };
+    svc.paymentRoutingService = {
+      hasActiveOnlinePaymentRail: jest.fn().mockResolvedValue(opts.hasActiveOnlineRail),
+      resolveOrderRail: jest.fn().mockResolvedValue({
+        rail: 'mobile_money',
+        isDiaspora: opts.isDiaspora === true,
+      }),
+      getUserCountryCode: jest.fn().mockResolvedValue(opts.country),
+      resolveTrustedPayerCountry: jest.fn().mockResolvedValue(opts.country),
+    };
+    svc.cashAtPickupService = {
+      getBuyerCashStanding: jest.fn().mockResolvedValue(
+        opts.standing ?? {
+          eligible: true,
+          blockerCode: null,
+          blockerMessage: null,
+          strikes90d: 0,
+          openCashOrdersCount: 0,
+          maxOpenCashOrders: 2,
+          completedCashOrdersCount: 1,
+          cooldownUntil: null,
+          disabled: false,
+        }
+      ),
+    };
+    jest.spyOn(svc, 'assertMerchantOpenForCheckout').mockResolvedValue(undefined);
+    jest.spyOn(svc, 'dedicatedCoverageWindow').mockResolvedValue(null);
+
+    let error: any = null;
+    try {
+      await svc.createOrder({
+        fulfillment_method: 'pickup',
+        payment_timing: 'pay_at_pickup',
+        ...(opts.paymentMethod ? { payment_method: opts.paymentMethod } : {}),
+        phone_number: '+237670000000',
+        items: [{ business_inventory_id: 'inv-cash-1', quantity: 1 }],
+      });
+    } catch (e) {
+      error = e;
+    }
+    return {
+      error,
+      executeMutation: svc.hasuraSystemService.executeMutation,
+      getBuyerCashStanding: svc.cashAtPickupService.getBuyerCashStanding,
+    };
+  }
+
+  it('rejects Cash at Pickup when the online-market location opted out', async () => {
+    const r = await placePickup({
+      country: 'CM',
+      hasActiveOnlineRail: true,
+      paymentMethod: 'cash_at_pickup',
+      allowCashAtPickup: false,
+    });
+    expect(r.error?.getStatus?.()).toBe(400);
+    expect(r.error?.getResponse?.()).toMatchObject({
+      error: 'CASH_AT_PICKUP_NOT_ENABLED',
+    });
+    expect(r.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 when Cash at Pickup standing is in cooldown', async () => {
+    const r = await placePickup({
+      country: 'CM',
+      hasActiveOnlineRail: true,
+      paymentMethod: 'cash_at_pickup',
+      standing: {
+        eligible: false,
+        blockerCode: 'CASH_PICKUP_COOLDOWN',
+        blockerMessage: 'Paused for 14 days',
+        cooldownUntil: '2027-01-07T00:00:00.000Z',
+      },
+    });
+    expect(r.error?.getStatus?.()).toBe(403);
+    expect(r.error?.getResponse?.()).toMatchObject({
+      error: 'CASH_PICKUP_COOLDOWN',
+      cooldown_until: '2027-01-07T00:00:00.000Z',
+    });
+    expect(r.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('forces cash standing checks for cash-only pickup even without payment_method', async () => {
+    const r = await placePickup({
+      country: 'TG',
+      hasActiveOnlineRail: false,
+      standing: {
+        eligible: false,
+        blockerCode: 'CASH_PICKUP_PHONE_UNVERIFIED',
+        blockerMessage: 'Verify your phone number',
+        cooldownUntil: null,
+      },
+    });
+    expect(r.getBuyerCashStanding).toHaveBeenCalled();
+    expect(r.error?.getStatus?.()).toBe(400);
+    expect(r.error?.getResponse?.()).toMatchObject({
+      error: 'CASH_PICKUP_PHONE_UNVERIFIED',
+    });
+    expect(r.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('rejects Cash at Pickup above the location max_cash_order_amount', async () => {
+    const r = await placePickup({
+      country: 'CM',
+      hasActiveOnlineRail: true,
+      paymentMethod: 'cash_at_pickup',
+      maxCashOrderAmount: 4000,
+    });
+    expect(r.error?.getStatus?.()).toBe(400);
+    expect(r.error?.getResponse?.()).toMatchObject({
+      error: 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED',
+    });
+    expect(r.executeMutation).not.toHaveBeenCalled();
   });
 });

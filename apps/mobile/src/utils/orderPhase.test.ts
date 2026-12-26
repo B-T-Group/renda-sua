@@ -231,6 +231,23 @@ describe('resolveOrderPhase pickup ready', () => {
     expect(info.primaryActionId).toBe('none');
   });
 
+  it('tells a Cash at Pickup client to pay cash at the store when ready', () => {
+    const info = resolveOrderPhase(
+      {
+        status: 'ready_for_pickup',
+        fulfillmentMethod: 'pickup',
+        paymentTiming: 'pay_at_pickup',
+        paymentStatus: 'pending',
+        paymentMethod: 'cash_at_pickup',
+      },
+      'client'
+    );
+    expect(info.nextStepKey).toBe(
+      'orders.nextStep.readyPickupCashAtPickupClient'
+    );
+    expect(info.primaryActionId).not.toBe('pay');
+  });
+
   it('uses generic complete copy for prepaid non-cooked pickup', () => {
     const info = resolveOrderPhase(
       {
