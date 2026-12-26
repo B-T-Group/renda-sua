@@ -20873,6 +20873,15 @@ posthog-js@^1.467.13:
     web-vitals "^6.2.1"
     web-vitals-soft-navs "npm:web-vitals@6.2.1"
 
+posthog-react-native@^5.6.2:
+  version "5.6.2"
+  resolved "https://registry.npmjs.org/posthog-react-native/-/posthog-react-native-5.6.2.tgz"
+  integrity sha512-Jw5QMDWDE0zVR4wDNA3gL37w6SCn3Lzx+ZCbn6MhVMq+iRui929tislcKZxVsI1WmwSNrSM9qT6toxOOKNAFCQ==
+  dependencies:
+    "@babel/runtime" "^7.27.1"
+    "@posthog/core" "^1.74.5"
+    "@posthog/types" "^1.430.2"
+
 preact@^10.29.3:
   version "10.29.8"
   resolved "https://registry.yarnpkg.com/preact/-/preact-10.29.8.tgz#fc85b82dc2474e245b1430b51781d417361f5fc3"

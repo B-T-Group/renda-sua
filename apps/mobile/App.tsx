@@ -59,6 +59,8 @@ import { PickupReminderOverlay } from './src/components/agent/PickupReminderOver
 import { StorePickupReminderOverlay } from './src/components/client/StorePickupReminderOverlay';
 import { rootNavigationRef } from './src/navigation/rootNavigationRef';
 import { initializeFacebookSdk } from './src/utils/safeFacebookSdk';
+import { usePostHogIdentity } from './src/hooks/usePostHogIdentity';
+import { capturePostHogScreen } from './src/services/posthog';
 
 const rootStore = new RootStore();
 
@@ -71,12 +73,21 @@ function LoadingScreen() {
   );
 }
 
+function currentPostHogScreen(): string | undefined {
+  const route: unknown = rootNavigationRef.getCurrentRoute();
+  if (route && typeof route === 'object' && 'name' in route && typeof route.name === 'string') {
+    return route.name;
+  }
+  return undefined;
+}
+
 function AppContentBase() {
   const [hydrated, setHydrated] = useState(false);
   const [navReady, setNavReady] = useState(false);
   const { navigationTheme } = useTheme();
   const storeUpdate = useStoreUpdateGate();
 
+  usePostHogIdentity(rootStore, hydrated);
   useExpoUpdatesOnStartup();
   useAuthForegroundRefresh();
   usePushTokenRegistration();
@@ -135,7 +146,13 @@ function AppContentBase() {
               <NavigationContainer
                 ref={rootNavigationRef}
                 theme={navigationTheme}
-                onReady={() => setNavReady(true)}
+                onReady={() => {
+                  setNavReady(true);
+                  capturePostHogScreen(currentPostHogScreen());
+                }}
+                onStateChange={() => {
+                  capturePostHogScreen(currentPostHogScreen());
+                }}
               >
                 <AppNavigator />
               </NavigationContainer>

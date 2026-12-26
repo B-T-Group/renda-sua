@@ -32,6 +32,13 @@ function parseAllowedRoles(raw: unknown): string[] {
   }
 }
 
+export function decodeHasuraUserIdFromAccessToken(
+  token: string
+): string | undefined {
+  const id = readHasuraClaims(token)?.['x-hasura-user-id'];
+  return typeof id === 'string' && id.trim() ? id.trim() : undefined;
+}
+
 export function decodeHasuraAllowedRoles(token: string): string[] {
   return parseAllowedRoles(readHasuraClaims(token)?.['x-hasura-allowed-roles']);
 }
