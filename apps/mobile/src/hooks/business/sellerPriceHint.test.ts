@@ -19,8 +19,8 @@ describe('seller price entry shows what buyers will see', () => {
     expect(src).toContain("replace(',', '.')");
   });
 
-  it('the old hint is gone from the pre-step and the locale files', () => {
-    for (const f of ['components/business/add-item/AddItemPrestepStep.tsx', 'i18n/locales/en.json', 'i18n/locales/fr.json']) {
+  it('the old hint is gone from the locale files', () => {
+    for (const f of ['i18n/locales/en.json', 'i18n/locales/fr.json']) {
       const text = read(f);
       expect(text).not.toContain('This is the price buyers will see');
       expect(text).not.toContain('priceFilled');
@@ -29,7 +29,7 @@ describe('seller price entry shows what buyers will see', () => {
   });
 
   it('every business price entry point renders the buyer price hint or line', () => {
-    const hint = ['components/business/add-item/AddItemPrestepStep.tsx', 'components/business/add-item/AddItemLooksRightStep.tsx', 'components/business/add-item/AddItemPricingStep.tsx', 'screens/business/BusinessItemAiProposalScreen.tsx'];
+    const hint = ['components/business/add-item/AddItemLooksRightStep.tsx', 'components/business/add-item/AddItemPricingStep.tsx', 'screens/business/BusinessItemAiProposalScreen.tsx'];
     for (const f of hint) expect(read(f), f).toContain('<BuyerPriceHint');
     expect(read('components/business/variants/VariantDetailsStep.tsx')).toContain('<BuyerPriceLine');
     expect(read('components/business/item-edit/ItemPriceEditor.tsx').match(/buyerLine=/g)?.length).toBe(3);

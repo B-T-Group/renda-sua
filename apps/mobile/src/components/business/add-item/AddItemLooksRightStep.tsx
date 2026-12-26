@@ -64,7 +64,6 @@ export interface AddItemLooksRightStepProps {
   isFoodItem: boolean;
   busy: boolean;
   onChange: (values: AiReviewFormValues) => void;
-  onFoodItemChange: (value: boolean) => void;
   onUseSuggestedPrice: () => void;
   onRetryAi: () => void;
   onAddStockToDuplicate?: (itemId: string) => void;
@@ -106,7 +105,6 @@ export function AddItemLooksRightStep({
   isFoodItem,
   busy,
   onChange,
-  onFoodItemChange,
   onUseSuggestedPrice,
   onRetryAi,
   onAddStockToDuplicate,
@@ -828,33 +826,6 @@ export function AddItemLooksRightStep({
                 <Switch
                   value={values.isUsed}
                   onValueChange={(isUsed) => patch({ isUsed })}
-                  color={colors.primary.main}
-                />
-              </View>
-              <View style={styles.switchRow}>
-                <View style={styles.switchLabel}>
-                  <Text
-                    variant="bodyMedium"
-                    style={{ color: colors.text.primary }}
-                  >
-                    {t(
-                      'business.items.isFoodItem',
-                      'This is a cooked food item'
-                    )}
-                  </Text>
-                  <Text
-                    variant="bodySmall"
-                    style={{ color: colors.text.secondary }}
-                  >
-                    {t(
-                      'business.items.isFoodItemHelp',
-                      'Cooked dishes get serving hours per location, and can be marked sold out for the day.'
-                    )}
-                  </Text>
-                </View>
-                <Switch
-                  value={isFoodItem}
-                  onValueChange={onFoodItemChange}
                   color={colors.primary.main}
                 />
               </View>

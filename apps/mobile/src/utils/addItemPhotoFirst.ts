@@ -1,27 +1,67 @@
 /**
  * Pure helpers for the photo-first "Add an item" flow:
- * Your item (optional) → Photos → Building (upload + AI) → "Looks right?" card → Done.
+ * Photos → Building (upload + AI, with extra-details fallback) → "Looks right?" card → Done.
  */
 
 export const SALE_STEP = {
-  item: 0,
-  photos: 1,
-  building: 2,
-  looks: 3,
-  done: 4,
+  photos: 0,
+  building: 1,
+  looks: 2,
+  done: 3,
 } as const;
 
-export const SALE_STEP_COUNT = 5;
+export const SALE_STEP_COUNT = 4;
+
+/** Backend limit for `hint` on `/ai/image-item-suggestions`. */
+export const AUTOFILL_HINT_MAX = 200;
 
 /** Draft step indices before the photo-first flow (version 2). */
 const V2 = { review: 3, fulfillment: 4, publish: 5, done: 6 } as const;
-/** Photo-first draft step indices before the "Your item" step (version 3). */
-const V3 = { photos: 0, building: 1, looks: 2, done: 3 } as const;
+/** Version 4 had an optional "Your item" step before Photos. */
+const V4 = { item: 0, photos: 1, building: 2, looks: 3, done: 4 } as const;
+
+/**
+ * True when the AI could not reliably autofill from the photo alone
+ * (failed request, missing name, or low confidence on the item name).
+ */
+export function needsExtraDetailsForAutofill(
+  suggestions:
+    | {
+        name?: string | null;
+        confidence?: { name?: 'high' | 'medium' | 'low' } | null;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!suggestions) return true;
+  if (!suggestions.name?.trim()) return true;
+  return suggestions.confidence?.name === 'low';
+}
+
+/**
+ * Combine merchant-provided item name and optional extra details into a
+ * trimmed hint within the backend 200-char limit.
+ */
+export function buildAutofillHint(
+  name: string,
+  extraDetails?: string
+): string | undefined {
+  const cleanName = name.trim().replace(/\s+/g, ' ');
+  const cleanDetails = (extraDetails ?? '').trim().replace(/\s+/g, ' ');
+  const combined =
+    cleanName && cleanDetails
+      ? `${cleanName} — ${cleanDetails}`
+      : cleanName || cleanDetails;
+  if (!combined) return undefined;
+  return combined.slice(0, AUTOFILL_HINT_MAX).trim();
+}
 
 /**
  * Map a saved sale-wizard step onto the current steps.
  * Versions 1–2 used Photos, Description, Processing, Review, (Fulfillment), Publish, Done.
- * Version 3 used Photos, Building, Looks right, Done (no "Your item" step).
+ * Version 3 used Photos, Building, Looks right, Done.
+ * Version 4 used Your item, Photos, Building, Looks right, Done.
+ * Version 5 uses Photos, Building, Looks right, Done.
  * A live building screen is never restored: without a server draft the merchant restarts
  * from the photos (they are kept), with one they land on the card.
  */
@@ -41,14 +81,13 @@ export function restoreSaleWizardStep(input: {
     }
     return SALE_STEP.photos;
   }
-  if (version < 4) {
-    if (step >= V3.done) return SALE_STEP.done;
-    if (step === V3.looks && input.hasCreatedItem) return SALE_STEP.looks;
+  if (version === 4) {
+    if (step >= V4.done) return SALE_STEP.done;
+    if (step === V4.looks && input.hasCreatedItem) return SALE_STEP.looks;
     return SALE_STEP.photos;
   }
   if (step >= SALE_STEP.done) return SALE_STEP.done;
   if (step === SALE_STEP.looks && input.hasCreatedItem) return SALE_STEP.looks;
-  if (step === SALE_STEP.item && !input.hasCreatedItem) return SALE_STEP.item;
   return SALE_STEP.photos;
 }
 
