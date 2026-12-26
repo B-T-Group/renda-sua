@@ -32,6 +32,10 @@ import {
 import { AgentAgreementIllustration } from '../agent/AgentAgreementIllustration';
 import { SignatureCheckPanel } from '../agent/SignatureCheckPanel';
 import { waitForAgentSignature, type SignatureCheckResult } from '../../utils/waitForAgentSignature';
+import {
+  agentAgreementEnsureBody,
+  canSendAgentAgreement,
+} from '../../utils/agentAgreementSendGate';
 
 const AgentAgreementPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -64,7 +68,7 @@ const AgentAgreementPage: React.FC = () => {
 
   const send = () => {
     setNotSignedYet(false);
-    void submit('ensure', ensureBody(contractLanguage, needs, {
+    void submit('ensure', agentAgreementEnsureBody(contractLanguage, needs, {
       nationality, idType, idNumber, idIssueDate, idExpiryDate, activity,
     }));
   };
@@ -229,14 +233,6 @@ function SignedState({ onDone }: { onDone: () => void }) {
 }
 
 type FieldNeeds = ReturnType<typeof fieldNeeds>;
-type DetailDraft = {
-  nationality: string;
-  idType: AgentContractIdType | '';
-  idNumber: string;
-  idIssueDate: string;
-  idExpiryDate: string;
-  activity: AgentContractActivity | '';
-};
 
 function PendingState(props: {
   loading: boolean;
@@ -276,7 +272,7 @@ function PendingState(props: {
       {props.needs.needsActivity ? (
         <ActivityChoice value={props.activity} onChange={props.onActivity} />
       ) : null}
-      <PendingActions waiting={waiting} loading={props.loading} canSendNow={canSend(status, props)} onSend={props.onSend} onResend={props.onResend} onRefresh={props.onRefresh} />
+      <PendingActions waiting={waiting} loading={props.loading} canSendNow={canSendAgentAgreement(status, props, props.needs)} onSend={props.onSend} onResend={props.onResend} onRefresh={props.onRefresh} />
     </Stack>
   );
 }
@@ -531,37 +527,6 @@ function LanguageSelect({
       <MenuItem value="fr">{t('agentContract.languageFr', 'French')}</MenuItem>
     </TextField>
   );
-}
-
-function canSend(status: AgentContractStatus | null, props: DetailDraft & { needs: FieldNeeds }): boolean {
-  if (!status || status.missingEmail) return false;
-  if (props.needs.needsNationality && !props.nationality.trim()) return false;
-  if (props.needs.needsIdDetails && !hasIdDetails(props)) return false;
-  if (props.needs.needsActivity && !props.activity) return false;
-  return true;
-}
-
-function hasIdDetails(props: DetailDraft): boolean {
-  if (!props.idType || !props.idNumber.trim() || !props.idIssueDate || !props.idExpiryDate) {
-    return false;
-  }
-  return props.idExpiryDate >= props.idIssueDate;
-}
-
-function ensureBody(
-  language: 'en' | 'fr',
-  needs: FieldNeeds,
-  draft: DetailDraft
-) {
-  return {
-    language,
-    nationality: needs.needsNationality ? draft.nationality.trim() || undefined : undefined,
-    idType: needs.needsIdDetails ? draft.idType || undefined : undefined,
-    idNumber: needs.needsIdDetails ? draft.idNumber.trim() || undefined : undefined,
-    idIssueDate: needs.needsIdDetails ? draft.idIssueDate || undefined : undefined,
-    idExpiryDate: needs.needsIdDetails ? draft.idExpiryDate || undefined : undefined,
-    activity: needs.needsActivity ? draft.activity || undefined : undefined,
-  };
 }
 
 function appLocale(language?: string | null): 'en' | 'fr' {
