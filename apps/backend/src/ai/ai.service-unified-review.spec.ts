@@ -139,4 +139,34 @@ describe('AiService unified listing + review pass', () => {
     expect(result.review?.imageActions[0].action).toBe('keep');
     expect(result.review?.decision).toBe('approve');
   });
+
+  it('tells the unified listing model to keep the listing language and skip cosmetic or translated rewrites', async () => {
+    const { service, bedrockLunaService } = createSut();
+    bedrockLunaService.chatCompletions.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ name: 'Crème', description: 'Crème hydratante.' }) } }],
+    });
+
+    await service.generateImageItemSuggestions({
+      imageUrls: ['https://cdn.example/1.jpg'],
+      preferredLanguage: 'fr',
+    });
+
+    const sentReq = bedrockLunaService.chatCompletions.mock.calls[0][0];
+    const system = sentReq.messages[0].content as string;
+    expect(system).toContain('Keep the language of the listing');
+    expect(system).toContain('Never translate valid copy into another language');
+    expect(system).toContain('never propose a cosmetic, minor, or near-identical rewrite');
+
+    const userParts = sentReq.messages[1].content as Array<{ type: string; text?: string }>;
+    const userText = userParts
+      .filter((part) => part.type === 'text')
+      .map((part) => part.text ?? '')
+      .join('\n');
+    expect(userText).toContain(
+      'MUST be written in the same language as "name" and "description" (never translate them)'
+    );
+    expect(userText).toContain(
+      'never propose a cosmetic, minor, or near-identical rewrite'
+    );
+  });
 });

@@ -1519,7 +1519,8 @@ Return ONLY a single JSON object with this exact shape:
 }
 
 Do not include any explanation outside of the JSON.
-The "description" field MUST be written in ${languageLabel}.`;
+The "description" field MUST be written in ${languageLabel}.
+Review suggestions: "review.proposedTitle" and "review.proposedDescription" MUST be written in the same language as "name" and "description" (never translate them), and MUST be null unless the drafted name or description has a substantive defect; never propose a cosmetic, minor, or near-identical rewrite.`;
   }
 
   private buildVisionUserContentParts(

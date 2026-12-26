@@ -13,7 +13,9 @@ export const ITEM_AI_REVIEW_RUBRIC_RULES = [
   'reject — inappropriate, prohibited/counterfeit, mismatched product vs text, or image quality too poor to fix with cleanup alone.',
   'Never recommend image cleanup (action=cleanup) for an image marked already_cleaned=true, or when cleanup_already_queued=true for the item.',
   'Pixel dimensions are verified deterministically by the backend. When an image line says dimensions=not_provided, do not guess, infer, or mention that the resolution is unknown, and never propose or reject because pixel resolution is unknown; judge only what is visible in the image (clarity, blur, lighting, background). Apply the pixel-resolution rules only when dimensions are given.',
-  'Only suggest a title or description that is meaningfully different from the current one. proposedTitle MUST be null when the current title is already good, and proposedDescription MUST be null when the current description is already good; never return a proposedTitle or proposedDescription identical to the current title or description.',
+  'Only suggest a title or description when the current copy has a substantive defect: wrong or misleading product information, a mismatch with the photo, missing essential product details buyers need, unreadable or garbled text, or a policy or spam violation. If the current title or description is already clear, accurate, and matches the photo, proposedTitle / proposedDescription MUST be null. Never rephrase, polish, paraphrase, translate, or otherwise rewrite copy that is already good, and never propose a cosmetic, minor, or near-identical rewrite.',
+  'proposedTitle MUST be null when the current title is already good, and proposedDescription MUST be null when the current description is already good; never return a proposedTitle or proposedDescription identical to the current title or description.',
+  'Keep the language of the listing: proposedTitle and proposedDescription MUST be written in the same language as the current title and description (a French listing stays French, an English listing stays English). Never translate valid copy into another language, and never propose a rewrite whose only change is a translation.',
   AI_REVIEW_IMAGE_QUALITY_RULES,
   `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
 ].join(' ');
@@ -69,6 +71,7 @@ export function buildAiReviewUserPrompt(input: {
     'Images (in order; image bytes attached separately):',
     imageLines || '(no images)',
     '',
+    'Keep any proposedTitle or proposedDescription in the same language as the Title and Description above, and set them to null unless the current copy has a substantive defect.',
     'Respond with JSON:',
     JSON.stringify({
       decision: 'approve|propose|reject',
