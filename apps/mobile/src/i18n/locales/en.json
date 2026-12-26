@@ -2426,7 +2426,14 @@
       "exempt": "Item tax (your business is tax exempt)",
       "taxOn": "{{tax}} ({{rate}}) on {{base}}",
       "youEarn": "You earn",
-      "youEarnSub": "Item cost + item tax"
+      "youEarnSub": "Item cost + item tax",
+      "listedSubtotal": "Listed subtotal",
+      "rendasuaCommission": "Rendasua commission",
+      "rendasuaCommissionWithRate": "Rendasua commission ({{rate}}%)",
+      "yourPayout": "Your payout",
+      "includedPayoutSub": "Listed price − commission",
+      "includedPayoutSubWithTax": "Listed price − commission + item tax",
+      "includedFootnote": "Commission included in the listed price."
     },
     "storeQr": {
       "title": "Your store QR code",
@@ -2742,7 +2749,14 @@
         "required": "Enter a price",
         "invalid": "Enter an amount above 0",
         "saved": "Prices saved",
-        "saveFailed": "Couldn’t save every price. Check them and try again."
+        "saveFailed": "Couldn’t save every price. Check them and try again.",
+        "includedPriceHint": "Price buyers will see (includes Rendasua’s commission).",
+        "includedPriceHintWithRate": "Price buyers will see (includes Rendasua’s {{rate}}% commission).",
+        "includedBreakdownA11y": "Buyers see {{buyer}}, Rendasua commission {{commission}}, you receive {{net}}",
+        "buyerSeesLabel": "Price shown to buyers",
+        "rendasuaCommissionLabel": "Rendasua commission ({{rate}}%)",
+        "youReceive": "You receive",
+        "includedLine": "Buyers pay {{buyer}} · You receive {{net}} ({{rate}}% commission)"
       },
       "stock": {
         "hint": "Count everything you have, including items set aside for open orders.",
@@ -5184,6 +5198,23 @@
       "settings": {
         "notFound": "We couldn't find this location.",
         "seo": "Location settings"
+      },
+      "commissionMode": {
+        "title": "Commission pricing model",
+        "subtitle": "Choose how Rendasua’s {{rate}}% commission applies to your items.",
+        "addedTitle": "Added to buyer price",
+        "defaultBadge": "Default",
+        "addedDesc": "Buyers pay the commission on top of your price. E.g. you enter {{entered}} → buyer pays {{buyer}}, you receive {{net}}.",
+        "includedTitle": "Included in your price",
+        "includedDesc": "Buyers pay your exact listed price. E.g. you enter {{entered}} → buyer pays {{buyer}}, you receive {{net}}.",
+        "buyerPriceLabel": "Price shown to buyers",
+        "commissionLabel": "Commission ({{rate}}%)",
+        "youReceiveLabel": "You receive",
+        "footnote": "Applies to new orders at this location only.",
+        "confirmTitle": "Switch commission pricing model?",
+        "confirmToIncluded": "Existing item prices will stay as entered. Buyers will immediately see your entered prices, and Rendasua’s commission will be deducted from your payout on new orders.",
+        "confirmToAdded": "Existing item prices will stay as entered. Rendasua’s commission will immediately be added on top for buyers, and you will receive your full entered price on new orders.",
+        "confirmButton": "Switch model"
       }
     },
     "inventory": {
@@ -6648,7 +6679,8 @@
       "deliveryUnavailable": "Delivery is currently unavailable.",
       "deliveryUnavailablePickup": "Delivery is currently unavailable. You can still pick up this order at the store.",
       "switchToPickup": "Switch to pickup",
-      "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later."
+      "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later.",
+      "mixedCommissionPricingModes": "Your cart contains items from locations with different pricing models. Please place separate orders for each location."
     },
     "search": {
       "placeholder": "Search products, stores, food",

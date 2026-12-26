@@ -1,4 +1,5 @@
 import { BuyerPriceHint } from '../BuyerPriceHint';
+import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -570,6 +571,7 @@ export function AddItemLooksRightStep({
             <BuyerPriceHint
               price={hasPrice ? values.price : ''}
               currency={currency}
+              pricingMode={normalizeCommissionPricingMode(location?.commission_pricing_mode)}
               style={{ marginTop: spacing.xs }}
               testID="looks-right-buyer-price"
             />

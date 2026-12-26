@@ -23,6 +23,11 @@ import { useProfileMe } from '../useProfileMe';
 import { useIsStripeRail } from '../useIsStripeRail';
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useMobilePaymentPhones } from '../useMobilePaymentPhones';
+import {
+  normalizeCommissionPricingMode,
+  type CommissionPricingMode,
+} from '../../utils/buyerPrice';
+import { invalidateLocationsCache } from '../../utils/locationsListCache';
 
 const LOCATION_TYPES: BusinessLocation['location_type'][] = [
   'store',
@@ -111,6 +116,10 @@ export function useBusinessLocationForm(
   const [autoWithdraw, setAutoWithdraw] = useState(!isStripeRail);
   const [payAtConfirm, setPayAtConfirm] = useState(false);
   const [allowCashAtPickup, setAllowCashAtPickup] = useState(true);
+  const [commissionPricingMode, setCommissionPricingMode] = useState<CommissionPricingMode>('added_to_price');
+  const canEditCommissionPricingMode =
+    me?.is_superuser === true || me?.active_context?.kind !== 'delegation';
+  const currency = me?.currency ?? null;
   const [maxCashOrderAmount, setMaxCashOrderAmount] = useState('');
   const [locationType, setLocationType] = useState<BusinessLocation['location_type']>('store');
   const [isPrimary, setIsPrimary] = useState(false);
@@ -154,6 +163,7 @@ export function useBusinessLocationForm(
         setAutoWithdraw(loc.auto_withdraw_commissions !== false);
         setPayAtConfirm(loc.pay_at_confirm === true);
         setAllowCashAtPickup(loc.allow_cash_at_pickup !== false);
+        setCommissionPricingMode(normalizeCommissionPricingMode(loc.commission_pricing_mode));
         setMaxCashOrderAmount(
           loc.max_cash_order_amount != null ? String(loc.max_cash_order_amount) : ''
         );
@@ -355,6 +365,15 @@ export function useBusinessLocationForm(
     });
   }, [autoWithdraw, isStripeRail, mobilePaymentPhoneId, patchFields, phone]);
 
+  const saveCommissionPricingMode = useCallback(
+    async (next: CommissionPricingMode) => {
+      await patchFields({ commission_pricing_mode: next });
+      setCommissionPricingMode(next);
+      invalidateLocationsCache();
+    },
+    [patchFields]
+  );
+
   const savePayAtConfirm = useCallback(
     async (next: boolean) => {
       await patchFields({ pay_at_confirm: next });
@@ -507,6 +526,10 @@ export function useBusinessLocationForm(
     railLoading,
     saveBasics,
     savePayments,
+    commissionPricingMode,
+    canEditCommissionPricingMode,
+    currency,
+    saveCommissionPricingMode,
     savePayAtConfirm,
     saveAlerts,
     saveAddress,
