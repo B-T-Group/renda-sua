@@ -230,6 +230,53 @@ describe('referring agent commission in every market', () => {
     }
   );
 
+  it('does not accrue again when the sale already paid the legacy commission', async () => {
+    const hasura = {
+      executeQuery: jest.fn().mockResolvedValue({
+        businesses_by_pk: {
+          id: 'biz-1',
+          referred_by_agent_id: 'agent-1',
+          merchant_agreement_accepted_at: '2026-11-01T00:00:00.000Z',
+          referring_agent: { user_id: 'agent-user' },
+        },
+        representative_portfolio_exits_by_pk: null,
+        representative_compensation_events: [{ id: 'legacy-1' }],
+      }),
+    };
+    const grids = { loadFor: jest.fn() };
+    const service = new RepresentativeCommissionService(
+      hasura as never,
+      {
+        getConfigurationByKey: jest
+          .fn()
+          .mockResolvedValue({ boolean_value: true, status: 'active' }),
+      } as never,
+      grids as never,
+      {} as never,
+      {} as never
+    );
+    await service.accrue({
+      orderId: 'order-1',
+      businessId: 'biz-1',
+      currency: 'CAD',
+      subtotal: 100,
+      itemCommission: 4,
+      deliveryFeeWaived: false,
+      baseDeliveryFee: 0,
+      perKmDeliveryFee: 0,
+      firstOrderDiscount: 0,
+      clientUserId: 'client-user',
+      countryCode: 'CA',
+      completedAt: '2026-11-20T12:00:00.000Z',
+    });
+    expect(hasura.executeQuery).toHaveBeenCalledTimes(1);
+    expect(hasura.executeQuery.mock.calls[0][1]).toEqual({
+      id: 'biz-1',
+      orderId: 'order-1',
+    });
+    expect(grids.loadFor).not.toHaveBeenCalled();
+  });
+
   it('preserves the existing XAF growth tiers and fixed bonuses', () => {
     const actual = computeStatement({
       eligible: 4000000,

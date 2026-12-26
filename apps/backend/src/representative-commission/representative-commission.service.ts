@@ -98,8 +98,11 @@ export class RepresentativeCommissionService {
     const at = saleInstant(order.completedAt);
     if (!at) return;
     if (!(await this.enabled(order.countryCode, at))) return;
-    const business = await this.loadBusiness(order.businessId);
+    const business = await this.loadBusiness(order.businessId, order.orderId);
     if (!business?.referred_by_agent_id || !business.merchant_agreement_accepted_at) return;
+    // A repeated completion callback must not pay a second commission for a
+    // sale that already received the legacy sale commission.
+    if (business.legacy_sale_paid) return;
     const grid =
       (await this.grids.loadFor(order.currency, at)) ?? defaultCommissionGrid(order.currency);
     if (await this.blocked(business, grid, order.completedAt)) return;
@@ -607,8 +610,8 @@ export class RepresentativeCommissionService {
     return result?.agents_by_pk?.user?.accounts?.[0]?.id ?? null;
   }
 
-  private async loadBusiness(id: string): Promise<ReferredBusiness | null> {
-    const result = await this.hasura.executeQuery(businessQuery(), { id });
+  private async loadBusiness(id: string, orderId: string): Promise<ReferredBusiness | null> {
+    const result = await this.hasura.executeQuery(businessQuery(), { id, orderId });
     const row = result?.businesses_by_pk;
     if (!row?.referred_by_agent_id) return null;
     return {
@@ -617,6 +620,7 @@ export class RepresentativeCommissionService {
       merchant_agreement_accepted_at: row.merchant_agreement_accepted_at ?? null,
       agent_user_id: row.referring_agent?.user_id ?? null,
       exit: result?.representative_portfolio_exits_by_pk ?? null,
+      legacy_sale_paid: (result?.representative_compensation_events ?? []).length > 0,
     };
   }
 
@@ -1053,6 +1057,7 @@ function statementObject(
 
 interface ReferredBusiness {
   id: string;
+  legacy_sale_paid?: boolean;
   referred_by_agent_id: string;
   merchant_agreement_accepted_at: string | null;
   agent_user_id: string | null;
@@ -1103,12 +1108,20 @@ function insertAccrualMutation(): string {
 
 function businessQuery(): string {
   return `
-    query PortfolioBusiness($id: uuid!) {
+    query PortfolioBusiness($id: uuid!, $orderId: uuid!) {
       businesses_by_pk(id: $id) {
         id referred_by_agent_id merchant_agreement_accepted_at
         referring_agent { id user_id }
       }
       representative_portfolio_exits_by_pk(business_id: $id) { business_id }
+      representative_compensation_events(
+        where: {
+          triggering_order_id: { _eq: $orderId }
+          rule_code: { _eq: "sale_percent" }
+          status: { _eq: "credited" }
+        }
+        limit: 1
+      ) { id }
     }
   `;
 }
