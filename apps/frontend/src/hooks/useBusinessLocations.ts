@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
 import { businessItemsApiParams } from '../utils/businessItemsApiParams';
 import { OperatingHours } from '../utils/operatingHours';
+import type { CommissionPricingMode } from '../utils/buyerPrice';
 import {
   dashboardCacheKeys,
   invalidateDashboardCache,
@@ -84,6 +85,8 @@ export interface BusinessLocation {
   allow_cash_at_pickup?: boolean;
   /** Owner-only. Optional maximum Cash at Pickup order total in the location currency (null = no cap). */
   max_cash_order_amount?: number | null;
+  /** Owner-only. How Rendasua's commission applies to item prices at this location. */
+  commission_pricing_mode?: CommissionPricingMode | null;
 }
 
 export interface AddBusinessLocationData {
@@ -131,6 +134,8 @@ export interface UpdateBusinessLocationData {
   allow_cash_at_pickup?: boolean;
   /** Owner-only. */
   max_cash_order_amount?: number | null;
+  /** Owner-only. */
+  commission_pricing_mode?: CommissionPricingMode;
   logo_url?: string | null;
   address?: {
     address_line_1?: string;
@@ -371,6 +376,9 @@ export const useBusinessLocations = (
           }),
           ...(locationData.max_cash_order_amount !== undefined && {
             max_cash_order_amount: locationData.max_cash_order_amount,
+          }),
+          ...(locationData.commission_pricing_mode !== undefined && {
+            commission_pricing_mode: locationData.commission_pricing_mode,
           }),
           ...(locationData.is_restaurant !== undefined && {
             is_restaurant: locationData.is_restaurant,

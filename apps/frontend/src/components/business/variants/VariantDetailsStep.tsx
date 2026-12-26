@@ -1,4 +1,5 @@
 import { BuyerPriceLine } from '../BuyerPriceHint';
+import type { CommissionPricingMode } from '../../../utils/buyerPrice';
 import {
   Alert,
   FormControlLabel,
@@ -27,6 +28,7 @@ export interface VariantDetailsStepProps {
   onNameManualEdit: () => void;
   aiLoading?: boolean;
   aiFilled?: boolean;
+  pricingMode?: CommissionPricingMode | null;
 }
 
 const VariantDetailsStep: React.FC<VariantDetailsStepProps> = ({
@@ -38,6 +40,7 @@ const VariantDetailsStep: React.FC<VariantDetailsStepProps> = ({
   onNameManualEdit,
   aiLoading = false,
   aiFilled = false,
+  pricingMode,
 }) => {
   const { t } = useTranslation();
   const currency = parentItem.currency || 'XAF';
@@ -122,7 +125,7 @@ const VariantDetailsStep: React.FC<VariantDetailsStepProps> = ({
           'Leave empty to use the listing price from inventory.'
         )}
       />
-      <BuyerPriceLine price={form.price} currency={currency} testId="variant-buyer-price" />
+      <BuyerPriceLine price={form.price} currency={currency} testId="variant-buyer-price" pricingMode={pricingMode} />
       <TextField
         type="number"
         label={t('business.variants.quantity', 'Units in this option')}

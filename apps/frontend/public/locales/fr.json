@@ -3128,7 +3128,12 @@
       "exempt": "Taxes sur les articles (votre entreprise est exemptée)",
       "taxOn": "{{tax}} ({{rate}}) sur {{base}}",
       "youEarn": "Vous gagnez",
-      "youEarnSub": "Coût des articles + taxes sur les articles"
+      "youEarnSub": "Coût des articles + taxes sur les articles",
+      "listedSubtotal": "Sous-total affiché",
+      "rendasuaCommission": "Commission Rendasua",
+      "rendasuaCommissionPct": "Commission Rendasua ({{pct}} %)",
+      "yourPayout": "Votre gain net",
+      "commissionIncludedNote": "Commission incluse dans le prix de vente."
     },
     "storeQr": {
       "title": "Le code QR de votre boutique",
@@ -3316,7 +3321,13 @@
         "required": "Saisissez un prix",
         "invalid": "Saisissez un montant supérieur à 0",
         "saved": "Prix enregistrés",
-        "saveFailed": "Impossible d’enregistrer tous les prix. Vérifiez-les et réessayez."
+        "saveFailed": "Impossible d’enregistrer tous les prix. Vérifiez-les et réessayez.",
+        "includedPriceHintWithPct": "Prix affiché au client (inclut la commission Rendasua de {{pct}} %).",
+        "includedPriceHint": "Saisissez le prix que le client verra. La commission Rendasua sera déduite de ce prix.",
+        "priceShownToBuyer": "Prix affiché au client",
+        "rendasuaCommission": "Commission Rendasua ({{pct}} %)",
+        "youReceive": "Vous recevez",
+        "includedLine": "Le client paie {{buyer}} · Vous recevez {{net}} (commission {{pct}} %)"
       },
       "stock": {
         "hint": "Comptez tout ce que vous avez, y compris les articles mis de côté pour des commandes en cours.",
@@ -6222,6 +6233,26 @@
         "lockedSummary": "Espèces au retrait actif (0 % commission)",
         "onSummary": "Paiement en ligne et espèces au retrait",
         "offSummary": "Paiement en ligne uniquement"
+      },
+      "commissionMode": {
+        "title": "Modèle de commission",
+        "subtitle": "Choisissez comment appliquer la commission Rendasua de {{pct}} % à vos articles pour ce point de vente.",
+        "addedTitle": "Ajoutée au prix",
+        "defaultBadge": "Par défaut",
+        "addedDescription": "Le client paie la commission en plus. Ex. : vous saisissez {{entered}} → le client paie {{buyer}}, vous recevez {{net}}.",
+        "includedTitle": "Incluse dans le prix",
+        "includedDescription": "Le client paie exactement votre prix affiché. Ex. : vous saisissez {{entered}} → le client paie {{buyer}}, vous recevez {{net}}.",
+        "buyerPriceLabel": "Prix affiché au client",
+        "commissionLabel": "Commission ({{pct}} %)",
+        "youReceiveLabel": "Vous recevez",
+        "footnote": "S’applique aux nouvelles commandes de ce point de vente uniquement.",
+        "ownerOnlyReadOnly": "Seul le propriétaire du commerce peut modifier ce paramètre.",
+        "ownerOnly": "Seul le propriétaire du commerce peut modifier le modèle de commission.",
+        "saved": "Modèle de commission mis à jour pour ce point de vente.",
+        "saveFailed": "Impossible de mettre à jour le modèle de commission. Veuillez réessayer.",
+        "confirmTitle": "Changer le modèle de commission ?",
+        "confirmBody": "Vos prix d’articles existants restent exactement tels que saisis. Les prix affichés aux clients et vos gains nets pour les nouvelles commandes de ce point de vente seront mis à jour immédiatement.",
+        "confirmCta": "Confirmer le changement"
       }
     },
     "orders": {
@@ -10462,7 +10493,8 @@
         "notEnabled": "Ce magasin n’accepte pas le paiement en espèces au retrait pour cette commande.",
         "pickupOnly": "Le paiement en espèces est disponible uniquement pour le retrait en magasin et sur place."
       }
-    }
+    },
+    "mixedCommissionPricingModes": "Les articles provenant de points de vente utilisant des modèles de commission différents ne peuvent pas être combinés dans une même commande. Veuillez passer des commandes séparées pour chaque point de vente."
   },
   "recipients": {
     "title": "Destinataires Enregistrés",

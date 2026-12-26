@@ -27,9 +27,16 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
+import { useBusinessLocations } from '../../../hooks/useBusinessLocations';
 import { useSellerCommissionRate } from '../../../hooks/useSellerCommissionRate';
 import { BuyerPriceLine } from '../BuyerPriceHint';
-import { buyerPriceFromMerchant } from '../../../utils/buyerPrice';
+import {
+  COMMISSION_PRICING_MODE_ADDED,
+  COMMISSION_PRICING_MODE_INCLUDED,
+  type CommissionPricingMode,
+  normalizeCommissionPricingMode,
+  priceBreakdownForMode,
+} from '../../../utils/buyerPrice';
 import { useAppealWithdrawConfirm } from '../../../hooks/useAppealWithdrawConfirm';
 import { useItemVariants } from '../../../hooks/useItemVariants';
 import type { CreateItemData, Item } from '../../../hooks/useItems';
@@ -87,6 +94,7 @@ function AmountField({
   emptyHint,
   buyerLine,
   buyerCurrency,
+  pricingMode,
   onChange,
   testId,
 }: {
@@ -98,6 +106,7 @@ function AmountField({
   /** Price whose buyer price is shown under the field (option and location prices). */
   buyerLine?: string | null;
   buyerCurrency?: string | null;
+  pricingMode?: CommissionPricingMode | null;
   onChange: (value: string) => void;
   testId?: string;
 }) {
@@ -124,7 +133,7 @@ function AmountField({
       InputLabelProps={{ shrink: true }}
       placeholder={emptyHint ? '—' : undefined}
     />
-    {buyerLine !== undefined && !problem ? <BuyerPriceLine price={buyerLine} currency={buyerCurrency} /> : null}
+    {buyerLine !== undefined && !problem ? <BuyerPriceLine price={buyerLine} currency={buyerCurrency} pricingMode={pricingMode} /> : null}
     </Box>
   );
 }
@@ -139,6 +148,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
     n == null || Number.isNaN(n) ? '—' : formatCatalogMoney(n, item.currency || 'XAF', i18n.language);
   const variants = useMemo(() => planVariants(plan) as ItemVariant[], [plan]);
   const commissionPercent = useSellerCommissionRate();
+  const { locations: businessLocations } = useBusinessLocations(open ? businessId : undefined);
   const { updateVariant, deleteVariant, setDefaultVariant, setVariantPriceOverrides } = useItemVariants(item.id);
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
   const apiClient = useApiClient();
@@ -188,7 +198,38 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
   const visible = showErrors ? issues : issues.filter((i) => i.problem === 'invalid');
   const ops = planPriceSave(plan, draft);
   const hasOptions = variants.length > 0;
-  const buyerPrice = buyerPriceFromMerchant(parseAmount(draft.base), commissionPercent, item.currency);
+  const locationModeById = useMemo(() => {
+    const map = new Map<string, CommissionPricingMode>();
+    for (const loc of businessLocations) {
+      map.set(loc.id, normalizeCommissionPricingMode(loc.commission_pricing_mode));
+    }
+    return map;
+  }, [businessLocations]);
+  const modeForLocation = (loc: LocationPriceDraft): CommissionPricingMode =>
+    normalizeCommissionPricingMode(
+      loc.commissionPricingMode ?? locationModeById.get(loc.locationId)
+    );
+  const basePricingMode: CommissionPricingMode = useMemo(() => {
+    const modes = draft.locations.length
+      ? draft.locations.map((loc) =>
+          normalizeCommissionPricingMode(
+            loc.commissionPricingMode ?? locationModeById.get(loc.locationId)
+          )
+        )
+      : businessLocations.map((loc) =>
+          normalizeCommissionPricingMode(loc.commission_pricing_mode)
+        );
+    if (modes.length > 0 && modes.every((m) => m === COMMISSION_PRICING_MODE_INCLUDED)) {
+      return COMMISSION_PRICING_MODE_INCLUDED;
+    }
+    return COMMISSION_PRICING_MODE_ADDED;
+  }, [draft.locations, businessLocations, locationModeById]);
+  const baseBreakdown = priceBreakdownForMode(
+    parseAmount(draft.base),
+    commissionPercent,
+    item.currency,
+    basePricingMode
+  );
   const defaultLabel = t('business.itemEdit.price.defaultOption', 'Default');
 
   const save = async () => {
@@ -258,28 +299,91 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
             testId="price-base"
           />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {t('business.itemEdit.price.priceHint', "Enter your price, without Rendasua's commission. We add our commission at checkout.")}
+            {basePricingMode === COMMISSION_PRICING_MODE_INCLUDED
+              ? commissionPercent != null
+                ? t(
+                    'business.itemEdit.price.includedPriceHintWithPct',
+                    "Price buyers will see (includes Rendasua's {{pct}}% commission).",
+                    { pct: commissionPercent }
+                  )
+                : t(
+                    'business.itemEdit.price.includedPriceHint',
+                    "Enter the price buyers will see. Rendasua's commission will be deducted from this price."
+                  )
+              : t(
+                  'business.itemEdit.price.priceHint',
+                  "Enter your price, without Rendasua's commission. We add our commission at checkout."
+                )}
             {hasOptions
               ? ' ' + t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')
               : ''}
           </Typography>
-          {buyerPrice != null ? (
-            <Box
-              data-testid="price-buyers-will-see"
-              sx={{ mt: 1.5, p: 2, borderRadius: 2, bgcolor: 'rgba(10, 79, 181, 0.08)', display: 'flex', alignItems: 'center', gap: 2 }}
-            >
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="subtitle2" sx={{ color: 'primary.main', fontWeight: 700 }}>
-                  {t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'primary.main' }}>
-                  {t('business.itemEdit.price.buyersWillSeeSub', 'Your price + Rendasua commission')}
+          {baseBreakdown != null ? (
+            basePricingMode === COMMISSION_PRICING_MODE_INCLUDED && commissionPercent != null ? (
+              <Box
+                data-testid="price-included-breakdown"
+                sx={{
+                  mt: 1.5,
+                  p: 2,
+                  borderRadius: 2,
+                  bgcolor: 'rgba(10, 79, 181, 0.06)',
+                  border: 1,
+                  borderColor: 'divider',
+                }}
+              >
+                <Stack spacing={0.75}>
+                  <Stack direction="row" justifyContent="space-between" spacing={2}>
+                    <Typography variant="body2" color="text.secondary">
+                      {t('business.itemEdit.price.priceShownToBuyer', 'Price buyers see')}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {money(baseBreakdown.buyerPrice)}
+                    </Typography>
+                  </Stack>
+                  <Stack direction="row" justifyContent="space-between" spacing={2}>
+                    <Typography variant="body2" color="text.secondary">
+                      {t('business.itemEdit.price.rendasuaCommission', 'Rendasua commission ({{pct}}%)', {
+                        pct: commissionPercent,
+                      })}
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {baseBreakdown.commissionAmount > 0 ? `−${money(baseBreakdown.commissionAmount)}` : money(0)}
+                    </Typography>
+                  </Stack>
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    spacing={2}
+                    sx={{ pt: 0.75, borderTop: 1, borderColor: 'divider' }}
+                  >
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                      {t('business.itemEdit.price.youReceive', 'You receive')}
+                    </Typography>
+                    <Typography variant="h6" sx={{ color: 'success.dark', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                      {money(baseBreakdown.merchantNet)}
+                    </Typography>
+                  </Stack>
+                </Stack>
+              </Box>
+            ) : (
+              <Box
+                data-testid="price-buyers-will-see"
+                sx={{ mt: 1.5, p: 2, borderRadius: 2, bgcolor: 'rgba(10, 79, 181, 0.08)', display: 'flex', alignItems: 'center', gap: 2 }}
+              >
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="subtitle2" sx={{ color: 'primary.main', fontWeight: 700 }}>
+                    {t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'primary.main' }}>
+                    {t('business.itemEdit.price.buyersWillSeeSub', 'Your price + Rendasua commission')}
+                  </Typography>
+                </Box>
+                <Typography variant="h6" sx={{ color: 'primary.main', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                  {money(baseBreakdown.buyerPrice)}
                 </Typography>
               </Box>
-              <Typography variant="h6" sx={{ color: 'primary.main', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                {money(buyerPrice)}
-              </Typography>
-            </Box>
+            )
           ) : null}
         </Box>
 
@@ -319,6 +423,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                   testId={`price-option-${v.id}`}
                   buyerLine={draft.options[v.id] ?? ''}
                   buyerCurrency={item.currency}
+                  pricingMode={basePricingMode}
                 />
               </Box>
               <IconButton
@@ -379,6 +484,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                         testId={`price-location-base-${loc.locationId}`}
                         buyerLine={loc.base}
                         buyerCurrency={item.currency}
+                        pricingMode={modeForLocation(loc)}
                       />
                       {variants.map((v) => (
                         <AmountField
@@ -391,6 +497,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                           onChange={(value) => edit(setLocationOverride(draft, loc.locationId, v.id, value))}
                           buyerLine={loc.overrides[v.id] ?? ''}
                           buyerCurrency={item.currency}
+                          pricingMode={modeForLocation(loc)}
                         />
                       ))}
                       {own ? (
@@ -463,6 +570,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
       {wizard ? (
         <VariantWizardDialog
           open
+          pricingMode={basePricingMode}
           itemId={item.id}
           parentItem={{
             name: item.name,

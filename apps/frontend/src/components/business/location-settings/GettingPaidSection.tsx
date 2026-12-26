@@ -1,5 +1,6 @@
 import {
   Button,
+  Divider,
   MenuItem,
   Select,
   Skeleton,
@@ -15,6 +16,7 @@ import {
   useMobilePaymentPhones,
 } from '../../../hooks/useMobilePaymentPhones';
 import { MobilePaymentPhoneVerifyModal } from '../../dialogs/MobilePaymentPhoneVerifyModal';
+import CommissionPricingModeCard from './CommissionPricingModeCard';
 import SettingToggleRow from './SettingToggleRow';
 import { LocationSectionActions } from './sectionTypes';
 
@@ -22,6 +24,7 @@ const GettingPaidSection: React.FC<LocationSectionActions> = ({
   location,
   isStripeRail,
   railLoading,
+  isOwnBusiness,
   phoneRequest,
   updateLocation,
 }) => {
@@ -42,6 +45,12 @@ const GettingPaidSection: React.FC<LocationSectionActions> = ({
         />
       )}
       <FeeLine />
+      <Divider />
+      <CommissionPricingModeCard
+        location={location}
+        isOwnBusiness={isOwnBusiness}
+        updateLocation={updateLocation}
+      />
     </Stack>
   );
 };
