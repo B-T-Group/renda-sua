@@ -55,6 +55,15 @@ describe('applySignupPreselection', () => {
     expect(payload.profile.main_interest).toBe('sell_items');
   });
 
+  it('ignores a restaurant flag for non-business personas', () => {
+    const out = applySignupPreselection(base(), {
+      preselectedPersona: 'client',
+      preselectedRestaurant: true,
+    });
+    expect(out.personas).toEqual(['client']);
+    expect(out.isRestaurant).toBe(false);
+  });
+
   it('ignores a main interest for non-business personas', () => {
     const v = base();
     const out = applySignupPreselection(v, {

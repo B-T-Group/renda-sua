@@ -148,6 +148,24 @@ describe('buildPersonaFragments', () => {
     expect(frags[0].objectField).not.toContain('referred_by_agent_id');
   });
 
+  it('does not create a restaurant location from a country-only address', () => {
+    const frags = buildPersonaFragments({
+      personas: ['business'],
+      business_name: 'Chez Amina',
+      storeAddress: {
+        address_line_1: '',
+        country: 'CM',
+        city: '',
+        state: '',
+        postal_code: '',
+        countryOnly: true,
+        is_restaurant: true,
+      },
+    });
+    expect(frags[0].objectField).not.toContain('business_locations');
+    expect(frags[0].vars.bl_is_restaurant).toBeUndefined();
+  });
+
   it('skips nested location for country-only address', () => {
     const frags = buildPersonaFragments({
       personas: ['business'],

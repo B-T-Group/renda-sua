@@ -3,20 +3,17 @@ import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { useStore } from '../../stores/RootStore';
 import type { BusinessLocation } from '../../types/business/locations';
 import {
+  lockedDelegateOrdersScope,
+  ownerOrdersLocationScope,
+  type OrdersLocationScopeData,
+} from '../../utils/businessOrdersLocationScope';
+import {
   fetchBusinessLocations,
   readLocationsCache,
 } from './useBusinessLocationsList';
 import { useFocusEffect } from '@react-navigation/native';
 
-export type OrdersLocationScope = {
-  locationId?: string;
-  locationName?: string;
-  locations: BusinessLocation[];
-  showPicker: boolean;
-  showLocationOnRow: boolean;
-  pauseAllLocations: boolean;
-  pauseLocationId?: string;
-  pauseLocationName?: string;
+export type OrdersLocationScope = OrdersLocationScopeData<BusinessLocation> & {
   selectLocation: (id: string | null) => void;
 };
 
@@ -44,23 +41,6 @@ function useOwnerLocations(enabled: boolean): { locations: BusinessLocation[]; l
   return { locations: enabled ? locations : [], loaded };
 }
 
-function lockedDelegateScope(
-  locationId: string | undefined,
-  locationName: string | undefined
-): OrdersLocationScope {
-  return {
-    locationId,
-    locationName,
-    locations: [],
-    showPicker: false,
-    showLocationOnRow: false,
-    pauseAllLocations: false,
-    pauseLocationId: locationId,
-    pauseLocationName: locationName,
-    selectLocation: () => undefined,
-  };
-}
-
 /** Location filter for Orders. Delegates stay on the grant location and never list stores. */
 export function useBusinessOrdersLocationScope(
   routeLocationId?: string,
@@ -84,14 +64,25 @@ export function useBusinessOrdersLocationScope(
   }, []);
 
   return useMemo(() => {
-    if (delegate) return lockedDelegateScope(routeLocationId || grantId, routeLocationName || grantName);
-    return ownerScope({
-      locations: owner.locations,
-      loaded: owner.loaded,
-      selectedId,
-      routeLocationName,
+    if (delegate) {
+      return {
+        ...lockedDelegateOrdersScope(
+          routeLocationId || grantId,
+          routeLocationName || grantName
+        ),
+        locations: [],
+        selectLocation: () => undefined,
+      };
+    }
+    return {
+      ...ownerOrdersLocationScope({
+        locations: owner.locations,
+        loaded: owner.loaded,
+        selectedId,
+        routeLocationName,
+      }),
       selectLocation,
-    });
+    };
   }, [
     delegate,
     routeLocationId,
@@ -103,30 +94,4 @@ export function useBusinessOrdersLocationScope(
     selectedId,
     selectLocation,
   ]);
-}
-
-function ownerScope(input: {
-  locations: BusinessLocation[];
-  loaded: boolean;
-  selectedId?: string;
-  routeLocationName?: string;
-  selectLocation: (id: string | null) => void;
-}): OrdersLocationScope {
-  const { locations, loaded, selectedId, routeLocationName, selectLocation } = input;
-  const single = loaded && locations.length === 1 ? locations[0] : null;
-  const picked = locations.find((row) => row.id === selectedId);
-  const locationId = single ? undefined : selectedId;
-  const locationName = single?.name ?? picked?.name ?? routeLocationName;
-  const pauseId = selectedId || single?.id;
-  return {
-    locationId,
-    locationName,
-    locations,
-    showPicker: loaded && locations.length > 1,
-    showLocationOnRow: !single && !selectedId,
-    pauseAllLocations: !pauseId && !single,
-    pauseLocationId: pauseId,
-    pauseLocationName: locationName,
-    selectLocation,
-  };
 }
