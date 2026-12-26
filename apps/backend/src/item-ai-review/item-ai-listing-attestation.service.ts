@@ -457,10 +457,7 @@ export class ItemAiListingAttestationService {
       return { eligible: false, reason: 'cleanup_job_open' };
     }
 
-    const itemRes = await this.hasura.executeQuery<{
-      items_by_pk: FastPathItemRow | null;
-    }>(AQ.GET_ITEM_FOR_FAST_PATH, { id: itemId });
-    const item = itemRes.items_by_pk;
+    const item = await this.loadFastPathItem(itemId);
     if (!item) {
       return { eligible: false, reason: 'item_not_found' };
     }
@@ -492,19 +489,7 @@ export class ItemAiListingAttestationService {
       return { eligible: false, reason: 'no_images' };
     }
 
-    const currentSnapshot: AttestationVettedSnapshot = {
-      title: item.name,
-      description: item.description,
-      categoryName: item.item_sub_category?.item_category?.name ?? null,
-      subCategoryName: item.item_sub_category?.name ?? null,
-      brandName: item.brand?.name ?? null,
-      isUsed: item.is_used ?? null,
-      dimensions: item.dimensions ?? null,
-      photoLineage: buildSortedPhotoLineage(images),
-    };
-    const currentFingerprint =
-      computeListingAttestationFingerprint(currentSnapshot);
-    if (!fingerprintsMatch(att.fingerprint, currentFingerprint)) {
+    if (!this.itemMatchesFingerprint(item, att.fingerprint)) {
       return { eligible: false, reason: 'fingerprint_mismatch' };
     }
 
@@ -528,7 +513,34 @@ export class ItemAiListingAttestationService {
       return { eligible: false, reason: recheck.reason };
     }
 
-    return { eligible: true, attestation: att, item };
+    // Recheck after the slow image fetch so a parallel edit cannot ride the
+    // fingerprint that was captured before Rekognition started.
+    const latest = await this.loadFastPathItem(itemId);
+    if (!latest || latest.business_id !== att.business_id) {
+      return { eligible: false, reason: 'item_not_found' };
+    }
+    if (!this.itemMatchesFingerprint(latest, att.fingerprint)) {
+      return { eligible: false, reason: 'fingerprint_mismatch' };
+    }
+
+    return { eligible: true, attestation: att, item: latest };
+  }
+
+  /**
+   * True when the live listing still matches the attestation fingerprint.
+   * Used after consume so a TOCTOU edit cannot be approved.
+   */
+  async listingFingerprintMatches(
+    itemId: string,
+    expectedFingerprint: string,
+    businessId: string
+  ): Promise<boolean> {
+    const item = await this.loadFastPathItem(itemId);
+    return (
+      !!item &&
+      item.business_id === businessId &&
+      this.itemMatchesFingerprint(item, expectedFingerprint)
+    );
   }
 
   /** Atomically mark the attestation consumed so it can only fast-path once. */
@@ -578,7 +590,9 @@ export class ItemAiListingAttestationService {
       );
 
       const moderationResults =
-        await this.rekognitionModeration.analyzeBatch(loaded);
+        await this.rekognitionModeration.analyzeBatch(loaded, {
+          failClosed: true,
+        });
       const unsafe = moderationResults.find((r) => !r.safe);
       if (unsafe) {
         this.logger.warn(
@@ -596,6 +610,35 @@ export class ItemAiListingAttestationService {
       );
       return { ok: false, reason: 'server_image_recheck_failed' };
     }
+  }
+
+  private async loadFastPathItem(
+    itemId: string
+  ): Promise<FastPathItemRow | null> {
+    const itemRes = await this.hasura.executeQuery<{
+      items_by_pk: FastPathItemRow | null;
+    }>(AQ.GET_ITEM_FOR_FAST_PATH, { id: itemId });
+    return itemRes.items_by_pk;
+  }
+
+  private itemMatchesFingerprint(
+    item: FastPathItemRow,
+    expectedFingerprint: string
+  ): boolean {
+    const snapshot: AttestationVettedSnapshot = {
+      title: item.name,
+      description: item.description,
+      categoryName: item.item_sub_category?.item_category?.name ?? null,
+      subCategoryName: item.item_sub_category?.name ?? null,
+      brandName: item.brand?.name ?? null,
+      isUsed: item.is_used ?? null,
+      dimensions: item.dimensions ?? null,
+      photoLineage: buildSortedPhotoLineage(item.item_images ?? []),
+    };
+    return fingerprintsMatch(
+      expectedFingerprint,
+      computeListingAttestationFingerprint(snapshot)
+    );
   }
 
   private async loadAttestationByItemId(
