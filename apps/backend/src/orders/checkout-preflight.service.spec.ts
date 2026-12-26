@@ -551,6 +551,7 @@ describe('CheckoutPreflightService', () => {
         requiresFastDelivery: false,
         businessId: 'biz-1',
         subtotal: 40,
+        commissionPricingMode: 'added_to_price',
       });
       expect(group.subtotal).toBe(40);
       expect(group.delivery_fee).toBe(8);
@@ -834,6 +835,7 @@ describe('CheckoutPreflightService', () => {
         requiresFastDelivery: false,
         businessId: 'biz-1',
         subtotal: 70,
+        commissionPricingMode: 'added_to_price',
       });
       expect(result.groups).toHaveLength(1);
       expect(result.groups[0].subtotal).toBe(70);

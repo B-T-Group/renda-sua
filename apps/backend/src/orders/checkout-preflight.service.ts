@@ -97,7 +97,12 @@ import type { DepositLineInput } from './deposit-calculation.service';
 import { resolveItemCountry } from '../mobile-payments/item-country.util';
 import { validatePhoneNumber } from '../mobile-payments/phone-validation.util';
 import { VariantInventoryService } from '../item-variants/variant-inventory.service';
-import { clientUnitPrice } from '../order-pricing/order-pricing.util';
+import {
+  clientUnitPrice,
+  merchantUnitPriceFromListed,
+  normalizeCommissionPricingMode,
+  type CommissionPricingMode,
+} from '../order-pricing/order-pricing.util';
 import { listingCommissionBpsFor } from '../commissions/business-account-type';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import type { CheckoutTaxPreviewLineInput } from '../stripe-tax/stripe-tax-calculation.service';
@@ -138,6 +143,7 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         is_restaurant
         allow_cash_at_pickup
         max_cash_order_amount
+        commission_pricing_mode
         hours_confirmed
         pay_at_confirm
         operating_hours
@@ -708,6 +714,24 @@ export class CheckoutPreflightService {
           : true;
       const cashOnlyMarket = !hasActiveOnlineRail;
       const groupLocation = group.inventoryRows[0]?.business_location;
+      const groupPricingModes = [
+        ...new Set(
+          group.inventoryRows.map((row: any) =>
+            normalizeCommissionPricingMode(
+              row.business_location?.commission_pricing_mode
+            )
+          )
+        ),
+      ];
+      if (groupPricingModes.length > 1) {
+        blockers.push({
+          code: 'MIXED_COMMISSION_PRICING_MODES',
+          message:
+            'Items from store locations with different commission pricing modes cannot be combined in the same order.',
+        });
+      }
+      const groupPricingMode: CommissionPricingMode =
+        groupPricingModes[0] ?? 'added_to_price';
       const locationCashEnabled = isLocationCashAtPickupEnabled(
         groupLocation,
         hasActiveOnlineRail
@@ -916,22 +940,35 @@ export class CheckoutPreflightService {
           // charged without commission at create, so it can only come out lower.
           // Pickup / eat-in pay the pickup rate, exactly like order create
           // (listingCommissionBpsFor -> getItemCommissionPercent).
-          const merchantUnitPrice = resolveEffectiveUnitPrice({
+          const listedUnitPrice = resolveEffectiveUnitPrice({
             inventorySellingPrice: inv.selling_price,
             variant,
             overrides: inv.variant_price_overrides ?? [],
           });
+          const linePricingMode = normalizeCommissionPricingMode(
+            inv.business_location?.commission_pricing_mode
+          );
+          const lineBps = listingCommissionBpsFor(inv.commission_bps, fulfillment);
           const unitPrice = cashAtPickupActive
-            ? Number(merchantUnitPrice)
+            ? Number(listedUnitPrice)
             : clientUnitPrice(
-                merchantUnitPrice,
-                listingCommissionBpsFor(inv.commission_bps, fulfillment),
+                listedUnitPrice,
+                lineBps,
                 currency,
                 resolveLegacyClientAnchor({
                   inventory: inv,
                   variant,
                   overrides: inv.variant_price_overrides ?? [],
-                })
+                }),
+                linePricingMode
+              );
+          const merchantUnitPrice = cashAtPickupActive
+            ? Number(listedUnitPrice)
+            : merchantUnitPriceFromListed(
+                listedUnitPrice,
+                lineBps,
+                currency,
+                linePricingMode
               );
           itemLines.push({
             business_inventory_id: line.business_inventory_id,
@@ -995,6 +1032,7 @@ export class CheckoutPreflightService {
           addressId: dto.delivery_address_id,
           requiresFastDelivery: dto.requires_fast_delivery === true,
           subtotal,
+          commissionPricingMode: groupPricingMode,
         });
         if (quote) {
           deliveryFee = quote.deliveryFee;
@@ -2051,6 +2089,7 @@ export class CheckoutPreflightService {
     addressId: string;
     requiresFastDelivery: boolean;
     subtotal: number;
+    commissionPricingMode?: CommissionPricingMode;
   }): Promise<Awaited<ReturnType<OrdersService['quoteDeliveryFeeForCheckout']>> | null> {
     const inventoryId = params.group.items[0]?.business_inventory_id;
     if (!inventoryId) return null;
@@ -2061,6 +2100,7 @@ export class CheckoutPreflightService {
         requiresFastDelivery: params.requiresFastDelivery,
         businessId: params.group.businessId,
         subtotal: params.subtotal,
+        commissionPricingMode: params.commissionPricingMode,
       });
     } catch (error: any) {
       this.logger.warn(

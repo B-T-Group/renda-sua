@@ -130,4 +130,36 @@ describe('ClientPriceInterceptor', () => {
     expect(result).toBe(body);
     expect(result.ok).toBe(true);
   });
+
+  it('keeps client_price equal to selling_price for included_in_price locations (including variants and deals)', () => {
+    const body = {
+      items: [
+        {
+          id: 'inv-inc',
+          selling_price: 10000,
+          original_price: 10000,
+          discounted_price: 8000,
+          deal_discount_type: 'percentage',
+          deal_discount_value: 20,
+          commission_bps: 700,
+          business_location: { id: 'loc-1', commission_pricing_mode: 'included_in_price' },
+          item: {
+            currency: 'XAF',
+            item_variants: [{ id: 'v1', price: 15000 }],
+          },
+          variant_price_overrides: [{ item_variant_id: 'v1', selling_price: 14000 }],
+        },
+      ],
+    };
+    attachClientPrices(body);
+    const row: any = body.items[0];
+    expect(row.selling_price).toBe(10000);
+    expect(row.client_price).toBe(10000);
+    expect(row.client_original_price).toBe(10000);
+    expect(row.client_discounted_price).toBe(8000);
+    expect(row.client_pickup_price).toBe(10000);
+    expect(row.client_pickup_discounted_price).toBe(8000);
+    expect(row.variant_price_overrides[0].client_price).toBe(14000);
+    expect(row.item.item_variants[0].client_price).toBe(15000);
+  });
 });

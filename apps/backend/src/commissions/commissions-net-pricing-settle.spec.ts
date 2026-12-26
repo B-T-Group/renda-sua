@@ -179,4 +179,56 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
     );
     expect(pay).not.toHaveBeenCalled();
   });
+
+  it('accrues representative portfolio on exact saved orders.commission_amount in both modes', async () => {
+    const addedOrder = {
+      id: 'ord-added',
+      business_id: 'biz-1',
+      business_location_id: 'loc-1',
+      currency: 'XAF',
+      pricing_version: 2,
+      commission_pricing_mode: 'added_to_price',
+      subtotal: 10700,
+      merchant_items_subtotal: 10000,
+      commission_rate_bps: 700,
+      commission_amount: 700,
+      commission_promo_applied: false,
+      business_net_total: 10000,
+    };
+    const { service } = createService(addedOrder);
+    const portfolio = { accrue: jest.fn().mockResolvedValue(undefined) };
+    (service as any).portfolio = portfolio;
+    jest.spyOn(service as any, 'portfolioCountry').mockResolvedValue('CM');
+
+    await service.distributeItemCommissions(addedOrder);
+    expect(portfolio.accrue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ord-added',
+        subtotal: 10700,
+        itemCommission: 700,
+      })
+    );
+
+    const includedOrder = {
+      ...addedOrder,
+      id: 'ord-included',
+      commission_pricing_mode: 'included_in_price',
+      subtotal: 10000,
+      merchant_items_subtotal: 9300,
+      commission_amount: 700,
+      business_net_total: 9300,
+    };
+    const { service: incService } = createService(includedOrder);
+    const incPortfolio = { accrue: jest.fn().mockResolvedValue(undefined) };
+    (incService as any).portfolio = incPortfolio;
+    jest.spyOn(incService as any, 'portfolioCountry').mockResolvedValue('CM');
+    await incService.distributeItemCommissions(includedOrder);
+    expect(incPortfolio.accrue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ord-included',
+        subtotal: 10000,
+        itemCommission: 700,
+      })
+    );
+  });
 });

@@ -310,6 +310,7 @@ select_permissions:
         - tax_amount
         - service_fee
         - pricing_version
+        - commission_pricing_mode
         - merchant_items_subtotal
         - commission_amount
         - item_tax_amount
@@ -451,6 +452,7 @@ select_permissions:
         - commission_tax_amount
         - service_fee_tax_amount
         - pricing_version
+        - commission_pricing_mode
         - tax_status
         - tax_jurisdiction
         - tax_breakdown

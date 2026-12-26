@@ -47,7 +47,7 @@ const INVENTORY_FOR_ITEMS_QUERY = `query($itemIds:[uuid!]!, $country:String!){
     order_by:[{quantity:desc},{updated_at:desc}]
   ){
     id item_id selling_price commission_bps legacy_client_price legacy_commission_bps
-    business_location{business_id}
+    business_location{business_id commission_pricing_mode}
     item{name currency export_available}
   }
 }`;
@@ -129,7 +129,7 @@ type InventoryRow = {
   commission_bps?: number | string | null;
   legacy_client_price?: number | string | null;
   legacy_commission_bps?: number | string | null;
-  business_location: { business_id: string };
+  business_location: { business_id: string; commission_pricing_mode?: string | null };
   item?: {
     name?: string | null;
     currency?: string | null;

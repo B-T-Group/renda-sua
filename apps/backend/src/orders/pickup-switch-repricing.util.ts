@@ -24,6 +24,7 @@ export interface PickupSwitchOrderLine {
 export interface PickupSwitchOrder {
   currency: string;
   pricing_version?: number | string | null;
+  commission_pricing_mode?: string | null;
   commission_rate_bps?: number | string | null;
   commission_amount?: number | string | null;
   commission_promo_applied?: boolean | null;
@@ -67,6 +68,7 @@ export function computePickupSwitchRepricing(
 ): PickupSwitchRepricing | null {
   const currency = order.currency;
   if (num(order.pricing_version) < PRICING_VERSION_NET) return null;
+  if (order.commission_pricing_mode === 'included_in_price') return null;
   if (order.commission_promo_applied) return null;
   if (order.commission_rate_bps == null || order.commission_rate_bps === '') return null;
   const oldRateBps = num(order.commission_rate_bps);
