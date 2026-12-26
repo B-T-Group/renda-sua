@@ -1,3 +1,4 @@
+import { type ValidatedBusinessLocationSetup } from '../common/location-setup.util';
 import {
   HttpException,
   HttpStatus,
@@ -845,7 +846,8 @@ export class AddressesService {
     entityId: string,
     entityType: PersonaId,
     source: AddressResponse,
-    businessName?: string
+    businessName?: string,
+    locationSetup?: ValidatedBusinessLocationSetup
   ): Promise<string | null> {
     const addressCountBefore =
       await this.hasuraSystemService.countLinkedAddressesForUser(userId);
@@ -944,25 +946,55 @@ export class AddressesService {
         businessName,
         source.city
       );
+      const locVarDecls = [
+        '$businessId: uuid!',
+        '$addressId: uuid!',
+        '$name: String!',
+        '$locationType: location_type_enum!',
+        '$isPrimary: Boolean!',
+      ];
+      const locFields = [
+        'business_id: $businessId',
+        'address_id: $addressId',
+        'name: $name',
+        'location_type: $locationType',
+        'is_primary: $isPrimary',
+      ];
+      const locVars: Record<string, unknown> = {
+        businessId: entityId,
+        addressId: address.id,
+        name: locationName,
+        locationType: 'office',
+        isPrimary: true,
+      };
+      if (locationSetup?.is_restaurant !== undefined) {
+        locVarDecls.push('$isRestaurant: Boolean!');
+        locFields.push('is_restaurant: $isRestaurant');
+        locVars.isRestaurant = locationSetup.is_restaurant;
+      }
+      if (locationSetup?.commission_pricing_mode !== undefined) {
+        locVarDecls.push('$commissionPricingMode: String!');
+        locFields.push('commission_pricing_mode: $commissionPricingMode');
+        locVars.commissionPricingMode = locationSetup.commission_pricing_mode;
+      }
+      if (locationSetup?.operating_hours !== undefined) {
+        locVarDecls.push('$operatingHours: jsonb!', '$hoursConfirmed: Boolean!');
+        locFields.push(
+          'operating_hours: $operatingHours',
+          'hours_confirmed: $hoursConfirmed'
+        );
+        locVars.operatingHours = locationSetup.operating_hours;
+        locVars.hoursConfirmed = true;
+      }
       const locationResult = await this.hasuraSystemService.executeMutation<{
         insert_business_locations_one: { id: string };
       }>(
-        `mutation CreateBusinessLocationInitial($businessId: uuid!, $addressId: uuid!, $name: String!, $locationType: location_type_enum!, $isPrimary: Boolean!) {
+        `mutation CreateBusinessLocationInitial(${locVarDecls.join(', ')}) {
           insert_business_locations_one(object: {
-            business_id: $businessId,
-            address_id: $addressId,
-            name: $name,
-            location_type: $locationType,
-            is_primary: $isPrimary
+            ${locFields.join(',\n            ')}
           }) { id }
         }`,
-        {
-          businessId: entityId,
-          addressId: address.id,
-          name: locationName,
-          locationType: 'office',
-          isPrimary: true,
-        }
+        locVars
       );
       const locationId = locationResult.insert_business_locations_one?.id;
       if (locationId) {

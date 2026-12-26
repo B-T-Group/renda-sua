@@ -1,3 +1,12 @@
+import {
+  type OperatingHours,
+  parseAndValidateOperatingHours,
+} from '../../common/operating-hours.util';
+import {
+  COMMISSION_PRICING_MODES,
+  type CommissionPricingMode,
+} from '../../order-pricing/order-pricing.util';
+
 export interface NormalizedSignupAddress {
   address_line_1: string;
   country: string;
@@ -10,6 +19,10 @@ export interface NormalizedSignupAddress {
   countryOnly: boolean;
   /** First location should be created as a restaurant. */
   is_restaurant?: boolean;
+  /** Optional commission pricing mode for the first location. */
+  commission_pricing_mode?: CommissionPricingMode;
+  /** Optional validated operating hours for the first location (implies hours_confirmed = true). */
+  operating_hours?: OperatingHours;
 }
 
 export interface SignupAddressInput {
@@ -22,6 +35,8 @@ export interface SignupAddressInput {
     latitude?: number;
     longitude?: number;
     is_restaurant?: boolean;
+    commission_pricing_mode?: CommissionPricingMode;
+    operating_hours?: OperatingHours;
   };
   /** @deprecated legacy mobile / in-flight shape */
   address?: {
@@ -54,6 +69,20 @@ export function normalizeSignupAddress(
   const country = resolveCountryCode(input);
 
   if (input.store_location && country) {
+    const isRestaurant = input.store_location.is_restaurant === true;
+    const rawMode = input.store_location.commission_pricing_mode;
+    const commissionPricingMode =
+      typeof rawMode === 'string' &&
+      (COMMISSION_PRICING_MODES as readonly string[]).includes(rawMode)
+        ? (rawMode as CommissionPricingMode)
+        : undefined;
+    const parsedHours =
+      input.store_location.operating_hours !== undefined
+        ? parseAndValidateOperatingHours(input.store_location.operating_hours, {
+            requireOpenDay: isRestaurant,
+          })
+        : null;
+
     return {
       address_line_1: input.store_location.street.trim(),
       country,
@@ -63,7 +92,13 @@ export function normalizeSignupAddress(
       latitude: input.store_location.latitude,
       longitude: input.store_location.longitude,
       countryOnly: false,
-      is_restaurant: input.store_location.is_restaurant === true,
+      is_restaurant: isRestaurant,
+      ...(commissionPricingMode !== undefined
+        ? { commission_pricing_mode: commissionPricingMode }
+        : {}),
+      ...(parsedHours && parsedHours.ok
+        ? { operating_hours: parsedHours.value }
+        : {}),
     };
   }
 

@@ -280,3 +280,143 @@ export function formatOperatingHoursForDisplay(raw: unknown): string {
   }
   return parts.join(', ');
 }
+
+export interface OperatingHoursValidationOptions {
+  /** Require at least one open day (e.g. restaurants cannot confirm all-closed hours). */
+  requireOpenDay?: boolean;
+}
+
+export type OperatingHoursValidationResult =
+  | { ok: true; value: OperatingHours }
+  | { ok: false; error: string };
+
+const DAY_KEY_TO_CANONICAL: Record<string, DayName> = {
+  sunday: 'sunday',
+  sun: 'sunday',
+  monday: 'monday',
+  mon: 'monday',
+  tuesday: 'tuesday',
+  tue: 'tuesday',
+  wednesday: 'wednesday',
+  wed: 'wednesday',
+  thursday: 'thursday',
+  thu: 'thursday',
+  friday: 'friday',
+  fri: 'friday',
+  saturday: 'saturday',
+  sat: 'saturday',
+};
+
+function formatMinutesAsHHMM(mins: number): string {
+  const hours = Math.floor(mins / 60);
+  const minutes = mins % 60;
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+/**
+ * Strictly validates and canonicalizes an incoming `operating_hours` payload.
+ * Accepts canonical day names (`monday`..`sunday`) or 3-letter abbreviations
+ * (`mon`..`sun`), rejects unknown keys, rejects empty objects, rejects open days
+ * with missing/invalid/equal open & close times, and optionally requires at
+ * least one open day (for restaurants).
+ */
+export function parseAndValidateOperatingHours(
+  raw: unknown,
+  options?: OperatingHoursValidationOptions
+): OperatingHoursValidationResult {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ok: false,
+      error: 'operating_hours must be an object keyed by day of week',
+    };
+  }
+  const source = raw as Record<string, unknown>;
+  const keys = Object.keys(source);
+  if (keys.length === 0) {
+    return {
+      ok: false,
+      error: 'operating_hours must include at least one day',
+    };
+  }
+
+  const normalized: OperatingHours = {};
+  let openDays = 0;
+
+  for (const key of keys) {
+    const canonicalDay = DAY_KEY_TO_CANONICAL[key.toLowerCase()];
+    if (!canonicalDay) {
+      return {
+        ok: false,
+        error: `operating_hours contains an unknown day key: ${key}`,
+      };
+    }
+    if (normalized[canonicalDay] !== undefined) {
+      return {
+        ok: false,
+        error: `operating_hours contains duplicate entries for ${canonicalDay}`,
+      };
+    }
+
+    const rawEntry = source[key];
+    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) {
+      return {
+        ok: false,
+        error: `operating_hours.${canonicalDay} must be an object`,
+      };
+    }
+    const entry = rawEntry as Record<string, unknown>;
+    const openRaw =
+      typeof entry.open === 'string'
+        ? entry.open
+        : typeof entry.start === 'string'
+          ? entry.start
+          : undefined;
+    const closeRaw =
+      typeof entry.close === 'string'
+        ? entry.close
+        : typeof entry.end === 'string'
+          ? entry.end
+          : undefined;
+    const explicitlyClosed =
+      entry.closed === true ||
+      entry.enabled === false ||
+      openRaw === 'closed' ||
+      closeRaw === 'closed';
+
+    if (explicitlyClosed) {
+      normalized[canonicalDay] = { closed: true };
+      continue;
+    }
+
+    const openMins = parseTimeToMinutes(openRaw);
+    const closeMins = parseTimeToMinutes(closeRaw);
+    if (openMins == null || closeMins == null) {
+      return {
+        ok: false,
+        error: `operating_hours.${canonicalDay} must specify valid HH:mm open and close times when open`,
+      };
+    }
+    if (openMins === closeMins) {
+      return {
+        ok: false,
+        error: `operating_hours.${canonicalDay} open and close times cannot be the same`,
+      };
+    }
+    normalized[canonicalDay] = {
+      closed: false,
+      open: formatMinutesAsHHMM(openMins),
+      close: formatMinutesAsHHMM(closeMins),
+    };
+    openDays += 1;
+  }
+
+  if (options?.requireOpenDay && openDays === 0) {
+    return {
+      ok: false,
+      error:
+        'Restaurant hours must include at least one open day with valid times',
+    };
+  }
+
+  return { ok: true, value: normalized };
+}

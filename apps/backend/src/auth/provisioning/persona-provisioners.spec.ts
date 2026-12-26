@@ -163,4 +163,59 @@ describe('buildPersonaFragments', () => {
     });
     expect(frags[0].objectField).not.toContain('business_locations');
   });
+
+  it('persists commission_pricing_mode and operating_hours with hours_confirmed=true when provided', () => {
+    const hours = {
+      monday: { closed: false, open: '08:00', close: '19:00' },
+      sunday: { closed: true },
+    };
+    const frags = buildPersonaFragments({
+      personas: ['business'],
+      business_name: 'Chez Amina',
+      main_interest: 'sell_items',
+      storeAddress: {
+        address_line_1: '1 Main',
+        country: 'CM',
+        city: 'Douala',
+        state: 'Littoral',
+        postal_code: '',
+        countryOnly: false,
+        is_restaurant: true,
+        commission_pricing_mode: 'included_in_price',
+        operating_hours: hours,
+      },
+    });
+    expect(frags[0].objectField).toContain(
+      'commission_pricing_mode: $bl_commission_pricing_mode'
+    );
+    expect(frags[0].vars.bl_commission_pricing_mode).toBe('included_in_price');
+    expect(frags[0].objectField).toContain(
+      'operating_hours: $bl_operating_hours'
+    );
+    expect(frags[0].objectField).toContain(
+      'hours_confirmed: $bl_hours_confirmed'
+    );
+    expect(frags[0].vars.bl_operating_hours).toEqual(hours);
+    expect(frags[0].vars.bl_hours_confirmed).toBe(true);
+  });
+
+  it('omits commission_pricing_mode, operating_hours, and hours_confirmed when not provided', () => {
+    const frags = buildPersonaFragments({
+      personas: ['business'],
+      business_name: 'Acme',
+      main_interest: 'sell_items',
+      storeAddress: {
+        address_line_1: '1 Main',
+        country: 'CA',
+        city: 'Montreal',
+        state: 'Quebec',
+        postal_code: 'H2X1Y4',
+        countryOnly: false,
+      },
+    });
+    expect(frags[0].objectField).not.toContain('commission_pricing_mode');
+    expect(frags[0].objectField).not.toContain('operating_hours');
+    expect(frags[0].objectField).not.toContain('hours_confirmed');
+    expect(frags[0].vars.bl_hours_confirmed).toBeUndefined();
+  });
 });
