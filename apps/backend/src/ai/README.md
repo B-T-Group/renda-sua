@@ -71,6 +71,13 @@ IAM for the Lightsail credentials must allow `bedrock:InvokeModel` /
 `bedrock:Converse` for Nova + Titan in `us-east-1` (see
 `docs/integrations/aws/README-backend.md`).
 
+## Prompt Caching
+
+Supported Amazon Nova models receive a `cachePoint` after non-empty system
+prompts, for both regular and tool-calling Converse requests. Nova does not
+support cache checkpoints in `toolConfig`. See [AI models](../../../../docs/ai-models.md)
+for the inventory of all AI models.
+
 ## Error Handling
 
 - Non-cleanup AI failures return generic “AI temporarily unavailable” (429 / 503).

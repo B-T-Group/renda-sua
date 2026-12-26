@@ -321,7 +321,8 @@ export class IdDocumentAiReviewService {
   ): Promise<string> {
     const model =
       this.configService.get<string>('idDocumentAiReview.model')?.trim() ||
-      'gpt-4.1';
+      this.configService.get<string>('bedrock.chatModel')?.trim() ||
+      'amazon.nova-lite-v1:0';
     const result = await this.hasura.executeMutation<{
       insert_id_document_ai_reviews_one: { id: string };
     }>(Q.INSERT_ID_DOCUMENT_AI_REVIEW_RUNNING, {
