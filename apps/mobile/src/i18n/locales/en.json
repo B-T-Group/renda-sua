@@ -5215,7 +5215,9 @@
         "confirmToIncluded": "Existing item prices will stay as entered. Buyers will immediately see your entered prices, and Rendasua’s commission will be deducted from your payout on new orders.",
         "confirmToAdded": "Existing item prices will stay as entered. Rendasua’s commission will immediately be added on top for buyers, and you will receive your full entered price on new orders.",
         "confirmButton": "Switch model"
-      }
+      },
+      "addLocationTitle": "Add a new location",
+      "addLocationSubtitle": "Enter the name, phone, and address for this location."
     },
     "inventory": {
       "restock": "Restock"
@@ -12368,6 +12370,73 @@
       "maxAmountPlaceholder": "No limit",
       "invalidMaxAmount": "Enter a valid positive amount or leave blank for no limit.",
       "save": "Save Cash at Pickup settings"
+    }
+  },
+  "locationSetup": {
+    "prefilledFromPrimary": "Prefilled from your primary location — change if needed",
+    "restaurant": {
+      "title": "Is this location a restaurant?",
+      "subtitle": "Your answer determines your commission and where customers find you.",
+      "yesTitle": "Yes, we serve prepared meals / food",
+      "yesDesc": "Restaurants, cafés and places that prepare meals. Your location will appear in Food.",
+      "noTitle": "No, retail / products / other",
+      "noDesc": "Shops selling products, packaged groceries, rentals or other goods.",
+      "restaurantRate": "Restaurant commission",
+      "retailRate": "Retail commission",
+      "retailRateInCountry": "Commission in {{country}}",
+      "packagedNote": "Choose No if you only sell packaged food or groceries. You can change this later in Location settings."
+    },
+    "commission": {
+      "title": "How should Rendasua’s commission work?",
+      "subtitle": "Choose how you set prices at this location.",
+      "typeRestaurant": "Restaurant",
+      "typeRetail": "Retail / other",
+      "ratePill": "{{type}} · {{rate}}% commission",
+      "ratePillWithCountry": "{{type}} · {{rate}}% commission · {{country}}",
+      "exampleHeader": "Example: you enter a price of {{amount}}",
+      "addedTitle": "Added to buyer price",
+      "recommended": "Recommended",
+      "addedSubtitle": "We add our commission on top of your price.",
+      "includedTitle": "Included in your price",
+      "includedSubtitle": "Buyers pay your price. We deduct our commission from it.",
+      "commissionRow": "Rendasua commission ({{rate}}%)",
+      "buyerSees": "Price buyers see",
+      "youReceive": "You receive",
+      "footnote": "Example prices before taxes. Change this anytime in Location settings."
+    },
+    "hours": {
+      "title": "What are your working hours?",
+      "subtitle": "Let customers know when they can visit or order from you.",
+      "locationTitle": "When is this location open?",
+      "locationSubtitleNamed": "Choose the hours for {{name}}.",
+      "sameAsPrimary": "Same as primary location",
+      "orChooseDifferent": "or choose different hours",
+      "monSatTitle": "Mon–Sat · 8:00–19:00",
+      "monSatSubtitle": "Closed on Sunday",
+      "everyDayTitle": "Every day · 9:00–21:00",
+      "everyDaySubtitle": "Open seven days a week",
+      "customTitle": "Customize hours",
+      "customSubtitle": "Set hours for each day",
+      "localTimesNote": "These are local times at your location.",
+      "restaurantConfirmNote": "Restaurants must confirm their hours before taking orders.",
+      "restaurantNeedsOpenDay": "Restaurants must have at least one open day.",
+      "setLater": "Set later",
+      "reviewCta": "Review"
+    },
+    "review": {
+      "title": "Review your new location",
+      "subtitle": "Check your settings before creating this location.",
+      "locationLabel": "Location",
+      "restaurantLabel": "Restaurant",
+      "commissionLabel": "Commission model",
+      "hoursLabel": "Working hours",
+      "restaurantRateSummary": "{{rate}}% restaurant commission",
+      "retailRateSummary": "{{rate}}% retail commission",
+      "commissionExample": "You enter {{entered}} → buyers see {{buyer}} → you receive {{net}}",
+      "hoursSetLater": "Set later (Mon–Fri 08:00–20:00 default)",
+      "hoursSkipNote": "You can confirm or update hours anytime in Location settings.",
+      "hoursConfirmedNote": "Confirmed local hours",
+      "createCta": "Create location"
     }
   }
 }

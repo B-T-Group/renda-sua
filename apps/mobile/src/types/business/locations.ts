@@ -86,6 +86,12 @@ export interface CreateBusinessLocationPayload {
     latitude?: number;
     longitude?: number;
   };
+  /** Owner-only: whether this location serves prepared meals / food. */
+  is_restaurant?: boolean;
+  /** Owner-only: how Rendasua item commission is priced at this location. */
+  commission_pricing_mode?: CommissionPricingMode;
+  /** Optional local operating hours; omitting keeps hours_confirmed = false. */
+  operating_hours?: OperatingHours;
 }
 
 export interface UpdateBusinessLocationPayload {

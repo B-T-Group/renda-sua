@@ -48,4 +48,42 @@ describe('location write payloads', () => {
     });
     expect(payload.auto_withdraw_commissions).toBeUndefined();
   });
+
+  it('forwards is_restaurant, commission_pricing_mode, and operating_hours on create when provided', () => {
+    const payload = createLocationPayload({
+      name: 'Bonapriso',
+      isStripeRail: false,
+      phone: '',
+      mobilePaymentPhoneId: 'phone-1',
+      addressForm,
+      isRestaurant: true,
+      commissionPricingMode: 'included_in_price',
+      operatingHours: {
+        monday: { open: '09:00', close: '21:00' },
+        sunday: { closed: true },
+      },
+    });
+    expect(payload.is_restaurant).toBe(true);
+    expect(payload.commission_pricing_mode).toBe('included_in_price');
+    expect(payload.operating_hours).toEqual({
+      monday: { open: '09:00', close: '21:00' },
+      sunday: { closed: true },
+    });
+  });
+
+  it('omits operating_hours on create when Set later is chosen', () => {
+    const payload = createLocationPayload({
+      name: 'Bonapriso',
+      isStripeRail: true,
+      phone: '+14165550100',
+      mobilePaymentPhoneId: null,
+      addressForm,
+      isRestaurant: false,
+      commissionPricingMode: 'added_to_price',
+      operatingHours: undefined,
+    });
+    expect(payload.is_restaurant).toBe(false);
+    expect(payload.commission_pricing_mode).toBe('added_to_price');
+    expect(payload.operating_hours).toBeUndefined();
+  });
 });

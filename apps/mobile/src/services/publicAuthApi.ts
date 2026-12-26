@@ -4,6 +4,8 @@
 
 import { Platform } from 'react-native';
 import { publicApiGet, publicApiPost } from './publicApiClient';
+import type { CommissionPricingMode } from '../utils/buyerPrice';
+import type { OperatingHours } from '../utils/operatingHours';
 
 export interface PhoneAvailabilityResponse {
   taken: boolean;
@@ -37,6 +39,8 @@ export interface SignupStoreLocation {
   latitude?: number;
   longitude?: number;
   is_restaurant?: boolean;
+  commission_pricing_mode?: CommissionPricingMode;
+  operating_hours?: OperatingHours;
 }
 
 export interface SignupStartPayload {
