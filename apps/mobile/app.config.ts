@@ -127,6 +127,11 @@ export default ({ config }: { config: Record<string, unknown> }) => {
       auth0ClientId: process.env.EXPO_PUBLIC_AUTH0_CLIENT_ID ?? defaults.auth0ClientId,
       auth0Audience: process.env.EXPO_PUBLIC_AUTH0_AUDIENCE ?? defaults.auth0Audience,
       webAppOrigin: process.env.EXPO_PUBLIC_WEB_APP_ORIGIN ?? defaults.webAppOrigin,
+      // Public write-only PostHog ingest key. Keep in sync with src/config/posthogConfig.ts.
+      posthogKey:
+        process.env.EXPO_PUBLIC_POSTHOG_KEY ??
+        'phc_yNdzWqrBzEUFHSQZkYhEBaEusVgcYtnrprxvXTQLUymH',
+      posthogHost: process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com',
     },
   };
 };

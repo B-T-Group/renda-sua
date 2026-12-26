@@ -7409,7 +7409,7 @@
   resolved "https://registry.npmjs.org/@popperjs/core/-/core-2.11.8.tgz"
   integrity sha512-P1st0aksCrn9sGZhp8GMYwBnQsbvAWsZAX44oXNNvLHGqAOcoVxmjZiohstwQ7SqKnbR47akdNi+uleWD8+g6A==
 
-"@posthog/core@^1.70.0":
+"@posthog/core@^1.70.0", "@posthog/core@^1.74.5":
   version "1.74.5"
   resolved "https://registry.yarnpkg.com/@posthog/core/-/core-1.74.5.tgz#371e79eb3f54d0b2a72555cd1830157bd3e34077"
   integrity sha512-B7tID2oO24Vk/+dhlDCx+JFOuDyWXynmkCroeH8XK5We/ONJrQxE7yniGHhpNtq/S+iIHSd7WI0RqYrFqvDkeg==
@@ -20829,6 +20829,15 @@ posthog-node@6.4.0:
   integrity sha512-X0GuRBHoUW6RNY+6yYFXUj+oX0iyy5VZN3a+ZwJScHOqzgmYcG0uq4ja5fcwyvdGINuiTGa0CJu+qW1bV8CLLQ==
   dependencies:
     "@posthog/core" "^1.70.0"
+
+posthog-react-native@^5.6.2:
+  version "5.6.2"
+  resolved "https://registry.npmjs.org/posthog-react-native/-/posthog-react-native-5.6.2.tgz"
+  integrity sha512-Jw5QMDWDE0zVR4wDNA3gL37w6SCn3Lzx+ZCbn6MhVMq+iRui929tislcKZxVsI1WmwSNrSM9qT6toxOOKNAFCQ==
+  dependencies:
+    "@babel/runtime" "^7.27.1"
+    "@posthog/core" "^1.74.5"
+    "@posthog/types" "^1.430.2"
 
 preact@~10.12.1:
   version "10.12.1"

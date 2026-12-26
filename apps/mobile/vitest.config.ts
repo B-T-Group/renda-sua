@@ -12,6 +12,10 @@ export default defineConfig({
         __dirname,
         'src/test-stubs/async-storage.ts'
       ),
+      'posthog-react-native': path.resolve(
+        __dirname,
+        'src/test-stubs/posthog-react-native.ts'
+      ),
       'react-native': path.resolve(__dirname, 'src/test-stubs/react-native.ts'),
     },
   },
