@@ -47,7 +47,6 @@ const TEXT_FIELDS: Array<{
   { key: 'idExpiryDate', ids: ['rep_id_expiration_date'] },
   { key: 'country', ids: ['rep_country_of_activities'] },
   { key: 'city', ids: ['rep_city_of_activities'] },
-  { key: 'repCommission', ids: ['rep_commission'] },
   { key: 'deliveryBase', ids: ['delivery_base'] },
   { key: 'revenuePerKm', ids: ['revenue_per_km'] },
   { key: 'agentCode', ids: ['rep_referral_number'] },
@@ -69,6 +68,14 @@ export function buildAgentContractFormFields(
 ): BoldSignExistingFormField[] {
   const fields: BoldSignExistingFormField[] = [];
   TEXT_FIELDS.forEach((field) => pushText(fields, field.ids, textValue(input, field.key)));
+  // The representative templates print the % sign after rep_commission.
+  // Always fill this field, including when a caller omits the value.
+  const commission = (input.repCommission ?? '').replace(/[%\s]/g, '');
+  pushText(
+    fields,
+    ['rep_commission'],
+    /^\d+(\.\d+)?$/.test(commission) ? commission : '10'
+  );
   pushText(fields, ['referred_by'], referredByPrefill(input.referredBy));
   pushActivity(fields, input.activity);
   return fields;

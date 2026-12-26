@@ -67,11 +67,13 @@ describe('RepresentativeCommissionService month close', () => {
     expect(configurations.getConfigurationByKey).toHaveBeenCalled();
   });
 
-  it('does not write a statement when the month has no grid', async () => {
+  it('closes a month without a stored grid using the default 10% grid', async () => {
     grids.loadFor.mockResolvedValue(null);
-    await expect(service.closePreviousMonth()).resolves.toBe(0);
-    expect(named(hasura, 'ZeroDeadAccruals')).toHaveLength(0);
-    expect(named(hasura, 'InsertPortfolioStatement')).toHaveLength(0);
+    route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows() });
+    await expect(service.closePreviousMonth()).resolves.toBe(1);
+    expect(insertedStatement(hasura)).toEqual(
+      expect.objectContaining({ grid_id: null, base_amount: 1000, payable_amount: 900, hold_amount: 100 })
+    );
   });
 
   it('uses the grid still open at the last millisecond of the month', async () => {
@@ -271,11 +273,11 @@ describe('RepresentativeCommissionService month close', () => {
     );
   });
 
-  it('does not replace 1% when the currency has no grid', async () => {
+  it('replaces 1% when the currency has no grid and the flag is on', async () => {
     grids.loadFor.mockResolvedValue(null);
     await expect(
       service.replacesLegacy('CA', 'CAD', new Date('2026-11-02T00:00:00.000+01:00'))
-    ).resolves.toBe(false);
+    ).resolves.toBe(true);
   });
 
   it('replaces 1% when the flag is on and a grid exists', async () => {
@@ -285,12 +287,10 @@ describe('RepresentativeCommissionService month close', () => {
     ).resolves.toBe(true);
   });
 
-  it('checks grid existence in order currency, not payout currency', async () => {
-    grids.loadFor.mockImplementation(async (currency: string) => {
-      return currency === 'XAF' ? { id: 'grid-xaf' } : null;
-    });
+  it('keeps legacy pay in every currency when the flag is off', async () => {
+    configurations.getConfigurationByKey.mockResolvedValue({ boolean_value: false, status: 'active' });
     await expect(service.replacesLegacy('CA', 'CAD', new Date('2026-11-02T00:00:00.000Z'))).resolves.toBe(false);
-    await expect(service.replacesLegacy('CA', 'XAF', new Date('2026-11-02T00:00:00.000Z'))).resolves.toBe(true);
+    await expect(service.replacesLegacy('CA', 'XAF', new Date('2026-11-02T00:00:00.000Z'))).resolves.toBe(false);
   });
 
   function base() {

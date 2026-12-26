@@ -22,7 +22,6 @@ describe('portfolio replacement of the 1% sale pay', () => {
       configurations.getConfigurationByKey(key, undefined)
     ),
   };
-  const grids = { loadFor: jest.fn() };
   const commissions = { portfolioReplacesLegacy: jest.fn() };
   const service = new RepresentativeCompensationService(
     {} as never,
@@ -41,13 +40,11 @@ describe('portfolio replacement of the 1% sale pay', () => {
       if (country === 'CM') return { boolean_value: true, status: 'active' };
       return null;
     });
-    commissions.portfolioReplacesLegacy.mockImplementation(async (country: string, currency: string, at: Date) => {
+    commissions.portfolioReplacesLegacy.mockImplementation(async (country: string, _currency: string, at: Date) => {
       const hasFlag = await configurations.getConfigurationByKey('representative_portfolio_commission_enabled', country);
       const enabled = hasFlag?.boolean_value === true && hasFlag.status === 'active';
-      const grid = await grids.loadFor(currency, at);
-      return shouldReplaceLegacySalePay(enabled, at, !!grid);
+      return shouldReplaceLegacySalePay(enabled, at);
     });
-    grids.loadFor.mockResolvedValue({ id: 'grid-xaf' });
   });
 
   afterEach(() => {

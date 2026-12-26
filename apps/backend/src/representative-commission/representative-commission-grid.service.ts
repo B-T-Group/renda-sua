@@ -21,7 +21,8 @@ const GRID_FIELDS = `
 `;
 
 export interface StoredCommissionGrid extends CommissionGrid {
-  id: string;
+  /** null for the default grid, which is not stored in the database. */
+  id: string | null;
   activationMinSales: number;
   activationWindowDays: number;
   fastStartAmount: number;
@@ -63,7 +64,7 @@ export class RepresentativeCommissionGridService {
   ): Promise<void> {
     assertNotice(effectiveFrom);
     const open = await this.loadFor(currency, effectiveFrom);
-    if (open) await this.closeOpen(open.id, effectiveFrom);
+    if (open?.id) await this.closeOpen(open.id, effectiveFrom);
     await this.insertGrid(currency, effectiveFrom, amounts);
   }
 
@@ -83,6 +84,46 @@ export class RepresentativeCommissionGridService {
       object: { currency, effective_from: effectiveFrom.toISOString(), ...amounts },
     });
   }
+}
+
+export const DEFAULT_REPRESENTATIVE_BASE_PERCENT = 10;
+
+/**
+ * Default for every currency without a stored grid: 10% of Rendasua's item
+ * commission. No currency-specific growth thresholds or fixed bonuses are assumed.
+ */
+export function defaultCommissionGrid(currency: string): StoredCommissionGrid {
+  return {
+    id: null,
+    currency,
+    basePercent: DEFAULT_REPRESENTATIVE_BASE_PERCENT,
+    capPercent: 13,
+    holdPercent: 10,
+    holdDays: 90,
+    registrationTarget: 40,
+    objectiveThresholdPercent: 70,
+    activationAmount: 0,
+    activationMinSales: 0,
+    activationWindowDays: 60,
+    fastStartAmount: 0,
+    fastStartMinRegistrations: 120,
+    fastStartWindowDays: 90,
+    fastStartWeeklySales: 0,
+    quarterlyAmount: 0,
+    quarterlyMinWeeks: 10,
+    quarterlyWeekSpan: 13,
+    quarterlyMinRegistrationsPerWeek: 10,
+    quarterlyMinWeeklySales: 0,
+    courierAmount: 0,
+    courierMinDeliveries: 25,
+    courierWindowDays: 45,
+    courierMaxPerMonth: 20,
+    ambassadorAmount: 0,
+    ambassadorMinRegistrations: 20,
+    ambassadorWindowDays: 60,
+    inactiveDays: 90,
+    tiers: [],
+  };
 }
 
 function assertNotice(effectiveFrom: Date): void {

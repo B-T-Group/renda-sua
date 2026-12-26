@@ -37,7 +37,7 @@ describe('buildAgentContractFormFields', () => {
           { id: 'rep_first_name', value: 'Ada' },
           { id: 'rep_phone1', value: sample.phone },
           { id: 'referred_by', value: 'REC1' },
-          { id: 'rep_commission', value: '10%' },
+          { id: 'rep_commission', value: '10' },
           { id: 'rep_referral_number', value: 'AG42' },
           { id: 'rep_id_type', value: 'passport' },
           { id: 'rep_id_number', value: 'ID9' },

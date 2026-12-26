@@ -1,11 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { resolveCurrencyFromCountry } from '../country-currency/country-currency.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import {
-  flagReader,
-  readPortfolioEnabled,
-  shouldReplaceLegacySalePay,
-} from '../representative-commission/portfolio-commission-flag';
+import { DEFAULT_REPRESENTATIVE_BASE_PERCENT } from '../representative-commission/representative-commission-grid.service';
 
 export interface AgentContractCommissionLabels {
   repCommission: string;
@@ -15,11 +11,8 @@ export interface AgentContractCommissionLabels {
 
 const DELIVERY_BASE_KEY = 'verified_agent_base_delivery_commission';
 const DELIVERY_KM_KEY = 'verified_agent_per_km_delivery_commission';
-const SALE_PERCENT_KEY = 'sale_only_commission_percent';
-const FLAG_KEY = 'representative_portfolio_commission_enabled';
 const DELIVERY_FALLBACK = 80;
-const SALE_FALLBACK = 1;
-const GRID_FALLBACK = 10;
+const GRID_FALLBACK = DEFAULT_REPRESENTATIVE_BASE_PERCENT;
 
 interface ConfigRow {
   config_key?: string;
@@ -31,10 +24,6 @@ interface ConfigRow {
 
 interface CommissionQuery {
   delivery?: ConfigRow[];
-  saleCountry?: ConfigRow[];
-  saleGlobal?: ConfigRow[];
-  flagCountry?: ConfigRow[];
-  flagGlobal?: ConfigRow[];
   representative_commission_grids?: Array<{ base_percent?: number | string | null }>;
 }
 
@@ -61,24 +50,18 @@ export class AgentContractCommissionService {
     );
     const data = await this.hasura.executeQuery<CommissionQuery>(
       COMMISSION_QUERY,
-      queryVars(country, currency)
+      queryVars(currency)
     );
-    return labelsFrom(data, await this.repPercent(country, data));
-  }
-
-  private async repPercent(
-    country: string | null,
-    data: CommissionQuery
-  ): Promise<number> {
-    const enabled = await readPortfolioEnabled(
-      flagReader(configLookups(data)),
-      country
+    // Clause 4.1 is always a share of Rendasua's net profit, in every market.
+    const value = data?.representative_commission_grids?.[0]?.base_percent;
+    const percent =
+      value == null || value === '' ? GRID_FALLBACK : Number(value);
+    return labelsFrom(
+      data ?? {},
+      Number.isFinite(percent) && percent >= 0 && percent <= 100
+        ? percent
+        : GRID_FALLBACK
     );
-    const grid = data.representative_commission_grids?.[0];
-    if (shouldReplaceLegacySalePay(enabled, new Date(), !!grid)) {
-      return numberOr(grid?.base_percent, GRID_FALLBACK);
-    }
-    return salePercent(data);
   }
 }
 
@@ -87,7 +70,8 @@ function labelsFrom(
   repCommission: number
 ): AgentContractCommissionLabels {
   return {
-    repCommission: percentLabel(repCommission),
+    // The BoldSign template already prints the % sign after this field.
+    repCommission: String(Math.round(repCommission * 100) / 100),
     deliveryBase: percentLabel(deliveryPercent(data, DELIVERY_BASE_KEY)),
     revenuePerKm: percentLabel(deliveryPercent(data, DELIVERY_KM_KEY)),
   };
@@ -95,20 +79,17 @@ function labelsFrom(
 
 function fallbackLabels(): AgentContractCommissionLabels {
   return {
-    repCommission: percentLabel(SALE_FALLBACK),
+    repCommission: String(GRID_FALLBACK),
     deliveryBase: percentLabel(DELIVERY_FALLBACK),
     revenuePerKm: percentLabel(DELIVERY_FALLBACK),
   };
 }
 
-function queryVars(country: string | null, currency: string) {
+function queryVars(currency: string) {
   return {
-    country: country ?? '',
     currency,
     at: new Date().toISOString(),
     deliveryKeys: [DELIVERY_BASE_KEY, DELIVERY_KM_KEY],
-    saleKey: SALE_PERCENT_KEY,
-    flagKey: FLAG_KEY,
   };
 }
 
@@ -117,12 +98,6 @@ function deliveryPercent(data: CommissionQuery, key: string): number {
   const global = rows.find((row) => row.config_key === key && !row.country_code);
   const any = rows.find((row) => row.config_key === key);
   return numberOr((global ?? any)?.number_value, DELIVERY_FALLBACK);
-}
-
-function salePercent(data: CommissionQuery): number {
-  const country = data.saleCountry?.[0]?.number_value;
-  if (country != null && country !== '') return numberOr(country, SALE_FALLBACK);
-  return numberOr(data.saleGlobal?.[0]?.number_value, SALE_FALLBACK);
 }
 
 function numberOr(value: unknown, fallback: number): number {
@@ -135,29 +110,11 @@ export function percentLabel(value: number): string {
   return `${rounded}%`;
 }
 
-function configLookups(data: CommissionQuery) {
-  return {
-    getConfigurationByKey: async () => flagRow(data.flagCountry?.[0]),
-    getGlobalConfigurationByKey: async () => flagRow(data.flagGlobal?.[0]),
-  };
-}
-
-function flagRow(row?: ConfigRow): { boolean_value?: boolean; status?: string } | null {
-  if (!row) return null;
-  return {
-    boolean_value: row.boolean_value ?? undefined,
-    status: row.status ?? undefined,
-  };
-}
-
 const COMMISSION_QUERY = `
   query AgentContractCommissionLabels(
-    $country: String!
     $currency: currency_enum!
     $at: timestamptz!
     $deliveryKeys: [String!]!
-    $saleKey: String!
-    $flagKey: String!
   ) {
     delivery: application_configurations(
       where: {
@@ -165,38 +122,6 @@ const COMMISSION_QUERY = `
         status: { _eq: "active" }
       }
     ) { config_key country_code number_value }
-    saleCountry: application_configurations(
-      where: {
-        config_key: { _eq: $saleKey }
-        country_code: { _eq: $country }
-        status: { _eq: "active" }
-      }
-      limit: 1
-    ) { number_value }
-    saleGlobal: application_configurations(
-      where: {
-        config_key: { _eq: $saleKey }
-        country_code: { _is_null: true }
-        status: { _eq: "active" }
-      }
-      limit: 1
-    ) { number_value }
-    flagCountry: application_configurations(
-      where: {
-        config_key: { _eq: $flagKey }
-        country_code: { _eq: $country }
-        status: { _eq: "active" }
-      }
-      limit: 1
-    ) { boolean_value status }
-    flagGlobal: application_configurations(
-      where: {
-        config_key: { _eq: $flagKey }
-        country_code: { _is_null: true }
-        status: { _eq: "active" }
-      }
-      limit: 1
-    ) { boolean_value status }
     representative_commission_grids(
       where: {
         currency: { _eq: $currency }
