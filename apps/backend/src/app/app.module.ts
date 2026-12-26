@@ -27,6 +27,7 @@ import { BusinessBoostsModule } from '../business-boosts/business-boosts.module'
 import { BrandsModule } from '../brands/brands.module';
 import { BusinessAgentsModule } from '../business-agents/business-agents.module';
 import { BusinessItemsModule } from '../business-items/business-items.module';
+import { UrlImportModule } from '../url-import/url-import.module';
 import { BusinessImagesModule } from '../business-images/business-images.module';
 import { BusinessVerificationModule } from '../business-verification/business-verification.module';
 import { AgentContractsModule } from '../agent-contracts/agent-contracts.module';
@@ -227,6 +228,7 @@ import { AppService } from './app.service';
     BrandsModule,
     BusinessAgentsModule,
     BusinessItemsModule,
+    UrlImportModule,
     BusinessImagesModule,
     BusinessTokensModule,
     ReelAiTokensModule,

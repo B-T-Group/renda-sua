@@ -1,0 +1,13 @@
+table:
+  name: item_url_imports
+  schema: public
+object_relationships:
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
+  - name: item
+    using:
+      foreign_key_constraint_on: item_id
+  - name: item_image
+    using:
+      foreign_key_constraint_on: business_image_id

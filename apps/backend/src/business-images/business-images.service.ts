@@ -26,6 +26,7 @@ export interface BusinessImage {
   is_ai_cleaned: boolean;
   open_cleanup_kinds?: Array<'ai' | 'rembg'>;
   is_rembg_cleaned?: boolean;
+  is_url_imported?: boolean;
   original_image_url?: string | null;
   enhanced_image_url?: string | null;
   rembg_image_url?: string | null;
@@ -57,6 +58,7 @@ export interface CreateBusinessImageInput {
   validation_errors?: unknown[] | null;
   validation_warnings?: unknown[] | null;
   validated_at?: string | null;
+  is_url_imported?: boolean;
 }
 
 export interface UpdateBusinessImageInput {
@@ -109,6 +111,7 @@ const LIBRARY_IMAGE_FIELDS = `
   status
   is_ai_cleaned
   is_rembg_cleaned
+  is_url_imported
   original_image_url
   enhanced_image_url
   rembg_image_url
@@ -383,6 +386,7 @@ export class BusinessImagesService {
       validation_errors: img.validation_errors ?? [],
       validation_warnings: img.validation_warnings ?? [],
       validated_at: img.validated_at ?? new Date().toISOString(),
+      is_url_imported: img.is_url_imported ?? false,
     }));
     const row = await this.hasuraSystemService.executeMutation<{
       insert_item_images: { returning: { id: string }[] };
