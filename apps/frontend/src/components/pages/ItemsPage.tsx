@@ -86,6 +86,7 @@ import { TrackOrderModal } from '../dialogs/TrackOrderModal';
 import SEOHead from '../seo/SEOHead';
 import { catalogSearchShouldFocus } from '../../utils/catalogSearchFocus';
 import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
+import { CLIENT_SHOP_HOME_ORDERS_FILTER } from '../../utils/orderListGrouping';
 import type { Order } from '../../hooks/useOrders';
 import { useMarket } from '../../hooks/useMarket';
 import { formatMoney } from '../../utils/money';
@@ -641,8 +642,13 @@ const ItemsPage: React.FC = () => {
     enabled: !collectionSlug && !searchTerm.trim(),
   });
 
-  // Only fetch recent orders when signed in (Home renders at most 2 live orders; avoid downloading full history)
-  const { orders, refreshOrders } = useOrders({ enabled: isAuthenticated, limit: 5 });
+  // Shop home renders live orders and delivered "action needed" cards.
+  // Ask the server for those statuses with no newest-N cap: an older live
+  // order must still show after the buyer has newer completed orders.
+  const { orders, refreshOrders } = useOrders({
+    enabled: isAuthenticated,
+    filters: CLIENT_SHOP_HOME_ORDERS_FILTER,
+  });
 
   const effectiveFacetItems =
     facetInventoryItems.length > 0 ? facetInventoryItems : inventoryItems;

@@ -100,6 +100,20 @@ describe('selectClientHomeOrders', () => {
     ]);
   });
 
+  it('shows an active order older than the newest 5 when fed the home list', () => {
+    const newestFive = Array.from({ length: 5 }, (_, i) =>
+      order({
+        id: `done-${i}`,
+        current_status: i % 2 ? 'complete' : 'cancelled',
+      })
+    );
+    const oldActive = order({ id: 'old-active', current_status: 'preparing' });
+    expect(selectClientHomeOrders(newestFive).selected).toEqual([]);
+    const result = selectClientHomeOrders([oldActive]);
+    expect(result.selected.map((o) => o.id)).toEqual(['old-active']);
+    expect(result.totalActive).toBe(1);
+  });
+
   it('hides the sale-order strip on exports and rentals', () => {
     const active = order({ id: 'a', current_status: 'preparing' });
     expect(selectClientHomeOrders([active], { lane: 'exports' })).toEqual({
