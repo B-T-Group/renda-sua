@@ -20,6 +20,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
+import { useBusinessLocations } from '../../../../hooks/useBusinessLocations';
 import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggestions';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import FirstSaleItemProcessingStep from './FirstSaleItemProcessingStep';
@@ -56,6 +57,11 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
+  const { locations: businessLocations } = useBusinessLocations(profile?.business?.id);
+  const targetLocation = initialLocationId
+    ? businessLocations.find((loc) => loc.id === initialLocationId)
+    : businessLocations.find((loc) => loc.is_primary) ?? businessLocations[0];
+  const targetPricingMode = targetLocation?.commission_pricing_mode ?? null;
   const isFirst = intent === 'first';
   const itemsPath = initialLocationId
     ? `/business/items?location=${encodeURIComponent(initialLocationId)}`
@@ -293,6 +299,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
         )}
         {step === STEP.review && itemId && (
           <FirstSaleItemReviewStep
+            pricingMode={targetPricingMode}
             imagePreviewUrls={imagePreviewUrls}
             merchantHint={merchantHint}
             isFoodItem={isFoodItem}

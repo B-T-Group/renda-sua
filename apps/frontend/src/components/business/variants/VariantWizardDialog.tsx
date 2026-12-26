@@ -37,6 +37,7 @@ import type {
 import { suggestVariantName } from '../../../types/itemVariant';
 import { presignUploadLibraryImage } from '../onboarding/onboardingPresignedUpload';
 import VariantDetailsStep from './VariantDetailsStep';
+import type { CommissionPricingMode } from '../../../utils/buyerPrice';
 import VariantImagesStep, {
   StagedImage,
   stagedFromVariantImages,
@@ -50,6 +51,7 @@ export interface VariantWizardDialogProps {
   siblingSkus: string[];
   onClose: () => void;
   onSaved: () => void;
+  pricingMode?: CommissionPricingMode | null;
 }
 
 const emptyFromParent = (
@@ -118,6 +120,7 @@ const VariantWizardDialog: React.FC<VariantWizardDialogProps> = ({
   siblingSkus,
   onClose,
   onSaved,
+  pricingMode,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -516,6 +519,7 @@ const VariantWizardDialog: React.FC<VariantWizardDialogProps> = ({
         ) : null}
         {step === 1 ? (
           <VariantDetailsStep
+            pricingMode={pricingMode}
             form={form}
             parentItem={parentItem}
             namePlaceholder={parentItem.name}

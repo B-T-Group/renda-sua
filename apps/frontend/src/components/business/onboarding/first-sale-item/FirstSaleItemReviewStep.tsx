@@ -1,4 +1,5 @@
 import { BuyerPriceHint } from '../../BuyerPriceHint';
+import type { CommissionPricingMode } from '../../../../utils/buyerPrice';
 import {
   AutoAwesome as AutoAwesomeIcon,
   ContentCopy as DuplicateIcon,
@@ -43,6 +44,7 @@ export interface ReviewFormValues {
 }
 
 export interface FirstSaleItemReviewStepProps {
+  pricingMode?: CommissionPricingMode | null;
   imagePreviewUrls: string[];
   merchantHint: string;
   /** Price captured on the description step — preferred over AI suggestion. */
@@ -58,6 +60,7 @@ export interface FirstSaleItemReviewStepProps {
 }
 
 const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
+  pricingMode,
   imagePreviewUrls,
   merchantHint,
   merchantPrice = '',
@@ -245,7 +248,7 @@ const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
           startAdornment: <Typography sx={{ mr: 1 }}>{currency}</Typography>,
         }}
       />
-      <BuyerPriceHint price={price} currency={currency} testId="review-buyer-price" />
+      <BuyerPriceHint price={price} currency={currency} pricingMode={pricingMode} testId="review-buyer-price" />
       {isFoodItem && (
         <TextField
           label={t(
