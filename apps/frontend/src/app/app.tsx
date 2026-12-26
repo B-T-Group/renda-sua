@@ -1091,6 +1091,14 @@ function App() {
               }
             />
             <Route
+              path="/business/items/add-from-url"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.UrlProductImportPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/review"
               element={
                 <ProtectedRoute>

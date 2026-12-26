@@ -1,5 +1,6 @@
 import {
   AddPhotoAlternate as AddPhotoAlternateIcon,
+  Link as LinkIcon,
   Download as DownloadIcon,
 } from '@mui/icons-material';
 import {
@@ -163,6 +164,20 @@ const BusinessItemsPage: React.FC = () => {
     return qs
       ? `/business/items/add-from-image?${qs}`
       : '/business/items/add-from-image';
+  }, [businessQueryParams?.businessId, locationFilterId]);
+
+  const addFromUrlPath = useMemo(() => {
+    const params = new URLSearchParams();
+    if (businessQueryParams?.businessId) {
+      params.set('businessId', businessQueryParams.businessId);
+    }
+    if (locationFilterId) {
+      params.set('location', locationFilterId);
+    }
+    const qs = params.toString();
+    return qs
+      ? `/business/items/add-from-url?${qs}`
+      : '/business/items/add-from-url';
   }, [businessQueryParams?.businessId, locationFilterId]);
 
   const downloadFacebookCatalogCsv = (selectedItemIds: Set<string>) => {
@@ -510,6 +525,17 @@ const BusinessItemsPage: React.FC = () => {
             sx={{ borderRadius: 0 }}
           >
             {t('business.items.addFromImage', 'Create new item')}
+          </Button>
+          <Button
+            variant="outlined"
+            color="primary"
+            startIcon={<LinkIcon />}
+            onClick={() => navigate(addFromUrlPath)}
+            size="small"
+            sx={{ borderRadius: 0 }}
+            data-testid="business-items-import-url-btn"
+          >
+            {t('business.urlImport.chooser.fromUrl', 'Import from URL')}
           </Button>
           {isPlatformAdmin && (
             <Button

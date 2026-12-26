@@ -275,6 +275,16 @@ export default function ItemViewPage() {
 
   const handleOpenItemImageCleanup = useCallback(
     async (img: ItemImage, kind: 'ai' | 'rembg' = 'ai') => {
+      if (img.is_url_imported) {
+        enqueueSnackbar(
+          t(
+            'business.urlImport.noAiCleanupNote',
+            'Original product photos are kept as-is — AI cleanup isn’t available for URL imports'
+          ),
+          { variant: 'info' }
+        );
+        return;
+      }
       if (kind === 'ai' && img.is_ai_cleaned) {
         enqueueSnackbar(
           t('business.images.cleanup.alreadyCleaned', 'Image was already cleaned with AI'),

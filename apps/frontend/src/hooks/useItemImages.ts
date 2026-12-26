@@ -39,6 +39,7 @@ const GET_ITEM_IMAGES = `
       caption
       display_order
       uploaded_by
+      is_url_imported
       created_at
       updated_at
     }
