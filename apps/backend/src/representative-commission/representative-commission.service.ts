@@ -11,7 +11,7 @@ import {
   readPortfolioEnabled,
   shouldReplaceLegacySalePay,
 } from './portfolio-commission-flag';
-import { RepresentativeCommissionGridService, type StoredCommissionGrid } from './representative-commission-grid.service';
+import { defaultCommissionGrid, RepresentativeCommissionGridService, type StoredCommissionGrid } from './representative-commission-grid.service';
 import {
   computeStatement,
   eligibleOrderAmount,
@@ -98,24 +98,27 @@ export class RepresentativeCommissionService {
     const at = saleInstant(order.completedAt);
     if (!at) return;
     if (!(await this.enabled(order.countryCode, at))) return;
-    const business = await this.loadBusiness(order.businessId);
+    const business = await this.loadBusiness(order.businessId, order.orderId);
     if (!business?.referred_by_agent_id || !business.merchant_agreement_accepted_at) return;
-    const grid = await this.grids.loadFor(order.currency, at);
-    if (!grid || (await this.blocked(business, grid, order.completedAt))) return;
+    // A repeated completion callback must not pay a second commission for a
+    // sale that already received the legacy sale commission.
+    if (business.legacy_sale_paid) return;
+    const grid =
+      (await this.grids.loadFor(order.currency, at)) ?? defaultCommissionGrid(order.currency);
+    if (await this.blocked(business, grid, order.completedAt)) return;
     await this.insertAccrual(order, business);
   }
 
   async replacesLegacy(
     country: string | null,
-    currency: string,
+    _currency: string,
     at: Date
   ): Promise<boolean> {
     const on = await readPortfolioEnabled(
       flagReader(this.configurations),
       country
     );
-    const grid = await this.grids.loadFor(currency, at);
-    return shouldReplaceLegacySalePay(on, at, !!grid);
+    return shouldReplaceLegacySalePay(on, at);
   }
 
   async previewForAgent(
@@ -224,11 +227,15 @@ export class RepresentativeCommissionService {
   private async gridForPeriod(
     currency: string,
     period: { start: string; end: string }
-  ): Promise<StoredCommissionGrid | null> {
+  ): Promise<StoredCommissionGrid> {
     const opening = await this.grids.loadFor(currency, doualaNoon(period.start));
     if (opening) return opening;
     const end = doualaMidnight(period.end).getTime() - 1;
-    return this.grids.loadFor(currency, new Date(Math.min(Date.now(), end)));
+    const closing = await this.grids.loadFor(
+      currency,
+      new Date(Math.min(Date.now(), end))
+    );
+    return closing ?? defaultCommissionGrid(currency);
   }
 
   private async enabled(country: string | null, at: Date = new Date()): Promise<boolean> {
@@ -562,7 +569,7 @@ export class RepresentativeCommissionService {
   private async insertStatement(
     agentId: string,
     currency: string,
-    gridId: string,
+    gridId: string | null,
     month: PortfolioCommissionMonth
   ): Promise<string | null> {
     const result = await this.hasura.executeQuery(insertStatementMutation(), {
@@ -603,8 +610,8 @@ export class RepresentativeCommissionService {
     return result?.agents_by_pk?.user?.accounts?.[0]?.id ?? null;
   }
 
-  private async loadBusiness(id: string): Promise<ReferredBusiness | null> {
-    const result = await this.hasura.executeQuery(businessQuery(), { id });
+  private async loadBusiness(id: string, orderId: string): Promise<ReferredBusiness | null> {
+    const result = await this.hasura.executeQuery(businessQuery(), { id, orderId });
     const row = result?.businesses_by_pk;
     if (!row?.referred_by_agent_id) return null;
     return {
@@ -613,6 +620,7 @@ export class RepresentativeCommissionService {
       merchant_agreement_accepted_at: row.merchant_agreement_accepted_at ?? null,
       agent_user_id: row.referring_agent?.user_id ?? null,
       exit: result?.representative_portfolio_exits_by_pk ?? null,
+      legacy_sale_paid: (result?.representative_compensation_events ?? []).length > 0,
     };
   }
 
@@ -636,6 +644,22 @@ export class RepresentativeCommissionService {
     registrations: number,
     statementId: string | null
   ) {
+    // Flat grids disable fixed bonuses. Do not record zero-value premiums:
+    // premium records are unique per subject and would block a later bonus.
+    if (
+      grid.activationAmount <= 0 &&
+      grid.fastStartAmount <= 0 &&
+      grid.courierAmount <= 0 &&
+      grid.ambassadorAmount <= 0
+    ) {
+      return {
+        activationCount: 0,
+        fastStartEarned: 0,
+        quarterlyEarned: 0,
+        recruitmentAmount: 0,
+        premiums: [] as PremiumDraft[],
+      };
+    }
     const activation = await this.activationAward(agentId, currency, period, grid, statementId);
     const fastStart = await this.fastStartAward(agentId, currency, period, grid, statementId);
     const recruitment = await this.recruitmentAwards(agentId, currency, period, grid, statementId);
@@ -1003,7 +1027,7 @@ function viewFrom(grid: StoredCommissionGrid, month: PortfolioCommissionMonth): 
 function statementObject(
   agentId: string,
   currency: string,
-  gridId: string,
+  gridId: string | null,
   month: PortfolioCommissionMonth
 ) {
   return {
@@ -1033,6 +1057,7 @@ function statementObject(
 
 interface ReferredBusiness {
   id: string;
+  legacy_sale_paid?: boolean;
   referred_by_agent_id: string;
   merchant_agreement_accepted_at: string | null;
   agent_user_id: string | null;
@@ -1083,12 +1108,20 @@ function insertAccrualMutation(): string {
 
 function businessQuery(): string {
   return `
-    query PortfolioBusiness($id: uuid!) {
+    query PortfolioBusiness($id: uuid!, $orderId: uuid!) {
       businesses_by_pk(id: $id) {
         id referred_by_agent_id merchant_agreement_accepted_at
         referring_agent { id user_id }
       }
       representative_portfolio_exits_by_pk(business_id: $id) { business_id }
+      representative_compensation_events(
+        where: {
+          triggering_order_id: { _eq: $orderId }
+          rule_code: { _eq: "sale_percent" }
+          status: { _eq: "credited" }
+        }
+        limit: 1
+      ) { id }
     }
   `;
 }

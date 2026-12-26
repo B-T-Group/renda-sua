@@ -103,7 +103,7 @@ describe('RepresentativeCommissionService.accrue', () => {
     expect(grids.loadFor).toHaveBeenCalledWith('XAF', new Date('2026-11-02T00:00:00.000Z'));
   });
 
-  it('skips a shop with no referring agent, no agreement, an exit, or a grid', async () => {
+  it('skips a shop with no referring agent, no agreement, or an exit, and accrues without a grid', async () => {
     hasura.executeQuery.mockResolvedValueOnce(business({ referred_by_agent_id: null }));
     await service.accrue(order());
     hasura.executeQuery.mockResolvedValueOnce(
@@ -119,7 +119,7 @@ describe('RepresentativeCommissionService.accrue', () => {
     grids.loadFor.mockResolvedValueOnce(null);
     hasura.executeQuery.mockResolvedValueOnce(business());
     await service.accrue(order());
-    expect(named(hasura, 'InsertPortfolioAccrual')).toHaveLength(0);
+    expect(named(hasura, 'InsertPortfolioAccrual')).toHaveLength(1);
   });
 
   it('drops the shop when the agent agreement has already ended', async () => {
