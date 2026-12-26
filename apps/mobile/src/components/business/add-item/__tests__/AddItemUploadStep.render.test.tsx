@@ -1,5 +1,6 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import i18n from '@/i18n';
 import { I18nextProvider } from 'react-i18next';
@@ -121,5 +122,27 @@ describe('AddItemUploadStep simplified photo step', () => {
     expect(props.onContinue).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByText('Take a photo'));
     expect(props.onTakePhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { name: 'empty', assets: [] as ImagePickerAsset[] },
+    { name: 'with photos', assets: [photo(1)] },
+  ])('centers the icon and label inside photo actions ($name)', async ({ assets }) => {
+    await i18n.changeLanguage('en');
+    await renderStep({ assets, canContinue: assets.length > 0 });
+
+    const labels = ['Take a photo', 'Choose images'];
+    if (assets.length > 0) labels.push('Continue');
+    for (const label of labels) {
+      const text = screen.getByText(label);
+      const content = text.parent;
+      expect(content).toBeTruthy();
+      expect(StyleSheet.flatten(content!.props.style)).toMatchObject({
+        flexDirection: 'row',
+        minHeight: 48,
+        alignItems: 'center',
+        justifyContent: 'center',
+      });
+    }
   });
 });
