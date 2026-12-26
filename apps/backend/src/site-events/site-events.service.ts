@@ -2,7 +2,10 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { PostHogService } from '../posthog/posthog.service';
+import { safeAnalyticsId } from '../posthog/posthog-privacy';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { TrackViewerIdentity } from '../tracking/resolve-track-viewer';
 import { TrackSiteEventDto } from './dto/track-site-event.dto';
@@ -13,6 +16,7 @@ import {
   SITE_EVENT_TYPES_V1,
 } from './site-event-types';
 import { csvLine } from './site-events-csv.util';
+import { isServerOriginatedViewer } from './server-site-event-origin';
 import { normalizeSiteEventMetadata } from './site-event-metadata.util';
 
 export interface SiteEventAdminRow {
@@ -225,7 +229,10 @@ const MAX_METADATA_CHARS = 4000;
 export class SiteEventsService {
   private readonly logger = new Logger(SiteEventsService.name);
 
-  constructor(private readonly hasuraSystemService: HasuraSystemService) {}
+  constructor(
+    private readonly hasuraSystemService: HasuraSystemService,
+    @Optional() private readonly posthog?: PostHogService
+  ) {}
 
   private normalizeMetadata(
     eventType: string,
@@ -341,6 +348,38 @@ export class SiteEventsService {
       });
     } catch (error: any) {
       this.logger.error('Failed to track site event', error);
+      return;
+    }
+
+    // Client events are mirrored by the web and mobile apps themselves.
+    if (
+      this.posthog &&
+      (viewer.viewerType === 'server' || isServerOriginatedViewer(viewer))
+    ) {
+      try {
+        const userId =
+          (viewer.viewerType === 'user'
+            ? safeAnalyticsId(viewer.viewerId)
+            : undefined) ||
+          safeAnalyticsId(metadata['userId']) ||
+          safeAnalyticsId(metadata['user_id']);
+        const sessionId =
+          safeAnalyticsId(metadata['sessionId']) ||
+          safeAnalyticsId(metadata['session_id']) ||
+          safeAnalyticsId(metadata['anonymousId']) ||
+          safeAnalyticsId(metadata['anonymous_id']);
+        this.posthog.capture({
+          distinctId: userId || sessionId,
+          event: body.eventType,
+          properties: {
+            ...metadata,
+            ...(body.subjectType ? { subject_type: body.subjectType } : {}),
+            ...(body.subjectId ? { subject_id: body.subjectId } : {}),
+          },
+        });
+      } catch {
+        this.logger.warn('Failed to forward site event to PostHog');
+      }
     }
   }
 
