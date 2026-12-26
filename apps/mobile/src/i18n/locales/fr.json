@@ -2482,7 +2482,7 @@
         "item": "Votre article"
       },
       "photos": {
-        "intro": "Une photo nette suffit. Nous remplissons le nom, le prix et la catégorie pour vous.",
+        "intro": "Nous remplissons la fiche pour vous.",
         "continue": "Remplir pour moi",
         "uploaded": "Envoyée",
         "uploading": "Envoi…"
@@ -4226,7 +4226,8 @@
           "cameraPermissionDenied": "L’accès à la caméra est requis",
           "success": "Images téléversées",
           "error": "Échec du téléversement",
-          "businessRequired": "Le profil commerce doit être chargé avant d’ajouter des photos."
+          "businessRequired": "Le profil commerce doit être chargé avant d’ajouter des photos.",
+          "intro": "Montrez l’article à louer."
         },
         "details": {
           "hint": "Nous remplissons les détails à partir de vos photos. Modifiez ce que vous voulez avant de continuer.",
@@ -5261,7 +5262,7 @@
         },
         "upload": {
           "hintAdditional": "Prenez ou choisissez des photos nettes de votre produit.",
-          "heroTitle": "Montrez clairement votre produit",
+          "heroTitle": "Ajoutez une photo",
           "hintWithPhotos": "Ajoutez d’autres angles si possible. La photo principale sert de couverture.",
           "minPhotosOne": "Au moins 1 photo est requise pour continuer.",
           "minPhotosMany": "Au moins {{count}} photos sont requises pour continuer.",
@@ -5304,7 +5305,12 @@
           "takePhoto": "Prendre une photo",
           "cameraPermissionDenied": "L’accès à l’appareil photo est requis",
           "uploading": "Téléversement…",
-          "continue": "Continuer"
+          "continue": "Continuer",
+          "tiles": {
+            "front": "Face",
+            "side": "Côté",
+            "light": "Bonne lumière"
+          }
         },
         "create": {
           "hint": "Nous remplissons les détails à partir de vos photos. Modifiez ce que vous voulez avant de continuer.",

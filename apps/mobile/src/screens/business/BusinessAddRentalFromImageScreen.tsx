@@ -97,6 +97,10 @@ export default function BusinessAddRentalFromImageScreen() {
           onRemove={wizard.removeAssetAt}
           onSetMain={wizard.setMainAt}
           onContinue={() => void wizard.uploadAndContinue()}
+          intro={t(
+            'business.rentals.wizard.upload.intro',
+            'Show the item you rent out.'
+          )}
         />
       ) : null}
 
