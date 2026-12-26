@@ -5,6 +5,8 @@
 
 import { api } from './apiClient';
 import type { ActionsNeededDto } from '../types/actions';
+import type { CommissionPricingMode } from '../utils/buyerPrice';
+import type { OperatingHours } from '../utils/operatingHours';
 import type { DeliveryEarnings, DeliveryEarningsPeriod } from '../types/agentDeliveryEarnings';
 import type { PayBoard, PayBoardStatus } from '../types/agentPayBoard';
 import type { DedicatedDeclineReason } from '../utils/dedicatedRelease';
@@ -859,6 +861,9 @@ export type AddPersonaBody = {
   name?: string;
   main_interest?: 'sell_items' | 'rent_items' | 'both';
   referral_agent_code?: string;
+  is_restaurant?: boolean;
+  commission_pricing_mode?: CommissionPricingMode;
+  operating_hours?: OperatingHours;
 };
 
 export type AddPersonaResponse = {

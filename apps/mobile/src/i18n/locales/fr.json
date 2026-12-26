@@ -5158,7 +5158,9 @@
         "confirmToIncluded": "Les prix existants de vos articles restent tels que saisis. Les clients verront immédiatement vos prix saisis et la commission Rendasua sera déduite de votre gain sur les nouvelles commandes.",
         "confirmToAdded": "Les prix existants de vos articles restent tels que saisis. La commission Rendasua sera immédiatement ajoutée au prix affiché aux clients et vous recevrez l’intégralité du prix saisi sur les nouvelles commandes.",
         "confirmButton": "Changer de modèle"
-      }
+      },
+      "addLocationTitle": "Ajouter un nouveau point de vente",
+      "addLocationSubtitle": "Saisissez le nom, le téléphone et l’adresse de ce point de vente."
     },
     "inventory": {
       "restock": "Réapprovisionner"
@@ -12386,6 +12388,73 @@
       "maxAmountPlaceholder": "Aucune limite",
       "invalidMaxAmount": "Saisissez un montant positif valide ou laissez vide pour aucune limite.",
       "save": "Enregistrer les paramètres espèces"
+    }
+  },
+  "locationSetup": {
+    "prefilledFromPrimary": "Prérempli depuis votre point de vente principal — modifiez si besoin",
+    "restaurant": {
+      "title": "Ce point de vente est-il un restaurant ?",
+      "subtitle": "Votre réponse détermine votre commission et l’endroit où les clients vous trouvent.",
+      "yesTitle": "Oui, nous servons des plats préparés / de la restauration",
+      "yesDesc": "Restaurants, cafés et établissements qui préparent des repas. Votre point de vente apparaîtra dans Alimentation.",
+      "noTitle": "Non, commerce / produits / autre",
+      "noDesc": "Boutiques vendant des produits, de l’épicerie emballée, des locations ou d’autres articles.",
+      "restaurantRate": "Commission restaurant",
+      "retailRate": "Commission commerce",
+      "retailRateInCountry": "Commission en {{country}}",
+      "packagedNote": "Choisissez Non si vous vendez uniquement des produits alimentaires emballés ou de l’épicerie. Vous pourrez modifier cela plus tard dans les paramètres du point de vente."
+    },
+    "commission": {
+      "title": "Comment la commission Rendasua doit-elle fonctionner ?",
+      "subtitle": "Choisissez comment vous fixez vos prix dans ce point de vente.",
+      "typeRestaurant": "Restaurant",
+      "typeRetail": "Commerce / autre",
+      "ratePill": "{{type}} · {{rate}} % de commission",
+      "ratePillWithCountry": "{{type}} · {{rate}} % de commission · {{country}}",
+      "exampleHeader": "Exemple : vous saisissez un prix de {{amount}}",
+      "addedTitle": "Ajoutée au prix acheteur",
+      "recommended": "Recommandé",
+      "addedSubtitle": "Nous ajoutons notre commission en plus de votre prix.",
+      "includedTitle": "Incluse dans votre prix",
+      "includedSubtitle": "Les acheteurs paient votre prix. Nous déduisons notre commission de ce montant.",
+      "commissionRow": "Commission Rendasua ({{rate}} %)",
+      "buyerSees": "Prix vu par les acheteurs",
+      "youReceive": "Vous recevez",
+      "footnote": "Exemples de prix hors taxes. Modifiable à tout moment dans les paramètres du point de vente."
+    },
+    "hours": {
+      "title": "Quels sont vos horaires d’ouverture ?",
+      "subtitle": "Indiquez aux clients quand ils peuvent vous rendre visite ou commander.",
+      "locationTitle": "Quand ce point de vente est-il ouvert ?",
+      "locationSubtitleNamed": "Choisissez les horaires pour {{name}}.",
+      "sameAsPrimary": "Identiques au point de vente principal",
+      "orChooseDifferent": "ou choisissez d’autres horaires",
+      "monSatTitle": "Lun–Sam · 8h00–19h00",
+      "monSatSubtitle": "Fermé le dimanche",
+      "everyDayTitle": "Tous les jours · 9h00–21h00",
+      "everyDaySubtitle": "Ouvert sept jours sur sept",
+      "customTitle": "Personnaliser les horaires",
+      "customSubtitle": "Définir les horaires jour par jour",
+      "localTimesNote": "Ces horaires correspondent à l’heure locale de votre point de vente.",
+      "restaurantConfirmNote": "Les restaurants doivent confirmer leurs horaires avant de recevoir des commandes.",
+      "restaurantNeedsOpenDay": "Les restaurants doivent avoir au moins un jour d’ouverture.",
+      "setLater": "Définir plus tard",
+      "reviewCta": "Vérifier"
+    },
+    "review": {
+      "title": "Vérifiez votre nouveau point de vente",
+      "subtitle": "Vérifiez vos paramètres avant de créer ce point de vente.",
+      "locationLabel": "Point de vente",
+      "restaurantLabel": "Restaurant",
+      "commissionLabel": "Modèle de commission",
+      "hoursLabel": "Horaires d’ouverture",
+      "restaurantRateSummary": "{{rate}} % de commission restaurant",
+      "retailRateSummary": "{{rate}} % de commission commerce",
+      "commissionExample": "Vous saisissez {{entered}} → les acheteurs voient {{buyer}} → vous recevez {{net}}",
+      "hoursSetLater": "Défini plus tard (Lun–Ven 08h00–20h00 par défaut)",
+      "hoursSkipNote": "Vous pourrez confirmer ou modifier vos horaires à tout moment dans les paramètres.",
+      "hoursConfirmedNote": "Horaires locaux confirmés",
+      "createCta": "Créer le point de vente"
     }
   }
 }

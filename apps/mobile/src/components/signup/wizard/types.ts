@@ -2,12 +2,24 @@ import type { CountryCode } from 'libphonenumber-js';
 import type { SignupMainInterest, SignupStartPersona } from '../../../services/publicAuthApi';
 import type { DeliveryAddressFormValue } from '../../forms/DeliveryAddressForm';
 import type { AgentFocus } from '../../../types/agentFocus';
+import {
+  normalizeCommissionPricingMode,
+  type CommissionPricingMode,
+} from '../../../utils/buyerPrice';
+import type { OperatingHours } from '../../../utils/operatingHours';
+import {
+  PRESET_MON_SAT_HOURS,
+  type SignupWorkingHoursMode,
+} from '../../../utils/locationSetupHelpers';
 
 export type WizardStepId =
   | 'contact'
   | 'personas'
   | 'agentFocus'
-  | 'storeLocation';
+  | 'storeLocation'
+  | 'restaurant'
+  | 'commissionModel'
+  | 'workingHours';
 
 export interface SignupContactState {
   firstName: string;
@@ -30,8 +42,14 @@ export interface SignupWizardValues {
   business: SignupBusinessState;
   country: string;
   storeLocation: DeliveryAddressFormValue;
-  /** True when the first location should be created as a restaurant. */
-  isRestaurant: boolean;
+  /** Explicit restaurant choice (null until merchant selects Yes/No or arrives from a restaurant link). */
+  isRestaurant: boolean | null;
+  /** Commission pricing model for the first business location. */
+  commissionPricingMode: CommissionPricingMode;
+  /** Selected working-hours preset/custom/skip mode. */
+  workingHoursMode: SignupWorkingHoursMode;
+  /** Custom working hours when workingHoursMode === 'custom'. */
+  operatingHours: OperatingHours;
 }
 
 export interface StepContext {
@@ -79,7 +97,41 @@ export function createDefaultSignupValues(
     },
     country: iso,
     storeLocation: emptyStoreLocation(iso),
-    isRestaurant: false,
+    isRestaurant: null,
+    commissionPricingMode: 'added_to_price',
+    workingHoursMode: 'mon_sat',
+    operatingHours: PRESET_MON_SAT_HOURS,
+  };
+}
+
+/** Hydrates persisted drafts safely (handles older drafts missing new setup fields). */
+export function normalizeSignupWizardValues(
+  raw: Partial<SignupWizardValues> | null | undefined,
+  defaultCountry: string
+): SignupWizardValues {
+  const defaults = createDefaultSignupValues(defaultCountry);
+  if (!raw) return defaults;
+  const validModes: SignupWorkingHoursMode[] = [
+    'mon_sat',
+    'every_day',
+    'custom',
+    'skip',
+  ];
+  const rawMode = raw.workingHoursMode;
+  return {
+    ...defaults,
+    ...raw,
+    contact: { ...defaults.contact, ...(raw.contact ?? {}) },
+    business: { ...defaults.business, ...(raw.business ?? {}) },
+    storeLocation: { ...defaults.storeLocation, ...(raw.storeLocation ?? {}) },
+    isRestaurant:
+      typeof raw.isRestaurant === 'boolean' ? raw.isRestaurant : null,
+    commissionPricingMode: normalizeCommissionPricingMode(
+      raw.commissionPricingMode
+    ),
+    workingHoursMode:
+      rawMode && validModes.includes(rawMode) ? rawMode : 'mon_sat',
+    operatingHours: raw.operatingHours ?? PRESET_MON_SAT_HOURS,
   };
 }
 

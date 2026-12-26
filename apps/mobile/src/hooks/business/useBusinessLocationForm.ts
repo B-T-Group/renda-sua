@@ -28,6 +28,13 @@ import {
   type CommissionPricingMode,
 } from '../../utils/buyerPrice';
 import { invalidateLocationsCache } from '../../utils/locationsListCache';
+import type { OperatingHours } from '../../utils/operatingHours';
+import {
+  getPrimaryLocationSetupPrefill,
+  PRESET_MON_SAT_HOURS,
+  resolveWorkingHoursPayload,
+  type WorkingHoursSelectionMode,
+} from '../../utils/locationSetupHelpers';
 
 const LOCATION_TYPES: BusinessLocation['location_type'][] = [
   'store',
@@ -117,6 +124,9 @@ export function useBusinessLocationForm(
   const [payAtConfirm, setPayAtConfirm] = useState(false);
   const [allowCashAtPickup, setAllowCashAtPickup] = useState(true);
   const [commissionPricingMode, setCommissionPricingMode] = useState<CommissionPricingMode>('added_to_price');
+  const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
+  const [workingHoursMode, setWorkingHoursMode] = useState<WorkingHoursSelectionMode>('mon_sat');
+  const [customOperatingHours, setCustomOperatingHours] = useState<OperatingHours>(PRESET_MON_SAT_HOURS);
   const canEditCommissionPricingMode =
     me?.is_superuser === true || me?.active_context?.kind !== 'delegation';
   const currency = me?.currency ?? null;
@@ -143,6 +153,16 @@ export function useBusinessLocationForm(
         setPrimaryCountry(res.data.primary_address_country ?? null);
         setExistingLocations(res.data.business_locations ?? []);
         if (!locationId) {
+          const locations = res.data.business_locations ?? [];
+          const prefill = getPrimaryLocationSetupPrefill(locations);
+          setCommissionPricingMode(prefill.commissionPricingMode);
+          if (prefill.primaryConfirmedHours) {
+            setWorkingHoursMode('primary');
+            setCustomOperatingHours(prefill.primaryConfirmedHours);
+          } else {
+            setWorkingHoursMode('mon_sat');
+            setCustomOperatingHours(PRESET_MON_SAT_HOURS);
+          }
           setAddressForm((prev) => ({
             ...prev,
             country: res.data.primary_address_country ?? prev.country,
@@ -286,13 +306,23 @@ export function useBusinessLocationForm(
           longitude: addressForm.longitude,
         });
       } else {
+        const prefill = getPrimaryLocationSetupPrefill(existingLocations);
+        const operatingHours = resolveWorkingHoursPayload(
+          workingHoursMode,
+          customOperatingHours,
+          prefill.primaryConfirmedHours
+        );
         await businessApi.locations.create(createLocationPayload({
           name,
           isStripeRail,
           phone,
           mobilePaymentPhoneId,
           addressForm,
+          isRestaurant: isRestaurant === true,
+          commissionPricingMode,
+          operatingHours,
         }));
+        invalidateLocationsCache();
       }
       navigation.goBack();
     } catch (err: unknown) {
@@ -318,6 +348,11 @@ export function useBusinessLocationForm(
     t,
     mobilePaymentPhoneId,
     isStripeRail,
+    existingLocations,
+    workingHoursMode,
+    customOperatingHours,
+    isRestaurant,
+    commissionPricingMode,
   ]);
 
   const patchFields = useCallback(
@@ -468,6 +503,11 @@ export function useBusinessLocationForm(
     [patchFields]
   );
 
+  const primaryPrefill = useMemo(
+    () => getPrimaryLocationSetupPrefill(existingLocations),
+    [existingLocations]
+  );
+
   const locationTypeOptions = useMemo(
     () =>
       LOCATION_TYPES.map((value) => ({
@@ -521,7 +561,16 @@ export function useBusinessLocationForm(
     addressModalOpen,
     setAddressModalOpen,
     saveError,
+    setSaveError,
     save,
+    isRestaurant,
+    setIsRestaurant,
+    setCommissionPricingMode,
+    workingHoursMode,
+    setWorkingHoursMode,
+    customOperatingHours,
+    setCustomOperatingHours,
+    primaryPrefill,
     location,
     railLoading,
     saveBasics,
