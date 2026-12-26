@@ -2520,7 +2520,13 @@
         "intro": "We’ll fill in the listing for you.",
         "continue": "Fill it in for me",
         "uploaded": "Uploaded",
-        "uploading": "Uploading…"
+        "uploading": "Uploading…",
+        "detailsTip": "Tip: show the product name and brand for best results. Not visible?",
+        "addDetails": "Add details →",
+        "editDetails": "Edit details →",
+        "detailsSaved": "Details saved: {{details}}",
+        "detailsSubtitle": "Add the item name and any details that aren’t visible. We’ll use them with your photos to fill in the listing.",
+        "saveDetails": "Save details"
       },
       "building": {
         "title": "Getting your listing ready",
