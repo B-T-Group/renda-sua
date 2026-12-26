@@ -2531,7 +2531,16 @@
         "failedBody": "Check your connection and try again. Your photos are still here.",
         "retry": "Try again",
         "backToPhotos": "Back to photos",
-        "slow": "Taking longer than usual. We’ll keep going."
+        "slow": "Taking longer than usual. We’ll keep going.",
+        "needsDetailsTitle": "Tell us a bit more",
+        "needsDetailsSubtitle": "We couldn’t identify everything from the photo alone. Add the item name so we can try again.",
+        "itemNameLabel": "Item name",
+        "itemNamePlaceholder": "e.g. Samsung Galaxy A15 128GB, Ndolé with fish",
+        "extraDetailsLabel": "Extra details (optional)",
+        "extraDetailsPlaceholder": "Brand, size, flavor or condition",
+        "retryWithDetails": "Retry with details",
+        "retryingWithDetails": "Trying again…",
+        "fillManually": "Fill in manually"
       },
       "looks": {
         "menuSection": "Menu section",

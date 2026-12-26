@@ -55,8 +55,10 @@ import {
   SALE_STEP,
   SALE_STEP_COUNT,
   SIMILAR_PRICE_LOOKUPS,
+  buildAutofillHint,
   isDepositValid,
   looksRightProblem,
+  needsExtraDetailsForAutofill,
   photoSetKey,
   restoreSaleWizardStep,
   similarPriceHint,
@@ -70,24 +72,20 @@ import {
 import {
   EMPTY_PRESTEP,
   aiNameSuggestion,
-  capturePrestep,
-  isPrestepPriceValid,
   keptPill,
   isPriceKept,
   mergeSuggestionForm,
-  prestepHasInput,
   prestepHint,
   type PrestepEntry,
 } from '../../utils/addItemPrestep';
 import { useBackgroundRemovalEnabled } from '../useBackgroundRemovalEnabled';
 import { useProfileMe } from '../useProfileMe';
-import { useBusinessSellsCookedFood } from './useBusinessSellsCookedFood';
 import { useImageItemSuggestions } from './useImageItemSuggestions';
 import { useSupportedCurrencies } from './useSupportedCurrencies';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
-/** Your item (optional) → Photos → Building (upload + AI) → "Looks right?" card → Done */
+/** Photos → Building (upload + AI, with extra-details fallback) → "Looks right?" card → Done */
 export { SALE_STEP, SALE_STEP_COUNT };
 
 const EMPTY_FORM: AiReviewFormValues = {
@@ -122,7 +120,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     'XAF'
   ).toUpperCase();
 
-  const [step, setStep] = useState<number>(SALE_STEP.item);
+  const [step, setStep] = useState<number>(SALE_STEP.photos);
   const [assets, setAssets] = useState<ImagePickerAsset[]>([]);
   const [imageIds, setImageIds] = useState<(string | null)[]>([]);
   const [createdItem, setCreatedItem] = useState<CreatedSaleItemSummary | null>(
@@ -133,11 +131,11 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const [busy, setBusy] = useState(false);
   const [snackbar, setSnackbar] = useState<string | null>(null);
   const [isFoodItem, setIsFoodItem] = useState(false);
-  /** Cooked was switched on for the seller because they already sell cooked food. */
-  const [cookedPreset, setCookedPreset] = useState(false);
-  /** The seller touched the cooked switch (or a draft restored it): no preset then. */
-  const cookedDecidedRef = useRef(false);
-  /** Name / price typed on the step before the photo; never overwritten by the AI. */
+  /** True when AI could not autofill from the photo alone and asks for extra details. */
+  const [needsExtraDetails, setNeedsExtraDetails] = useState(false);
+  /** True while retrying AI autofill with merchant-provided extra details. */
+  const [retryingWithDetails, setRetryingWithDetails] = useState(false);
+  /** Name entered during the extra-details fallback; preserved when AI merges suggestions. */
   const [prestep, setPrestep] = useState<PrestepEntry>(EMPTY_PRESTEP);
   /** Last name the AI proposed, offered as a chip when it differs from the seller's. */
   const [aiName, setAiName] = useState<string | null>(null);
@@ -267,25 +265,6 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     if (suggestions) applySuggestions(suggestions, true, isFoodItem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggestions, isFoodItem]);
-
-  // Cooked preset: on for sellers who already sell cooked food, until they decide.
-  const sellsCookedFood = useBusinessSellsCookedFood(
-    step === SALE_STEP.item ? businessId : undefined
-  );
-  useEffect(() => {
-    if (!sellsCookedFood || cookedDecidedRef.current) return;
-    if (stepRef.current !== SALE_STEP.item || isFoodItem) return;
-    cookedDecidedRef.current = true;
-    setCookedPreset(true);
-    setIsFoodItem(true);
-    setForm((prev) => ({
-      ...prev,
-      categoryName: FOOD_CATEGORY_NAME,
-      subCategoryName: FOOD_SUB_CATEGORY_NAME,
-      initialDepositEnabled: false,
-      initialDepositPercent: '',
-    }));
-  }, [sellsCookedFood, isFoodItem]);
 
   useEffect(() => {
     persistDraft();
@@ -431,8 +410,6 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       name: snap.sellerName?.trim() ?? '',
       price: snap.sellerPrice?.trim() ?? '',
     });
-    cookedDecidedRef.current = true;
-    setCookedPreset(false);
     setForm((prev) => ({
       ...prev,
       name: snap.name ?? '',
@@ -691,6 +668,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       return;
     }
     setStep(SALE_STEP.building);
+    setNeedsExtraDetails(false);
+    setRetryingWithDetails(false);
     setProcessingComplete(false);
     setProcessingFailed(false);
     setProcessingTimedOut(false);
@@ -722,8 +701,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       setProcessingTimedOut(true);
       setProcessingComplete(true);
       if (createdItemIdRef.current) {
-        // The draft exists: open the card; AI fills empty fields if it still answers.
-        openLooksRightIfStillBuilding(runId);
+        // Draft exists but AI timed out: let the merchant add details or fill in manually.
+        setNeedsExtraDetails(true);
       } else {
         setProcessingFailed(true);
       }
@@ -748,7 +727,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
 
       await stageAssociateExtras(itemId, uploadedIds);
       await stageCleanup(runId, itemId, uploadedIds);
-      await stageAnalyze(runId, uploadedIds, rerun);
+      const analyzedData = await stageAnalyze(runId, uploadedIds, rerun);
       if (processingRunRef.current !== runId) return;
 
       setLastProcessedKey(photoSetKey(pipelineCtxRef.current.imageIds));
@@ -764,7 +743,11 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         });
       }
       setProcessingComplete(true);
-      openLooksRightIfStillBuilding(runId);
+      if (needsExtraDetailsForAutofill(analyzedData)) {
+        setNeedsExtraDetails(true);
+      } else {
+        openLooksRightIfStillBuilding(runId);
+      }
     } catch (e: unknown) {
       if (processingRunRef.current !== runId) return;
       setProcessingError(e instanceof Error ? e.message : 'Processing failed');
@@ -906,12 +889,12 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     }
   };
 
-  /** AI failure is not a dead end: the card opens empty and says so. */
+  /** AI failure or low-confidence name triggers the extra-details fallback prompt. */
   const stageAnalyze = async (
     runId: number,
     readyIds: string[],
     rerun: boolean
-  ): Promise<boolean> => {
+  ): Promise<ImageItemSuggestions | null> => {
     const {
       isFoodItem: currentIsFoodItem,
       prestep: seller,
@@ -922,13 +905,12 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       const data = await withTimeout(
         fetchSuggestions(readyIds, {
           hint: prestepHint(seller.name),
-          isFoodItem: currentIsFoodItem ? true : undefined,
           businessLocationId: currentLocationId || undefined,
         }),
         PROCESSING_TIMEOUTS_MS.analyze,
         'Analyze'
       );
-      if (processingRunRef.current !== runId) return false;
+      if (processingRunRef.current !== runId) return null;
       if (data) {
         // A second run (photos changed) or a late answer keeps what the merchant typed.
         applySuggestions(
@@ -941,17 +923,17 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
           hasPrice: data.price != null,
         });
         patchStage('analyze', { status: 'done' });
-        return true;
+        return data;
       }
       setAiFailed(true);
       trackProductCreateEvent('product_create.ai_failed', {});
       patchStage('analyze', { status: 'error' });
-      return false;
+      return null;
     } catch {
       if (processingRunRef.current === runId) setAiFailed(true);
       trackProductCreateEvent('product_create.ai_failed', {});
       patchStage('analyze', { status: 'error' });
-      return false;
+      return null;
     }
   };
 
@@ -959,6 +941,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     const wantCleanup = hasAnyCleanupSelection(
       pipelineCtxRef.current.cleanupKinds
     );
+    setNeedsExtraDetails(false);
+    setRetryingWithDetails(false);
     setProcessingFailed(false);
     setProcessingTimedOut(false);
     setProcessingComplete(false);
@@ -971,49 +955,91 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
 
   const backToPhotos = useCallback(() => {
     processingRunRef.current += 1;
+    setNeedsExtraDetails(false);
+    setRetryingWithDetails(false);
     setStep(SALE_STEP.photos);
   }, []);
 
-  /** "Your item" → Photos (skip or continue). Only real values become seller values. */
-  const continueFromItem = useCallback(() => {
-    if (!isPrestepPriceValid(form.price)) return;
-    const entry = capturePrestep(form);
-    setPrestep(entry);
-    setForm((prev) => ({ ...prev, name: entry.name || prev.name.trim(), price: entry.price }));
-    trackProductCreateEvent(
-      entry.name || entry.price
-        ? 'product_create.hint_submitted'
-        : 'product_create.hint_skipped',
-      {
-      hasName: !!entry.name,
-      hasPrice: !!entry.price,
-      cooked: isFoodItem,
-      cookedPreset,
+  const retryWithExtraDetails = useCallback(
+    async (input: { name: string; details?: string }) => {
+      const cleanName = input.name.trim();
+      const cleanDetails = (input.details ?? '').trim();
+      if (!cleanName) return;
+      const hint = buildAutofillHint(cleanName, cleanDetails);
+      const nextPrestep: PrestepEntry = { name: cleanName, price: '' };
+      setPrestep(nextPrestep);
+      pipelineCtxRef.current = {
+        ...pipelineCtxRef.current,
+        prestep: nextPrestep,
+      };
+      setForm((prev) => ({
+        ...prev,
+        name: cleanName,
+        ...(cleanDetails && !prev.description.trim()
+          ? { description: cleanDetails }
+          : {}),
+      }));
+      setRetryingWithDetails(true);
+      setAiFailed(false);
+      trackProductCreateEvent('product_create.hint_submitted', {
+        hasName: true,
+        hasDetails: !!cleanDetails,
+      });
+      const readyIds = pipelineCtxRef.current.imageIds.filter(
+        (id): id is string => !!id
+      );
+      try {
+        const data = await withTimeout(
+          fetchSuggestions(readyIds, {
+            hint,
+            businessLocationId:
+              pipelineCtxRef.current.locationId || undefined,
+          }),
+          PROCESSING_TIMEOUTS_MS.analyze,
+          'Analyze'
+        );
+        if (data) {
+          applySuggestions(data, false, pipelineCtxRef.current.isFoodItem);
+        } else {
+          setAiFailed(true);
+        }
+      } catch {
+        setAiFailed(true);
+      } finally {
+        setRetryingWithDetails(false);
+        setNeedsExtraDetails(false);
+        if (createdItemIdRef.current) {
+          setStep(SALE_STEP.looks);
+        }
       }
-    );
-    setStep(SALE_STEP.photos);
-  }, [cookedPreset, form, isFoodItem]);
+    },
+    [applySuggestions, fetchSuggestions]
+  );
 
-  const onPrestepFoodItemChange = useCallback((value: boolean) => {
-    cookedDecidedRef.current = true;
-    setCookedPreset(false);
-    setIsFoodItem(value);
-    setForm((prev) => {
-      if (value) {
-        return {
+  const continueManuallyFromDetails = useCallback(
+    (input?: { name?: string; details?: string }) => {
+      const cleanName = (input?.name ?? '').trim();
+      const cleanDetails = (input?.details ?? '').trim();
+      if (cleanName || cleanDetails) {
+        if (cleanName) {
+          setPrestep({ name: cleanName, price: '' });
+        }
+        setForm((prev) => ({
           ...prev,
-          categoryName: FOOD_CATEGORY_NAME,
-          subCategoryName: FOOD_SUB_CATEGORY_NAME,
-          initialDepositEnabled: false,
-          initialDepositPercent: '',
-        };
+          ...(cleanName ? { name: cleanName } : {}),
+          ...(cleanDetails && !prev.description.trim()
+            ? { description: cleanDetails }
+            : {}),
+        }));
       }
-      // Undo only the food category the switch itself set.
-      return prev.categoryName === FOOD_CATEGORY_NAME
-        ? { ...prev, categoryName: '', subCategoryName: '' }
-        : prev;
-    });
-  }, []);
+      setNeedsExtraDetails(false);
+      setRetryingWithDetails(false);
+      if (createdItemIdRef.current) {
+        setStep(SALE_STEP.looks);
+      }
+    },
+    []
+  );
 
   const applyNameSuggestion = useCallback(() => {
     if (!aiName) return;
@@ -1023,23 +1049,6 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
 
   const onFormChange = useCallback((values: AiReviewFormValues) => {
     setForm(values);
-  }, []);
-
-  const onFoodItemChange = useCallback((value: boolean) => {
-    cookedDecidedRef.current = true;
-    setCookedPreset(false);
-    setIsFoodItem(value);
-    setForm((prev) => ({
-      ...prev,
-      ...(value
-        ? {
-            categoryName: FOOD_CATEGORY_NAME,
-            subCategoryName: FOOD_SUB_CATEGORY_NAME,
-            initialDepositEnabled: false,
-            initialDepositPercent: '',
-          }
-        : {}),
-    }));
   }, []);
 
   // Locations load once the card opens (not before), and again when the merchant comes back
@@ -1176,7 +1185,6 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     setStep(SALE_STEP.done);
     setForm(EMPTY_FORM);
     setIsFoodItem(false);
-    setCookedPreset(false);
     setPrestep(EMPTY_PRESTEP);
     setAiName(null);
     setConfidence(null);
@@ -1323,10 +1331,6 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       backToPhotos();
       return;
     }
-    if (step === SALE_STEP.photos) {
-      setStep(SALE_STEP.item);
-      return;
-    }
     if (assets.length === 0) {
       void clearListingWizardDraft('sale');
       navigation.goBack();
@@ -1352,7 +1356,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const clearWizardState = useCallback(() => {
     processingRunRef.current += 1;
     suppressPersistRef.current = true;
-    setStep(SALE_STEP.item);
+    setStep(SALE_STEP.photos);
     setAssets([]);
     setImageIds([]);
     setCreatedItem(null);
@@ -1361,8 +1365,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     setBusy(false);
     setSnackbar(null);
     setIsFoodItem(false);
-    setCookedPreset(false);
-    cookedDecidedRef.current = false;
+    setNeedsExtraDetails(false);
+    setRetryingWithDetails(false);
     setPrestep(EMPTY_PRESTEP);
     setAiName(null);
     setForm(EMPTY_FORM);
@@ -1496,12 +1500,6 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     currentPrice: form.price,
   });
   const sellerPriceKept = isPriceKept(prestep, form.price);
-  const prestepHasValues = prestepHasInput({
-    name: form.name,
-    price: form.price,
-    isFoodItem,
-    cookedPreset,
-  });
 
   const canContinuePhotos =
     !profileLoading && !!businessId && assets.length >= minPhotos && !busy;
@@ -1524,11 +1522,10 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     canContinuePhotos,
     minPhotos,
     isFoodItem,
-    onFoodItemChange,
-    cookedPreset,
-    onPrestepFoodItemChange,
-    continueFromItem,
-    prestepHasValues,
+    needsExtraDetails,
+    retryingWithDetails,
+    retryWithExtraDetails,
+    continueManuallyFromDetails,
     nameSuggestion,
     applyNameSuggestion,
     sellerKept,

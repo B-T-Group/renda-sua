@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUTOFILL_HINT_MAX,
   SALE_STEP,
+  SALE_STEP_COUNT,
+  buildAutofillHint,
   isDepositValid,
   looksRightProblem,
+  needsExtraDetailsForAutofill,
   photoSetKey,
   resumableSaleDraft,
   restoreSaleWizardStep,
@@ -43,11 +47,16 @@ describe('restoreSaleWizardStep', () => {
     ).toBe(SALE_STEP.done);
   });
 
+  it('starts at photos with 4 steps', () => {
+    expect(SALE_STEP.photos).toBe(0);
+    expect(SALE_STEP_COUNT).toBe(4);
+  });
+
   it('never restores onto the building screen', () => {
     expect(
       restoreSaleWizardStep({
         step: SALE_STEP.building,
-        stepVersion: 4,
+        stepVersion: 5,
         hasCreatedItem: true,
       })
     ).toBe(SALE_STEP.photos);
@@ -57,20 +66,20 @@ describe('restoreSaleWizardStep', () => {
     expect(
       restoreSaleWizardStep({
         step: SALE_STEP.looks,
-        stepVersion: 4,
+        stepVersion: 5,
         hasCreatedItem: true,
       })
     ).toBe(SALE_STEP.looks);
     expect(
       restoreSaleWizardStep({
         step: SALE_STEP.looks,
-        stepVersion: 4,
+        stepVersion: 5,
         hasCreatedItem: false,
       })
     ).toBe(SALE_STEP.photos);
   });
 
-  it('maps version 3 drafts (no "Your item" step) onto the new indices', () => {
+  it('maps version 3 drafts onto the 4-step indices', () => {
     // v3: photos 0, building 1, looks 2, done 3
     expect(
       restoreSaleWizardStep({ step: 0, stepVersion: 3, hasCreatedItem: false })
@@ -89,27 +98,22 @@ describe('restoreSaleWizardStep', () => {
     ).toBe(SALE_STEP.done);
   });
 
-  it('reopens the "Your item" step from a version 4 draft', () => {
+  it('migrates version 4 drafts (with removed "Your item" step) cleanly', () => {
+    // v4: item 0, photos 1, building 2, looks 3, done 4
     expect(
-      restoreSaleWizardStep({
-        step: SALE_STEP.item,
-        stepVersion: 4,
-        hasCreatedItem: false,
-      })
-    ).toBe(SALE_STEP.item);
-    expect(
-      restoreSaleWizardStep({
-        step: SALE_STEP.photos,
-        stepVersion: 4,
-        hasCreatedItem: false,
-      })
+      restoreSaleWizardStep({ step: 0, stepVersion: 4, hasCreatedItem: false })
     ).toBe(SALE_STEP.photos);
     expect(
-      restoreSaleWizardStep({
-        step: SALE_STEP.done,
-        stepVersion: 4,
-        hasCreatedItem: true,
-      })
+      restoreSaleWizardStep({ step: 1, stepVersion: 4, hasCreatedItem: false })
+    ).toBe(SALE_STEP.photos);
+    expect(
+      restoreSaleWizardStep({ step: 3, stepVersion: 4, hasCreatedItem: true })
+    ).toBe(SALE_STEP.looks);
+    expect(
+      restoreSaleWizardStep({ step: 3, stepVersion: 4, hasCreatedItem: false })
+    ).toBe(SALE_STEP.photos);
+    expect(
+      restoreSaleWizardStep({ step: 4, stepVersion: 4, hasCreatedItem: true })
     ).toBe(SALE_STEP.done);
   });
 });
@@ -218,8 +222,51 @@ describe('photoSetKey', () => {
   });
 });
 
+describe('needsExtraDetailsForAutofill', () => {
+  it('returns true when AI failed, returned no name, or has low name confidence', () => {
+    expect(needsExtraDetailsForAutofill(null)).toBe(true);
+    expect(needsExtraDetailsForAutofill(undefined)).toBe(true);
+    expect(needsExtraDetailsForAutofill({ name: '' })).toBe(true);
+    expect(needsExtraDetailsForAutofill({ name: '   ' })).toBe(true);
+    expect(
+      needsExtraDetailsForAutofill({
+        name: 'Unknown item',
+        confidence: { name: 'low' },
+      })
+    ).toBe(true);
+  });
+
+  it('returns false when AI returned a usable name with medium/high confidence', () => {
+    expect(
+      needsExtraDetailsForAutofill({
+        name: 'Samsung Galaxy A15',
+        confidence: { name: 'high' },
+      })
+    ).toBe(false);
+    expect(
+      needsExtraDetailsForAutofill({
+        name: 'Ndolé au poisson',
+        confidence: { name: 'medium' },
+      })
+    ).toBe(false);
+    expect(needsExtraDetailsForAutofill({ name: 'Leather bag' })).toBe(false);
+  });
+});
+
+describe('buildAutofillHint', () => {
+  it('returns undefined for empty input and combines name + details within 200 chars', () => {
+    expect(buildAutofillHint('   ', '')).toBeUndefined();
+    expect(buildAutofillHint('  Samsung A15  ')).toBe('Samsung A15');
+    expect(buildAutofillHint('Samsung A15', '128 Go noir')).toBe(
+      'Samsung A15 — 128 Go noir'
+    );
+    const long = buildAutofillHint('A'.repeat(250));
+    expect(long?.length).toBeLessThanOrEqual(AUTOFILL_HINT_MAX);
+  });
+});
+
 describe('resumableSaleDraft', () => {
-  const base = { step: 0, stepVersion: 4, imageIds: [] as string[] };
+  const base = { step: 0, stepVersion: 5, imageIds: [] as string[] };
   it('is null with nothing saved', () => {
     expect(resumableSaleDraft(null)).toBeNull();
     expect(resumableSaleDraft(base)).toBeNull();
@@ -247,9 +294,14 @@ describe('resumableSaleDraft', () => {
       })
     ).toEqual({ name: 'Speaker', photoCount: 1 });
   });
-  it('offers a name typed on the "Your item" step before any photo', () => {
+  it('migrates a v4 draft that had a typed name before any photo', () => {
     expect(
-      resumableSaleDraft({ ...base, step: SALE_STEP.item, form: { name: 'Ndolé' } })
+      resumableSaleDraft({
+        step: 0,
+        stepVersion: 4,
+        imageIds: [],
+        form: { name: 'Ndolé' },
+      })
     ).toEqual({ name: 'Ndolé', photoCount: 0 });
   });
   it('still reads version 3 drafts on the card', () => {

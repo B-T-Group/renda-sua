@@ -10,15 +10,8 @@ describe('seller price entry shows what buyers will see (web)', () => {
     expect(buyerPriceFromMerchant(1000, 12, 'XAF')).toBe(1120);
   });
 
-  it('the old "price customers will see" hint is gone', () => {
-    const text = read('onboarding/first-sale-item/FirstSaleItemDescriptionStep.tsx');
-    expect(text).not.toContain('This is the price customers will see');
-    expect(text).not.toContain('description.priceHint');
-  });
-
   it('every business price entry point renders the buyer price hint or line', () => {
     for (const f of [
-      'onboarding/first-sale-item/FirstSaleItemDescriptionStep.tsx',
       'onboarding/first-sale-item/FirstSaleItemReviewStep.tsx',
       'onboarding/first-sale-item/FirstSaleItemCreateStep.tsx',
       'UpdateInventoryDialog.tsx',

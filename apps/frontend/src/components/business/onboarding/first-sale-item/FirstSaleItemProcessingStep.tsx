@@ -11,6 +11,7 @@ import {
   CircularProgress,
   Paper,
   Stack,
+  TextField,
   Typography,
 } from '@mui/material';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,8 +27,10 @@ import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggest
 import {
   PROCESSING_TIMEOUTS_MS,
   PACED_STAGE_MS,
+  buildAutofillHint,
   delay,
   initialProcessingStages,
+  needsExtraDetailsForAutofill,
   withTimeout,
   type ProcessingStageKey,
   type ProcessingStageState,
@@ -39,6 +42,8 @@ export interface ProcessingCompletePayload {
   itemId: string;
   suggestions: ImageItemSuggestions | null;
   cleanupQueued: boolean;
+  /** Item name entered by the merchant in the extra-details fallback, if used. */
+  merchantHint?: string;
 }
 
 export interface FirstSaleItemProcessingStepProps {
@@ -141,6 +146,10 @@ const FirstSaleItemProcessingStep: React.FC<
   const [timedOut, setTimedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ProcessingCompletePayload | null>(null);
+  const [extraName, setExtraName] = useState(merchantHint);
+  const [extraDetails, setExtraDetails] = useState('');
+  const [retryingWithDetails, setRetryingWithDetails] = useState(false);
+  const [retriedWithDetails, setRetriedWithDetails] = useState(false);
 
   const runIdRef = useRef(0);
   const imageIdsRef = useRef<string[]>(initialImageIds);
@@ -206,14 +215,18 @@ const FirstSaleItemProcessingStep: React.FC<
   ]);
 
   const fetchSuggestions = useCallback(
-    async (ids: string[]): Promise<ImageItemSuggestions | null> => {
+    async (
+      ids: string[],
+      hintOverride?: string
+    ): Promise<ImageItemSuggestions | null> => {
+      const resolvedHint = (hintOverride ?? merchantHint).trim();
       const response = await apiClient.post<{
         success: boolean;
         data?: ImageItemSuggestions;
         error?: string;
       }>('/ai/image-item-suggestions', {
         imageIds: ids,
-        ...(merchantHint.trim() ? { hint: merchantHint.trim() } : {}),
+        ...(resolvedHint ? { hint: resolvedHint } : {}),
         ...(isFoodItem ? { isFoodItem: true } : {}),
         // The server checks the location is ours and whether it is a restaurant.
         ...(businessLocationId ? { businessLocationId } : {}),
@@ -390,6 +403,49 @@ const FirstSaleItemProcessingStep: React.FC<
 
   const canContinue = !!result?.itemId && (complete || timedOut);
   const showRetry = failed || (complete && !result?.itemId);
+  const showExtraDetailsPrompt =
+    canContinue &&
+    !failed &&
+    !retriedWithDetails &&
+    needsExtraDetailsForAutofill(result?.suggestions);
+
+  const handleRetryWithDetails = async () => {
+    if (!result?.itemId || !extraName.trim() || retryingWithDetails) return;
+    const cleanName = extraName.trim();
+    const hint = buildAutofillHint(cleanName, extraDetails);
+    setRetryingWithDetails(true);
+    patchStage('analyze', { status: 'active', detail: undefined });
+    try {
+      const nextSuggestions = await withTimeout(
+        fetchSuggestions(result.imageIds, hint),
+        PROCESSING_TIMEOUTS_MS.analyze,
+        'Analyze'
+      );
+      suggestionsRef.current = nextSuggestions;
+      patchStage('analyze', { status: 'done' });
+      patchStage('details', { status: 'done' });
+      const nextPayload: ProcessingCompletePayload = {
+        ...result,
+        suggestions: nextSuggestions,
+        merchantHint: cleanName,
+      };
+      setResult(nextPayload);
+      setRetriedWithDetails(true);
+      onContinue(nextPayload);
+    } catch (e: unknown) {
+      patchStage('analyze', {
+        status: 'error',
+        detail: e instanceof Error ? e.message : 'Analyze failed',
+      });
+      setRetriedWithDetails(true);
+      onContinue({
+        ...result,
+        merchantHint: cleanName,
+      });
+    } finally {
+      setRetryingWithDetails(false);
+    }
+  };
 
   return (
     <Stack spacing={2.5}>
@@ -462,32 +518,126 @@ const FirstSaleItemProcessingStep: React.FC<
 
       {error && failed ? <Alert severity="error">{error}</Alert> : null}
 
-      <Stack spacing={1}>
-        {showRetry ? (
-          <Button variant="outlined" onClick={() => void runPipeline()} sx={{ minHeight: 48 }}>
-            {t('common.retry', 'Retry')}
-          </Button>
-        ) : null}
-        <Button
-          variant="contained"
-          disabled={!canContinue}
-          onClick={() => {
-            if (!result?.itemId) return;
-            onContinue(result);
-          }}
-          sx={{ minHeight: 48 }}
-        >
-          {timedOut
-            ? t(
-                'business.onboarding.firstSale.processing.timeoutContinue',
-                'Continue anyway'
-              )
-            : t(
-                'business.onboarding.firstSale.processing.continue',
-                'Continue to review'
+      {showExtraDetailsPrompt ? (
+        <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="autofill-extra-details-card">
+          <Stack spacing={2}>
+            <Box>
+              <Typography variant="subtitle1" fontWeight={600}>
+                {t(
+                  'business.onboarding.firstSale.processing.needsDetailsTitle',
+                  'Tell us a bit more'
+                )}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {t(
+                  'business.onboarding.firstSale.processing.needsDetailsSubtitle',
+                  'We couldn’t identify everything from the photo alone. Add the item name so we can try again.'
+                )}
+              </Typography>
+            </Box>
+
+            <TextField
+              fullWidth
+              required
+              label={t(
+                'business.onboarding.firstSale.processing.itemNameLabel',
+                'Item name'
               )}
-        </Button>
-      </Stack>
+              placeholder={t(
+                'business.onboarding.firstSale.processing.itemNamePlaceholder',
+                'e.g. Samsung Galaxy A15 128GB, Ndolé with fish'
+              )}
+              value={extraName}
+              onChange={(e) => setExtraName(e.target.value)}
+              disabled={retryingWithDetails}
+              inputProps={{ 'data-testid': 'autofill-extra-name-input' }}
+            />
+
+            <TextField
+              fullWidth
+              multiline
+              minRows={2}
+              label={t(
+                'business.onboarding.firstSale.processing.extraDetailsLabel',
+                'Extra details (optional)'
+              )}
+              placeholder={t(
+                'business.onboarding.firstSale.processing.extraDetailsPlaceholder',
+                'Brand, size, flavor or condition'
+              )}
+              value={extraDetails}
+              onChange={(e) => setExtraDetails(e.target.value)}
+              disabled={retryingWithDetails}
+              inputProps={{ 'data-testid': 'autofill-extra-details-input' }}
+            />
+
+            <Stack spacing={1}>
+              <Button
+                variant="contained"
+                disabled={!extraName.trim() || retryingWithDetails}
+                onClick={() => void handleRetryWithDetails()}
+                sx={{ minHeight: 48 }}
+                data-testid="autofill-retry-with-details-btn"
+              >
+                {retryingWithDetails
+                  ? t(
+                      'business.onboarding.firstSale.processing.retryingWithDetails',
+                      'Trying again…'
+                    )
+                  : t(
+                      'business.onboarding.firstSale.processing.retryWithDetails',
+                      'Retry with details'
+                    )}
+              </Button>
+              <Button
+                variant="text"
+                disabled={retryingWithDetails}
+                onClick={() => {
+                  if (!result?.itemId) return;
+                  onContinue({
+                    ...result,
+                    merchantHint: extraName.trim() || merchantHint,
+                  });
+                }}
+                sx={{ minHeight: 44 }}
+                data-testid="autofill-fill-manually-btn"
+              >
+                {t(
+                  'business.onboarding.firstSale.processing.fillManually',
+                  'Fill in manually'
+                )}
+              </Button>
+            </Stack>
+          </Stack>
+        </Paper>
+      ) : (
+        <Stack spacing={1}>
+          {showRetry ? (
+            <Button variant="outlined" onClick={() => void runPipeline()} sx={{ minHeight: 48 }}>
+              {t('common.retry', 'Retry')}
+            </Button>
+          ) : null}
+          <Button
+            variant="contained"
+            disabled={!canContinue}
+            onClick={() => {
+              if (!result?.itemId) return;
+              onContinue(result);
+            }}
+            sx={{ minHeight: 48 }}
+          >
+            {timedOut
+              ? t(
+                  'business.onboarding.firstSale.processing.timeoutContinue',
+                  'Continue anyway'
+                )
+              : t(
+                  'business.onboarding.firstSale.processing.continue',
+                  'Continue to review'
+                )}
+          </Button>
+        </Stack>
+      )}
     </Stack>
   );
 };

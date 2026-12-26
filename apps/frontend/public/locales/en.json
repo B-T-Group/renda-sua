@@ -4806,7 +4806,16 @@
           "analyze": "Analyzing photos with AI",
           "details": "Extracting title, category & price",
           "continue": "Continue to review",
-          "timeoutContinue": "Continue anyway"
+          "timeoutContinue": "Continue anyway",
+          "needsDetailsTitle": "Tell us a bit more",
+          "needsDetailsSubtitle": "We couldn’t identify everything from the photo alone. Add the item name so we can try again.",
+          "itemNameLabel": "Item name",
+          "itemNamePlaceholder": "e.g. Samsung Galaxy A15 128GB, Ndolé with fish",
+          "extraDetailsLabel": "Extra details (optional)",
+          "extraDetailsPlaceholder": "Brand, size, flavor or condition",
+          "retryWithDetails": "Retry with details",
+          "retryingWithDetails": "Trying again…",
+          "fillManually": "Fill in manually"
         },
         "publish": {
           "title": "Stock & location",
