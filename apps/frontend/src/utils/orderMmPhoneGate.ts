@@ -1,13 +1,33 @@
 /** True when a MoMo-rail merchant must confirm their location payout number before accepting. */
+export interface MmPhoneGateOrder {
+  /** `cash_at_pickup` for Cash at Pickup orders. */
+  payment_method?: string | null;
+  /** `cash` for Cash at Pickup orders. */
+  payment_source?: string | null;
+  business_location?: {
+    mobile_payment_phone?: { is_verified?: boolean } | null;
+  } | null;
+}
+
+/**
+ * Cash orders (Cash at Pickup) are paid in cash to the store, so the merchant's
+ * Mobile Money payout number is not needed to accept them.
+ */
+export function isCashOrderForMmPhoneGate(
+  order: Pick<MmPhoneGateOrder, 'payment_method' | 'payment_source'> | null | undefined
+): boolean {
+  if (!order) return false;
+  const method = String(order.payment_method ?? '').trim().toLowerCase();
+  const source = String(order.payment_source ?? '').trim().toLowerCase();
+  return method === 'cash_at_pickup' || method === 'cash' || source === 'cash';
+}
+
 export function orderNeedsMmPhoneBeforeConfirm(
-  order: {
-    business_location?: {
-      mobile_payment_phone?: { is_verified?: boolean } | null;
-    } | null;
-  },
+  order: MmPhoneGateOrder,
   isStripeRail: boolean,
   isKnownMobileMoneyRail: boolean
 ): boolean {
+  if (isCashOrderForMmPhoneGate(order)) return false;
   if (isStripeRail) return false;
   // Unknown rail (still loading, request failed, or fetched before sign-in)
   // must not be treated as Mobile Money: Stripe-rail merchants have no
@@ -25,8 +45,10 @@ export const MOBILE_MONEY_PHONE_UNCONFIRMED = 'MOBILE_MONEY_PHONE_UNCONFIRMED';
  */
 export function shouldOpenMmPhoneGateOnConfirmError(
   error: unknown,
-  isStripeRail: boolean
+  isStripeRail: boolean,
+  order?: Pick<MmPhoneGateOrder, 'payment_method' | 'payment_source'> | null
 ): boolean {
+  if (isCashOrderForMmPhoneGate(order)) return false;
   return !isStripeRail && isMmPhoneUnconfirmedError(error);
 }
 

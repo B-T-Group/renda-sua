@@ -4792,6 +4792,19 @@ describe('OrdersService', () => {
       expect(result.orders[0].my_dedicated_store).toBe(false);
     });
 
+    it('asks Hasura for confirmed delivery windows first on the open-order list', async () => {
+      hasuraUserService.getUser.mockResolvedValue(previewAgentUser);
+
+      await service.getOpenOrders();
+
+      const openOrdersQuery = hasuraSystemService.executeQuery.mock.calls
+        .map(([query]) => String(query))
+        .find((query) => query.includes('query OpenOrders'));
+      expect(openOrdersQuery).toContain(
+        'delivery_time_windows(order_by: { is_confirmed: desc, created_at: desc }, limit: 5)'
+      );
+    });
+
     it('marks open orders from the agent dedicated stores', async () => {
       hasuraUserService.getUser.mockResolvedValue(previewAgentUser);
       const dedicatedOrder = {

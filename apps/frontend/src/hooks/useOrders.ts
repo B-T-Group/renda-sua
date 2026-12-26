@@ -164,6 +164,8 @@ interface UseOrdersOptions {
   enabled?: boolean;
   /** Optional server-side row cap (GET /orders?limit=N). */
   limit?: number;
+  /** Initial GET /orders filters. Pass a stable object so the mount fetch does not loop. */
+  filters?: OrderFilters;
 }
 
 interface UseOrdersReturn {
@@ -177,10 +179,13 @@ interface UseOrdersReturn {
 export const useOrders = (options?: UseOrdersOptions): UseOrdersReturn => {
   const enabled = options?.enabled !== false;
   const limit = options?.limit;
+  const initialFilters = options?.filters;
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
-  const [lastFilters, setLastFilters] = useState<OrderFilters | undefined>();
+  const [lastFilters, setLastFilters] = useState<OrderFilters | undefined>(
+    initialFilters
+  );
   const apiClient = useApiClient();
 
   const fetchOrders = useCallback(
@@ -248,11 +253,11 @@ export const useOrders = (options?: UseOrdersOptions): UseOrdersReturn => {
 
   useEffect(() => {
     if (enabled) {
-      fetchOrders();
+      fetchOrders(initialFilters);
     } else {
       setLoading(false);
     }
-  }, [enabled, fetchOrders]);
+  }, [enabled, fetchOrders, initialFilters]);
 
   return {
     orders,
