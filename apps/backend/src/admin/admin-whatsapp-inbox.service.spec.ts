@@ -66,6 +66,37 @@ describe('AdminWhatsAppInboxService', () => {
     );
   });
 
+  it('orders conversations most recent first, regardless of unread count', async () => {
+    const recentRead = {
+      ...openConversation,
+      id: '22222222-2222-4222-8222-222222222222',
+      last_message_at: '2026-12-19T08:24:38.000Z',
+      unread_count: 0,
+    };
+    const olderUnread = {
+      ...openConversation,
+      id: '33333333-3333-4333-8333-333333333333',
+      last_message_at: '2026-11-21T06:50:27.000Z',
+      unread_count: 2,
+    };
+    hasura.executeQuery.mockResolvedValue({
+      whatsapp_conversations: [recentRead, olderUnread],
+      whatsapp_conversations_aggregate: { aggregate: { count: 2 } },
+    });
+
+    const result = await service.listConversations({ status: 'open' });
+
+    const query = hasura.executeQuery.mock.calls[0][0] as string;
+    expect(query).toContain(
+      'order_by: [{ last_message_at: desc }, { id: desc }]'
+    );
+    expect(query).not.toContain('unread_count: desc');
+    expect(result.items.map((c) => c.id)).toEqual([
+      recentRead.id,
+      olderUnread.id,
+    ]);
+  });
+
   it('rejects reply when session expired', async () => {
     hasura.executeQuery.mockResolvedValue({
       whatsapp_conversations_by_pk: {
