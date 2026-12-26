@@ -1,5 +1,6 @@
 import { environment } from '../config/environment';
 import { getOrCreateRsAnonymousId } from './rsAnonymousId';
+import { capturePostHogEvent } from './posthog';
 
 /**
  * First-party tracking for the public /for-business merchant landing page
@@ -133,6 +134,7 @@ export function postForBusinessSiteEvent(
   metadata: ForBusinessMetadata
 ): void {
   try {
+    capturePostHogEvent(eventType, { ...metadata });
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'X-Anonymous-Id': getOrCreateRsAnonymousId(),

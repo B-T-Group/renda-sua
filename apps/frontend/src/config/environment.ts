@@ -51,6 +51,12 @@ const getEnvironment = () => {
     imageCleanupRequestTimeoutMs: 180_000,
     enableDebugLogging: isDevelopment,
     enableAnalytics: process.env.NODE_ENV === 'production',
+    /** PostHog public write-only project ingest key. */
+    posthogKey:
+      process.env.REACT_APP_POSTHOG_KEY ??
+      'phc_yNdzWqrBzEUFHSQZkYhEBaEusVgcYtnrprxvXTQLUymH',
+    posthogHost:
+      process.env.REACT_APP_POSTHOG_HOST || 'https://us.i.posthog.com',
   };
 };
 
