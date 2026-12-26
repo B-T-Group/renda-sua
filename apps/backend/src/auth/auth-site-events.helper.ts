@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import { SiteEventsService } from '../site-events/site-events.service';
 import type { TrackViewerIdentity } from '../tracking/resolve-track-viewer';
 import type { ClientPlatform } from './platform.decorator';
+import { markServerOriginatedViewer } from '../site-events/server-site-event-origin';
 
 export function serverAuthViewer(userId?: string): TrackViewerIdentity {
   return {
@@ -35,6 +36,6 @@ export function emitAuthSiteEvent(
       eventType: eventType as never,
       metadata: { source: 'server', platform, ...metadata },
     },
-    viewer
+    markServerOriginatedViewer(viewer)
   );
 }

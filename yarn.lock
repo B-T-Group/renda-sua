@@ -7409,6 +7409,18 @@
   resolved "https://registry.npmjs.org/@popperjs/core/-/core-2.11.8.tgz"
   integrity sha512-P1st0aksCrn9sGZhp8GMYwBnQsbvAWsZAX44oXNNvLHGqAOcoVxmjZiohstwQ7SqKnbR47akdNi+uleWD8+g6A==
 
+"@posthog/core@^1.70.0":
+  version "1.74.5"
+  resolved "https://registry.yarnpkg.com/@posthog/core/-/core-1.74.5.tgz#371e79eb3f54d0b2a72555cd1830157bd3e34077"
+  integrity sha512-B7tID2oO24Vk/+dhlDCx+JFOuDyWXynmkCroeH8XK5We/ONJrQxE7yniGHhpNtq/S+iIHSd7WI0RqYrFqvDkeg==
+  dependencies:
+    "@posthog/types" "^1.430.2"
+
+"@posthog/types@^1.430.2":
+  version "1.430.2"
+  resolved "https://registry.yarnpkg.com/@posthog/types/-/types-1.430.2.tgz#e636d1e3bbbfffb69542cb247a0c2f33243a356f"
+  integrity sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==
+
 "@prisma/instrumentation@5.22.0":
   version "5.22.0"
   resolved "https://registry.npmjs.org/@prisma/instrumentation/-/instrumentation-5.22.0.tgz"
@@ -20810,6 +20822,13 @@ postgres-interval@^1.1.0:
   integrity sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==
   dependencies:
     xtend "^4.0.0"
+
+posthog-node@6.4.0:
+  version "6.4.0"
+  resolved "https://registry.yarnpkg.com/posthog-node/-/posthog-node-6.4.0.tgz#0bfb279ed7d072003f21d77d477e925270173eb2"
+  integrity sha512-X0GuRBHoUW6RNY+6yYFXUj+oX0iyy5VZN3a+ZwJScHOqzgmYcG0uq4ja5fcwyvdGINuiTGa0CJu+qW1bV8CLLQ==
+  dependencies:
+    "@posthog/core" "^1.70.0"
 
 preact@~10.12.1:
   version "10.12.1"
