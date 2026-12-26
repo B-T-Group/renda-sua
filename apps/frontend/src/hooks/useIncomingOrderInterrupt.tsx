@@ -27,6 +27,7 @@ import {
 } from '../utils/incomingOrderInterrupt';
 import { shouldUseGuidedConfirmModal } from '../utils/cookedFoodOrder';
 import {
+  isCashOrderForMmPhoneGate,
   isMmPhoneUnconfirmedError,
   MOBILE_MONEY_PHONE_UNCONFIRMED,
   orderNeedsMmPhoneBeforeConfirm,
@@ -349,6 +350,7 @@ export function IncomingOrderInterruptProvider({
             : error?.code;
         if (
           !isStripeRail &&
+          !isCashOrderForMmPhoneGate(order) &&
           (code === MOBILE_MONEY_PHONE_UNCONFIRMED ||
             isMmPhoneUnconfirmedError(error))
         ) {

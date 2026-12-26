@@ -7215,6 +7215,8 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "confirmRequiresMmPhone": "Confirmez que votre numéro Mobile Money peut recevoir des paiements avant d’accepter cette commande.",
+    "mmPhoneConfirmedRetry": "Numéro Mobile Money confirmé. Vous pouvez maintenant accepter la commande.",
     "businessCard": {
       "clientLabel": "Client :",
       "itemsYourPrice": "Articles (votre prix)",

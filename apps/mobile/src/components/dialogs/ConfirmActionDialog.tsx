@@ -20,6 +20,12 @@ export interface ConfirmActionDialogProps {
   confirmLabel: string;
   loading?: boolean;
   destructive?: boolean;
+  /**
+   * 'stacked' puts the confirm button full width above a full-width cancel
+   * button, so long labels (e.g. FR "Confirmer le numéro Mobile Money") never
+   * push the cancel button off the dialog edge. Default 'row'.
+   */
+  actionsLayout?: 'row' | 'stacked';
   onDismiss: () => void;
   onConfirm: () => void;
 }
@@ -33,6 +39,7 @@ export function ConfirmActionDialog({
   confirmLabel,
   loading,
   destructive,
+  actionsLayout = 'row',
   onDismiss,
   onConfirm,
 }: ConfirmActionDialogProps) {
@@ -76,22 +83,57 @@ export function ConfirmActionDialog({
               {message}
             </Text>
           </ScrollView>
-          <View style={[styles.actions, { paddingHorizontal: spacing.md, gap: spacing.sm }]}>
-            <Button onPress={onDismiss} disabled={loading} mode="text" style={styles.actionBtn}>
-              {cancelLabel}
-            </Button>
-            <Button
-              mode="contained"
-              loading={loading}
-              disabled={loading}
-              buttonColor={destructive ? colors.error.main : colors.primary.main}
-              textColor={colors.onDark}
-              onPress={onConfirm}
-              style={styles.actionBtn}
+          {actionsLayout === 'stacked' ? (
+            <View
+              testID="confirm-dialog-actions-stacked"
+              style={[
+                styles.actionsStacked,
+                { paddingHorizontal: spacing.lg, gap: spacing.xs },
+              ]}
             >
-              {confirmLabel}
-            </Button>
-          </View>
+              <Button
+                mode="contained"
+                loading={loading}
+                disabled={loading}
+                buttonColor={destructive ? colors.error.main : colors.primary.main}
+                textColor={colors.onDark}
+                onPress={onConfirm}
+                style={styles.stackedBtn}
+                contentStyle={styles.stackedBtnContent}
+              >
+                {confirmLabel}
+              </Button>
+              <Button
+                onPress={onDismiss}
+                disabled={loading}
+                mode="text"
+                style={styles.stackedBtn}
+                contentStyle={styles.stackedBtnContent}
+              >
+                {cancelLabel}
+              </Button>
+            </View>
+          ) : (
+            <View
+              testID="confirm-dialog-actions-row"
+              style={[styles.actions, { paddingHorizontal: spacing.md, gap: spacing.sm }]}
+            >
+              <Button onPress={onDismiss} disabled={loading} mode="text" style={styles.actionBtn}>
+                {cancelLabel}
+              </Button>
+              <Button
+                mode="contained"
+                loading={loading}
+                disabled={loading}
+                buttonColor={destructive ? colors.error.main : colors.primary.main}
+                textColor={colors.onDark}
+                onPress={onConfirm}
+                style={styles.actionBtn}
+              >
+                {confirmLabel}
+              </Button>
+            </View>
+          )}
         </Pressable>
       </Pressable>
     </Modal>
@@ -122,5 +164,17 @@ const styles = StyleSheet.create({
   },
   actionBtn: {
     minWidth: 88,
+  },
+  actionsStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    paddingTop: 16,
+  },
+  stackedBtn: {
+    alignSelf: 'stretch',
+    borderRadius: 12,
+  },
+  stackedBtnContent: {
+    minHeight: 44,
   },
 });
