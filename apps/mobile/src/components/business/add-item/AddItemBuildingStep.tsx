@@ -162,6 +162,7 @@ export function AddItemBuildingStep({
 
           <TextInput
             mode="outlined"
+            multiline
             label={t(
               'business.addItem.building.itemNameLabel',
               'Item name'
@@ -171,7 +172,7 @@ export function AddItemBuildingStep({
               'e.g. Samsung Galaxy A15 128GB, Ndolé with fish'
             )}
             value={extraName}
-            onChangeText={setExtraName}
+            onChangeText={(text) => setExtraName(text.replace(/[\r\n]+/g, ' '))}
             disabled={retryingWithDetails}
             returnKeyType="next"
             testID="autofill-extra-name-input"

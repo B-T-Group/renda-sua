@@ -10,6 +10,11 @@ import { useDraftSuggestions } from './useDraftSuggestions';
 import { uploadSingleBusinessImage } from '../../services/businessImageUpload';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessLocation } from '../../types/business/locations';
+import { pickDefaultLocationId } from '../../utils/addItemLocationDefault';
+import {
+  readLastUsedLocationId,
+  writeLastUsedLocationId,
+} from '../../utils/addItemLastLocationStorage';
 import type {
   CreatedSaleItemSummary,
   ImageItemSuggestionConfidence,
@@ -1047,7 +1052,19 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     setForm((prev) => ({ ...prev, name: aiName }));
   }, [aiName]);
 
+  const formRef = useRef(form);
+  formRef.current = form;
+  const businessIdRef = useRef(businessId);
+  businessIdRef.current = businessId;
+
   const onFormChange = useCallback((values: AiReviewFormValues) => {
+    // Remember a location the merchant picks, so the next item starts there.
+    if (
+      values.locationId &&
+      values.locationId !== formRef.current.locationId
+    ) {
+      void writeLastUsedLocationId(businessIdRef.current, values.locationId);
+    }
     setForm(values);
   }, []);
 
@@ -1056,20 +1073,24 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const loadLocations = useCallback(async () => {
     setLocationsLoading(true);
     try {
-      const res = await businessApi.locations.list();
+      const [res, lastUsedLocationId] = await Promise.all([
+        businessApi.locations.list(),
+        readLastUsedLocationId(businessIdRef.current),
+      ]);
       const list = res.data?.business_locations ?? [];
       setLocations(list);
       setLocationsLoaded(true);
+      // Keep a valid pick; otherwise the only location, the last one used, or the newest.
       setForm((prev) => {
-        if (prev.locationId && list.some((l) => l.id === prev.locationId)) {
-          return prev;
-        }
-        const preferred =
-          (initialLocationId &&
-            list.find((l) => l.id === initialLocationId)?.id) ||
-          list[0]?.id ||
-          '';
-        return preferred ? { ...prev, locationId: preferred } : prev;
+        const preferred = pickDefaultLocationId({
+          locations: list,
+          currentLocationId: prev.locationId,
+          initialLocationId,
+          lastUsedLocationId,
+        });
+        return preferred && preferred !== prev.locationId
+          ? { ...prev, locationId: preferred }
+          : prev;
       });
     } catch {
       setLocationsLoaded(true);
@@ -1233,6 +1254,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       });
       if (!res.success) throw new Error(res.error || 'Failed to publish');
       setLocationName(locations.find((l) => l.id === form.locationId)?.name);
+      void writeLastUsedLocationId(businessId, form.locationId);
       setSavedAsDraft(false);
       setCreatedItem({
         id: itemId,
