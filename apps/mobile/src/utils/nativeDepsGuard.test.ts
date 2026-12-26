@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { evaluate } = require('../../scripts/check-native-deps.js');
+const { evaluate, isNativePackage } = require('../../scripts/check-native-deps.js');
 
 const appRoot = path.resolve(__dirname, '../..');
 const baseline = JSON.parse(
@@ -64,7 +64,13 @@ describe('check-native-deps evaluate()', () => {
 
 describe('repo native dependency baseline', () => {
   it('current package.json has no unguarded new native dependencies', () => {
-    const r = evaluate(baseline, pkg, () => true);
+    // PostHog's React Native SDK is JavaScript-only and uses existing storage.
+    // Treat every other new dependency as native to keep this check conservative.
+    const jsOnly = new Set(['posthog-react-native']);
+    for (const name of jsOnly) {
+      expect(isNativePackage(name)).toBe(false);
+    }
+    const r = evaluate(baseline, pkg, (name: string) => !jsOnly.has(name));
     expect(r.errors).toEqual([]);
   });
 
