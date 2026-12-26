@@ -6,7 +6,10 @@ import {
   COMMISSION_FORMULA,
   commissionMinorFor,
   commissionPercentToBps,
+  includedUnitCommissionMinor,
   listingBuyerPrice,
+  merchantMinorFromBuyerMinor,
+  merchantUnitPriceFromListed,
   prorate,
 } from './order-pricing.util';
 
@@ -129,5 +132,88 @@ describe('order-pricing.util', () => {
   it('a negative item tax does not reduce what the business is paid', () => {
     expect(businessNetTotal(24.98, -5, 'CAD')).toBe(24.98);
     expect(businessNetTotal(24.98, '-1.50', 'CAD')).toBe(24.98);
+  });
+
+  describe('included_in_price commission pricing mode (direct deduction)', () => {
+    it('deducts commission directly from listed price in XAF and CAD', () => {
+      expect(includedUnitCommissionMinor(10000, 700, 'XAF')).toBe(700);
+      expect(clientUnitPrice(10000, 700, 'XAF', null, 'included_in_price')).toBe(10000);
+      expect(merchantUnitPriceFromListed(10000, 700, 'XAF', 'included_in_price')).toBe(9300);
+
+      expect(includedUnitCommissionMinor(10, 1200, 'CAD')).toBe(120);
+      expect(clientUnitPrice(10, 1200, 'CAD', null, 'included_in_price')).toBe(10);
+      expect(merchantUnitPriceFromListed(10, 1200, 'CAD', 'included_in_price')).toBe(8.8);
+
+      expect(includedUnitCommissionMinor(10000, 0, 'XAF')).toBe(0);
+      expect(merchantUnitPriceFromListed(10000, 0, 'XAF', 'included_in_price')).toBe(10000);
+    });
+
+    it('listingBuyerPrice returns selling_price unchanged for included_in_price locations', () => {
+      expect(
+        listingBuyerPrice({
+          selling_price: 10000,
+          commission_bps: 700,
+          currency: 'XAF',
+          business_location: { commission_pricing_mode: 'included_in_price' },
+        })
+      ).toBe(10000);
+      expect(
+        listingBuyerPrice({
+          selling_price: 10000,
+          commission_bps: 700,
+          currency: 'XAF',
+          commission_pricing_mode: 'added_to_price',
+        })
+      ).toBe(10700);
+    });
+
+    it('buildNetPricing computes buyer = listed, commission = round(listed * r), merchant = listed - commission', () => {
+      const p = buildNetPricing({
+        lines: [{ merchantUnitPrice: 10000, quantity: 2 }],
+        commissionRateBps: 700,
+        promoApplied: false,
+        currency: 'XAF',
+        pricingMode: 'included_in_price',
+      });
+      expect(p.commissionPricingMode).toBe('included_in_price');
+      expect(p.clientItemsSubtotal).toBe(20000);
+      expect(p.commissionAmount).toBe(1400);
+      expect(p.merchantItemsSubtotal).toBe(18600);
+      expect(p.lines[0]).toEqual({
+        merchantUnitPrice: 9300,
+        clientUnitPrice: 10000,
+        quantity: 2,
+        merchantLineTotal: 18600,
+        clientLineTotal: 20000,
+        commissionAmount: 1400,
+      });
+    });
+
+    it('buildNetPricing keeps 0% commission for Cash at Pickup in included_in_price mode', () => {
+      const p = buildNetPricing({
+        lines: [{ merchantUnitPrice: 10000, quantity: 1 }],
+        commissionRateBps: 0,
+        promoApplied: false,
+        currency: 'XAF',
+        pricingMode: 'included_in_price',
+      });
+      expect(p.clientItemsSubtotal).toBe(10000);
+      expect(p.commissionAmount).toBe(0);
+      expect(p.merchantItemsSubtotal).toBe(10000);
+    });
+
+    it('buildNetPricing applies direct deduction on discounted buyer price for deal lines', () => {
+      const p = buildNetPricing({
+        lines: [{ merchantUnitPrice: 10000, quantity: 1, buyerUnitPrice: 8000 }],
+        commissionRateBps: 700,
+        promoApplied: false,
+        currency: 'XAF',
+        pricingMode: 'included_in_price',
+      });
+      expect(p.clientItemsSubtotal).toBe(8000);
+      expect(p.commissionAmount).toBe(560);
+      expect(p.merchantItemsSubtotal).toBe(7440);
+      expect(merchantMinorFromBuyerMinor(8000, 700, 'included_in_price')).toBe(7440);
+    });
   });
 });

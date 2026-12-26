@@ -15,6 +15,7 @@ import { BusinessItemsController } from './business-items.controller';
 import { BusinessItemsService } from './business-items.service';
 import {
   UpdateBusinessLocationDto,
+  OWNER_ONLY_BUSINESS_LOCATION_FIELDS,
   UPDATABLE_BUSINESS_LOCATION_FIELDS,
 } from './dto/update-business-location.dto';
 
@@ -404,6 +405,28 @@ describe('BusinessItemsController.patchLocation pay_at_confirm stays owner-only'
     expect(items.updateBusinessLocation).toHaveBeenCalledWith(BUSINESS_ID, LOCATION_ID, {
       is_restaurant: true,
       cuisine_label: 'Cameroonian',
+    });
+  });
+
+  it('rejects a non-owner changing commission_pricing_mode', async () => {
+    const { controller, items } = makeController(false);
+    await expect(
+      controller.patchLocation(LOCATION_ID, BUSINESS_ID, {
+        commission_pricing_mode: 'included_in_price',
+      })
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(items.updateBusinessLocation).not.toHaveBeenCalled();
+  });
+
+  it('lets the owner switch commission_pricing_mode and validates allowed values', async () => {
+    expect(OWNER_ONLY_BUSINESS_LOCATION_FIELDS).toContain('commission_pricing_mode');
+    expect(UPDATABLE_BUSINESS_LOCATION_FIELDS).toContain('commission_pricing_mode');
+    const { controller, items } = makeController(true);
+    await controller.patchLocation(LOCATION_ID, undefined, {
+      commission_pricing_mode: 'included_in_price',
+    });
+    expect(items.updateBusinessLocation).toHaveBeenCalledWith(BUSINESS_ID, LOCATION_ID, {
+      commission_pricing_mode: 'included_in_price',
     });
   });
 });

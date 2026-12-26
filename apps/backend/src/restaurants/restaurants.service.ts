@@ -38,6 +38,7 @@ const LOCATION_FIELDS = `
   logo_url
   cuisine_label
   is_restaurant
+  commission_pricing_mode
   hours_confirmed
   is_active
   operating_hours
@@ -123,6 +124,7 @@ export const RESTAURANT_PAGE_DETAILS_GQL = `
   ) {
     business_locations(where: { id: { _in: $ids } }) {
       id
+      commission_pricing_mode
       dishes: business_inventory(
         where: $w
         limit: $n

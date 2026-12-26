@@ -196,6 +196,7 @@ export function toRestaurantDish(
   now: Date = new Date(),
   location?: {
     is_restaurant?: boolean | null;
+    commission_pricing_mode?: string | null;
     hours_confirmed?: boolean | null;
     operating_hours?: unknown;
   } | null
@@ -207,6 +208,7 @@ export function toRestaurantDish(
     commission_bps: row.commission_bps,
     legacy_client_price: row.legacy_client_price,
     legacy_commission_bps: row.legacy_commission_bps,
+    commission_pricing_mode: location?.commission_pricing_mode ?? null,
     item: { currency },
   };
   if (original !== null) {

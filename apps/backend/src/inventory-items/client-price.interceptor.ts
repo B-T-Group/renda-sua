@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { map, Observable } from 'rxjs';
 import { listingCommissionBpsFor } from '../commissions/business-account-type';
-import { clientUnitPrice } from '../order-pricing/order-pricing.util';
+import {
+  clientUnitPrice,
+  normalizeCommissionPricingMode,
+  type CommissionPricingMode,
+} from '../order-pricing/order-pricing.util';
 
 const MAX_DEPTH = 8;
 
@@ -29,7 +33,8 @@ function dealBuyerPrice(
   row: Record<string, any>,
   base: number,
   bps: number,
-  currency: string | null
+  currency: string | null,
+  pricingMode: CommissionPricingMode
 ): number {
   const value = Number(row.deal_discount_value);
   if (row.deal_discount_type === 'percentage' && Number.isFinite(value)) {
@@ -41,7 +46,7 @@ function dealBuyerPrice(
   if (Number(row.discounted_price) === Number(row.original_price ?? row.selling_price)) {
     return base;
   }
-  return clientUnitPrice(row.discounted_price, bps, currency);
+  return clientUnitPrice(row.discounted_price, bps, currency, null, pricingMode);
 }
 
 /**
@@ -75,55 +80,85 @@ export function attachClientPrices(
       stats.missingRate += 1;
     } else {
       const currency = currencyOf(row);
-      row.client_price = clientUnitPrice(row.selling_price, bps, currency, row);
+      const pricingMode = normalizeCommissionPricingMode(
+        row.commission_pricing_mode ?? row.business_location?.commission_pricing_mode
+      );
+      row.client_price = clientUnitPrice(row.selling_price, bps, currency, row, pricingMode);
       if (hasPrice(row.original_price)) {
         const sameAsBase = Number(row.original_price) === Number(row.selling_price);
         row.client_original_price = clientUnitPrice(
           row.original_price,
           bps,
           currency,
-          sameAsBase ? row : null
+          sameAsBase ? row : null,
+          pricingMode
         );
       }
       if (hasPrice(row.discounted_price)) {
         // Deals apply to the buyer price exactly as at checkout (orders.service).
         const base = row.client_original_price ?? row.client_price;
-        row.client_discounted_price = dealBuyerPrice(row, base, bps, currency);
+        row.client_discounted_price = dealBuyerPrice(row, base, bps, currency, pricingMode);
       }
       // Additive: the same prices at the store pickup / eat-in rate (getItemCommissionPercent,
       // same for every plan and country). The client_* fields above stay the delivery prices.
       const pickupBps = listingCommissionBpsFor(bps, 'pickup');
-      row.client_pickup_price = clientUnitPrice(row.selling_price, pickupBps, currency, row);
+      row.client_pickup_price = clientUnitPrice(
+        row.selling_price,
+        pickupBps,
+        currency,
+        row,
+        pricingMode
+      );
       if (hasPrice(row.original_price)) {
         const sameAsBase = Number(row.original_price) === Number(row.selling_price);
         row.client_pickup_original_price = clientUnitPrice(
           row.original_price,
           pickupBps,
           currency,
-          sameAsBase ? row : null
+          sameAsBase ? row : null,
+          pricingMode
         );
       }
       if (hasPrice(row.discounted_price)) {
         const base = row.client_pickup_original_price ?? row.client_pickup_price;
-        row.client_pickup_discounted_price = dealBuyerPrice(row, base, pickupBps, currency);
+        row.client_pickup_discounted_price = dealBuyerPrice(
+          row,
+          base,
+          pickupBps,
+          currency,
+          pricingMode
+        );
       }
       for (const override of Array.isArray(row.variant_price_overrides)
         ? row.variant_price_overrides
         : []) {
         if (override && hasPrice(override.selling_price)) {
-          override.client_price = clientUnitPrice(override.selling_price, bps, currency, override);
+          override.client_price = clientUnitPrice(
+            override.selling_price,
+            bps,
+            currency,
+            override,
+            pricingMode
+          );
           override.client_pickup_price = clientUnitPrice(
             override.selling_price,
             pickupBps,
             currency,
-            override
+            override,
+            pricingMode
           );
         }
       }
       for (const variant of Array.isArray(row.item?.item_variants) ? row.item.item_variants : []) {
         if (variant && hasPrice(variant.price)) {
-          variant.client_price = clientUnitPrice(variant.price, bps, currency, variant);
-          variant.client_pickup_price = clientUnitPrice(variant.price, pickupBps, currency, variant);
+          variant.client_price = clientUnitPrice(variant.price, bps, currency, variant, pricingMode);
+          variant.client_pickup_price = clientUnitPrice(
+            variant.price,
+            pickupBps,
+            currency,
+            variant,
+            pricingMode
+          );
         }
       }
       stats.priced += 1;

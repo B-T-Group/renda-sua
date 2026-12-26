@@ -9,6 +9,10 @@ import {
   MaxLength,
 } from 'class-validator';
 import { RentalDefaultBufferHoursDto } from '../../rentals/dto/rental-buffer-hours.dto';
+import {
+  COMMISSION_PRICING_MODES,
+  type CommissionPricingMode,
+} from '../../order-pricing/order-pricing.util';
 
 /** Matches the business_locations_cuisine_label_length DB check. */
 export const CUISINE_LABEL_MAX_LENGTH = 60;
@@ -20,6 +24,7 @@ export const OWNER_ONLY_BUSINESS_LOCATION_FIELDS = [
   'allow_cash_at_pickup',
   'max_cash_order_amount',
   'cuisine_label',
+  'commission_pricing_mode',
 ] as const;
 
 export const BUSINESS_LOCATION_TYPES = [
@@ -141,6 +146,15 @@ export class UpdateBusinessLocationDto extends RentalDefaultBufferHoursDto {
   })
   @IsOptional()
   max_cash_order_amount?: number | null;
+
+  @ApiPropertyOptional({
+    enum: COMMISSION_PRICING_MODES,
+    description:
+      'Owner-only. How Rendasua item commission is priced for this location: added_to_price (default) or included_in_price.',
+  })
+  @IsOptional()
+  @IsIn(COMMISSION_PRICING_MODES)
+  commission_pricing_mode?: CommissionPricingMode;
 }
 
 /** Keys the service copies into business_locations_set_input (single source of truth). */
@@ -162,4 +176,5 @@ export const UPDATABLE_BUSINESS_LOCATION_FIELDS = [
   'cuisine_label',
   'allow_cash_at_pickup',
   'max_cash_order_amount',
+  'commission_pricing_mode',
 ] as const satisfies ReadonlyArray<keyof UpdateBusinessLocationDto>;

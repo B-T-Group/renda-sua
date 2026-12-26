@@ -313,6 +313,9 @@ const GET_BUSINESS_LOCATIONS = `
       logo_url
       is_restaurant
       cuisine_label
+      allow_cash_at_pickup
+      max_cash_order_amount
+      commission_pricing_mode
       created_at
       updated_at
       mobile_payment_phone {
@@ -1468,6 +1471,7 @@ export class BusinessItemsService {
           cuisine_label
           allow_cash_at_pickup
           max_cash_order_amount
+          commission_pricing_mode
           mobile_payment_phone {
             id phone_e164 is_verified verified_at
           }
@@ -1489,7 +1493,8 @@ export class BusinessItemsService {
     if (
       data.pay_at_confirm !== undefined ||
       data.is_restaurant !== undefined ||
-      data.cuisine_label !== undefined
+      data.cuisine_label !== undefined ||
+      data.commission_pricing_mode !== undefined
     ) {
       // Storefront "pay after the store confirms" badge and the restaurant directory are
       // part of cached catalog payloads.

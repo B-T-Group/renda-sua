@@ -135,6 +135,7 @@ select_permissions:
         - logo_url
         - is_restaurant
         - allow_cash_at_pickup
+        - commission_pricing_mode
         - max_cash_order_amount
         - cuisine_label
         - created_at
@@ -162,6 +163,7 @@ select_permissions:
         - logo_url
         - is_restaurant
         - allow_cash_at_pickup
+        - commission_pricing_mode
         - max_cash_order_amount
         - cuisine_label
         - created_at
@@ -191,6 +193,7 @@ select_permissions:
         - logo_url
         - is_restaurant
         - allow_cash_at_pickup
+        - commission_pricing_mode
         - max_cash_order_amount
         - cuisine_label
         - created_at
@@ -225,6 +228,7 @@ select_permissions:
         - logo_url
         - is_restaurant
         - allow_cash_at_pickup
+        - commission_pricing_mode
         - max_cash_order_amount
         - cuisine_label
         - created_at
@@ -252,6 +256,7 @@ select_permissions:
         - logo_url
         - is_restaurant
         - allow_cash_at_pickup
+        - commission_pricing_mode
         - max_cash_order_amount
         - cuisine_label
         - created_at
@@ -274,6 +279,7 @@ update_permissions:
         - logo_url
         - is_restaurant
         - allow_cash_at_pickup
+        - commission_pricing_mode
         - max_cash_order_amount
         - cuisine_label
         - updated_at

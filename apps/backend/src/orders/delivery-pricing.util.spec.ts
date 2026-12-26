@@ -249,4 +249,10 @@ describe('delivery pricing', () => {
       firstOrderBaseDeliveryDiscountAmount: 0,
     });
   });
+
+  it('computes direct r% platform commission for included_in_price buyer subtotals', () => {
+    expect(platformCommissionFromBuyerSubtotal(100000, 7, 'flat', 'included_in_price')).toBe(7000);
+    expect(platformCommissionFromBuyerSubtotal(100000, 12, 'flat', 'included_in_price')).toBe(12000);
+    expect(platformCommissionFromBuyerSubtotal(107000, 7, 'flat', 'added_to_price')).toBeCloseTo(7000, 5);
+  });
 });
