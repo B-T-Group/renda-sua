@@ -31,6 +31,12 @@ const getProductionEnvironment = () => {
     googleMapId: process.env.REACT_APP_GOOGLE_MAP_ID || 'DEMO_MAP_ID',
     enableDebugLogging: false,
     enableAnalytics: true,
+    /** PostHog public write-only project ingest key. */
+    posthogKey:
+      process.env.REACT_APP_POSTHOG_KEY ??
+      'phc_yNdzWqrBzEUFHSQZkYhEBaEusVgcYtnrprxvXTQLUymH',
+    posthogHost:
+      process.env.REACT_APP_POSTHOG_HOST || 'https://us.i.posthog.com',
   };
 };
 
