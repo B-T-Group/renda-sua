@@ -1,5 +1,6 @@
 import React from 'react';
 import { BuyerPriceHint } from '../BuyerPriceHint';
+import { useLocationCommissionPricingMode } from '../../../hooks/business/useLocationCommissionPricingMode';
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Text, TextInput } from 'react-native-paper';
@@ -18,6 +19,7 @@ export interface AddItemPricingStepProps {
 export function AddItemPricingStep({ form, busy, onSubmit }: AddItemPricingStepProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
+  const pricingMode = useLocationCommissionPricingMode();
 
   const handleSubmit = () => {
     if (!form.pricingComplete) return;
@@ -35,10 +37,15 @@ export function AddItemPricingStep({ form, busy, onSubmit }: AddItemPricingStepP
         variant="bodyMedium"
         style={[styles.hint, { color: colors.text.secondary }]}
       >
-        {t(
-          'business.itemEdit.price.priceHint',
-          "Enter your price, without Rendasua's commission. We add our commission at checkout."
-        )}
+        {pricingMode === 'included_in_price'
+          ? t(
+              'business.itemEdit.price.includedPriceHint',
+              'Price buyers will see (includes Rendasua’s commission).'
+            )
+          : t(
+              'business.itemEdit.price.priceHint',
+              "Enter your price, without Rendasua's commission. We add our commission at checkout."
+            )}
       </Text>
 
       {form.showTaxCategory ? (
@@ -64,6 +71,7 @@ export function AddItemPricingStep({ form, busy, onSubmit }: AddItemPricingStepP
       <BuyerPriceHint
         price={form.priceValid ? form.price : ''}
         currency={form.currency || form.defaultCurrency}
+        pricingMode={pricingMode}
         style={{ marginTop: spacing.xs }}
         testID="pricing-step-buyer-price"
       />

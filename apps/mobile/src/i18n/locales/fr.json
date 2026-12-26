@@ -2391,7 +2391,14 @@
       "exempt": "Taxes sur les articles (votre entreprise est exemptée)",
       "taxOn": "{{tax}} ({{rate}}) sur {{base}}",
       "youEarn": "Vous gagnez",
-      "youEarnSub": "Coût des articles + taxes sur les articles"
+      "youEarnSub": "Coût des articles + taxes sur les articles",
+      "listedSubtotal": "Sous-total affiché",
+      "rendasuaCommission": "Commission Rendasua",
+      "rendasuaCommissionWithRate": "Commission Rendasua ({{rate}} %)",
+      "yourPayout": "Votre gain net",
+      "includedPayoutSub": "Prix affiché − commission",
+      "includedPayoutSubWithTax": "Prix affiché − commission + taxes sur l’article",
+      "includedFootnote": "Commission incluse dans le prix de vente."
     },
     "storeQr": {
       "title": "Le code QR de votre boutique",
@@ -2707,7 +2714,14 @@
         "required": "Saisissez un prix",
         "invalid": "Saisissez un montant supérieur à 0",
         "saved": "Prix enregistrés",
-        "saveFailed": "Impossible d’enregistrer tous les prix. Vérifiez-les et réessayez."
+        "saveFailed": "Impossible d’enregistrer tous les prix. Vérifiez-les et réessayez.",
+        "includedPriceHint": "Saisissez le prix que le client verra (inclut la commission Rendasua).",
+        "includedPriceHintWithRate": "Saisissez le prix que le client verra (inclut la commission Rendasua de {{rate}} %).",
+        "includedBreakdownA11y": "Prix affiché au client {{buyer}}, commission Rendasua {{commission}}, vous recevez {{net}}",
+        "buyerSeesLabel": "Prix affiché au client",
+        "rendasuaCommissionLabel": "Commission Rendasua ({{rate}} %)",
+        "youReceive": "Vous recevez",
+        "includedLine": "Le client paie {{buyer}} · Vous recevez {{net}} (commission {{rate}} %)"
       },
       "stock": {
         "hint": "Comptez tout ce que vous avez, y compris les articles mis de côté pour des commandes en cours.",
@@ -5127,6 +5141,23 @@
       "settings": {
         "notFound": "Nous n’avons pas trouvé ce lieu.",
         "seo": "Réglages du lieu"
+      },
+      "commissionMode": {
+        "title": "Modèle de commission",
+        "subtitle": "Choisissez comment appliquer la commission Rendasua de {{rate}} % à vos articles.",
+        "addedTitle": "Ajoutée au prix",
+        "defaultBadge": "Par défaut",
+        "addedDesc": "Le client paie la commission en plus. Ex. : vous saisissez {{entered}} → le client paie {{buyer}}, vous recevez {{net}}.",
+        "includedTitle": "Incluse dans le prix",
+        "includedDesc": "Le client paie exactement votre prix affiché. Ex. : vous saisissez {{entered}} → le client paie {{buyer}}, vous recevez {{net}}.",
+        "buyerPriceLabel": "Prix affiché au client",
+        "commissionLabel": "Commission ({{rate}} %)",
+        "youReceiveLabel": "Vous recevez",
+        "footnote": "S’applique aux nouvelles commandes de ce point de vente uniquement.",
+        "confirmTitle": "Changer de modèle de commission ?",
+        "confirmToIncluded": "Les prix existants de vos articles restent tels que saisis. Les clients verront immédiatement vos prix saisis et la commission Rendasua sera déduite de votre gain sur les nouvelles commandes.",
+        "confirmToAdded": "Les prix existants de vos articles restent tels que saisis. La commission Rendasua sera immédiatement ajoutée au prix affiché aux clients et vous recevrez l’intégralité du prix saisi sur les nouvelles commandes.",
+        "confirmButton": "Changer de modèle"
       }
     },
     "inventory": {
@@ -6613,7 +6644,8 @@
       "deliveryUnavailable": "La livraison est actuellement indisponible.",
       "deliveryUnavailablePickup": "La livraison est actuellement indisponible. Vous pouvez toujours récupérer cette commande en magasin.",
       "switchToPickup": "Passer au retrait",
-      "merchantPaused": "Ce marchand n’accepte temporairement pas de commandes. Réessayez plus tard."
+      "merchantPaused": "Ce marchand n’accepte temporairement pas de commandes. Réessayez plus tard.",
+      "mixedCommissionPricingModes": "Votre panier contient des articles de points de vente utilisant différents modèles de tarification. Veuillez passer une commande séparée par point de vente."
     },
     "search": {
       "placeholder": "Rechercher un produit, un magasin, un repas",

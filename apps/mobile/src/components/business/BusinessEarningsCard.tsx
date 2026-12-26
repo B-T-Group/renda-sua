@@ -32,18 +32,62 @@ function Row({ label, value, indent, muted }: { label: string; value: string; in
   );
 }
 
+export interface IncludedOrderEarningsBreakdown {
+  listedSubtotal: number;
+  commissionAmount: number;
+  commissionRatePercent: number | null;
+  itemTax: number;
+  netPayout: number;
+}
+
 /**
- * What the business earns on a net-pricing order: its price, the item tax it collects,
- * and the amount credited. Hidden for older orders.
+ * Pure helper for included_in_price order earnings breakdown (uses order snapshot only,
+ * never the location's current mode, and never exposes the client's service fee).
+ */
+export function computeIncludedOrderEarnings(order: BusinessOrder): IncludedOrderEarningsBreakdown {
+  const merchantSubtotal = Number(order.merchant_items_subtotal ?? 0);
+  const storedSubtotal = Number(order.subtotal ?? 0);
+  const storedCommission = order.commission_amount != null ? Number(order.commission_amount) : null;
+  const listedSubtotal =
+    storedSubtotal > 0
+      ? storedSubtotal
+      : merchantSubtotal + (storedCommission != null && Number.isFinite(storedCommission) ? storedCommission : 0);
+  const commissionAmount =
+    storedCommission != null && Number.isFinite(storedCommission)
+      ? Math.max(0, storedCommission)
+      : Math.max(0, Math.round((listedSubtotal - merchantSubtotal) * 100) / 100);
+  const commissionRatePercent =
+    listedSubtotal > 0 && commissionAmount > 0
+      ? Math.round((commissionAmount / listedSubtotal) * 1000) / 10
+      : null;
+  const itemTax = order.items_tax_exempt ? 0 : Number(order.item_tax_amount ?? 0);
+  const netPayout = Number(order.business_net_total ?? merchantSubtotal + itemTax);
+  return {
+    listedSubtotal,
+    commissionAmount,
+    commissionRatePercent,
+    itemTax,
+    netPayout,
+  };
+}
+
+/**
+ * What the business earns on a net-pricing order (pricing_version >= 2).
+ * Honors the order's commission_pricing_mode snapshot:
+ * - 'included_in_price': Listed subtotal, Rendasua commission (-X), item tax, and Your payout.
+ * - 'added_to_price' (default): Item cost (your price), item tax, and You earn.
+ * Never shows the client's service fee. Hidden for older orders.
  */
 export function BusinessEarningsCard({ order, locale, cardStyle, onNotify }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const [opening, setOpening] = useState(false);
   const cur = order.currency || 'XAF';
+  const isIncludedMode = order.commission_pricing_mode === 'included_in_price';
   const itemCost = Number(order.merchant_items_subtotal ?? 0);
   const itemTax = Number(order.item_tax_amount ?? 0);
   const net = Number(order.business_net_total ?? itemCost + itemTax);
+  const included = isIncludedMode ? computeIncludedOrderEarnings(order) : null;
   const lines = itemTaxLines(order);
   const lang = locale.toLowerCase().startsWith('fr') ? 'fr' : 'en';
 
@@ -59,10 +103,11 @@ export function BusinessEarningsCard({ order, locale, cardStyle, onNotify }: Pro
     }
   }, [lang, onNotify, order.id, t]);
 
-  if (Number(order.pricing_version) < 2 || !(itemCost > 0)) return null;
+  const hasAmount = isIncludedMode ? (included?.listedSubtotal ?? 0) > 0 : itemCost > 0;
+  if (Number(order.pricing_version) < 2 || !hasAmount) return null;
 
   return (
-    <View style={cardStyle}>
+    <View style={cardStyle} testID="business-earnings-card">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm }}>
         <View
           style={{
@@ -81,7 +126,33 @@ export function BusinessEarningsCard({ order, locale, cardStyle, onNotify }: Pro
         </Text>
       </View>
       <Divider style={{ marginBottom: spacing.sm }} />
-      <Row label={t('business.orderEarnings.itemCost', 'Item cost (your price)')} value={formatCurrency(itemCost, cur, locale)} />
+      {isIncludedMode && included ? (
+        <>
+          <Row
+            label={t('business.orderEarnings.listedSubtotal', 'Listed subtotal')}
+            value={formatCurrency(included.listedSubtotal, cur, locale)}
+          />
+          <Row
+            label={
+              included.commissionRatePercent != null
+                ? t('business.orderEarnings.rendasuaCommissionWithRate', 'Rendasua commission ({{rate}}%)', {
+                    rate: included.commissionRatePercent,
+                  })
+                : t('business.orderEarnings.rendasuaCommission', 'Rendasua commission')
+            }
+            value={
+              included.commissionAmount > 0
+                ? '−' + formatCurrency(included.commissionAmount, cur, locale)
+                : formatCurrency(0, cur, locale)
+            }
+          />
+        </>
+      ) : (
+        <Row
+          label={t('business.orderEarnings.itemCost', 'Item cost (your price)')}
+          value={formatCurrency(itemCost, cur, locale)}
+        />
+      )}
       {order.items_tax_exempt ? (
         <Row label={t('business.orderEarnings.exempt', 'Item tax — your business is tax exempt')} value={formatCurrency(0, cur, locale)} />
       ) : itemTax > 0.005 ? (
@@ -94,9 +165,9 @@ export function BusinessEarningsCard({ order, locale, cardStyle, onNotify }: Pro
                   indent
                   muted
                   label={t('business.orderEarnings.taxOn', '{{tax}} ({{rate}}) on {{base}}', {
-                    tax: t(`orders.clientManage.taxLine.${line.key}`, line.key.toUpperCase()),
+                    tax: t('orders.clientManage.taxLine.' + line.key, line.key.toUpperCase()),
                     rate: formatTaxRate(line.rate, locale),
-                    base: formatCurrency(itemCost, cur, locale),
+                    base: formatCurrency(isIncludedMode && included ? included.listedSubtotal : itemCost, cur, locale),
                   })}
                   value={formatCurrency(line.amount, cur, locale)}
                 />
@@ -115,19 +186,35 @@ export function BusinessEarningsCard({ order, locale, cardStyle, onNotify }: Pro
           justifyContent: 'space-between',
           gap: 12,
         }}
+        testID="business-earnings-payout"
       >
         <View style={{ flex: 1 }}>
           <Text variant="titleSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
-            {t('business.orderEarnings.youEarn', 'You earn')}
+            {isIncludedMode
+              ? t('business.orderEarnings.yourPayout', 'Your payout')
+              : t('business.orderEarnings.youEarn', 'You earn')}
           </Text>
           <Text variant="bodySmall" style={{ color: colors.primary.main }}>
-            {t('business.orderEarnings.youEarnSub', 'Item cost + item tax')}
+            {isIncludedMode
+              ? itemTax > 0.005
+                ? t('business.orderEarnings.includedPayoutSubWithTax', 'Listed price − commission + item tax')
+                : t('business.orderEarnings.includedPayoutSub', 'Listed price − commission')
+              : t('business.orderEarnings.youEarnSub', 'Item cost + item tax')}
           </Text>
         </View>
         <Text variant="headlineSmall" style={{ color: colors.primary.main, fontWeight: '800' }}>
-          {formatCurrency(net, cur, locale)}
+          {formatCurrency(isIncludedMode && included ? included.netPayout : net, cur, locale)}
         </Text>
       </View>
+      {isIncludedMode ? (
+        <Text
+          variant="bodySmall"
+          style={{ color: colors.text.secondary, marginTop: spacing.xs }}
+          testID="business-earnings-included-note"
+        >
+          {t('business.orderEarnings.includedFootnote', 'Commission included in the listed price.')}
+        </Text>
+      ) : null}
       <Button
         mode="outlined"
         icon="file-download-outline"

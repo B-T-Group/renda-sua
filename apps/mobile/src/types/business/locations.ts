@@ -1,3 +1,4 @@
+import type { CommissionPricingMode } from '../../utils/buyerPrice';
 import type { MobilePaymentPhoneSummary } from '../mobilePaymentPhone';
 import type { OperatingHours } from '../../utils/operatingHours';
 
@@ -46,6 +47,8 @@ export interface BusinessLocation {
   updated_at?: string | null;
   /** Owner-only: whether Cash at Pickup is accepted at this location (default true). */
   allow_cash_at_pickup?: boolean;
+  /** Owner-only: how Rendasua item commission is priced at this location. */
+  commission_pricing_mode?: CommissionPricingMode;
   /** Owner-only: optional maximum Cash at Pickup order total (null = no cap). */
   max_cash_order_amount?: number | null;
 }
@@ -105,6 +108,7 @@ export interface UpdateBusinessLocationPayload {
   allow_cash_at_pickup?: boolean;
   /** Owner-only: optional maximum Cash at Pickup order total (null = no cap). */
   max_cash_order_amount?: number | null;
+  commission_pricing_mode?: CommissionPricingMode;
 }
 
 export interface PatchBusinessLocationAddressPayload {

@@ -14,6 +14,7 @@ import { spacing } from '../../theme/spacing';
 import { LocationOptionArt } from './location-edit/LocationOptionArt';
 import { SoftOption } from './location-edit/SoftOption';
 import { RestaurantOption } from './location-edit/RestaurantOption';
+import { CommissionPricingModeOption } from './location-edit/CommissionPricingModeOption';
 
 type Form = ReturnType<typeof useBusinessLocationForm>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList, 'BusinessLocationForm'>;
@@ -49,6 +50,13 @@ export function BusinessLocationEditView({ form, navigation }: { form: Form; nav
       {form.railLoading ? <NoticeBanner tone="info" message={t('common.loading', 'Loading...')} /> : null}
       {showMomo ? <PayoutOption form={form} /> : null}
       {showMomo ? <PayOption form={form} onToggle={setPayOpen} /> : null}
+      <CommissionPricingModeOption
+        mode={form.commissionPricingMode}
+        canEdit={form.canEditCommissionPricingMode}
+        saving={form.saving}
+        currency={form.currency}
+        onSave={form.saveCommissionPricingMode}
+      />
       <CashAtPickupOption form={form} />
       <AlertsOption form={form} />
       <BasicsOption form={form} />

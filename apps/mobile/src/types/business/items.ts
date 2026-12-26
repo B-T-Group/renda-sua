@@ -62,6 +62,7 @@ export interface BusinessInventoryRow {
     name: string;
     address_id?: string;
     is_restaurant?: boolean | null;
+    commission_pricing_mode?: 'added_to_price' | 'included_in_price' | null;
   };
 }
 
