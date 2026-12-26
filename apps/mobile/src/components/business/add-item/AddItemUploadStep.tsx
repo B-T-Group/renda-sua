@@ -92,17 +92,16 @@ export function AddItemUploadStep({
     assets.length <= 1
       ? gridInnerWidth
       : Math.floor((gridInnerWidth - TILE_GAP) / 2);
+  // One photo is the default minimum: the tiles and buttons already say what to do,
+  // so only flows that need several photos (rentals) show the requirement.
   const minPhotosLabel =
-    minPhotos === 1
+    minPhotos > 1
       ? t(
-          'business.onboarding.firstSale.upload.minPhotosOne',
-          'At least 1 photo is required to continue.'
-        )
-      : t(
           'business.onboarding.firstSale.upload.minPhotosMany',
           'At least {{count}} photos are required to continue.',
           { count: minPhotos }
-        );
+        )
+      : null;
 
   return (
     <View style={styles.root}>
@@ -120,14 +119,14 @@ export function AddItemUploadStep({
       >
         {!hasPhotos ? (
           <View style={styles.hero}>
-            <ProductPhotoTipsIllustration size={172} />
+            <ProductPhotoTipsIllustration size={124} />
             <Text
               variant="headlineSmall"
               style={[styles.heroTitle, { color: colors.text.primary }]}
             >
               {t(
                 'business.onboarding.firstSale.upload.heroTitle',
-                'Show your product clearly'
+                'Add a photo'
               )}
             </Text>
             <Text
@@ -159,10 +158,14 @@ export function AddItemUploadStep({
 
         <PhotoAngleGuidelines compact={hasPhotos} />
 
-        {!hasPhotos ? (
+        {!hasPhotos && minPhotosLabel ? (
           <Text
             variant="bodySmall"
-            style={{ color: colors.text.secondary, marginBottom: spacing.md }}
+            style={{
+              color: colors.text.secondary,
+              textAlign: 'center',
+              marginBottom: spacing.md,
+            }}
           >
             {minPhotosLabel}
           </Text>
@@ -509,7 +512,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionsColumn: { gap: 12, marginTop: 8 },
+  actionsColumn: { gap: 12, marginTop: 4 },
   actionBtn: { width: '100%', minHeight: 48 },
   actionBtnContent: { width: '100%' },
   modalOverlay: {

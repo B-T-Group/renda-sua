@@ -4,42 +4,28 @@ import { useTranslation } from 'react-i18next';
 import { Icon, Text } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 
-type Tip = {
+type Tile = {
   icon: React.ComponentProps<typeof Icon>['source'];
-  titleKey: string;
-  titleDefault: string;
-  bodyKey: string;
-  bodyDefault: string;
+  labelKey: string;
+  labelDefault: string;
 };
 
-const TIPS: Tip[] = [
+/** Empty photo step: three short visual cues, icon + 1–2 words, no paragraphs. */
+const TILES: Tile[] = [
   {
-    icon: 'camera-front',
-    titleKey: 'business.onboarding.firstSale.upload.tips.frontTitle',
-    titleDefault: 'Front view',
-    bodyKey: 'business.onboarding.firstSale.upload.tips.frontBody',
-    bodyDefault: 'Clear shot of the front — this becomes your main photo.',
+    icon: 'image-outline',
+    labelKey: 'business.onboarding.firstSale.upload.tiles.front',
+    labelDefault: 'Front',
   },
   {
-    icon: 'axis-z-rotate-clockwise',
-    titleKey: 'business.onboarding.firstSale.upload.tips.sideTitle',
-    titleDefault: 'Side view',
-    bodyKey: 'business.onboarding.firstSale.upload.tips.sideBody',
-    bodyDefault: 'Show thickness, size, and details from the side.',
-  },
-  {
-    icon: 'camera-rear',
-    titleKey: 'business.onboarding.firstSale.upload.tips.backTitle',
-    titleDefault: 'Back view',
-    bodyKey: 'business.onboarding.firstSale.upload.tips.backBody',
-    bodyDefault: 'Add the back if it looks different (labels, ports, design).',
+    icon: 'cube-outline',
+    labelKey: 'business.onboarding.firstSale.upload.tiles.side',
+    labelDefault: 'Side',
   },
   {
     icon: 'white-balance-sunny',
-    titleKey: 'business.onboarding.firstSale.upload.tips.clearTitle',
-    titleDefault: 'Clear & bright',
-    bodyKey: 'business.onboarding.firstSale.upload.tips.clearBody',
-    bodyDefault: 'Sharp focus, good light, and a simple background.',
+    labelKey: 'business.onboarding.firstSale.upload.tiles.light',
+    labelDefault: 'Good light',
   },
 ];
 
@@ -79,74 +65,53 @@ export function PhotoAngleGuidelines({ compact = false }: Props) {
   }
 
   return (
-    <View
-      style={[
-        styles.card,
-        shadows.sm,
-        {
-          backgroundColor: colors.surface,
-          borderColor: colors.divider,
-          borderRadius: borderRadius.lg,
-          marginBottom: spacing.md,
-          padding: spacing.md,
-        },
-      ]}
-    >
-      <Text
-        variant="titleSmall"
-        style={{ color: colors.text.primary, fontWeight: '700', marginBottom: spacing.xs }}
-      >
-        {t(
-          'business.onboarding.firstSale.upload.tips.title',
-          'Photo tips for a great listing'
-        )}
-      </Text>
-      <Text
-        variant="bodySmall"
-        style={{ color: colors.text.secondary, marginBottom: spacing.sm }}
-      >
-        {t(
-          'business.onboarding.firstSale.upload.tips.subtitle',
-          'A few clear angles sell better than one busy photo.'
-        )}
-      </Text>
-      {TIPS.map((tip) => (
-        <View key={tip.titleKey} style={[styles.tipRow, { marginBottom: spacing.sm }]}>
+    <View style={[styles.tiles, { gap: spacing.sm, marginTop: spacing.sm, marginBottom: spacing.lg }]}>
+      {TILES.map((tile) => {
+        const label = t(tile.labelKey, tile.labelDefault);
+        return (
           <View
+            key={tile.labelKey}
+            accessible
+            accessibilityLabel={label}
             style={[
-              styles.iconBubble,
+              styles.tile,
+              shadows.sm,
               {
-                backgroundColor: colors.primaryTint,
-                borderRadius: borderRadius.md,
+                backgroundColor: colors.surface,
+                borderColor: colors.divider,
+                borderRadius: borderRadius.card,
+                paddingVertical: spacing.md,
+                paddingHorizontal: spacing.xs,
               },
             ]}
           >
-            <Icon source={tip.icon} size={20} color={colors.primary.main} />
-          </View>
-          <View style={styles.tipCopy}>
-            <Text variant="labelLarge" style={{ color: colors.text.primary, fontWeight: '600' }}>
-              {t(tip.titleKey, tip.titleDefault)}
+            <Icon source={tile.icon} size={32} color={colors.primary.main} />
+            <Text
+              variant="labelLarge"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.tileLabel, { color: colors.text.primary }]}
+            >
+              {label}
             </Text>
-            <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }}>
-              {t(tip.bodyKey, tip.bodyDefault)}
-            </Text>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth },
-  tipRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  iconBubble: {
-    width: 36,
-    height: 36,
+  tiles: { flexDirection: 'row' },
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 104,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12,
+    gap: 8,
   },
-  tipCopy: { flex: 1, minWidth: 0 },
+  tileLabel: { fontWeight: '600', textAlign: 'center' },
   compact: { flexDirection: 'row', alignItems: 'center' },
 });

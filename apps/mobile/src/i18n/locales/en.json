@@ -2517,7 +2517,7 @@
         "item": "Your item"
       },
       "photos": {
-        "intro": "One clear photo is enough. We fill in the name, price and category for you.",
+        "intro": "We’ll fill in the listing for you.",
         "continue": "Fill it in for me",
         "uploaded": "Uploaded",
         "uploading": "Uploading…"
@@ -4261,7 +4261,8 @@
           "cameraPermissionDenied": "Camera permission is required",
           "success": "Images uploaded successfully",
           "error": "Failed to upload images",
-          "businessRequired": "Your business profile must be loaded before uploading photos."
+          "businessRequired": "Your business profile must be loaded before uploading photos.",
+          "intro": "Show the item you rent out."
         },
         "details": {
           "hint": "We fill details from your photos automatically. Edit anything before continuing.",
@@ -5318,7 +5319,7 @@
         },
         "upload": {
           "hintAdditional": "Take or choose clear photos of your product.",
-          "heroTitle": "Show your product clearly",
+          "heroTitle": "Add a photo",
           "hintWithPhotos": "Add more angles if you can. The main photo is used for your listing cover.",
           "minPhotosOne": "At least 1 photo is required to continue.",
           "minPhotosMany": "At least {{count}} photos are required to continue.",
@@ -5361,7 +5362,12 @@
           "takePhoto": "Take a photo",
           "cameraPermissionDenied": "Camera permission is required",
           "uploading": "Uploading…",
-          "continue": "Continue"
+          "continue": "Continue",
+          "tiles": {
+            "front": "Front",
+            "side": "Side",
+            "light": "Good light"
+          }
         },
         "create": {
           "hint": "We fill details from your photos automatically. Edit anything before continuing.",
