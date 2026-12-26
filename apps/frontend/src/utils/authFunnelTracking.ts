@@ -1,5 +1,6 @@
 import { environment } from '../config/environment';
 import { getOrCreateRsAnonymousId } from './rsAnonymousId';
+import { capturePostHogEvent } from './posthog';
 
 export const AUTH_GATE_PENDING_KEY = 'rsAuthGatePending';
 
@@ -62,6 +63,7 @@ export async function postAuthFunnelSiteEvent(
   if (userSub) headers['X-User-Id'] = userSub;
   else headers['X-Anonymous-Id'] = getOrCreateRsAnonymousId();
 
+  capturePostHogEvent(payload.eventType, payload.metadata);
   try {
     await fetch(`${environment.apiUrl}/track-site-event`, {
       method: 'POST',

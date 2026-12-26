@@ -12,6 +12,7 @@ import './styles/apple-fonts.css';
 import App from './app/app';
 import { AnalyticsInit } from './components/analytics/AnalyticsInit';
 import AuthSessionObservedTracker from './components/analytics/AuthSessionObservedTracker';
+import PostHogIdentityTracker from './components/analytics/PostHogIdentityTracker';
 import { completeAuthIntentFromPendingStorage } from './utils/authFunnelTracking';
 import { environment } from './config/environment';
 import { authorizationParamsWithActivePersona } from './utils/activePersonaStorage';
@@ -96,6 +97,7 @@ async function bootstrap() {
                 <AuthGateProvider>
                 <AuthSessionObservedTracker />
                 <UserProfileProvider>
+                  <PostHogIdentityTracker />
                   <MarketProvider>
                     <CartProvider>
                       <SnackbarProvider maxSnack={3} autoHideDuration={4000}>

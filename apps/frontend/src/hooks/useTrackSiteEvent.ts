@@ -1,6 +1,7 @@
 import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { useCallback } from 'react';
 import { getOrCreateRsAnonymousId } from '../utils/rsAnonymousId';
+import { capturePostHogEvent } from '../utils/posthog';
 import { useApiClient } from './useApiClient';
 
 export const SITE_EVENT_SUBJECT_INVENTORY_ITEM = 'inventory_item';
@@ -288,6 +289,19 @@ export function useTrackSiteEvent() {
       payload: TrackInventoryCtaSiteEventInput,
       options?: TrackSiteEventOptions
     ) => {
+      // Keep guest assistant events unlinkable from the stable PostHog identity.
+      const privateGuestEvent =
+        !(isAuthenticated && user?.sub) &&
+        options !== undefined &&
+        'anonymousId' in options;
+      if (!privateGuestEvent) {
+        capturePostHogEvent(payload.eventType, {
+          ...payload.metadata,
+          ...(payload.subjectType ? { subject_type: payload.subjectType } : {}),
+          ...(payload.subjectId ? { subject_id: payload.subjectId } : {}),
+        });
+      }
+
       if (!apiClient) {
         return;
       }

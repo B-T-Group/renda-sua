@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { capturePostHogPageView, initPostHog } from '../../utils/posthog';
 import { environment } from '../../config/environment';
 
 declare global {
@@ -19,6 +21,13 @@ const GA_MEASUREMENT_ID = process.env.REACT_APP_GA_MEASUREMENT_ID;
  * Injects the gtag script and configures the measurement ID.
  */
 export function AnalyticsInit() {
+  const location = useLocation();
+
+  useEffect(() => {
+    initPostHog();
+    capturePostHogPageView(window.location.href);
+  }, [location.pathname, location.search]);
+
   useEffect(() => {
     if (!environment.enableAnalytics || !GA_MEASUREMENT_ID) {
       return;
