@@ -42,6 +42,8 @@ export interface BusinessLocation {
   cuisine_label?: string | null;
   /** True after the owner saves restaurant hours. */
   hours_confirmed?: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
   /** Owner-only: whether Cash at Pickup is accepted at this location (default true). */
   allow_cash_at_pickup?: boolean;
   /** Owner-only: optional maximum Cash at Pickup order total (null = no cap). */

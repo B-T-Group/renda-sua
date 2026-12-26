@@ -31,6 +31,11 @@ import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections'
 import { trackProductCreateEvent } from '../../../../utils/productCreateAnalytics';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import type { ReviewFormValues } from './FirstSaleItemReviewStep';
+import { pickDefaultLocationId } from '../../../../utils/addItemLocationDefault';
+import {
+  readLastUsedLocationId,
+  writeLastUsedLocationId,
+} from '../../../../utils/addItemLastLocationStorage';
 
 function depositPatch(enabled: boolean, percentText: string): Record<string, unknown> {
   if (!enabled) {
@@ -117,19 +122,20 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     if (profile?.business?.id) void fetchLocations();
   }, [fetchLocations, profile?.business?.id]);
 
+  const businessId = profile?.business?.id;
   useEffect(() => {
     if (!locations?.length) return;
-    setLocationId((prev) => {
-      if (prev) return prev;
-      if (
-        initialLocationId &&
-        locations.some((l) => l.id === initialLocationId)
-      ) {
-        return initialLocationId;
-      }
-      return locations[0]?.id ?? '';
-    });
-  }, [initialLocationId, locations]);
+    const lastUsedLocationId = readLastUsedLocationId(businessId);
+    // Keep a valid pick; otherwise the only location, the last one used, or the newest.
+    setLocationId((prev) =>
+      pickDefaultLocationId({
+        locations,
+        currentLocationId: prev,
+        initialLocationId,
+        lastUsedLocationId,
+      })
+    );
+  }, [businessId, initialLocationId, locations]);
 
   const selectedLocation = useMemo(
     () => locations?.find((l) => l.id === locationId),
@@ -209,6 +215,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         sellingPrice: priceNum,
       });
       const moderationStatus = quickPublishResult?.item?.moderation_status ?? null;
+      writeLastUsedLocationId(businessId, locationId);
       summary.moderationStatus = moderationStatus;
       enqueueSnackbar(
         isPublishApproved(moderationStatus)
@@ -284,7 +291,10 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         <Select
           label={t('business.onboarding.firstSale.location.select', 'Location')}
           value={locationId}
-          onChange={(e) => setLocationId(e.target.value)}
+          onChange={(e) => {
+            setLocationId(e.target.value);
+            writeLastUsedLocationId(businessId, e.target.value);
+          }}
         >
           {(locations ?? []).map((loc) => (
             <MenuItem key={loc.id} value={loc.id}>

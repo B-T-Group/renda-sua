@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = 'item-ai-review-v4';
+export const PROMPT_VERSION = 'item-ai-review-v5';
 
 export type AiReviewDecision = 'approve' | 'propose' | 'reject';
 

@@ -266,3 +266,45 @@ describe('AddItemBuildingStep extra-details fallback', () => {
     expect(onContinueManually).toHaveBeenCalledWith({ name: '', details: '' });
   });
 });
+
+describe('AddItemLooksRightStep review card polish', () => {
+  const LONG_NAME = "Palmer's Cocoa Butter Formula Softens Adoucissant 48H";
+
+  it('lets a long name wrap inside the outline (multiline, no fixed height)', async () => {
+    await wrap(
+      <AddItemLooksRightStep
+        {...props({ values: { ...FORM, name: LONG_NAME } })}
+      />
+    );
+    const input = screen.getByTestId('looks-right-name');
+    expect(input.props.multiline).toBe(true);
+    const flat = [input.props.style].flat(Infinity).filter(Boolean) as Array<
+      Record<string, unknown>
+    >;
+    expect(flat.some((st) => typeof st.height === 'number')).toBe(false);
+  });
+
+  it('previews the filled brand, condition and description under More details', async () => {
+    await wrap(
+      <AddItemLooksRightStep
+        {...props({
+          values: {
+            ...FORM,
+            brandName: "Palmer's",
+            description: 'Cocoa butter moisturising lotion',
+            isUsed: false,
+          },
+        })}
+      />
+    );
+    expect(
+      screen.getByText("Palmer's · New · Cocoa butter moisturising lotion")
+    ).toBeTruthy();
+    expect(screen.queryByText('Brand, description, condition')).toBeNull();
+  });
+
+  it('keeps the placeholder under More details when brand and description are empty', async () => {
+    await wrap(<AddItemLooksRightStep {...props()} />);
+    expect(screen.getByText('Brand, description, condition')).toBeTruthy();
+  });
+});
