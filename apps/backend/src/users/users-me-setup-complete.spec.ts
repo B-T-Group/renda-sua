@@ -206,4 +206,40 @@ describe('GET /users/me business setup_complete & lifecycle fields', () => {
     expect(res.user.business.setup_complete).toBe(false);
     expect(stripeConnectService.getByUserId).not.toHaveBeenCalled();
   });
+
+  it('returns setup_complete=false when Stripe charges are off even if payouts are on', async () => {
+    paymentRoutingService.resolveRailForCountry.mockResolvedValue('stripe');
+    hasuraUserService.getUser.mockResolvedValue(
+      makeBusinessUser({ lifecycle_status: 'active', can_accept_orders: true })
+    );
+    stripeConnectService.getByUserId.mockResolvedValue({
+      charges_enabled: false,
+      payouts_enabled: true,
+    });
+
+    const res = await controller.getCurrentUser(ctx, auth0User);
+
+    expect(res.user.business.setup_complete).toBe(false);
+  });
+
+  it('fails closed when the contract or Stripe Connect lookup throws', async () => {
+    hasuraUserService.getUser.mockResolvedValue(
+      makeBusinessUser({ lifecycle_status: 'onboarding', can_accept_orders: false })
+    );
+    businessContractsService.hasValidSignedContract.mockRejectedValue(
+      new Error('contract lookup failed')
+    );
+
+    const momo = await controller.getCurrentUser(ctx, auth0User);
+    expect(momo.user.business.setup_complete).toBe(false);
+
+    paymentRoutingService.resolveRailForCountry.mockResolvedValue('stripe');
+    hasuraUserService.getUser.mockResolvedValue(
+      makeBusinessUser({ lifecycle_status: 'active', can_accept_orders: true })
+    );
+    stripeConnectService.getByUserId.mockRejectedValue(new Error('stripe down'));
+
+    const stripe = await controller.getCurrentUser(ctx, auth0User);
+    expect(stripe.user.business.setup_complete).toBe(false);
+  });
 });
