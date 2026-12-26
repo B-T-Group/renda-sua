@@ -144,6 +144,19 @@ export class ItemAiReviewService {
         return false;
       }
 
+      const stillMatches =
+        await this.attestationService.listingFingerprintMatches(
+          itemId,
+          evaluation.attestation.fingerprint,
+          evaluation.attestation.business_id
+        );
+      if (!stillMatches) {
+        this.logger.warn(
+          `Fast-path skipped for ${itemId}: listing changed after attestation consume`
+        );
+        return false;
+      }
+
       const { item, attestation } = evaluation;
       const reviewId = await this.createRunningReview(
         item,

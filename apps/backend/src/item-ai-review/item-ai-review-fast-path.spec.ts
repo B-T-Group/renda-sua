@@ -34,6 +34,7 @@ describe('ItemAiReviewService fast-path & cleanup resume', () => {
     const attestationService = {
       evaluateFastPathForItem: jest.fn(),
       consumeAttestation: jest.fn().mockResolvedValue(true),
+      listingFingerprintMatches: jest.fn().mockResolvedValue(true),
     };
 
     const service = new ItemAiReviewService(
@@ -77,6 +78,8 @@ describe('ItemAiReviewService fast-path & cleanup resume', () => {
       eligible: true,
       attestation: {
         id: 'att-1',
+        business_id: 'biz-1',
+        fingerprint: 'fp-1',
         verdict: 'approve',
         reason: 'Clean photo and copy',
         alignment_score: 0.95,
@@ -120,6 +123,51 @@ describe('ItemAiReviewService fast-path & cleanup resume', () => {
     );
   });
 
+  it('does not approve when the listing changes after attestation consume', async () => {
+    const { service, hasura, queue, attestationService } = createSut();
+
+    attestationService.evaluateFastPathForItem.mockResolvedValueOnce({
+      eligible: true,
+      attestation: {
+        id: 'att-1',
+        business_id: 'biz-1',
+        fingerprint: 'fp-1',
+        verdict: 'approve',
+        reason: 'Clean photo and copy',
+        alignment_score: 0.95,
+        rubric: { titleOk: true },
+        issues: [],
+        suggestions: {
+          proposedTitle: null,
+          proposedDescription: null,
+          imageActions: [],
+        },
+        prompt_version: 'item-ai-review-v4+unified-v1',
+      },
+      item: {
+        id: 'item-1',
+        name: 'Nivea Lotion',
+        description: 'Moisturizing',
+        price: 3000,
+        currency: 'XAF',
+        business_id: 'biz-1',
+        moderation_status: 'pending',
+        ai_review_version: 0,
+        is_active: false,
+        business: { user_id: 'u-1', name: 'Shop' },
+        item_images: [],
+      },
+    });
+    attestationService.listingFingerprintMatches.mockResolvedValueOnce(false);
+
+    const approved = await service.tryFastPathApproval('item-1');
+
+    expect(approved).toBe(false);
+    expect(attestationService.consumeAttestation).toHaveBeenCalledWith('att-1');
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(queue.enqueueItemReview).not.toHaveBeenCalled();
+  });
+
   it('resumeReviewAfterCleanup fast-path approves without SQS enqueue when attestation still matches', async () => {
     const { service, hasura, queue, attestationService } = createSut();
 
@@ -139,6 +187,8 @@ describe('ItemAiReviewService fast-path & cleanup resume', () => {
       eligible: true,
       attestation: {
         id: 'att-1',
+        business_id: 'biz-1',
+        fingerprint: 'fp-1',
         verdict: 'approve',
         reason: 'Matches after cleanup',
         alignment_score: 0.94,
