@@ -150,11 +150,16 @@ describe('ItemAiListingAttestationService', () => {
     hasura.executeQuery
       .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
       .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() })
       .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() });
 
     const res = await service.evaluateFastPathForItem(itemId);
     expect(res.eligible).toBe(true);
     expect(rekognitionModeration.analyzeBatch).toHaveBeenCalledTimes(1);
+    expect(rekognitionModeration.analyzeBatch).toHaveBeenCalledWith(
+      expect.any(Array),
+      { failClosed: true }
+    );
   });
 
   it('stays eligible after accepting AI photo cleanup on the same photo (Decision 6)', async () => {
@@ -180,6 +185,7 @@ describe('ItemAiListingAttestationService', () => {
     hasura.executeQuery
       .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
       .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: cleanedItem })
       .mockResolvedValueOnce({ items_by_pk: cleanedItem });
 
     const res = await service.evaluateFastPathForItem(itemId);
@@ -225,6 +231,37 @@ describe('ItemAiListingAttestationService', () => {
     expect(res).toEqual({
       eligible: false,
       reason: 'server_rekognition_flagged',
+    });
+  });
+
+  it('falls back to review when title is edited during the Rekognition window', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() })
+      .mockResolvedValueOnce({
+        items_by_pk: makeFastPathItem({ name: 'Prohibited Product Name' }),
+      });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({ eligible: false, reason: 'fingerprint_mismatch' });
+  });
+
+  it('falls back to review when Rekognition throws (fail-closed)', async () => {
+    const { service, hasura, rekognitionModeration } = createSut();
+    rekognitionModeration.analyzeBatch.mockRejectedValueOnce(
+      new Error('ThrottlingException')
+    );
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({
+      eligible: false,
+      reason: 'server_image_recheck_failed',
     });
   });
 
