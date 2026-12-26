@@ -13204,5 +13204,70 @@
     "pausedNow": "Temporarily not accepting orders. You can still browse the menu.",
     "soldOutToday": "Sold out for today",
     "notAvailableNow": "Not available right now"
+  },
+  "locationSetup": {
+    "stepOf": "Step {{current}} of {{total}}",
+    "prefillBanner": "Prefilled from your primary location — change if needed",
+    "steps": {
+      "details": "Details",
+      "restaurant": "Restaurant",
+      "commissionModel": "Commission model",
+      "workingHours": "Working hours",
+      "review": "Review"
+    },
+    "restaurant": {
+      "title": "Is this location a restaurant?",
+      "subtitle": "Your answer determines your commission and where customers find you.",
+      "yesTitle": "Yes, we serve prepared meals / food",
+      "yesDescription": "Restaurants, cafés and places that prepare meals. Your location will appear in Food.",
+      "noTitle": "No, retail / products / other",
+      "noDescription": "Shops selling products, packaged groceries, rentals or other goods.",
+      "restaurantCommission": "Restaurant commission",
+      "retailCommission": "Retail commission",
+      "retailCommissionInMarket": "Commission in {{market}}",
+      "note": "Choose No if you only sell packaged food or groceries. You can change this later in Location settings.",
+      "required": "Please choose Yes or No."
+    },
+    "commissionModel": {
+      "title": "How should Rendasua’s commission work?",
+      "subtitle": "Choose how you set prices at this location.",
+      "typeRestaurant": "Restaurant",
+      "typeRetail": "Retail / other",
+      "rateSummary": "{{type}} · {{pct}}% commission",
+      "rateSummaryWithMarket": "{{type}} · {{pct}}% commission · {{market}}",
+      "exampleHeader": "Example: you enter a price of {{amount}}",
+      "recommended": "Recommended",
+      "addedSubtitle": "We add our commission on top of your price.",
+      "includedSubtitle": "Buyers pay your price. We deduct our commission from it.",
+      "commissionRow": "Rendasua commission ({{pct}}%)",
+      "buyerSeesRow": "Price buyers see",
+      "footnote": "Example prices before taxes. Change this anytime in Location settings."
+    },
+    "workingHours": {
+      "title": "What are your working hours?",
+      "subtitle": "Let customers know when they can visit or order from you.",
+      "sameAsPrimaryTitle": "Same as primary location",
+      "orChooseDifferent": "or choose different hours",
+      "presetMonSatTitle": "Mon–Sat · 8:00–19:00",
+      "presetMonSatSubtitle": "Closed on Sunday",
+      "presetEveryDayTitle": "Every day · 9:00–21:00",
+      "presetEveryDaySubtitle": "Open seven days a week",
+      "customTitle": "Customize hours",
+      "customSubtitle": "Set hours for each day",
+      "localTimeNote": "These are local times at your location.",
+      "restaurantConfirmNote": "Restaurants must confirm their hours before taking orders.",
+      "setLater": "Set later",
+      "setLaterHelper": "If you skip, we’ll use Mon–Fri · 8:00–20:00 until you change it.",
+      "invalidRange": "Closing time must be after opening time.",
+      "allClosedRestaurant": "Restaurants must be open at least one day."
+    },
+    "review": {
+      "title": "Review your new location",
+      "locationLabel": "Location",
+      "commissionRate": "{{pct}}% commission",
+      "commissionExample": "You enter {{entered}} → buyers see {{buyer}} → you receive {{net}}",
+      "hoursSkipped": "Set later (Mon–Fri · 08:00–20:00 until changed)",
+      "createLocation": "Create location"
+    }
   }
 }

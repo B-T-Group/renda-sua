@@ -288,6 +288,7 @@ const BusinessLocationsPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
         open={showLocationModal}
         onClose={() => setShowLocationModal(false)}
         onSave={handleSaveLocation}
+        existingLocations={locations}
         businessPrimaryCountry={primaryAddressCountry}
         businessId={profile.business.id}
         loading={locationsLoading}

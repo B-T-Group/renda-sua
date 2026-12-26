@@ -254,6 +254,7 @@ const FirstSaleItemLocationStep: React.FC<FirstSaleItemLocationStepProps> = ({
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onSave={saveLocation}
+        existingLocations={list}
         businessPrimaryCountry={primaryAddressCountry}
         loading={locLoading}
       />

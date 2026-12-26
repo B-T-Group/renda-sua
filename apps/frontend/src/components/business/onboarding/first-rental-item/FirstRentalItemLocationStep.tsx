@@ -359,6 +359,7 @@ const FirstRentalItemLocationStep: React.FC<
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         onSave={saveLocation}
+        existingLocations={list}
         businessPrimaryCountry={primaryAddressCountry}
         loading={locLoading}
       />

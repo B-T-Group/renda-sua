@@ -214,10 +214,6 @@ const Profile: React.FC = () => {
   const [businessDialogOpen, setBusinessDialogOpen] = useState(false);
   const [vehicleTypeId, setVehicleTypeId] = useState('other');
   const [agentFocus, setAgentFocus] = useState<AgentFocus>('both');
-  const [businessName, setBusinessName] = useState('');
-  const [businessMainInterest, setBusinessMainInterest] = useState<
-    'sell_items' | 'rent_items' | 'both'
-  >('sell_items');
   const [personaReferralCode, setPersonaReferralCode] = useState('');
   const [personaConfirmTarget, setPersonaConfirmTarget] =
     useState<UserType | null>(null);
@@ -405,20 +401,8 @@ const Profile: React.FC = () => {
     });
   };
 
-  const handleConfirmBusinessPersona = () => {
-    const fallback =
-      profile?.first_name?.trim() != null && profile.first_name.trim() !== ''
-        ? `${profile.first_name.trim()}'s Business`
-        : t('profile.defaultBusinessName', 'My business');
-    const name = businessName.trim() || fallback;
-    const trimmedReferral = personaReferralCode.trim();
-    postAddPersona('business', {
-      name,
-      main_interest: businessMainInterest,
-      ...(trimmedReferral
-        ? { referral_agent_code: trimmedReferral.toUpperCase() }
-        : {}),
-    });
+  const handleConfirmBusinessPersona = (payload: AddBusinessPersonaPayload) => {
+    void postAddPersona('business', payload as unknown as Record<string, unknown>);
   };
 
   const handleAccountCreated = async (account: {
@@ -1306,65 +1290,20 @@ const Profile: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog
+      <AddBusinessPersonaDialog
         open={businessDialogOpen}
-        onClose={() => !personaSubmitting && setBusinessDialogOpen(false)}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle>
-          {t('profile.addBusinessDialogTitle', 'Business profile')}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            <TextField
-              fullWidth
-              label={t('completeProfile.businessNameLabel', 'Business name')}
-              value={businessName}
-              onChange={(e) => setBusinessName(e.target.value)}
-              placeholder={`${profile?.first_name ?? ''}'s Business`}
-            />
-            <FormControl fullWidth size="small">
-              <InputLabel>{t('completeProfile.mainInterestLabel', 'Focus')}</InputLabel>
-              <Select
-                label={t('completeProfile.mainInterestLabel', 'Focus')}
-                value={businessMainInterest}
-                onChange={(e) =>
-                  setBusinessMainInterest(
-                    e.target.value as 'sell_items' | 'rent_items' | 'both'
-                  )
-                }
-              >
-                <MenuItem value="sell_items">
-                  {t('completeProfile.mainInterest.sellItems', 'Selling products')}
-                </MenuItem>
-                <MenuItem value="rent_items">
-                  {t('completeProfile.mainInterest.rentItems', 'Renting out items')}
-                </MenuItem>
-                <MenuItem value="both">
-                  {t('completeProfile.mainInterest.both', 'Both selling and renting')}
-                </MenuItem>
-              </Select>
-            </FormControl>
-            <ReferralCodeEntryButton
-              value={personaReferralCode}
-              onChange={setPersonaReferralCode}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setBusinessDialogOpen(false)} disabled={personaSubmitting}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleConfirmBusinessPersona}
-            disabled={personaSubmitting}
-          >
-            {t('profile.confirmAddBusiness', 'Enable business mode')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        onClose={() => setBusinessDialogOpen(false)}
+        onSubmit={handleConfirmBusinessPersona}
+        submitting={personaSubmitting}
+        defaultFirstName={profile?.first_name ?? null}
+        countryCode={
+          (
+            profile?.addresses?.find((a) => a.is_primary) ??
+            profile?.addresses?.[0]
+          )?.country ?? null
+        }
+        initialReferralCode={personaReferralCode}
+      />
     </Container>
   );
 };

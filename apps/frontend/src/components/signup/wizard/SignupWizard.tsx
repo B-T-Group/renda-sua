@@ -145,11 +145,14 @@ export const SignupWizard: React.FC = () => {
     await wizard.goNext();
   };
 
-  const handleCreate = async () => {
+  const handleCreate = async (opts?: { skipWorkingHours?: boolean }) => {
     setSaving(true);
     setError(null);
     setEmailTakenConflict(false);
     try {
+      if (opts?.skipWorkingHours) {
+        wizard.form.setValue('workingHoursChoice', 'skip', { shouldDirty: true });
+      }
       const values = wizard.form.getValues();
       const hasBusiness = values.personas.includes('business');
       const trimmedReferral = values.business.referralAgentCode.trim();
@@ -344,6 +347,7 @@ export const SignupWizard: React.FC = () => {
                 setPhoneTaken,
                 checkingPhone,
                 setCheckingPhone,
+                goToStep: wizard.setActiveStepId,
               }}
             >
               <FormProvider {...wizard.form}>
@@ -358,6 +362,23 @@ export const SignupWizard: React.FC = () => {
                   onNext={() => void handleWizardNext()}
                   onCreate={() => void handleCreate()}
                   onLoginClick={() => setLoginDialogOpen(true)}
+                  secondaryFooterAction={
+                    wizard.activeStepId === 'workingHours'
+                      ? {
+                          label: t(
+                            'locationSetup.workingHours.setLater',
+                            'Set later'
+                          ),
+                          helperText: t(
+                            'locationSetup.workingHours.setLaterHelper',
+                            'If you skip, we’ll use Mon–Fri · 8:00–20:00 until you change it.'
+                          ),
+                          onClick: () =>
+                            void handleCreate({ skipWorkingHours: true }),
+                          disabled: saving,
+                        }
+                      : undefined
+                  }
                 >
                   <StepHost step={wizard.activeStep} />
                 </WizardChrome>
