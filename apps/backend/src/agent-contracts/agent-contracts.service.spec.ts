@@ -1,3 +1,5 @@
+import { AgentContractCommissionService } from './agent-contract-commissions';
+import { AGENT_CONTRACT_TEMPLATES } from './agent-contract-templates';
 import { AgentContractsService } from './agent-contracts.service';
 import { AgentContractProfileService } from './agent-contract-profile.service';
 
@@ -116,7 +118,7 @@ describe('AgentContractsService ensure', () => {
       boldsign as never,
       {} as never,
       { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
-      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '10', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
 
     await service.ensureForUser('u1');
@@ -128,7 +130,7 @@ describe('AgentContractsService ensure', () => {
         { id: 'rep_last_name', value: 'Agent' },
         { id: 'rep_first_name', value: 'Sam' },
         { id: 'referred_by', value: 'N/A' },
-        { id: 'rep_commission', value: '1%' },
+        { id: 'rep_commission', value: '10' },
         { id: 'rep_id_type', value: 'passport' },
         { id: 'rep_id_number', value: 'AB123' },
         { id: 'rep_id_issue_date', value: '2020-01-15' },
@@ -162,7 +164,7 @@ describe('AgentContractsService ensure', () => {
       boldsign as never,
       {} as never,
       { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
-      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '10', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
 
     await service.ensureForUser('u1', {
@@ -204,7 +206,7 @@ describe('AgentContractsService email-only signer (no phone required)', () => {
       boldsign as never,
       {} as never,
       { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
-      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '10', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
     return { service, boldsign };
   }
@@ -273,7 +275,7 @@ describe('AgentContractsService send gate', () => {
       boldsign as never,
       {} as never,
       { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
-      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '10', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
     return { service, boldsign, db };
   }
@@ -364,7 +366,7 @@ describe('AgentContractsService status', () => {
       boldsign as never,
       {} as never,
       { get: jest.fn().mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }) } as never,
-      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '1%', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
+      { labelsFor: jest.fn().mockResolvedValue({ repCommission: '10', deliveryBase: '80%', revenuePerKm: '80%' }) } as never
     );
     return { service, boldsign, db };
   }
@@ -458,4 +460,100 @@ describe('AgentContractProfileService.verifyEmailAfterSign', () => {
     await profiles.verifyEmailAfterSign('a1', 'agent@example.com');
     expect(hasura.executeMutation).not.toHaveBeenCalled();
   });
+});
+
+describe('AgentContractsService commission sent to BoldSign', () => {
+  const markets = [
+    ['CM', 'XAF'],
+    ['CA', 'CAD'],
+    ['CD', 'CDF'],
+    ['TG', 'XOF'],
+    ['FR', 'EUR'],
+  ] as const;
+  const cases = markets.flatMap(([country, currency]) =>
+    (['en', 'fr'] as const).flatMap((language) =>
+      [false, true].map((retry) => ({ country, currency, language, retry }))
+    )
+  );
+
+  it.each(cases)(
+    'sends 10 for $country ($currency), $language, pending retry: $retry',
+    async ({ country, currency, language, retry }) => {
+      const profile = {
+        userId: 'u1',
+        agentId: 'a1',
+        agentCode: 'X1',
+        email: 'agent@example.com',
+        phone: '',
+        firstName: 'Sam',
+        lastName: 'Agent',
+        signerName: 'Sam Agent',
+        preferredLanguage: language,
+        country,
+        addressCountry: null,
+        addressLine: null,
+        city: null,
+        referralCode: null,
+      };
+      const pending = {
+        id: 'c-pending',
+        agent_id: 'a1',
+        status: 'not_sent',
+        boldsign_document_id: 'pending:a1:1',
+        prefill_snapshot: { ...completeDetails, language },
+      };
+      const db = {
+        getInFlight: jest.fn().mockResolvedValue(retry ? pending : null),
+        getLatest: jest.fn().mockResolvedValue(null),
+        hasSigned: jest.fn().mockResolvedValue(false),
+        insertContract: jest
+          .fn()
+          .mockImplementation(async (row) => ({ id: 'c-new', ...row })),
+        updateContract: jest.fn().mockResolvedValue(undefined),
+      };
+      const boldsign = {
+        isConfigured: jest.fn().mockReturnValue(true),
+        sendUsingTemplate: jest.fn().mockResolvedValue({ documentId: 'doc-new' }),
+      };
+      const hasura = {
+        executeQuery: jest.fn().mockImplementation(async (query: string) => {
+          if (query.includes('CurrencyByCountry')) {
+            return { supported_country_states: [{ currency_code: currency }] };
+          }
+          return {
+            delivery: [],
+            representative_commission_grids: [],
+          };
+        }),
+      };
+      const service = new AgentContractsService(
+        db as never,
+        { isRequired: jest.fn().mockResolvedValue(true) } as never,
+        { forUser: jest.fn().mockResolvedValue(profile) } as never,
+        boldsign as never,
+        {} as never,
+        {
+          get: jest
+            .fn()
+            .mockReturnValue({ expirationDays: 30, reminderIntervalDays: 3 }),
+        } as never,
+        new AgentContractCommissionService(hasura as never)
+      );
+
+      await service.ensureForUser('u1', { language, ...completeDetails });
+
+      expect(boldsign.sendUsingTemplate).toHaveBeenCalledTimes(1);
+      const sent = boldsign.sendUsingTemplate.mock.calls[0][0];
+      expect(sent.templateId).toBe(
+        AGENT_CONTRACT_TEMPLATES[
+          language === 'fr' ? 'representative_fr' : 'representative_en'
+        ].boldsignTemplateId
+      );
+      expect(
+        sent.existingFormFields.filter(
+          (field: { id: string }) => field.id === 'rep_commission'
+        )
+      ).toEqual([{ id: 'rep_commission', value: '10' }]);
+    }
+  );
 });

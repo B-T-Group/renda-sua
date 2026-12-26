@@ -1,3 +1,5 @@
+import { currencyDecimals } from '../orders/fee-percent.util';
+
 export interface CommissionGridTier {
   minMonthlySales: number;
   maxMonthlySales: number | null;
@@ -43,7 +45,7 @@ export interface StatementMath {
 }
 
 export function roundGridAmount(amount: number, currency: string): number {
-  if (currency === 'CAD' || currency === 'USD') {
+  if (currencyDecimals(currency) > 0) {
     return Math.round(amount * 100) / 100;
   }
   return Math.round(amount);

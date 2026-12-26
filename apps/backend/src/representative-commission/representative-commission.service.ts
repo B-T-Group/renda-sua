@@ -11,7 +11,7 @@ import {
   readPortfolioEnabled,
   shouldReplaceLegacySalePay,
 } from './portfolio-commission-flag';
-import { RepresentativeCommissionGridService, type StoredCommissionGrid } from './representative-commission-grid.service';
+import { defaultCommissionGrid, RepresentativeCommissionGridService, type StoredCommissionGrid } from './representative-commission-grid.service';
 import {
   computeStatement,
   eligibleOrderAmount,
@@ -100,22 +100,22 @@ export class RepresentativeCommissionService {
     if (!(await this.enabled(order.countryCode, at))) return;
     const business = await this.loadBusiness(order.businessId);
     if (!business?.referred_by_agent_id || !business.merchant_agreement_accepted_at) return;
-    const grid = await this.grids.loadFor(order.currency, at);
-    if (!grid || (await this.blocked(business, grid, order.completedAt))) return;
+    const grid =
+      (await this.grids.loadFor(order.currency, at)) ?? defaultCommissionGrid(order.currency);
+    if (await this.blocked(business, grid, order.completedAt)) return;
     await this.insertAccrual(order, business);
   }
 
   async replacesLegacy(
     country: string | null,
-    currency: string,
+    _currency: string,
     at: Date
   ): Promise<boolean> {
     const on = await readPortfolioEnabled(
       flagReader(this.configurations),
       country
     );
-    const grid = await this.grids.loadFor(currency, at);
-    return shouldReplaceLegacySalePay(on, at, !!grid);
+    return shouldReplaceLegacySalePay(on, at);
   }
 
   async previewForAgent(
@@ -224,11 +224,15 @@ export class RepresentativeCommissionService {
   private async gridForPeriod(
     currency: string,
     period: { start: string; end: string }
-  ): Promise<StoredCommissionGrid | null> {
+  ): Promise<StoredCommissionGrid> {
     const opening = await this.grids.loadFor(currency, doualaNoon(period.start));
     if (opening) return opening;
     const end = doualaMidnight(period.end).getTime() - 1;
-    return this.grids.loadFor(currency, new Date(Math.min(Date.now(), end)));
+    const closing = await this.grids.loadFor(
+      currency,
+      new Date(Math.min(Date.now(), end))
+    );
+    return closing ?? defaultCommissionGrid(currency);
   }
 
   private async enabled(country: string | null, at: Date = new Date()): Promise<boolean> {
@@ -562,7 +566,7 @@ export class RepresentativeCommissionService {
   private async insertStatement(
     agentId: string,
     currency: string,
-    gridId: string,
+    gridId: string | null,
     month: PortfolioCommissionMonth
   ): Promise<string | null> {
     const result = await this.hasura.executeQuery(insertStatementMutation(), {
@@ -636,6 +640,22 @@ export class RepresentativeCommissionService {
     registrations: number,
     statementId: string | null
   ) {
+    // Flat grids disable fixed bonuses. Do not record zero-value premiums:
+    // premium records are unique per subject and would block a later bonus.
+    if (
+      grid.activationAmount <= 0 &&
+      grid.fastStartAmount <= 0 &&
+      grid.courierAmount <= 0 &&
+      grid.ambassadorAmount <= 0
+    ) {
+      return {
+        activationCount: 0,
+        fastStartEarned: 0,
+        quarterlyEarned: 0,
+        recruitmentAmount: 0,
+        premiums: [] as PremiumDraft[],
+      };
+    }
     const activation = await this.activationAward(agentId, currency, period, grid, statementId);
     const fastStart = await this.fastStartAward(agentId, currency, period, grid, statementId);
     const recruitment = await this.recruitmentAwards(agentId, currency, period, grid, statementId);
@@ -1003,7 +1023,7 @@ function viewFrom(grid: StoredCommissionGrid, month: PortfolioCommissionMonth): 
 function statementObject(
   agentId: string,
   currency: string,
-  gridId: string,
+  gridId: string | null,
   month: PortfolioCommissionMonth
 ) {
   return {
