@@ -15,6 +15,25 @@ import type { UrlImportSession } from './url-import.types';
 
 const SESSION_KEY_PREFIX = 'url_import:session:';
 const RATE_LIMIT_KEY_PREFIX = 'url_import:ratelimit:';
+const MIN_RETRY_AFTER_SECONDS = 60;
+
+// Atomic so concurrent refunds can never create a negative counter.
+// DECR preserves the existing expiry; the key is removed when it reaches zero.
+const REFUND_RATE_LIMIT_SCRIPT = `
+local current = tonumber(redis.call('GET', KEYS[1]) or '0') or 0
+if current <= 0 then
+  return 0
+end
+if current == 1 then
+  redis.call('DEL', KEYS[1])
+  return 0
+end
+return redis.call('DECR', KEYS[1])
+`;
+
+function toRetryAfterSeconds(ms: number): number {
+  return Math.max(MIN_RETRY_AFTER_SECONDS, Math.ceil(ms / 1000));
+}
 
 @Injectable()
 export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
@@ -107,19 +126,42 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
   async checkAndRecordScanRateLimit(businessId: string): Promise<{
     allowed: boolean;
     remaining: number;
+    retryAfterSeconds: number;
   }> {
     const now = Date.now();
     if (this.redis?.isReady) {
       try {
         const key = RATE_LIMIT_KEY_PREFIX + businessId;
         const count = await this.redis.incr(key);
+        let ttl = URL_IMPORT_RATE_LIMIT_WINDOW_MS;
         if (count === 1) {
           await this.redis.pExpire(key, URL_IMPORT_RATE_LIMIT_WINDOW_MS);
+        } else {
+          ttl = await this.redis.pTTL(key);
+          if (ttl < 0) {
+            await this.redis.pExpire(key, URL_IMPORT_RATE_LIMIT_WINDOW_MS);
+            ttl = URL_IMPORT_RATE_LIMIT_WINDOW_MS;
+          }
         }
         const allowed = count <= URL_IMPORT_RATE_LIMIT_PER_HOUR;
+        if (!allowed) {
+          // Rejected attempts must not inflate the counter, otherwise refunding
+          // a failed scan would not free a slot for the business.
+          try {
+            await this.redis.eval(REFUND_RATE_LIMIT_SCRIPT, {
+              keys: [key],
+              arguments: [],
+            });
+          } catch {
+            this.logger.warn(
+              'Failed to undo rejected url-import rate limit attempt'
+            );
+          }
+        }
         return {
           allowed,
           remaining: Math.max(0, URL_IMPORT_RATE_LIMIT_PER_HOUR - count),
+          retryAfterSeconds: allowed ? 0 : toRetryAfterSeconds(ttl),
         };
       } catch {
         // fall through to memory limiter
@@ -132,14 +174,39 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
     );
     if (recent.length >= URL_IMPORT_RATE_LIMIT_PER_HOUR) {
       this.memoryRateLimits.set(businessId, recent);
-      return { allowed: false, remaining: 0 };
+      const oldest = Math.min(...recent);
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: toRetryAfterSeconds(
+          oldest + URL_IMPORT_RATE_LIMIT_WINDOW_MS - now
+        ),
+      };
     }
     recent.push(now);
     this.memoryRateLimits.set(businessId, recent);
     return {
       allowed: true,
       remaining: Math.max(0, URL_IMPORT_RATE_LIMIT_PER_HOUR - recent.length),
+      retryAfterSeconds: 0,
     };
+  }
+
+  async refundScanRateLimit(businessId: string): Promise<void> {
+    if (this.redis?.isReady) {
+      await this.redis.eval(REFUND_RATE_LIMIT_SCRIPT, {
+        keys: [RATE_LIMIT_KEY_PREFIX + businessId],
+        arguments: [],
+      });
+      return;
+    }
+    const timestamps = this.memoryRateLimits.get(businessId);
+    if (timestamps && timestamps.length > 0) {
+      timestamps.pop();
+      if (timestamps.length === 0) {
+        this.memoryRateLimits.delete(businessId);
+      }
+    }
   }
 
   private pruneMemorySessions(): void {

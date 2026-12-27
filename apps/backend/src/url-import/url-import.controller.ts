@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  HttpException,
   HttpStatus,
   Param,
   Post,
@@ -55,16 +56,36 @@ export class UrlImportController {
   async startScan(
     @ReqContext() ctx: RequestContext,
     @Query('businessId') businessId: string | undefined,
-    @Body() body: ScanUrlImportDto
+    @Body() body: ScanUrlImportDto,
+    @Res({ passthrough: true }) res?: Response
   ) {
     const user = await this.hasuraUserService.getUser(ctx);
     const access = await this.accessService.resolveAccess(businessId);
-    const data = await this.urlImportService.startScan(
-      access.targetBusinessId,
-      user.id,
-      body
-    );
-    return { success: true, data };
+    try {
+      const data = await this.urlImportService.startScan(
+        access.targetBusinessId,
+        user.id,
+        body
+      );
+      return { success: true, data };
+    } catch (err) {
+      if (
+        err instanceof HttpException &&
+        err.getStatus() === HttpStatus.TOO_MANY_REQUESTS
+      ) {
+        const errorBody = err.getResponse();
+        if (
+          typeof errorBody === 'object' &&
+          errorBody !== null &&
+          'retryAfterSeconds' in errorBody &&
+          typeof errorBody.retryAfterSeconds === 'number'
+        ) {
+          res?.setHeader('Retry-After', String(errorBody.retryAfterSeconds));
+        }
+      }
+
+      throw err;
+    }
   }
 
   @Get('sessions/:sessionId')

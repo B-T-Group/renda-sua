@@ -129,48 +129,60 @@ export class UrlImportService {
 
     const rateLimit = await this.sessionStore.checkAndRecordScanRateLimit(businessId);
     if (!rateLimit.allowed) {
+      const retryAfterSeconds = Math.max(60, Math.ceil(rateLimit.retryAfterSeconds || 60));
+      const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+      const message = `Too many URL import scans. Please try again in about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
       throw new HttpException(
         {
           success: false,
-          error: 'Too many URL import scans. Please wait a bit before scanning again.',
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          error: message,
+          message,
           code: URL_IMPORT_ERROR_CODES.RATE_LIMITED,
+          retryAfterSeconds,
         },
         HttpStatus.TOO_MANY_REQUESTS
       );
     }
 
-    const businessCurrency =
-      (await this.hasuraSystemService.resolveBusinessCurrency(businessId)) || 'XAF';
+    let session: UrlImportSession;
+    try {
+      const businessCurrency =
+        (await this.hasuraSystemService.resolveBusinessCurrency(businessId)) || 'XAF';
 
-    const now = new Date().toISOString();
-    const session: UrlImportSession = {
-      sessionId: randomUUID(),
-      businessId,
-      userId,
-      sourceUrl: parsedUrl.toString(),
-      finalUrl: null,
-      businessCurrency,
-      status: 'scanning',
-      progress: 10,
-      stage: 'fetching_page',
-      errorCode: null,
-      errorMessage: null,
-      maxProducts: MAX_URL_IMPORT_PRODUCTS,
-      totalFoundBeforeCap: 0,
-      removedIntraPageDuplicates: 0,
-      truncatedByCap: false,
-      aiCleanupAvailable: false,
-      candidates: [],
-      createStatus: 'idle',
-      createProgress: 0,
-      createTotalSelected: 0,
-      createCompletedCount: 0,
-      createResults: [],
-      createdAt: now,
-      updatedAt: now,
-    };
+      const now = new Date().toISOString();
+      session = {
+        sessionId: randomUUID(),
+        businessId,
+        userId,
+        sourceUrl: parsedUrl.toString(),
+        finalUrl: null,
+        businessCurrency,
+        status: 'scanning',
+        progress: 10,
+        stage: 'fetching_page',
+        errorCode: null,
+        errorMessage: null,
+        maxProducts: MAX_URL_IMPORT_PRODUCTS,
+        totalFoundBeforeCap: 0,
+        removedIntraPageDuplicates: 0,
+        truncatedByCap: false,
+        aiCleanupAvailable: false,
+        candidates: [],
+        createStatus: 'idle',
+        createProgress: 0,
+        createTotalSelected: 0,
+        createCompletedCount: 0,
+        createResults: [],
+        createdAt: now,
+        updatedAt: now,
+      };
 
-    await this.sessionStore.saveSession(session);
+      await this.sessionStore.saveSession(session);
+    } catch (err) {
+      await this.refundFailedScan(businessId);
+      throw err;
+    }
 
     // Kick off async extraction without blocking HTTP response
     void this.runScan(session).catch((err) => {
@@ -318,7 +330,26 @@ export class UrlImportService {
     };
   }
 
+  private async refundFailedScan(businessId: string): Promise<void> {
+    try {
+      await this.sessionStore.refundScanRateLimit(businessId);
+    } catch (err) {
+      this.logger.warn(
+        'Failed to refund url-import scan quota for business ' +
+          businessId +
+          ': ' +
+          (err instanceof Error ? err.message : String(err))
+      );
+    }
+  }
+
   async runScan(session: UrlImportSession): Promise<void> {
+    let refunded = false;
+    const refundOnce = async () => {
+      if (refunded) return;
+      refunded = true;
+      await this.refundFailedScan(session.businessId);
+    };
     try {
       const fetched = await safeUrlFetch(session.sourceUrl, {
         maxBytes: URL_IMPORT_MAX_HTML_BYTES,
@@ -402,6 +433,8 @@ export class UrlImportService {
         session.errorMessage =
           'No products could be found on this page. Try a direct product or collection link, or add items from photos instead.';
         session.updatedAt = new Date().toISOString();
+        // Refund before publishing the failure so an immediate retry sees the restored quota.
+        await refundOnce();
         await this.sessionStore.saveSession(session);
         return;
       }
@@ -494,6 +527,7 @@ export class UrlImportService {
       session.errorCode = code;
       session.errorMessage = message;
       session.updatedAt = new Date().toISOString();
+      await refundOnce();
       await this.sessionStore.saveSession(session);
     }
   }
