@@ -11,6 +11,7 @@ import type {
 } from '../types/inventoryCatalog';
 import type { CatalogStore } from '../types/stores';
 import { filterFoodCatalogItems } from '../utils/foodAvailability';
+import { useRefreshOnPricingChange } from './useRefreshOnPricingChange';
 
 const PAGE_SIZE = 25;
 
@@ -231,6 +232,10 @@ export function useInventoryCatalog({
   }, [loading, loadingMore, page, totalPages, runFetch]);
 
   const refetch = useCallback(() => runFetch(1, false), [runFetch]);
+  const markPricingFresh = useRefreshOnPricingChange(refetch, enabled);
+  useEffect(() => {
+    markPricingFresh();
+  }, [runFetch, enabled, markPricingFresh]);
 
   return {
     items,
