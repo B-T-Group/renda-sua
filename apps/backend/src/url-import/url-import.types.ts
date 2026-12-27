@@ -1,4 +1,30 @@
+import type { WeightUnit } from '../common/weight-units';
 import type { UrlImportErrorCode } from './url-import.constants';
+
+export interface UrlImportProductAttributes {
+  weight?: number | null;
+  weightUnit?: WeightUnit | null;
+  dimensions?: string | null;
+  color?: string | null;
+  model?: string | null;
+  barcodeValues?: string[] | null;
+  isSizeRequired?: boolean | null;
+  isUsed?: boolean | null;
+  isFoodItem?: boolean | null;
+  isFragile?: boolean | null;
+  isPerishable?: boolean | null;
+  requiresSpecialHandling?: boolean | null;
+}
+
+export type UrlImportEditableField =
+  | 'description'
+  | 'brand'
+  | 'category'
+  | 'weight'
+  | 'dimensions'
+  | 'color'
+  | 'model'
+  | 'isUsed';
 
 export type UrlImportDuplicateStatus = 'none' | 'exact' | 'similar';
 
@@ -11,7 +37,7 @@ export type UrlImportCreateStatus =
   | 'partial'
   | 'failed';
 
-export interface ExtractedRawProduct {
+export interface ExtractedRawProduct extends UrlImportProductAttributes {
   name: string;
   description?: string | null;
   brand?: string | null;
@@ -24,7 +50,7 @@ export interface ExtractedRawProduct {
   source: 'shopify_json' | 'shopify_html' | 'json_ld' | 'woocommerce' | 'opengraph' | 'ai';
 }
 
-export interface UrlImportCandidate {
+export interface UrlImportCandidate extends UrlImportProductAttributes {
   candidateId: string;
   name: string;
   description: string;
@@ -50,6 +76,8 @@ export interface UrlImportCandidate {
   duplicateReason: 'provenance' | 'sku' | 'exact_name' | 'similar_name' | null;
   variantCount: number;
   selectedByDefault: boolean;
+  enrichment?: { status: 'enriched' | 'fallback'; language: 'en' | 'fr' };
+  merchantEditedFields?: UrlImportEditableField[];
 }
 
 export interface UrlImportCreatedItemResult {
@@ -61,6 +89,13 @@ export interface UrlImportCreatedItemResult {
   sku?: string | null;
   error?: string;
   errorCode?: UrlImportErrorCode;
+  /** Exact values saved on the draft, including any completed AI enrichment. */
+  details?: UrlImportProductAttributes & {
+    description: string;
+    brand: string | null;
+    categoryName: string;
+    subCategoryName: string;
+  };
 }
 
 export interface UrlImportSession {
@@ -86,6 +121,7 @@ export interface UrlImportSession {
   createTotalSelected: number;
   createCompletedCount: number;
   createResults: UrlImportCreatedItemResult[];
+  enrichmentAttempts?: number;
   createdAt: string;
   updatedAt: string;
 }

@@ -10,6 +10,7 @@ import {
   Query,
   Res,
   UseGuards,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -29,6 +30,7 @@ import type { RequestContext } from '../auth/request-context';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import {
   CreateUrlImportItemsDto,
+  EnrichUrlImportDto,
   ScanUrlImportDto,
 } from './dto/url-import.dto';
 import { UrlImportService } from './url-import.service';
@@ -130,6 +132,36 @@ export class UrlImportController {
     res.setHeader('Cache-Control', 'private, max-age=1800');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(buffer);
+  }
+
+  @Post('sessions/:sessionId/enrich')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { limit: 10, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Free AI autofill for selected URL import candidates',
+  })
+  @ApiParam({ name: 'sessionId', format: 'uuid' })
+  @ApiQuery({ name: 'businessId', required: false })
+  @ApiBody({ type: EnrichUrlImportDto })
+  async enrichSelected(
+    @Param('sessionId') sessionId: string,
+    @Query('businessId') businessId: string | undefined,
+    @Body(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      })
+    )
+    body: EnrichUrlImportDto
+  ) {
+    const access = await this.accessService.resolveAccess(businessId);
+    const data = await this.urlImportService.enrichSelected(
+      access.targetBusinessId,
+      sessionId,
+      body
+    );
+    return { success: true, data };
   }
 
   @Post('sessions/:sessionId/create')
