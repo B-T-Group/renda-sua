@@ -1,28 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
 const MAX_PLAY_THROUGH_COUNT = 2;
+const REEL_FORWARD_BUFFER_SECONDS = 6;
+
+function reelSource(uri: string) {
+  const path = uri.split(/[?#]/, 1)[0].toLowerCase();
+  return path.endsWith('.m3u8') ? { uri, contentType: 'hls' as const } : uri;
+}
 
 export interface ReelPlayerNativeProps {
   uri: string;
   active: boolean;
   muted?: boolean;
   posterUri?: string | null;
-  preloadUri?: string | null;
   /** Fired after the reel has played through this many times (default 2). */
   onMaxLoopsReached?: () => void;
   onDoubleTap?: () => void;
-}
-
-function PreloadPlayer({ uri }: { uri: string }) {
-  useVideoPlayer(uri, (player) => {
-    player.pause();
-  });
-  return null;
 }
 
 /** Only import this file when `isExpoVideoAvailable()` is true. */
@@ -30,7 +28,7 @@ export function ReelPlayerNative({
   uri,
   active,
   muted = true,
-  preloadUri,
+  posterUri,
   onMaxLoopsReached,
   onDoubleTap,
 }: ReelPlayerNativeProps) {
@@ -41,7 +39,11 @@ export function ReelPlayerNative({
   const onMaxLoopsRef = useRef(onMaxLoopsReached);
   onMaxLoopsRef.current = onMaxLoopsReached;
 
-  const player = useVideoPlayer(uri, (p) => {
+  const [firstFrameUri, setFirstFrameUri] = useState<string | null>(null);
+  const player = useVideoPlayer(reelSource(uri), (p) => {
+    p.bufferOptions = {
+      preferredForwardBufferDuration: REEL_FORWARD_BUFFER_SECONDS,
+    };
     p.loop = true;
     p.muted = muted;
   });
@@ -76,6 +78,14 @@ export function ReelPlayerNative({
     return () => sub.remove();
   }, [active, player]);
 
+  // Fallback in case the native view misses the first-frame event.
+  useEffect(() => {
+    const sub = player.addListener('playingChange', ({ isPlaying }) => {
+      if (isPlaying) setFirstFrameUri(uri);
+    });
+    return () => sub.remove();
+  }, [player, uri]);
+
   const paused = active && userPaused;
 
   return (
@@ -102,7 +112,6 @@ export function ReelPlayerNative({
         paused ? t('reels.play', 'Play') : t('reels.pause', 'Pause')
       }
     >
-      {preloadUri && preloadUri !== uri ? <PreloadPlayer uri={preloadUri} /> : null}
       {showHeart ? (
         <Animated.View
           entering={ZoomIn.duration(200)}
@@ -118,7 +127,16 @@ export function ReelPlayerNative({
         contentFit="cover"
         nativeControls={false}
         allowsPictureInPicture={false}
+        onFirstFrameRender={() => setFirstFrameUri(uri)}
       />
+      {posterUri && firstFrameUri !== uri ? (
+        <Image
+          source={{ uri: posterUri }}
+          style={styles.poster}
+          resizeMode="cover"
+          testID="reel-player-loading-poster"
+        />
+      ) : null}
       {paused ? (
         <View style={styles.pauseOverlay} pointerEvents="none">
           <View style={styles.playBadge}>
@@ -139,6 +157,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   video: { flex: 1, width: '100%', height: '100%' },
+  poster: { ...StyleSheet.absoluteFillObject, pointerEvents: 'none' },
   pauseOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',

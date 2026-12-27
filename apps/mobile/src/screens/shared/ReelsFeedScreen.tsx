@@ -250,7 +250,6 @@ function ReelsFeedScreen({ hideBack = false }: ReelsFeedScreenProps) {
         {item.video_url ? (
           <ReelPlayer
             uri={item.video_url}
-            preloadUri={items[index + 1]?.video_url}
             active={isFocused && index === activeIndex}
             muted={muted}
             posterUri={item.thumbnail_url}
