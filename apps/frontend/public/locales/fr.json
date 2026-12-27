@@ -7069,7 +7069,7 @@
     "bannerSubtitle": "Téléchargez l’application Rendasua pour la meilleure expérience d’achat",
     "promoTileTitle": "Mieux dans l’appli",
     "promoTileTracking": "Suivi de livraison en direct",
-    "promoTilePin": "Livraison PIN sécurisée",
+    "promoTilePin": "Confirmation de réception dans l’application",
     "promoTileNotifs": "Notifications instantanées",
     "downloadFree": "Télécharger gratuitement",
     "appPromoTileLabel": "Télécharger l’application Rendasua",
@@ -7113,7 +7113,7 @@
     "refundPolicy": {
       "window": {
         "q": "Quand puis-je demander un remboursement ?",
-        "a": "Vous pouvez envoyer une demande dans les 3 jours calendaires suivant la finalisation de la commande (livraison confirmée avec votre code PIN). Passé ce délai, contactez le support ou l’entreprise directement."
+        "a": "Vous pouvez envoyer une demande dans les 3 jours calendaires suivant la finalisation de la commande. Passé ce délai, contactez le support ou l’entreprise directement."
       },
       "process": {
         "q": "Comment fonctionne le processus de remboursement ?",
@@ -7147,7 +7147,7 @@
       },
       "deliveryCompletion": {
         "q": "Comment ma livraison est-elle finalisée ?",
-        "a": "Vous pouvez ajouter des instructions de livraison (ex. nom du bâtiment, point de repère, étage) lors de la commande ou dans votre adresse pour que l’agent vous trouve facilement. L’agent peut aussi vous appeler si besoin. À son arrivée, il vous demandera un code PIN. Vous recevez ce code dans les détails de votre commande ou via l’application—communiquez-le à l’agent pour qu’il puisse finaliser la livraison. Une fois le PIN saisi, la livraison est marquée comme terminée et les paiements sont débloqués pour l’entreprise et l’agent."
+        "a": "Vous pouvez ajouter des instructions de livraison (ex. nom du bâtiment, point de repère, étage) lors de la commande ou dans votre adresse pour que l’agent vous trouve facilement. L’agent peut aussi vous appeler si besoin. Quand l’agent vous remet la commande, il la marque comme livrée. Confirmez ensuite la réception dans l’application, ou signalez un problème. Votre livraison n’est pas terminée tant que vous ne l’avez pas dit."
       }
     },
     "agent": {
@@ -7169,7 +7169,7 @@
       },
       "completeDelivery": {
         "q": "Comment finaliser une livraison ?",
-        "a": "Utilisez l’adresse de livraison et les éventuelles instructions du client (ex. bâtiment, point de repère) pour le trouver. Vous pouvez aussi appeler le client pour vous orienter. Sur place, demandez-lui son code PIN de livraison—il l’obtient dans les détails de sa commande ou via l’application. Saisissez le PIN dans l’application pour marquer la livraison comme terminée. Une fois le PIN confirmé, la commande est clôturée et les paiements sont transférés à l’entreprise et à vous (votre retenue est libérée et vos frais de livraison sont crédités)."
+        "a": "Utilisez l’adresse de livraison et les éventuelles instructions du client (ex. bâtiment, point de repère) pour le trouver. Vous pouvez aussi appeler le client pour vous orienter. Quand vous remettez la commande, appuyez sur Marquer comme livrée dans l’application. Le client confirme ensuite la réception."
       }
     },
     "business": {
@@ -8060,7 +8060,7 @@
     "overwriteCode": {
       "button": "Générer un code de contournement",
       "title": "Code de contournement de livraison",
-      "shareWithAgent": "Communiquez ce code à l’agent de livraison pour qu’il puisse finaliser la commande sans le code du client.",
+      "shareWithAgent": "Communiquez ce code à l’agent de livraison pour qu’il puisse finaliser la commande.",
       "generated": "Code de contournement généré. Communiquez-le à l’agent.",
       "error": "Échec de la génération du code de contournement"
     },
@@ -8631,16 +8631,16 @@
       "readyDeliveryClient": "En attente qu’un livreur prenne votre commande.",
       "readyDeliveryBusiness": "En attente qu’un agent prenne cette livraison.",
       "readyAgent": "Prenez cette commande pour démarrer la livraison.",
-      "inDeliveryClient": "Votre commande est en route. Ayez votre code PIN prêt.",
+      "inDeliveryClient": "Votre commande est en route.",
       "inDeliveryAgent": "Continuez le parcours de livraison.",
       "pickUpAgent": "Récupérez cette commande chez le commerçant pour continuer la livraison.",
       "outForDeliveryAgent": "Marquez la commande en cours de livraison lorsque vous vous dirigez vers le client.",
       "inDeliveryBusiness": "Un agent livre cette commande.",
-      "ofdClientPin": "Envoyez votre code PIN dans la discussion pour finaliser la livraison.",
+      "ofdClientPin": "Votre commande arrive. Restez disponible pour le livreur.",
       "ofdClient": "Votre commande arrive. Restez disponible pour le livreur.",
-      "ofdAgent": "Saisissez le code PIN du client pour terminer la livraison.",
+      "ofdAgent": "Marquez comme livrée, puis attendez la confirmation du client.",
       "ofdAgentMark": "Marquez comme livrée, puis attendez la confirmation du client.",
-      "ofdBusiness": "Générez un code de remplacement si le client ne peut pas partager son code.",
+      "ofdBusiness": "Le livreur marque la livraison ; le client confirme la réception.",
       "ofdBusinessConfirm": "Le livreur marque la livraison ; le client confirme la réception.",
       "awaitingClientConfirm": "Confirmez la réception ou signalez un problème.",
       "awaitingAgentConfirm": "En attente de la confirmation du client.",
@@ -8696,7 +8696,7 @@
       "error": "Impossible de marquer la commande comme prête. Veuillez réessayer."
     },
     "outForRecipient": "Pour {{name}}",
-    "recipientNotifiedNotice": "{{name}} reçoit le suivi et le code de livraison par SMS. Aucune connexion de votre part n’est nécessaire.",
+    "recipientNotifiedNotice": "{{name}} reçoit le suivi par SMS. Aucune connexion de votre part n’est nécessaire.",
     "deliveryContactRecipient": "Destinataire",
     "recipientReceives": "Reçoit cette commande",
     "orderedBy": "Commandé par {{name}}",
@@ -10613,15 +10613,15 @@
     },
     "recipient": {
       "title": "Qui reçoit cette commande ?",
-      "subtitle": "Cette personne reçoit le suivi et le code de livraison par SMS — aucun compte Rendasua requis.",
+      "subtitle": "Cette personne reçoit le suivi par SMS — aucun compte Rendasua requis.",
       "name": "Nom complet du destinataire",
       "nameRequired": "Le livreur a besoin d’un nom pour remettre la commande.",
       "phone": "Numéro du destinataire",
       "phoneRequired": "Un numéro local du pays de livraison est requis.",
-      "phoneHelp": "Le suivi et le code de livraison sont envoyés à ce numéro.",
+      "phoneHelp": "Le suivi est envoyé à ce numéro.",
       "whatsapp": "Envoyer ses notifications sur WhatsApp",
       "whatsappHelp": "Nous basculons sur SMS si WhatsApp échoue.",
-      "pinNotice": "Le destinataire reçoit son propre code de livraison et le donne au livreur à la remise. Vous le voyez aussi dans votre commande.",
+      "pinNotice": "Le destinataire reçoit le suivi par SMS. Vous pouvez toujours suivre la commande ici.",
       "selectSaved": "Sélectionner un destinataire enregistré",
       "addNew": "Ajouter nouveau",
       "noSaved": "Aucun destinataire enregistré. Ajoutez-en un ci-dessous.",
@@ -10932,8 +10932,8 @@
         "desc": "Chattez directement avec l’entreprise ou votre agent à tout moment."
       },
       "pin": {
-        "title": "Livraison PIN sécurisée",
-        "desc": "Partagez un code PIN à 4 chiffres avec l’agent pour confirmer la livraison sécurisée."
+        "title": "Confirmer la réception",
+        "desc": "Quand votre commande arrive, confirmez la réception dans l’application. Votre livraison n’est pas terminée tant que vous ne l’avez pas dit."
       },
       "success": {
         "title": "Tout le monde gagne",
@@ -10954,7 +10954,7 @@
           "browse": "Parcourir et commander — ou réserver une location",
           "tracking": "Suivi de livraison en temps réel",
           "chat": "Chattez avec les entreprises et les agents",
-          "pin": "Vérification PIN de livraison sécurisée",
+          "pin": "Confirmation de réception dans l’application",
           "addresses": "Plusieurs adresses de livraison",
           "notifications": "Notifications push instantanées"
         }
@@ -10984,7 +10984,7 @@
           "requests": "Recevoir et gérer les demandes de livraison",
           "navigation": "Navigation intégrée efficace",
           "chat": "Chattez avec les entreprises et les clients",
-          "pin": "Vérification PIN de livraison sécurisée",
+          "pin": "Le client confirme la réception dans l’application",
           "tracking": "Historique et suivi des livraisons",
           "flexible": "Flexible, fixez vos propres heures"
         }
@@ -10998,8 +10998,8 @@
         "desc": "Regardez votre livraison se déplacer sur une carte en direct."
       },
       "pin": {
-        "title": "PIN de livraison sécurisé",
-        "desc": "Chaque livraison est confirmée avec un PIN à 4 chiffres — sans PIN, pas de remise."
+        "title": "Confirmation de réception",
+        "desc": "Quand votre commande arrive, confirmez la réception dans l’application. Votre livraison n’est pas terminée tant que vous ne l’avez pas dit."
       },
       "messaging": {
         "title": "Messagerie intégrée",
@@ -11047,7 +11047,7 @@
         "flexible": "Horaires flexibles — travaillez quand vous voulez",
         "navigation": "Navigation intégrée efficace",
         "chat": "Chattez avec les entreprises et les clients",
-        "pin": "Vérification PIN de livraison sécurisée",
+        "pin": "Le client confirme la réception dans l’application",
         "tracking": "Historique et suivi des livraisons complets",
         "earn": "Gagnez par livraison — sans plafond"
       }
@@ -11059,7 +11059,7 @@
       "benefits": {
         "tracking": "Suivi des commandes en temps réel sur une carte en direct",
         "notifications": "Notifications push instantanées pour chaque mise à jour",
-        "pin": "Vérification PIN de livraison sécurisée",
+        "pin": "Confirmation de réception dans l’application",
         "checkout": "Paiement plus rapide avec les adresses enregistrées"
       },
       "mockupCaption": "Exemple en cours de livraison"
@@ -11089,8 +11089,8 @@
         "answer": "Téléchargez l’application Rendasua, inscrivez-vous en tant qu’agent de livraison et commencez à accepter des demandes."
       },
       "pinDelivery": {
-        "question": "Qu’est-ce que le PIN de livraison ?",
-        "answer": "Un PIN de livraison est un code sécurisé à 4 chiffres partagé avec vous lorsque votre commande est en route."
+        "question": "Comment ma livraison est-elle confirmée ?",
+        "answer": "Quand le livreur vous remet votre commande, il la marque comme livrée. Vous confirmez ensuite la réception dans l’application, ou vous signalez un problème. Votre livraison n’est pas terminée tant que vous ne l’avez pas dit."
       },
       "isItFree": {
         "question": "L’application Rendasua est-elle gratuite ?",
@@ -11340,7 +11340,7 @@
       },
       "delivery": {
         "title": "Livraisons fiables",
-        "desc": "Remises vérifiées par PIN avec les agents."
+        "desc": "Le client confirme la réception dans l’application à l’arrivée de sa commande."
       },
       "support": {
         "title": "Support commerçant",
@@ -11460,7 +11460,7 @@
       "network": "Développez vos revenus en parrainant des commerces et en touchant une commission sur les ventes",
       "navigation": "Navigation intégrée efficace vers chaque retrait et dépôt",
       "chat": "Chattez avec les entreprises et les clients en temps réel",
-      "pin": "PIN de livraison sécurisé — chaque remise est vérifiée"
+      "pin": "Le client confirme la réception dans l’application"
     },
     "steps": {
       "title": "Comment commencer",

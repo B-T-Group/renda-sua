@@ -10,7 +10,6 @@ import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import CompleteOrderConfirmDialog from '../dialogs/CompleteOrderConfirmDialog';
 import ClientRefundRequestDialog from '../dialogs/ClientRefundRequestDialog';
 import RequestPayAtPickupPaymentDialog from '../dialogs/RequestPayAtPickupPaymentDialog';
-import { ClientDeliveryPinButton } from './ClientDeliveryPinButton';
 import ClientConfirmReceiptActions from './ClientConfirmReceiptActions';
 import { useDeliveryConfirmation } from '../../hooks/useDeliveryConfirmation';
 import {
@@ -28,9 +27,9 @@ interface ClientActionsProps {
     severity: 'success' | 'error' | 'warning' | 'info'
   ) => void;
   onShowHistory?: () => void;
-  /** When true, the delivery PIN control is not rendered here (shown elsewhere, e.g. order page header). */
+  /** @deprecated Delivery PIN removed; accepted for caller compatibility and ignored. */
   hideDeliveryPin?: boolean;
-  /** Stretch the PIN button to the container width (e.g. order list cards). */
+  /** @deprecated Delivery PIN removed; accepted for caller compatibility and ignored. */
   deliveryPinFullWidth?: boolean;
 }
 
@@ -58,8 +57,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
   order,
   onActionComplete,
   onShowNotification,
-  hideDeliveryPin = false,
-  deliveryPinFullWidth = false,
 }) => {
   const { t } = useTranslation();
   const {
@@ -343,24 +340,8 @@ const ClientActions: React.FC<ClientActionsProps> = ({
   };
 
   const availableActions = getAvailableActions();
-  const payAfterDelivery =
-    order.pay_after_merchant_confirm === true &&
-    order.fulfillment_method !== 'pickup';
-  const showPin =
-    usesLegacyPin &&
-    !hideDeliveryPin &&
-    (payAfterDelivery ||
-      (order.payment_timing !== 'pay_at_delivery' &&
-        order.payment_timing !== 'pay_at_pickup' &&
-        order.payment_method !== 'pay_on_delivery')) &&
-    order.fulfillment_method !== 'pickup' &&
-    ['picked_up', 'in_transit', 'out_for_delivery'].includes(
-      order.current_status
-    );
-
   if (
     availableActions.length === 0 &&
-    !showPin &&
     !reorderFlow.enabled &&
     !canConfirmDelivery
   ) {
@@ -380,16 +361,8 @@ const ClientActions: React.FC<ClientActionsProps> = ({
           />
         </Box>
       ) : null}
-      {(availableActions.length > 0 || showPin) && (
+      {availableActions.length > 0 && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {showPin && (
-            <ClientDeliveryPinButton
-              orderId={order.id}
-              onShowNotification={onShowNotification}
-              fullWidth={deliveryPinFullWidth}
-              size="medium"
-            />
-          )}
           {availableActions.length > 0 && (
             <Box
               sx={{

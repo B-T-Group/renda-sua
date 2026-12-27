@@ -26,7 +26,6 @@ jest.mock('../dialogs/CancellationReasonModal', () => () => null);
 jest.mock('../dialogs/ClientRefundRequestDialog', () => () => null);
 jest.mock('../dialogs/RequestPayAtPickupPaymentDialog', () => () => null);
 jest.mock('./ReorderCartConflictDialog', () => ({ ReorderCartConflictDialog: () => null }));
-jest.mock('./ClientDeliveryPinButton', () => ({ ClientDeliveryPinButton: () => null }));
 jest.mock('./ClientConfirmReceiptActions', () => () => null);
 jest.mock('./EatInUnavailableNotice', () => ({ EatInUnavailableNotice: () => null }));
 

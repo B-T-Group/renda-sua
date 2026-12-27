@@ -62,7 +62,7 @@ export function buildFaqSections(t: TFunction): FaqSectionModel[] {
       q: t('faq.client.deliveryCompletion.q', 'How is my delivery completed?'),
       a: t(
         'faq.client.deliveryCompletion.a',
-        'You can add delivery instructions (e.g. building name, landmark, floor) when placing your order or in your address, so the agent can find you easily. The agent can also call you if needed. When the agent arrives, they will ask you for a PIN. You receive this PIN in your order details or via the app—share it with the agent so they can complete the delivery. Once they enter the PIN, the delivery is marked complete and payments are released to the business and the agent.'
+        "You can add delivery instructions (e.g. building name, landmark, floor) when placing your order or in your address, so the agent can find you easily. The agent can also call you if needed. When the agent hands over your order, they mark it delivered. Then confirm receipt in the app, or report a problem. Your delivery isn't done until you say so."
       ),
     },
   ];
@@ -73,7 +73,7 @@ export function buildFaqSections(t: TFunction): FaqSectionModel[] {
       q: t('faq.refundPolicy.window.q', 'When can I request a refund?'),
       a: t(
         'faq.refundPolicy.window.a',
-        'You can submit a refund request within 3 calendar days after your order is marked complete (delivery confirmed with your PIN). After that window, use support or contact the business directly.'
+        'You can submit a refund request within 3 calendar days after your order is marked complete. After that window, use support or contact the business directly.'
       ),
     },
     {
@@ -132,7 +132,7 @@ export function buildFaqSections(t: TFunction): FaqSectionModel[] {
       q: t('faq.agent.completeDelivery.q', 'How do I complete a delivery?'),
       a: t(
         'faq.agent.completeDelivery.a',
-        'Use the delivery address and any instructions the client added (e.g. building, landmark) to find them. You can also call the client if you need directions. When you reach the client, ask them for their delivery PIN—they get it from their order details or the app. Enter the PIN in the app to mark the delivery as complete. Once you confirm with the PIN, the order is closed and payments are transferred to the business and to you (your hold is released and your delivery fee is credited).'
+        'Use the delivery address and any instructions the client added (e.g. building, landmark) to find them. You can also call the client if you need directions. When you hand over the order, tap Mark as delivered in the app. The client then confirms receipt.'
       ),
     },
   ];

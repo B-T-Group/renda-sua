@@ -1,4 +1,4 @@
-import { GetApp, Map, NotificationsActive, Pin } from '@mui/icons-material';
+import { GetApp, Map, NotificationsActive, TaskAlt } from '@mui/icons-material';
 import { Box, Button, Stack, Typography, alpha, useTheme } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,7 +57,7 @@ const InGridAppPromoTile: React.FC = () => {
       <Stack spacing={0.75} sx={{ mb: 2.5 }}>
         {[
           { icon: <Map sx={{ fontSize: 14 }} />, text: t('common.promoTileTracking', 'Live delivery tracking') },
-          { icon: <Pin sx={{ fontSize: 14 }} />, text: t('common.promoTilePin', 'Secure PIN delivery') },
+          { icon: <TaskAlt sx={{ fontSize: 14 }} />, text: t('common.promoTilePin', 'Confirm receipt in the app') },
           { icon: <NotificationsActive sx={{ fontSize: 14 }} />, text: t('common.promoTileNotifs', 'Instant notifications') },
         ].map((f) => (
           <Stack key={f.text} direction="row" spacing={0.75} alignItems="center">

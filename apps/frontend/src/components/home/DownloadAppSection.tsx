@@ -11,7 +11,7 @@ import { HOME_ACCENTS } from './homeTheme';
 const downloadBenefits = [
   { key: 'home.download.benefits.tracking', defaultLabel: 'Real-time order tracking on a live map' },
   { key: 'home.download.benefits.notifications', defaultLabel: 'Instant push notifications for every update' },
-  { key: 'home.download.benefits.pin', defaultLabel: 'Secure delivery PIN verification' },
+  { key: 'home.download.benefits.pin', defaultLabel: 'Confirm receipt in the app' },
   { key: 'home.download.benefits.checkout', defaultLabel: 'Faster checkout with saved addresses' },
 ];
 
@@ -124,10 +124,10 @@ const DownloadAppSection: React.FC = () => {
                   <text x="192" y="282" textAnchor="middle" fill="white" fontSize="9" fontWeight="bold">Track</text>
                   <rect x="44" y="304" width="172" height="16" rx="4" fill="#f1f5f9" />
                   <rect x="44" y="304" width="110" height="16" rx="4" fill={alpha(HOME_ACCENTS.delivery, 0.3)} />
-                  {/* PIN card */}
+                  {/* Confirm receipt card */}
                   <rect x="24" y="338" width="100" height="56" rx="10" fill={HOME_ACCENTS.primary} />
-                  <text x="74" y="358" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="9">Delivery PIN</text>
-                  <text x="74" y="378" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">4279</text>
+                  <text x="74" y="358" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="9">Confirm receipt</text>
+                  <text x="74" y="380" textAnchor="middle" fill="white" fontSize="16" fontWeight="bold">✓</text>
                   {/* Chat card */}
                   <rect x="136" y="338" width="100" height="56" rx="10" fill="white" style={{ filter: 'drop-shadow(0 1px 4px rgba(0,0,0,0.06))' }} />
                   <text x="152" y="358" fill={HOME_ACCENTS.muted} fontSize="8">Jean (Agent)</text>
