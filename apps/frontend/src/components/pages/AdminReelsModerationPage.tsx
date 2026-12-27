@@ -86,10 +86,7 @@ const AdminReelsModerationPage: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      await api.patch(`/admin/reels/${current.id}/moderation`, {
-        status,
-        reason,
-      });
+      await api.patch(`/admin/reels/${current.id}/moderation`, { status, reason });
       setRows((prev) => prev.slice(1));
       setRejectOpen(false);
       setReasonId(null);
@@ -117,8 +114,8 @@ const AdminReelsModerationPage: React.FC = () => {
       reasonId === 'other'
         ? notes.trim()
         : notes.trim()
-        ? `${label}: ${notes.trim()}`
-        : label;
+          ? `${label}: ${notes.trim()}`
+          : label;
     void moderate('rejected', reason);
   };
 
@@ -147,11 +144,7 @@ const AdminReelsModerationPage: React.FC = () => {
         <Typography sx={{ mb: 2 }}>
           {t('admin.reels.moderation.empty', 'No reels awaiting review')}
         </Typography>
-        <Button
-          component={RouterLink}
-          to="/admin/reels/ai-reviews"
-          variant="outlined"
-        >
+        <Button component={RouterLink} to="/admin/reels/ai-reviews" variant="outlined">
           {t('admin.reels.moderation.openAiAudit', 'AI review audit')}
         </Button>
       </Container>
@@ -168,9 +161,7 @@ const AdminReelsModerationPage: React.FC = () => {
         flexDirection: 'column',
       }}
     >
-      <Box
-        sx={{ position: 'absolute', top: 16, left: 16, zIndex: 2, right: 120 }}
-      >
+      <Box sx={{ position: 'absolute', top: 16, left: 16, zIndex: 2, right: 120 }}>
         <Typography color="#fff" fontWeight={600}>
           {current.caption || current.id}
         </Typography>
@@ -248,11 +239,7 @@ const AdminReelsModerationPage: React.FC = () => {
         </Button>
       </Stack>
 
-      <Dialog
-        open={rejectOpen}
-        onClose={() => !busy && setRejectOpen(false)}
-        fullWidth
-      >
+      <Dialog open={rejectOpen} onClose={() => !busy && setRejectOpen(false)} fullWidth>
         <DialogTitle>
           {t('admin.reels.moderation.rejectTitle', 'Reject reel')}
         </DialogTitle>
@@ -282,14 +269,8 @@ const AdminReelsModerationPage: React.FC = () => {
             minRows={2}
             label={
               reasonId === 'other'
-                ? t(
-                    'admin.reels.moderation.rejectPlaceholder',
-                    'Describe the issue'
-                  )
-                : t(
-                    'admin.reels.moderation.notesOptional',
-                    'Extra notes (optional)'
-                  )
+                ? t('admin.reels.moderation.rejectPlaceholder', 'Describe the issue')
+                : t('admin.reels.moderation.notesOptional', 'Extra notes (optional)')
             }
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

@@ -148,11 +148,7 @@ const AdminReelAiReviewsPage: React.FC = () => {
         <Typography variant="h5">
           {t('admin.reels.aiReviews.title', 'Reel AI review audit')}
         </Typography>
-        <Button
-          component={RouterLink}
-          to="/admin/reels/moderation"
-          variant="outlined"
-        >
+        <Button component={RouterLink} to="/admin/reels/moderation" variant="outlined">
           {t('admin.reels.aiReviews.backToModeration', 'Reel moderation')}
         </Button>
       </Stack>
@@ -169,9 +165,7 @@ const AdminReelAiReviewsPage: React.FC = () => {
             setPage(1);
           }}
         >
-          <MenuItem value="all">
-            {t('admin.reels.aiReviews.statusAll', 'All')}
-          </MenuItem>
+          <MenuItem value="all">{t('admin.reels.aiReviews.statusAll', 'All')}</MenuItem>
           <MenuItem value="approved">
             {t('admin.reels.aiReviews.statusApproved', 'Approved')}
           </MenuItem>
@@ -198,15 +192,9 @@ const AdminReelAiReviewsPage: React.FC = () => {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>
-                {t('admin.reels.aiReviews.colReel', 'Reel')}
-              </TableCell>
-              <TableCell>
-                {t('admin.reels.aiReviews.colStatus', 'Status')}
-              </TableCell>
-              <TableCell>
-                {t('admin.reels.aiReviews.colReason', 'Reason')}
-              </TableCell>
+              <TableCell>{t('admin.reels.aiReviews.colReel', 'Reel')}</TableCell>
+              <TableCell>{t('admin.reels.aiReviews.colStatus', 'Status')}</TableCell>
+              <TableCell>{t('admin.reels.aiReviews.colReason', 'Reason')}</TableCell>
               <TableCell />
             </TableRow>
           </TableHead>
@@ -284,22 +272,13 @@ const AdminReelAiReviewsPage: React.FC = () => {
           <Button disabled={busy} onClick={() => void onFeedback('disagree')}>
             {t('admin.reels.aiReviews.disagree', 'Disagree')}
           </Button>
-          <Button
-            disabled={busy}
-            onClick={() => void onOverride('force_approve')}
-          >
+          <Button disabled={busy} onClick={() => void onOverride('force_approve')}>
             {t('admin.reels.aiReviews.forceApprove', 'Force approve')}
           </Button>
-          <Button
-            disabled={busy}
-            onClick={() => void onOverride('force_reject')}
-          >
+          <Button disabled={busy} onClick={() => void onOverride('force_reject')}>
             {t('admin.reels.aiReviews.forceReject', 'Force reject')}
           </Button>
-          <Button
-            disabled={busy}
-            onClick={() => void onOverride('force_requeue')}
-          >
+          <Button disabled={busy} onClick={() => void onOverride('force_requeue')}>
             {t('admin.reels.aiReviews.requeue', 'Requeue AI')}
           </Button>
           <Button onClick={() => setDetail(null)} disabled={busy}>
