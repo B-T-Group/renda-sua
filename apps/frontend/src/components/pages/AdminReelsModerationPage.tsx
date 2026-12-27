@@ -15,6 +15,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { ReelVideo } from '../common/ReelVideo';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import { useApiClient } from '../../hooks/useApiClient';
@@ -183,8 +184,7 @@ const AdminReelsModerationPage: React.FC = () => {
         }}
       >
         {current.video_url ? (
-          <Box
-            component="video"
+          <ReelVideo
             key={current.id}
             src={current.video_url}
             poster={current.thumbnail_url ?? undefined}

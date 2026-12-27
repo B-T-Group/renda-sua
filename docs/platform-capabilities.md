@@ -1,4 +1,5 @@
 > **Last verified:** 2026-12-26 (branch `fix/mobile-reel-preload-hls`, mobile client-only, OTA-safe, no migration, no feature flag, no API change). **Mobile reel playback:** only the active focused reel mounts a video player, with a 6-second forward buffer; inactive reels show their poster. Separate next-reel preloaders were removed. Supports MP4 and HLS. | §2.7
+> **Last verified:** 2026-12-26 (branch `feat/web-hls-reel-player`, web client-only, no migration, no feature flag, no API change). **Web reel playback:** product reel dialog and admin reel moderation/AI review players support HLS `.m3u8` URLs through lazy-loaded hls.js (native HLS fallback on Safari), while legacy MP4 reels keep native playback. | §2.7
 
 > **Last verified:** 2026-12-26 (branch feat/mobile-add-item-url-link, mobile client-only, no migration, no feature flag, no API change). **Import products from URL:** the mobile sale add-item photo step (Step 1) also offers **Import from a link →** / **Importer depuis un lien →**, which opens BusinessImportFromUrl with the current location. The rental wizard is unchanged.
 
@@ -330,6 +331,7 @@
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
 | Mobile reel buffering | – | **Mobile mounts a video player only for the active focused reel** and limits forward buffering to 6 seconds; inactive reels show posters and no separate preloader is used. Supports MP4 and HLS. | §2.7 |
+| Web HLS reel player | – | **Web product and admin reel players support HLS via lazy-loaded hls.js**, with native Safari fallback; legacy MP4 reels remain native. | §2.7 |
 | Mobile add-item catalog link | – | **Mobile sale add-item photo step offers “Import from a link” below the photo buttons.** Opens URL import with the current location; returning to photos after a failed scan reuses the previous photo screen. Rental wizard unchanged. | §2.2 Business |
 | URL import rate limit | – | **URL import allows 30 scans per hour per business (previously 15); failed scans refund their quota.** 429 `RATE_LIMITED` includes `retryAfterSeconds`. The 10 requests/minute burst limit remains. | – |
 | Merchant agreement commission models | – | **Merchant Partnership Agreement EN/FR `2026-12-2` describes both per-location commission pricing models.** In-app preview and PDF use the same v2 templates; no forced re-sign. | §2.2 Business |
