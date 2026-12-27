@@ -232,7 +232,7 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
     );
   });
 
-  it('falls back to subtotal times saved rate when net commission_amount is missing', async () => {
+  it('falls back to merchant items subtotal times saved rate when net commission_amount is missing', async () => {
     const missingCommission = {
       id: 'ord-missing-commission',
       business_id: 'biz-1',
@@ -258,7 +258,7 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
       expect.objectContaining({
         orderId: 'ord-missing-commission',
         subtotal: 10700,
-        itemCommission: 749,
+        itemCommission: 700,
       })
     );
   });
