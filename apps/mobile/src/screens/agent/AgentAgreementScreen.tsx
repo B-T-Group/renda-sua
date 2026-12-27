@@ -6,6 +6,7 @@ import { Button, RadioButton, SegmentedButtons, Text, TextInput } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AgentAgreementIllustration } from '../../components/illustrations/AgentAgreementIllustration';
 import { SearchablePickerModal, type PickerRow } from '../../components/forms/SearchablePickerModal';
+import { DatePickerField, localToday } from '../../components/forms/DatePickerField';
 import { useTheme } from '../../contexts/ThemeContext';
 import { filterSignupEnabledCountries, useSupportedCountries } from '../../hooks/useSupportedCountries';
 import { useLanguage } from '../../hooks/useLanguage';
@@ -25,6 +26,7 @@ import { waitForAgentSignature, type SignatureCheckResult } from '../../utils/wa
 import {
   agentAgreementEnsureBody,
   canSendAgentAgreement,
+  savedAgentAgreementActivity,
 } from '../../utils/agentAgreementSendGate';
 import { spacing } from '../../theme';
 import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
@@ -52,9 +54,25 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
     }
   }, [t]);
 
+  const contractLanguage = chosenLanguage(language, status, i18n.language);
+  const needs = fieldNeeds(status, contractLanguage);
+  // One profile request serves both the default nationality and the saved activity.
+  const profileEnabled = Boolean(
+    status && !status.signed && (needs.needsNationality || needs.needsActivity)
+  );
+  const {
+    me,
+    loading: profileLoading,
+    syncFromCache,
+  } = useProfileMe(profileEnabled);
+  const profileSync = useRef(syncFromCache);
+  profileSync.current = syncFromCache;
+
   useFocusEffect(
     useCallback(() => {
       void load();
+      // Pick up a focus change saved on another screen without another request.
+      profileSync.current();
     }, [load])
   );
 
@@ -104,8 +122,12 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
   useEffect(() => {
     if (status?.signed) leave();
   }, [leave, status?.signed]);
-  const contractLanguage = chosenLanguage(language, status, i18n.language);
-  const needs = fieldNeeds(status, contractLanguage);
+  const savedActivity = savedAgentAgreementActivity(me?.agent);
+  const effectiveDraft = savedActivity
+    ? { ...draft, activity: savedActivity }
+    : draft;
+  const activityPending =
+    needs.needsActivity && !me && (profileLoading || !profileEnabled);
   const waiting = status?.status === 'sent' || status?.status === 'viewed';
 
   useEffect(() => {
@@ -121,8 +143,9 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
   const patch = (next: Partial<DetailDraft>) => setDraft((current) => ({ ...current, ...next }));
 
   const send = () => {
+    if (activityPending) return;
     setNotSignedYet(false);
-    void run(() => agentContractApi.ensure(agentAgreementEnsureBody(contractLanguage, needs, draft)));
+    void run(() => agentContractApi.ensure(agentAgreementEnsureBody(contractLanguage, needs, effectiveDraft)));
   };
 
   const run = async (call: () => Promise<{ data: AgentContractStatus }>) => {
@@ -171,9 +194,12 @@ export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => 
           waiting={waiting}
           loading={loading}
           notSignedYet={notSignedYet}
-          draft={draft}
+          draft={effectiveDraft}
           language={contractLanguage}
           needs={needs}
+          hideActivity={Boolean(savedActivity) || activityPending}
+          activityPending={activityPending}
+          profileCountry={me?.country}
           onDraft={patch}
           onLanguage={selectLanguage}
           onSend={send}
@@ -215,6 +241,9 @@ function AgreementForm(props: {
   draft: DetailDraft;
   language: 'en' | 'fr';
   needs: FieldNeeds;
+  hideActivity: boolean;
+  activityPending: boolean;
+  profileCountry?: string | null;
   onDraft: (next: Partial<DetailDraft>) => void;
   onLanguage: (value: 'en' | 'fr') => void;
   onSend: () => void;
@@ -222,7 +251,7 @@ function AgreementForm(props: {
   onRefresh: () => void;
   onProfile: () => void;
 }) {
-  const blocked = !canSendAgentAgreement(props.status, props.draft, props.needs);
+  const blocked = props.activityPending || !canSendAgentAgreement(props.status, props.draft, props.needs);
   return (
     <View style={styles.form}>
       <FormNotices
@@ -236,6 +265,7 @@ function AgreementForm(props: {
       )}
       {props.needs.needsNationality ? (
         <NationalitySelect
+          country={props.profileCountry}
           value={props.draft.nationality}
           onChange={(nationality) => props.onDraft({ nationality })}
         />
@@ -243,7 +273,7 @@ function AgreementForm(props: {
       {props.needs.needsIdDetails ? (
         <IdDetailsFields draft={props.draft} onDraft={props.onDraft} />
       ) : null}
-      {props.needs.needsActivity ? (
+      {props.needs.needsActivity && !props.hideActivity ? (
         <ActivityChoice
           value={props.draft.activity}
           onChange={(activity) => props.onDraft({ activity })}
@@ -339,13 +369,14 @@ function IdDetailsFields(props: {
   draft: DetailDraft;
   onDraft: (next: Partial<DetailDraft>) => void;
 }) {
-  const keyboard = useKeyboardFieldNavigation([
-    { name: 'idNumber' },
-    { name: 'issueDate' },
-    { name: 'expiryDate' },
-  ]);
+  const keyboard = useKeyboardFieldNavigation([{ name: 'idNumber' }]);
 
   const { t } = useTranslation();
+  const { colors } = useTheme();
+  const { idIssueDate, idExpiryDate } = props.draft;
+  const invalidRange = Boolean(
+    idIssueDate && idExpiryDate && idExpiryDate < idIssueDate
+  );
   return (
     <>
       <IdTypeSelect
@@ -360,24 +391,28 @@ function IdDetailsFields(props: {
         onChangeText={(idNumber) => props.onDraft({ idNumber })}
         testID="agent-agreement-id-number"
       />
-      <TextInput
-        {...keyboard('issueDate')}
-        mode="outlined"
+      <DatePickerField
         label={t('agentContract.idIssueDate', 'Issue date')}
-        placeholder="YYYY-MM-DD"
-        value={props.draft.idIssueDate}
-        onChangeText={(idIssueDate) => props.onDraft({ idIssueDate })}
+        value={idIssueDate}
+        max={localToday()}
+        onChange={(value) => props.onDraft({ idIssueDate: value })}
         testID="agent-agreement-id-issue-date"
       />
-      <TextInput
-        {...keyboard('expiryDate')}
-        mode="outlined"
+      <DatePickerField
         label={t('agentContract.idExpiryDate', 'Expiry date')}
-        placeholder="YYYY-MM-DD"
-        value={props.draft.idExpiryDate}
-        onChangeText={(idExpiryDate) => props.onDraft({ idExpiryDate })}
+        value={idExpiryDate}
+        min={idIssueDate || undefined}
+        onChange={(value) => props.onDraft({ idExpiryDate: value })}
         testID="agent-agreement-id-expiry"
       />
+      {invalidRange ? (
+        <Text accessibilityRole="alert" style={{ color: colors.error.main }}>
+          {t(
+            'agentContract.dateRangeError',
+            'The expiry date must be on or after the issue date.'
+          )}
+        </Text>
+      ) : null}
     </>
   );
 }
@@ -446,13 +481,14 @@ function ActivityChoice(props: {
 
 function NationalitySelect({
   value,
+  country,
   onChange,
 }: {
   value: string;
+  country?: string | null;
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
-  const { me } = useProfileMe();
   const { countries, loading } = useSupportedCountries();
   const [open, setOpen] = useState(false);
   const options = filterSignupEnabledCountries(countries);
@@ -462,9 +498,9 @@ function NationalitySelect({
   }));
   useEffect(() => {
     if (value) return;
-    const match = countryMatch(options, me?.country);
+    const match = countryMatch(options, country);
     if (match) onChange(match);
-  }, [me?.country, onChange, options, value]);
+  }, [country, onChange, options, value]);
   return (
     <>
       <Button mode="outlined" loading={loading} onPress={() => setOpen(true)}>
