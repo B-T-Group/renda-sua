@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReelVideo } from './ReelVideo';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import { useProductReel } from '../../hooks/useProductReel';
@@ -115,8 +116,7 @@ export function ProductReelEntry({ inventoryItemId, productName }: Props) {
         >
           <CloseIcon />
         </IconButton>
-        <Box
-          component="video"
+        <ReelVideo
           src={reel.video_url}
           poster={reel.thumbnail_url ?? undefined}
           autoPlay
