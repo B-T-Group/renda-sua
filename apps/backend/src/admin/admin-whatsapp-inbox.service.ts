@@ -237,7 +237,22 @@ export class AdminWhatsAppInboxService {
       { last_customer_message_at: { _is_null: false } },
     ];
     const status = query.status ?? 'open';
-    if (status !== 'all') clauses.push({ status: { _eq: status } });
+    // Tabs follow the 24h customer-care window as well as the stored status:
+    // Ouvertes = open and still inside the window; Fermées = closed by an
+    // admin, or the window has expired. Same boundary as isSessionOpen
+    // (open while now - last_customer_message_at <= SESSION_MS).
+    const windowCutoff = new Date(Date.now() - SESSION_MS).toISOString();
+    if (status === 'open') {
+      clauses.push({ status: { _eq: 'open' } });
+      clauses.push({ last_customer_message_at: { _gte: windowCutoff } });
+    } else if (status === 'closed') {
+      clauses.push({
+        _or: [
+          { status: { _eq: 'closed' } },
+          { last_customer_message_at: { _lt: windowCutoff } },
+        ],
+      });
+    }
     const search = query.search?.trim();
     if (search) {
       const pattern = `%${search}%`;

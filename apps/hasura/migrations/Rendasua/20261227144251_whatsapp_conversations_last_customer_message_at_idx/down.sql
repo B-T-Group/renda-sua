@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.whatsapp_conversations_last_customer_message_at_idx;
