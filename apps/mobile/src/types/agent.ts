@@ -97,6 +97,8 @@ export interface Order {
   service_fee?: number;
   /** Net pricing (pricing_version 2) amounts and receipt data. */
   pricing_version?: number | null;
+  commission_pricing_mode?: 'added_to_price' | 'included_in_price' | null;
+  commission_amount?: number | null;
   item_tax_amount?: number | null;
   commission_tax_amount?: number | null;
   service_fee_tax_amount?: number | null;

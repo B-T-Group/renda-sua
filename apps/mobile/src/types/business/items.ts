@@ -22,6 +22,8 @@ export interface BusinessItemImage {
   alt_text?: string | null;
   /** True when an AI-enhanced version exists (not “currently showing”). */
   is_ai_cleaned?: boolean | null;
+  /** True when the photo was imported from an external URL (AI cleanup is unavailable). */
+  is_url_imported?: boolean | null;
   /** Cleanup kinds already queued, processing, or waiting for review. */
   open_cleanup_kinds?: Array<'ai' | 'rembg'> | null;
   /** True when a rembg version exists. */
@@ -62,6 +64,7 @@ export interface BusinessInventoryRow {
     name: string;
     address_id?: string;
     is_restaurant?: boolean | null;
+    commission_pricing_mode?: 'added_to_price' | 'included_in_price' | null;
   };
 }
 

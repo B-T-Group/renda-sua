@@ -4,7 +4,10 @@ import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 import { checkFoodOrderable } from '../food/food-order-guard.util';
 import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import { clientUnitPrice } from '../order-pricing/order-pricing.util';
+import {
+  clientUnitPrice,
+  normalizeCommissionPricingMode,
+} from '../order-pricing/order-pricing.util';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import {
   fetchStripeEnabledCountries,
@@ -95,6 +98,7 @@ const INVENTORY_FOR_REORDER_QUERY = `
         business_id
         is_active
         is_restaurant
+        commission_pricing_mode
         hours_confirmed
         operating_hours
         mobile_payment_phone { is_verified }
@@ -521,10 +525,13 @@ export class OrderReorderService {
     // Reorder lines feed the client's cart, so they carry the buyer price (net + commission).
     const bps = inv.commission_bps == null ? NaN : Number(inv.commission_bps);
     const currency = inv.item?.currency ?? null;
+    const pricingMode = normalizeCommissionPricingMode(
+      inv.business_location?.commission_pricing_mode
+    );
     const buyer = (net: any, anchor?: any) =>
       net == null || !Number.isFinite(bps)
         ? net
-        : clientUnitPrice(net, bps, currency, anchor ?? null);
+        : clientUnitPrice(net, bps, currency, anchor ?? null, pricingMode);
     const unitPrice = resolveEffectiveUnitPrice({
       inventorySellingPrice: buyer(inv.selling_price, inv),
       variant: variant ? { ...variant, price: buyer(variant.price) } : variant,

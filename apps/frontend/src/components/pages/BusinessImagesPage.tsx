@@ -740,6 +740,16 @@ const BusinessImagesPage: React.FC = () => {
   };
 
   const handleOpenCleanup = async (img: BusinessImage) => {
+    if (img.is_url_imported) {
+      enqueueSnackbar(
+        t(
+          'business.urlImport.noAiCleanupNote',
+          'Original product photos are kept as-is — AI cleanup isn’t available for URL imports'
+        ),
+        { variant: 'info' }
+      );
+      return;
+    }
     if (img.is_ai_cleaned) {
       enqueueSnackbar(
         t(
@@ -1719,7 +1729,7 @@ const BusinessImagesPage: React.FC = () => {
                                 )}
                               </Typography>
                             </>
-                          ) : (profile?.business?.ai_tokens ?? 0) > 0 ? (
+                          ) : img.is_url_imported ? null : (profile?.business?.ai_tokens ?? 0) > 0 ? (
                             <Button
                               size="small"
                               variant="outlined"

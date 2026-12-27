@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  createDefaultCustomHoursValue,
+  validateWorkingHoursSelection,
+} from '../../business/location-setup/locationSetupPresets';
+import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
 import { buildSignupSchema } from '../schemas/signupSchema';
 import { buildWizardSteps, type WizardStepDefinition } from './stepRegistry';
 import {
@@ -27,7 +32,22 @@ const VALID_STEP_IDS: ReadonlySet<string> = new Set<WizardStepId>([
   'personas',
   'agentFocus',
   'storeLocation',
+  'restaurant',
+  'commissionModel',
+  'workingHours',
 ]);
+
+const VALID_HOURS_CHOICES = new Set(['mon_sat', 'every_day', 'custom', 'skip']);
+
+export function resolveRestoredIsRestaurant(
+  draftIsRestaurant: unknown,
+  signupIntent: SignupIntent | null
+): boolean | null {
+  if (typeof draftIsRestaurant === 'boolean') {
+    return draftIsRestaurant;
+  }
+  return isRestaurantFromIntent(signupIntent) ? true : null;
+}
 
 export interface UseSignupWizardOptions {
   intentParam: string | null;
@@ -63,6 +83,7 @@ export function useSignupWizard({
 
   const defaultValues = useMemo((): SignupFormValues => {
     if (draft?.values) {
+      const draftChoice = draft.values.workingHoursChoice;
       return {
         ...DEFAULT_SIGNUP_VALUES,
         ...draft.values,
@@ -84,9 +105,19 @@ export function useSignupWizard({
           ...DEFAULT_SIGNUP_VALUES.storeLocation,
           ...draft.values.storeLocation,
         },
-        isRestaurant:
-          isRestaurantFromIntent(signupIntent) ||
-          Boolean(draft.values.isRestaurant),
+        isRestaurant: resolveRestoredIsRestaurant(
+          draft.values.isRestaurant,
+          signupIntent
+        ),
+        commissionPricingMode: normalizeCommissionPricingMode(
+          draft.values.commissionPricingMode
+        ),
+        workingHoursChoice:
+          typeof draftChoice === 'string' && VALID_HOURS_CHOICES.has(draftChoice)
+            ? (draftChoice as SignupFormValues['workingHoursChoice'])
+            : DEFAULT_SIGNUP_VALUES.workingHoursChoice,
+        customOperatingHours:
+          draft.values.customOperatingHours ?? createDefaultCustomHoursValue(),
         otpChannel:
           draft.values.otpChannel === 'sms' || draft.values.otpChannel === 'email'
             ? draft.values.otpChannel
@@ -100,7 +131,7 @@ export function useSignupWizard({
         ...DEFAULT_SIGNUP_VALUES.business,
         mainInterest: mainInterestFromIntent(signupIntent),
       },
-      isRestaurant: isRestaurantFromIntent(signupIntent),
+      isRestaurant: isRestaurantFromIntent(signupIntent) ? true : null,
     };
   }, [draft, signupIntent]);
 
@@ -143,7 +174,10 @@ export function useSignupWizard({
 
   useEffect(() => {
     if (!signupCountries.length) return;
-    if (country && signupCountries.some((c) => c.code.toUpperCase() === country.toUpperCase())) {
+    if (
+      country &&
+      signupCountries.some((c) => c.code.toUpperCase() === country.toUpperCase())
+    ) {
       return;
     }
     form.setValue('country', signupCountries[0].code, { shouldDirty: false });
@@ -219,6 +253,29 @@ export function useSignupWizard({
         !form.getValues('storeLocation.postalCode').trim()
       ) {
         form.setError('storeLocation.postalCode', { message: 'Required' });
+        return false;
+      }
+    } else if (step.id === 'restaurant') {
+      const isRest = form.getValues('isRestaurant');
+      if (typeof isRest !== 'boolean') {
+        form.setError('isRestaurant', { message: 'Please choose Yes or No' });
+        return false;
+      }
+    } else if (step.id === 'workingHours') {
+      const choice = form.getValues('workingHoursChoice');
+      const custom = form.getValues('customOperatingHours');
+      const isRest = form.getValues('isRestaurant') === true;
+      const err = validateWorkingHoursSelection(choice, custom, isRest);
+      if (err === 'invalid_range') {
+        form.setError('customOperatingHours', {
+          message: 'Closing time must be after opening time',
+        });
+        return false;
+      }
+      if (err === 'all_closed') {
+        form.setError('customOperatingHours', {
+          message: 'Restaurants must be open at least one day',
+        });
         return false;
       }
     } else if (step.fields.length) {

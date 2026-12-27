@@ -611,6 +611,7 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
         operating_hours
         logo_url
         pay_at_confirm
+        commission_pricing_mode
         mobile_payment_phone {
           is_verified
         }
@@ -3358,6 +3359,7 @@ export class InventoryItemsService {
             id
             name
             logo_url
+            commission_pricing_mode
             business {
               id
               name
@@ -3832,6 +3834,7 @@ export class InventoryItemsService {
             logo_url
             mobile_payment_phone_id
             pay_at_confirm
+            commission_pricing_mode
             is_restaurant
             hours_confirmed
             operating_hours
@@ -4291,6 +4294,7 @@ export class InventoryItemsService {
               is_primary
               logo_url
               pay_at_confirm
+              commission_pricing_mode
               mobile_payment_phone { is_verified }
               business { id name is_verified can_accept_orders is_storefront_visible }
               address {

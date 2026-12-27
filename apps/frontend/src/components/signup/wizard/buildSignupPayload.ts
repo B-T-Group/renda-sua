@@ -1,3 +1,9 @@
+import { resolveOperatingHoursFromChoice } from '../../business/location-setup/locationSetupPresets';
+import {
+  type CommissionPricingMode,
+  normalizeCommissionPricingMode,
+} from '../../../utils/buyerPrice';
+import type { OperatingHours } from '../../../utils/operatingHours';
 import type { SignupFormValues } from './types';
 import { legacyUserTypeFromPersonas } from './types';
 
@@ -23,6 +29,8 @@ export interface SignupStartPayload {
     latitude?: number;
     longitude?: number;
     is_restaurant?: boolean;
+    commission_pricing_mode?: CommissionPricingMode;
+    operating_hours?: OperatingHours;
   };
   referral_agent_code?: string;
 }
@@ -54,6 +62,10 @@ export function buildSignupPayload(
   };
 
   if (hasBusiness) {
+    const operatingHours = resolveOperatingHoursFromChoice(
+      values.workingHoursChoice ?? 'mon_sat',
+      values.customOperatingHours
+    );
     payload.store_location = {
       street: values.storeLocation.street.trim(),
       city: values.storeLocation.city.trim(),
@@ -61,7 +73,13 @@ export function buildSignupPayload(
       postal_code: values.storeLocation.postalCode.trim() || undefined,
       latitude: values.storeLocation.latitude,
       longitude: values.storeLocation.longitude,
-      ...(values.isRestaurant ? { is_restaurant: true } : {}),
+      ...(typeof values.isRestaurant === 'boolean'
+        ? { is_restaurant: values.isRestaurant }
+        : {}),
+      commission_pricing_mode: normalizeCommissionPricingMode(
+        values.commissionPricingMode
+      ),
+      ...(operatingHours ? { operating_hours: operatingHours } : {}),
     };
   }
 

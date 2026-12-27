@@ -43,6 +43,7 @@ describe('computePickupSwitchRepricing', () => {
     ['launch promo', { commission_promo_applied: true }],
     ['target rate >= current', { commission_rate_bps: 500 }],
     ['no lines', { order_items: [] }],
+    ['included_in_price mode', { commission_pricing_mode: 'included_in_price' }],
   ])('returns null for %s', (_label, over) => {
     expect(computePickupSwitchRepricing({ ...base, ...(over as any) }, 500)).toBeNull();
   });

@@ -131,6 +131,7 @@ export type FeedInventoryRow = {
   business_location?: {
     name?: string | null;
     business_id?: string | null;
+    commission_pricing_mode?: string | null;
     business?: { name?: string | null } | null;
   } | null;
   item_variant?: {

@@ -424,6 +424,7 @@ export const GET_ITEM_IMAGES = `
       order_by: [{ display_order: asc_nulls_last }, { created_at: asc }]
     ) {
       ${VERSION_IMAGE_FIELDS}
+      is_url_imported
       item_id
       business_id
     }
@@ -455,8 +456,17 @@ export const GET_ITEM_IMAGE_BY_ID = `
   query GetItemImageForCleanup($id: uuid!) {
     item_images_by_pk(id: $id) {
       ${VERSION_IMAGE_FIELDS}
+      is_url_imported
       item_id
       business_id
+    }
+  }
+`;
+
+export const CHECK_URL_IMPORTED_SOURCE = `
+  query CheckUrlImportedSource($where: item_url_imports_bool_exp!) {
+    item_url_imports(where: $where, limit: 1) {
+      id
     }
   }
 `;

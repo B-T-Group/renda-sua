@@ -8,6 +8,7 @@ import { publicApiPost } from '../publicApiClient';
 import { api } from '../apiClient';
 import { getOrCreateRsAnonymousId } from '../../utils/rsAnonymousId';
 import Auth0DirectService from '../auth0DirectService';
+import { capturePostHogEvent } from '../posthog';
 
 export type SiteEventType = string;
 
@@ -41,6 +42,18 @@ async function postTrackSiteEvent(input: TrackSiteEventInput): Promise<void> {
 }
 
 export function trackSiteEvent(input: TrackSiteEventInput): void {
+  try {
+    // Preserve the unlinkability of guest assistant events.
+    if (!input.anonymousId) {
+      capturePostHogEvent(input.eventType, {
+        ...input.metadata,
+        ...(input.subjectType ? { subject_type: input.subjectType } : {}),
+        ...(input.subjectId ? { subject_id: input.subjectId } : {}),
+      });
+    }
+  } catch {
+    // analytics errors must never surface to the user
+  }
   void postTrackSiteEvent(input).catch(() => {
     // analytics errors must never surface to the user
   });

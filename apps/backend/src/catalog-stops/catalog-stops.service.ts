@@ -130,6 +130,7 @@ const INVENTORY_ITEM_SELECTION = `
   business_location {
     id
     name
+    commission_pricing_mode
     address {
       id
       city

@@ -14,7 +14,8 @@ import { updateBusinessItemWithAppealConfirm } from '@/services/businessItemForm
 import type { BusinessCatalogItem } from '@/types/business/items';
 import type { ItemVariant } from '@/types/business/itemVariant';
 import { earnMoney } from '@/utils/agentHomeMode';
-import { buyerPriceFromMerchant } from '@/utils/buyerPrice';
+import { buyerPriceFromMerchant, computePriceEntryBreakdown, type CommissionPricingMode } from '@/utils/buyerPrice';
+import { resolveItemLocationPricingMode } from '@/hooks/business/useLocationCommissionPricingMode';
 import { priceCurrencyLabel } from '@/utils/aiProposalPrice';
 import {
   effectivePrice,
@@ -62,6 +63,7 @@ function AmountField({
   emptyHint,
   buyerLine,
   buyerCurrency,
+  pricingMode,
   onChange,
   testID,
 }: {
@@ -73,6 +75,7 @@ function AmountField({
   buyerLine?: string | number | null;
   /** ISO currency of the item (rounding and formatting of the buyer line). */
   buyerCurrency?: string | null;
+  pricingMode?: CommissionPricingMode | null;
   currency: string;
   problem: PriceIssue['problem'] | null;
   onChange: (value: string) => void;
@@ -104,7 +107,7 @@ function AmountField({
         </Text>
       ) : null}
       {buyerLine !== undefined && !problem ? (
-        <BuyerPriceLine price={buyerLine} currency={buyerCurrency} />
+        <BuyerPriceLine price={buyerLine} currency={buyerCurrency} pricingMode={pricingMode} />
       ) : null}
     </View>
   );
@@ -160,7 +163,17 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const visibleIssues = showErrors ? issues : issues.filter((i) => i.problem === 'invalid');
   const ops = planPriceSave(item, draft);
   const hasOptions = variants.length > 0;
-  const buyerPrice = buyerPriceFromMerchant(parseAmount(draft.base), commissionPercent, item.currency);
+  const basePricingMode = resolveItemLocationPricingMode(item.business_inventories);
+  const baseBreakdown = computePriceEntryBreakdown(
+    parseAmount(draft.base),
+    commissionPercent,
+    item.currency,
+    basePricingMode
+  );
+  const buyerPrice =
+    basePricingMode === 'included_in_price'
+      ? baseBreakdown?.buyerPrice ?? null
+      : buyerPriceFromMerchant(parseAmount(draft.base), commissionPercent, item.currency);
   const pickupPrice = pickupBuyerPrice(
     parseAmount(draft.base),
     pickupCommissionPercent,
@@ -231,6 +244,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
 
   const locationRow = (loc: LocationPriceDraft) => {
     const own = locationHasOwnPrices(draft, loc);
+    const locPricingMode = resolveItemLocationPricingMode(item.business_inventories, loc.locationId);
     const expanded = open.has(loc.locationId);
     return (
       <View key={loc.locationId} style={[styles.locRow, { borderTopColor: colors.divider }]}>
@@ -267,6 +281,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
               testID={`price-location-base-${loc.locationId}`}
               buyerLine={loc.base}
               buyerCurrency={item.currency}
+              pricingMode={locPricingMode}
             />
             {variants.map((v) => {
               const inherited = inheritedPrice(draft, loc, v.id);
@@ -326,12 +341,46 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
           testID="price-base"
         />
         <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-          {t('business.itemEdit.price.priceHint', "Enter your price, without Rendasua's commission. We add our commission at checkout.")}
+          {basePricingMode === 'included_in_price'
+            ? commissionPercent != null
+              ? t('business.itemEdit.price.includedPriceHintWithRate', 'Price buyers will see (includes Rendasua’s {{rate}}% commission).', { rate: commissionPercent })
+              : t('business.itemEdit.price.includedPriceHint', 'Price buyers will see (includes Rendasua’s commission).')
+            : t('business.itemEdit.price.priceHint', "Enter your price, without Rendasua's commission. We add our commission at checkout.")}
           {hasOptions
-            ? ` ${t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')}`
+            ? ' ' + t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')
             : ''}
         </Text>
-        {buyerPrice != null ? (
+        {basePricingMode === 'included_in_price' && baseBreakdown != null && commissionPercent != null ? (
+          <View
+            style={[styles.buyerBoxOuter, { backgroundColor: colors.primarySubtle, borderRadius: borderRadius.md, padding: spacing.md, gap: 6 }]}
+            testID="price-included-breakdown"
+          >
+            <View style={styles.buyerBox}>
+              <Text variant="bodySmall" style={[styles.flex, { color: colors.text.secondary }]}>
+                {t('business.itemEdit.price.buyerSeesLabel', 'Price shown to buyers')}
+              </Text>
+              <Text variant="bodySmall" style={[styles.buyerTitle, { color: colors.text.primary }]}>
+                {money(baseBreakdown.buyerPrice)}
+              </Text>
+            </View>
+            <View style={styles.buyerBox}>
+              <Text variant="bodySmall" style={[styles.flex, { color: colors.text.secondary }]}>
+                {t('business.itemEdit.price.rendasuaCommissionLabel', 'Rendasua commission ({{rate}}%)', { rate: commissionPercent })}
+              </Text>
+              <Text variant="bodySmall" style={[styles.buyerTitle, { color: colors.text.primary }]}>
+                {'−' + money(baseBreakdown.commissionAmount)}
+              </Text>
+            </View>
+            <View style={[styles.buyerBox, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: 6 }]}>
+              <Text variant="titleSmall" style={[styles.flex, styles.buyerTitle, { color: colors.primary.main }]}>
+                {t('business.itemEdit.price.youReceive', 'You receive')}
+              </Text>
+              <Text variant="titleMedium" style={[styles.buyerAmount, { color: colors.primary.main }]}>
+                {money(baseBreakdown.merchantNet)}
+              </Text>
+            </View>
+          </View>
+        ) : buyerPrice != null ? (
           <View
             style={[styles.buyerBoxOuter, { backgroundColor: colors.primarySubtle, borderRadius: borderRadius.md, padding: spacing.md }]}
             testID="price-buyers-will-see"

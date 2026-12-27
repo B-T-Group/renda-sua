@@ -1,4 +1,5 @@
 import { BuyerPriceLine } from '../BuyerPriceHint';
+import { resolveItemLocationPricingMode } from '../../../hooks/business/useLocationCommissionPricingMode';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
@@ -73,6 +74,7 @@ export function VariantDetailsStep({
       ? value.weightUnit
       : 'g';
   const units = Math.max(1, Math.floor(Number(value.quantity) || 1));
+  const pricingMode = resolveItemLocationPricingMode(item.business_inventories);
   const packPrice = value.price.trim() ? Number(value.price) : null;
   const parentPrice = Number(item.price ?? 0);
   const rebate =
@@ -135,7 +137,7 @@ export function VariantDetailsStep({
         keyboardType="decimal-pad"
         onChangeText={(text) => set('price', text)}
       />
-      <BuyerPriceLine price={value.price} currency={currency} testID="variant-buyer-price" />
+      <BuyerPriceLine price={value.price} currency={currency} pricingMode={pricingMode} testID="variant-buyer-price" />
       <TextInput
         mode="outlined"
         label={t('business.variants.quantity', 'Units in this option')}

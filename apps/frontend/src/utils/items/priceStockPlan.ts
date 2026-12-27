@@ -19,6 +19,7 @@ export type PlanRow = {
     id?: string;
     name?: string | null;
     is_restaurant?: boolean | null;
+    commission_pricing_mode?: 'added_to_price' | 'included_in_price' | null;
   } | null;
   item_variant_id?: string | null;
   quantity?: number | null;
@@ -92,6 +93,7 @@ function sameAmount(a: number | null, b: number | null | undefined): boolean {
 export type LocationPriceDraft = {
   locationId: string;
   locationName: string;
+  commissionPricingMode?: 'added_to_price' | 'included_in_price' | null;
   /** Parent row: holds the location's Default price and the option overrides. */
   inventoryId: string;
   base: string;
@@ -120,6 +122,9 @@ export function priceDraftFrom(item: PlanItem): PriceDraft {
     locations.push({
       locationId: loc.id,
       locationName: loc.name,
+      commissionPricingMode:
+        loc.rows.find((r) => r.business_location?.commission_pricing_mode)
+          ?.business_location?.commission_pricing_mode ?? null,
       inventoryId: parent.id,
       base: fmt(parent.selling_price ?? item.price),
       overrides,

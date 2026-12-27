@@ -1,4 +1,6 @@
 import type { SignupStartPayload } from '../../../services/publicAuthApi';
+import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
+import { resolveWorkingHoursPayload } from '../../../utils/locationSetupHelpers';
 import {
   legacyUserTypeFromPersonas,
   type SignupWizardValues,
@@ -7,12 +9,15 @@ import {
 export interface BuildSignupPayloadInput {
   values: SignupWizardValues;
   phoneE164: string | null;
+  /** When true ("Set later"), omits operating_hours from store_location. */
+  skipWorkingHours?: boolean;
 }
 
 /** Maps wizard values to Nest signup/start DTO (country + store_location). */
 export function buildSignupPayload({
   values,
   phoneE164,
+  skipWorkingHours = false,
 }: BuildSignupPayloadInput): SignupStartPayload {
   const personas = [...new Set(values.personas)];
   const hasBusiness = personas.includes('business');
@@ -39,6 +44,9 @@ export function buildSignupPayload({
 
   if (hasBusiness) {
     const loc = values.storeLocation;
+    const operatingHours = skipWorkingHours
+      ? undefined
+      : resolveWorkingHoursPayload(values.workingHoursMode, values.operatingHours);
     payload.store_location = {
       street: loc.address_line_1.trim(),
       city: loc.city.trim(),
@@ -46,7 +54,13 @@ export function buildSignupPayload({
       postal_code: loc.postal_code.trim() || undefined,
       ...(loc.latitude != null ? { latitude: loc.latitude } : {}),
       ...(loc.longitude != null ? { longitude: loc.longitude } : {}),
-      ...(values.isRestaurant ? { is_restaurant: true } : {}),
+      ...(values.isRestaurant !== null
+        ? { is_restaurant: values.isRestaurant }
+        : {}),
+      commission_pricing_mode: normalizeCommissionPricingMode(
+        values.commissionPricingMode
+      ),
+      ...(operatingHours ? { operating_hours: operatingHours } : {}),
     };
   }
 

@@ -134,7 +134,7 @@ export function ItemImageManagementSection({
 
   const handleEnqueueCleanup = useCallback(
     async (img: BusinessItemImage, kind: ImageCleanupKind) => {
-      if (!img.id) return;
+      if (!img.id || img.is_url_imported === true) return;
       if (kind === 'rembg' && !backgroundRemovalEnabled) return;
       if (kind === 'ai' && img.open_cleanup_kinds?.includes('ai')) {
         onMessage(
@@ -604,7 +604,8 @@ function ImageCard({
     backgroundRemovalEnabled && !hasRembg && !openCleanupKinds.includes('rembg');
   const canAi = !hasEnhanced && !openCleanupKinds.includes('ai');
   const cleanupRunning = openCleanupKinds.length > 0;
-  const showKindChips = showEnqueue && (canRembg || canAi);
+  const isUrlImported = image.is_url_imported === true;
+  const showKindChips = !isUrlImported && showEnqueue && (canRembg || canAi);
 
   return (
     <Card
@@ -692,6 +693,18 @@ function ImageCard({
               }}
             />
           </View>
+        ) : null}
+        {isUrlImported ? (
+          <Text
+            variant="bodySmall"
+            style={{ color: colors.text.secondary, marginBottom: spacing.sm }}
+            testID="item-image-url-imported-note"
+          >
+            {t(
+              'business.urlImport.aiCleanupUnavailableShort',
+              'Imported from URL — AI cleanup isn’t available.'
+            )}
+          </Text>
         ) : null}
         {cleanupRunning ? (
           <Text

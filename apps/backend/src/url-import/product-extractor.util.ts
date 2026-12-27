@@ -1,0 +1,484 @@
+import * as cheerio from 'cheerio';
+import type { ExtractedRawProduct } from './url-import.types';
+
+function resolveAbsoluteUrl(
+  raw: string | undefined | null,
+  baseUrl: string
+): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('javascript:')) {
+    return null;
+  }
+  try {
+    const resolved = new URL(trimmed, baseUrl);
+    if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
+      return null;
+    }
+    return resolved.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function parseNumericPrice(raw: unknown): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+    return Math.round(raw * 100) / 100;
+  }
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/[^0-9.,]/g, '').trim();
+  if (!cleaned) return null;
+
+  let normalized = cleaned;
+  const lastComma = cleaned.lastIndexOf(',');
+  const lastDot = cleaned.lastIndexOf('.');
+  if (lastComma > lastDot) {
+    const afterComma = cleaned.slice(lastComma + 1);
+    if (afterComma.length <= 2) {
+      normalized = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      normalized = cleaned.replace(/,/g, '');
+    }
+  } else {
+    normalized = cleaned.replace(/,/g, '');
+  }
+
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return Math.round(num * 100) / 100;
+}
+
+function cleanText(raw: unknown, maxLen = 1000): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function getShopifyJsonUrl(pageUrl: string): string | null {
+  try {
+    const u = new URL(pageUrl);
+    const path = u.pathname.replace(/\/+$/, '');
+    const productMatch = path.match(/^(\/collections\/[^/]+)?\/products\/([^/]+)$/);
+    if (productMatch) {
+      return u.origin + '/products/' + encodeURIComponent(productMatch[2]) + '.json';
+    }
+    const collectionMatch = path.match(/^\/collections\/([^/]+)$/);
+    if (collectionMatch) {
+      return (
+        u.origin +
+        '/collections/' +
+        encodeURIComponent(collectionMatch[1]) +
+        '/products.json?limit=25'
+      );
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function parseShopifyProductsJson(
+  payload: unknown,
+  baseUrl: string,
+  pageCurrency?: string | null
+): ExtractedRawProduct[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const obj = payload as Record<string, unknown>;
+  const list: unknown[] = Array.isArray(obj.products)
+    ? obj.products
+    : obj.product && typeof obj.product === 'object'
+      ? [obj.product]
+      : [];
+
+  let origin = '';
+  try {
+    origin = new URL(baseUrl).origin;
+  } catch {
+    origin = '';
+  }
+
+  const out: ExtractedRawProduct[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const p = item as Record<string, unknown>;
+    const name = cleanText(p.title, 200);
+    if (!name) continue;
+
+    const variants = Array.isArray(p.variants) ? p.variants : [];
+    const firstVariant =
+      variants[0] && typeof variants[0] === 'object'
+        ? (variants[0] as Record<string, unknown>)
+        : null;
+
+    const images = Array.isArray(p.images) ? p.images : [];
+    const firstImg =
+      images[0] && typeof images[0] === 'object'
+        ? (images[0] as Record<string, unknown>).src
+        : typeof (p.image as Record<string, unknown> | undefined)?.src === 'string'
+          ? (p.image as Record<string, unknown>).src
+          : null;
+
+    const handle = typeof p.handle === 'string' ? p.handle : null;
+    const productUrl = handle && origin ? origin + '/products/' + handle : baseUrl;
+
+    out.push({
+      name,
+      description: cleanText(p.body_html, 1500) || null,
+      brand: cleanText(p.vendor, 120) || null,
+      categoryHint: cleanText(p.product_type, 120) || null,
+      sku: cleanText(firstVariant?.sku, 80) || null,
+      productUrl,
+      imageUrl: resolveAbsoluteUrl(
+        typeof firstImg === 'string' ? firstImg : null,
+        baseUrl
+      ),
+      price: parseNumericPrice(firstVariant?.price),
+      currency: pageCurrency ?? null,
+      source: 'shopify_json',
+    });
+  }
+  return out;
+}
+
+function extractImageFromLd(imageField: unknown, baseUrl: string): string | null {
+  if (!imageField) return null;
+  if (typeof imageField === 'string') {
+    return resolveAbsoluteUrl(imageField, baseUrl);
+  }
+  if (Array.isArray(imageField)) {
+    for (const entry of imageField) {
+      const resolved = extractImageFromLd(entry, baseUrl);
+      if (resolved) return resolved;
+    }
+    return null;
+  }
+  if (typeof imageField === 'object') {
+    const obj = imageField as Record<string, unknown>;
+    return (
+      resolveAbsoluteUrl(
+        typeof obj.url === 'string'
+          ? obj.url
+          : typeof obj.contentUrl === 'string'
+            ? obj.contentUrl
+            : null,
+        baseUrl
+      ) ?? null
+    );
+  }
+  return null;
+}
+
+function extractOfferFromLd(offersField: unknown): {
+  price: number | null;
+  currency: string | null;
+  url: string | null;
+} {
+  if (!offersField) return { price: null, currency: null, url: null };
+  const list = Array.isArray(offersField) ? offersField : [offersField];
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue;
+    const o = entry as Record<string, unknown>;
+    const spec = o.priceSpecification as Record<string, unknown> | undefined;
+    const price =
+      parseNumericPrice(o.price) ??
+      parseNumericPrice(o.lowPrice) ??
+      parseNumericPrice(spec?.price);
+    const currency =
+      typeof o.priceCurrency === 'string'
+        ? o.priceCurrency.trim().toUpperCase()
+        : typeof spec?.priceCurrency === 'string'
+          ? spec.priceCurrency.trim().toUpperCase()
+          : null;
+    const url = typeof o.url === 'string' ? o.url : null;
+    if (price !== null || currency !== null) {
+      return { price, currency, url };
+    }
+  }
+  return { price: null, currency: null, url: null };
+}
+
+function hasSchemaType(node: Record<string, unknown>, target: string): boolean {
+  const t = node['@type'];
+  if (typeof t === 'string') return t.toLowerCase() === target.toLowerCase();
+  if (Array.isArray(t)) {
+    return t.some(
+      (item) => typeof item === 'string' && item.toLowerCase() === target.toLowerCase()
+    );
+  }
+  return false;
+}
+
+function parseJsonLdProductNode(
+  node: Record<string, unknown>,
+  baseUrl: string
+): ExtractedRawProduct | null {
+  const name = cleanText(node.name, 200);
+  if (!name) return null;
+
+  const offer = extractOfferFromLd(node.offers);
+  const brandField = node.brand;
+  const brand =
+    typeof brandField === 'string'
+      ? cleanText(brandField, 120)
+      : brandField && typeof brandField === 'object'
+        ? cleanText((brandField as Record<string, unknown>).name, 120)
+        : null;
+
+  const sku =
+    cleanText(node.sku, 80) ||
+    cleanText(node.gtin13, 80) ||
+    cleanText(node.gtin, 80) ||
+    cleanText(node.mpn, 80) ||
+    null;
+
+  const productUrl =
+    resolveAbsoluteUrl(
+      typeof node.url === 'string' ? node.url : offer.url,
+      baseUrl
+    ) ?? null;
+
+  return {
+    name,
+    description: cleanText(node.description, 1500) || null,
+    brand: brand || null,
+    categoryHint: cleanText(node.category, 120) || null,
+    sku,
+    productUrl,
+    imageUrl: extractImageFromLd(node.image, baseUrl),
+    price: offer.price,
+    currency: offer.currency,
+    source: 'json_ld',
+  };
+}
+
+function walkJsonLdNode(
+  node: unknown,
+  baseUrl: string,
+  out: ExtractedRawProduct[]
+): void {
+  if (!node) return;
+  if (Array.isArray(node)) {
+    for (const item of node) walkJsonLdNode(item, baseUrl, out);
+    return;
+  }
+  if (typeof node !== 'object') return;
+  const obj = node as Record<string, unknown>;
+
+  if (Array.isArray(obj['@graph'])) {
+    walkJsonLdNode(obj['@graph'], baseUrl, out);
+  }
+
+  if (hasSchemaType(obj, 'Product') || hasSchemaType(obj, 'ProductGroup')) {
+    const parsed = parseJsonLdProductNode(obj, baseUrl);
+    if (parsed) {
+      if (Array.isArray(obj.hasVariant) && obj.hasVariant.length > 0) {
+        const firstVar = obj.hasVariant[0];
+        if (firstVar && typeof firstVar === 'object') {
+          const v = parseJsonLdProductNode(
+            firstVar as Record<string, unknown>,
+            baseUrl
+          );
+          if (v) {
+            parsed.price = parsed.price ?? v.price;
+            parsed.currency = parsed.currency ?? v.currency;
+            parsed.imageUrl = parsed.imageUrl ?? v.imageUrl;
+            parsed.sku = parsed.sku ?? v.sku;
+          }
+        }
+      }
+      out.push(parsed);
+    }
+    return;
+  }
+
+  if (hasSchemaType(obj, 'ItemList') && Array.isArray(obj.itemListElement)) {
+    for (const el of obj.itemListElement) {
+      if (!el || typeof el !== 'object') continue;
+      const elObj = el as Record<string, unknown>;
+      if (elObj.item && typeof elObj.item === 'object') {
+        walkJsonLdNode(elObj.item, baseUrl, out);
+      } else {
+        walkJsonLdNode(elObj, baseUrl, out);
+      }
+    }
+  }
+}
+
+export function extractStructuredProductsFromHtml(
+  html: string,
+  baseUrl: string
+): {
+  products: ExtractedRawProduct[];
+  pageImageUrls: Set<string>;
+  detectedPageCurrency: string | null;
+  strippedDigest: string;
+} {
+  const $ = cheerio.load(html);
+  const pageImageUrls = new Set<string>();
+  const products: ExtractedRawProduct[] = [];
+
+  let detectedPageCurrency: string | null =
+    $('meta[property="product:price:currency"]').attr('content')?.trim().toUpperCase() ||
+    $('meta[property="og:price:currency"]').attr('content')?.trim().toUpperCase() ||
+    $('meta[itemprop="priceCurrency"]').attr('content')?.trim().toUpperCase() ||
+    null;
+
+  if (!detectedPageCurrency) {
+    const shopifyCurrencyMatch = html.match(
+      /Shopify\.currency\s*=\s*\{[^}]*"active"\s*:\s*"([A-Z]{3})"/
+    );
+    if (shopifyCurrencyMatch) {
+      detectedPageCurrency = shopifyCurrencyMatch[1];
+    }
+  }
+
+  const addImg = (raw: string | undefined | null) => {
+    const resolved = resolveAbsoluteUrl(raw, baseUrl);
+    if (resolved) pageImageUrls.add(resolved);
+  };
+
+  $('img').each((_i, el) => {
+    addImg($(el).attr('src'));
+    addImg($(el).attr('data-src'));
+    addImg($(el).attr('data-lazy-src'));
+    addImg($(el).attr('data-original'));
+    const srcset = $(el).attr('srcset') || $(el).attr('data-srcset');
+    if (srcset) {
+      for (const part of srcset.split(',')) {
+        const candidate = part.trim().split(/\s+/)[0];
+        addImg(candidate);
+      }
+    }
+  });
+  addImg($('meta[property="og:image"]').attr('content'));
+  addImg($('meta[property="og:image:secure_url"]').attr('content'));
+  addImg($('meta[name="twitter:image"]').attr('content'));
+
+  $('script[type="application/ld+json"]').each((_i, el) => {
+    const raw = $(el).contents().text().trim();
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      const found: ExtractedRawProduct[] = [];
+      walkJsonLdNode(parsed, baseUrl, found);
+      for (const p of found) {
+        if (p.imageUrl) pageImageUrls.add(p.imageUrl);
+        if (!p.currency && detectedPageCurrency) {
+          p.currency = detectedPageCurrency;
+        }
+        products.push(p);
+      }
+    } catch {
+      // Malformed JSON-LD block; ignore
+    }
+  });
+
+  const wooCards = $('li.product, .wc-block-grid__product, .products .product');
+  if (wooCards.length > 0 && products.length < 2) {
+    wooCards.each((_i, el) => {
+      const card = $(el);
+      const name = cleanText(
+        card
+          .find('.woocommerce-loop-product__title, .wc-block-grid__product-title, h2, h3')
+          .first()
+          .text(),
+        200
+      );
+      if (!name) return;
+      const priceText = card
+        .find('.price ins .amount, .price .amount, .wc-block-grid__product-price')
+        .first()
+        .text();
+      const imgEl = card.find('img').first();
+      const imgUrl = resolveAbsoluteUrl(
+        imgEl.attr('data-src') || imgEl.attr('data-lazy-src') || imgEl.attr('src'),
+        baseUrl
+      );
+      if (imgUrl) pageImageUrls.add(imgUrl);
+      const linkUrl = resolveAbsoluteUrl(
+        card.find('a[href]').first().attr('href'),
+        baseUrl
+      );
+      const sku =
+        cleanText(card.find('[data-product_sku]').attr('data-product_sku'), 80) ||
+        null;
+
+      products.push({
+        name,
+        description: null,
+        brand: null,
+        categoryHint: null,
+        sku,
+        productUrl: linkUrl,
+        imageUrl: imgUrl,
+        price: parseNumericPrice(priceText),
+        currency: detectedPageCurrency,
+        source: 'woocommerce',
+      });
+    });
+  }
+
+  if (products.length === 0) {
+    const ogType = ($('meta[property="og:type"]').attr('content') || '').toLowerCase();
+    const ogTitle = cleanText($('meta[property="og:title"]').attr('content'), 200);
+    const ogPrice = parseNumericPrice(
+      $('meta[property="product:price:amount"]').attr('content') ||
+        $('meta[property="og:price:amount"]').attr('content')
+    );
+    const ogImage = resolveAbsoluteUrl(
+      $('meta[property="og:image"]').attr('content') ||
+        $('meta[property="og:image:secure_url"]').attr('content'),
+      baseUrl
+    );
+    if (ogTitle && (ogType.includes('product') || ogPrice !== null)) {
+      if (ogImage) pageImageUrls.add(ogImage);
+      products.push({
+        name: ogTitle,
+        description:
+          cleanText($('meta[property="og:description"]').attr('content'), 1500) ||
+          cleanText($('meta[name="description"]').attr('content'), 1500) ||
+          null,
+        brand:
+          cleanText($('meta[property="product:brand"]').attr('content'), 120) ||
+          null,
+        categoryHint:
+          cleanText($('meta[property="product:category"]').attr('content'), 120) ||
+          null,
+        sku: null,
+        productUrl:
+          resolveAbsoluteUrl(
+            $('meta[property="og:url"]').attr('content') ||
+              $('link[rel="canonical"]').attr('href'),
+            baseUrl
+          ) ?? baseUrl,
+        imageUrl: ogImage,
+        price: ogPrice,
+        currency: detectedPageCurrency,
+        source: 'opengraph',
+      });
+    }
+  }
+
+  $('script, style, noscript, svg, iframe, template, nav, footer').remove();
+  const title = cleanText($('title').text(), 200);
+  const bodyText = cleanText($('body').text(), 12_000);
+  const sampleImages = Array.from(pageImageUrls).slice(0, 40);
+
+  const digestParts = [
+    'PAGE_URL: ' + baseUrl,
+    title ? 'PAGE_TITLE: ' + title : '',
+    detectedPageCurrency ? 'DETECTED_CURRENCY: ' + detectedPageCurrency : '',
+    'PAGE_IMAGES_WHITELIST:\n' + sampleImages.join('\n'),
+    'PAGE_TEXT:\n' + bodyText,
+  ].filter(Boolean);
+
+  return {
+    products,
+    pageImageUrls,
+    detectedPageCurrency,
+    strippedDigest: digestParts.join('\n\n').slice(0, 18_000),
+  };
+}

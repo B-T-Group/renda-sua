@@ -1,6 +1,10 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { COMMISSION_FORMULA } from './order-pricing.util';
+import {
+  COMMISSION_FORMULA,
+  COMMISSION_PRICING_MODE_ADDED,
+  COMMISSION_PRICING_MODE_INCLUDED,
+} from './order-pricing.util';
 import {
   AFRICA_ITEM_COMMISSION_PERCENT,
   DEFAULT_ITEM_COMMISSION_PERCENT,
@@ -41,5 +45,28 @@ describe('net pricing SQL parity', () => {
     );
     expect(pm).toContain('ON CONFLICT (table_name, row_id) DO NOTHING');
     expect(pm.match(/b\.applied_at IS NULL/g)?.length).toBe(3);
+  });
+
+  it('SQL dual commission_pricing_mode migration matches backend constants and refreshes only the updated location', () => {
+    const modeUp = readFileSync(
+      join(MIGRATIONS, '20261226210000_location_commission_pricing_mode/up.sql'),
+      'utf8'
+    );
+    const modeDown = readFileSync(
+      join(MIGRATIONS, '20261226210000_location_commission_pricing_mode/down.sql'),
+      'utf8'
+    );
+    expect(modeUp).toContain(`DEFAULT '${COMMISSION_PRICING_MODE_ADDED}'`);
+    expect(modeUp).toContain(
+      `CHECK (commission_pricing_mode IN ('${COMMISSION_PRICING_MODE_ADDED}', '${COMMISSION_PRICING_MODE_INCLUDED}'))`
+    );
+    expect(modeUp).toContain('ALTER TABLE public.orders');
+    expect(modeUp).toContain("= 'included_in_price'");
+    expect(modeUp).toContain('THEN business_inventory_row.selling_price');
+    expect(modeUp).toContain('WHERE bi.business_location_id = NEW.id');
+    expect(modeUp).toContain("set_config('rendasua.buyer_price_refresh', 'on', true)");
+    expect(modeUp).toContain('trg_business_locations_refresh_buyer_prices_mode');
+    expect(modeDown).toContain('DROP TRIGGER IF EXISTS trg_business_locations_refresh_buyer_prices_mode');
+    expect(modeDown).toContain('DROP COLUMN IF EXISTS commission_pricing_mode');
   });
 });

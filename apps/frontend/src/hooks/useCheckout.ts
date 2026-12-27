@@ -119,7 +119,7 @@ function buildMetaPixelPurchaseFromCart(
   };
 }
 
-function parseCheckoutApiError(
+export function parseCheckoutApiError(
   err: any,
   t: (key: string, defaultValue: string) => string
 ): string {
@@ -140,6 +140,12 @@ function parseCheckoutApiError(
         'checkout.merchantPaused',
         'This merchant is temporarily not accepting orders. Please try again later.'
       )
+    );
+  }
+  if (data?.error === 'MIXED_COMMISSION_PRICING_MODES') {
+    return t(
+      'checkout.mixedCommissionPricingModes',
+      'Items from store locations with different pricing models cannot be combined in the same order. Please place separate orders for each location.'
     );
   }
   if (data?.error === 'MERCHANT_CLOSED') {
@@ -261,16 +267,24 @@ export const useCheckout = () => {
         const merchantBlocker = preflight?.blocking_errors?.find(
           (b: { code?: string }) => b.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
         );
-        if (paymentsBlocker || merchantBlocker || preflight?.can_proceed === false) {
-          const message =
-            paymentsBlocker?.message ||
-            merchantBlocker?.message ||
-            preflight?.blocking_errors?.[0]?.message ||
-            t('checkout.error', 'Checkout could not proceed');
+        const mixedModeBlocker = preflight?.blocking_errors?.find(
+          (b: { code?: string }) => b.code === 'MIXED_COMMISSION_PRICING_MODES'
+        );
+        if (paymentsBlocker || merchantBlocker || mixedModeBlocker || preflight?.can_proceed === false) {
+          const message = mixedModeBlocker
+            ? t(
+                'checkout.mixedCommissionPricingModes',
+                'Items from store locations with different pricing models cannot be combined in the same order. Please place separate orders for each location.'
+              )
+            : paymentsBlocker?.message ||
+              merchantBlocker?.message ||
+              preflight?.blocking_errors?.[0]?.message ||
+              t('checkout.error', 'Checkout could not proceed');
           throw Object.assign(new Error(message), {
             response: {
               data: {
                 error:
+                  mixedModeBlocker?.code ||
                   paymentsBlocker?.code ||
                   merchantBlocker?.code ||
                   'CHECKOUT_BLOCKED',

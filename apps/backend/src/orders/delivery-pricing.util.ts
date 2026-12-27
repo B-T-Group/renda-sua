@@ -54,11 +54,13 @@ export function shouldWaiveDeliveryFee(params: {
 export function platformCommissionFromBuyerSubtotal(
   buyerSubtotal: number,
   percent: number,
-  formula: 'gross_up' | 'flat' = 'flat'
+  formula: 'gross_up' | 'flat' = 'flat',
+  pricingMode: 'added_to_price' | 'included_in_price' = 'added_to_price'
 ): number {
   const subtotal = Number(buyerSubtotal) || 0;
   const rate = Number(percent) || 0;
   if (!(subtotal > 0) || !(rate > 0)) return 0;
+  if (pricingMode === 'included_in_price') return (subtotal * rate) / 100;
   if (formula === 'flat') return (subtotal * rate) / (100 + rate);
   return (subtotal * rate) / 100;
 }

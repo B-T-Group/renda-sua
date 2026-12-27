@@ -54,6 +54,7 @@ import type {
 } from '../../navigation/types';
 import { useStore } from '../../stores/RootStore';
 import { getEnv } from '../../config/auth0';
+import { AddItemMethodSheet } from '../../components/business/AddItemMethodSheet';
 import { storeWebUrl } from '../../utils/storeWebUrl';
 import { shouldOpenRestaurantPage } from '../../utils/storeDetailParams';
 
@@ -254,19 +255,23 @@ function StoreDetailScreen({ route, navigation }: Props) {
     });
   }, [locationOrBusinessId, storeQuery.store?.business_location_id, storeQuery.store?.name, t]);
 
+  const [addChooserOpen, setAddChooserOpen] = useState(false);
+
   const goAddProducts = useCallback(() => {
     if (persona.activePersona !== 'business') return;
-    const locationId = store?.business_location_id ?? locationOrBusinessId;
-    (navigation as { navigate: (name: string, params?: object) => void }).navigate(
-      'BusinessAddItemFromImage',
-      locationId ? { locationId } : undefined
-    );
-  }, [
-    locationOrBusinessId,
-    navigation,
-    persona.activePersona,
-    store?.business_location_id,
-  ]);
+    setAddChooserOpen(true);
+  }, [persona.activePersona]);
+
+  const navigateAddByMethod = useCallback(
+    (screen: 'BusinessAddItemFromImage' | 'BusinessImportFromUrl') => {
+      const locationId = store?.business_location_id ?? locationOrBusinessId;
+      (navigation as { navigate: (name: string, params?: object) => void }).navigate(
+        screen,
+        locationId ? { locationId } : undefined
+      );
+    },
+    [locationOrBusinessId, navigation, store?.business_location_id]
+  );
 
   const goManageItems = useCallback(() => {
     if (!previewMode || persona.activePersona !== 'business') return;
@@ -678,7 +683,13 @@ function StoreDetailScreen({ route, navigation }: Props) {
                 >
                   {t('stores.catalogEmpty', 'No products available at this location right now.')}
                 </Text>
-              </View>
+                    <AddItemMethodSheet
+        visible={addChooserOpen}
+        onDismiss={() => setAddChooserOpen(false)}
+        onSelectPhotos={() => navigateAddByMethod('BusinessAddItemFromImage')}
+        onSelectUrl={() => navigateAddByMethod('BusinessImportFromUrl')}
+      />
+    </View>
             ) : null
           }
           ListFooterComponent={

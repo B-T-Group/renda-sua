@@ -1,3 +1,10 @@
+import type { ServiceHoursValue } from '../../admin/ServiceHoursEditor';
+import {
+  createDefaultCustomHoursValue,
+  type WorkingHoursChoice,
+} from '../../business/location-setup/locationSetupPresets';
+import type { CommissionPricingMode } from '../../../utils/buyerPrice';
+
 export type PersonaId = 'client' | 'agent' | 'business';
 export type MainInterest = 'sell_items' | 'rent_items' | 'both';
 
@@ -7,7 +14,10 @@ export type WizardStepId =
   | 'contact'
   | 'personas'
   | 'agentFocus'
-  | 'storeLocation';
+  | 'storeLocation'
+  | 'restaurant'
+  | 'commissionModel'
+  | 'workingHours';
 
 export interface SignupContactValues {
   firstName: string;
@@ -38,8 +48,14 @@ export interface SignupFormValues {
   business: SignupBusinessValues;
   country: string;
   storeLocation: SignupStoreLocationValues;
-  /** True when the pre-signup Restaurant choice should create a restaurant location. */
-  isRestaurant: boolean;
+  /** Explicit Yes/No answer on Restaurant step (null until chosen or pre-selected via restaurant intent). */
+  isRestaurant: boolean | null;
+  /** Commission pricing mode for the first business location. */
+  commissionPricingMode: CommissionPricingMode;
+  /** Working hours selection on signup ('skip' omits operating_hours). */
+  workingHoursChoice: Exclude<WorkingHoursChoice, 'same_as_primary'>;
+  /** Custom 7-day editor state when workingHoursChoice === 'custom'. */
+  customOperatingHours: ServiceHoursValue;
   /** OTP delivery preference when both email and phone are present. */
   otpChannel: 'email' | 'sms';
 }
@@ -76,7 +92,10 @@ export const DEFAULT_SIGNUP_VALUES: SignupFormValues = {
     referralAgentCode: '',
   },
   country: '',
-  isRestaurant: false,
+  isRestaurant: null,
+  commissionPricingMode: 'added_to_price',
+  workingHoursChoice: 'mon_sat',
+  customOperatingHours: createDefaultCustomHoursValue(),
   otpChannel: 'email',
   storeLocation: {
     street: '',

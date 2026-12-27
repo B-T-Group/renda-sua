@@ -138,7 +138,7 @@ const ImageCard: React.FC<ImageCardProps> = ({
             )}
           </Stack>
         )}
-        {(cleanupEnabled || cleanupRunning) && (
+        {!image.is_url_imported && (cleanupEnabled || cleanupRunning) && (
           <Button
             size="small"
             variant="outlined"
@@ -153,7 +153,7 @@ const ImageCard: React.FC<ImageCardProps> = ({
               : t('business.images.actions.cleanup', 'Cleanup picture')}
           </Button>
         )}
-        {!cleanupEnabled && !cleanupRunning && onBuyTokens && !image.is_ai_cleaned && (
+        {!image.is_url_imported && !cleanupEnabled && !cleanupRunning && onBuyTokens && !image.is_ai_cleaned && (
           <Button
             size="small"
             variant="outlined"
@@ -166,7 +166,7 @@ const ImageCard: React.FC<ImageCardProps> = ({
             {t('business.tokens.buyToCleanup', 'Buy tokens to cleanup')}
           </Button>
         )}
-        {(cleanupEnabled || cleanupRunning) && (
+        {!image.is_url_imported && (cleanupEnabled || cleanupRunning) && (
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
             {cleanupRunning
               ? t(

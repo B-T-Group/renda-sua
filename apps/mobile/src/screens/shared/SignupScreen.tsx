@@ -17,6 +17,9 @@ import { ContactStep } from '../../components/signup/steps/ContactStep';
 import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
 import { StoreLocationStep } from '../../components/signup/steps/StoreLocationStep';
+import { RestaurantSetupStep } from '../../components/business/location-setup/RestaurantSetupStep';
+import { CommissionModelSetupStep } from '../../components/business/location-setup/CommissionModelSetupStep';
+import { WorkingHoursSetupStep } from '../../components/business/location-setup/WorkingHoursSetupStep';
 import { applySignupPreselection } from '../../components/signup/wizard/applyPreselection';
 import { buildSignupPayload } from '../../components/signup/wizard/buildSignupPayload';
 import {
@@ -29,6 +32,7 @@ import {
   emptyStoreLocation,
   isStoreLocationComplete,
   legacyUserTypeFromPersonas,
+  normalizeSignupWizardValues,
   type SignupWizardValues,
   type WizardStepId,
 } from '../../components/signup/wizard/types';
@@ -65,6 +69,11 @@ import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { getAuthFlowErrorKey } from '../../utils/authErrorI18nKey';
 import { trackSignupStarted } from '../../utils/ftueAnalytics';
 import { ProgressTrail } from '../../components/common/ProgressTrail';
+import { useMarketBusinessPricing } from '../../hooks/useMarketBusinessPricing';
+import {
+  canSubmitWorkingHours,
+  currencyForCountryCode,
+} from '../../utils/locationSetupHelpers';
 
 function SignupScreen({ navigation, route }: SignupScreenProps) {
   const { t } = useTranslation();
@@ -121,6 +130,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     isLast,
     goNext,
     goBack,
+    goToStepId,
     setStepIndex,
   } = useSignupWizard(values);
 
@@ -131,11 +141,14 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
       if (draft?.values) {
         setValues(
           applyFtueSignupPrefill(
-            applySignupPreselection(draft.values, {
-              preselectedPersona,
-              preselectedMainInterest,
-              preselectedRestaurant,
-            }),
+            applySignupPreselection(
+              normalizeSignupWizardValues(draft.values, defaultCountry),
+              {
+                preselectedPersona,
+                preselectedMainInterest,
+                preselectedRestaurant,
+              }
+            ),
             prefill,
             { allowCountry: false }
           )
@@ -201,6 +214,13 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
         .map((c) => ({ id: c.code.toUpperCase(), title: c.name }))
         .sort((a, b) => a.title.localeCompare(b.title)),
     [supportedCountries]
+  );
+
+  const hasBusinessPersona = values.personas.includes('business');
+  const marketPricing = useMarketBusinessPricing(values.country, hasBusinessPersona);
+  const marketCurrency = useMemo(
+    () => currencyForCountryCode(values.country),
+    [values.country]
   );
 
   const countryLabel = useMemo(
@@ -338,6 +358,14 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     });
   }, [existingAccountLogin.loginWithTakenEmail, t]);
 
+  const canAdvanceFromRestaurant = values.isRestaurant !== null;
+  const canAdvanceFromWorkingHours = canSubmitWorkingHours(
+    values.workingHoursMode,
+    values.operatingHours,
+    null,
+    values.isRestaurant === true
+  );
+
   const handleNext = useCallback(async () => {
     setLocalError(null);
     if (activeStepId === 'contact') {
@@ -393,8 +421,18 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
         return;
       }
       goNext();
+      return;
+    }
+    if (activeStepId === 'restaurant') {
+      if (!canAdvanceFromRestaurant) return;
+      goNext();
+      return;
+    }
+    if (activeStepId === 'commissionModel') {
+      goNext();
     }
   }, [
+    canAdvanceFromRestaurant,
     activeStepId,
     canAdvanceFromContact,
     canAdvanceFromPersonas,
@@ -408,9 +446,13 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     t,
   ]);
 
-  const handleCreateAccount = useCallback(async () => {
+  const handleCreateAccount = useCallback(async (opts?: { skipWorkingHours?: boolean }) => {
+    const skipWorkingHours = opts?.skipWorkingHours === true;
     if (!canAdvanceFromContact || !canAdvanceFromPersonas || !canAdvanceFromCountry) return;
-    if (values.personas.includes('business') && !canAdvanceFromStore) return;
+    if (values.personas.includes('business')) {
+      if (!canAdvanceFromStore || !canAdvanceFromRestaurant) return;
+      if (!skipWorkingHours && !canAdvanceFromWorkingHours) return;
+    }
     if (values.personas.includes('agent') && !canAdvanceFromAgentFocus) return;
     if (!phoneE164 && !supportsStripe) return;
 
@@ -452,7 +494,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
       }
     }
 
-    const payload = buildSignupPayload({ values, phoneE164 });
+    const payload = buildSignupPayload({ values, phoneE164, skipWorkingHours });
     const primaryPersona = legacyUserTypeFromPersonas(values.personas);
     const trimmedEmail = values.contact.email.trim().toLowerCase();
     const hasPhone = Boolean(phoneE164);
@@ -508,6 +550,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     canAdvanceFromPersonas,
     canAdvanceFromCountry,
     canAdvanceFromStore,
+    canAdvanceFromRestaurant,
+    canAdvanceFromWorkingHours,
     canAdvanceFromAgentFocus,
     values,
     phoneE164,
@@ -535,7 +579,9 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     (activeStepId === 'contact' && !canAdvanceFromContact) ||
     (activeStepId === 'personas' && !canAdvanceFromPersonas) ||
     (activeStepId === 'agentFocus' && !canAdvanceFromAgentFocus) ||
-    (activeStepId === 'storeLocation' && !canAdvanceFromStore);
+    (activeStepId === 'storeLocation' && !canAdvanceFromStore) ||
+    (activeStepId === 'restaurant' && !canAdvanceFromRestaurant) ||
+    (activeStepId === 'workingHours' && !canAdvanceFromWorkingHours);
 
   const authStoreError = authStoreErrorText(auth.error, t);
 
@@ -701,6 +747,54 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                 />
               ) : null}
 
+              {activeStepId === 'restaurant' ? (
+                <RestaurantSetupStep
+                  value={values.isRestaurant}
+                  onChange={(isRestaurant) =>
+                    setValues((prev) => ({ ...prev, isRestaurant }))
+                  }
+                  itemCommissionPercent={marketPricing.itemCommissionPercent}
+                  restaurantCommissionPercent={marketPricing.restaurantCommissionPercent}
+                  countryName={countryLabel}
+                  disabled={submitting}
+                />
+              ) : null}
+
+              {activeStepId === 'commissionModel' ? (
+                <CommissionModelSetupStep
+                  value={values.commissionPricingMode}
+                  onChange={(commissionPricingMode) =>
+                    setValues((prev) => ({ ...prev, commissionPricingMode }))
+                  }
+                  isRestaurant={values.isRestaurant === true}
+                  commissionPercent={
+                    values.isRestaurant === true
+                      ? marketPricing.restaurantCommissionPercent
+                      : marketPricing.itemCommissionPercent
+                  }
+                  currency={marketCurrency}
+                  countryName={countryLabel}
+                  onPressChangeRestaurant={() => goToStepId('restaurant')}
+                  disabled={submitting}
+                />
+              ) : null}
+
+              {activeStepId === 'workingHours' ? (
+                <WorkingHoursSetupStep
+                  mode={values.workingHoursMode}
+                  onChangeMode={(mode) => {
+                    if (mode === 'primary') return;
+                    setValues((prev) => ({ ...prev, workingHoursMode: mode }));
+                  }}
+                  customHours={values.operatingHours}
+                  onChangeCustomHours={(operatingHours) =>
+                    setValues((prev) => ({ ...prev, operatingHours }))
+                  }
+                  isRestaurant={values.isRestaurant === true}
+                  disabled={submitting}
+                />
+              ) : null}
+
               {localError ? (
                 <Text style={[styles.err, { color: colors.error.main }]}>{localError}</Text>
               ) : null}
@@ -767,6 +861,18 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                 </Button>
               )}
             </View>
+            {activeStepId === 'workingHours' ? (
+              <Button
+                mode="outlined"
+                onPress={() => void handleCreateAccount({ skipWorkingHours: true })}
+                disabled={submitting}
+                style={{ marginTop: spacing.xs, borderRadius: 12 }}
+                contentStyle={styles.navBtnContent}
+                testID="signup-hours-set-later"
+              >
+                {t('locationSetup.hours.setLater', 'Set later')}
+              </Button>
+            ) : null}
           </View>
         ) : null}
       </KeyboardAvoidingView>

@@ -25,6 +25,8 @@ import { ClientPlatform } from './platform.decorator';
 import { BusinessProvisioningService } from './provisioning/business-provisioning.service';
 import { ReferralProvisioningService } from './provisioning/referral-provisioning.service';
 import type { ResolvedBusinessReferral } from '../business-referrals/business-referrals.service';
+import { type OperatingHours } from '../common/operating-hours.util';
+import { type CommissionPricingMode } from '../order-pricing/order-pricing.util';
 import { normalizeSignupAddress } from './provisioning/signup-address.normalize';
 import { UserProvisioningService } from './provisioning/user-provisioning.service';
 import { CreditCampaignPublisher } from '../payment-programs/credit-campaign-publisher.service';
@@ -91,6 +93,8 @@ interface SignupStartPayload {
     latitude?: number;
     longitude?: number;
     is_restaurant?: boolean;
+    commission_pricing_mode?: CommissionPricingMode;
+    operating_hours?: OperatingHours;
   };
   address?: {
     address_line_1: string;

@@ -3128,7 +3128,12 @@
       "exempt": "Taxes sur les articles (votre entreprise est exemptée)",
       "taxOn": "{{tax}} ({{rate}}) sur {{base}}",
       "youEarn": "Vous gagnez",
-      "youEarnSub": "Coût des articles + taxes sur les articles"
+      "youEarnSub": "Coût des articles + taxes sur les articles",
+      "listedSubtotal": "Sous-total affiché",
+      "rendasuaCommission": "Commission Rendasua",
+      "rendasuaCommissionPct": "Commission Rendasua ({{pct}} %)",
+      "yourPayout": "Votre gain net",
+      "commissionIncludedNote": "Commission incluse dans le prix de vente."
     },
     "storeQr": {
       "title": "Le code QR de votre boutique",
@@ -3316,7 +3321,13 @@
         "required": "Saisissez un prix",
         "invalid": "Saisissez un montant supérieur à 0",
         "saved": "Prix enregistrés",
-        "saveFailed": "Impossible d’enregistrer tous les prix. Vérifiez-les et réessayez."
+        "saveFailed": "Impossible d’enregistrer tous les prix. Vérifiez-les et réessayez.",
+        "includedPriceHintWithPct": "Prix affiché au client (inclut la commission Rendasua de {{pct}} %).",
+        "includedPriceHint": "Saisissez le prix que le client verra. La commission Rendasua sera déduite de ce prix.",
+        "priceShownToBuyer": "Prix affiché au client",
+        "rendasuaCommission": "Commission Rendasua ({{pct}} %)",
+        "youReceive": "Vous recevez",
+        "includedLine": "Le client paie {{buyer}} · Vous recevez {{net}} (commission {{pct}} %)"
       },
       "stock": {
         "hint": "Comptez tout ce que vous avez, y compris les articles mis de côté pour des commandes en cours.",
@@ -6222,6 +6233,26 @@
         "lockedSummary": "Espèces au retrait actif (0 % commission)",
         "onSummary": "Paiement en ligne et espèces au retrait",
         "offSummary": "Paiement en ligne uniquement"
+      },
+      "commissionMode": {
+        "title": "Modèle de commission",
+        "subtitle": "Choisissez comment appliquer la commission Rendasua de {{pct}} % à vos articles pour ce point de vente.",
+        "addedTitle": "Ajoutée au prix",
+        "defaultBadge": "Par défaut",
+        "addedDescription": "Le client paie la commission en plus. Ex. : vous saisissez {{entered}} → le client paie {{buyer}}, vous recevez {{net}}.",
+        "includedTitle": "Incluse dans le prix",
+        "includedDescription": "Le client paie exactement votre prix affiché. Ex. : vous saisissez {{entered}} → le client paie {{buyer}}, vous recevez {{net}}.",
+        "buyerPriceLabel": "Prix affiché au client",
+        "commissionLabel": "Commission ({{pct}} %)",
+        "youReceiveLabel": "Vous recevez",
+        "footnote": "S’applique aux nouvelles commandes de ce point de vente uniquement.",
+        "ownerOnlyReadOnly": "Seul le propriétaire du commerce peut modifier ce paramètre.",
+        "ownerOnly": "Seul le propriétaire du commerce peut modifier le modèle de commission.",
+        "saved": "Modèle de commission mis à jour pour ce point de vente.",
+        "saveFailed": "Impossible de mettre à jour le modèle de commission. Veuillez réessayer.",
+        "confirmTitle": "Changer le modèle de commission ?",
+        "confirmBody": "Vos prix d’articles existants restent exactement tels que saisis. Les prix affichés aux clients et vos gains nets pour les nouvelles commandes de ce point de vente seront mis à jour immédiatement.",
+        "confirmCta": "Confirmer le changement"
       }
     },
     "orders": {
@@ -6526,6 +6557,124 @@
       "cashOnlyBannerTitle": "Espèces au retrait actif · Mobile Money bientôt disponible",
       "cashOnlyBannerBody": "Aucune configuration de paiement n’est requise pour le moment. Ajoutez vos articles ou votre menu, partagez votre boutique ou votre QR code et encaissez directement en espèces avec 0 % de commission Rendasua.",
       "cashOnlySetupSub": "Aucune configuration de paiement requise. Signez le contrat, ajoutez vos produits ou votre menu et partagez votre boutique dès maintenant."
+    },
+    "urlImport": {
+      "seoTitle": "Importer des produits depuis une URL",
+      "seoDescription": "Collez le lien d’une page produit ou boutique pour importer des articles dans votre catalogue Rendasua.",
+      "noAiCleanupNote": "Les photos d’origine sont conservées telles quelles — le nettoyage IA n’est pas disponible pour les imports par URL",
+      "chooser": {
+        "ariaLabel": "Choisir comment ajouter un article",
+        "pageTitle": "Ajouter un article",
+        "pageSubtitle": "Choisissez comment vous souhaitez ajouter vos produits.",
+        "fromPhotos": "Ajouter depuis des photos",
+        "fromUrl": "Importer depuis une URL"
+      },
+      "steps": {
+        "pasteLink": "1. Coller le lien",
+        "chooseProducts": "2. Choisir les produits",
+        "reviewPublish": "3. Vérifier et publier"
+      },
+      "stages": {
+        "fetching": "Chargement de la page web…",
+        "extracting": "Recherche des produits et détails…",
+        "deduplicating": "Vérification des doublons dans votre catalogue…",
+        "scanning": "Analyse de la page en cours…"
+      },
+      "pasteStep": {
+        "cardTitle": "Importer des produits depuis une page web",
+        "cardSubtitle": "Collez un lien ci-dessous. Rien n’est publié avant votre vérification.",
+        "addToStore": "Ajouter à la boutique",
+        "linkLabel": "Lien de la page web",
+        "placeholder": "https://votreboutique.com/collections/nouveautes",
+        "paste": "Coller",
+        "exampleSingleTitle": "Produit unique",
+        "exampleCollectionTitle": "Page collection ou boutique",
+        "limitNote": "Jusqu’à {{max}} produits par page. Utilisez une page publique et n’importez que les produits que vous êtes autorisé à vendre.",
+        "scanButton": "Analyser la page"
+      },
+      "selectStep": {
+        "backToLink": "Retour au lien",
+        "title": "Choisir les produits à ajouter",
+        "foundOn": "Trouvés sur {{host}}",
+        "foundOnWithLocation": "Trouvés sur {{host}} · {{location}}",
+        "countBadge": "{{count}} sur {{max}} max",
+        "truncatedNotice": "Affichage des {{max}} premiers produits sur {{total}} trouvés sur cette page. Pour en importer d’autres, collez un lien de collection plus ciblé ou un lien produit direct.",
+        "selectAll": "Tout sélectionner (nouveaux produits)",
+        "selectionSummary": "{{selected}} sélectionné(s)",
+        "selectionSummaryWithDupes": "{{selected}} sélectionné(s) · {{duplicates}} déjà au catalogue",
+        "colProduct": "Produit",
+        "colYourPrice": "Votre prix",
+        "colBuyersSee": "Prix affiché",
+        "colBuyerPrice": "Prix affiché",
+        "colYouReceive": "Vous recevez",
+        "alreadyInCatalog": "Déjà dans votre catalogue",
+        "similarToItem": "Similaire à « {{name}} »",
+        "similarItem": "Article similaire au catalogue",
+        "variantsGrouped": "{{count}} variantes regroupées",
+        "currencyMismatchRef": "Prix sur la page : {{amount}} (saisissez le prix en {{currency}})",
+        "localPriceAria": "Prix en {{currency}} pour {{name}}",
+        "commissionNoteAdded": "Les prix importés correspondent à votre prix avant la commission Rendasua de {{pct}} %. Vous pourrez les modifier à l’étape suivante.",
+        "commissionNoteIncluded": "Les prix importés correspondent au prix vu par les clients (la commission Rendasua de {{pct}} % est déduite de votre versement). Vous pourrez les modifier à l’étape suivante.",
+        "removedIntraPageDuplicates": "{{count}} entrées en double sur cette page ont été retirées.",
+        "continueWithCount": "Continuer avec {{count}} sélectionné(s)"
+      },
+      "preparing": {
+        "pageTitle": "Vos produits importés",
+        "importedFrom": "Importés depuis {{host}}",
+        "heading": "Préparation de vos {{count}} produits sélectionnés",
+        "readyCount": "{{completed}} sur {{total}} prêts",
+        "subtitle": "Enregistrement des photos d’origine et remplissage des détails.",
+        "draftReady": "Brouillon prêt",
+        "savingPhoto": "Enregistrement photo…"
+      },
+      "reviewStep": {
+        "itemCounter": "Importé depuis une URL · Article {{current}} sur {{total}}",
+        "title": "Vérifier et publier",
+        "someSkipped": "{{count}} produit(s) sélectionné(s) ont été ignorés ou n’ont pas pu être créés.",
+        "originalPhotoTitle": "Photo produit d’origine",
+        "savedFromHost": "Enregistrée depuis {{host}}",
+        "productName": "Nom du produit",
+        "description": "Description",
+        "price": "Prix ({{currency}})",
+        "stock": "Stock",
+        "publishItem": "Publier l’article",
+        "publishAndNext": "Publier et vérifier le suivant",
+        "publishedBadge": "Publié",
+        "draftBadge": "Brouillon",
+        "saveAllAsDrafts": "Tout enregistrer en brouillons",
+        "nextItem": "Article suivant",
+        "nameRequired": "Le nom du produit est obligatoire.",
+        "priceRequired": "Veuillez saisir un prix valide supérieur à 0.",
+        "locationRequired": "Veuillez choisir une boutique.",
+        "publishFailed": "Impossible de publier ce produit. Veuillez réessayer."
+      },
+      "confirmation": {
+        "noneCreated": "Aucun des produits sélectionnés n’a pu être importé. Vérifiez le lien ou ajoutez vos articles depuis des photos.",
+        "submittedCount": "{{count}} produits soumis",
+        "draftsSavedCount": "{{count}} brouillons enregistrés",
+        "submittedSubtitle": "Ils apparaîtront dans votre boutique après la vérification habituelle.",
+        "draftsSubtitle": "Vous pouvez les finaliser et les publier à tout moment depuis votre liste d’articles.",
+        "partialFailed": "{{count}} article(s) sélectionné(s) n’ont pas pu être créés.",
+        "importAnother": "Importer un autre lien",
+        "viewMyItems": "Voir mes articles"
+      },
+      "errors": {
+        "INVALID_URL": "Veuillez saisir une adresse web valide commençant par http:// ou https://.",
+        "BLOCKED_URL": "Cette adresse ne peut pas être analysée. Veuillez utiliser un lien public de boutique ou de produit.",
+        "SITE_BLOCKED_FETCH": "Ce site bloque l’analyse automatique. Essayez un lien produit direct ou ajoutez l’article depuis des photos.",
+        "FETCH_TIMEOUT": "Le site web a mis trop de temps à répondre. Veuillez réessayer ou utiliser un lien produit direct.",
+        "FETCH_FAILED": "Impossible de charger cette page. Vérifiez le lien et assurez-vous qu’il s’ouvre sans connexion.",
+        "RESPONSE_TOO_LARGE": "Cette page est trop volumineuse pour être analysée. Essayez une collection plus petite ou une page produit unique.",
+        "UNSUPPORTED_CONTENT_TYPE": "Ce lien ne pointe pas vers une page web. Veuillez coller l’URL d’une boutique ou d’un produit.",
+        "NO_PRODUCTS_FOUND": "Aucun produit n’a été trouvé sur cette page. Essayez un lien produit direct ou ajoutez l’article depuis des photos.",
+        "RATE_LIMITED": "Vous avez analysé plusieurs pages récemment. Veuillez patienter un instant avant de réessayer.",
+        "SESSION_NOT_FOUND": "Cette session d’importation a expiré. Veuillez analyser le lien à nouveau.",
+        "SESSION_NOT_READY": "L’analyse de la page est encore en cours. Veuillez patienter jusqu’à la fin.",
+        "IMAGE_DOWNLOAD_FAILED": "Impossible de télécharger la photo du produit depuis ce site.",
+        "IMAGE_INVALID_FORMAT": "Le format de la photo produit n’est pas pris en charge.",
+        "CREATE_FAILED": "Impossible de créer ce brouillon de produit. Veuillez réessayer.",
+        "generic": "Une erreur s’est produite lors de l’analyse de cette page. Veuillez réessayer."
+      }
     }
   },
   "client": {
@@ -10462,7 +10611,8 @@
         "notEnabled": "Ce magasin n’accepte pas le paiement en espèces au retrait pour cette commande.",
         "pickupOnly": "Le paiement en espèces est disponible uniquement pour le retrait en magasin et sur place."
       }
-    }
+    },
+    "mixedCommissionPricingModes": "Les articles provenant de points de vente utilisant des modèles de commission différents ne peuvent pas être combinés dans une même commande. Veuillez passer des commandes séparées pour chaque point de vente."
   },
   "recipients": {
     "title": "Destinataires Enregistrés",
@@ -13029,5 +13179,70 @@
     "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu.",
     "soldOutToday": "Épuisé pour aujourd’hui",
     "notAvailableNow": "Pas disponible pour le moment"
+  },
+  "locationSetup": {
+    "stepOf": "Étape {{current}} sur {{total}}",
+    "prefillBanner": "Prérempli à partir de votre emplacement principal — modifiez si besoin",
+    "steps": {
+      "details": "Détails",
+      "restaurant": "Restaurant",
+      "commissionModel": "Modèle de commission",
+      "workingHours": "Horaires",
+      "review": "Vérification"
+    },
+    "restaurant": {
+      "title": "Cet emplacement est-il un restaurant ?",
+      "subtitle": "Votre réponse détermine votre commission et l’endroit où les clients vous trouvent.",
+      "yesTitle": "Oui, nous servons des repas préparés / plats cuisinés",
+      "yesDescription": "Restaurants, cafés et établissements préparant des repas. Votre emplacement apparaîtra dans Alimentation.",
+      "noTitle": "Non, commerce / produits / autre",
+      "noDescription": "Boutiques vendant des produits, épicerie emballée, locations ou autres articles.",
+      "restaurantCommission": "Commission restaurant",
+      "retailCommission": "Commission commerce",
+      "retailCommissionInMarket": "Commission ({{market}})",
+      "note": "Choisissez Non si vous vendez uniquement des aliments emballés ou de l’épicerie. Vous pourrez modifier ce choix plus tard dans les paramètres de l’emplacement.",
+      "required": "Veuillez choisir Oui ou Non."
+    },
+    "commissionModel": {
+      "title": "Comment la commission Rendasua doit-elle s’appliquer ?",
+      "subtitle": "Choisissez comment vous fixez vos prix pour cet emplacement.",
+      "typeRestaurant": "Restaurant",
+      "typeRetail": "Commerce / autre",
+      "rateSummary": "{{type}} · {{pct}} % de commission",
+      "rateSummaryWithMarket": "{{type}} · {{pct}} % de commission · {{market}}",
+      "exampleHeader": "Exemple : vous saisissez un prix de {{amount}}",
+      "recommended": "Recommandé",
+      "addedSubtitle": "Nous ajoutons notre commission en plus de votre prix.",
+      "includedSubtitle": "Les acheteurs paient votre prix. Nous déduisons notre commission.",
+      "commissionRow": "Commission Rendasua ({{pct}} %)",
+      "buyerSeesRow": "Prix vu par l’acheteur",
+      "footnote": "Exemples de prix hors taxes. Modifiable à tout moment dans les paramètres de l’emplacement."
+    },
+    "workingHours": {
+      "title": "Quels sont vos horaires d’ouverture ?",
+      "subtitle": "Indiquez aux clients quand ils peuvent vous rendre visite ou commander.",
+      "sameAsPrimaryTitle": "Identiques à l’emplacement principal",
+      "orChooseDifferent": "ou choisir d’autres horaires",
+      "presetMonSatTitle": "Lun–Sam · 8h00–19h00",
+      "presetMonSatSubtitle": "Fermé le dimanche",
+      "presetEveryDayTitle": "Tous les jours · 9h00–21h00",
+      "presetEveryDaySubtitle": "Ouvert sept jours sur sept",
+      "customTitle": "Personnaliser les horaires",
+      "customSubtitle": "Définir les horaires jour par jour",
+      "localTimeNote": "Ces horaires sont en heure locale de votre emplacement.",
+      "restaurantConfirmNote": "Les restaurants doivent confirmer leurs horaires avant de recevoir des commandes.",
+      "setLater": "Définir plus tard",
+      "setLaterHelper": "Si vous passez cette étape, nous utiliserons Lun–Ven · 8h00–20h00 jusqu’à modification.",
+      "invalidRange": "L’heure de fermeture doit être postérieure à l’heure d’ouverture.",
+      "allClosedRestaurant": "Les restaurants doivent être ouverts au moins un jour."
+    },
+    "review": {
+      "title": "Vérifiez votre nouvel emplacement",
+      "locationLabel": "Emplacement",
+      "commissionRate": "{{pct}} % de commission",
+      "commissionExample": "Vous saisissez {{entered}} → l’acheteur paie {{buyer}} → vous recevez {{net}}",
+      "hoursSkipped": "Définir plus tard (Lun–Ven · 08:00–20:00 jusqu’à modification)",
+      "createLocation": "Créer l’emplacement"
+    }
   }
 }

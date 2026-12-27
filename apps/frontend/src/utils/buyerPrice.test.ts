@@ -1,4 +1,8 @@
-import { buyerPriceFromMerchant } from './buyerPrice';
+import {
+  buyerPriceFromMerchant,
+  normalizeCommissionPricingMode,
+  priceBreakdownForMode,
+} from './buyerPrice';
 
 describe('buyerPriceFromMerchant (flat markup, same as checkout)', () => {
   it('adds the flat commission on top of the business price', () => {
@@ -28,5 +32,58 @@ describe('buyerPriceFromMerchant (flat markup, same as checkout)', () => {
   it('treats a negative commission as 0% and caps a rate above 99.99%', () => {
     expect(buyerPriceFromMerchant(100, -4, 'CAD')).toBe(100);
     expect(buyerPriceFromMerchant(100, 150, 'CAD')).toBe(199.99);
+  });
+});
+
+describe('priceBreakdownForMode (dual commission pricing models)', () => {
+  it('defaults unknown or missing modes to added_to_price', () => {
+    expect(normalizeCommissionPricingMode(null)).toBe('added_to_price');
+    expect(normalizeCommissionPricingMode(undefined)).toBe('added_to_price');
+    expect(normalizeCommissionPricingMode('other')).toBe('added_to_price');
+    expect(normalizeCommissionPricingMode('included_in_price')).toBe('included_in_price');
+  });
+
+  it('computes added_to_price breakdown (XAF and CAD)', () => {
+    expect(priceBreakdownForMode(10000, 7, 'XAF', 'added_to_price')).toEqual({
+      mode: 'added_to_price',
+      listedPrice: 10000,
+      buyerPrice: 10700,
+      commissionAmount: 700,
+      merchantNet: 10000,
+    });
+    expect(priceBreakdownForMode(100, 12, 'CAD', 'added_to_price')).toEqual({
+      mode: 'added_to_price',
+      listedPrice: 100,
+      buyerPrice: 112,
+      commissionAmount: 12,
+      merchantNet: 100,
+    });
+  });
+
+  it('computes included_in_price breakdown via direct deduction (XAF and CAD)', () => {
+    expect(priceBreakdownForMode(10000, 7, 'XAF', 'included_in_price')).toEqual({
+      mode: 'included_in_price',
+      listedPrice: 10000,
+      buyerPrice: 10000,
+      commissionAmount: 700,
+      merchantNet: 9300,
+    });
+    expect(priceBreakdownForMode(100, 12, 'CAD', 'included_in_price')).toEqual({
+      mode: 'included_in_price',
+      listedPrice: 100,
+      buyerPrice: 100,
+      commissionAmount: 12,
+      merchantNet: 88,
+    });
+  });
+
+  it('keeps merchantNet equal to listedPrice when commission is 0% (e.g. Cash at Pickup)', () => {
+    expect(priceBreakdownForMode(10000, 0, 'XAF', 'included_in_price')).toEqual({
+      mode: 'included_in_price',
+      listedPrice: 10000,
+      buyerPrice: 10000,
+      commissionAmount: 0,
+      merchantNet: 10000,
+    });
   });
 });

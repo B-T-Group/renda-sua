@@ -395,13 +395,25 @@ export class CommissionsService {
 
   private async portfolioOrder(order: any, forceZero: boolean) {
     const locationId = order.business_location_id ?? order.business_location?.id ?? null;
-    const percent = forceZero ? 0 : await this.portfolioCommissionPercent(order, locationId);
+    const savedCommission = order?.commission_amount;
+    const hasSavedNetCommission =
+      Number(order?.pricing_version) >= PRICING_VERSION_NET &&
+      savedCommission != null &&
+      savedCommission !== '' &&
+      Number.isFinite(Number(savedCommission));
+    const itemCommission = forceZero
+      ? 0
+      : hasSavedNetCommission
+        ? Math.max(0, Number(savedCommission))
+        : ((Number(order.subtotal) || 0) *
+            (await this.portfolioCommissionPercent(order, locationId))) /
+          100;
     return {
       orderId: order.id,
       businessId: order.business_id,
       currency: order.currency,
       subtotal: Number(order.subtotal) || 0,
-      itemCommission: ((Number(order.subtotal) || 0) * percent) / 100,
+      itemCommission,
       deliveryFeeWaived: !!order.delivery_fee_waived,
       baseDeliveryFee: Number(order.base_delivery_fee) || 0,
       perKmDeliveryFee: Number(order.per_km_delivery_fee) || 0,

@@ -45,8 +45,13 @@ export function BusinessOrderItemsCard({ order, locale, cardStyle }: Props) {
       <Divider style={{ marginVertical: spacing.sm }} />
       {items.map((oi, idx) => {
         const uri = orderItemImageUrl(oi);
-        // Net-pricing orders: the business sees its own price, not what the buyer paid.
-        const ownPrice = Number(order.pricing_version) >= 2 && oi.merchant_unit_price != null;
+        // Net-pricing orders:
+        // - added_to_price: business sees its own price (merchant_unit_price), not buyer price.
+        // - included_in_price: business's listed price IS unit_price (commission deducted in earnings card).
+        const ownPrice =
+          Number(order.pricing_version) >= 2 &&
+          order.commission_pricing_mode !== 'included_in_price' &&
+          oi.merchant_unit_price != null;
         const unitShown = ownPrice ? Number(oi.merchant_unit_price) : oi.unit_price;
         const lineTotal = ownPrice
           ? Number(oi.merchant_unit_price) * (oi.quantity || 1)

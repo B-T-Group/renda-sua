@@ -2426,7 +2426,14 @@
       "exempt": "Item tax (your business is tax exempt)",
       "taxOn": "{{tax}} ({{rate}}) on {{base}}",
       "youEarn": "You earn",
-      "youEarnSub": "Item cost + item tax"
+      "youEarnSub": "Item cost + item tax",
+      "listedSubtotal": "Listed subtotal",
+      "rendasuaCommission": "Rendasua commission",
+      "rendasuaCommissionWithRate": "Rendasua commission ({{rate}}%)",
+      "yourPayout": "Your payout",
+      "includedPayoutSub": "Listed price − commission",
+      "includedPayoutSubWithTax": "Listed price − commission + item tax",
+      "includedFootnote": "Commission included in the listed price."
     },
     "storeQr": {
       "title": "Your store QR code",
@@ -2742,7 +2749,14 @@
         "required": "Enter a price",
         "invalid": "Enter an amount above 0",
         "saved": "Prices saved",
-        "saveFailed": "Couldn’t save every price. Check them and try again."
+        "saveFailed": "Couldn’t save every price. Check them and try again.",
+        "includedPriceHint": "Price buyers will see (includes Rendasua’s commission).",
+        "includedPriceHintWithRate": "Price buyers will see (includes Rendasua’s {{rate}}% commission).",
+        "includedBreakdownA11y": "Buyers see {{buyer}}, Rendasua commission {{commission}}, you receive {{net}}",
+        "buyerSeesLabel": "Price shown to buyers",
+        "rendasuaCommissionLabel": "Rendasua commission ({{rate}}%)",
+        "youReceive": "You receive",
+        "includedLine": "Buyers pay {{buyer}} · You receive {{net}} ({{rate}}% commission)"
       },
       "stock": {
         "hint": "Count everything you have, including items set aside for open orders.",
@@ -5184,7 +5198,26 @@
       "settings": {
         "notFound": "We couldn't find this location.",
         "seo": "Location settings"
-      }
+      },
+      "commissionMode": {
+        "title": "Commission pricing model",
+        "subtitle": "Choose how Rendasua’s {{rate}}% commission applies to your items.",
+        "addedTitle": "Added to buyer price",
+        "defaultBadge": "Default",
+        "addedDesc": "Buyers pay the commission on top of your price. E.g. you enter {{entered}} → buyer pays {{buyer}}, you receive {{net}}.",
+        "includedTitle": "Included in your price",
+        "includedDesc": "Buyers pay your exact listed price. E.g. you enter {{entered}} → buyer pays {{buyer}}, you receive {{net}}.",
+        "buyerPriceLabel": "Price shown to buyers",
+        "commissionLabel": "Commission ({{rate}}%)",
+        "youReceiveLabel": "You receive",
+        "footnote": "Applies to new orders at this location only.",
+        "confirmTitle": "Switch commission pricing model?",
+        "confirmToIncluded": "Existing item prices will stay as entered. Buyers will immediately see your entered prices, and Rendasua’s commission will be deducted from your payout on new orders.",
+        "confirmToAdded": "Existing item prices will stay as entered. Rendasua’s commission will immediately be added on top for buyers, and you will receive your full entered price on new orders.",
+        "confirmButton": "Switch model"
+      },
+      "addLocationTitle": "Add a new location",
+      "addLocationSubtitle": "Enter the name, phone, and address for this location."
     },
     "inventory": {
       "restock": "Restock"
@@ -6066,6 +6099,116 @@
       "print": "Print or save as PDF",
       "printHint": "Opens the printable poster in your browser, where you can print it or save it as a PDF.",
       "shareLink": "Share link"
+    },
+    "urlImport": {
+      "screenTitle": "Import from URL",
+      "aiCleanupUnavailable": "Original product photos are kept as-is — AI cleanup isn’t available for URL imports",
+      "aiCleanupUnavailableShort": "Imported from URL — AI cleanup isn’t available.",
+      "chooser": {
+        "photosTitle": "Add from photos",
+        "photosSubtitle": "Take a photo or choose one from your gallery. We’ll fill in the details.",
+        "urlTitle": "Import from URL",
+        "urlSubtitle": "Paste a link to a product or store page, then choose what to add."
+      },
+      "steps": {
+        "pasteLink": "1. Paste link",
+        "chooseProducts": "2. Choose products",
+        "reviewPublish": "3. Review and publish"
+      },
+      "stages": {
+        "fetching": "Opening the web page…",
+        "extracting": "Extracting product names, prices, and photos…",
+        "deduplicating": "Checking for duplicates in your catalog…",
+        "default": "Looking for products on this page…"
+      },
+      "paste": {
+        "title": "Paste a product or store link",
+        "subtitle": "We’ll find the products on that page. You choose which ones to add.",
+        "addToStore": "Add to store",
+        "noStoreSelected": "Select a store",
+        "urlLabel": "Web page link",
+        "urlPlaceholder": "yourstore.com/collections/new-arrivals",
+        "pasteButton": "Paste",
+        "publicPageHint": "Use a public page that opens without signing in.",
+        "scanningTitle": "Scanning web page…",
+        "scanFailedTitle": "Couldn’t read this page",
+        "tryAnotherLink": "Try another link",
+        "addFromPhotosInstead": "Add from photos",
+        "linksThatWorkTitle": "Links that work",
+        "singleProductTitle": "A single product",
+        "singleProductExample": "yourstore.com/products/leather-tote",
+        "collectionTitle": "A collection or store page",
+        "collectionExample": "yourstore.com/collections/new-arrivals",
+        "capTitle": "Up to {{max}} products per page",
+        "capSubtitle": "We’ll remove repeated products and show you anything already in your catalog.",
+        "scanPageCta": "Scan page"
+      },
+      "select": {
+        "title": "Choose products to add",
+        "changeLink": "Change link",
+        "productsFound": "{{count}} products found",
+        "repeatedRemoved": "{{count}} repeated entries removed",
+        "truncatedNotice": "Showing the first {{max}} unique products (found {{total}}). For more, paste a narrower collection or product link.",
+        "selectAllNew": "Select all new products",
+        "selectedCount": "{{count}} selected",
+        "alreadyInCatalog": "Already in your catalog",
+        "similarInCatalog": "Similar item in your catalog",
+        "similarInCatalogNamed": "Similar to “{{name}}”",
+        "yourPriceLine": "Your price {{price}}",
+        "buyersWillSeeLine": "Buyers will see {{price}}",
+        "buyerPriceLine": "Buyer price {{price}}",
+        "youReceiveLine": "You receive {{price}}",
+        "currencyMismatchNote": "Listed as {{extracted}} — enter your price in {{currency}} next",
+        "noPriceFound": "No price found — enter your price next",
+        "commissionAddedFooter": "Your prices are before Rendasua’s {{rate}}% commission.",
+        "commissionIncludedFooter": "Entered prices include Rendasua’s {{rate}}% commission.",
+        "continueCta": "Continue with {{count}} selected"
+      },
+      "review": {
+        "preparingTitle": "Preparing your {{count}} selected products",
+        "readyRatio": "{{done}} of {{total}} ready",
+        "preparingSubtitle": "Saving original photos and filling in product details.",
+        "noneCreatedTitle": "No drafts could be created",
+        "itemCounter": "Imported from URL · Item {{current}} of {{total}}",
+        "checkAndPublish": "Check and publish",
+        "draftPill": "Draft",
+        "submittedPill": "Submitted",
+        "partialNotice": "{{count}} selected product(s) were skipped because they are already in your catalog or could not be imported.",
+        "originalPhoto": "Original product photo",
+        "savedFromDomain": "Saved from {{domain}}",
+        "replacePhoto": "Replace photo",
+        "photoReplaced": "Photo updated",
+        "originalCurrencyRef": "Source page listed {{price}} {{sourceCurrency}}. Enter your local price in {{currency}} below.",
+        "stock": "Stock",
+        "publishAndNext": "Publish and review next item",
+        "publishItem": "Publish item",
+        "publishedNext": "Submitted! Reviewing next item.",
+        "saveAllDrafts": "Save all as drafts",
+        "nextItem": "Next item",
+        "submittedTitle": "{{count}} products submitted",
+        "submittedSubtitle": "They’ll appear in your store after the usual listing review.",
+        "savedDraftsTitle": "{{count}} drafts saved",
+        "savedDraftsSubtitle": "You can finish and publish them anytime from your Items list.",
+        "importAnother": "Import another link",
+        "viewMyItems": "View my items"
+      },
+      "errors": {
+        "INVALID_URL": "Enter a valid web page link starting with https://.",
+        "BLOCKED_URL": "This link cannot be scanned. Use a public store or product page.",
+        "SITE_BLOCKED_FETCH": "This website blocked automated reading or requires signing in. Try a direct product link or add from photos instead.",
+        "FETCH_TIMEOUT": "The page took too long to respond. Try again or add from photos instead.",
+        "FETCH_FAILED": "We couldn’t open this link. Check the address and try again.",
+        "RESPONSE_TOO_LARGE": "This page is too large to scan. Try a single product or smaller collection link.",
+        "UNSUPPORTED_CONTENT_TYPE": "This link doesn’t point to a web page. Paste a store or product page link.",
+        "NO_PRODUCTS_FOUND": "We didn’t find any products on this page. Try a direct product link or add from photos instead.",
+        "RATE_LIMITED": "You’ve scanned several links recently. Please wait a bit before scanning another page.",
+        "SESSION_NOT_FOUND": "This scan session expired. Paste the link again to start a new scan.",
+        "SESSION_NOT_READY": "The scan is still finishing. Please wait a moment and try again.",
+        "IMAGE_DOWNLOAD_FAILED": "We couldn’t save this product’s photo from the source website.",
+        "IMAGE_INVALID_FORMAT": "This product’s photo format isn’t supported. Try replacing the photo or adding from photos.",
+        "CREATE_FAILED": "We couldn’t create the draft for this product. Please try again.",
+        "generic": "We couldn’t scan this page. Try another link or add from photos instead."
+      }
     }
   },
   "client": {
@@ -6648,7 +6791,8 @@
       "deliveryUnavailable": "Delivery is currently unavailable.",
       "deliveryUnavailablePickup": "Delivery is currently unavailable. You can still pick up this order at the store.",
       "switchToPickup": "Switch to pickup",
-      "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later."
+      "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later.",
+      "mixedCommissionPricingModes": "Your cart contains items from locations with different pricing models. Please place separate orders for each location."
     },
     "search": {
       "placeholder": "Search products, stores, food",
@@ -12226,6 +12370,73 @@
       "maxAmountPlaceholder": "No limit",
       "invalidMaxAmount": "Enter a valid positive amount or leave blank for no limit.",
       "save": "Save Cash at Pickup settings"
+    }
+  },
+  "locationSetup": {
+    "prefilledFromPrimary": "Prefilled from your primary location — change if needed",
+    "restaurant": {
+      "title": "Is this location a restaurant?",
+      "subtitle": "Your answer determines your commission and where customers find you.",
+      "yesTitle": "Yes, we serve prepared meals / food",
+      "yesDesc": "Restaurants, cafés and places that prepare meals. Your location will appear in Food.",
+      "noTitle": "No, retail / products / other",
+      "noDesc": "Shops selling products, packaged groceries, rentals or other goods.",
+      "restaurantRate": "Restaurant commission",
+      "retailRate": "Retail commission",
+      "retailRateInCountry": "Commission in {{country}}",
+      "packagedNote": "Choose No if you only sell packaged food or groceries. You can change this later in Location settings."
+    },
+    "commission": {
+      "title": "How should Rendasua’s commission work?",
+      "subtitle": "Choose how you set prices at this location.",
+      "typeRestaurant": "Restaurant",
+      "typeRetail": "Retail / other",
+      "ratePill": "{{type}} · {{rate}}% commission",
+      "ratePillWithCountry": "{{type}} · {{rate}}% commission · {{country}}",
+      "exampleHeader": "Example: you enter a price of {{amount}}",
+      "addedTitle": "Added to buyer price",
+      "recommended": "Recommended",
+      "addedSubtitle": "We add our commission on top of your price.",
+      "includedTitle": "Included in your price",
+      "includedSubtitle": "Buyers pay your price. We deduct our commission from it.",
+      "commissionRow": "Rendasua commission ({{rate}}%)",
+      "buyerSees": "Price buyers see",
+      "youReceive": "You receive",
+      "footnote": "Example prices before taxes. Change this anytime in Location settings."
+    },
+    "hours": {
+      "title": "What are your working hours?",
+      "subtitle": "Let customers know when they can visit or order from you.",
+      "locationTitle": "When is this location open?",
+      "locationSubtitleNamed": "Choose the hours for {{name}}.",
+      "sameAsPrimary": "Same as primary location",
+      "orChooseDifferent": "or choose different hours",
+      "monSatTitle": "Mon–Sat · 8:00–19:00",
+      "monSatSubtitle": "Closed on Sunday",
+      "everyDayTitle": "Every day · 9:00–21:00",
+      "everyDaySubtitle": "Open seven days a week",
+      "customTitle": "Customize hours",
+      "customSubtitle": "Set hours for each day",
+      "localTimesNote": "These are local times at your location.",
+      "restaurantConfirmNote": "Restaurants must confirm their hours before taking orders.",
+      "restaurantNeedsOpenDay": "Restaurants must have at least one open day.",
+      "setLater": "Set later",
+      "reviewCta": "Review"
+    },
+    "review": {
+      "title": "Review your new location",
+      "subtitle": "Check your settings before creating this location.",
+      "locationLabel": "Location",
+      "restaurantLabel": "Restaurant",
+      "commissionLabel": "Commission model",
+      "hoursLabel": "Working hours",
+      "restaurantRateSummary": "{{rate}}% restaurant commission",
+      "retailRateSummary": "{{rate}}% retail commission",
+      "commissionExample": "You enter {{entered}} → buyers see {{buyer}} → you receive {{net}}",
+      "hoursSetLater": "Set later (Mon–Fri 08:00–20:00 default)",
+      "hoursSkipNote": "You can confirm or update hours anytime in Location settings.",
+      "hoursConfirmedNote": "Confirmed local hours",
+      "createCta": "Create location"
     }
   }
 }

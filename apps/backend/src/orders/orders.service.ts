@@ -169,7 +169,9 @@ import {
   businessNetTotal,
   clientChargedTotal,
   COMMISSION_FORMULA,
+  normalizeCommissionPricingMode,
   PRICING_VERSION_NET,
+  type CommissionPricingMode,
 } from '../order-pricing/order-pricing.util';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
@@ -3131,6 +3133,7 @@ export class OrdersService {
         orders_by_pk(id: $id) {
           currency
           pricing_version
+          commission_pricing_mode
           commission_rate_bps
           commission_amount
           commission_promo_applied
@@ -11982,6 +11985,7 @@ export class OrdersService {
           tax_jurisdiction
           service_fee
           pricing_version
+          commission_pricing_mode
           merchant_items_subtotal
           item_tax_amount
           commission_tax_amount
@@ -16740,6 +16744,7 @@ export class OrdersService {
             is_restaurant
             allow_cash_at_pickup
             max_cash_order_amount
+            commission_pricing_mode
             hours_confirmed
             pay_at_confirm
             operating_hours
@@ -16903,6 +16908,31 @@ export class OrdersService {
     if (businessIds.length > 1) {
       throw new Error('All items must be from the same business');
     }
+
+    // Reject carts mixing locations with different commission pricing modes
+    // (orders snapshot a single commission_pricing_mode at checkout).
+    const pricingModes = [
+      ...new Set(
+        businessInventories.map((inv) =>
+          normalizeCommissionPricingMode(
+            inv.business_location?.commission_pricing_mode
+          )
+        )
+      ),
+    ];
+    if (pricingModes.length > 1) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'MIXED_COMMISSION_PRICING_MODES',
+          message:
+            'Items from store locations with different commission pricing modes cannot be combined in the same order.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const commissionPricingMode: CommissionPricingMode =
+      pricingModes[0] ?? 'added_to_price';
 
     const merchantBusiness = businessInventories[0].business_location?.business;
     const checkoutGateEnabled =
@@ -17311,7 +17341,8 @@ export class OrdersService {
                   inventory: ctx.inventory,
                   variant: ctx.variant,
                   overrides: ctx.inventory.variant_price_overrides ?? [],
-                })
+                }),
+                commissionPricingMode
               ),
               dealsMap[ctx.inventory.id]
             )
@@ -17320,6 +17351,7 @@ export class OrdersService {
       commissionRateBps: checkoutCommission.commissionRateBps,
       promoApplied: checkoutCommission.promoApplied,
       currency,
+      pricingMode: commissionPricingMode,
     });
     // Buyer item subtotal (orders.subtotal): merchant items + commission.
     const totalAmount = netPricing.clientItemsSubtotal;
@@ -17447,7 +17479,8 @@ export class OrdersService {
         // when the waiver prices the same location.
         waiverLocationId && waiverLocationId === checkoutLocationId
           ? checkoutCommission
-          : null
+          : null,
+        commissionPricingMode
       );
     }
     let total_amount = totalAmount + deliveryFeeInfo.deliveryFee;
@@ -17938,6 +17971,7 @@ export class OrdersService {
         $serviceFee: numeric!,
         $coverageSlotKey: String,
         $pricingVersion: smallint!,
+        $commissionPricingMode: String!,
         $merchantItemsSubtotal: numeric!,
         $commissionRateBps: Int!,
         $commissionAmount: numeric!,
@@ -17965,6 +17999,7 @@ export class OrdersService {
           tax_amount: $taxAmount,
           service_fee: $serviceFee,
           pricing_version: $pricingVersion,
+          commission_pricing_mode: $commissionPricingMode,
           merchant_items_subtotal: $merchantItemsSubtotal,
           commission_rate_bps: $commissionRateBps,
           commission_amount: $commissionAmount,
@@ -18156,6 +18191,7 @@ export class OrdersService {
         taxAmount: tax_amount,
         serviceFee: serviceFee,
         pricingVersion: PRICING_VERSION_NET,
+        commissionPricingMode: netPricing.commissionPricingMode,
         merchantItemsSubtotal: netPricing.merchantItemsSubtotal,
         commissionRateBps: netPricing.commissionRateBps,
         commissionAmount: netPricing.commissionAmount,
@@ -21723,13 +21759,20 @@ export class OrdersService {
     requiresFastDelivery: boolean;
     businessId?: string;
     subtotal: number;
+    commissionPricingMode?: CommissionPricingMode;
   }): Promise<OrderDeliveryFeeInfo> {
     const info = await this.calculateItemDeliveryFee(
       params.businessInventoryId,
       params.addressId,
       params.requiresFastDelivery
     );
-    return this.applyDeliveryWaiver(info, params.businessId, params.subtotal);
+    return this.applyDeliveryWaiver(
+      info,
+      params.businessId,
+      params.subtotal,
+      null,
+      params.commissionPricingMode
+    );
   }
 
   /**
@@ -21743,7 +21786,8 @@ export class OrdersService {
     resolvedCheckoutCommission?: {
       commissionRateBps: number;
       promoApplied: boolean;
-    } | null
+    } | null,
+    commissionPricingMode?: CommissionPricingMode
   ): Promise<OrderDeliveryFeeInfo> {
     if (info.distance == null || !info.country) {
       return { ...info, deliveryFeeWaived: false };
@@ -21754,7 +21798,8 @@ export class OrdersService {
       businessId,
       subtotal,
       info.businessLocationId,
-      resolvedCheckoutCommission
+      resolvedCheckoutCommission,
+      commissionPricingMode
     );
     if (!waived) return { ...info, deliveryFeeWaived: false };
     return {
@@ -21773,7 +21818,8 @@ export class OrdersService {
     resolvedCheckoutCommission?: {
       commissionRateBps: number;
       promoApplied: boolean;
-    } | null
+    } | null,
+    commissionPricingMode?: CommissionPricingMode
   ): Promise<boolean> {
     const country = normalizeDeliveryCountryCode(countryCode);
     const [threshold, normalBase, perKm, maxFee] = await Promise.all([
@@ -21787,7 +21833,8 @@ export class OrdersService {
       businessLocationId,
       subtotal,
       country,
-      resolvedCheckoutCommission
+      resolvedCheckoutCommission,
+      commissionPricingMode
     );
     return shouldWaiveDeliveryFee({
       distanceKm,
@@ -21805,7 +21852,8 @@ export class OrdersService {
     resolvedCheckoutCommission?: {
       commissionRateBps: number;
       promoApplied: boolean;
-    } | null
+    } | null,
+    commissionPricingMode?: CommissionPricingMode
   ): Promise<number> {
     if (!businessId || subtotal <= 0) return 0;
     // Same location-aware rate checkout snapshots on the order (restaurant vs shop).
@@ -21820,11 +21868,13 @@ export class OrdersService {
     const percent = checkout.promoApplied
       ? 0
       : checkout.commissionRateBps / 100;
-    // Buyer subtotal already includes flat-markup commission; do not take r% of it.
+    // In added_to_price mode (flat), buyer subtotal = merchant * (1 + r); in included_in_price,
+    // commission is r% of buyer subtotal directly.
     return platformCommissionFromBuyerSubtotal(
       subtotal,
       percent,
-      COMMISSION_FORMULA
+      COMMISSION_FORMULA,
+      normalizeCommissionPricingMode(commissionPricingMode)
     );
   }
 

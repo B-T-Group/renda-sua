@@ -281,6 +281,11 @@ export class AiImageCleanupService implements OnModuleInit {
     if (!image || image.business_id !== businessId) {
       throw new HttpException('Image not found', HttpStatus.NOT_FOUND);
     }
+    await this.assertNotUrlImported({
+      imageId: image.id,
+      itemId: image.item_id,
+      isUrlImported: image.is_url_imported,
+    });
     if (hasExistingVersion(image, kind)) {
       throw new HttpException(
         kind === 'rembg'
@@ -1297,6 +1302,16 @@ export class AiImageCleanupService implements OnModuleInit {
     }
     const kind = result.kind ?? 'ai';
     await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
+    if (result.business_image_id) {
+      const img = await this.loadItemImageRow(result.business_image_id);
+      await this.assertNotUrlImported({
+        imageId: result.business_image_id,
+        itemId: img?.item_id ?? result.job?.item_id ?? null,
+        isUrlImported: img?.is_url_imported,
+      });
+    } else if (result.job?.item_id) {
+      await this.assertNotUrlImported({ itemId: result.job.item_id });
+    }
     const tokenCost = kind === 'ai' ? CLEANUP_TOKEN_COST : 0;
     let balanceAfter = await this.tokens.getBalance(businessId);
     let spentNongiftable = 0;
@@ -2323,6 +2338,44 @@ export class AiImageCleanupService implements OnModuleInit {
     }
   }
 
+  private throwUrlImportCleanupDisabled(): never {
+    throw new HttpException(
+      {
+        success: false,
+        error:
+          'AI image cleanup is not available for products imported from a URL.',
+        code: 'AI_CLEANUP_DISABLED_FOR_URL_IMPORT',
+      },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async assertNotUrlImported(args: {
+    imageId?: string | null;
+    itemId?: string | null;
+    isUrlImported?: boolean | null;
+  }): Promise<void> {
+    if (args.isUrlImported) {
+      this.throwUrlImportCleanupDisabled();
+    }
+    const orConditions: Record<string, unknown>[] = [];
+    if (args.imageId) {
+      orConditions.push({ business_image_id: { _eq: args.imageId } });
+    }
+    if (args.itemId) {
+      orConditions.push({ item_id: { _eq: args.itemId } });
+    }
+    if (!orConditions.length) return;
+    const data = await this.hasura.executeQuery<{
+      item_url_imports?: { id: string }[];
+    }>(Q.CHECK_URL_IMPORTED_SOURCE, {
+      where: orConditions.length === 1 ? orConditions[0] : { _or: orConditions },
+    });
+    if ((data?.item_url_imports ?? []).length > 0) {
+      this.throwUrlImportCleanupDisabled();
+    }
+  }
+
   private async loadEligibleItemImages(
     itemId: string,
     businessId: string,
@@ -2338,6 +2391,7 @@ export class AiImageCleanupService implements OnModuleInit {
       throw new HttpException('Item not found', HttpStatus.NOT_FOUND);
     }
     const rows = data.item_images ?? [];
+    await this.assertNotUrlImported({ itemId });
     const planned: CleanupImageSelection[] =
       selections ??
       rows.map((r) => ({ imageId: r.id, kind: 'ai' as const }));
@@ -2346,6 +2400,9 @@ export class AiImageCleanupService implements OnModuleInit {
     for (const sel of planned) {
       const row = byId.get(sel.imageId);
       if (!row) continue;
+      if (row.is_url_imported) {
+        this.throwUrlImportCleanupDisabled();
+      }
       if (hasExistingVersion(row, sel.kind)) continue;
       images.push(this.mapVersionedToEligible(row, 'item_image', sel.kind));
     }
@@ -2375,6 +2432,7 @@ export class AiImageCleanupService implements OnModuleInit {
     if (!variant?.item || variant.item.business_id !== businessId) {
       throw new HttpException('Variant not found', HttpStatus.NOT_FOUND);
     }
+    await this.assertNotUrlImported({ itemId: variant.item_id });
     const rows = data.item_variant_images ?? [];
     const planned: CleanupImageSelection[] =
       selections ??

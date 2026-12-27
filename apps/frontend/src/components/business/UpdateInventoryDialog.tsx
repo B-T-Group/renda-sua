@@ -94,6 +94,10 @@ export default function UpdateInventoryDialog({
   const [currentInventoryRecord, setCurrentInventoryRecord] =
     useState<any>(null);
 
+  const selectedLocationPricingMode =
+    businessLocations.find((loc) => loc.id === formData.business_location_id)
+      ?.commission_pricing_mode ?? null;
+
   const loadVariants = useCallback(async () => {
     if (!item?.id || !open) return;
     try {
@@ -604,7 +608,7 @@ export default function UpdateInventoryDialog({
               inputProps={{ min: 0, step: 0.01 }}
             />
           </Stack>
-          <BuyerPriceHint price={formData.selling_price} currency={item?.currency} testId="inventory-buyer-price" />
+          <BuyerPriceHint price={formData.selling_price} currency={item?.currency} pricingMode={selectedLocationPricingMode} testId="inventory-buyer-price" />
 
           {variants.length > 0 && (
             <Stack spacing={1}>
@@ -650,7 +654,7 @@ export default function UpdateInventoryDialog({
                         'Blank = inherited'
                       )}
                     />
-                    <BuyerPriceLine price={overrideDrafts[v.id] ?? ''} currency={item.currency} />
+                    <BuyerPriceLine price={overrideDrafts[v.id] ?? ''} currency={item.currency} pricingMode={selectedLocationPricingMode} />
                     </Box>
                   ))}
                 </Stack>

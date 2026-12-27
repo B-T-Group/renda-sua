@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { PostHogService } from '../posthog/posthog.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { metaPurchaseEventId } from './meta-conversions.constants';
 import { MetaConversionsClientService } from './meta-conversions-client.service';
@@ -88,7 +89,8 @@ export class MetaConversionsService {
 
   constructor(
     private readonly client: MetaConversionsClientService,
-    private readonly hasuraSystemService: HasuraSystemService
+    private readonly hasuraSystemService: HasuraSystemService,
+    @Optional() private readonly posthog?: PostHogService
   ) {}
 
   async sendStandardEvent(input: MetaSendStandardEventInput): Promise<void> {
@@ -170,6 +172,25 @@ export class MetaConversionsService {
     input: MetaCompleteRegistrationInput
   ): Promise<void> {
     try {
+      if (this.posthog?.isEnabled()) {
+        if (input.externalId) {
+          this.posthog.identify(input.externalId, {
+            user_type: input.userType,
+          });
+        }
+        this.posthog.capture({
+          distinctId: input.externalId,
+          event: 'user_signed_up',
+          properties: {
+            user_type: input.userType,
+            action_source: input.actionSource,
+          },
+        });
+      }
+    } catch {
+      this.logger.warn('PostHog registration tracking failed');
+    }
+    try {
       await this.sendStandardEvent({
         eventName: 'CompleteRegistration',
         eventId: input.eventId,
@@ -195,13 +216,37 @@ export class MetaConversionsService {
     orderId: string,
     actionSource: MetaActionSource = 'website'
   ): Promise<void> {
-    if (!this.client.isConfigured()) return;
+    const metaEnabled = this.client.isConfigured();
+    const posthogEnabled = this.posthog?.isEnabled() === true;
+    if (!metaEnabled && !posthogEnabled) return;
     const order = await this.loadOrder(orderId);
     if (!order) {
       this.logger.warn(`Meta CAPI Purchase: order not found ${orderId}`);
       return;
     }
     const capi = parseOrderMetaCapiContext(order.meta_capi_context);
+    if (posthogEnabled && this.posthog) {
+      try {
+        this.posthog.capture({
+          distinctId: order.client?.user_id,
+          event: 'order_paid',
+          properties: {
+            orderId: order.id,
+            value: Number(order.total_amount) || 0,
+            currency: order.currency,
+            country_code: order.payer_country ?? null,
+            num_items: (order.order_items ?? []).reduce(
+              (sum, item) => sum + (Number(item.quantity) || 0),
+              0
+            ),
+            action_source: capi.actionSource ?? actionSource,
+          },
+        });
+      } catch {
+        this.logger.warn('PostHog purchase tracking failed');
+      }
+    }
+    if (!metaEnabled) return;
     await this.sendStandardEvent({
       eventName: 'Purchase',
       eventId: metaPurchaseEventId(order.id),

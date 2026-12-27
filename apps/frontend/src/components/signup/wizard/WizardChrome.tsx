@@ -30,6 +30,12 @@ export interface WizardChromeProps {
     onClick: () => void;
     loading?: boolean;
   };
+  secondaryFooterAction?: {
+    label: string;
+    helperText?: string;
+    onClick: () => void;
+    disabled?: boolean;
+  };
 }
 
 export const WizardChrome: React.FC<WizardChromeProps> = ({
@@ -46,6 +52,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
   children,
   hideProgress,
   primaryOnly,
+  secondaryFooterAction,
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -248,6 +255,35 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
             </>
           )}
         </Stack>
+        {secondaryFooterAction ? (
+          <Stack spacing={0.5} sx={{ mt: 1.25 }}>
+            <Button
+              variant="outlined"
+              size="large"
+              fullWidth
+              onClick={secondaryFooterAction.onClick}
+              disabled={secondaryFooterAction.disabled || saving}
+              data-testid="wizard-secondary-footer-btn"
+              sx={{
+                py: 1,
+                borderRadius: '12px',
+                fontWeight: 600,
+                bgcolor: '#FFFFFF',
+              }}
+            >
+              {secondaryFooterAction.label}
+            </Button>
+            {secondaryFooterAction.helperText ? (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                align="center"
+              >
+                {secondaryFooterAction.helperText}
+              </Typography>
+            ) : null}
+          </Stack>
+        ) : null}
       </Box>
     </Stack>
   );

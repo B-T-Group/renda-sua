@@ -215,16 +215,32 @@ function buildBusinessFragment(
     vars.addr_lat = store.latitude ?? null;
     vars.addr_lng = store.longitude ?? null;
 
-    // Nested location→address is atomic with the user insert.
-    // business_addresses join is created post-commit with the returned address_id
-    // (Hasura cannot share a sibling nested address across array relationships).
-    businessDataFields.push(`business_locations: {
-      data: [{
-        name: $bl_name,
-        location_type: $bl_location_type,
-        is_primary: $bl_is_primary,
-        is_restaurant: $bl_is_restaurant,
-        address: {
+    const locationFields = [
+      'name: $bl_name',
+      'location_type: $bl_location_type',
+      'is_primary: $bl_is_primary',
+      'is_restaurant: $bl_is_restaurant',
+    ];
+    if (store.commission_pricing_mode !== undefined) {
+      varDecls.push('$bl_commission_pricing_mode: String!');
+      vars.bl_commission_pricing_mode = store.commission_pricing_mode;
+      locationFields.push(
+        'commission_pricing_mode: $bl_commission_pricing_mode'
+      );
+    }
+    if (store.operating_hours !== undefined) {
+      varDecls.push(
+        '$bl_operating_hours: jsonb!',
+        '$bl_hours_confirmed: Boolean!'
+      );
+      vars.bl_operating_hours = store.operating_hours;
+      vars.bl_hours_confirmed = true;
+      locationFields.push(
+        'operating_hours: $bl_operating_hours',
+        'hours_confirmed: $bl_hours_confirmed'
+      );
+    }
+    locationFields.push(`address: {
           data: {
             address_line_1: $addr_line1,
             city: $addr_city,
@@ -235,7 +251,14 @@ function buildBusinessFragment(
             longitude: $addr_lng,
             address_type: "home"
           }
-        }
+        }`);
+
+    // Nested location→address is atomic with the user insert.
+    // business_addresses join is created post-commit with the returned address_id
+    // (Hasura cannot share a sibling nested address across array relationships).
+    businessDataFields.push(`business_locations: {
+      data: [{
+        ${locationFields.join(',\n        ')}
       }]
     }`);
     returnSel +=

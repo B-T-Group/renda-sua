@@ -83,14 +83,16 @@ describe('buildSignupPayload', () => {
     expect(payload.user_type_id).toBe('business');
     expect(payload.profile.name).toBe('Acme');
     expect(payload.profile.main_interest).toBe('rent_items');
-    expect(payload.store_location).toEqual({
+    expect(payload.store_location).toMatchObject({
       street: '1 Main St',
       city: 'Toronto',
       region: 'ON',
       postal_code: 'M5V1A1',
       latitude: 43.6,
       longitude: -79.4,
+      commission_pricing_mode: 'added_to_price',
     });
+    expect(payload.store_location?.operating_hours).toBeDefined();
     expect(payload.referral_agent_code).toBe('ABC123');
     expect(payload.address).toBeUndefined();
     expect(payload.store_location?.is_restaurant).toBeUndefined();
@@ -163,5 +165,34 @@ describe('buildSignupPayload', () => {
     expect(payload.personas).toEqual(['client', 'business']);
     expect(payload.user_type_id).toBe('business');
     expect(payload.store_location?.street).toBe('2 Oak');
+  });
+
+  it('sends commission_pricing_mode and omits operating_hours when skipWorkingHours is true', () => {
+    const values = createDefaultSignupValues('CM');
+    values.contact.firstName = 'Awa';
+    values.contact.lastName = 'Mbarga';
+    values.contact.email = 'awa@example.com';
+    values.personas = ['business'];
+    values.business.name = 'Maison Awa';
+    values.isRestaurant = false;
+    values.commissionPricingMode = 'included_in_price';
+    values.storeLocation = {
+      address_line_1: 'Rue Joss',
+      address_line_2: '',
+      city: 'Douala',
+      state: 'Littoral',
+      postal_code: '',
+      country: 'CM',
+    };
+
+    const payload = buildSignupPayload({
+      values,
+      phoneE164: '+237670000000',
+      skipWorkingHours: true,
+    });
+
+    expect(payload.store_location?.is_restaurant).toBe(false);
+    expect(payload.store_location?.commission_pricing_mode).toBe('included_in_price');
+    expect(payload.store_location?.operating_hours).toBeUndefined();
   });
 });

@@ -28,6 +28,13 @@ import {
   AddressesService,
 } from '../addresses/addresses.service';
 import { AwsService } from '../aws/aws.service';
+import {
+  hasBusinessLocationSetup,
+  type ValidatedBusinessLocationSetup,
+  validateBusinessLocationSetup,
+} from '../common/location-setup.util';
+import { type OperatingHours } from '../common/operating-hours.util';
+import { type CommissionPricingMode } from '../order-pricing/order-pricing.util';
 import { Auth0Service } from '../auth/auth0.service';
 import { CurrentUser } from '../auth/user.decorator';
 import { Public } from '../auth/public.decorator';
@@ -759,6 +766,9 @@ export class UsersController {
       name?: string;
       main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
+      is_restaurant?: boolean;
+      commission_pricing_mode?: CommissionPricingMode;
+      operating_hours?: OperatingHours;
     },
     @CurrentUser() auth0User?: { sub?: string }
   ) {
@@ -1650,6 +1660,9 @@ export class UsersController {
       name?: string;
       main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
+      is_restaurant?: boolean;
+      commission_pricing_mode?: CommissionPricingMode;
+      operating_hours?: OperatingHours;
     }
   ,
     ctx: RequestContext) {
@@ -1852,6 +1865,7 @@ export class UsersController {
       if (!isBusinessMainInterest(mi)) {
         throw new HttpException('Invalid main_interest', HttpStatus.BAD_REQUEST);
       }
+      const locationSetup = validateBusinessLocationSetup(body);
       // Enrolment asked "What does your business do?" only when it sent a value.
       const mic = explicitMainInterestConfirmedAt(body.main_interest);
       const businessReferral =
@@ -1975,7 +1989,8 @@ export class UsersController {
           r.insert_businesses_one.id,
           'business',
           source,
-          name
+          name,
+          hasBusinessLocationSetup(locationSetup) ? locationSetup : undefined
         );
         if (locationId) {
           await this.mobilePaymentPhoneSeedService.ensureAndLinkContactPhoneToLocation(
@@ -2024,13 +2039,23 @@ export class UsersController {
     entityId: string,
     persona: PersonaId,
     source: AddressResponse,
-    businessName?: string
+    businessName?: string,
+    locationSetup?: ValidatedBusinessLocationSetup
   ): Promise<string | null> {
     try {
-      const args: [string, string, PersonaId, AddressResponse, string?] =
-        businessName === undefined
-          ? [userId, entityId, persona, source]
-          : [userId, entityId, persona, source, businessName];
+      const args: [
+        string,
+        string,
+        PersonaId,
+        AddressResponse,
+        string?,
+        ValidatedBusinessLocationSetup?,
+      ] =
+        locationSetup !== undefined
+          ? [userId, entityId, persona, source, businessName, locationSetup]
+          : businessName === undefined
+            ? [userId, entityId, persona, source]
+            : [userId, entityId, persona, source, businessName];
       return await this.addressesService.seedDefaultAddressForNewPersona(
         ...args
       );

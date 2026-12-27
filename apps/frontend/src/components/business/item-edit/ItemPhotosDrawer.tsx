@@ -224,7 +224,7 @@ export function ItemPhotosDrawer({
                   ? t('business.itemEdit.photos.isCover', 'This is the cover')
                   : t('business.itemEdit.photos.makeCover', 'Make cover')}
               </Button>
-              {backgroundRemovalEnabled ? (
+              {!selected.is_url_imported && backgroundRemovalEnabled ? (
                 <Button
                   variant="outlined"
                   startIcon={<HideImageOutlinedIcon />}
@@ -235,15 +235,24 @@ export function ItemPhotosDrawer({
                   {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
                 </Button>
               ) : null}
-              <Button
-                variant="outlined"
-                startIcon={<AutoFixHighIcon />}
-                disabled={running || Boolean(selected.is_ai_cleaned) || aiTokens <= 0 || openKinds.includes('ai')}
-                onClick={() => onCleanup(selected, 'ai')}
-                data-testid="item-photo-ai"
-              >
-                {t('business.itemEdit.photos.aiCleanup', 'AI cleanup · 1 token')}
-              </Button>
+              {!selected.is_url_imported ? (
+                <Button
+                  variant="outlined"
+                  startIcon={<AutoFixHighIcon />}
+                  disabled={running || Boolean(selected.is_ai_cleaned) || aiTokens <= 0 || openKinds.includes('ai')}
+                  onClick={() => onCleanup(selected, 'ai')}
+                  data-testid="item-photo-ai"
+                >
+                  {t('business.itemEdit.photos.aiCleanup', 'AI cleanup · 1 token')}
+                </Button>
+              ) : (
+                <Typography variant="caption" color="text.secondary" data-testid="item-photo-no-ai-cleanup">
+                  {t(
+                    'business.urlImport.noAiCleanupNote',
+                    'Original product photos are kept as-is — AI cleanup isn’t available for URL imports'
+                  )}
+                </Typography>
+              )}
               <Button
                 variant="outlined"
                 color="error"

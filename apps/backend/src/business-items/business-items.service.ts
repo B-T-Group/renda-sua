@@ -53,6 +53,12 @@ import {
   UpdateBusinessLocationDto,
 } from './dto/update-business-location.dto';
 import {
+  type ValidatedBusinessLocationSetup,
+  validateBusinessLocationSetup,
+} from '../common/location-setup.util';
+import { type OperatingHours } from '../common/operating-hours.util';
+import { type CommissionPricingMode } from '../order-pricing/order-pricing.util';
+import {
   isBusinessLocationAddressUniqueViolation,
   locationAddressInUseException,
 } from './business-location-address.util';
@@ -313,6 +319,9 @@ const GET_BUSINESS_LOCATIONS = `
       logo_url
       is_restaurant
       cuisine_label
+      allow_cash_at_pickup
+      max_cash_order_amount
+      commission_pricing_mode
       created_at
       updated_at
       mobile_payment_phone {
@@ -930,21 +939,55 @@ const CREATE_ADDRESS_FOR_LOCATION = `
   }
 `;
 
-const CREATE_BUSINESS_LOCATION = `
-  mutation CreateBusinessLocation($businessId: uuid!, $addressId: uuid!, $name: String!, $locationType: location_type_enum!, $isPrimary: Boolean!, $phone: String, $orderAlertPhone: String, $mobilePaymentPhoneId: uuid, $email: String, $autoWithdraw: Boolean!, $logoUrl: String) {
+function buildCreateBusinessLocationMutation(
+  setup: ValidatedBusinessLocationSetup
+): string {
+  const varDecls = [
+    '$businessId: uuid!',
+    '$addressId: uuid!',
+    '$name: String!',
+    '$locationType: location_type_enum!',
+    '$isPrimary: Boolean!',
+    '$phone: String',
+    '$orderAlertPhone: String',
+    '$mobilePaymentPhoneId: uuid',
+    '$email: String',
+    '$autoWithdraw: Boolean!',
+    '$logoUrl: String',
+  ];
+  const objectFields = [
+    'business_id: $businessId',
+    'address_id: $addressId',
+    'name: $name',
+    'location_type: $locationType',
+    'is_primary: $isPrimary',
+    'phone: $phone',
+    'order_alert_phone: $orderAlertPhone',
+    'mobile_payment_phone_id: $mobilePaymentPhoneId',
+    'email: $email',
+    'auto_withdraw_commissions: $autoWithdraw',
+    'logo_url: $logoUrl',
+    'is_active: true',
+  ];
+  if (setup.is_restaurant !== undefined) {
+    varDecls.push('$isRestaurant: Boolean!');
+    objectFields.push('is_restaurant: $isRestaurant');
+  }
+  if (setup.commission_pricing_mode !== undefined) {
+    varDecls.push('$commissionPricingMode: String!');
+    objectFields.push('commission_pricing_mode: $commissionPricingMode');
+  }
+  if (setup.operating_hours !== undefined) {
+    varDecls.push('$operatingHours: jsonb!', '$hoursConfirmed: Boolean!');
+    objectFields.push(
+      'operating_hours: $operatingHours',
+      'hours_confirmed: $hoursConfirmed'
+    );
+  }
+  return `
+  mutation CreateBusinessLocation(${varDecls.join(', ')}) {
     insert_business_locations_one(object: {
-      business_id: $businessId,
-      address_id: $addressId,
-      name: $name,
-      location_type: $locationType,
-      is_primary: $isPrimary,
-      phone: $phone,
-      order_alert_phone: $orderAlertPhone,
-      mobile_payment_phone_id: $mobilePaymentPhoneId,
-      email: $email,
-      auto_withdraw_commissions: $autoWithdraw,
-      logo_url: $logoUrl,
-      is_active: true
+      ${objectFields.join(',\n      ')}
     }) {
       id
       name
@@ -955,6 +998,10 @@ const CREATE_BUSINESS_LOCATION = `
       location_type
       is_primary
       is_active
+      is_restaurant
+      commission_pricing_mode
+      operating_hours
+      hours_confirmed
       auto_withdraw_commissions
       logo_url
       mobile_payment_phone {
@@ -964,6 +1011,7 @@ const CREATE_BUSINESS_LOCATION = `
     }
   }
 `;
+}
 
 type CreateBusinessLocationData = {
   name: string;
@@ -983,6 +1031,9 @@ type CreateBusinessLocationData = {
   is_primary?: boolean;
   auto_withdraw_commissions?: boolean;
   logo_url?: string | null;
+  is_restaurant?: boolean;
+  commission_pricing_mode?: CommissionPricingMode;
+  operating_hours?: OperatingHours;
 };
 
 @Injectable()
@@ -1189,6 +1240,9 @@ export class BusinessItemsService {
     businessId: string,
     data: CreateBusinessLocationData
   ): Promise<any> {
+    // Validate setup fields BEFORE creating an address row so invalid payloads
+    // never leave orphan addresses behind.
+    const locationSetup = validateBusinessLocationSetup(data);
     const addressId = await this.resolveNewLocationAddressId(businessId, data);
     const phoneFields = await this.resolveLocationPhoneFields(
       businessId,
@@ -1199,11 +1253,15 @@ export class BusinessItemsService {
       businessId,
       addressId,
       data,
+      locationSetup,
       phone: phoneFields.phone,
       mobilePaymentPhoneId: phoneFields.mobilePaymentPhoneId,
     });
     await this.hasuraSystemService.ensureAccountForBusinessLocation(location.id);
     this.triggerLifecycleRecompute(businessId);
+    if (locationSetup.is_restaurant === true) {
+      void this.invalidateCatalogCache();
+    }
     return location;
   }
 
@@ -1304,12 +1362,13 @@ export class BusinessItemsService {
     businessId: string;
     addressId: string;
     data: CreateBusinessLocationData;
+    locationSetup: ValidatedBusinessLocationSetup;
     phone: string | null;
     mobilePaymentPhoneId: string | null;
   }): Promise<any> {
     try {
       const locationResult = await this.hasuraSystemService.executeMutation(
-        CREATE_BUSINESS_LOCATION,
+        buildCreateBusinessLocationMutation(input.locationSetup),
         this.toInsertLocationVariables(input)
       );
       return this.requireInsertedLocation(locationResult);
@@ -1325,6 +1384,7 @@ export class BusinessItemsService {
     businessId: string;
     addressId: string;
     data: CreateBusinessLocationData;
+    locationSetup: ValidatedBusinessLocationSetup;
     phone: string | null;
     mobilePaymentPhoneId: string | null;
   }) {
@@ -1332,7 +1392,7 @@ export class BusinessItemsService {
       input.data.logo_url != null && String(input.data.logo_url).trim() !== ''
         ? String(input.data.logo_url).trim()
         : null;
-    return {
+    const vars: Record<string, unknown> = {
       businessId: input.businessId,
       addressId: input.addressId,
       name: input.data.name,
@@ -1345,6 +1405,17 @@ export class BusinessItemsService {
       autoWithdraw: input.data.auto_withdraw_commissions ?? true,
       logoUrl,
     };
+    if (input.locationSetup.is_restaurant !== undefined) {
+      vars.isRestaurant = input.locationSetup.is_restaurant;
+    }
+    if (input.locationSetup.commission_pricing_mode !== undefined) {
+      vars.commissionPricingMode = input.locationSetup.commission_pricing_mode;
+    }
+    if (input.locationSetup.operating_hours !== undefined) {
+      vars.operatingHours = input.locationSetup.operating_hours;
+      vars.hoursConfirmed = true;
+    }
+    return vars;
   }
 
   private requireInsertedLocation(locationResult: unknown): any {
@@ -1468,6 +1539,7 @@ export class BusinessItemsService {
           cuisine_label
           allow_cash_at_pickup
           max_cash_order_amount
+          commission_pricing_mode
           mobile_payment_phone {
             id phone_e164 is_verified verified_at
           }
@@ -1489,7 +1561,8 @@ export class BusinessItemsService {
     if (
       data.pay_at_confirm !== undefined ||
       data.is_restaurant !== undefined ||
-      data.cuisine_label !== undefined
+      data.cuisine_label !== undefined ||
+      data.commission_pricing_mode !== undefined
     ) {
       // Storefront "pay after the store confirms" badge and the restaurant directory are
       // part of cached catalog payloads.

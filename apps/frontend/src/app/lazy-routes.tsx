@@ -204,6 +204,9 @@ export const BusinessReviewItemPage = lazy(() =>
 export const BusinessItemsPage = lazy(() =>
   import('../components/pages/BusinessItemsPage')
 );
+export const UrlProductImportPage = lazy(() =>
+  import('../components/pages/UrlProductImportPage')
+);
 export const BusinessLocationsPage = lazy(() =>
   import('../components/pages/BusinessLocationsPage')
 );

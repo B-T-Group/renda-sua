@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
 import { businessItemsApiParams } from '../utils/businessItemsApiParams';
 import { OperatingHours } from '../utils/operatingHours';
+import type { CommissionPricingMode } from '../utils/buyerPrice';
 import {
   dashboardCacheKeys,
   invalidateDashboardCache,
@@ -84,6 +85,8 @@ export interface BusinessLocation {
   allow_cash_at_pickup?: boolean;
   /** Owner-only. Optional maximum Cash at Pickup order total in the location currency (null = no cap). */
   max_cash_order_amount?: number | null;
+  /** Owner-only. How Rendasua's commission applies to item prices at this location. */
+  commission_pricing_mode?: CommissionPricingMode | null;
 }
 
 export interface AddBusinessLocationData {
@@ -94,6 +97,8 @@ export interface AddBusinessLocationData {
   mobile_payment_phone_id?: string | null;
   email?: string;
   operating_hours?: OperatingHours;
+  is_restaurant?: boolean;
+  commission_pricing_mode?: CommissionPricingMode;
   location_type?: 'store' | 'warehouse' | 'office' | 'pickup_point';
   is_primary?: boolean;
   /** Defaults to true when omitted (server default). */
@@ -131,6 +136,8 @@ export interface UpdateBusinessLocationData {
   allow_cash_at_pickup?: boolean;
   /** Owner-only. */
   max_cash_order_amount?: number | null;
+  /** Owner-only. */
+  commission_pricing_mode?: CommissionPricingMode;
   logo_url?: string | null;
   address?: {
     address_line_1?: string;
@@ -278,6 +285,15 @@ export const useBusinessLocations = (
           ...(data.logo_url !== undefined && {
             logo_url: data.logo_url?.trim() ? data.logo_url.trim() : null,
           }),
+          ...(data.is_restaurant !== undefined && {
+            is_restaurant: data.is_restaurant,
+          }),
+          ...(data.commission_pricing_mode !== undefined && {
+            commission_pricing_mode: data.commission_pricing_mode,
+          }),
+          ...(data.operating_hours !== undefined && {
+            operating_hours: data.operating_hours,
+          }),
         };
         const body =
           data.address_id && !data.address
@@ -300,8 +316,9 @@ export const useBusinessLocations = (
         }>('/business-items/locations', body, businessItemsApiParams(businessId));
         if (response.data.success && response.data.data?.business_location) {
           const created = response.data.data.business_location;
-          if (data.operating_hours) {
-            await putLocationHours(created.id, data.operating_hours);
+          if (data.operating_hours || data.is_restaurant) {
+            const { clearRestaurantMenuCache } = await import('./useRestaurants');
+            clearRestaurantMenuCache();
           }
           writeDashboardCache(cacheKey, { locations: [], primaryAddressCountry: null });
           await fetchLocations(true);
@@ -318,7 +335,7 @@ export const useBusinessLocations = (
         setLoading(false);
       }
     },
-    [apiClient, businessId, cacheKey, fetchLocations, onAddressCreated, putLocationHours]
+    [apiClient, businessId, cacheKey, fetchLocations, onAddressCreated]
 
   );
 
@@ -371,6 +388,9 @@ export const useBusinessLocations = (
           }),
           ...(locationData.max_cash_order_amount !== undefined && {
             max_cash_order_amount: locationData.max_cash_order_amount,
+          }),
+          ...(locationData.commission_pricing_mode !== undefined && {
+            commission_pricing_mode: locationData.commission_pricing_mode,
           }),
           ...(locationData.is_restaurant !== undefined && {
             is_restaurant: locationData.is_restaurant,

@@ -10,6 +10,7 @@ import React, {
   useState,
 } from 'react';
 import { environment } from '../config/environment';
+import { resetPostHogUser } from '../utils/posthog';
 import { personaAuthorizationParams } from '../services/tokenService';
 import { readStoredActivePersonaSlug } from '../utils/activePersonaStorage';
 import { clearAssistantChatStorage } from './assistantChatStorage';
@@ -347,6 +348,7 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
   );
 
   const logout = useCallback(async () => {
+    resetPostHogUser();
     clearDashboardDataCache();
     clearAiImageCleanupPreferenceCache();
     // Chat history must not outlive the session in this tab (it can hold order/address data).

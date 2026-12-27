@@ -1,4 +1,5 @@
 import { BuyerPriceHint } from '../../BuyerPriceHint';
+import type { CommissionPricingMode } from '../../../../utils/buyerPrice';
 import { AutoAwesome as AutoAwesomeIcon, Cancel as CancelIcon } from '@mui/icons-material';
 import {
   Alert,
@@ -48,6 +49,7 @@ export interface CreatedSaleItemSummary {
 }
 
 interface FirstSaleItemCreateStepProps {
+  pricingMode?: CommissionPricingMode | null;
   imageIds: string[];
   imagePreviewUrls: string[];
   existingItem?: CreatedSaleItemSummary | null;
@@ -87,6 +89,7 @@ const hasAnyFieldFilled = (
   price.trim() !== '';
 
 const FirstSaleItemCreateStep: React.FC<FirstSaleItemCreateStepProps> = ({
+  pricingMode,
   imageIds,
   imagePreviewUrls,
   existingItem,
@@ -609,7 +612,7 @@ const FirstSaleItemCreateStep: React.FC<FirstSaleItemCreateStepProps> = ({
           sx={{ width: { sm: 120 }, height: { sm: 56 } }}
         />
       </Stack>
-      <BuyerPriceHint price={priceValid ? price : ''} currency={lockedCurrency} testId="create-buyer-price" />
+      <BuyerPriceHint price={priceValid ? price : ''} currency={lockedCurrency} pricingMode={pricingMode} testId="create-buyer-price" />
       <Button
         variant="contained"
         onClick={() => void submit()}

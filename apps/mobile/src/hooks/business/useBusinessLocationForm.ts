@@ -23,6 +23,18 @@ import { useProfileMe } from '../useProfileMe';
 import { useIsStripeRail } from '../useIsStripeRail';
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useMobilePaymentPhones } from '../useMobilePaymentPhones';
+import {
+  normalizeCommissionPricingMode,
+  type CommissionPricingMode,
+} from '../../utils/buyerPrice';
+import { invalidateLocationsCache } from '../../utils/locationsListCache';
+import type { OperatingHours } from '../../utils/operatingHours';
+import {
+  getPrimaryLocationSetupPrefill,
+  PRESET_MON_SAT_HOURS,
+  resolveWorkingHoursPayload,
+  type WorkingHoursSelectionMode,
+} from '../../utils/locationSetupHelpers';
 
 const LOCATION_TYPES: BusinessLocation['location_type'][] = [
   'store',
@@ -111,6 +123,13 @@ export function useBusinessLocationForm(
   const [autoWithdraw, setAutoWithdraw] = useState(!isStripeRail);
   const [payAtConfirm, setPayAtConfirm] = useState(false);
   const [allowCashAtPickup, setAllowCashAtPickup] = useState(true);
+  const [commissionPricingMode, setCommissionPricingMode] = useState<CommissionPricingMode>('added_to_price');
+  const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
+  const [workingHoursMode, setWorkingHoursMode] = useState<WorkingHoursSelectionMode>('mon_sat');
+  const [customOperatingHours, setCustomOperatingHours] = useState<OperatingHours>(PRESET_MON_SAT_HOURS);
+  const canEditCommissionPricingMode =
+    me?.is_superuser === true || me?.active_context?.kind !== 'delegation';
+  const currency = me?.currency ?? null;
   const [maxCashOrderAmount, setMaxCashOrderAmount] = useState('');
   const [locationType, setLocationType] = useState<BusinessLocation['location_type']>('store');
   const [isPrimary, setIsPrimary] = useState(false);
@@ -134,6 +153,16 @@ export function useBusinessLocationForm(
         setPrimaryCountry(res.data.primary_address_country ?? null);
         setExistingLocations(res.data.business_locations ?? []);
         if (!locationId) {
+          const locations = res.data.business_locations ?? [];
+          const prefill = getPrimaryLocationSetupPrefill(locations);
+          setCommissionPricingMode(prefill.commissionPricingMode);
+          if (prefill.primaryConfirmedHours) {
+            setWorkingHoursMode('primary');
+            setCustomOperatingHours(prefill.primaryConfirmedHours);
+          } else {
+            setWorkingHoursMode('mon_sat');
+            setCustomOperatingHours(PRESET_MON_SAT_HOURS);
+          }
           setAddressForm((prev) => ({
             ...prev,
             country: res.data.primary_address_country ?? prev.country,
@@ -154,6 +183,7 @@ export function useBusinessLocationForm(
         setAutoWithdraw(loc.auto_withdraw_commissions !== false);
         setPayAtConfirm(loc.pay_at_confirm === true);
         setAllowCashAtPickup(loc.allow_cash_at_pickup !== false);
+        setCommissionPricingMode(normalizeCommissionPricingMode(loc.commission_pricing_mode));
         setMaxCashOrderAmount(
           loc.max_cash_order_amount != null ? String(loc.max_cash_order_amount) : ''
         );
@@ -276,13 +306,23 @@ export function useBusinessLocationForm(
           longitude: addressForm.longitude,
         });
       } else {
+        const prefill = getPrimaryLocationSetupPrefill(existingLocations);
+        const operatingHours = resolveWorkingHoursPayload(
+          workingHoursMode,
+          customOperatingHours,
+          prefill.primaryConfirmedHours
+        );
         await businessApi.locations.create(createLocationPayload({
           name,
           isStripeRail,
           phone,
           mobilePaymentPhoneId,
           addressForm,
+          isRestaurant: isRestaurant === true,
+          commissionPricingMode,
+          operatingHours,
         }));
+        invalidateLocationsCache();
       }
       navigation.goBack();
     } catch (err: unknown) {
@@ -308,6 +348,11 @@ export function useBusinessLocationForm(
     t,
     mobilePaymentPhoneId,
     isStripeRail,
+    existingLocations,
+    workingHoursMode,
+    customOperatingHours,
+    isRestaurant,
+    commissionPricingMode,
   ]);
 
   const patchFields = useCallback(
@@ -354,6 +399,15 @@ export function useBusinessLocationForm(
       auto_withdraw_commissions: nextAuto ?? autoWithdraw,
     });
   }, [autoWithdraw, isStripeRail, mobilePaymentPhoneId, patchFields, phone]);
+
+  const saveCommissionPricingMode = useCallback(
+    async (next: CommissionPricingMode) => {
+      await patchFields({ commission_pricing_mode: next });
+      setCommissionPricingMode(next);
+      invalidateLocationsCache();
+    },
+    [patchFields]
+  );
 
   const savePayAtConfirm = useCallback(
     async (next: boolean) => {
@@ -449,6 +503,11 @@ export function useBusinessLocationForm(
     [patchFields]
   );
 
+  const primaryPrefill = useMemo(
+    () => getPrimaryLocationSetupPrefill(existingLocations),
+    [existingLocations]
+  );
+
   const locationTypeOptions = useMemo(
     () =>
       LOCATION_TYPES.map((value) => ({
@@ -502,11 +561,24 @@ export function useBusinessLocationForm(
     addressModalOpen,
     setAddressModalOpen,
     saveError,
+    setSaveError,
     save,
+    isRestaurant,
+    setIsRestaurant,
+    setCommissionPricingMode,
+    workingHoursMode,
+    setWorkingHoursMode,
+    customOperatingHours,
+    setCustomOperatingHours,
+    primaryPrefill,
     location,
     railLoading,
     saveBasics,
     savePayments,
+    commissionPricingMode,
+    canEditCommissionPricingMode,
+    currency,
+    saveCommissionPricingMode,
     savePayAtConfirm,
     saveAlerts,
     saveAddress,

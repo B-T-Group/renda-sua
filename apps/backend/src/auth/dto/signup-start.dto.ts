@@ -11,9 +11,39 @@ import {
   IsString,
   MaxLength,
   MinLength,
+  Validate,
   ValidateIf,
   ValidateNested,
+  type ValidationArguments,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
+import {
+  type OperatingHours,
+  parseAndValidateOperatingHours,
+} from '../../common/operating-hours.util';
+import {
+  COMMISSION_PRICING_MODES,
+  type CommissionPricingMode,
+} from '../../order-pricing/order-pricing.util';
+
+@ValidatorConstraint({ name: 'isValidOperatingHours', async: false })
+class IsValidOperatingHoursConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown, args: ValidationArguments): boolean {
+    const obj = args?.object as { is_restaurant?: unknown } | undefined;
+    return parseAndValidateOperatingHours(value, {
+      requireOpenDay: obj?.is_restaurant === true,
+    }).ok;
+  }
+
+  defaultMessage(args: ValidationArguments): string {
+    const obj = args?.object as { is_restaurant?: unknown } | undefined;
+    const res = parseAndValidateOperatingHours(args.value, {
+      requireOpenDay: obj?.is_restaurant === true,
+    });
+    return res.ok ? 'operating_hours is invalid' : res.error;
+  }
+}
 
 export const PERSONA_IDS = ['client', 'agent', 'business'] as const;
 const MAIN_INTERESTS = ['sell_items', 'rent_items', 'both'] as const;
@@ -117,6 +147,25 @@ class SignupStoreLocationDto {
   @IsOptional()
   @IsBoolean()
   is_restaurant?: boolean;
+
+  @ApiPropertyOptional({
+    enum: COMMISSION_PRICING_MODES,
+    description:
+      'Commission pricing mode for the first business location (defaults to added_to_price when omitted)',
+  })
+  @IsOptional()
+  @IsIn(COMMISSION_PRICING_MODES)
+  commission_pricing_mode?: CommissionPricingMode;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description:
+      'Weekly operating hours keyed by day of week; sets hours_confirmed = true when provided',
+  })
+  @IsOptional()
+  @Validate(IsValidOperatingHoursConstraint)
+  operating_hours?: OperatingHours;
 }
 
 export class SignupStartDto {

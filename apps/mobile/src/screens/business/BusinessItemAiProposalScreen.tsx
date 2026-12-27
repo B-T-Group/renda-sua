@@ -1,4 +1,5 @@
 import { BuyerPriceHint } from '../../components/business/BuyerPriceHint';
+import { useLocationCommissionPricingMode } from '../../hooks/business/useLocationCommissionPricingMode';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -40,6 +41,7 @@ type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 export default function BusinessItemAiProposalScreen() {
   const { t, i18n } = useTranslation();
+  const pricingMode = useLocationCommissionPricingMode();
   const { colors, spacing, typography, borderRadius, shadows } = useTheme();
   const route = useRoute<Route>();
   const navigation = useNavigation<Nav>();
@@ -394,6 +396,7 @@ export default function BusinessItemAiProposalScreen() {
           <BuyerPriceHint
             price={priceText.trim() ? priceText : priceToInput(currentPrice)}
             currency={currencyCode}
+            pricingMode={pricingMode}
             style={{ marginTop: spacing.sm }}
             testID="ai-proposal-buyer-price"
           />

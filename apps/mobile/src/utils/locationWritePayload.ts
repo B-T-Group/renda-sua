@@ -2,68 +2,87 @@ import type {
   CreateBusinessLocationPayload,
   UpdateBusinessLocationPayload,
 } from '../types/business/locations';
+import type { CommissionPricingMode } from './buyerPrice';
+import type { OperatingHours } from './operatingHours';
 
-interface AddressFields {
-  address_line_1: string;
-  address_line_2?: string;
-  city: string;
-  state: string;
-  postal_code?: string;
-  latitude?: number;
-  longitude?: number;
-}
-
-function addressPayload(form: AddressFields): NonNullable<CreateBusinessLocationPayload['address']> {
-  return {
-    address_line_1: form.address_line_1.trim(),
-    address_line_2: form.address_line_2?.trim(),
-    city: form.city.trim(),
-    state: form.state,
-    postal_code: form.postal_code?.trim(),
-    latitude: form.latitude,
-    longitude: form.longitude,
-  };
-}
-
-/**
- * Stripe Connect payouts run only when auto_withdraw_commissions is true.
- * Creating a Stripe location must leave the column at its default (true).
- * Mobile-money locations opt in explicitly.
- */
-export function createLocationPayload(input: {
+export interface CreateLocationPayloadInput {
   name: string;
   isStripeRail: boolean;
   phone: string;
   mobilePaymentPhoneId: string | null;
-  addressForm: AddressFields;
-}): CreateBusinessLocationPayload {
-  const phone = input.phone.trim() || undefined;
-  const payout = input.isStripeRail
-    ? { phone }
-    : {
-        mobile_payment_phone_id: input.mobilePaymentPhoneId,
-        auto_withdraw_commissions: true as const,
-      };
+  addressForm: {
+    address_line_1: string;
+    address_line_2?: string;
+    city: string;
+    state: string;
+    postal_code?: string;
+    latitude?: number;
+    longitude?: number;
+  };
+  isRestaurant?: boolean;
+  commissionPricingMode?: CommissionPricingMode;
+  operatingHours?: OperatingHours;
+}
+
+/**
+ * Stripe accounts must omit auto_withdraw_commissions so the server applies its
+ * Stripe default; Mobile Money locations opt into automatic payout on creation.
+ */
+export function createLocationPayload({
+  name,
+  isStripeRail,
+  phone,
+  mobilePaymentPhoneId,
+  addressForm,
+  isRestaurant,
+  commissionPricingMode,
+  operatingHours,
+}: CreateLocationPayloadInput): CreateBusinessLocationPayload {
   return {
-    name: input.name.trim(),
-    location_type: 'store',
-    ...payout,
-    address: addressPayload(input.addressForm),
+    name: name.trim(),
+    ...(isStripeRail
+      ? { phone: phone.trim() || undefined }
+      : {
+          mobile_payment_phone_id: mobilePaymentPhoneId,
+          auto_withdraw_commissions: true,
+        }),
+    ...(typeof isRestaurant === 'boolean' ? { is_restaurant: isRestaurant } : {}),
+    ...(commissionPricingMode
+      ? { commission_pricing_mode: commissionPricingMode }
+      : {}),
+    ...(operatingHours ? { operating_hours: operatingHours } : {}),
+    address: {
+      address_line_1: addressForm.address_line_1.trim(),
+      address_line_2: addressForm.address_line_2?.trim() || undefined,
+      city: addressForm.city.trim(),
+      state: addressForm.state,
+      postal_code: addressForm.postal_code?.trim() || undefined,
+      latitude: addressForm.latitude,
+      longitude: addressForm.longitude,
+    },
   };
 }
 
-/** Name, logo, and email saves must not turn Stripe auto-payout off. */
-export function basicsLocationPatch(input: {
+export interface BasicsLocationPatchInput {
   name: string;
   email: string;
   logoUrl: string;
   isStripeRail: boolean;
   phone: string;
-}): UpdateBusinessLocationPayload {
+}
+
+/** Name, email, logo, and (for Stripe) phone — never alters auto_withdraw_commissions. */
+export function basicsLocationPatch({
+  name,
+  email,
+  logoUrl,
+  isStripeRail,
+  phone,
+}: BasicsLocationPatchInput): UpdateBusinessLocationPayload {
   return {
-    name: input.name.trim(),
-    email: input.email.trim() || undefined,
-    logo_url: input.logoUrl.trim() ? input.logoUrl.trim() : null,
-    ...(input.isStripeRail ? { phone: input.phone.trim() || undefined } : {}),
+    name: name.trim(),
+    email: email.trim() || undefined,
+    logo_url: logoUrl.trim() ? logoUrl.trim() : null,
+    ...(isStripeRail ? { phone: phone.trim() || undefined } : {}),
   };
 }

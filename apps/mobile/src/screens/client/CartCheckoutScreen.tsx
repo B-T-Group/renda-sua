@@ -1328,6 +1328,15 @@ export default observer(function CartCheckoutScreen() {
         );
         return;
       }
+      if (outcome.code === 'MIXED_COMMISSION_PRICING_MODES') {
+        setSnack(
+          t(
+            'client.placeOrder.mixedCommissionPricingModes',
+            'Your cart contains items from locations with different pricing models. Please place separate orders for each location.'
+          )
+        );
+        return;
+      }
       setSnack(outcome.message || t('client.placeOrder.error', 'Could not place order.'));
       return;
     }
