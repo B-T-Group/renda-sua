@@ -125,6 +125,13 @@ export default function BusinessAddItemFromImageScreen() {
           onSetMain={wizard.setMainAt}
           onContinue={() => void wizard.startProcessing()}
           onAddDetails={wizard.openPhotoDetails}
+          onImportFromUrl={() => {
+            const locationId = initialLocationId || wizard.form.locationId;
+            wizard.navigation.navigate(
+              'BusinessImportFromUrl',
+              locationId ? { locationId } : undefined
+            );
+          }}
           savedDetails={
             wizard.sellerDetails.name
               ? {

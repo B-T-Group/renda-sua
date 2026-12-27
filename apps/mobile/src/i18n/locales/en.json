@@ -2533,7 +2533,10 @@
         "editDetails": "Edit details →",
         "detailsSaved": "Details saved: {{details}}",
         "detailsSubtitle": "Add the item name and any details that aren’t visible. We’ll use them with your photos to fill in the listing.",
-        "saveDetails": "Save details"
+        "saveDetails": "Save details",
+        "or": "or",
+        "catalogPrompt": "Already have an online catalog?",
+        "importFromLink": "Import from a link"
       },
       "building": {
         "title": "Getting your listing ready",
