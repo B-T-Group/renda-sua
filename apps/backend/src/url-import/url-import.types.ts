@@ -21,7 +21,7 @@ export interface ExtractedRawProduct {
   imageUrl?: string | null;
   price?: number | null;
   currency?: string | null;
-  source: 'shopify_json' | 'json_ld' | 'woocommerce' | 'opengraph' | 'ai';
+  source: 'shopify_json' | 'shopify_html' | 'json_ld' | 'woocommerce' | 'opengraph' | 'ai';
 }
 
 export interface UrlImportCandidate {

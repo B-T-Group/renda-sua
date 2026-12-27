@@ -15,6 +15,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { SignupAddressModal } from '../../components/signup/SignupAddressModal';
 import { RestaurantOption } from '../../components/business/location-edit/RestaurantOption';
+import { CommissionPricingModeOption } from '../../components/business/location-edit/CommissionPricingModeOption';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
@@ -132,6 +133,7 @@ export default function BusinessLocationSectionScreen({ route, navigation }: Pro
         <AddressEditor form={form} />
       ) : null}
       {section === 'restaurant' ? <RestaurantOption locationId={locationId} /> : null}
+      {section === 'commission-pricing' ? <CommissionPricingEditor form={form} /> : null}
       {section === 'payments' ? <PaymentsEditor form={form} /> : null}
       {section === 'customer-pay' ? <PayEditor form={form} /> : null}
       {section === 'manage' ? (
@@ -312,6 +314,47 @@ function AddressEditor({ form }: { form: ReturnType<typeof useBusinessLocationFo
       <Button mode="contained" onPress={() => form.setAddressModalOpen(true)}>
         {t('business.locations.editAddress', 'Edit address')}
       </Button>
+    </View>
+  );
+}
+
+function CommissionPricingEditor({
+  form,
+}: {
+  form: ReturnType<typeof useBusinessLocationForm>;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const [saved, setSaved] = useState(false);
+  return (
+    <View style={styles.block}>
+      {saved && !form.saveError ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={{ color: colors.success.main }}
+          testID="commission-pricing-saved"
+        >
+          {t(
+            'business.locations.commissionMode.saved',
+            'Commission pricing model updated for this location.'
+          )}
+        </Text>
+      ) : null}
+      <CommissionPricingModeOption
+        mode={form.commissionPricingMode}
+        canEdit={form.canEditCommissionPricingMode}
+        saving={form.saving}
+        currency={form.currency}
+        onSave={async (next) => {
+          setSaved(false);
+          try {
+            await form.saveCommissionPricingMode(next);
+            setSaved(true);
+          } catch {
+            // The form displays the error at the top of this screen.
+          }
+        }}
+      />
     </View>
   );
 }

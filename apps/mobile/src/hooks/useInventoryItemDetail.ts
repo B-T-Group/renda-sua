@@ -4,6 +4,7 @@ import {
   fetchPublicInventoryItemById,
 } from '../services/inventoryItemsApi';
 import type { CatalogInventoryItem } from '../types/inventoryCatalog';
+import { useRefreshOnPricingChange } from './useRefreshOnPricingChange';
 
 export function useInventoryItemDetail(
   inventoryItemId: string | undefined,
@@ -52,6 +53,14 @@ export function useInventoryItemDetail(
       abortRef.current?.abort();
     };
   }, [inventoryItemId, load]);
+
+  const markPricingFresh = useRefreshOnPricingChange(
+    () => (inventoryItemId?.trim() ? load(inventoryItemId.trim()) : undefined),
+    Boolean(inventoryItemId?.trim())
+  );
+  useEffect(() => {
+    markPricingFresh();
+  }, [inventoryItemId, load, markPricingFresh]);
 
   return { item, loading, error, refetch: () => inventoryItemId && void load(inventoryItemId.trim()) };
 }

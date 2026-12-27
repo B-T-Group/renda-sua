@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type RefreshControlProps } from 'react-na
 import { useTranslation } from 'react-i18next';
 import { Button, SegmentedButtons, Text } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
 import { NoticeBanner } from '../../common/NoticeBanner';
 import { StatusPill } from '../../common/StatusPill';
 import { ItemHubRow } from '../item-edit/ItemHubRow';
@@ -178,6 +179,18 @@ export function LocationDetailView({
           {t('business.locations.hub.verifyPayout', 'Verify payout number')}
         </Button>
       ) : null}
+
+      <ItemHubRow
+        testID="setting-commission-pricing"
+        icon="tag-outline"
+        title={t('business.locations.commissionMode.title', 'Commission pricing model')}
+        summary={
+          normalizeCommissionPricingMode(location.commission_pricing_mode) === 'included_in_price'
+            ? t('business.locations.commissionMode.includedTitle', 'Included in your price')
+            : t('business.locations.commissionMode.addedTitle', 'Added to buyer price')
+        }
+        onPress={() => openSection('commission-pricing')}
+      />
 
       <LocationOrdersAvailability
         allLocations={false}
