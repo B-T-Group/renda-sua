@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ItemRejectionsService } from '../item-appeals/item-rejections.service';
+import { normalizeWeightUnit } from '../common/weight-units';
 import { MobilePaymentPhonesService } from '../mobile-payment-phones/mobile-payment-phones.service';
 import { BusinessImagesService } from '../business-images/business-images.service';
 import { AiService } from '../ai/ai.service';
@@ -3674,6 +3675,30 @@ export class BusinessItemsService {
       is_active: false,
       ...(typeof dto.is_used === 'boolean' && { is_used: dto.is_used }),
       ...(dto.dimensions?.trim() && { dimensions: dto.dimensions.trim() }),
+      ...(typeof dto.weight === 'number' &&
+      Number.isFinite(dto.weight) &&
+      dto.weight > 0 &&
+      normalizeWeightUnit(dto.weight_unit)
+        ? {
+            weight: dto.weight,
+            weight_unit: normalizeWeightUnit(dto.weight_unit),
+          }
+        : {}),
+      ...(typeof dto.color === 'string' && dto.color.trim()
+        ? { color: dto.color.trim().slice(0, 80) }
+        : {}),
+      ...(typeof dto.model === 'string' && dto.model.trim()
+        ? { model: dto.model.trim().slice(0, 120) }
+        : {}),
+      ...(typeof dto.is_fragile === 'boolean' && {
+        is_fragile: dto.is_fragile,
+      }),
+      ...(typeof dto.is_perishable === 'boolean' && {
+        is_perishable: dto.is_perishable,
+      }),
+      ...(typeof dto.requires_special_handling === 'boolean' && {
+        requires_special_handling: dto.requires_special_handling,
+      }),
     });
 
     const newItem = await this.itemsService.createItem(

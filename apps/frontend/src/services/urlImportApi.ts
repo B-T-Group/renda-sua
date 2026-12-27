@@ -1,7 +1,14 @@
 import type { AxiosInstance } from 'axios';
 import { businessItemsApiParams } from '../utils/businessItemsApiParams';
+import {
+  mergeUrlImportEnrichment,
+  URL_IMPORT_ENRICH_TIMEOUT_MS,
+  withUrlImportTimeout,
+  type UrlImportLanguage,
+} from '../utils/urlImportEnrichment';
 import type {
   CandidateCreateOverride,
+  UrlImportCandidate,
   UrlImportCreateStatusData,
   UrlImportSession,
 } from '../utils/urlImport';
@@ -68,6 +75,30 @@ export async function fetchUrlImportPreviewBlobUrl(
     signal,
   });
   return URL.createObjectURL(data);
+}
+
+export async function enrichUrlImport(
+  apiClient: AxiosInstance,
+  session: UrlImportSession,
+  candidateIds: string[],
+  language: UrlImportLanguage,
+  businessId?: string
+): Promise<UrlImportSession> {
+  return withUrlImportTimeout(async (signal) => {
+    const { data } = await apiClient.post<{
+      success: boolean;
+      data: { session: UrlImportSession; candidates: UrlImportCandidate[] };
+    }>(
+      BASE + '/sessions/' + encodeURIComponent(session.sessionId) + '/enrich',
+      { candidateIds, language },
+      {
+        ...businessItemsApiParams(businessId),
+        timeout: URL_IMPORT_ENRICH_TIMEOUT_MS,
+        signal,
+      }
+    );
+    return mergeUrlImportEnrichment(session, candidateIds, data);
+  });
 }
 
 export async function startUrlImportCreate(

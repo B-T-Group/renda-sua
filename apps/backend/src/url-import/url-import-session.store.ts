@@ -38,6 +38,8 @@ const GET_SESSION = `
       business_id
       payload
       expires_at
+      create_status
+      updated_at
     }
   }
 `;
@@ -96,6 +98,38 @@ const CLAIM_SESSION_CREATE = `
   }
 `;
 
+const SAVE_SESSION_BEFORE_CREATE = `
+  mutation EnrichUrlImportSessionBeforeCreate(
+    $id: uuid!
+    $businessId: uuid!
+    $now: timestamptz!
+    $previousUpdatedAt: timestamptz!
+    $payload: jsonb!
+    $updatedAt: timestamptz!
+  ) {
+    update_url_import_sessions(
+      where: {
+        id: { _eq: $id }
+        business_id: { _eq: $businessId }
+        expires_at: { _gt: $now }
+        create_status: { _eq: "idle" }
+        updated_at: { _eq: $previousUpdatedAt }
+      }
+      _set: { payload: $payload, updated_at: $updatedAt }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
+const CLAIM_SESSION_CREATE_IF_UNCHANGED = CLAIM_SESSION_CREATE.replace(
+  '$updatedAt: timestamptz!',
+  '$updatedAt: timestamptz!\n    $expectedUpdatedAt: timestamptz!'
+).replace(
+  'expires_at: { _gt: $now }',
+  'expires_at: { _gt: $now }\n        updated_at: { _eq: $expectedUpdatedAt }'
+);
+
 const LIST_EXPIRED_SESSIONS = `
   query ListExpiredUrlImportSessions($now: timestamptz!, $limit: Int!) {
     url_import_sessions(
@@ -123,6 +157,8 @@ interface SessionRow {
   business_id: string;
   payload: UrlImportSession;
   expires_at: string;
+  create_status?: UrlImportSession['createStatus'];
+  updated_at?: string;
 }
 
 export class UrlImportSessionTooLargeError extends Error {
@@ -367,22 +403,82 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async claimCreate(session: UrlImportSession): Promise<boolean> {
+  /**
+   * Read-modify-write for enrichment. Compare-and-swap prevents a late AI
+   * response from overwriting a session whose draft creation has started.
+   */
+  async updateBeforeCreate(
+    businessId: string,
+    sessionId: string,
+    mutate: (session: UrlImportSession) => UrlImportSession
+  ): Promise<UrlImportSession | null> {
+    return this.enqueue(sessionId, async () => {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const row = await this.loadRow(sessionId);
+        if (
+          !row ||
+          row.business_id !== businessId ||
+          Date.parse(row.expires_at) <= Date.now()
+        ) {
+          return null;
+        }
+        const current = this.fromRow(row);
+        if (
+          !current ||
+          current.status !== 'ready' ||
+          (row.create_status ?? current.createStatus) !== 'idle'
+        ) {
+          return null;
+        }
+        const previousUpdatedAt = row.updated_at ?? current.updatedAt;
+        const next = mutate(current);
+        next.updatedAt = new Date(
+          Math.max(Date.now(), Date.parse(previousUpdatedAt) + 1 || 0)
+        ).toISOString();
+        const object = this.prepareRow(next);
+        const result = await this.hasura.executeMutation<{
+          update_url_import_sessions: { affected_rows: number } | null;
+        }>(SAVE_SESSION_BEFORE_CREATE, {
+          id: sessionId,
+          businessId,
+          now: new Date().toISOString(),
+          previousUpdatedAt,
+          payload: object.payload,
+          updatedAt: object.updated_at,
+        });
+        if ((result?.update_url_import_sessions?.affected_rows ?? 0) === 1) {
+          return object.payload;
+        }
+      }
+      throw new Error('Import session changed repeatedly during enrichment.');
+    });
+  }
+
+  async claimCreate(
+    session: UrlImportSession,
+    expectedUpdatedAt?: string
+  ): Promise<boolean> {
     return this.enqueue(session.sessionId, async () => {
       const object = this.prepareRow(session);
       const now = Date.now();
       const result = await this.hasura.executeMutation<{
         update_url_import_sessions: { affected_rows: number } | null;
-      }>(CLAIM_SESSION_CREATE, {
-        id: session.sessionId,
-        businessId: session.businessId,
-        now: new Date(now).toISOString(),
-        staleBefore: new Date(
-          now - URL_IMPORT_SESSION_STALE_JOB_MS
-        ).toISOString(),
-        payload: object.payload,
-        updatedAt: object.updated_at,
-      });
+      }>(
+        expectedUpdatedAt
+          ? CLAIM_SESSION_CREATE_IF_UNCHANGED
+          : CLAIM_SESSION_CREATE,
+        {
+          ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+          id: session.sessionId,
+          businessId: session.businessId,
+          now: new Date(now).toISOString(),
+          staleBefore: new Date(
+            now - URL_IMPORT_SESSION_STALE_JOB_MS
+          ).toISOString(),
+          payload: object.payload,
+          updatedAt: object.updated_at,
+        }
+      );
       return (result?.update_url_import_sessions?.affected_rows ?? 0) === 1;
     });
   }

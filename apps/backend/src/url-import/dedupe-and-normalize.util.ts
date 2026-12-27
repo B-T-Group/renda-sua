@@ -193,6 +193,16 @@ export function deduplicateIntraPageProducts(
         existing.categoryHint = raw.categoryHint;
       }
       if (!existing.sku && raw.sku) existing.sku = raw.sku;
+      if (existing.weight == null && raw.weight != null) {
+        existing.weight = raw.weight;
+        existing.weightUnit = raw.weightUnit;
+      }
+      if (!existing.dimensions && raw.dimensions)
+        existing.dimensions = raw.dimensions;
+      if (!existing.color && raw.color) existing.color = raw.color;
+      if (!existing.model && raw.model) existing.model = raw.model;
+      if (existing.isUsed == null && raw.isUsed != null)
+        existing.isUsed = raw.isUsed;
       continue;
     }
 

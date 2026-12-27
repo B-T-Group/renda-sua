@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsNotEmpty,
   IsObject,
   IsOptional,
@@ -11,6 +12,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { MAX_URL_IMPORT_PRODUCTS } from '../url-import.constants';
+import type { UrlImportMerchantEdits } from '../url-import-enrichment.util';
 
 export class ScanUrlImportDto {
   @ApiProperty({
@@ -23,9 +25,36 @@ export class ScanUrlImportDto {
   url!: string;
 }
 
-export interface CandidateCreateOverride {
+export interface CandidateCreateOverride extends UrlImportMerchantEdits {
   name?: string;
   price?: number;
+}
+
+export class EnrichUrlImportDto {
+  @ApiProperty({
+    description: 'Only the candidate IDs selected by the merchant',
+    type: [String],
+    maxItems: MAX_URL_IMPORT_PRODUCTS,
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_URL_IMPORT_PRODUCTS)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  candidateIds!: string[];
+
+  @ApiProperty({ enum: ['en', 'fr'] })
+  @IsIn(['en', 'fr'])
+  language!: 'en' | 'fr';
+
+  @ApiPropertyOptional({
+    description: 'Explicit merchant edits to preserve during enrichment',
+    type: 'object',
+    additionalProperties: true,
+  })
+  @IsOptional()
+  @IsObject()
+  edits?: Record<string, UrlImportMerchantEdits>;
 }
 
 export class CreateUrlImportItemsDto {

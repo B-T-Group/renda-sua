@@ -3,7 +3,13 @@ import { getEnv } from '../config/auth0';
 import { buildActivePersonaHeaders } from '../utils/activePersonaStorage';
 import { api } from './apiClient';
 import Auth0DirectService from './auth0DirectService';
+import {
+  mergeUrlImportEnrichment,
+  withUrlImportTimeout,
+  type UrlImportLanguage,
+} from '../utils/urlImportEnrichment';
 import type {
+  UrlImportCandidate,
   UrlImportCandidateOverride,
   UrlImportCreateStartData,
   UrlImportCreateStatusData,
@@ -64,6 +70,26 @@ export const urlImportApi = {
     sessionId: string
   ): Promise<{ success: boolean; data: { session: UrlImportSession }; error?: string }> =>
     api.get(`${BASE_PATH}/sessions/${encodeURIComponent(sessionId)}`),
+
+  enrich: (
+    session: UrlImportSession,
+    candidateIds: string[],
+    language: UrlImportLanguage
+  ): Promise<UrlImportSession> =>
+    withUrlImportTimeout(async (signal) => {
+      const res = await api.post<{
+        success: boolean;
+        data: { session: UrlImportSession; candidates: UrlImportCandidate[] };
+      }>(
+        BASE_PATH +
+          '/sessions/' +
+          encodeURIComponent(session.sessionId) +
+          '/enrich',
+        { candidateIds, language },
+        { signal }
+      );
+      return mergeUrlImportEnrichment(session, candidateIds, res);
+    }),
 
   startCreate: (
     sessionId: string,

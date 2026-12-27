@@ -160,13 +160,14 @@ export function matchItemCategoryNames(
 
 export function formatCatalogForVisionPrompt(
   tree: ItemCategoryTreeNode[],
-  maxCategories = 40
+  maxCategories = 40,
+  maxSubCategories = 10
 ): string {
   return tree
     .slice(0, maxCategories)
     .map((category) => {
       const subs = category.item_sub_categories
-        .slice(0, 10)
+        .slice(0, maxSubCategories)
         .map((sub) => sub.name)
         .join(', ');
       return subs ? `${category.name}: ${subs}` : category.name;

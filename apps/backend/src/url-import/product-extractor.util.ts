@@ -1,5 +1,9 @@
 import * as cheerio from 'cheerio';
-import type { ExtractedRawProduct } from './url-import.types';
+import { normalizeWeightUnit } from '../common/weight-units';
+import type {
+  ExtractedRawProduct,
+  UrlImportProductAttributes,
+} from './url-import.types';
 
 function resolveAbsoluteUrl(
   raw: string | undefined | null,
@@ -55,6 +59,142 @@ function cleanText(raw: unknown, maxLen = 1000): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen);
+}
+
+function structuredProductAttributes(
+  node: Record<string, unknown>
+): UrlImportProductAttributes {
+  const out: UrlImportProductAttributes = {};
+  const color = cleanText(node.color, 80);
+  if (color) out.color = color;
+  const model =
+    typeof node.model === 'object' && node.model
+      ? cleanText((node.model as Record<string, unknown>).name, 120)
+      : cleanText(node.model, 120);
+  if (model) out.model = model;
+
+  const quantity = (raw: unknown): { value: number; unit: string } | null => {
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const q = raw as Record<string, unknown>;
+      const value = parseNumericPrice(q.value);
+      const unit =
+        typeof q.unitCode === 'string'
+          ? q.unitCode
+          : typeof q.unitText === 'string'
+          ? q.unitText
+          : '';
+      return value && unit ? { value, unit: unit.trim() } : null;
+    }
+    if (typeof raw === 'string') {
+      const m = raw.trim().match(/^(\d+(?:[.,]\d+)?)\s*([a-zA-Z]+)$/);
+      if (m) {
+        const value = parseNumericPrice(m[1]);
+        if (value) return { value, unit: m[2] };
+      }
+    }
+    return null;
+  };
+
+  const unitAliases: Record<string, string> = {
+    GRM: 'g',
+    KGM: 'kg',
+    LBR: 'lb',
+    ONZ: 'oz',
+    CMT: 'cm',
+    MMT: 'mm',
+    MTR: 'm',
+    INH: 'inch',
+    FOT: 'ft',
+  };
+  const weight = quantity(node.weight);
+  if (weight) {
+    const unit = normalizeWeightUnit(
+      unitAliases[weight.unit.toUpperCase()] ?? weight.unit
+    );
+    if (unit && weight.value <= 99_999_999.99) {
+      out.weight = weight.value;
+      out.weightUnit = unit;
+    }
+  }
+
+  const size = cleanText(node.size, 200);
+  if (size) {
+    out.dimensions = size;
+  } else {
+    const length = quantity(node.depth ?? node.length);
+    const width = quantity(node.width);
+    const height = quantity(node.height);
+    const parts = [length, width, height];
+    if (parts.every((part) => part !== null)) {
+      const units = parts.map((part) => {
+        const u = part!.unit;
+        return (unitAliases[u.toUpperCase()] ?? u).toLowerCase();
+      });
+      if (
+        units.every((u) => u === units[0]) &&
+        ['cm', 'mm', 'm', 'inch', 'ft'].includes(units[0])
+      ) {
+        out.dimensions =
+          parts.map((part) => part!.value).join('x') + ' ' + units[0];
+      }
+    }
+  }
+
+  const condition =
+    typeof node.itemCondition === 'string' ? node.itemCondition : '';
+  if (/UsedCondition$/i.test(condition)) out.isUsed = true;
+  else if (/NewCondition$/i.test(condition)) out.isUsed = false;
+  return out;
+}
+
+function shopifyProductAttributes(
+  p: Record<string, unknown>,
+  variants: unknown[]
+): UrlImportProductAttributes {
+  const out: UrlImportProductAttributes = {};
+  const grams = variants.map((v) =>
+    v && typeof v === 'object' ? (v as Record<string, unknown>).grams : null
+  );
+  if (
+    grams.length > 0 &&
+    typeof grams[0] === 'number' &&
+    Number.isFinite(grams[0]) &&
+    grams[0] > 0 &&
+    grams[0] <= 99_999_999.99 &&
+    grams.every((g) => g === grams[0])
+  ) {
+    const value = grams[0] as number;
+    out.weight =
+      value >= 1000 ? Math.round(value) / 1000 : Math.round(value * 100) / 100;
+    out.weightUnit = value >= 1000 ? 'kg' : 'g';
+    if (!out.weight) {
+      delete out.weight;
+      delete out.weightUnit;
+    }
+  }
+
+  const options = Array.isArray(p.options) ? p.options : [];
+  for (const option of options) {
+    if (!option || typeof option !== 'object') continue;
+    const o = option as Record<string, unknown>;
+    const name = cleanText(o.name, 80).toLowerCase();
+    const values = Array.isArray(o.values)
+      ? o.values.map((v) => cleanText(v, 80)).filter(Boolean)
+      : [];
+    // Only use an option when it identifies one unambiguous value.
+    if (values.length !== 1) continue;
+    if (name === 'color' || name === 'colour' || name === 'couleur') {
+      out.color = values[0];
+    } else if (
+      name === 'size' ||
+      name === 'taille' ||
+      name === 'dimensions' ||
+      name === 'dimension'
+    ) {
+      out.dimensions = values[0];
+    }
+  }
+  return out;
 }
 
 export function getShopifyJsonUrl(pageUrl: string): string | null {
@@ -138,6 +278,7 @@ export function parseShopifyProductsJson(
       price: parseNumericPrice(firstVariant?.price),
       currency: pageCurrency ?? null,
       source: 'shopify_json',
+      ...shopifyProductAttributes(p, variants),
     });
   }
   return out;
@@ -251,6 +392,7 @@ function parseJsonLdProductNode(
     price: offer.price,
     currency: offer.currency,
     source: 'json_ld',
+    ...structuredProductAttributes(node),
   };
 }
 

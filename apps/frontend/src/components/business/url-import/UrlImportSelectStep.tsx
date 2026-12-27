@@ -51,6 +51,7 @@ export interface UrlImportSelectStepProps {
   onCancel: () => void;
   onContinue: () => void;
   submitting: boolean;
+  enriching?: boolean;
 }
 
 const UrlImportSelectStep: React.FC<UrlImportSelectStepProps> = ({
@@ -68,6 +69,7 @@ const UrlImportSelectStep: React.FC<UrlImportSelectStepProps> = ({
   onCancel,
   onContinue,
   submitting,
+  enriching = false,
 }) => {
   const { t, i18n } = useTranslation();
   const mode = normalizeCommissionPricingMode(pricingMode);
@@ -166,6 +168,7 @@ const UrlImportSelectStep: React.FC<UrlImportSelectStepProps> = ({
               onChange={(e) =>
                 onPriceOverrideChange(c.candidateId, e.target.value)
               }
+              disabled={submitting}
               placeholder={c.businessCurrency || businessCurrency}
               inputProps={{
                 min: 0,
@@ -566,6 +569,23 @@ const UrlImportSelectStep: React.FC<UrlImportSelectStepProps> = ({
           </Typography>
         )}
       </Stack>
+
+      {enriching && (
+        <Box
+          role="status"
+          aria-live="polite"
+          data-testid="url-import-enriching"
+          sx={{ mb: 2 }}
+        >
+          <Typography variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
+            {t(
+              'business.urlImport.autofill.loading',
+              'Filling in details for your selected products…'
+            )}
+          </Typography>
+          <LinearProgress />
+        </Box>
+      )}
 
       <Stack
         direction={{ xs: 'column-reverse', sm: 'row' }}
