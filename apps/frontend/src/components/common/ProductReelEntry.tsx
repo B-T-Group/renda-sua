@@ -1,13 +1,11 @@
-import { Close as CloseIcon, PlayArrow as PlayArrowIcon } from '@mui/icons-material';
 import {
-  Box,
-  ButtonBase,
-  Dialog,
-  IconButton,
-  Typography,
-} from '@mui/material';
+  Close as CloseIcon,
+  PlayArrow as PlayArrowIcon,
+} from '@mui/icons-material';
+import { Box, ButtonBase, Dialog, IconButton, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { ReelVideo } from './ReelVideo';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import { useProductReel } from '../../hooks/useProductReel';
@@ -30,7 +28,9 @@ export function ProductReelEntry({ inventoryItemId, productName }: Props) {
   const reel = useProductReel(inventoryItemId, flags.reels_enabled === true);
   const [open, setOpen] = React.useState(false);
   const startedAtRef = React.useRef(0);
-  const sessionRef = React.useRef(`pdp-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const sessionRef = React.useRef(
+    `pdp-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
 
   const close = React.useCallback(() => {
     setOpen(false);
@@ -38,7 +38,10 @@ export function ProductReelEntry({ inventoryItemId, productName }: Props) {
     const watchTimeMs = Date.now() - startedAtRef.current;
     if (watchTimeMs < VIEW_THRESHOLD_MS) return;
     void apiClient
-      .post(`/reels/${reel.id}/view`, { watchTimeMs, sessionId: sessionRef.current })
+      .post(`/reels/${reel.id}/view`, {
+        watchTimeMs,
+        sessionId: sessionRef.current,
+      })
       .catch(() => undefined);
   }, [apiClient, reel]);
 
@@ -115,8 +118,7 @@ export function ProductReelEntry({ inventoryItemId, productName }: Props) {
         >
           <CloseIcon />
         </IconButton>
-        <Box
-          component="video"
+        <ReelVideo
           src={reel.video_url}
           poster={reel.thumbnail_url ?? undefined}
           autoPlay
@@ -124,7 +126,12 @@ export function ProductReelEntry({ inventoryItemId, productName }: Props) {
           controls
           playsInline
           aria-label={productName}
-          sx={{ display: 'block', width: '100%', maxHeight: '80vh', bgcolor: 'common.black' }}
+          sx={{
+            display: 'block',
+            width: '100%',
+            maxHeight: '80vh',
+            bgcolor: 'common.black',
+          }}
         />
         <Box sx={{ p: 2, color: 'common.white' }}>
           <Typography
