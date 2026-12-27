@@ -21,6 +21,7 @@ import {
 import { useTabBarGeometry } from '../../navigation/tabBarGeometry';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessApi } from '../../services/businessApi';
+import { onLocationPricingChanged } from '../../utils/locationsListCache';
 import type { BusinessCatalogItem } from '../../types/business/items';
 import { getItemInventories } from '../../utils/businessItemUtils';
 import { listFilterCounts, matchesListFilter, type ItemListFilter } from '../../utils/items/itemListRow';
@@ -152,6 +153,34 @@ export default function BusinessItemsListScreen() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Merchant prices stay as entered; update only the embedded location pricing model.
+  useEffect(
+    () =>
+      onLocationPricingChanged(({ locationId: changedId, mode }) => {
+        setItems((prev) =>
+          prev.map((item) =>
+            item.business_inventories?.some((inv) => inv.business_location?.id === changedId)
+              ? {
+                  ...item,
+                  business_inventories: item.business_inventories.map((inv) =>
+                    inv.business_location?.id === changedId
+                      ? {
+                          ...inv,
+                          business_location: {
+                            ...inv.business_location,
+                            commission_pricing_mode: mode,
+                          },
+                        }
+                      : inv
+                  ),
+                }
+              : item
+          )
+        );
+      }),
+    []
+  );
 
   const filteredItems = useMemo(() => {
     const list = items.filter((item) => {

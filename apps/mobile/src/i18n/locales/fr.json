@@ -5157,7 +5157,8 @@
         "confirmTitle": "Changer de modèle de commission ?",
         "confirmToIncluded": "Les prix existants de vos articles restent tels que saisis. Les clients verront immédiatement vos prix saisis et la commission Rendasua sera déduite de votre gain sur les nouvelles commandes.",
         "confirmToAdded": "Les prix existants de vos articles restent tels que saisis. La commission Rendasua sera immédiatement ajoutée au prix affiché aux clients et vous recevrez l’intégralité du prix saisi sur les nouvelles commandes.",
-        "confirmButton": "Changer de modèle"
+        "confirmButton": "Changer de modèle",
+        "saved": "Modèle de commission mis à jour pour ce point de vente."
       },
       "addLocationTitle": "Ajouter un nouveau point de vente",
       "addLocationSubtitle": "Saisissez le nom, le téléphone et l’adresse de ce point de vente."

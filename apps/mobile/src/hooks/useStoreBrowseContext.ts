@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useRefreshOnPricingChange } from './useRefreshOnPricingChange';
 import {
   fetchAuthenticatedStoreBrowseContext,
   fetchPublicStoreBrowseContext,
@@ -77,6 +78,11 @@ export function useStoreBrowseContext(options: {
     void refetch();
     return () => abortRef.current?.abort();
   }, [refetch]);
+
+  const markPricingFresh = useRefreshOnPricingChange(refetch, enabled);
+  useEffect(() => {
+    markPricingFresh();
+  }, [refetch, markPricingFresh]);
 
   return { context, loading, error, refetch };
 }

@@ -10,6 +10,7 @@ export type LocationSettingId =
   | 'identity'
   | 'restaurant'
   | 'tables'
+  | 'commission-pricing'
   | 'payments'
   | 'customer-pay'
   | 'dedicated-agents'
