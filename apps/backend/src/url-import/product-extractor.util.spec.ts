@@ -154,7 +154,7 @@ describe('product-extractor.util', () => {
       imageUrl: 'https://shop.example.com/cdn/shop/set.jpg',
       productUrl: 'https://shop.example.com/products/brightening-set',
       source: 'shopify_html',
-});
+    });
     expect(result.products[1]).toMatchObject({
       name: 'Face Serum',
       price: 9.9,

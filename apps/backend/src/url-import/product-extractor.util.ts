@@ -344,6 +344,45 @@ function extractShopifyCards(
     return match ? match[1] : null;
   };
 
+  // Summarize product links once so finding card boundaries stays linear in page size.
+  type DomNode = {
+    parent: DomNode | null;
+    children?: DomNode[];
+    tagName?: string;
+    attribs?: Record<string, string>;
+  };
+  const summaries = new Map<DomNode, { handle: string | null; mixed: boolean }>();
+  const root = $.root().get(0) as unknown as DomNode | undefined;
+  if (root) {
+    const order: DomNode[] = [];
+    const stack: DomNode[] = [root];
+    while (stack.length > 0) {
+      const node = stack.pop() as DomNode;
+      order.push(node);
+      if (node.children) {
+        for (const child of node.children) stack.push(child);
+      }
+    }
+    for (let i = order.length - 1; i >= 0; i--) {
+      const node = order[i];
+      const summary = summaries.get(node) ?? { handle: null, mixed: false };
+      if (node.tagName === 'a') {
+        const handle = productHandle(node.attribs?.href);
+        if (handle) summary.handle = handle;
+      }
+      summaries.set(node, summary);
+      if (node.parent && summary.handle) {
+        const parentSummary = summaries.get(node.parent) ?? { handle: null, mixed: false };
+        if (parentSummary.handle && parentSummary.handle !== summary.handle) {
+          parentSummary.mixed = true;
+        }
+        parentSummary.handle = parentSummary.handle ?? summary.handle;
+        parentSummary.mixed = parentSummary.mixed || summary.mixed;
+        summaries.set(node.parent, parentSummary);
+      }
+    }
+  }
+
   const products = new Map<string, ExtractedRawProduct>();
   $('a[href*="/products/"]').each((_i, el) => {
     const link = $(el);
@@ -355,33 +394,15 @@ function extractShopifyCards(
     let card = link;
     while (card.parent().length > 0) {
       const parent = card.parent();
-      const tag = parent.get(0)?.tagName.toLowerCase();
+      const parentNode = parent.get(0);
+      const tag = parentNode?.tagName.toLowerCase();
       if (
         !tag ||
-        [
-          'body',
-          'html',
-          'main',
-          'section',
-          'ul',
-          'ol',
-          'header',
-          'nav',
-          'footer',
-        ].includes(tag)
+        ['body', 'html', 'main', 'section', 'ul', 'ol', 'header', 'nav', 'footer'].includes(tag)
       ) {
         break;
       }
-      let containsOtherProduct = false;
-      parent.find('a[href*="/products/"]').each((_j, other) => {
-        const otherHandle = productHandle($(other).attr('href'));
-        if (otherHandle && otherHandle !== handle) {
-          containsOtherProduct = true;
-          return false;
-        }
-        return undefined;
-      });
-      if (containsOtherProduct) break;
+      if (summaries.get(parentNode as unknown as DomNode)?.mixed) break;
       card = parent;
     }
 
