@@ -390,10 +390,10 @@ export default function BusinessImportFromUrlScreen() {
               navigation.goBack();
               return;
             }
-              navigation.replace(
-                'BusinessAddItemFromImage',
-                selectedLocationId ? { locationId: selectedLocationId } : undefined
-              );
+            navigation.replace(
+              'BusinessAddItemFromImage',
+              selectedLocationId ? { locationId: selectedLocationId } : undefined
+            );
           }}
         />
       ) : null}
