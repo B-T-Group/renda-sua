@@ -1,4 +1,4 @@
-import { AutoAwesome, Chat, LocationOn, Map, NotificationsActive, Pin } from '@mui/icons-material';
+import { AutoAwesome, Chat, LocationOn, Map, NotificationsActive, TaskAlt } from '@mui/icons-material';
 import { Box, Card, CardContent, Container, Grid, Stack, Typography, alpha } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
 import React from 'react';
@@ -27,11 +27,11 @@ const features: FeatureTile[] = [
     heroSize: true,
   },
   {
-    icon: <Pin sx={{ fontSize: 32, color: HOME_ACCENTS.primaryLight }} />,
+    icon: <TaskAlt sx={{ fontSize: 32, color: HOME_ACCENTS.primaryLight }} />,
     titleKey: 'home.features.pin.title',
-    defaultTitle: 'Secure delivery PIN',
+    defaultTitle: 'Confirm receipt',
     descKey: 'home.features.pin.desc',
-    defaultDesc: 'Every delivery is confirmed with a 4-digit PIN — no PIN, no handover. Your order is always protected.',
+    defaultDesc: "When your order arrives, confirm receipt in the app. Your delivery isn't done until you say so.",
     color: HOME_ACCENTS.primaryLight,
     heroSize: true,
   },
@@ -93,9 +93,9 @@ const FeatureIllustration: React.FC<{ titleKey: string; color: string }> = ({ ti
       <svg viewBox="0 0 240 120" style={{ width: '100%', maxWidth: 240, height: 'auto' }} aria-hidden="true">
         <rect width="240" height="120" rx="12" fill={alpha(color, 0.06)} />
         <rect x="70" y="25" width="100" height="70" rx="10" fill="white" style={{ filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.08))' }} />
-        <text x="120" y="48" textAnchor="middle" fill="#64748b" fontSize="9">Delivery PIN</text>
-        <text x="120" y="76" textAnchor="middle" fill={color} fontSize="22" fontWeight="bold">4 2 7 9</text>
-        <text x="120" y="90" textAnchor="middle" fill="#94a3b8" fontSize="8">Scan to confirm</text>
+        <text x="120" y="48" textAnchor="middle" fill="#64748b" fontSize="9">Confirm receipt</text>
+        <text x="120" y="76" textAnchor="middle" fill={color} fontSize="22" fontWeight="bold">✓</text>
+        <text x="120" y="90" textAnchor="middle" fill="#94a3b8" fontSize="8">In the app</text>
       </svg>
     );
   }
@@ -142,7 +142,7 @@ const PlatformFeaturesSection: React.FC = () => {
           </motion.div>
         </Box>
 
-        {/* Hero tiles — tracking + PIN */}
+        {/* Hero tiles — tracking + confirm receipt */}
         <Grid container spacing={3} sx={{ mb: 3 }}>
           {heroFeatures.map((f, i) => (
             <Grid key={f.titleKey} size={{ xs: 12, md: 6 }}>

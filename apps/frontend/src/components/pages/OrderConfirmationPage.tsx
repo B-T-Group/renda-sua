@@ -339,7 +339,7 @@ const OrderConfirmationPage: React.FC = () => {
           <Typography variant="body2" color="text.secondary">
             {t(
               'orders.recipientNotifiedNotice',
-              '{{name}} gets tracking updates and the delivery code by text. They do not need your login.',
+              '{{name}} gets tracking updates by text. They do not need your login.',
               { name: recipientName }
             )}
           </Typography>

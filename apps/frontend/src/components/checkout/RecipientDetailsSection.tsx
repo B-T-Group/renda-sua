@@ -90,7 +90,7 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {t(
             'checkout.recipient.subtitle',
-            'They get tracking updates and the delivery code by text — no Rendasua account needed.'
+            'They get tracking updates by text — no Rendasua account needed.'
           )}
         </Typography>
 
@@ -165,7 +165,7 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
             <Alert severity="info" icon={<Lock fontSize="inherit" />}>
               {t(
                 'checkout.recipient.pinNotice',
-                'The recipient receives their own delivery code and gives it to the agent at handover. You can still see it in your order.'
+                'The recipient gets tracking updates by text. You can still follow the order here.'
               )}
             </Alert>
           </Box>

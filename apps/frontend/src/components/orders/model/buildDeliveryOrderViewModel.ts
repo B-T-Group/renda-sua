@@ -98,18 +98,11 @@ function packageProperties(
 }
 
 function requirements(
-  order: OrderLike,
-  ctx: OrderViewModelContext
+  _order: OrderLike,
+  _ctx: OrderViewModelContext
 ): DeliveryRequirement[] {
-  const list: DeliveryRequirement[] = [];
-  const pinStatuses = ['out_for_delivery', 'assigned_to_agent', 'picked_up', 'in_transit'];
-  if (order.uses_legacy_pin === true && pinStatuses.includes(order.current_status)) {
-    list.push({
-      id: 'pin',
-      label: ctx.t('orders.delivery.requirements.pin', 'PIN required'),
-    });
-  }
-  return list;
+  // Delivery PIN removed: no PIN requirement is shown.
+  return [];
 }
 
 function deliveryActions(

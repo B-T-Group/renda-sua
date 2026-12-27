@@ -23,13 +23,6 @@ function parseDisplayMessage(
       params?: Record<string, string>;
       defaultMessage?: string;
     };
-    if (parsed.i18nKey === 'orders.messaging.deliveryPin.shared' && parsed.params?.agentName) {
-      return t(
-        'orders.messaging.deliveryPin.sharedPlain',
-        'Delivery PIN sent to {{agentName}}',
-        { agentName: parsed.params.agentName }
-      );
-    }
     if (
       parsed.i18nKey === 'rentals.messaging.startPin.shared' &&
       parsed.params?.businessName
@@ -60,6 +53,20 @@ function parseDisplayMessage(
   return message;
 }
 
+/**
+ * Delivery PIN removed. Legacy delivery PIN chat messages are hidden; store-pickup
+ * PIN messages (sharedPickup) keep their previous card.
+ */
+export function isDeliveryPinMessage(message: Pick<OrderMessage, 'message_type' | 'message'>): boolean {
+  if (message.message_type !== 'DELIVERY_PIN') return false;
+  try {
+    const parsed = JSON.parse(message.message) as { i18nKey?: string };
+    return parsed.i18nKey !== 'orders.messaging.deliveryPin.sharedPickup';
+  } catch {
+    return true;
+  }
+}
+
 function isQuickMessageContent(
   content: OrderMessage['structured_content']
 ): content is QuickMessageStructuredContent {
@@ -68,6 +75,10 @@ function isQuickMessageContent(
 
 export function MessageRenderer({ message, compact }: MessageRendererProps) {
   const { t } = useTranslation();
+
+  if (isDeliveryPinMessage(message)) {
+    return null;
+  }
 
   if (message.message_type === 'DELIVERY_PIN' && message.structured_content) {
     return (

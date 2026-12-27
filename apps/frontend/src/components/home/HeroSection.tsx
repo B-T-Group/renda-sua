@@ -64,10 +64,10 @@ const PhoneMockupIllustration: React.FC = () => {
         <text x="38" y="412" fill={HOME_ACCENTS.muted} fontSize="9">Jean (Agent)</text>
         <rect x="38" y="418" width="100" height="22" rx="6" fill="#f1f5f9" />
         <text x="46" y="433" fill={HOME_ACCENTS.ink} fontSize="10">Almost there! 🎉</text>
-        {/* PIN card */}
+        {/* Confirm receipt card */}
         <rect x="196" y="390" width="100" height="60" rx="12" fill={HOME_ACCENTS.primary} />
-        <text x="215" y="412" fill="rgba(255,255,255,0.8)" fontSize="9">Delivery PIN</text>
-        <text x="210" y="435" fill="white" fontSize="18" fontWeight="bold">4 2 7 9</text>
+        <text x="207" y="412" fill="rgba(255,255,255,0.8)" fontSize="9">Confirm receipt</text>
+        <text x="246" y="435" textAnchor="middle" fill="white" fontSize="18" fontWeight="bold">✓</text>
         {/* Bottom nav */}
         <rect x="18" y="528" width="284" height="44" rx="0" fill="white" />
         <rect x="18" y="528" width="284" height="2" fill="#e2e8f0" />

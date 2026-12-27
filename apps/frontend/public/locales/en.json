@@ -226,8 +226,8 @@
         "desc": "Chat directly with the business or your agent at any point."
       },
       "pin": {
-        "title": "Secure PIN delivery",
-        "desc": "Share a 4-digit PIN with the agent to confirm safe delivery — no PIN, no handover."
+        "title": "Confirm receipt",
+        "desc": "When your order arrives, confirm receipt in the app. Your delivery isn't done until you say so."
       },
       "success": {
         "title": "Everybody wins",
@@ -248,7 +248,7 @@
           "browse": "Browse & order products — or book rentals",
           "tracking": "Real-time delivery tracking",
           "chat": "Chat with businesses & agents",
-          "pin": "Secure delivery PIN verification",
+          "pin": "Confirm receipt in the app",
           "addresses": "Multiple delivery addresses",
           "notifications": "Instant push notifications"
         }
@@ -278,7 +278,7 @@
           "requests": "Receive & manage delivery requests",
           "navigation": "Efficient in-app navigation",
           "chat": "Chat with businesses & customers",
-          "pin": "Secure delivery PIN verification",
+          "pin": "Clients confirm receipt in the app",
           "tracking": "Delivery tracking & history",
           "flexible": "Flexible, set your own hours"
         }
@@ -292,8 +292,8 @@
         "desc": "Watch your delivery move on a live map. Know the ETA before you even ask."
       },
       "pin": {
-        "title": "Secure delivery PIN",
-        "desc": "Every delivery is confirmed with a 4-digit PIN — no PIN, no handover. Your order is always protected."
+        "title": "Confirm receipt",
+        "desc": "When your order arrives, confirm receipt in the app. Your delivery isn't done until you say so."
       },
       "messaging": {
         "title": "In-app messaging",
@@ -341,7 +341,7 @@
         "flexible": "Flexible hours — work when you want",
         "navigation": "Efficient in-app navigation",
         "chat": "Chat with businesses and customers",
-        "pin": "Secure delivery PIN verification",
+        "pin": "Clients confirm receipt in the app",
         "tracking": "Full delivery history & tracking",
         "earn": "Earn per delivery — no caps"
       }
@@ -353,7 +353,7 @@
       "benefits": {
         "tracking": "Real-time order tracking on a live map",
         "notifications": "Instant push notifications for every update",
-        "pin": "Secure delivery PIN verification",
+        "pin": "Confirm receipt in the app",
         "checkout": "Faster checkout with saved addresses"
       },
       "mockupCaption": "Example while out for delivery"
@@ -383,8 +383,8 @@
         "answer": "Download the Rendasua app, sign up as a delivery agent, complete the onboarding steps, and start accepting delivery requests on your schedule."
       },
       "pinDelivery": {
-        "question": "What is the delivery PIN?",
-        "answer": "A delivery PIN is a secure 4-digit code shared with you when your order is out for delivery. The agent must scan your PIN to confirm a successful handover, protecting you from fraudulent deliveries."
+        "question": "How is my delivery confirmed?",
+        "answer": "When the agent hands over your order, they mark it delivered. You then confirm receipt in the app, or report a problem. Your delivery isn't done until you say so."
       },
       "isItFree": {
         "question": "Is the Rendasua app free?",
@@ -3083,7 +3083,7 @@
       "network": "Grow income by referring businesses and earning sales commission",
       "navigation": "Efficient in-app navigation to every pickup and drop-off",
       "chat": "Chat with businesses and customers in real time",
-      "pin": "Secure delivery PIN — every handover is verified"
+      "pin": "Clients confirm receipt in the app"
     },
     "steps": {
       "title": "How to get started",
@@ -7396,7 +7396,7 @@
     "bannerSubtitle": "Download the Rendasua app for the best shopping experience",
     "promoTileTitle": "Better in the app",
     "promoTileTracking": "Live delivery tracking",
-    "promoTilePin": "Secure PIN delivery",
+    "promoTilePin": "Confirm receipt in the app",
     "promoTileNotifs": "Instant notifications",
     "downloadFree": "Download Free",
     "appPromoTileLabel": "Download the Rendasua app",
@@ -7440,7 +7440,7 @@
     "refundPolicy": {
       "window": {
         "q": "When can I request a refund?",
-        "a": "You can submit a refund request within 3 calendar days after your order is marked complete (delivery confirmed with your PIN). After that window, use support or contact the business directly."
+        "a": "You can submit a refund request within 3 calendar days after your order is marked complete. After that window, use support or contact the business directly."
       },
       "process": {
         "q": "How does the refund process work?",
@@ -7474,7 +7474,7 @@
       },
       "deliveryCompletion": {
         "q": "How is my delivery completed?",
-        "a": "You can add delivery instructions (e.g. building name, landmark, floor) when placing your order or in your address, so the agent can find you easily. The agent can also call you if needed. When the agent arrives, they will ask you for a PIN. You receive this PIN in your order details or via the app—share it with the agent so they can complete the delivery. Once they enter the PIN, the delivery is marked complete and payments are released to the business and the agent."
+        "a": "You can add delivery instructions (e.g. building name, landmark, floor) when placing your order or in your address, so the agent can find you easily. The agent can also call you if needed. When the agent hands over your order, they mark it delivered. Then confirm receipt in the app, or report a problem. Your delivery isn't done until you say so."
       }
     },
     "agent": {
@@ -7496,7 +7496,7 @@
       },
       "completeDelivery": {
         "q": "How do I complete a delivery?",
-        "a": "Use the delivery address and any instructions the client added (e.g. building, landmark) to find them. You can also call the client if you need directions. When you reach the client, ask them for their delivery PIN—they get it from their order details or the app. Enter the PIN in the app to mark the delivery as complete. Once you confirm with the PIN, the order is closed and payments are transferred to the business and to you (your hold is released and your delivery fee is credited)."
+        "a": "Use the delivery address and any instructions the client added (e.g. building, landmark) to find them. You can also call the client if you need directions. When you hand over the order, tap Mark as delivered in the app. The client then confirms receipt."
       }
     },
     "business": {
@@ -8389,7 +8389,7 @@
     "overwriteCode": {
       "button": "Generate overwrite code",
       "title": "Delivery overwrite code",
-      "shareWithAgent": "Share this code with the delivery agent so they can complete the order without the client’s code.",
+      "shareWithAgent": "Share this code with the delivery agent so they can complete the order.",
       "generated": "Overwrite code generated. Share it with the agent.",
       "error": "Failed to generate overwrite code"
     },
@@ -8961,16 +8961,16 @@
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",
       "readyDeliveryBusiness": "Waiting for an agent to claim this delivery.",
       "readyAgent": "Claim this order to start the delivery.",
-      "inDeliveryClient": "Your order is on the way. Have your delivery PIN ready.",
+      "inDeliveryClient": "Your order is on the way.",
       "inDeliveryAgent": "Continue the delivery workflow for this order.",
       "pickUpAgent": "Pick up this order from the business to continue delivery.",
       "outForDeliveryAgent": "Mark the order out for delivery when you are heading to the client.",
       "inDeliveryBusiness": "An agent is delivering this order.",
-      "ofdClientPin": "Send your delivery PIN in chat so the agent can complete delivery.",
+      "ofdClientPin": "Your order is arriving. Stay available for the agent.",
       "ofdClient": "Your order is arriving. Stay available for the agent.",
-      "ofdAgent": "Enter the client PIN to complete delivery.",
+      "ofdAgent": "Mark as delivered, then wait for the client to confirm.",
       "ofdAgentMark": "Mark as delivered, then wait for the client to confirm.",
-      "ofdBusiness": "Generate an overwrite code if the client can’t share their code.",
+      "ofdBusiness": "The courier marks delivered; the client confirms receipt.",
       "ofdBusinessConfirm": "The courier marks delivered; the client confirms receipt.",
       "awaitingClientConfirm": "Confirm receipt or report a problem.",
       "awaitingAgentConfirm": "Waiting for the client to confirm receipt.",
@@ -9026,7 +9026,7 @@
       "error": "Could not mark the order ready. Please try again."
     },
     "outForRecipient": "Out for {{name}}",
-    "recipientNotifiedNotice": "{{name}} gets tracking updates and the delivery code by text. They do not need your login.",
+    "recipientNotifiedNotice": "{{name}} gets tracking updates by text. They do not need your login.",
     "deliveryContactRecipient": "Recipient",
     "recipientReceives": "Receives this order",
     "orderedBy": "Ordered by {{name}}",
@@ -10943,15 +10943,15 @@
     },
     "recipient": {
       "title": "Who is receiving this order?",
-      "subtitle": "They get tracking updates and the delivery code by text — no Rendasua account needed.",
+      "subtitle": "They get tracking updates by text — no Rendasua account needed.",
       "name": "Recipient full name",
       "nameRequired": "The agent needs a name to hand the order to.",
       "phone": "Recipient phone number",
       "phoneRequired": "A local number in the delivery country is required.",
-      "phoneHelp": "Updates and the delivery code are sent to this number.",
+      "phoneHelp": "Updates are sent to this number.",
       "whatsapp": "Send their updates on WhatsApp",
       "whatsappHelp": "We fall back to SMS if WhatsApp cannot be delivered.",
-      "pinNotice": "The recipient receives their own delivery code and gives it to the agent at handover. You can still see it in your order.",
+      "pinNotice": "The recipient gets tracking updates by text. You can still follow the order here.",
       "selectSaved": "Select saved recipient",
       "addNew": "Add new",
       "noSaved": "No saved recipients yet. Add one below.",
@@ -11451,7 +11451,7 @@
       },
       "delivery": {
         "title": "Reliable deliveries",
-        "desc": "PIN-verified handovers with delivery agents."
+        "desc": "Clients confirm receipt in the app when their order arrives."
       },
       "support": {
         "title": "Merchant support",

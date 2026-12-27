@@ -2,7 +2,6 @@ import {
   LocalShipping,
   TableRestaurant,
   Payment,
-  Pin,
   ShoppingBag,
 } from '@mui/icons-material';
 import {
@@ -58,15 +57,12 @@ function ctaFor(order: Order, action: OrderPrimaryActionId): {
     };
   }
   if (action !== 'none' && ORDER_PRIMARY_ACTION_LABEL[action]?.[1]) {
-    const [key, defaultValue] = ORDER_PRIMARY_ACTION_LABEL[action];
-    const icon =
-      action === 'pay' ? (
-        <Payment />
-      ) : action === 'send_pin' ? (
-        <Pin />
-      ) : (
-        <ShoppingBag />
-      );
+    // Delivery PIN removed: a legacy send_pin action just opens the order.
+    const [key, defaultValue] =
+      action === 'send_pin'
+        ? ['client.home.liveOrders.ctaView', 'View order']
+        : ORDER_PRIMARY_ACTION_LABEL[action];
+    const icon = action === 'pay' ? <Payment /> : <ShoppingBag />;
     return { key, defaultValue, icon, color: action === 'pay' ? 'cta' : 'primary' };
   }
   if (TRACK_STATUSES.has(order.current_status || '')) {
