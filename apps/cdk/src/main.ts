@@ -107,7 +107,7 @@ if (hasuraEc2Enabled) {
     sshCidr: app.node.tryGetContext('hasuraSshCidr')
       ? String(app.node.tryGetContext('hasuraSshCidr'))
       : undefined,
-    instanceType: String(app.node.tryGetContext('hasuraInstanceType') || 't4g.small'),
+    instanceType: String(app.node.tryGetContext('hasuraInstanceType') || 't4g.medium'),
     hasuraImage: String(
       app.node.tryGetContext('hasuraImage') || 'hasura/graphql-engine:v2.48.3'
     ),
@@ -152,7 +152,7 @@ if (hasuraEc2Enabled) {
       instanceType: String(
         app.node.tryGetContext('hasuraProdInstanceType') ||
           app.node.tryGetContext('hasuraInstanceType') ||
-          't4g.small'
+          't4g.medium'
       ),
       domainName: hasuraProdDomain,
       acmCertificateArn: required('hasuraProdAcmCertificateArn'),
