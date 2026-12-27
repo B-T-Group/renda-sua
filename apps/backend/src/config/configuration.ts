@@ -544,6 +544,12 @@ export interface ItemAiReviewConfig {
   model: string;
 }
 
+export interface MuxConfig {
+  tokenId: string;
+  tokenSecret: string;
+  webhookSecret: string;
+}
+
 export interface ReelsConfig {
   bucketName: string;
   cloudFrontDomain: string;
@@ -742,6 +748,7 @@ export interface Configuration {
   rentalAiReview: RentalAiReviewConfig;
   itemAiReview: ItemAiReviewConfig;
   reels: ReelsConfig;
+  mux: MuxConfig;
   veo: VeoConfig;
   runway: RunwayConfig;
   videoGeneration: VideoGenerationConfig;
@@ -1435,6 +1442,11 @@ export default (): Configuration => {
         process.env.ITEM_AI_REVIEW_MODEL?.trim() ||
         process.env.BEDROCK_CHAT_MODEL?.trim() ||
         'amazon.nova-lite-v1:0',
+    },
+    mux: {
+      tokenId: process.env.MUX_TOKEN_ID?.trim() || '',
+      tokenSecret: process.env.MUX_TOKEN_SECRET?.trim() || '',
+      webhookSecret: process.env.MUX_WEBHOOK_SECRET?.trim() || '',
     },
     reels: {
       bucketName: process.env.REELS_BUCKET_NAME || '',

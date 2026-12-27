@@ -150,4 +150,33 @@ describe('ReelAiReviewModelService', () => {
     expect(userContent).toHaveLength(5);
     expect(JSON.stringify(userContent)).not.toContain('p4.jpg');
   });
+
+  it('uses up to 4 Mux frame_urls when present instead of single thumbnail_url', async () => {
+    completeWith({
+      decision: 'approve',
+      shows_product: true,
+      policy_clean: true,
+      reason: 'All 4 frames show the product clearly',
+      issues: [],
+    });
+
+    await service.review({
+      ...reel,
+      video_provider: 'mux',
+      mux_playback_id: 'play-mux-1',
+      frame_urls: [
+        'https://image.mux.com/play-mux-1/thumbnail.jpg?time=2&width=640',
+        'https://image.mux.com/play-mux-1/thumbnail.jpg?time=5&width=640',
+        'https://image.mux.com/play-mux-1/thumbnail.jpg?time=8&width=640',
+        'https://image.mux.com/play-mux-1/thumbnail.jpg?time=11&width=640',
+      ],
+    });
+
+    const userContent = bedrock.complete.mock.calls[0][0].messages[1].content;
+    // 1 text block + 4 Mux frames + 3 product images = 8 blocks
+    expect(userContent).toHaveLength(8);
+    expect(JSON.stringify(userContent)).toContain('time=2&width=640');
+    expect(JSON.stringify(userContent)).toContain('time=11&width=640');
+    expect(JSON.stringify(userContent)).not.toContain('https://cdn/thumb.jpg');
+  });
 });
