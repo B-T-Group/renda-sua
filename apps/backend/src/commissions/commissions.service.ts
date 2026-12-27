@@ -405,7 +405,7 @@ export class CommissionsService {
       ? 0
       : hasSavedNetCommission
         ? Math.max(0, Number(savedCommission))
-        : ((Number(order.subtotal) || 0) *
+        : ((await this.portfolioCommissionBase(order)) *
             (await this.portfolioCommissionPercent(order, locationId))) /
           100;
     return {
@@ -422,6 +422,25 @@ export class CommissionsService {
       countryCode: await this.portfolioCountry(order.business_id),
       completedAt: order.completed_at ?? null,
     };
+  }
+
+  /**
+   * Amount the fallback commission rate applies to. Net-priced orders (pricing_version 2)
+   * charge commission on the business's listed price (merchant_items_subtotal), so an
+   * added_to_price order whose subtotal already includes the markup does not accrue
+   * commission on commission. Legacy orders keep the order subtotal.
+   */
+  private async portfolioCommissionBase(order: any): Promise<number> {
+    const merchantSubtotal = order?.merchant_items_subtotal;
+    if (
+      Number(order?.pricing_version) >= PRICING_VERSION_NET &&
+      merchantSubtotal != null &&
+      merchantSubtotal !== '' &&
+      Number.isFinite(Number(merchantSubtotal))
+    ) {
+      return Math.max(0, Number(merchantSubtotal));
+    }
+    return Number(order.subtotal) || 0;
   }
 
   /**

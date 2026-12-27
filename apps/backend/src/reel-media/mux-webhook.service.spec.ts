@@ -435,4 +435,86 @@ describe('MuxWebhookService', () => {
     expect(res.action).toBe('clip_finalized');
     expect(aiReview.requestReview).toHaveBeenCalledWith('reel-1');
   });
+
+  it.each([
+    [30.5, 'merchant_reel_finalized'],
+    [30.51, 'clip_triggered'],
+    [120.5, 'clip_triggered'],
+    [120.51, 'rejected_duration_exceeded'],
+  ] as const)(
+    'applies duration boundary %s as %s',
+    async (duration, action) => {
+      hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+      hasura.executeMutation.mockResolvedValue({});
+      muxApi.createClippedAsset.mockResolvedValueOnce({ id: 'asset-clipped-1' });
+
+      const res = await service.handleEvent(
+        readyEvent({
+          duration,
+          passthrough: { reelId: 'reel-1', stage: 'ingest' },
+        })
+      );
+
+      expect(res.action).toBe(action);
+    }
+  );
+
+  it('finalizes ingest when Mux omits duration instead of clipping', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+    hasura.executeMutation.mockResolvedValueOnce({});
+
+    const event = readyEvent({
+      duration: 24.5,
+      passthrough: { reelId: 'reel-1', stage: 'ingest' },
+    });
+    delete event.data?.duration;
+
+    const res = await service.handleEvent(event);
+    expect(res.action).toBe('merchant_reel_finalized');
+    expect(muxApi.createClippedAsset).not.toHaveBeenCalled();
+  });
+
+  it('does not finalize when the ready asset has no playback id', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+
+    const res = await service.handleEvent({
+      type: 'video.asset.ready',
+      data: {
+        id: 'asset-1',
+        duration: 18,
+        passthrough: JSON.stringify({ reelId: 'reel-1', stage: 'ingest' }),
+        playback_ids: [],
+      },
+    });
+
+    expect(res).toEqual(
+      expect.objectContaining({
+        handled: false,
+        action: 'missing_playback_id',
+        reelId: 'reel-1',
+      })
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(aiReview.requestReview).not.toHaveBeenCalled();
+  });
+
+  it('cleans up a ready asset when the reel was already deleted', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, deleted_at: '2026-12-26T00:00:00.000Z' },
+    });
+
+    const res = await service.handleEvent(
+      readyEvent({
+        passthrough: { reelId: 'reel-1', stage: 'ingest' },
+      })
+    );
+
+    expect(res.action).toBe('cleaned_up_deleted_reel');
+    expect(cleanup.enqueue).toHaveBeenCalledWith(
+      'asset-1',
+      'reel_deleted',
+      'reel-1'
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
 });

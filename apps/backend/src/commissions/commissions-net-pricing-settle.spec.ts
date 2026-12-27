@@ -231,4 +231,35 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
       })
     );
   });
+
+  it('falls back to merchant items subtotal times saved rate when net commission_amount is missing', async () => {
+    const missingCommission = {
+      id: 'ord-missing-commission',
+      business_id: 'biz-1',
+      business_location_id: 'loc-1',
+      currency: 'XAF',
+      pricing_version: 2,
+      commission_pricing_mode: 'added_to_price',
+      subtotal: 10700,
+      merchant_items_subtotal: 10000,
+      commission_rate_bps: 700,
+      commission_amount: null,
+      commission_promo_applied: false,
+      business_net_total: 10000,
+    };
+    const { service } = createService(missingCommission);
+    const portfolio = { accrue: jest.fn().mockResolvedValue(undefined) };
+    (service as any).portfolio = portfolio;
+    jest.spyOn(service as any, 'portfolioCountry').mockResolvedValue('CM');
+
+    await service.distributeItemCommissions(missingCommission);
+
+    expect(portfolio.accrue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'ord-missing-commission',
+        subtotal: 10700,
+        itemCommission: 700,
+      })
+    );
+  });
 });

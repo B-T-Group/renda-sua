@@ -265,6 +265,45 @@ describe('ItemAiListingAttestationService', () => {
     });
   });
 
+  it('falls back to review when the listing image cannot be fetched', async () => {
+    const { service, hasura, rekognitionModeration } = createSut();
+    mockedAxios.get.mockRejectedValueOnce(new Error('timeout of 8000ms exceeded'));
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({
+      eligible: false,
+      reason: 'server_image_recheck_failed',
+    });
+    expect(rekognitionModeration.analyzeBatch).not.toHaveBeenCalled();
+  });
+
+  it('falls back to review when a non-cleaned image is below 600px', async () => {
+    const { service, hasura, imageLoader, rekognitionModeration } = createSut();
+    imageLoader.loadFromBuffer.mockResolvedValueOnce({
+      buffer: Buffer.from('png'),
+      width: 599,
+      height: 800,
+      format: 'png',
+      mimeType: 'image/png',
+      clientIndex: 0,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [makeAttestation()] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] })
+      .mockResolvedValueOnce({ items_by_pk: makeFastPathItem() });
+
+    const res = await service.evaluateFastPathForItem(itemId);
+    expect(res).toEqual({
+      eligible: false,
+      reason: 'server_image_recheck_failed',
+    });
+    expect(rekognitionModeration.analyzeBatch).not.toHaveBeenCalled();
+  });
+
   it('applies a server-stored title suggestion and updates the vetted fingerprint', async () => {
     const { service, hasura } = createSut();
     const att = makeAttestation({
