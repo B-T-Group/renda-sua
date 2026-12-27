@@ -15,6 +15,7 @@ import {
   SearchablePickerModal,
   type PickerRow,
 } from '../../forms/SearchablePickerModal';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 export interface StoreLocationStepProps {
   value: DeliveryAddressFormValue;
@@ -50,6 +51,12 @@ export function StoreLocationStep({
   const hasFilledAddress = Boolean(
     value.address_line_1.trim() && value.city.trim() && value.state.trim()
   );
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'address' },
+    { name: 'postalCode', available: manualMode && !hidePostal },
+    { name: 'requiredPostalCode', available: postalCodeRequired && hasFilledAddress && !value.postal_code.trim() && !manualMode },
+  ]);
 
   const stateRows = useMemo((): PickerRow[] => {
     if (!csc || !value.country) return [];
@@ -139,6 +146,7 @@ export function StoreLocationStep({
   return (
     <View style={styles.wrap}>
       <AddressAutocompleteInput
+        keyboardNavigation={keyboard('address')}
         label={t('auth.signupFlow.searchStoreAddress', 'Search your store address')}
         value={value.address_line_1}
         country={value.country}
@@ -248,6 +256,7 @@ export function StoreLocationStep({
 
           {!hidePostal ? (
             <SignupTextField
+              {...keyboard('postalCode')}
               label={
                 postalCodeRequired
                   ? t('addresses.postalCode', 'Postal code')
@@ -265,6 +274,7 @@ export function StoreLocationStep({
 
       {postalCodeRequired && hasFilledAddress && !value.postal_code.trim() && !manualMode ? (
         <SignupTextField
+          {...keyboard('requiredPostalCode')}
           label={t('addresses.postalCode', 'Postal code')}
           value={value.postal_code}
           onChangeText={(v) => patch({ postal_code: v })}

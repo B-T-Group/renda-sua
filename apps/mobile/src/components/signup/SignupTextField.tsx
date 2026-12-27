@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { forwardRef, useState } from 'react';
 import {
   Platform,
   StyleSheet,
@@ -27,7 +27,7 @@ export interface SignupTextFieldProps
  * Signup text field styled like `PhoneNumberInput`: label above, white surface,
  * 1.5px border, 12px radius, 52px min height and 16px body text.
  */
-export function SignupTextField({
+export const SignupTextField = forwardRef<TextInput, SignupTextFieldProps>(function SignupTextField({
   label,
   labelHint,
   hasError = false,
@@ -37,7 +37,7 @@ export function SignupTextField({
   onFocus,
   onBlur,
   ...inputProps
-}: SignupTextFieldProps) {
+}, ref) {
   const { colors, typography, borderRadius } = useTheme();
   const [focused, setFocused] = useState(false);
   const borderColor = hasError
@@ -70,6 +70,7 @@ export function SignupTextField({
         ]}
       >
         <TextInput
+          ref={ref}
           {...inputProps}
           editable={!disabled}
           placeholderTextColor={colors.text.disabled}
@@ -88,7 +89,7 @@ export function SignupTextField({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   wrap: { gap: 4 },

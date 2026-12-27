@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Text, TextInput } from 'react-native-paper';
 import { SignupTextField } from '../signup/SignupTextField';
+import type { KeyboardFieldProps } from '../../hooks/useKeyboardFieldNavigation';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
   fetchPlaceDetails,
@@ -29,6 +30,8 @@ export interface AddressAutocompleteInputProps {
    * the phone input). Defaults to the outlined Paper input used elsewhere.
    */
   appearance?: 'default' | 'signup';
+  /** Optional keyboard chaining props from useKeyboardFieldNavigation. */
+  keyboardNavigation?: KeyboardFieldProps;
 }
 
 /**
@@ -45,6 +48,7 @@ export function AddressAutocompleteInput({
   onSelectPlace,
   theme,
   appearance = 'default',
+  keyboardNavigation,
 }: AddressAutocompleteInputProps) {
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
@@ -111,11 +115,22 @@ export function AddressAutocompleteInput({
     [onChangeText, onSelectPlace]
   );
 
+  const keyboardProps = keyboardNavigation
+    ? {
+        ...keyboardNavigation,
+        onSubmitEditing: () => {
+          setOpen(false);
+          keyboardNavigation.onSubmitEditing?.();
+        },
+      }
+    : undefined;
+
   const busy = loading || resolving;
   return (
     <View style={styles.wrap}>
       {appearance === 'signup' ? (
         <SignupTextField
+          {...keyboardProps}
           label={label}
           value={value}
           onChangeText={onChangeText}
@@ -127,6 +142,7 @@ export function AddressAutocompleteInput({
         />
       ) : (
         <TextInput
+          {...keyboardProps}
           mode="outlined"
           label={label}
           value={value}

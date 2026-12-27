@@ -65,6 +65,7 @@ import {
 import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164, seedPhoneInputFromE164 } from '../../utils/phoneLoginUsername';
 import type { CountryCode } from 'libphonenumber-js';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type ProfileForm = {
   first_name: string;
@@ -206,6 +207,14 @@ function ProfileScreen() {
     [me?.email_verified, auth0User?.email_verified]
   );
   const isPhoneVerified = me?.phone_number_verified === true;
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'firstName' },
+    { name: 'lastName' },
+    { name: 'email', available: !isEmailVerified },
+    { name: 'phone', available: !isPhoneVerified },
+    { name: 'timezone' },
+  ]);
   const hasEmailValue = Boolean(me?.email?.trim());
   const hasPhoneValue = Boolean(me?.phone_number?.trim());
   // Backend #1131 says whether the stored phone can sign in (verified, or a grandfathered legacy
@@ -581,18 +590,21 @@ function ProfileScreen() {
         {editingProfile ? (
           <View style={{ gap: 12 }}>
             <TextInput
+              {...keyboard('firstName')}
               mode="outlined"
               label={t('profile.firstName', 'First Name')}
               value={profileForm.first_name}
               onChangeText={(v) => setProfileForm((p) => ({ ...p, first_name: v }))}
             />
             <TextInput
+              {...keyboard('lastName')}
               mode="outlined"
               label={t('profile.lastName', 'Last Name')}
               value={profileForm.last_name}
               onChangeText={(v) => setProfileForm((p) => ({ ...p, last_name: v }))}
             />
             <TextInput
+              {...keyboard('email')}
               mode="outlined"
               label={t('profile.email', 'Email')}
               value={profileForm.email}
@@ -614,6 +626,7 @@ function ProfileScreen() {
               {t('profile.phoneNumber', 'Phone Number')}
             </Text>
             <PhoneNumberInput
+              {...keyboard('phone')}
               countryIso={phoneCountryIso}
               nationalDigits={phoneNationalDigits}
               onCountryIsoChange={setPhoneCountryIso}
@@ -638,6 +651,7 @@ function ProfileScreen() {
               </Text>
             )}
             <TextInput
+              {...keyboard('timezone')}
               mode="outlined"
               label={t('profile.timezoneLabel', 'Time zone (IANA)')}
               value={profileForm.timezone}

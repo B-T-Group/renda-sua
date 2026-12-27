@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 export interface ShippingTrackingFields {
   tracking_number?: string;
@@ -36,6 +37,11 @@ export function BusinessMarkShippedSheet({
   onDismiss,
   onSubmit,
 }: Props) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'tracking' },
+    { name: 'carrier' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const insets = useSafeAreaInsets();
@@ -87,12 +93,14 @@ export function BusinessMarkShippedSheet({
               )}
             </Text>
             <TextInput
+              {...keyboard('tracking')}
               mode="outlined"
               label={t('orders.shipping.trackingNumber', 'Tracking number')}
               value={tracking}
               onChangeText={setTracking}
             />
             <TextInput
+              {...keyboard('carrier')}
               mode="outlined"
               label={t('orders.shipping.carrier', 'Carrier')}
               value={carrier}

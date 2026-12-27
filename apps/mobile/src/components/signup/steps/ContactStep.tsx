@@ -14,6 +14,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { spacing } from '../../../theme';
 import { isoToFlagEmoji } from '../../../utils/countryFlagEmoji';
 import { nationalDigitsToE164 } from '../../../utils/phoneLoginUsername';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 export interface ContactStepProps {
   country: string;
@@ -77,6 +78,13 @@ export function ContactStep({
   loginInsteadBusy = false,
   onPhoneLoginInstead,
 }: ContactStepProps) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'firstName' },
+    { name: 'lastName' },
+    { name: 'email' },
+    { name: 'phone' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
   const phoneE164 = nationalDigitsToE164(phoneCountry, phoneNationalDigits);
@@ -120,6 +128,7 @@ export function ContactStep({
 
       <View style={styles.nameRow}>
         <SignupTextField
+          {...keyboard('firstName')}
           label={t('auth.firstName', 'First name')}
           value={firstName}
           onChangeText={onChangeFirstName}
@@ -129,6 +138,7 @@ export function ContactStep({
           autoComplete="given-name"
         />
         <SignupTextField
+          {...keyboard('lastName')}
           label={t('auth.lastName', 'Last name')}
           value={lastName}
           onChangeText={onChangeLastName}
@@ -140,6 +150,7 @@ export function ContactStep({
       </View>
 
       <SignupTextField
+        {...keyboard('email')}
         label={t('auth.email', 'Email')}
         value={email}
         onChangeText={onChangeEmail}
@@ -193,6 +204,7 @@ export function ContactStep({
           ) : null}
         </View>
         <PhoneNumberInput
+          {...keyboard('phone')}
           countryIso={phoneCountry}
           nationalDigits={phoneNationalDigits}
           onCountryIsoChange={onChangePhoneCountry}

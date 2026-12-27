@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type TextInputProps,
 } from 'react-native';
 import { AppModal } from './common/AppModal';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -41,11 +42,14 @@ export type PhoneNumberInputProps = {
   autoFocus?: boolean;
   /** Called from the keyboard's return key, where the platform shows one. */
   onSubmitEditing?: () => void;
+  returnKeyType?: TextInputProps['returnKeyType'];
+  submitBehavior?: TextInputProps['submitBehavior'];
 };
 
 const MAX_NATIONAL_DIGITS = 15;
 
 function PhoneNumberInput({
+  ref,
   countryIso,
   nationalDigits,
   onCountryIsoChange,
@@ -56,7 +60,9 @@ function PhoneNumberInput({
   allowedIsos,
   autoFocus,
   onSubmitEditing,
-}: PhoneNumberInputProps) {
+  returnKeyType,
+  submitBehavior,
+}: PhoneNumberInputProps & { ref?: React.Ref<TextInput> }) {
   const { t, i18n } = useTranslation();
   const { colors, typography, borderRadius } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -177,6 +183,7 @@ function PhoneNumberInput({
           ) : null}
         </Pressable>
         <TextInput
+          ref={ref}
           style={[styles.numberInput, { color: colors.text.primary }, typography.body1]}
           placeholder={t('auth.phoneNationalPlaceholder')}
           placeholderTextColor={colors.text.disabled}
@@ -186,7 +193,8 @@ function PhoneNumberInput({
           textContentType="telephoneNumber"
           autoComplete="tel-national"
           autoFocus={autoFocus}
-          returnKeyType={onSubmitEditing ? 'go' : undefined}
+          returnKeyType={returnKeyType ?? (onSubmitEditing ? 'go' : undefined)}
+          submitBehavior={submitBehavior}
           onSubmitEditing={onSubmitEditing}
           editable={!disabled}
           accessibilityLabel={t('auth.phone')}

@@ -84,10 +84,16 @@ import { RentalHandoverNotice } from '../../components/rentals/RentalHandoverNot
 import { BOOKING_CLOCK, formatZonedDay, formatZonedWeekdayDay, formatZonedWhen, pickupClockLabel, pickupPhase, type PickupPhase } from '../../utils/rentals/rentalStartWindow';
 import { bookingReturnDue } from '../../utils/rentals/returnDue';
 import { ReturnDialogTitle, ReturnTimeOptions } from '../../components/rentals/ReturnTimeOptions';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessRentalBookingDetail'>;
 
 export default function BusinessRentalBookingDetailScreen() {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'returnDate' },
+    { name: 'returnTime' },
+  ]);
+
   const { t, i18n } = useTranslation();
   const { colors, spacing, typography, borderRadius, shadows } = useTheme();
   const insets = useSafeAreaInsets();
@@ -873,6 +879,7 @@ export default function BusinessRentalBookingDetailScreen() {
                 )}
               </Text>
               <TextInput
+                {...keyboard('returnDate')}
                 label={t('rentals.returnDate', 'Return date')}
                 value={returnDate}
                 onChangeText={setReturnDate}
@@ -883,6 +890,7 @@ export default function BusinessRentalBookingDetailScreen() {
                 keyboardType="numbers-and-punctuation"
               />
               <TextInput
+                {...keyboard('returnTime')}
                 label={t('rentals.returnTime', 'Return time')}
                 value={returnTime}
                 onChangeText={setReturnTime}

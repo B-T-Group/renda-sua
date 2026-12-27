@@ -30,6 +30,7 @@ import {
 } from '../../services/publicAuthApi';
 import PublicCheckoutOtpStep, { type CheckoutOtpTarget } from './PublicCheckoutOtpStep';
 import type { VerificationMethod } from '../../types/checkout';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 export interface PublicCheckoutItemSummary {
   title: string;
@@ -107,6 +108,13 @@ function PublicItemCheckoutSheetComponent({
   const [otpTarget, setOtpTarget] = useState<CheckoutOtpTarget | null>(null);
 
   const [sheetMode, setSheetMode] = useState<CheckoutSheetMode>('signup');
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'firstName', available: sheetMode === 'signup' },
+    { name: 'lastName', available: sheetMode === 'signup' },
+    { name: 'phone', available: contactMethod === 'phone' },
+    { name: 'email', available: contactMethod !== 'phone' },
+  ]);
   const [email, setEmail] = useState('');
   const [phoneCountry, setPhoneCountry] = useState<CountryCode>(() =>
     resolveInitialPhoneCountry(item.countryCode)
@@ -613,6 +621,7 @@ function PublicItemCheckoutSheetComponent({
                 {sheetMode === 'signup' ? (
                   <>
                     <TextInput
+                      {...keyboard('firstName')}
                       mode="outlined"
                       label={t('public.items.checkoutDialog.firstNameLabel', 'First name')}
                       value={firstName}
@@ -621,6 +630,7 @@ function PublicItemCheckoutSheetComponent({
                       style={{ marginBottom: 8 }}
                     />
                     <TextInput
+                      {...keyboard('lastName')}
                       mode="outlined"
                       label={t('public.items.checkoutDialog.lastNameLabel', 'Last name')}
                       value={lastName}
@@ -634,6 +644,7 @@ function PublicItemCheckoutSheetComponent({
                 {contactMethod === 'phone' ? (
                   <>
                     <PhoneNumberInput
+                      {...keyboard('phone')}
                       countryIso={phoneCountry}
                       nationalDigits={phoneNationalDigits}
                       onCountryIsoChange={setPhoneCountry}
@@ -698,6 +709,7 @@ function PublicItemCheckoutSheetComponent({
                 ) : (
                   <>
                     <TextInput
+                      {...keyboard('email')}
                       mode="outlined"
                       label={t('public.items.checkoutDialog.emailLabel', 'Email address')}
                       value={email}

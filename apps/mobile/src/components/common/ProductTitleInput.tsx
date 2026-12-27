@@ -14,7 +14,14 @@ type Props = Omit<TextInputProps, 'value' | 'onChangeText' | 'maxLength' | 'erro
  * The product title input: stops typing at the limit, shows a counter as the title nears it,
  * and flags a new or edited title that is over it. Same Paper TextInput as every other form.
  */
-export function ProductTitleInput({ value, onChangeText, savedValue, testID, ...rest }: Props) {
+export function ProductTitleInput({
+  value,
+  onChangeText,
+  savedValue,
+  testID,
+  ref,
+  ...rest
+}: Props & { ref?: React.Ref<React.ComponentRef<typeof TextInput>> }) {
   const { t } = useTranslation();
   const state = productTitleState(value, savedValue);
   const count = value.trim().length;
@@ -38,6 +45,7 @@ export function ProductTitleInput({ value, onChangeText, savedValue, testID, ...
   return (
     <>
       <TextInput
+        ref={ref}
         {...rest}
         value={value}
         onChangeText={onChangeText}

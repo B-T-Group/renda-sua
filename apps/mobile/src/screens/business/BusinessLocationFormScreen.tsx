@@ -37,6 +37,7 @@ import {
   currencyForCountryCode,
   resolveWorkingHoursPayload,
 } from '../../utils/locationSetupHelpers';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type Props = NativeStackScreenProps<BusinessRootStackParamList, 'BusinessLocationForm'>;
 
@@ -60,6 +61,11 @@ export default function BusinessLocationFormScreen({ route, navigation }: Props)
   const { t } = useTranslation();
   const { colors } = useTheme();
   const form = useBusinessLocationForm(locationId, navigation);
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name' },
+    { name: 'phone', available: !form.railLoading && form.isStripeRail },
+  ]);
   const [step, setStep] = useState<CreateLocationStep>('details');
   const [chooserOpen, setChooserOpen] = useState(false);
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
@@ -292,6 +298,7 @@ export default function BusinessLocationFormScreen({ route, navigation }: Props)
         {step === 'details' ? (
           <>
             <TextInput
+              {...keyboard('name')}
               label={t('business.locations.locationName', 'Location name')}
               value={form.name}
               onChangeText={form.setName}
@@ -315,6 +322,7 @@ export default function BusinessLocationFormScreen({ route, navigation }: Props)
               </Button>
             ) : (
               <TextInput
+                {...keyboard('phone')}
                 label={t('business.locations.phone', 'Phone')}
                 value={form.phone}
                 onChangeText={(text: string) => form.setPhone(text)}

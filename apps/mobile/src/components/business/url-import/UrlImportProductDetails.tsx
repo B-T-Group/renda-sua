@@ -11,21 +11,37 @@ import {
   type UrlImportAttributeForm,
 } from '../../../utils/urlImportEnrichment';
 import { ItemFormOptionDialog } from '../item-form/ItemFormOptionDialog';
+import {
+  useKeyboardFieldNavigation,
+  type KeyboardFieldProps,
+} from '../../../hooks/useKeyboardFieldNavigation';
+
+export type UrlImportDetailField = 'weight' | 'dimensions' | 'color' | 'model';
 
 export function UrlImportProductDetails({
   value,
   candidate,
   disabled,
   onChange,
+  keyboardNavigation,
 }: {
   value: UrlImportAttributeForm;
   candidate?: UrlImportCandidate;
   disabled: boolean;
   onChange: (value: UrlImportAttributeForm) => void;
+  /** Continues the parent form's keyboard navigation through these fields. */
+  keyboardNavigation?: (name: UrlImportDetailField) => KeyboardFieldProps;
 }) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const [unitOpen, setUnitOpen] = useState(false);
+  const localKeyboard = useKeyboardFieldNavigation<UrlImportDetailField>([
+    { name: 'weight' },
+    { name: 'dimensions' },
+    { name: 'color' },
+    { name: 'model' },
+  ]);
+  const keyboard = keyboardNavigation ?? localKeyboard;
   const patch = (next: Partial<UrlImportAttributeForm>) =>
     onChange({ ...value, ...next });
   const invalidWeight = parseUrlImportWeight(value.weight) === undefined;
@@ -50,6 +66,7 @@ export function UrlImportProductDetails({
       </Text>
       <View style={row}>
         <TextInput
+          {...keyboard('weight')}
           mode="outlined"
           dense
           keyboardType="decimal-pad"
@@ -93,6 +110,7 @@ export function UrlImportProductDetails({
         </Text>
       ) : null}
       <TextInput
+        {...keyboard('dimensions')}
         mode="outlined"
         dense
         label={t('business.urlImport.autofill.dimensions', 'Dimensions')}
@@ -109,6 +127,7 @@ export function UrlImportProductDetails({
       />
       <View style={row}>
         <TextInput
+          {...keyboard('color')}
           mode="outlined"
           dense
           label={t('business.urlImport.autofill.color', 'Color')}
@@ -120,6 +139,7 @@ export function UrlImportProductDetails({
           testID="url-import-review-color"
         />
         <TextInput
+          {...keyboard('model')}
           mode="outlined"
           dense
           label={t('business.urlImport.autofill.model', 'Model')}
