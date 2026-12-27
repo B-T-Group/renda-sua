@@ -45,7 +45,12 @@ vi.mock('react-native-paper', async () => {
   const TextInput = Object.assign(
     ReactModule.forwardRef<{ focus: () => void }, Record<string, unknown>>(
       function PaperInput(props, ref) {
-        return ReactModule.createElement(rn.TextInput, Object.assign({}, props, { ref }));
+        return (
+          <rn.TextInput
+            {...(props as import('react-native').TextInputProps)}
+            ref={ref as React.Ref<import('react-native').TextInput>}
+          />
+        );
       }
     ),
     { Icon: 'Icon' }
