@@ -13,6 +13,7 @@ import { ListCardSkeleton } from '../../common/DashboardSkeleton';
 import { earnMoney } from '../../../utils/agentHomeMode';
 import {
   businessReferralPayoutSchedule,
+  referralEarningsExample,
   payoutCountryCode,
 } from '../../../utils/businessReferralPayoutSchedule';
 import {
@@ -310,7 +311,7 @@ function ProspectEmptyState({
 }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, swiftRadius } = useTheme();
-  const sale = currency === 'XAF' ? 20000 : 50;
+  const { netProfit, earn } = referralEarningsExample(currency);
   const step = (n: number, key: string) => (
     <View key={key} style={styles.step}>
       <View style={[styles.stepNum, { backgroundColor: colors.primaryTint }]}>
@@ -401,8 +402,8 @@ function ProspectEmptyState({
           style={{ color: colors.text.primary, flex: 1 }}
         >
           {t('agent.earnHome.prospect.emptyExample', {
-            sale: money(sale),
-            earn: money(sale / 100),
+            profit: money(netProfit),
+            earn: money(earn),
           })}
         </Text>
       </View>

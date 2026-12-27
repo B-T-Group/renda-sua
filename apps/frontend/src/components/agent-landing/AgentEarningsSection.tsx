@@ -24,10 +24,10 @@ const AgentEarningsSection: React.FC<AgentEarningsSectionProps> = ({
   loading,
   marketName,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const shouldReduce = useReducedMotion();
   const deliveryShare = earnings?.delivery.agentShareBasePercent ?? 80;
-  const salePercent = earnings?.referral.salePercent;
+  const netProfitPercent = earnings?.referral.netProfitPercent ?? 10;
 
   return (
     <Box component="section" id="earnings" sx={{ py: { xs: 8, md: 14 } }}>
@@ -102,18 +102,16 @@ const AgentEarningsSection: React.FC<AgentEarningsSectionProps> = ({
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2, lineHeight: 1.7 }}>
                 {t(
                   'becomeAgent.earn.referral.body',
-                  'Refer shops with your code. When they sell, you earn a commission on their sales — tracked in Money → Commissions in the app.'
+                  'Refer shops with your code. When they sell, you earn 10% of Rendasua’s net profit — tracked in Money → Commissions in the app.'
                 )}
               </Typography>
-              {salePercent != null ? (
-                <FactLine
-                  label={t(
-                    'becomeAgent.earn.referral.salePercent',
-                    'Commission on referred sales'
-                  )}
-                  value={`${salePercent}%`}
-                />
-              ) : null}
+              <FactLine
+                label={t(
+                  'becomeAgent.earn.referral.salePercent',
+                  'Share of Rendasua’s net profit'
+                )}
+                value={i18n.language?.startsWith('fr') ? netProfitPercent + '\u00a0%' : netProfitPercent + '%'}
+              />
             </EarnCard>
           </motion.div>
         </Grid>

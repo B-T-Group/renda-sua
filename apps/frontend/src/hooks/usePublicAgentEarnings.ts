@@ -8,7 +8,8 @@ export interface PublicAgentDelivery {
 
 export interface PublicAgentReferral {
   currency: string;
-  salePercent: number;
+  salePercent: number | null;
+  netProfitPercent?: number;
 }
 
 export interface PublicAgentEarnings {

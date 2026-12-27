@@ -46,14 +46,14 @@ export function Catalog10PayoutVector({ size = 96 }: Props) {
   );
 }
 
-/** 1% of every completed sale. */
+/** 10% of Rendasua's net profit on every completed sale. */
 export function SalePercentPayoutVector({ size = 96 }: Props) {
   const { colors } = useTheme();
   const primary = colors.primary.main;
   const success = colors.success.main;
   const paper = colors.surface;
   return (
-    <ArtFrame size={size} label="One percent of every sale">
+    <ArtFrame size={size} label="Ten percent of Rendasua net profit">
       <Circle cx="60" cy="60" r="54" fill={primary} opacity={0.08} />
       <Circle cx="60" cy="60" r="28" fill={success} />
       <SvgText
@@ -64,7 +64,7 @@ export function SalePercentPayoutVector({ size = 96 }: Props) {
         fontWeight="700"
         textAnchor="middle"
       >
-        1%
+        10%
       </SvgText>
     </ArtFrame>
   );

@@ -12,13 +12,13 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReferredBusinesses } from '../../../hooks/useReferredBusinesses';
 import { earnMoney } from '../../../utils/agentHomeMode';
+import { referralEarningsExample } from '../../../utils/businessReferralPayoutSchedule';
 import { ReferredBusinessesList } from '../../referrals/ReferredBusinessesList';
 import { swiftRadius } from '../../../theme/themeUtils';
 
 interface Props {
   code: string;
   currency: string;
-  salePercent: number;
   /** In "both" mode the hero is shorter. */
   compact?: boolean;
 }
@@ -43,7 +43,6 @@ async function shareCode(
 export const AgentProspectingHome: React.FC<Props> = ({
   code,
   currency,
-  salePercent,
   compact,
 }) => {
   const { t, i18n } = useTranslation();
@@ -59,7 +58,7 @@ export const AgentProspectingHome: React.FC<Props> = ({
       setTimeout(() => setCopied(false), 1500);
     }
   };
-  const exampleSale = currency === 'XAF' ? 20000 : 50;
+  const example = referralEarningsExample(currency);
   const empty = !loading && !error && businesses.length === 0;
   const showListSkeleton = loading && businesses.length === 0;
 
@@ -179,12 +178,8 @@ export const AgentProspectingHome: React.FC<Props> = ({
                 </Typography>
                 <Typography variant="body2">
                   {t('agent.earnHome.prospect.emptyExample', {
-                    sale: earnMoney(exampleSale, currency, i18n.language),
-                    earn: earnMoney(
-                      (exampleSale * salePercent) / 100,
-                      currency,
-                      i18n.language
-                    ),
+                    profit: earnMoney(example.netProfit, currency, i18n.language),
+                    earn: earnMoney(example.earn, currency, i18n.language),
                   })}
                 </Typography>
               </Box>

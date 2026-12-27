@@ -5,7 +5,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ReferralCodeCard } from '@/components/referrals/ReferralCodeCard';
 import { useBusinessReferrals } from '@/hooks/useBusinessReferrals';
 import type { BusinessRootStackParamList } from '@/navigation/types';
-import { formatMoney } from '../../utils/money';
 
 interface Props {
   showFollowUpCta?: boolean;
@@ -38,14 +37,12 @@ export function BusinessReferralCodeCard({ showFollowUpCta = true }: Props) {
       code={code}
       title={t(
         'business.referrals.sideCashTitle',
-        'Earn on the side — refer businesses'
+        'Invite other businesses'
       )}
-      amountHint={t('business.referrals.sideCashBody', {
-        defaultValue:
-          'Share your code. When a referred business is identified and adds at least {{minItems}} approved items, you earn {{amount}}.',
-        minItems: summary.minApprovedItems,
-        amount: formatMoney(summary.referralAmount, summary.currency),
-      })}
+      amountHint={t(
+        'business.referrals.sideCashBody',
+        'Share your code to invite other businesses to join Rendasua.'
+      )}
       helpText={t(
         'referrals.shareHint',
         'Share this code with businesses so they can enter it when they sign up.'

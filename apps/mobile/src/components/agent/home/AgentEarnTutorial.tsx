@@ -6,11 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { earnMoney } from '../../../utils/agentHomeMode';
-import type { BusinessReferralPayoutSchedule } from '../../../utils/businessReferralPayoutSchedule';
+import { referralEarningsExample, type BusinessReferralPayoutSchedule } from '../../../utils/businessReferralPayoutSchedule';
 import type { AgentTutorialTrack } from '../../../utils/agentHomeMode';
-
-/** Approved items the onboarding bonus needs (backend rule 1 in representative-compensation). */
-export const ONBOARDING_BONUS_MIN_ITEMS = 2;
 
 type CardId = 'refer' | 'start' | 'share' | 'choose' | 'deliver' | 'finish';
 const TRACK_CARDS: Record<AgentTutorialTrack, CardId[]> = {
@@ -41,7 +38,7 @@ export function AgentEarnTutorial({
   initialIndex = 0,
   embedded = false,
 }: Props) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const cards = useMemo(
@@ -57,7 +54,7 @@ export function AgentEarnTutorial({
   if (cards.length === 0) return null;
   const card = cards[Math.min(index, cards.length - 1)];
   const last = index >= cards.length - 1;
-  const copy = cardCopy(card, schedule, t, i18n.language);
+  const copy = cardCopy(card, t);
 
   const body = (
       <View
@@ -191,28 +188,8 @@ type T = ReturnType<typeof useTranslation>['t'];
 
 function cardCopy(
   card: CardId,
-  schedule: BusinessReferralPayoutSchedule,
-  t: T,
-  language: string
+  t: T
 ): { title: string; body: string } {
-  const money = (n: number) => earnMoney(n, schedule.currency, language);
-  if (card === 'start') {
-    const hasMin = schedule.catalog10MinSaleTotal > 0;
-    return {
-      title: t('agent.earnHome.tutorial.start.title'),
-      body: hasMin
-        ? t('agent.earnHome.tutorial.start.body', {
-            items: ONBOARDING_BONUS_MIN_ITEMS,
-            minSales: money(schedule.catalog10MinSaleTotal),
-            bonus: money(schedule.catalog10Amount),
-            selfBonus: money(schedule.catalogSelfAmount),
-          })
-        : t('agent.earnHome.tutorial.start.bodyAnySale', {
-            items: ONBOARDING_BONUS_MIN_ITEMS,
-            bonus: money(schedule.catalog10Amount),
-          }),
-    };
-  }
   return {
     title: t(`agent.earnHome.tutorial.${card}.title`),
     body: t(`agent.earnHome.tutorial.${card}.body`),
@@ -287,7 +264,6 @@ function CardPanel({
     );
   }
   if (card === 'start') {
-    const hasMin = schedule.catalog10MinSaleTotal > 0;
     return (
       <View style={box}>
         <View style={styles.line}>
@@ -306,37 +282,20 @@ function CardPanel({
         {line(
           'check-circle',
           colors.success.main,
-          t('agent.earnHome.tutorial.start.itemsLine', {
-            items: ONBOARDING_BONUS_MIN_ITEMS,
-          }),
+          t('agent.earnHome.tutorial.start.itemsLine'),
           'i'
         )}
         {line(
           'check-circle',
           colors.success.main,
-          hasMin
-            ? t('agent.earnHome.tutorial.start.salesLine', {
-                minSales: money(schedule.catalog10MinSaleTotal),
-              })
-            : t('agent.earnHome.tutorial.start.anySaleLine'),
+          t('agent.earnHome.tutorial.start.salesLine'),
           's'
         )}
-        <View style={[styles.split, { borderTopColor: colors.divider }]}>
-          <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-            {t('agent.earnHome.tutorial.start.bonusLabel', 'One-time bonus')}
-          </Text>
-          <Text
-            variant="titleMedium"
-            style={{ color: colors.cta.main, fontWeight: '700' }}
-          >
-            {money(schedule.catalog10Amount)}
-          </Text>
-        </View>
       </View>
     );
   }
   if (card === 'share') {
-    const sale = xaf ? 20000 : 50;
+    const { sale, netProfit, earn } = referralEarningsExample(schedule.currency);
     return (
       <View style={box}>
         <View style={styles.between}>
@@ -350,15 +309,23 @@ function CardPanel({
             {money(sale)}
           </Text>
         </View>
+        <View style={styles.between}>
+          <Text variant="bodyMedium" style={{ color: colors.text.secondary, flex: 1 }}>
+            {t('agent.earnHome.tutorial.share.profitLabel', 'Rendasua’s net profit')}
+          </Text>
+          <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
+            {money(netProfit)}
+          </Text>
+        </View>
         <View style={[styles.split, { borderTopColor: colors.divider }]}>
           <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-            {t('agent.earnHome.tutorial.share.youEarn', 'You earn (1%)')}
+            {t('agent.earnHome.tutorial.share.youEarn', 'You earn (10%)')}
           </Text>
           <Text
             variant="headlineSmall"
             style={{ color: colors.cta.main, fontWeight: '700' }}
           >
-            + {money((sale * schedule.salePercent) / 100)}
+            + {money(earn)}
           </Text>
         </View>
       </View>

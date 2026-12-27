@@ -5,27 +5,19 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { StatusPill } from '../../common/StatusPill';
 import { formatCurrency } from '../../../utils/formatters';
-import { commissionDeadlineTone, type CommissionDeadlineTone } from '../../../utils/agentPayBoard';
 import type { EarningItem, MerchantOnboardingView, MerchantReferralStructure } from '../../../types/agentPayBoard';
 
 export function MerchantCommissionCard({
   item,
   structure,
-  portfolioActive = false,
 }: {
   item: EarningItem;
   structure: MerchantReferralStructure;
-  portfolioActive?: boolean;
 }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const onboarding = structure.onboarding;
-  const sameAmount = structure.selfSaleAmount === structure.otherBuyerAmount;
-  const paid = item.paymentStatus === 'paid';
-  const tone = commissionDeadlineTone(item.deadline, paid || item.nextStep === 'awaiting_payout');
-  const status = portfolioActive
-    ? portfolioStatus(onboarding, t, colors)
-    : commissionStatus(paid, tone, t, colors);
+  const status = portfolioStatus(onboarding, t, colors);
 
   return (
     <View
@@ -49,73 +41,24 @@ export function MerchantCommissionCard({
         <StatusPill compact label={status.label} backgroundColor={status.backgroundColor} textColor={status.textColor} />
       </View>
       <MerchantContacts ownerName={structure.ownerName} phone={structure.phone} email={structure.email} />
-      {portfolioActive ? (
-        <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
-          {portfolioAction(onboarding, t)}
-        </Text>
-      ) : sameAmount ? (
-        <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
-          {t('agent.pay.sameSale', '{{amount}} when the first qualifying sale happens', {
-            amount: formatCurrency(structure.selfSaleAmount, item.currency),
+      <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
+        {portfolioAction(onboarding, t)}
+      </Text>
+      {onboarding.status === 'paid' && onboarding.paidAmount != null && onboarding.paidAmount > 0 ? (
+        <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+          {t('agent.pay.previousBonus', 'Previous referral bonus: {{amount}}', {
+            amount: formatCurrency(onboarding.paidAmount, item.currency),
           })}
         </Text>
-      ) : (
-        <View style={{ gap: spacing.xxs }}>
-          <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
-            {t('agent.pay.selfSale', '{{amount}} if you make the first sale', {
-              amount: formatCurrency(structure.selfSaleAmount, item.currency),
-            })}
-          </Text>
-          <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
-            {t('agent.pay.otherSale', '{{amount}} if someone else makes the first sale', {
-              amount: formatCurrency(structure.otherBuyerAmount, item.currency),
-            })}
-          </Text>
-        </View>
-      )}
-      {portfolioActive ? null : (
-        <LegacyCommissionLines item={item} structure={structure} onboarding={onboarding} tone={tone} />
-      )}
+      ) : null}
+      {structure.salePercentEarned > 0 ? (
+        <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+          {t('agent.pay.previousCommission', 'Previous sales commission: {{amount}}', {
+            amount: formatCurrency(structure.salePercentEarned, item.currency),
+          })}
+        </Text>
+      ) : null}
     </View>
-  );
-}
-
-function LegacyCommissionLines({
-  item,
-  structure,
-  onboarding,
-  tone,
-}: {
-  item: EarningItem;
-  structure: MerchantReferralStructure;
-  onboarding: MerchantReferralStructure['onboarding'];
-  tone: CommissionDeadlineTone;
-}) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  return (
-    <>
-      <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-        {t('agent.pay.salePercent', '{{percent}}% of every sale', { percent: structure.salePercent })}
-        {structure.salePercentEarned > 0
-          ? ` · ${t('agent.pay.salePercentEarned', '{{amount}} earned', {
-              amount: formatCurrency(structure.salePercentEarned, item.currency),
-            })}`
-          : ''}
-      </Text>
-      <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-        {t('agent.pay.requirements', '{{approved}}/{{minItems}} items · {{sales}} of {{minSales}} in sales', {
-          approved: onboarding.itemsApproved,
-          minItems: onboarding.minItems,
-          sales: formatCurrency(onboarding.salesTotal, item.currency),
-          minSales: formatCurrency(onboarding.minSalesTotal, item.currency),
-        })}
-      </Text>
-      {item.deadline ? <DeadlineLine deadline={item.deadline} tone={tone} /> : null}
-      <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
-        {t(`agent.pay.nextStep.${item.nextStep}`, nextStepFallback(item.nextStep))}
-      </Text>
-    </>
   );
 }
 
@@ -196,56 +139,8 @@ function portfolioKind(onboarding: MerchantOnboardingView): 'list' | 'sale' | 's
   return 'selling';
 }
 
-function commissionStatus(
-  paid: boolean,
-  tone: CommissionDeadlineTone,
-  t: (key: string, fallback: string) => string,
-  colors: { successTint: string; success: { dark: string }; errorTint: string; error: { main: string }; warningTint: string; warning: { dark: string }; primaryTint: string; primary: { main: string } }
-) {
-  if (paid) return pill(t('agent.pay.paid', 'Paid'), colors.successTint, colors.success.dark);
-  if (tone === 'expired') return pill(t('agent.pay.expired', 'Expired'), colors.errorTint, colors.error.main);
-  if (tone === 'soon') return pill(t('agent.pay.expiringSoon', 'Expiring soon'), colors.warningTint, colors.warning.dark);
-  return pill(t('agent.pay.unpaid', 'To do'), colors.primaryTint, colors.primary.main);
-}
-
 function pill(label: string, backgroundColor: string, textColor: string) {
   return { label, backgroundColor, textColor };
-}
-
-function DeadlineLine({ deadline, tone }: { deadline: string; tone: CommissionDeadlineTone }) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const date = formatDeadline(deadline);
-  const color = tone === 'expired' ? colors.error.main : tone === 'soon' ? colors.warning.dark : colors.text.secondary;
-  const label =
-    tone === 'expired'
-      ? t('agent.pay.expired', 'Expired')
-      : tone === 'soon'
-        ? t('agent.pay.expiringSoon', 'Expiring soon')
-        : null;
-  return (
-    <Text variant="bodySmall" style={{ color }}>
-      {label ? `${label} · ` : ''}
-      {t('agent.pay.deadline', 'Sale by {{date}}', { date })}
-    </Text>
-  );
-}
-
-function formatDeadline(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function nextStepFallback(step: string): string {
-  const copy: Record<string, string> = {
-    add_items: 'Get at least 2 items approved.',
-    reach_sales: 'A qualifying sale still needs to happen before the deadline.',
-    awaiting_payout: 'Qualified. The bonus is paid on the Saturday payout.',
-    window_closed: 'The sale window has closed, so this bonus will not be paid.',
-    paid: 'This bonus has been paid.',
-  };
-  return copy[step] ?? step;
 }
 
 const styles = StyleSheet.create({

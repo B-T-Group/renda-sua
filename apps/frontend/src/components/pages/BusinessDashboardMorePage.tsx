@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import BusinessDashboardHubPage from '../business/BusinessDashboardHubPage';
 import BusinessReferralCodeCard from '../business/BusinessReferralCodeCard';
-import ReferralPayoutSnapshot from '../common/ReferralPayoutSnapshot';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
 import { usePendingFailedPickupsCount } from '../../hooks/usePendingFailedPickupsCount';
@@ -90,9 +89,6 @@ const BusinessDashboardMorePage: React.FC = () => {
     />
     {/* Money and referrals used to sit on the To-do page; they live with the other tools now. */}
     <Container maxWidth="lg" sx={{ mb: 4 }}>
-      <Box sx={{ mb: 2 }} data-testid="more-wallet">
-        <ReferralPayoutSnapshot source="business" walletPath="/business/accounts" />
-      </Box>
       <Box sx={{ mb: 2 }} data-testid="more-referral">
         <BusinessReferralCodeCard />
       </Box>

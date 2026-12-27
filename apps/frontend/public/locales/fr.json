@@ -54,7 +54,7 @@
       },
       "refer": {
         "title": "Amenez des commerces. Gagnez sur leurs ventes.",
-        "body": "Partagez votre code agent. Touchez un bonus quand un commerce démarre, puis une commission sur chaque vente conclue."
+        "body": "Partagez votre code agent. Gagnez 10 % du bénéfice net de Rendasua sur chaque vente terminée."
       },
       "grow": {
         "title": "Aidez-les à vendre plus",
@@ -1243,9 +1243,9 @@
         "noBusinesses": "Aucune entreprise parrainée",
         "businessName": "Entreprise",
         "projectedPayout": "Paiement est.",
-        "projectedPayoutTooltip": "Bonus d’onboarding estimé : entreprises parrainées approuvées, non payées, avec 10+ articles × le montant configuré par marché. Une vente admissible est également requise pour le déclenchement du paiement.",
+        "projectedPayoutTooltip": "Les paiements fixes de parrainage ont été supprimés. Aucun nouveau paiement fixe n’est prévu.",
         "earned": "Gagné",
-        "earnedTooltip": "Compensation représentative créditée sur cette période (bonus 10 articles et 1 % des ventes). « À venir » est le bonus d’onboarding estimé restant.",
+        "earnedTooltip": "Commissions de parrainage créditées sur cette période, y compris les anciens bonus de parrainage déjà versés.",
         "upcomingPayout": "À venir {{amount}}",
         "itemsQualified": "10+ articles",
         "qualifiedYes": "Qualifié",
@@ -2134,7 +2134,9 @@
       "loadError": "Impossible de charger les commerces parrainés. Réessayez.",
       "itemCounts": "{{approved}} approuvés · {{pending}} en attente · {{rejected}} refusés",
       "call": "Appeler",
-      "email": "E-mail"
+      "email": "E-mail",
+      "commissionWindowExpired": "Vous gagnez 10 % du bénéfice net de Rendasua sur les ventes terminées.",
+      "netProfitCommission": "Vous gagnez 10 % du bénéfice net de Rendasua sur les ventes terminées."
     },
     "projectedPayout": {
       "title": "Paiement du samedi",
@@ -2152,7 +2154,7 @@
         "deliveryTitle": "Livrer des commandes",
         "deliveryBody": "Récupérez les commandes dans les commerces et livrez-les aux clients. Vous gagnez à chaque livraison.",
         "commercialTitle": "Faire venir des commerces",
-        "commercialBody": "Parrainez un commerce, aidez-le à vendre et gagnez 1 % de chaque vente terminée.",
+        "commercialBody": "Parrainez un commerce, aidez-le à vendre et gagnez 10 % du bénéfice net de Rendasua.",
         "bothTitle": "Les deux",
         "bothBody": "Livrez et faites venir des commerces. Un seul accueil, deux onglets.",
         "continue": "Continuer",
@@ -2171,18 +2173,18 @@
         },
         "start": {
           "title": "Aidez-le à démarrer",
-          "body": "Quand le commerce a {{items}} produits approuvés et atteint {{minSales}} de ventes en 30 jours, vous recevez un bonus unique de {{bonus}} ({{selfBonus}} si c’est vous qui avez acheté).",
-          "bodyAnySale": "Quand le commerce a {{items}} produits approuvés et fait une vente en 30 jours, vous recevez un bonus unique de {{bonus}}.",
-          "itemsLine": "{{items}} produits approuvés",
-          "salesLine": "{{minSales}} de ventes en 30 jours",
-          "anySaleLine": "Une vente en 30 jours",
-          "bonusLabel": "Bonus unique"
+          "body": "Aidez le commerce à ajouter ses produits et à réaliser sa première vente.",
+          "bodyAnySale": "Aidez le commerce à ajouter ses produits et à réaliser sa première vente.",
+          "itemsLine": "Produits publiés",
+          "salesLine": "Première vente terminée",
+          "anySaleLine": "Première vente terminée"
         },
         "share": {
           "title": "Gagnez sur ses ventes",
-          "body": "Vous gagnez 1 % de chaque vente terminée du commerce, sur la valeur des produits vendus.",
+          "body": "Vous gagnez 10 % du bénéfice net de Rendasua sur chaque vente terminée du commerce.",
           "saleLabel": "Vente terminée",
-          "youEarn": "Vous gagnez (1 %)"
+          "youEarn": "Vous gagnez (10 %)",
+          "profitLabel": "Bénéfice net de Rendasua"
         },
         "choose": {
           "title": "Choisissez une commande",
@@ -2233,8 +2235,8 @@
         "emptySubtitle": "Voici comment obtenir le premier :",
         "emptyStep1": "Partagez votre code avec le gérant d’un commerce.",
         "emptyStep2": "Il s’inscrit et ajoute ses produits.",
-        "emptyStep3": "Vous gagnez 1 % de chaque vente terminée.",
-        "emptyExample": "Une vente de {{sale}} vous rapporte {{earn}}.",
+        "emptyStep3": "Vous gagnez 10 % du bénéfice net de Rendasua sur chaque vente terminée.",
+        "emptyExample": "Si le bénéfice net de Rendasua est de {{profit}}, vous gagnez {{earn}}.",
         "shareMyCode": "Partager mon code",
         "loadError": "Impossible de charger vos commerces. Réessayez.",
         "products_one": "{{count}} produit",
@@ -3995,8 +3997,8 @@
       "referralCodeLabel": "Code de parrainage (optionnel)",
       "referralCodeHelp": "Entrez le code à 6 caractères de l’agent Rendasua qui vous a recommandé.",
       "invalidCodeLength": "Le code de parrainage doit comporter 6 caractères.",
-      "sideCashTitle": "Gagnez en plus — parrainez des commerces",
-      "sideCashBody": "Partagez votre code. Lorsqu’un commerce parrainé est identifié et ajoute au moins {{minItems}} articles approuvés, vous gagnez {{amount}}.",
+      "sideCashTitle": "Invitez d’autres commerces",
+      "sideCashBody": "Partagez votre code pour inviter d’autres commerces à rejoindre Rendasua.",
       "yourCode": "Votre code de parrainage commerce",
       "copyCode": "Copier le code",
       "copied": "Copié !",
@@ -11447,8 +11449,8 @@
       },
       "referral": {
         "title": "Construisez une activité dans Rendasua",
-        "body": "Parrainez des magasins avec votre code. Quand ils vendent, vous gagnez une commission sur leurs ventes — suivie dans Argent → Commissions dans l’application.",
-        "salePercent": "Commission sur les ventes parrainées"
+        "body": "Parrainez des commerces avec votre code. Quand ils vendent, vous gagnez 10 % du bénéfice net de Rendasua, suivi dans Argent → Commissions dans l’application.",
+        "salePercent": "Part du bénéfice net de Rendasua"
       }
     },
     "benefits": {

@@ -175,14 +175,14 @@ function PayList({
           ) : null}
         </View>
       }
-      renderItem={({ item }) => <PayRow item={item} portfolioActive={!!portfolio} />}
+      renderItem={({ item }) => <PayRow item={item} />}
     />
   );
 }
 
-function PayRow({ item, portfolioActive }: { item: EarningItem; portfolioActive: boolean }) {
+function PayRow({ item }: { item: EarningItem }) {
   if (isMerchantItem(item)) {
-    return <MerchantCommissionCard item={item} structure={item.structure} portfolioActive={portfolioActive} />;
+    return <MerchantCommissionCard item={item} structure={item.structure} />;
   }
   if (isScheduleItem(item)) return <ScheduleObjectiveCard item={item} structure={item.structure} />;
   return <PayGenericCard item={item} />;

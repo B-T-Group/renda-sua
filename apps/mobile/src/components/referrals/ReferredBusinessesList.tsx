@@ -10,9 +10,15 @@ interface Props {
   businesses: ReferredBusinessFollowUp[];
   loading?: boolean;
   error?: string | null;
+  showCommission?: boolean;
 }
 
-export function ReferredBusinessesList({ businesses, loading, error }: Props) {
+export function ReferredBusinessesList({
+  businesses,
+  loading,
+  error,
+  showCommission = true,
+}: Props) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
 
@@ -49,7 +55,7 @@ export function ReferredBusinessesList({ businesses, loading, error }: Props) {
   return (
     <View style={{ gap: spacing.sm }}>
       {businesses.map((biz) => (
-        <ReferredBusinessCard key={biz.businessId} business={biz} />
+        <ReferredBusinessCard key={biz.businessId} business={biz} showCommission={showCommission} />
       ))}
     </View>
   );

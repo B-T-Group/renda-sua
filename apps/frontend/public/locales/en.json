@@ -54,7 +54,7 @@
       },
       "refer": {
         "title": "Bring shops. Earn on their sales.",
-        "body": "Share your agent code. Get a bonus when a shop gets going, then a commission on every completed sale."
+        "body": "Share your agent code. Earn 10% of Rendasua’s net profit on every completed sale."
       },
       "grow": {
         "title": "Help them sell more",
@@ -1499,9 +1499,9 @@
         "noBusinesses": "No referred businesses",
         "businessName": "Business",
         "projectedPayout": "Est. payout",
-        "projectedPayoutTooltip": "Estimated onboarding bonus: approved unpaid referred businesses with 10+ items × the configured market amount. A qualifying sale is also required for the bonus to pay out.",
+        "projectedPayoutTooltip": "Fixed referral payouts are retired. No new fixed payouts are projected.",
         "earned": "Earned",
-        "earnedTooltip": "Credited representative compensation in this period (10-item bonus and 1% of sales). Upcoming is the remaining estimated onboarding bonus.",
+        "earnedTooltip": "Credited referral compensation in this period, including previously paid referral bonuses.",
         "upcomingPayout": "Upcoming {{amount}}",
         "itemsQualified": "10+ items",
         "qualifiedYes": "Qualified",
@@ -2401,7 +2401,9 @@
       "loadError": "Could not load referred businesses. Try again.",
       "itemCounts": "{{approved}} approved · {{pending}} pending · {{rejected}} rejected",
       "call": "Call",
-      "email": "Email"
+      "email": "Email",
+      "commissionWindowExpired": "You earn 10% of Rendasua’s net profit on completed sales.",
+      "netProfitCommission": "You earn 10% of Rendasua’s net profit on completed sales."
     },
     "projectedPayout": {
       "title": "Pending compensation",
@@ -2419,7 +2421,7 @@
         "deliveryTitle": "Deliver orders",
         "deliveryBody": "Pick up orders from shops and bring them to customers. Earn on every delivery.",
         "commercialTitle": "Bring in new businesses",
-        "commercialBody": "Refer a shop, help it sell, and earn 1% of each completed sale.",
+        "commercialBody": "Refer a shop, help it sell, and earn 10% of Rendasua’s net profit.",
         "bothTitle": "Both",
         "bothBody": "Deliver and bring in businesses. One home screen, two tabs.",
         "continue": "Continue",
@@ -2438,18 +2440,18 @@
         },
         "start": {
           "title": "Help it get started",
-          "body": "When the shop has {{items}} approved products and reaches {{minSales}} in sales within 30 days, you get a one-time bonus of {{bonus}} ({{selfBonus}} if you made the purchase yourself).",
-          "bodyAnySale": "When the shop has {{items}} approved products and makes a sale within 30 days, you get a one-time bonus of {{bonus}}.",
-          "itemsLine": "{{items}} products approved",
-          "salesLine": "{{minSales}} in sales within 30 days",
-          "anySaleLine": "A sale within 30 days",
-          "bonusLabel": "One-time bonus"
+          "body": "Help the shop add its products and make its first sale.",
+          "bodyAnySale": "Help the shop add its products and make its first sale.",
+          "itemsLine": "Products published",
+          "salesLine": "First sale completed",
+          "anySaleLine": "First sale completed"
         },
         "share": {
           "title": "Earn on its sales",
-          "body": "You earn 1% of each completed sale the shop makes, on the value of the products sold.",
+          "body": "You earn 10% of Rendasua’s net profit on each completed sale the shop makes.",
           "saleLabel": "Completed sale",
-          "youEarn": "You earn (1%)"
+          "youEarn": "You earn (10%)",
+          "profitLabel": "Rendasua’s net profit"
         },
         "choose": {
           "title": "Choose an order",
@@ -2500,8 +2502,8 @@
         "emptySubtitle": "Here's how to get your first:",
         "emptyStep1": "Share your code with a shop owner.",
         "emptyStep2": "They sign up and add their products.",
-        "emptyStep3": "You earn 1% of each completed sale.",
-        "emptyExample": "A {{sale}} sale earns you {{earn}}.",
+        "emptyStep3": "You earn 10% of Rendasua’s net profit on each completed sale.",
+        "emptyExample": "If Rendasua’s net profit is {{profit}}, you earn {{earn}}.",
         "shareMyCode": "Share my code",
         "loadError": "Could not load your businesses. Try again.",
         "products_one": "{{count}} product",
@@ -3070,8 +3072,8 @@
       },
       "referral": {
         "title": "Build a business inside Rendasua",
-        "body": "Refer shops with your code. When they sell, you earn a commission on their sales — tracked in Money → Commissions in the app.",
-        "salePercent": "Commission on referred sales"
+        "body": "Refer shops with your code. When they sell, you earn 10% of Rendasua’s net profit — tracked in Money → Commissions in the app.",
+        "salePercent": "Share of Rendasua’s net profit"
       }
     },
     "benefits": {
@@ -4322,8 +4324,8 @@
       "referralCodeLabel": "Referral code (optional)",
       "referralCodeHelp": "Enter the 6-character code of the Rendasua agent who referred you.",
       "invalidCodeLength": "Referral code must be 6 characters.",
-      "sideCashTitle": "Earn on the side — refer businesses",
-      "sideCashBody": "Share your code. When a referred business is identified and adds at least {{minItems}} approved items, you earn {{amount}}.",
+      "sideCashTitle": "Invite other businesses",
+      "sideCashBody": "Share your code to invite other businesses to join Rendasua.",
       "yourCode": "Your business referral code",
       "copyCode": "Copy code",
       "copied": "Copied!",
