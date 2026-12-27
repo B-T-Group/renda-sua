@@ -27,7 +27,29 @@ export type UrlImportCreateStatus =
   | 'partial'
   | 'failed';
 
-export interface UrlImportCandidate {
+export interface UrlImportProductAttributes {
+  weight?: number | null;
+  weightUnit?: string | null;
+  dimensions?: string | null;
+  color?: string | null;
+  model?: string | null;
+  barcodeValues?: string[] | null;
+  isSizeRequired?: boolean | null;
+  isUsed?: boolean | null;
+  isFoodItem?: boolean | null;
+  isFragile?: boolean | null;
+  isPerishable?: boolean | null;
+  requiresSpecialHandling?: boolean | null;
+}
+
+export interface UrlImportCreatedDetails extends UrlImportProductAttributes {
+  description: string;
+  brand: string | null;
+  categoryName: string;
+  subCategoryName: string;
+}
+
+export interface UrlImportCandidate extends UrlImportProductAttributes {
   candidateId: string;
   name: string;
   description: string;
@@ -51,6 +73,7 @@ export interface UrlImportCandidate {
   duplicateReason: 'provenance' | 'sku' | 'exact_name' | 'similar_name' | null;
   variantCount: number;
   selectedByDefault: boolean;
+  enrichment?: { status: 'enriched' | 'fallback'; language: 'en' | 'fr' };
 }
 
 export interface UrlImportCreatedItemResult {
@@ -62,6 +85,7 @@ export interface UrlImportCreatedItemResult {
   sku?: string | null;
   error?: string;
   errorCode?: UrlImportErrorCode;
+  details?: UrlImportCreatedDetails;
 }
 
 export interface UrlImportSession {

@@ -381,4 +381,79 @@ describe('UrlImportReviewStep (Step 3)', () => {
       });
     });
   });
+
+  it('shows saved autofill details and saves merchant edits as drafts', async () => {
+    await wrap(
+      <UrlImportReviewStep
+        sourceUrl="https://akwastyle.com/new-arrivals"
+        businessCurrency="XAF"
+        candidates={[sampleCandidates[0]]}
+        selectedLocationId="loc-1"
+        locations={sampleLocations}
+        createStatusData={{
+          sessionId: 's1',
+          createStatus: 'completed',
+          createProgress: 100,
+          createTotalSelected: 1,
+          createCompletedCount: 1,
+          createResults: [
+            {
+              candidateId: 'c1',
+              status: 'created',
+              itemId: 'item-1',
+              name: 'Leather tote bag',
+              details: {
+                description: 'A durable leather tote for everyday use.',
+                brand: 'Maison Akwa',
+                categoryName: 'Bags',
+                subCategoryName: 'Totes',
+                weight: 1.5,
+                weightUnit: 'kg',
+                dimensions: '30 × 20 × 10 cm',
+                color: 'Brown',
+                model: 'T1',
+                isUsed: false,
+              },
+            },
+          ],
+          aiCleanupAvailable: false,
+        }}
+        authHeaders={null}
+        enrichmentFallback
+        onImportAnother={jest.fn()}
+        onViewItems={jest.fn()}
+        onNotify={jest.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('url-import-review-weight').props.value).toBe('1.5');
+    });
+    expect(screen.getByTestId('url-import-review-dimensions').props.value).toBe(
+      '30 × 20 × 10 cm'
+    );
+    expect(screen.getByTestId('url-import-review-color').props.value).toBe('Brown');
+    expect(screen.getByTestId('url-import-review-description').props.value).toBe(
+      'A durable leather tote for everyday use.'
+    );
+    expect(screen.getByTestId('url-import-enrichment-fallback')).toBeTruthy();
+
+    await fireEvent.changeText(
+      screen.getByTestId('url-import-review-dimensions'),
+      '40 × 20 × 10 cm'
+    );
+    await fireEvent.changeText(screen.getByTestId('url-import-review-brand'), '');
+    await fireEvent.press(screen.getByTestId('url-import-save-drafts'));
+
+    await waitFor(() => {
+      expect(mockUpdateItem).toHaveBeenCalledWith(
+        'item-1',
+        expect.objectContaining({
+          dimensions: '40 × 20 × 10 cm',
+          brand_id: null,
+        })
+      );
+    });
+    expect(mockUpdateItem.mock.calls[0][1]).not.toHaveProperty('weight');
+  });
 });

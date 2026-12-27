@@ -34,7 +34,15 @@ import {
   type UrlImportCreateStatusData,
   type UrlImportSession,
 } from '../../../utils/urlImport';
+import {
+  changedUrlImportAttributes,
+  initialUrlImportAttributes,
+  parseUrlImportWeight,
+  urlImportCandidateForResult,
+  type UrlImportAttributeForm,
+} from '../../../utils/urlImportEnrichment';
 import { BuyerPriceHint } from '../BuyerPriceHint';
+import UrlImportProductDetails from './UrlImportProductDetails';
 import CandidateThumbnail from './CandidateThumbnail';
 import { getUrlImportErrorMessage } from './UrlImportPasteStep';
 import UrlImportStepBar from './UrlImportStepBar';
@@ -47,6 +55,7 @@ export interface UrlImportCreateReviewStepProps {
   locations: BusinessLocation[];
   initialLocationId: string;
   businessId?: string;
+  enrichmentFallback?: boolean;
   onImportAnother: () => void;
   onViewMyItems: () => void;
 }
@@ -58,6 +67,10 @@ interface DraftEditState {
   quantity: string;
   locationId: string;
   published: boolean;
+  brand: string;
+  categoryName: string;
+  subCategoryName: string;
+  attributes: UrlImportAttributeForm;
 }
 
 const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
@@ -68,6 +81,7 @@ const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
   locations,
   initialLocationId,
   businessId,
+  enrichmentFallback = false,
   onImportAnother,
   onViewMyItems,
 }) => {
@@ -123,7 +137,10 @@ const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
   ): DraftEditState => {
     const existing = editsByItemId[item.itemId];
     if (existing) return existing;
-    const candidate = candidateById.get(item.candidateId);
+    const candidate = urlImportCandidateForResult(
+      candidateById.get(item.candidateId),
+      item
+    );
     const overridePrice = priceOverrides[item.candidateId];
     const initialPrice =
       overridePrice && overridePrice.trim()
@@ -138,6 +155,10 @@ const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
       quantity: '1',
       locationId: initialLocationId || locations[0]?.id || '',
       published: false,
+      brand: candidate?.brand || '',
+      categoryName: candidate?.categoryName || '',
+      subCategoryName: candidate?.subCategoryName || '',
+      attributes: initialUrlImportAttributes(candidate),
     };
   };
 
@@ -194,12 +215,57 @@ const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
       return;
     }
 
+    if (parseUrlImportWeight(state.attributes.weight) === undefined) {
+      enqueueSnackbar(
+        t(
+          'business.urlImport.autofill.invalidWeight',
+          'Enter a weight greater than 0, or leave this empty.'
+        ),
+        { variant: 'warning' }
+      );
+      return;
+    }
+    const candidate = urlImportCandidateForResult(
+      candidateById.get(item.candidateId),
+      item
+    );
+    const categoryChanged =
+      state.categoryName !== (candidate?.categoryName || '') ||
+      state.subCategoryName !== (candidate?.subCategoryName || '');
+    if (
+      categoryChanged &&
+      (!state.categoryName.trim() || !state.subCategoryName.trim())
+    ) {
+      enqueueSnackbar(
+        t(
+          'business.urlImport.autofill.subcategoryRequired',
+          'Choose a subcategory.'
+        ),
+        { variant: 'warning' }
+      );
+      return;
+    }
+    const brand = state.brand.trim();
+    const brandChanged = brand !== (candidate?.brand || '').trim();
+
     setPublishingItemId(item.itemId);
     try {
       await updateItem(item.itemId, {
         name: state.name.trim(),
         description: state.description.trim(),
         price: priceNum,
+        ...(categoryChanged
+          ? {
+              categoryName: state.categoryName.trim(),
+              subCategoryName: state.subCategoryName.trim(),
+            }
+          : {}),
+        ...(brandChanged
+          ? brand
+            ? { brandName: brand }
+            : { brand_id: null }
+          : {}),
+        ...changedUrlImportAttributes(state.attributes, candidate),
       });
       await quickPublishItem(item.itemId, {
         locationId: state.locationId,
@@ -584,6 +650,19 @@ const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
 
       <UrlImportStepBar currentStep={3} />
 
+      {enrichmentFallback && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2, borderRadius: 2 }}
+          data-testid="url-import-enrichment-fallback"
+        >
+          {t(
+            'business.urlImport.autofill.fallback',
+            'Some product details could not be filled in automatically. Check the details below and add anything missing.'
+          )}
+        </Alert>
+      )}
+
       {failedResults.length > 0 && (
         <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}>
           {t(
@@ -696,6 +775,16 @@ const UrlImportCreateReviewStep: React.FC<UrlImportCreateReviewStepProps> = ({
             minRows={3}
             disabled={activeState.published || publishingItemId === activeItem.itemId}
             inputProps={{ 'data-testid': 'url-import-review-description' }}
+          />
+
+          <UrlImportProductDetails
+            key={activeItem.itemId}
+            value={activeState}
+            candidate={urlImportCandidateForResult(activeCandidate, activeItem)}
+            disabled={
+              activeState.published || publishingItemId === activeItem.itemId
+            }
+            onChange={(patch) => updateDraftField(activeItem, patch)}
           />
 
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>

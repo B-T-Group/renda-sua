@@ -9,6 +9,7 @@ import { useApiClient } from '../../hooks/useApiClient';
 import { useBusinessLocations } from '../../hooks/useBusinessLocations';
 import { useSellerCommissionRate } from '../../hooks/useSellerCommissionRate';
 import {
+  enrichUrlImport,
   getUrlImportCreateStatus,
   getUrlImportSession,
   startUrlImportCreate,
@@ -29,6 +30,7 @@ import {
   type UrlImportErrorCode,
   type UrlImportSession,
 } from '../../utils/urlImport';
+import { urlImportLanguage } from '../../utils/urlImportEnrichment';
 import AddItemMethodChooser from '../business/url-import/AddItemMethodChooser';
 import UrlImportCreateReviewStep from '../business/url-import/UrlImportCreateReviewStep';
 import UrlImportPasteStep from '../business/url-import/UrlImportPasteStep';
@@ -41,7 +43,7 @@ const CREATE_POLL_MS = 1000;
 type FlowStep = 'paste' | 'select' | 'create';
 
 const UrlProductImportPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const initialLocationId = searchParams.get('location') || undefined;
@@ -73,6 +75,9 @@ const UrlProductImportPage: React.FC = () => {
   );
 
   const [startingCreate, setStartingCreate] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichmentFallback, setEnrichmentFallback] = useState(false);
+  const continueLockRef = useRef(false);
   const [createStatus, setCreateStatus] =
     useState<UrlImportCreateStatusData | null>(null);
 
@@ -264,11 +269,39 @@ const UrlProductImportPage: React.FC = () => {
   );
 
   const handleContinueCreate = useCallback(async () => {
-    if (!session || selectedIds.length === 0) return;
+    if (!session || selectedIds.length === 0 || continueLockRef.current) return;
+    continueLockRef.current = true;
     clearPollTimer();
     setStartingCreate(true);
+    setEnriching(true);
+    setEnrichmentFallback(false);
 
     try {
+      let fallback = false;
+      try {
+        const enriched = await enrichUrlImport(
+          apiClient,
+          session,
+          selectedIds,
+          urlImportLanguage(i18n?.resolvedLanguage || i18n?.language),
+          businessId
+        );
+        if (unmountedRef.current) return;
+        setSession(enriched);
+        fallback = enriched.candidates.some(
+          (c) =>
+            selectedIds.includes(c.candidateId) &&
+            c.enrichment?.status !== 'enriched'
+        );
+      } catch {
+        // Autofill is optional: continue with the scraped product data.
+        fallback = true;
+      } finally {
+        if (!unmountedRef.current) setEnriching(false);
+      }
+      if (unmountedRef.current) return;
+      setEnrichmentFallback(fallback);
+
       const overrides = buildCreateOverrides(
         selectedIds,
         session.candidates,
@@ -304,13 +337,16 @@ const UrlProductImportPage: React.FC = () => {
       setErrorFallback(err instanceof Error ? err.message : null);
       setStep('paste');
     } finally {
+      continueLockRef.current = false;
       if (!unmountedRef.current) {
         setStartingCreate(false);
+        setEnriching(false);
       }
     }
   }, [
     apiClient,
     businessId,
+    i18n,
     clearPollTimer,
     locationId,
     pollCreateStatus,
@@ -433,6 +469,7 @@ const UrlProductImportPage: React.FC = () => {
             onCancel={() => navigate(itemsPath)}
             onContinue={() => void handleContinueCreate()}
             submitting={startingCreate}
+            enriching={enriching}
           />
         )}
 
@@ -445,6 +482,7 @@ const UrlProductImportPage: React.FC = () => {
             locations={locations}
             initialLocationId={locationId}
             businessId={businessId}
+            enrichmentFallback={enrichmentFallback}
             onImportAnother={handleImportAnother}
             onViewMyItems={() => navigate(itemsPath)}
           />
