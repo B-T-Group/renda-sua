@@ -55,7 +55,15 @@ export function useProfileMe(enabled = true) {
   const [wasEnabled, setWasEnabled] = useState(enabled);
   if (enabled !== wasEnabled) {
     setWasEnabled(enabled);
-    if (enabled && !me) setLoading(true);
+    if (enabled && !me) {
+      const latest = getProfileMeCache();
+      if (latest) {
+        setMe(latest.value.me);
+        setAuth0User(latest.value.auth0User);
+      } else {
+        setLoading(true);
+      }
+    }
   }
 
   const syncFromCache = useCallback(() => {

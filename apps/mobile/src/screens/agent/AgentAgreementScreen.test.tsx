@@ -495,3 +495,21 @@ describe('AgentAgreementScreen date pickers', () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe('AgentAgreementScreen cached profile', () => {
+  it('uses the cached profile when a background refresh fails', async () => {
+    setProfileMeCache({
+      me: user({ id: 'agent-1', focus: 'commercial', focus_confirmed_at: '2026-12-27' }),
+      auth0User: undefined,
+    });
+    state.getMe.mockRejectedValue(new Error('offline'));
+    await mount();
+    expect(activityVisible()).toBe(false);
+    await fillDetails();
+    expect(sendButton().props.disabled).toBe(false);
+    await send();
+    expect(state.ensure).toHaveBeenCalledWith(
+      expect.objectContaining({ activity: 'business_development' })
+    );
+  });
+});
