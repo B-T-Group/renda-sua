@@ -51,22 +51,32 @@
       <tr>
         <td>Item sales</td>
         <td>{{itemCommission}} %</td>
-        <td>Flat markup applied to the Merchant's sale price for non-restaurant stores, across all fulfillment methods (delivery, store pickup, and shipping).</td>
+        <td>Flat commission applied to the Merchant's sale price according to the commission pricing model of the business location (Section 3.1), for non-restaurant stores, across all fulfillment methods (delivery, store pickup, and shipping).</td>
       </tr>
       <tr>
         <td>Restaurant sales</td>
         <td>{{restaurantCommission}} %</td>
-        <td>Flat markup applied to the Merchant's sale price for all items sold by restaurant locations (including meals, drinks, and sides), across delivery, pickup, and eat-in.</td>
+        <td>Flat commission applied to the Merchant's sale price according to the commission pricing model of the business location (Section 3.1), for all items sold by restaurant locations (including meals, drinks, and sides), across delivery, pickup, and eat-in.</td>
       </tr>
     </tbody>
   </table>
-  <p>Commission rates are configurable per market on the Platform and may be updated by Rendasua with reasonable advance notice. Applicable rates for vehicle or equipment rentals are displayed in the Platform prior to booking confirmation.</p>
+  <p>Commission rates are configurable per market on the Platform and may be updated by Rendasua with reasonable advance notice. The default commission rates are 5% for restaurant sales, 7% for non-restaurant item sales in African markets, and 12% for non-restaurant item sales in Canada. Applicable rates for vehicle or equipment rentals are displayed in the Platform prior to booking confirmation.</p>
+
+  <h2>3.1 Commission pricing models</h2>
+  <p>For item sales and restaurant sales, the commission pricing model is configured separately for each business location. The Merchant selects the model during onboarding or when creating a business location. The business owner may change the model in the location settings. If no model is selected, commission is added on top of the Merchant's price by default.</p>
+  <ul>
+    <li><strong>Commission added on top of the Merchant's price (default).</strong> Rendasua adds its applicable commission on top of the Merchant's listed price. The client sees the listed price plus Rendasua's commission as the item price, and the Merchant receives 100% of the Merchant's listed price.</li>
+    <li><strong>Commission included in the Merchant's listed price.</strong> The Merchant's listed price is the item price shown to the client, with no commission added on top. Rendasua deducts its applicable commission directly from the listed price: the commission equals the listed price multiplied by the applicable commission rate, rounded to the smallest unit of the currency. The Merchant receives the listed price minus that commission.</li>
+  </ul>
+  <p>The amounts described above exclude any applicable item taxes. Both commission pricing models use the applicable commission rates set out in this Section 3.</p>
+  <p>Changing a business location's commission pricing model applies only to new orders. The Merchant's existing listed prices remain unchanged, and orders already placed retain the commission pricing model recorded for them at checkout.</p>
+  <p>These two commission pricing models do not apply to vehicle or equipment rentals, which remain subject to the existing rental rules.</p>
 
   <h2>4. Billing, commission, and payment terms</h2>
   <ul>
     <li>No activation fee and no recurring subscription or equipment rental fee is charged to the Merchant.</li>
     <li>Commission is charged by Rendasua only on confirmed transactions (sale or rental actually completed); no commission is due on listings that do not result in a transaction.</li>
-    <li>Rendasua collects payment from the end customer through its secure payment system, retains the applicable commission, and remits the net balance to the Merchant according to the agreed payout schedule and banking details on file.</li>
+    <li>Rendasua collects payment from the end customer through its secure payment system, retains the applicable commission in accordance with Section 3, and remits the net balance to the Merchant according to the agreed payout schedule and banking details on file.</li>
     <li>Compensation of delivery agents assigned to the Merchant's orders is entirely borne by Rendasua, with no additional charge to the Merchant.</li>
     <li>Inventory synchronization with the Platform is automatic and real-time via the integrated stock management system.</li>
   </ul>
