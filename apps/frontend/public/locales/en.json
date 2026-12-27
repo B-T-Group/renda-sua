@@ -6996,6 +6996,7 @@
         "UNSUPPORTED_CONTENT_TYPE": "This link does not point to a web page. Please paste a store or product page URL.",
         "NO_PRODUCTS_FOUND": "No products were found on this page. Try a direct product link or add the item from photos instead.",
         "RATE_LIMITED": "You have scanned several pages recently. Please wait a moment and try again.",
+        "RATE_LIMITED_RETRY": "You’ve scanned several links recently. Try again in about {{minutes}} min.",
         "SESSION_NOT_FOUND": "This import session expired. Please scan the link again.",
         "SESSION_NOT_READY": "The page scan is still running. Please wait until it finishes.",
         "IMAGE_DOWNLOAD_FAILED": "We could not download the product photo from this site.",

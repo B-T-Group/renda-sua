@@ -108,7 +108,12 @@ export function resolveApiUrl(endpoint: string): string {
 function throwApiError(status: number, statusText: string, text: string): never {
   const errorBody = extractApiErrorBody(text);
   const errorMessage = errorBody.message ?? `API ${status}: ${statusText}`;
-  const error = new Error(errorMessage) as Error & { code?: string; status?: number; data?: unknown };
+  const error = new Error(errorMessage) as Error & {
+    code?: string;
+    status?: number;
+    data?: unknown;
+    retryAfterSeconds?: number;
+  };
   error.code = errorBody.code;
   error.status = status;
   // Raw JSON body so callers can read structured fields (e.g. 409 `stores`).
@@ -116,6 +121,16 @@ function throwApiError(status: number, statusText: string, text: string): never 
     error.data = text ? JSON.parse(text) : undefined;
   } catch {
     error.data = undefined;
+  }
+  if (error.data && typeof error.data === 'object' && 'retryAfterSeconds' in error.data) {
+    const retryAfterSeconds = (error.data as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+    if (
+      typeof retryAfterSeconds === 'number' &&
+      Number.isFinite(retryAfterSeconds) &&
+      retryAfterSeconds > 0
+    ) {
+      error.retryAfterSeconds = retryAfterSeconds;
+    }
   }
   throw error;
 }
