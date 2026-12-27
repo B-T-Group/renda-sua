@@ -7,6 +7,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { ITEM_FORM_WEIGHT_UNITS } from '@/constants/businessItemForm';
 import type { BusinessCatalogItem } from '@/types/business/items';
 import { packRebate } from '@/types/business/itemVariant';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 export interface VariantDraft {
   name: string;
@@ -38,6 +39,16 @@ export function VariantDetailsStep({
   aiFilled = false,
   onFieldLock,
 }: Props) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name' },
+    { name: 'color' },
+    { name: 'price' },
+    { name: 'quantity' },
+    { name: 'weight' },
+    { name: 'dimensions' },
+    { name: 'sku' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const set = (key: keyof VariantDraft, next: string | boolean) => {
@@ -116,6 +127,7 @@ export function VariantDetailsStep({
         {t('business.variants.copyFromItem', 'Copy item details')}
       </Button>
       <TextInput
+        {...keyboard('name')}
         mode="outlined"
         label={t('business.variants.name', 'Variant name')}
         placeholder={t('business.variants.namePlaceholder', 'e.g. Red / Large')}
@@ -123,12 +135,14 @@ export function VariantDetailsStep({
         onChangeText={(text) => set('name', text)}
       />
       <TextInput
+        {...keyboard('color')}
         mode="outlined"
         label={t('business.variants.color', 'Color')}
         value={value.color}
         onChangeText={setColor}
       />
       <TextInput
+        {...keyboard('price')}
         mode="outlined"
         label={t('business.variants.priceWithCurrency', 'Price ({{currency}})', {
           currency: item.currency ?? 'XAF',
@@ -139,6 +153,7 @@ export function VariantDetailsStep({
       />
       <BuyerPriceLine price={value.price} currency={currency} pricingMode={pricingMode} testID="variant-buyer-price" />
       <TextInput
+        {...keyboard('quantity')}
         mode="outlined"
         label={t('business.variants.quantity', 'Units in this option')}
         value={value.quantity}
@@ -172,6 +187,7 @@ export function VariantDetailsStep({
         </Text>
       ) : null}
       <TextInput
+        {...keyboard('weight')}
         mode="outlined"
         label={t('business.variants.weight', 'Weight')}
         value={value.weight}
@@ -192,12 +208,14 @@ export function VariantDetailsStep({
         />
       </View>
       <TextInput
+        {...keyboard('dimensions')}
         mode="outlined"
         label={t('business.variants.dimensions', 'Dimensions')}
         value={value.dimensions}
         onChangeText={(text) => set('dimensions', text)}
       />
       <TextInput
+        {...keyboard('sku')}
         mode="outlined"
         label={t('business.variants.sku', 'SKU')}
         value={value.sku}

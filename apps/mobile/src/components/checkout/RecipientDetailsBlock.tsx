@@ -12,6 +12,7 @@ import {
   seedPhoneInputFromE164,
 } from '../../utils/phoneLoginUsername';
 import type { RecipientContact } from '../../types/clientOrder';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 
 export interface RecipientDetailsBlockProps {
@@ -55,6 +56,11 @@ export function RecipientDetailsBlock({
   disabled,
   style,
 }: RecipientDetailsBlockProps) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name' },
+    { name: 'phone' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, borderRadius, spacing, shadows } = useTheme();
   const { isos: momoIsos } = useMobileMoneyCountries();
@@ -146,6 +152,7 @@ export function RecipientDetailsBlock({
       </Text>
 
       <TextInput
+        {...keyboard('name')}
         label={t('diaspora.recipientName', 'Recipient name')}
         value={recipient.name ?? ''}
         onChangeText={handleNameChange}
@@ -164,6 +171,7 @@ export function RecipientDetailsBlock({
           {t('diaspora.recipientPhone', 'Recipient phone')}
         </Text>
         <PhoneNumberInput
+          {...keyboard('phone')}
           countryIso={countryIso}
           nationalDigits={nationalDigits}
           onCountryIsoChange={handleCountryIsoChange}

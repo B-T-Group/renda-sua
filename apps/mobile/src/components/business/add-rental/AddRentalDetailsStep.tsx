@@ -19,6 +19,7 @@ import {
 } from '../item-form/ItemFormOptionDialog';
 import type { AddRentalDetailsForm } from '../../../hooks/business/useBusinessAddRentalFromImage';
 import { TakeHomeDisclaimer } from '../../rentals/TakeHomeDisclaimer';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 function rentalFormHasValues(
   name: string,
@@ -47,6 +48,11 @@ export function AddRentalDetailsStep({
   busy,
   onSubmit,
 }: AddRentalDetailsStepProps) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name' },
+    { name: 'description', multiline: true },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const { categories, createCategory } = useRentalCategories();
@@ -265,6 +271,7 @@ export function AddRentalDetailsStep({
       </Button>
 
       <TextInput
+        {...keyboard('name')}
         label={t('business.rentals.wizard.details.name', 'Name')}
         value={name}
         onChangeText={setName}
@@ -341,6 +348,7 @@ export function AddRentalDetailsStep({
       ) : null}
 
       <TextInput
+        {...keyboard('description')}
         label={t('business.rentals.wizard.details.description', 'Description')}
         value={description}
         onChangeText={setDescription}

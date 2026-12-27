@@ -10,6 +10,7 @@ import { SearchablePickerModal, type PickerRow } from './SearchablePickerModal';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
 import { alignGeocodeToCscFields } from '../../utils/addressRegionMatch';
 import type { GeocodeApiResult } from '../../types/googleMapsApi';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 export interface DeliveryAddressFormValue {
   address_line_1: string;
@@ -99,6 +100,12 @@ export function DeliveryAddressForm({
 
   const hidePostal = isAfricanMarketCountry(value.country);
 
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'address' },
+    { name: 'instructions', multiline: true },
+    { name: 'postalCode', available: !hidePostal },
+  ]);
+
   const countryLabel =
     countryRows.find((r) => r.id === value.country)?.title ||
     value.country ||
@@ -173,6 +180,7 @@ export function DeliveryAddressForm({
     <View style={styles.root}>
       {enableAutocomplete ? (
         <AddressAutocompleteInput
+          keyboardNavigation={keyboard('address')}
           label={t('addresses.addressLine1', 'Address line 1')}
           value={value.address_line_1}
           country={value.country}
@@ -183,6 +191,7 @@ export function DeliveryAddressForm({
         />
       ) : (
         <TextInput
+          {...keyboard('address')}
           mode="outlined"
           label={t('addresses.addressLine1', 'Address line 1')}
           value={value.address_line_1}
@@ -194,6 +203,7 @@ export function DeliveryAddressForm({
       )}
 
       <TextInput
+        {...keyboard('instructions')}
         mode="outlined"
         label={t('addresses.instructionsLabel', 'How to find this place (optional)')}
         value={value.address_line_2}
@@ -253,6 +263,7 @@ export function DeliveryAddressForm({
 
       {!hidePostal ? (
         <TextInput
+          {...keyboard('postalCode')}
           mode="outlined"
           label={
             postalRequired

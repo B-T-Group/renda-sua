@@ -27,6 +27,7 @@ import type {
   DelegationTeamInvite,
   DelegationTeamMember,
 } from '../../types/delegation';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 function displayName(m: DelegationTeamMember): string {
   const name = [m.user?.first_name, m.user?.last_name].filter(Boolean).join(' ');
@@ -34,6 +35,12 @@ function displayName(m: DelegationTeamMember): string {
 }
 
 export default function BusinessTeamScreen() {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'email' },
+    { name: 'firstName' },
+    { name: 'lastName' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
@@ -390,6 +397,7 @@ export default function BusinessTeamScreen() {
                 {t('delegation.team.inviteTitle', 'Invite teammate')}
               </Text>
               <TextInput
+                {...keyboard('email')}
                 mode="outlined"
                 label={t('common.email', 'Email')}
                 value={email}
@@ -399,6 +407,7 @@ export default function BusinessTeamScreen() {
                 style={{ marginBottom: spacing.sm }}
               />
               <TextInput
+                {...keyboard('firstName')}
                 mode="outlined"
                 label={t('profile.firstName', 'First name')}
                 value={firstName}
@@ -406,6 +415,7 @@ export default function BusinessTeamScreen() {
                 style={{ marginBottom: spacing.sm }}
               />
               <TextInput
+                {...keyboard('lastName')}
                 mode="outlined"
                 label={t('profile.lastName', 'Last name')}
                 value={lastName}

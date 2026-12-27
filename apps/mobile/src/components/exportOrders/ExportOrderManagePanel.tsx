@@ -11,6 +11,7 @@ import {
   type ExportOrderManageStep,
 } from '../../utils/exportOrders/exportOrderManageStep';
 import type { BusinessExportAction, ExportOrderDetail } from '../../services/exportOrdersApi';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 const STEP_ICON: Record<ExportOrderManageStep, string> = {
   review: 'clipboard-check-outline',
@@ -37,6 +38,11 @@ const num = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', 
 
 /** Seller next-step card on its own export order: one clear action per status. */
 export function ExportOrderManagePanel({ order, act, onChanged }: Props) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'carrier' },
+    { name: 'tracking' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const step = exportOrderManageStep(order.status);
@@ -183,8 +189,8 @@ export function ExportOrderManagePanel({ order, act, onChanged }: Props) {
 
       {step === 'ship' ? (
         <View style={{ gap: spacing.sm }}>
-          <TextInput mode="outlined" label={t('exportOrders.manage.carrier')} value={carrier} onChangeText={setCarrier} />
-          <TextInput mode="outlined" label={t('exportOrders.manage.tracking')} value={tracking} onChangeText={setTracking} />
+          <TextInput {...keyboard('carrier')} mode="outlined" label={t('exportOrders.manage.carrier')} value={carrier} onChangeText={setCarrier} />
+          <TextInput {...keyboard('tracking')} mode="outlined" label={t('exportOrders.manage.tracking')} value={tracking} onChangeText={setTracking} />
           <Button
             mode="contained"
             disabled={busy || !carrier.trim() || !tracking.trim()}

@@ -17,6 +17,7 @@ import {
   useAgentReferralLookup,
   type AgentReferralLookupResult,
 } from '@/hooks/useAgentReferralLookup';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 if (
   Platform.OS === 'android' &&
@@ -82,6 +83,11 @@ export function PersonasStep({
   const [referralExpanded, setReferralExpanded] = useState(
     () => referralAgentCode.trim().length > 0
   );
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'businessName', available: hasBusiness },
+    { name: 'referralCode', available: referralExpanded },
+  ]);
 
   const trimmedCode = referralAgentCode.trim().toUpperCase();
   const {
@@ -184,6 +190,7 @@ export function PersonasStep({
 
       {hasBusiness ? (
         <TextInput
+          {...keyboard('businessName')}
           mode="outlined"
           dense
           label={t('auth.signupFlow.businessName', 'Business name')}
@@ -212,6 +219,7 @@ export function PersonasStep({
       ) : (
         <View style={styles.referralBox}>
           <TextInput
+            {...keyboard('referralCode')}
             mode="outlined"
             dense
             label={t('auth.signupFlow.referralCodeShort', 'Referral code (optional)')}

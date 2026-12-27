@@ -429,7 +429,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                 autoComplete="email"
                 autoFocus={!route.params?.autoStartOtp}
                 returnKeyType={emailSignInMode === 'password' ? 'next' : 'go'}
-                blurOnSubmit={emailSignInMode !== 'password'}
+                submitBehavior={emailSignInMode === 'password' ? 'submit' : 'blurAndSubmit'}
                 onSubmitEditing={() => {
                   if (emailSignInMode === 'password') passwordRef.current?.focus();
                   else void handleLogin();

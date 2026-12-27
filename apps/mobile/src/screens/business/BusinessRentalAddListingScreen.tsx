@@ -13,6 +13,7 @@ import { KeyboardAwareScrollView } from '../../components/layout/KeyboardAwareSc
 import { useBusinessRentalAddListing } from '../../hooks/business/useBusinessRentalAddListing';
 import { useTheme } from '../../contexts/ThemeContext';
 import { showsListingDeposit } from '../../utils/rentals/cardDeposit';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 export default function BusinessRentalAddListingScreen() {
   const { t } = useTranslation();
@@ -49,6 +50,14 @@ export default function BusinessRentalAddListingScreen() {
     hasNoLocations,
     allLocationsListed,
   } = props;
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'hourly' },
+    { name: 'daily' },
+    { name: 'deposit', available: showsListingDeposit(itemCurrency) },
+    { name: 'units' },
+    { name: 'pickup', multiline: true },
+    { name: 'dropoff', multiline: true },
+  ]);
 
   if (loading) {
     return (
@@ -150,6 +159,7 @@ export default function BusinessRentalAddListingScreen() {
       ) : null}
 
       <TextInput
+        {...keyboard('hourly')}
         label={t('business.rentals.wizard.location.hourly', 'Hourly rate')}
         value={hourly}
         onChangeText={setHourly}
@@ -159,6 +169,7 @@ export default function BusinessRentalAddListingScreen() {
         style={styles.field}
       />
       <TextInput
+        {...keyboard('daily')}
         label={t(
           'business.rentals.wizard.location.daily',
           'Daily rate (optional)'
@@ -173,6 +184,7 @@ export default function BusinessRentalAddListingScreen() {
       {showsListingDeposit(itemCurrency) ? (
         <>
           <TextInput
+            {...keyboard('deposit')}
             label={t(
               'business.rentals.wizard.location.deposit',
               'Security deposit (optional)'
@@ -199,6 +211,7 @@ export default function BusinessRentalAddListingScreen() {
         </>
       ) : null}
       <TextInput
+        {...keyboard('units')}
         label={t('business.rentals.units', 'Units available')}
         value={units}
         onChangeText={setUnits}
@@ -217,6 +230,7 @@ export default function BusinessRentalAddListingScreen() {
         )}
       </Text>
       <TextInput
+        {...keyboard('pickup')}
         label={t('business.rentals.wizard.location.pickup', 'Pickup notes')}
         value={pickup}
         onChangeText={setPickup}
@@ -226,6 +240,7 @@ export default function BusinessRentalAddListingScreen() {
         style={styles.field}
       />
       <TextInput
+        {...keyboard('dropoff')}
         label={t('business.rentals.wizard.location.dropoff', 'Return notes')}
         value={dropoff}
         onChangeText={setDropoff}
