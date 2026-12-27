@@ -34,25 +34,34 @@ export function useStripeConnect(enabled = true) {
     }
   }, []);
 
-  const startOnboarding = useCallback(async () => {
-    setError(null);
-    setActionLoading(true);
-    try {
-      // Stripe Account Links only accept http(s) return/refresh URLs, so we let
-      // the backend point them at the HTTPS web page (platform=mobile) which
-      // deep-links back here. The app scheme is only the auth-session dismiss URL.
-      const dismissUrl = makeRedirectUri({ path: 'connect/return' });
-      const res = await agentApi.stripe.connectAccountLink({ platform: 'mobile' });
-      if (res.data?.url) {
-        await WebBrowser.openAuthSessionAsync(res.data.url, dismissUrl);
-        await fetchStatus();
+  const startOnboarding = useCallback(
+    async (options?: { inlineErrors?: boolean }) => {
+      setError(null);
+      setActionLoading(true);
+      try {
+        // Stripe Account Links only accept http(s) return/refresh URLs, so we let
+        // the backend point them at the HTTPS web page (platform=mobile) which
+        // deep-links back here. The app scheme is only the auth-session dismiss URL.
+        const dismissUrl = makeRedirectUri({ path: 'connect/return' });
+        const res = await agentApi.stripe.connectAccountLink({
+          platform: 'mobile',
+        });
+        if (res.data?.url) {
+          await WebBrowser.openAuthSessionAsync(res.data.url, dismissUrl);
+          await fetchStatus();
+          return true;
+        }
+        if (options?.inlineErrors) return false;
+      } catch (e: any) {
+        if (!options?.inlineErrors)
+          setError(e?.message || 'Failed to start onboarding');
+        return false;
+      } finally {
+        setActionLoading(false);
       }
-    } catch (e: any) {
-      setError(e?.message || 'Failed to start onboarding');
-    } finally {
-      setActionLoading(false);
-    }
-  }, [fetchStatus]);
+    },
+    [fetchStatus]
+  );
 
   const openDashboard = useCallback(async () => {
     setActionLoading(true);
@@ -73,5 +82,14 @@ export function useStripeConnect(enabled = true) {
     void fetchStatus();
   }, [enabled, fetchStatus]);
 
-  return { status, loading, settled, actionLoading, error, fetchStatus, startOnboarding, openDashboard };
+  return {
+    status,
+    loading,
+    settled,
+    actionLoading,
+    error,
+    fetchStatus,
+    startOnboarding,
+    openDashboard,
+  };
 }

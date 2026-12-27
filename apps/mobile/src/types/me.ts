@@ -9,6 +9,7 @@ export interface MeUser {
   client?: { id?: string } | null;
   agent?: {
     id?: string;
+    vehicle_type_id?: string | null;
     agent_code?: string;
     focus?: import('./agentFocus').AgentFocus;
     /** Set once the agent picked a focus; null = show the earn choice once. */

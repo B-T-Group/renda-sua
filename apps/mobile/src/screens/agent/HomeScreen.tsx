@@ -28,7 +28,7 @@ import { useOpenOrders } from '../../hooks/useOpenOrders';
 import { useOpenOrderClaim } from '../../hooks/useOpenOrderClaim';
 import { useDedicatedStoreLocationIds } from '../../hooks/useDedicatedStoreLocationIds';
 import { compareOpenOrdersForAgent } from '../../utils/agentOpenOrderCard';
-import { useAgentHasCompletedDelivery, useAgentOrders } from '../../hooks/useAgentOrders';
+import { useAgentOrders } from '../../hooks/useAgentOrders';
 import { useAgentVerificationStatus } from '../../hooks/useAgentVerificationStatus';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
@@ -110,7 +110,16 @@ import { AgentHomeSwitchLink } from '../../components/agent/home/AgentHomeSwitch
 import { AgentProspectingHome } from '../../components/agent/home/AgentProspectingHome';
 import { AgentTodayStrip } from '../../components/agent/home/AgentTodayStrip';
 import { AgentDeliveriesTabSkeleton } from '../../components/agent/home/AgentDeliveriesTabSkeleton';
-import { agentActivationRemoteStatus } from '../../utils/agentActivationVisibility';
+import {
+  shouldMountAgentActivation,
+  shouldShowAgentStayNearbyTip,
+  type AgentActivationVisibility,
+} from '../../utils/agentActivationVisibility';
+import {
+  updateAgentActivationProgress,
+  useAgentActivationProgress,
+} from '../../utils/agentActivationStorage';
+import { getProfileMeCache, setProfileMeCache } from '../../utils/dashboardDataCache';
 import { ActiveDeliveriesCarousel } from '../../components/agent/home/ActiveDeliveriesCarousel';
 
 const MAX_HOME_AVAILABLE = 2;
@@ -359,47 +368,84 @@ export default function HomeScreen() {
   );
   // Active deliveries are top priority: pinned first on Home whatever the tab or focus.
   const showActiveOrdersSection = deliveriesSettled && activeOrders.length > 0;
-  // Already-verified agents skip the activation checklist & its probes on Home.
-  const showActivationChecklist = showDeliveriesView && !knownVerified;
-  const completedProbe = useAgentHasCompletedDelivery(showActivationChecklist);
-  const refreshCompletedProbe = completedProbe.refresh;
-  // Home loads active orders only; the checklist's "first delivery done" comes from a one-row probe.
-  const refetchAgentOrders = useCallback(async () => {
-    const [orders] = await Promise.all([refetchActiveOrders(), refreshCompletedProbe()]);
-    return orders;
-  }, [refetchActiveOrders, refreshCompletedProbe]);
+  // Previously verified agents skip setup. Agents who become verified while
+  // setting up payouts continue with the remaining vehicle and availability steps.
+  const activationUserId = me?.id ?? null;
+  const { progress: activationProgress, settled: activationProgressSettled } =
+    useAgentActivationProgress(activationUserId);
+  const [activationVisibility, setActivationVisibility] =
+    useState<AgentActivationVisibility | null>(null);
+  const activationUnverified = !!me?.agent && !knownVerified;
+
+  useEffect(() => {
+    if (
+      activationUserId &&
+      activationUnverified &&
+      activationProgressSettled &&
+      !activationProgress.started
+    ) {
+      void updateAgentActivationProgress(activationUserId, { started: true }).catch(
+        () => undefined
+      );
+    }
+  }, [
+    activationUserId,
+    activationUnverified,
+    activationProgressSettled,
+    activationProgress.started,
+  ]);
+
+  const activationPending = shouldMountAgentActivation({
+    profileLoaded: !!me?.agent?.id,
+    knownVerified,
+    progressSettled: activationProgressSettled,
+    started: activationProgress.started,
+    completed: activationProgress.completed,
+  });
+  const showActivationChecklist = showDeliveriesView && activationPending;
+  const refetchAgentOrders = refetchActiveOrders;
   const refreshActivation = useCallback(async () => {
     const tasks: Array<Promise<unknown>> = [
       refetchVerification(),
       refetchStripe(),
-      refetchWallet(),
-      refetchAgentOrders(),
     ];
     if (!walletIsStripeRail) tasks.push(fetchPhones());
     await Promise.all(tasks);
   }, [
     fetchPhones,
-    refetchAgentOrders,
     refetchStripe,
     refetchVerification,
-    refetchWallet,
     walletIsStripeRail,
   ]);
-  const activationRemoteStatus = agentActivationRemoteStatus({
-    verificationLoading,
-    verificationError,
-    stripeSettled: walletStripeSettled,
-    stripeError: walletStripeError,
-    isStripeRail: walletIsStripeRail,
-    phonesSettled,
-    phonesError,
-    completedLoading: completedProbe.loading,
-    completedError: completedProbe.error,
+  const startActivationStripe = useCallback(async () => {
+    const ok = await startStripeOnboarding({ inlineErrors: true });
+    if (ok !== false) {
+      await Promise.all([refetchProfile({ silent: true }), refetchVerification()]);
+    }
+    return ok;
+  }, [refetchProfile, refetchVerification, startStripeOnboarding]);
+
+  const onActivationVehicleSaved = useCallback(
+    (vehicleTypeId: string) => {
+      const cached = getProfileMeCache();
+      if (cached?.value.me.agent && cached.value.me.id === activationUserId) {
+        setProfileMeCache({
+          ...cached.value,
+          me: {
+            ...cached.value.me,
+            agent: { ...cached.value.me.agent, vehicle_type_id: vehicleTypeId },
+          },
+        });
+      }
+    },
+    [activationUserId]
+  );
+
+  const showStayNearbyTip = shouldShowAgentStayNearbyTip({
+    showDeliveriesView,
+    activationCompleted: activationProgress.completed,
+    activationVisibility: showActivationChecklist ? activationVisibility : null,
   });
-  const showStayNearbyTip =
-    showActivationChecklist &&
-    activationRemoteStatus === 'ready' &&
-    !completedProbe.hasCompleted;
   const homeActionsNeededItems = filterAgentHomeActionsNeeded(
     actionsNeededItems,
     showActiveOrdersSection,
@@ -937,28 +983,31 @@ export default function HomeScreen() {
               onAction={() => goTo('Profile')}
             />
           ) : null}
-          {showActivationChecklist ? (
-            <>
-              <AgentActivationChecklist
-                hasCompletedDelivery={completedProbe.hasCompleted}
-                completedLoading={completedProbe.loading}
-                completedError={completedProbe.error}
-                isVerified={isVerified}
-                idDocumentStatus={idDocumentStatus}
-                verificationLoading={verificationLoading}
-                verificationError={verificationError}
-                isStripeRail={walletIsStripeRail}
-                stripeReady={walletStripeReady}
-                stripeSettled={walletStripeSettled}
-                stripeError={walletStripeError}
-                hasVerifiedPhone={hasVerifiedPhone}
-                phonesSettled={phonesSettled}
-                phonesError={phonesError}
-                onRefresh={refreshActivation}
-              />
-              {showStayNearbyTip ? <AgentStayNearbyTip /> : null}
-            </>
+          {showActivationChecklist && me?.agent?.id ? (
+            <AgentActivationChecklist
+              key={me.id}
+              userId={me.id}
+              agentId={me.agent.id}
+              vehicleTypeId={me.agent.vehicle_type_id}
+              isVerified={isVerified}
+              idDocumentStatus={idDocumentStatus}
+              verificationLoading={verificationLoading}
+              verificationError={verificationError}
+              isStripeRail={walletIsStripeRail}
+              stripeReady={walletStripeReady}
+              stripeSettled={walletStripeSettled}
+              stripeError={walletStripeError}
+              hasVerifiedPhone={hasVerifiedPhone}
+              phonesSettled={phonesSettled}
+              phonesError={phonesError}
+              onSetupStripe={startActivationStripe}
+              onSetupMobileMoney={goToMomoSetup}
+              onRefresh={refreshActivation}
+              onVehicleSaved={onActivationVehicleSaved}
+              onVisibilityChange={setActivationVisibility}
+            />
           ) : null}
+          {showStayNearbyTip ? <AgentStayNearbyTip /> : null}
         </View>
         {/* Rejected ID only — other setup lives in the activation checklist. */}
         {showVerificationBanner && idRejected ? (
