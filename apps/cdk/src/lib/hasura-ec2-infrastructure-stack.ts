@@ -7,6 +7,45 @@ import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as route53targets from 'aws-cdk-lib/aws-route53-targets';
 import { Construct } from 'constructs';
 
+// Runs on first boot for new instances. Existing instances receive the same
+// setup through SSM because cloud-init does not rerun user data on restart.
+export const HASURA_SWAP_SETUP: string[] = [
+  '(',
+  '  set -eu',
+  '  exec 9>/run/hasura-swap.lock',
+  '  flock 9',
+  '  if [ -L /swapfile ]; then',
+  '    echo "Refusing to use symlink /swapfile" >&2',
+  '    exit 1',
+  '  fi',
+  '  if [ ! -e /swapfile ]; then',
+  '    rm -f /swapfile.tmp',
+  '    (umask 077; fallocate -l 2G /swapfile.tmp)',
+  '    chmod 600 /swapfile.tmp',
+  '    mkswap /swapfile.tmp',
+  '    mv -f /swapfile.tmp /swapfile',
+  '  fi',
+  '  if [ "$(stat -c %s /swapfile)" != "2147483648" ]; then',
+  '    echo "Unexpected /swapfile size; expected 2 GiB" >&2',
+  '    exit 1',
+  '  fi',
+  '  chown root:root /swapfile',
+  '  chmod 600 /swapfile',
+  '  if ! swapon --noheadings --show=NAME | grep -x /swapfile >/dev/null; then',
+  '    swapon /swapfile',
+  '  fi',
+  "  if ! awk '$1 == \"/swapfile\" { found=1 } END { exit !found }' /etc/fstab; then",
+  '    if [ -s /etc/fstab ] && [ -n "$(tail -c 1 /etc/fstab)" ]; then',
+  '      echo >> /etc/fstab',
+  '    fi',
+  "    echo '/swapfile none swap sw 0 0' >> /etc/fstab",
+  '  fi',
+  "  echo 'vm.swappiness=10' > /etc/sysctl.d/99-hasura-swap.conf",
+  '  sysctl -p /etc/sysctl.d/99-hasura-swap.conf',
+  '  systemctl daemon-reload',
+  ') || echo "WARNING: Hasura swap setup failed" >&2',
+];
+
 export interface HasuraEc2EnvironmentStackProps extends cdk.StackProps {
   readonly environment: 'dev' | 'prod';
   readonly domainName: string;
@@ -83,7 +122,9 @@ export class HasuraEc2EnvironmentStack extends cdk.Stack {
     const instance = new ec2.Instance(this, `${namePrefix}HasuraEC2Instance`, {
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
-      instanceType: new ec2.InstanceType(props.instanceType ?? 't4g.small'),
+      instanceType: new ec2.InstanceType(props.instanceType ?? 't4g.medium'),
+      // Preserve existing instances, disks and private IPs; both changes restart in place.
+      userDataCausesReplacement: false,
       machineImage: this.ubuntuArm64Image(),
       role,
       securityGroup: ec2SecurityGroup,
@@ -203,6 +244,7 @@ export class HasuraEc2EnvironmentStack extends cdk.Stack {
     return [
       '#!/bin/bash',
       'set -uo pipefail',
+      ...HASURA_SWAP_SETUP,
       'apt-get update -y',
       'apt-get install -y docker.io nginx curl unzip',
       'if ! command -v aws >/dev/null 2>&1; then curl "https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip" -o "/tmp/awscliv2.zip"; unzip -q /tmp/awscliv2.zip -d /tmp; /tmp/aws/install --update; fi',
