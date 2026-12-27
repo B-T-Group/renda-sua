@@ -138,7 +138,7 @@ function Harness() {
           {...({
             route: { params: { locationId: 'loc-1', section } },
             navigation: mockNavigation,
-          } as never)}
+          } as unknown as React.ComponentProps<typeof BusinessLocationSectionScreen>)}
         />
       ) : null}
     </ThemeProvider>
