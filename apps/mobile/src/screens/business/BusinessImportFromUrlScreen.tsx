@@ -380,12 +380,21 @@ export default function BusinessImportFromUrlScreen() {
           onScan={() => void handleStartScan()}
           onCancelScan={handleCancelScan}
           onClearError={() => setScanError(null)}
-          onSwitchToPhotos={() =>
+          onSwitchToPhotos={() => {
+            // Return to the photo screen the merchant came from, keeping its draft
+            // and onboarding context instead of stacking a second photo screen.
+            const state = navigation.getState();
+            if (
+              state.routes[state.index - 1]?.name === 'BusinessAddItemFromImage'
+            ) {
+              navigation.goBack();
+              return;
+            }
             navigation.replace(
               'BusinessAddItemFromImage',
               selectedLocationId ? { locationId: selectedLocationId } : undefined
-            )
-          }
+            );
+          }}
         />
       ) : null}
 
