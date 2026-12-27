@@ -89,8 +89,6 @@ const BusinessDashboardMorePage: React.FC = () => {
     />
     {/* Money and referrals used to sit on the To-do page; they live with the other tools now. */}
     <Container maxWidth="lg" sx={{ mb: 4 }}>
-      <Box sx={{ mb: 2 }} data-testid="more-wallet">
-      </Box>
       <Box sx={{ mb: 2 }} data-testid="more-referral">
         <BusinessReferralCodeCard />
       </Box>
