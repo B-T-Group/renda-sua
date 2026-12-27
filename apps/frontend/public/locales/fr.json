@@ -6668,6 +6668,7 @@
         "UNSUPPORTED_CONTENT_TYPE": "Ce lien ne pointe pas vers une page web. Veuillez coller l’URL d’une boutique ou d’un produit.",
         "NO_PRODUCTS_FOUND": "Aucun produit n’a été trouvé sur cette page. Essayez un lien produit direct ou ajoutez l’article depuis des photos.",
         "RATE_LIMITED": "Vous avez analysé plusieurs pages récemment. Veuillez patienter un instant avant de réessayer.",
+        "RATE_LIMITED_RETRY": "Vous avez analysé plusieurs liens récemment. Réessayez dans environ {{minutes}} min.",
         "SESSION_NOT_FOUND": "Cette session d’importation a expiré. Veuillez analyser le lien à nouveau.",
         "SESSION_NOT_READY": "L’analyse de la page est encore en cours. Veuillez patienter jusqu’à la fin.",
         "IMAGE_DOWNLOAD_FAILED": "Impossible de télécharger la photo du produit depuis ce site.",

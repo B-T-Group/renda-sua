@@ -222,6 +222,29 @@ export function extractUrlImportErrorCode(err: unknown): UrlImportErrorCode | nu
   return null;
 }
 
+export function extractUrlImportRetryAfterSeconds(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const e = err as {
+    retryAfterSeconds?: unknown;
+    response?: { data?: unknown };
+  };
+  const data = e.response?.data;
+  const body =
+    data && typeof data === 'object'
+      ? (data as { retryAfterSeconds?: unknown; message?: unknown })
+      : undefined;
+  const nested =
+    body?.message && typeof body.message === 'object'
+      ? (body.message as { retryAfterSeconds?: unknown }).retryAfterSeconds
+      : undefined;
+  for (const value of [body?.retryAfterSeconds, nested, e.retryAfterSeconds]) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 export function isCandidateSelectable(candidate: UrlImportCandidate): boolean {
   return candidate.duplicateStatus !== 'exact';
 }
