@@ -189,6 +189,7 @@
 - "!include public_reel_boosts.yaml"
 - "!include public_reel_comments.yaml"
 - "!include public_reel_likes.yaml"
+- "!include public_reel_mux_cleanup.yaml"
 - "!include public_reel_view_events.yaml"
 - "!include public_reels.yaml"
 - "!include public_rental_booking_windows.yaml"
