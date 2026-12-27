@@ -34,8 +34,16 @@ describe('AdminWhatsAppInboxService', () => {
 
   let service: AdminWhatsAppInboxService;
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const NOW = new Date('2026-12-27T14:00:00.000Z');
+  const CUTOFF = new Date(NOW.getTime() - 24 * 60 * 60 * 1000).toISOString();
+
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.useFakeTimers({ now: NOW });
     whatsApp.isConfigured.mockReturnValue(true);
     service = new AdminWhatsAppInboxService(
       hasura as never,
@@ -60,6 +68,7 @@ describe('AdminWhatsAppInboxService', () => {
           _and: [
             { last_customer_message_at: { _is_null: false } },
             { status: { _eq: 'open' } },
+            { last_customer_message_at: { _gte: CUTOFF } },
           ],
         },
       })
@@ -165,6 +174,7 @@ describe('AdminWhatsAppInboxService', () => {
       _and: [
         { last_customer_message_at: { _is_null: false } },
         { status: { _eq: 'open' } },
+        { last_customer_message_at: { _gte: CUTOFF } },
         {
           _or: [
             { customer_phone: { _ilike: '%Ada%' } },
@@ -186,6 +196,226 @@ describe('AdminWhatsAppInboxService', () => {
     await service.listConversations({ status: 'all' });
     expect(hasura.executeQuery.mock.calls[0][1].where).toEqual({
       last_customer_message_at: { _is_null: false },
+    });
+  });
+
+  describe('list filter follows the 24h window', () => {
+    const HOUR = 60 * 60 * 1000;
+    const searchOr = (term: string) => ({
+      _or: [
+        { customer_phone: { _ilike: '%' + term + '%' } },
+        { wa_id: { _ilike: '%' + term + '%' } },
+        { user: { first_name: { _ilike: '%' + term + '%' } } },
+        { user: { last_name: { _ilike: '%' + term + '%' } } },
+        { user: { email: { _ilike: '%' + term + '%' } } },
+      ],
+    });
+    const lastWhere = () => hasura.executeQuery.mock.calls[0][1].where;
+
+    beforeEach(() => {
+      hasura.executeQuery.mockResolvedValue({
+        whatsapp_conversations: [],
+        whatsapp_conversations_aggregate: { aggregate: { count: 0 } },
+      });
+    });
+
+    it('open requires status open and a customer message within the last 24h', async () => {
+      await service.listConversations({ status: 'open' });
+      expect(lastWhere()).toEqual({
+        _and: [
+          { last_customer_message_at: { _is_null: false } },
+          { status: { _eq: 'open' } },
+          { last_customer_message_at: { _gte: '2026-12-26T14:00:00.000Z' } },
+        ],
+      });
+    });
+
+    it('closed includes admin-closed conversations and expired windows', async () => {
+      await service.listConversations({ status: 'closed' });
+      expect(lastWhere()).toEqual({
+        _and: [
+          { last_customer_message_at: { _is_null: false } },
+          {
+            _or: [
+              { status: { _eq: 'closed' } },
+              { last_customer_message_at: { _lt: '2026-12-26T14:00:00.000Z' } },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('all ignores both status and the window', async () => {
+      await service.listConversations({ status: 'all' });
+      expect(lastWhere()).toEqual({
+        last_customer_message_at: { _is_null: false },
+      });
+    });
+
+    it('uses one cutoff for open and closed so the tabs partition the list', async () => {
+      await service.listConversations({ status: 'open' });
+      await service.listConversations({ status: 'closed' });
+      const openCutoff =
+        hasura.executeQuery.mock.calls[0][1].where._and[2]
+          .last_customer_message_at._gte;
+      const closedCutoff =
+        hasura.executeQuery.mock.calls[1][1].where._and[1]._or[1]
+          .last_customer_message_at._lt;
+      expect(openCutoff).toBe(CUTOFF);
+      expect(closedCutoff).toBe(CUTOFF);
+    });
+
+    it('moves the cutoff forward with the clock', async () => {
+      jest.setSystemTime(new Date(NOW.getTime() + 3 * HOUR));
+      await service.listConversations({ status: 'open' });
+      expect(lastWhere()._and[2]).toEqual({
+        last_customer_message_at: { _gte: '2026-12-26T17:00:00.000Z' },
+      });
+    });
+
+    it('counts the tab total with the same window filter', async () => {
+      await service.listConversations({ status: 'closed' });
+      const query = hasura.executeQuery.mock.calls[0][0] as string;
+      expect(query).toContain(
+        'whatsapp_conversations_aggregate(where: $where)'
+      );
+      expect(hasura.executeQuery).toHaveBeenCalledTimes(1);
+    });
+
+    it('combines the closed window filter with search', async () => {
+      await service.listConversations({
+        status: 'closed',
+        search: ' Jacques ',
+      });
+      expect(lastWhere()).toEqual({
+        _and: [
+          { last_customer_message_at: { _is_null: false } },
+          {
+            _or: [
+              { status: { _eq: 'closed' } },
+              { last_customer_message_at: { _lt: CUTOFF } },
+            ],
+          },
+          searchOr('Jacques'),
+        ],
+      });
+    });
+
+    it('combines the open window filter with search', async () => {
+      await service.listConversations({ status: 'open', search: '237' });
+      expect(lastWhere()).toEqual({
+        _and: [
+          { last_customer_message_at: { _is_null: false } },
+          { status: { _eq: 'open' } },
+          { last_customer_message_at: { _gte: CUTOFF } },
+          searchOr('237'),
+        ],
+      });
+    });
+
+    it('combines all with search without adding a window clause', async () => {
+      await service.listConversations({ status: 'all', search: 'Ada' });
+      expect(lastWhere()).toEqual({
+        _and: [
+          { last_customer_message_at: { _is_null: false } },
+          searchOr('Ada'),
+        ],
+      });
+    });
+
+    describe('row classification matches canReply at the boundary', () => {
+      // Evaluates the Hasura predicate in JS so boundary semantics are checked
+      // against the same 24h rule the reply composer uses (canReply).
+      type WhereClause = {
+        _and?: WhereClause[];
+        _or?: WhereClause[];
+        status?: { _eq: string };
+        last_customer_message_at?: {
+          _is_null?: boolean;
+          _gte?: string;
+          _lt?: string;
+        };
+      };
+      const matches = (
+        where: WhereClause,
+        row: { status: string; last_customer_message_at: string | null }
+      ): boolean => {
+        if (where._and) return where._and.every((c) => matches(c, row));
+        if (where._or) return where._or.some((c) => matches(c, row));
+        if (where.status) return row.status === where.status._eq;
+        const cond = where.last_customer_message_at;
+        if (!cond) throw new Error('unexpected clause');
+        const at = row.last_customer_message_at;
+        if (cond._is_null === false) return at !== null;
+        if (at === null) return false;
+        if (cond._gte) return Date.parse(at) >= Date.parse(cond._gte);
+        if (cond._lt) return Date.parse(at) < Date.parse(cond._lt);
+        throw new Error('unexpected clause');
+      };
+
+      const whereFor = async (status: 'open' | 'closed' | 'all') => {
+        hasura.executeQuery.mockClear();
+        await service.listConversations({ status });
+        return lastWhere();
+      };
+
+      const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
+
+      const rows = [
+        { name: 'open, active (<24h)', status: 'open', at: ago(2 * HOUR) },
+        {
+          name: 'open, exactly 24h (still replyable)',
+          status: 'open',
+          at: ago(24 * HOUR),
+        },
+        { name: 'open, just past 24h', status: 'open', at: ago(24 * HOUR + 1) },
+        {
+          name: 'open, expired (>24h)',
+          status: 'open',
+          at: ago(8 * 24 * HOUR),
+        },
+        { name: 'closed, active window', status: 'closed', at: ago(1 * HOUR) },
+        {
+          name: 'closed, expired window',
+          status: 'closed',
+          at: ago(3 * 24 * HOUR),
+        },
+      ];
+
+      it.each(rows)('$name', async ({ status, at }) => {
+        const row = { status, last_customer_message_at: at };
+        const inOpen = matches(await whereFor('open'), row);
+        const inClosed = matches(await whereFor('closed'), row);
+        const windowActive = NOW.getTime() - Date.parse(at) <= 24 * HOUR;
+
+        expect(matches(await whereFor('all'), row)).toBe(true);
+        // Exactly one of Ouvertes / Fermées.
+        expect(inOpen).toBe(!inClosed);
+        expect(inOpen).toBe(status === 'open' && windowActive);
+      });
+
+      it('canReply agrees with the open tab for open-status rows', async () => {
+        for (const { status, at } of rows.filter((r) => r.status === 'open')) {
+          hasura.executeQuery.mockResolvedValueOnce({
+            whatsapp_conversations: [
+              { ...openConversation, status, last_customer_message_at: at },
+            ],
+            whatsapp_conversations_aggregate: { aggregate: { count: 1 } },
+          });
+          const res = await service.listConversations({ status: 'all' });
+          const openWhere = await whereFor('open');
+          expect(res.items[0].canReply).toBe(
+            matches(openWhere, { status, last_customer_message_at: at })
+          );
+        }
+      });
+
+      it('never lists conversations without a customer message', async () => {
+        const row = { status: 'open', last_customer_message_at: null };
+        expect(matches(await whereFor('open'), row)).toBe(false);
+        expect(matches(await whereFor('closed'), row)).toBe(false);
+        expect(matches(await whereFor('all'), row)).toBe(false);
+      });
     });
   });
 
