@@ -308,7 +308,6 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
           categoryHint: shorten(candidate.categoryHint, 120),
           sku: shorten(candidate.sku, 80),
           existingItemName: shorten(candidate.existingItemName, 200),
-          duplicateReason: shorten(candidate.duplicateReason, 500),
         })),
         createResults: payload.createResults.map((result) => ({
           ...result,
