@@ -12228,6 +12228,7 @@
     "idNumber": "Numéro de pièce d’identité",
     "idIssueDate": "Date d’émission",
     "idExpiryDate": "Date d’expiration",
+    "dateRangeError": "La date d’expiration doit être identique ou postérieure à la date d’émission.",
     "activity": "Activité",
     "activityBusinessDevelopment": "Agent de développement commercial",
     "activityCourier": "Coursier",

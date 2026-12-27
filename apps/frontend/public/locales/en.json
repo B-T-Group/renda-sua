@@ -12244,6 +12244,7 @@
     "idNumber": "ID number",
     "idIssueDate": "Issue date",
     "idExpiryDate": "Expiry date",
+    "dateRangeError": "The expiry date must be on or after the issue date.",
     "activity": "Activity",
     "activityBusinessDevelopment": "Business Development Agent",
     "activityCourier": "Courier",
