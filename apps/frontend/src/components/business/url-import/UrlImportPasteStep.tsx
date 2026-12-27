@@ -42,12 +42,14 @@ export interface UrlImportPasteStepProps {
   onCancelScan: () => void;
   errorCode: UrlImportErrorCode | null;
   errorFallbackMessage: string | null;
+  retryAfterSeconds?: number | null;
 }
 
 export function getUrlImportErrorMessage(
-  t: (key: string, defaultValue: string) => string,
+  t: (key: string, defaultValue: string, options?: Record<string, unknown>) => string,
   code: UrlImportErrorCode | null,
-  fallback?: string | null
+  fallback?: string | null,
+  retryAfterSeconds?: number | null
 ): string {
   switch (code) {
     case 'INVALID_URL':
@@ -91,6 +93,18 @@ export function getUrlImportErrorMessage(
         'No products were found on this page. Try a direct product link or add the item from photos instead.'
       );
     case 'RATE_LIMITED':
+      if (
+        typeof retryAfterSeconds === 'number' &&
+        Number.isFinite(retryAfterSeconds) &&
+        retryAfterSeconds > 0
+      ) {
+        const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+        return t(
+          'business.urlImport.errors.RATE_LIMITED_RETRY',
+          'You’ve scanned several links recently. Try again in about {{minutes}} min.',
+          { minutes }
+        );
+      }
       return t(
         'business.urlImport.errors.RATE_LIMITED',
         'You have scanned several pages recently. Please wait a moment and try again.'
@@ -170,6 +184,7 @@ const UrlImportPasteStep: React.FC<UrlImportPasteStepProps> = ({
   onCancelScan,
   errorCode,
   errorFallbackMessage,
+  retryAfterSeconds,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -379,7 +394,7 @@ const UrlImportPasteStep: React.FC<UrlImportPasteStepProps> = ({
             ) : undefined
           }
         >
-          {getUrlImportErrorMessage(t, errorCode, errorFallbackMessage)}
+          {getUrlImportErrorMessage(t, errorCode, errorFallbackMessage, retryAfterSeconds)}
         </Alert>
       )}
 

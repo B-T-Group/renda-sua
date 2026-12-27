@@ -36,6 +36,7 @@ import {
 import { pickDefaultLocationId } from '../../utils/addItemLocationDefault';
 import {
   getDefaultSelectedCandidateIds,
+  getUrlImportRetryAfterSeconds,
   localizeUrlImportError,
   normalizeUrlInput,
   toggleCandidateSelection,
@@ -234,9 +235,9 @@ export default function BusinessImportFromUrlScreen() {
           .catch((e: unknown) => {
             if (!mountedRef.current || activeRunRef.current !== runId) return;
             setScanning(false);
-            const errObj = e as { code?: string; message?: string };
+            const errObj = e as { code?: string; message?: string; retryAfterSeconds?: number };
             setScanError(
-              localizeUrlImportError(errObj?.code, errObj?.message, t)
+              localizeUrlImportError(errObj?.code, errObj?.message, t, getUrlImportRetryAfterSeconds(errObj))
             );
           });
       }, POLL_INTERVAL_MS);
@@ -267,8 +268,8 @@ export default function BusinessImportFromUrlScreen() {
     } catch (e: unknown) {
       if (!mountedRef.current || activeRunRef.current !== runId) return;
       setScanning(false);
-      const errObj = e as { code?: string; message?: string };
-      setScanError(localizeUrlImportError(errObj?.code, errObj?.message, t));
+      const errObj = e as { code?: string; message?: string; retryAfterSeconds?: number };
+      setScanError(localizeUrlImportError(errObj?.code, errObj?.message, t, getUrlImportRetryAfterSeconds(errObj)));
     }
   }, [clearPoll, pollSession, t, url]);
 
@@ -305,9 +306,9 @@ export default function BusinessImportFromUrlScreen() {
           })
           .catch((e: unknown) => {
             if (!mountedRef.current || activeRunRef.current !== runId) return;
-            const errObj = e as { code?: string; message?: string };
+            const errObj = e as { code?: string; message?: string; retryAfterSeconds?: number };
             setSnackbar(
-              localizeUrlImportError(errObj?.code, errObj?.message, t)
+              localizeUrlImportError(errObj?.code, errObj?.message, t, getUrlImportRetryAfterSeconds(errObj))
             );
           });
       }, POLL_INTERVAL_MS);
@@ -342,8 +343,8 @@ export default function BusinessImportFromUrlScreen() {
       setStep(2);
       pollCreateStatus(session.sessionId, runId, 0);
     } catch (e: unknown) {
-      const errObj = e as { code?: string; message?: string };
-      setSnackbar(localizeUrlImportError(errObj?.code, errObj?.message, t));
+      const errObj = e as { code?: string; message?: string; retryAfterSeconds?: number };
+      setSnackbar(localizeUrlImportError(errObj?.code, errObj?.message, t, getUrlImportRetryAfterSeconds(errObj)));
     } finally {
       if (mountedRef.current) setStartingCreate(false);
     }

@@ -22,6 +22,7 @@ import {
   buildCreateOverrides,
   buildInitialSelection,
   extractUrlImportErrorCode,
+  extractUrlImportRetryAfterSeconds,
   isCandidateSelectable,
   normalizeAndValidateImportUrl,
   type UrlImportCreateStatusData,
@@ -63,6 +64,7 @@ const UrlProductImportPage: React.FC = () => {
   const [scanStage, setScanStage] = useState('scanning');
   const [errorCode, setErrorCode] = useState<UrlImportErrorCode | null>(null);
   const [errorFallback, setErrorFallback] = useState<string | null>(null);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState<number | null>(null);
 
   const [session, setSession] = useState<UrlImportSession | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -139,6 +141,7 @@ const UrlProductImportPage: React.FC = () => {
         if (nextSession.status === 'failed') {
           setScanning(false);
           setErrorCode(nextSession.errorCode ?? 'FETCH_FAILED');
+          setRetryAfterSeconds(null);
           setErrorFallback(nextSession.errorMessage ?? null);
           return;
         }
@@ -150,6 +153,7 @@ const UrlProductImportPage: React.FC = () => {
         if (unmountedRef.current) return;
         setScanning(false);
         setErrorCode(extractUrlImportErrorCode(err) ?? 'FETCH_FAILED');
+        setRetryAfterSeconds(extractUrlImportRetryAfterSeconds(err) ?? null);
         setErrorFallback(err instanceof Error ? err.message : null);
       }
     },
@@ -159,11 +163,13 @@ const UrlProductImportPage: React.FC = () => {
   const handleScan = useCallback(async () => {
     clearPollTimer();
     setErrorCode(null);
+    setRetryAfterSeconds(null);
     setErrorFallback(null);
 
     const validated = normalizeAndValidateImportUrl(urlInput);
     if (!validated.ok) {
       setErrorCode(validated.errorCode);
+      setRetryAfterSeconds(null);
       return;
     }
 
@@ -183,6 +189,7 @@ const UrlProductImportPage: React.FC = () => {
       if (unmountedRef.current) return;
       setScanning(false);
       setErrorCode(extractUrlImportErrorCode(err) ?? 'FETCH_FAILED');
+      setRetryAfterSeconds(extractUrlImportRetryAfterSeconds(err) ?? null);
       setErrorFallback(err instanceof Error ? err.message : null);
     }
   }, [apiClient, businessId, clearPollTimer, pollScanSession, urlInput]);
@@ -293,6 +300,7 @@ const UrlProductImportPage: React.FC = () => {
     } catch (err) {
       if (unmountedRef.current) return;
       setErrorCode(extractUrlImportErrorCode(err) ?? 'CREATE_FAILED');
+      setRetryAfterSeconds(extractUrlImportRetryAfterSeconds(err) ?? null);
       setErrorFallback(err instanceof Error ? err.message : null);
       setStep('paste');
     } finally {
@@ -319,6 +327,7 @@ const UrlProductImportPage: React.FC = () => {
     setCreateStatus(null);
     setUrlInput('');
     setErrorCode(null);
+    setRetryAfterSeconds(null);
     setErrorFallback(null);
     setStep('paste');
   }, [clearPollTimer]);
@@ -386,6 +395,7 @@ const UrlProductImportPage: React.FC = () => {
                 setUrlInput(val);
                 if (errorCode) {
                   setErrorCode(null);
+                  setRetryAfterSeconds(null);
                   setErrorFallback(null);
                 }
               }}
@@ -396,6 +406,7 @@ const UrlProductImportPage: React.FC = () => {
               onCancelScan={handleCancelScan}
               errorCode={errorCode}
               errorFallbackMessage={errorFallback}
+              retryAfterSeconds={retryAfterSeconds}
             />
           </>
         )}

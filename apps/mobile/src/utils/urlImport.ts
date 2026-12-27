@@ -166,11 +166,40 @@ const ERROR_DEFAULTS: Record<UrlImportErrorCode, { key: string; def: string }> =
   },
 };
 
+export function getUrlImportRetryAfterSeconds(err: unknown): number | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const e = err as { retryAfterSeconds?: unknown; data?: unknown };
+  const nested =
+    e.data && typeof e.data === 'object'
+      ? (e.data as { retryAfterSeconds?: unknown }).retryAfterSeconds
+      : undefined;
+  for (const value of [e.retryAfterSeconds, nested]) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 export function localizeUrlImportError(
   code: string | null | undefined,
   fallbackMessage: string | null | undefined,
-  t: TranslateFn
+  t: TranslateFn,
+  retryAfterSeconds?: number | null
 ): string {
+  if (
+    code === 'RATE_LIMITED' &&
+    typeof retryAfterSeconds === 'number' &&
+    Number.isFinite(retryAfterSeconds) &&
+    retryAfterSeconds > 0
+  ) {
+    const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+    return t(
+      'business.urlImport.errors.RATE_LIMITED_RETRY',
+      'You’ve scanned several links recently. Try again in about {{minutes}} min.',
+      { minutes }
+    );
+  }
   if (code && code in ERROR_DEFAULTS) {
     const entry = ERROR_DEFAULTS[code as UrlImportErrorCode];
     return t(entry.key, entry.def);

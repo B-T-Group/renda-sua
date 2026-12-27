@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-26 (branch `fix/url-import-rate-limit-copy`, mobile + web only, no migration, no feature flag). **Import products from URL:** mobile and web show the remaining wait in minutes (EN/FR) when a scan is rate-limited and the API returns `retryAfterSeconds`; otherwise they show the existing generic rate-limit message.
+>
 > **Last verified:** 2026-12-26 (branch `fix/url-import-rate-limit`, backend only, no migration, no feature flag). **Import products from URL:** each business can run 30 scans per hour (`URL_IMPORT_RATE_LIMIT_PER_HOUR`, previously 15). Failed scans, including scans that find no products, refund their hourly quota. The controller burst limit remains 10 scan requests per minute. A 429 `RATE_LIMITED` response includes `retryAfterSeconds` and a `Retry-After` header.
 >
 > **Last verified:** 2026-12-26 (branch `fix/url-import-node-dns-lookup`, backend only, no migration, no feature flag). **Import products from URL:** DNS-pinned fetching supports Node 20+ multi-address lookup callbacks, and structured extraction falls back to Shopify product cards on store homepages and listing pages when no other structured products are found.
