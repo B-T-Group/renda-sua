@@ -163,6 +163,14 @@ export class MuxWebhookService {
         durationSec != null &&
         durationSec > MUX_MAX_DIRECT_DURATION_SECONDS
       ) {
+        if (reel.mux_source_asset_id === assetId) {
+          return {
+            handled: true,
+            action: 'clip_already_triggered',
+            reelId: reel.id,
+            assetId: reel.mux_asset_id ?? assetId,
+          };
+        }
         return this.triggerClip(reel.id, assetId);
       }
       return this.finalizeNewReel(reel, {

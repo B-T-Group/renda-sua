@@ -151,6 +151,33 @@ describe('MuxWebhookService', () => {
     expect(aiReview.requestReview).not.toHaveBeenCalled();
   });
 
+  it('is idempotent if video.asset.ready is redelivered for a source asset already clipped', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: {
+        ...baseReel,
+        mux_source_asset_id: 'asset-source-1',
+        mux_asset_id: 'asset-clipped-1',
+      },
+    });
+
+    const res = await service.handleEvent(
+      readyEvent({
+        assetId: 'asset-source-1',
+        duration: 65,
+        passthrough: { reelId: 'reel-1', stage: 'ingest' },
+      })
+    );
+
+    expect(res).toEqual(
+      expect.objectContaining({
+        handled: true,
+        action: 'clip_already_triggered',
+        assetId: 'asset-clipped-1',
+      })
+    );
+    expect(muxApi.createClippedAsset).not.toHaveBeenCalled();
+  });
+
   it('finalizes clipped asset and enqueues source asset for cleanup', async () => {
     hasura.executeQuery.mockResolvedValueOnce({
       reels_by_pk: {
