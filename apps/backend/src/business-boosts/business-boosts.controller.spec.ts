@@ -20,6 +20,8 @@ async function status(p: Promise<unknown>): Promise<number> {
 
 describe('BusinessBoostsController (superuser on behalf of a business)', () => {
   const boosts = {
+    assertEligible: jest.fn(async () => undefined),
+    getEligibility: jest.fn(async () => ({ eligible: true })),
     listPackagesForBusiness: jest.fn(async (b: string) => [{ businessId: b }]),
     createDraft: jest.fn(async (p: any) => p),
     listForBusiness: jest.fn(async (b: string) => [{ business_id: b }]),
@@ -167,7 +169,7 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
       expect(boosts.listPackagesForBusiness).toHaveBeenCalledWith(OTHER);
       expect(catalog.previewForBusiness).toHaveBeenCalledWith(OTHER);
       expect(boosts.listForBusiness).toHaveBeenCalledWith(OTHER, 20, 0);
-      expect(target).toEqual({ success: true, data: { id: OTHER, name: 'Blasong', default_location_id: null, locations: [] } });
+      expect(target).toEqual({ success: true, data: { id: OTHER, name: 'Blasong', default_location_id: null, locations: [], eligibility: { eligible: true } } });
     });
 
     it('create stores the target business and records the superuser as created_by_user_id', async () => {

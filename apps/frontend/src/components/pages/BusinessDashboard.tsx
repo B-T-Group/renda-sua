@@ -50,6 +50,7 @@ import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
 import { BusinessBoostHomeCard } from '../business/boosts/BusinessBoostHomeCard';
+import { shouldSuggestBoost } from '../../utils/boostEligibility';
 import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
 import { useShareBusinessStore } from '../../hooks/useShareBusinessStore';
 import {
@@ -495,17 +496,24 @@ const BusinessDashboard: React.FC = () => {
   ) : null;
   const statusNode = <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} status={verificationStatus} />;
   const shareNode = showPreviewStoreCta && businessId ? <BusinessStoreQrCard businessId={businessId} /> : null;
-  // Boost ads: shown wherever the store can be shared (it has a live location to promote).
-  const boostNode = showPreviewStoreCta && businessId ? <BusinessBoostHomeCard /> : null;
+  // Boost ads: only for eligible businesses (5+ items, payments supported), plus history for past boosts.
+  const boostEligibility = aggregates?.boostEligibility ?? null;
+  const boostNode =
+    showPreviewStoreCta && businessId && boostEligibility && (boostEligibility.eligible || boostEligibility.hasExistingBoosts)
+      ? <BusinessBoostHomeCard eligibility={boostEligibility} />
+      : null;
+  const boostNudge = !!boostNode && shouldSuggestBoost(boostEligibility);
+  const footerBoostNode = boostNudge ? null : boostNode;
   const reelsNode = showReelsPerformanceCta ? (
     <BusinessReelsPerformanceCta views={aggregates?.reelViewCount ?? 0} likes={aggregates?.reelLikeCount ?? 0} />
   ) : null;
   const previewNode = showPreviewStoreCta && businessId ? <BusinessPreviewStoreCta businessId={businessId} /> : null;
   const sideCards = wide && !firstLoad
     ? [
+        ...(boostNudge ? [boostNode] : []),
         todoNode,
         statusNode,
-        boostNode,
+        footerBoostNode,
         reelsNode,
         previewNode,
         shareNode,
@@ -668,12 +676,13 @@ const BusinessDashboard: React.FC = () => {
         </Box>
       ) : (
         <>
+          {!firstLoad && boostNudge ? boostNode : null}
           {tabViews}
           {!firstLoad ? (
             <>
               {todoNode}
               {statusNode}
-              {boostNode}
+              {footerBoostNode}
               {reelsNode}
               {previewNode}
               {shareNode}

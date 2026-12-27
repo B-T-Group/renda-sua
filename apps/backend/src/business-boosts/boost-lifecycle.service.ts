@@ -167,6 +167,7 @@ export class BoostLifecycleService {
       throw new BadRequestException('This boost has spent its budget; it cannot be resumed');
     }
     if (!boost.meta_campaign_id || !boost.meta_adset_id) throw new BadRequestException('Boost has no Meta ad set to resume');
+    await this.boosts.assertEligible(boost.business_id);
     const end = new Date(Date.now() + boost.duration_days * DAY_MS).toISOString();
     // Meta first, while the row is still `paused`: if anything fails (or the process dies) the boost
     // stays paused and a retry redoes the Meta calls, which are idempotent.

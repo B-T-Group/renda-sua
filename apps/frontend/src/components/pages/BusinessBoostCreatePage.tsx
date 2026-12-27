@@ -22,6 +22,8 @@ import PhoneInput from '../common/PhoneInput';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { pickMobileMoneyDefaultCountry } from '../../utils/mobileMoneyCountry';
 import { BoostAreaSelector } from '../business/boosts/BoostAreaSelector';
+import { BoostUnavailable } from '../business/boosts/BoostUnavailable';
+import { eligibilityFromBoostError } from '../../utils/boostEligibility';
 import { getCountryStateCity } from '../../utils/countryStateCityLoader';
 import {
   BoostCatalogAdPreview,
@@ -37,7 +39,9 @@ import {
   invalidateBoost,
   locationCanBoost,
   storeBoost,
+  storeBoostEligibility,
   useBoost,
+  useBoostEligibility,
   useBoostApi,
   useBoostCatalogPreview,
   useBoostPackages,
@@ -90,11 +94,15 @@ const BusinessBoostCreatePage: React.FC = () => {
   const scopeKnown = !!routeBusinessId || !resumeId || (!!boost && !profileLoading);
   const forBusinessId = routeBusinessId ?? (scopeKnown && resumeId ? boostOnBehalfBusinessId(null, boost?.business_id, profile?.business?.id) : null);
   const onBehalf = !!forBusinessId;
-  const packages = useBoostPackages(scopeKnown, forBusinessId);
   // Stores to promote, for the own business and for another business (superuser), from
-  // GET /business-boosts/target: one request that also says which stores have active items.
+  // GET /business-boosts/target: one request that also says which stores have active items
+  // and whether the business can boost. Packages and products load only when it can.
   const target = useBoostTarget(forBusinessId, scopeKnown, true);
-  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
+  const eligibilityQ = useBoostEligibility(forBusinessId, 'passive');
+  const eligibility = scopeKnown ? (eligibilityQ.data ?? target.data?.eligibility ?? null) : null;
+  const canPromote = eligibility?.eligible === true;
+  const packages = useBoostPackages(scopeKnown && canPromote, forBusinessId);
+  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown && canPromote, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(params.get('location'));
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -205,6 +213,8 @@ const BusinessBoostCreatePage: React.FC = () => {
     try {
       await fn();
     } catch (e) {
+      const blocked = eligibilityFromBoostError(e);
+      if (blocked) storeBoostEligibility(blocked, forBusinessId);
       setError(boostErrorMessage(e, genericError));
     } finally {
       setBusy(null);
@@ -298,7 +308,8 @@ const BusinessBoostCreatePage: React.FC = () => {
   };
   const momoCancelNote = boost && boostCancelNeedsMomoNote(boost);
 
-  const loading = !scopeKnown || (resumeId ? boostQ.loading : packages.loading || locationsLoading) || (onBehalf && target.loading && !target.data);
+  const targetPending = !target.data && !target.error;
+  const loading = !scopeKnown || targetPending || (resumeId ? boostQ.loading : canPromote && (packages.loading || locationsLoading)) || (onBehalf && target.loading && !target.data);
   const canBoostLocation = locationCanBoost(location);
   let primary: { label: string; onClick: () => void; disabled?: boolean; testId: string } | null = null;
   let body: React.ReactNode = null;
@@ -492,6 +503,22 @@ const BusinessBoostCreatePage: React.FC = () => {
       </Button>
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>
+      ) : !canPromote ? (
+        <>
+          {onBehalf ? <BoostOnBehalfBanner businessName={bannerName} /> : null}
+          <BoostUnavailable
+            eligibility={target.error && !target.data ? null : eligibility}
+            onBehalf={onBehalf}
+            showBack={false}
+            onRetry={() => void target.reload({ force: true })}
+          >
+            {boostId ? (
+              <Button variant="outlined" data-testid="boost-unavailable-existing" onClick={() => navigate(boostScopedPath('/business/boosts/' + boostId, forBusinessId), { replace: true })}>
+                {t('business.boosts.list.viewExisting', 'View this boost')}
+              </Button>
+            ) : null}
+          </BoostUnavailable>
+        </>
       ) : (
         <Stack spacing={2}>
           {onBehalf ? <BoostOnBehalfBanner businessName={bannerName} /> : null}

@@ -279,4 +279,59 @@ describe('ItemAiReviewService fast-path & cleanup resume', () => {
     expect(hasura.executeMutation).not.toHaveBeenCalled();
     expect(notifications.sendSaleItemApprovedEmail).not.toHaveBeenCalled();
   });
+
+  it('does not send approval side effects when the pending-item patch loses', async () => {
+    const {
+      service,
+      hasura,
+      queue,
+      notifications,
+      merchantLifecycleService,
+      attestationService,
+    } = createSut();
+
+    attestationService.evaluateFastPathForItem.mockResolvedValueOnce({
+      eligible: true,
+      attestation: {
+        id: 'att-1',
+        business_id: 'biz-1',
+        fingerprint: 'fp-1',
+        verdict: 'approve',
+        reason: 'Clean photo and copy',
+        alignment_score: 0.95,
+        rubric: { titleOk: true },
+        issues: [],
+        suggestions: {
+          proposedTitle: null,
+          proposedDescription: null,
+          imageActions: [],
+        },
+        prompt_version: 'item-ai-review-v4+unified-v1',
+      },
+      item: {
+        id: 'item-1',
+        name: 'Nivea Lotion',
+        description: 'Moisturizing',
+        price: 3000,
+        currency: 'XAF',
+        business_id: 'biz-1',
+        moderation_status: 'pending',
+        ai_review_version: 0,
+        is_active: false,
+        business: { user_id: 'u-1', name: 'Shop' },
+        item_images: [],
+      },
+    });
+
+    hasura.executeMutation
+      .mockResolvedValueOnce({ insert_item_ai_reviews_one: { id: 'rev-1' } })
+      .mockResolvedValueOnce({ update_item_ai_reviews_by_pk: { id: 'rev-1' } })
+      .mockResolvedValueOnce({ update_items: { affected_rows: 0 } });
+
+    await expect(service.tryFastPathApproval('item-1')).resolves.toBe(false);
+    expect(attestationService.consumeAttestation).toHaveBeenCalledWith('att-1');
+    expect(queue.enqueueItemReview).not.toHaveBeenCalled();
+    expect(notifications.sendSaleItemApprovedEmail).not.toHaveBeenCalled();
+    expect(merchantLifecycleService.recompute).not.toHaveBeenCalled();
+  });
 });

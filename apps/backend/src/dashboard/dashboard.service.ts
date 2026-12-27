@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AiImageCleanupService } from '../ai-image-cleanup/ai-image-cleanup.service';
 import { PermissionService } from '../auth/permission.service';
 import { BusinessLocationTransferService } from '../business-items/business-location-transfer.service';
@@ -10,6 +10,7 @@ import { PlatformPermissions } from '../rbac/platform-permissions';
 import { RbacService } from '../rbac/rbac.service';
 import { ID_DOCUMENT_TYPE_NAMES, parseIdRejectionReason } from '../services/upload.service';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
+import { loadBoostEligibility, type BoostEligibility } from '../business-boosts/boost-eligibility';
 import { StripeConnectService } from '../stripe-payments/stripe-connect.service';
 import { isActivePersona } from '../users/persona.util';
 import {
@@ -98,6 +99,8 @@ export interface DashboardAggregatesDto {
   reelViewCount: number;
   /** Sum of like_count on approved/ready reels. */
   reelLikeCount: number;
+  /** Boost eligibility and the 15-day no-sales promotion suggestion. Null if it could not be loaded. */
+  boostEligibility?: BoostEligibility | null;
   clientCount?: number;
   agentsVerified?: number;
   agentsUnverified?: number;
@@ -173,6 +176,7 @@ export class DashboardService {
       today,
       adminAggregates,
       declines,
+      boostEligibility,
     ] = await Promise.all([
       this.getOrdersByStatus(businessId),
       this.getPendingCashReconciliationCount(businessId),
@@ -188,6 +192,15 @@ export class DashboardService {
       this.getTodayStats(businessId, user.timezone),
       adminAggregatesPromise,
       this.conditionDeclineStats(businessId),
+      loadBoostEligibility(this.hasuraSystemService, this.paymentRouting, businessId, {
+        includeDashboard: true,
+      }).catch((error: unknown) => {
+        // The rest of Home still loads; clients hide the boost card when eligibility is unknown.
+        new Logger(DashboardService.name).warn(
+          'Could not load boost eligibility: ' + (error instanceof Error ? error.message : String(error))
+        );
+        return null;
+      }),
     ]);
 
     const result: DashboardAggregatesDto = {
@@ -216,6 +229,7 @@ export class DashboardService {
     }
     result.conditionDeclines90d = declines.conditionDeclines90d;
     result.pickupsReached90d = declines.pickupsReached90d;
+    result.boostEligibility = boostEligibility;
     return result;
   }
 

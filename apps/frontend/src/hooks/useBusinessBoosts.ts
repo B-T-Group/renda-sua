@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AxiosInstance } from 'axios';
 import { useApiClient } from './useApiClient';
-import { getDashboardCacheGeneration, shareInflight } from '../utils/dashboardDataCache';
+import { dashboardCacheKeys, getDashboardCacheGeneration, readDashboardCache, shareInflight } from '../utils/dashboardDataCache';
+import type { DashboardAggregates } from './useDashboardAggregates';
 import type { BoostCurrency, BoostStatus, BoostTargetMode } from '../utils/businessBoosts';
+import type { BoostEligibility } from '../utils/boostEligibility';
 
 /** Business boost ads API (apps/backend/src/business-boosts). */
 
@@ -148,6 +150,7 @@ export type BoostTargetLocation = {
 };
 export type BoostTarget = {
   id: string;
+  eligibility?: BoostEligibility;
   name: string;
   /** Location a new boost should default to: primary if it has active items, else the first that has some, else null. */
   default_location_id?: string | null;
@@ -217,6 +220,19 @@ export function boostApi(client: AxiosInstance) {
     (await client.get<Envelope<T>>(path, { timeout })).data.data;
   const post = async <T,>(path: string, body: unknown = {}) => (await client.post<Envelope<T>>(path, body)).data.data;
   return {
+    eligibility: (businessId?: string | null) => get<BoostEligibility>(withBoostBusiness('/business-boosts/eligibility', businessId)),
+    listWithEligibility: async (limit = 30, businessId?: string | null) => {
+      const res = await client.get<Envelope<BusinessBoost[]> & { eligibility?: BoostEligibility }>(
+        withBoostBusiness('/business-boosts?limit=' + limit + '&includeEligibility=true', businessId)
+      );
+      return { data: res.data.data, eligibility: res.data.eligibility };
+    },
+    getWithEligibility: async (boostId: string) => {
+      const res = await client.get<Envelope<BusinessBoost> & { eligibility?: BoostEligibility }>(
+        id(boostId) + '?includeEligibility=true'
+      );
+      return { data: res.data.data, eligibility: res.data.eligibility };
+    },
     packages: (businessId?: string | null) => get<BoostPackage[]>(withBoostBusiness('/business-boosts/packages', businessId)),
     list: (limit = 30, businessId?: string | null) => get<BusinessBoost[]>(withBoostBusiness('/business-boosts?limit=' + limit, businessId)),
     get: (boostId: string) => get<BusinessBoost>(id(boostId)),
@@ -395,12 +411,130 @@ function useCached<T>(key: string | null, fetcher: ((api: BoostApi) => Promise<T
   return { data: hit?.value ?? null, loading: (loading || (!!key && !api)) && !hit, refreshing: loading, error, reload: load };
 }
 
+/** Business id of the caller's own business, learned from responses, so every screen shares one eligibility. */
+let ownBoostBusiness: { id: string; gen: number } | null = null;
+
+function ownBoostBusinessId(): string | null {
+  return ownBoostBusiness && ownBoostBusiness.gen === getDashboardCacheGeneration() ? ownBoostBusiness.id : null;
+}
+
+export function rememberOwnBoostBusiness(id: string | null | undefined): void {
+  if (id) ownBoostBusiness = { id, gen: getDashboardCacheGeneration() };
+}
+
+function eligibilityKey(businessId?: string | null): string {
+  return 'boosts:eligibility' + boostScopeSuffix(businessId);
+}
+
+export function storeBoostEligibility(
+  eligibility: BoostEligibility,
+  businessId?: string | null,
+  actualBusinessId?: string | null
+): void {
+  const scoped = (businessId ?? '').trim();
+  if (!scoped && actualBusinessId) {
+    ownBoostBusiness = { id: actualBusinessId, gen: getDashboardCacheGeneration() };
+  }
+  const gen = getDashboardCacheGeneration();
+  const at = Date.now();
+  cache.set(eligibilityKey(scoped), { value: eligibility, at, gen });
+  if (actualBusinessId) cache.set(eligibilityKey(actualBusinessId), { value: eligibility, at, gen });
+  listeners.forEach((l) => l());
+}
+
+/** Newest eligibility known for a business, from Home or any boost screen. */
+export function readBoostEligibility(
+  businessId?: string | null,
+  actualBusinessId?: string | null
+): { value: BoostEligibility; at: number } | null {
+  const candidates: Array<{ value: BoostEligibility; at: number }> = [];
+  const add = (id?: string | null) => {
+    const hit = readBoostCache<BoostEligibility>(eligibilityKey(id));
+    if (hit) candidates.push(hit);
+  };
+  const scoped = (businessId ?? '').trim();
+  const ownId = ownBoostBusinessId();
+  const isOwn =
+    !scoped ||
+    (!!ownId && scoped.toLowerCase() === ownId.toLowerCase());
+  if (scoped) add(scoped);
+  if (actualBusinessId) add(actualBusinessId);
+  if (isOwn) {
+    add(null);
+    if (ownId) add(ownId);
+    const d = ownId ? readDashboardCache<DashboardAggregates>(dashboardCacheKeys.aggregates(ownId)) : null;
+    if (d?.value?.boostEligibility) candidates.push({ value: d.value.boostEligibility, at: d.updatedAt });
+  }
+  let latest: { value: BoostEligibility; at: number } | null = null;
+  for (const c of candidates) if (!latest || c.at > latest.at) latest = c;
+  return latest;
+}
+
+/**
+ * Shared boost eligibility. Boost screens receive it inside the data they already load and read it
+ * passively; the store shortcut loads the lightweight endpoint only when nothing fresh is cached.
+ * - passive: never requests
+ * - missing: requests only if no eligibility is known
+ * - refresh: requests when the cached value is missing or older than 30 seconds
+ */
+export function useBoostEligibility(
+  businessId?: string | null,
+  mode: 'passive' | 'missing' | 'refresh' = 'passive',
+  actualBusinessId?: string | null
+) {
+  const api = useBoostApi();
+  const [, force] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const key = eligibilityKey(businessId);
+
+  useEffect(() => {
+    const l = () => force((n) => n + 1);
+    listeners.add(l);
+    return () => {
+      listeners.delete(l);
+    };
+  }, []);
+
+  const reload = useCallback(
+    async (opts?: { force?: boolean }) => {
+      if (mode === 'passive' || !api) return;
+      const hit = readBoostEligibility(businessId, actualBusinessId);
+      if (!opts?.force && hit) {
+        if (mode === 'missing' || Date.now() - hit.at < BOOST_CACHE_FRESH_MS) return;
+      }
+      const gen = getDashboardCacheGeneration();
+      setError(null);
+      try {
+        const value = await shareInflight(key, () => api.eligibility(businessId));
+        if (gen === getDashboardCacheGeneration()) storeBoostEligibility(value, businessId, actualBusinessId);
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : 'Request failed');
+      }
+    },
+    [api, key, mode, businessId, actualBusinessId]
+  );
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const hit = readBoostEligibility(businessId, actualBusinessId);
+  return { data: hit?.value ?? null, error, reload };
+}
+
 export function useBoostPackages(enabled = true, businessId?: string | null) {
   return useCached<BoostPackage[]>(enabled ? boostKeys.packagesFor(businessId) : null, enabled ? (a) => a.packages(businessId) : null, 60 * 60_000);
 }
 
 export function useBoostList(businessId?: string | null) {
-  return useCached<BusinessBoost[]>(boostKeys.listFor(businessId), (a) => a.list(30, businessId));
+  return useCached<BusinessBoost[]>(boostKeys.listFor(businessId), async (a) => {
+    const gen = getDashboardCacheGeneration();
+    const res = await a.listWithEligibility(30, businessId);
+    if (gen === getDashboardCacheGeneration() && res.eligibility) {
+      storeBoostEligibility(res.eligibility, businessId, res.data[0]?.business_id);
+    }
+    return res.data;
+  });
 }
 
 /** The boost's row in any cached boost list (own business or a business a superuser boosts). */
@@ -413,12 +547,21 @@ function findBoostInLists(id: string): BusinessBoost | null {
   return null;
 }
 
-export function useBoost(id: string | null) {
+export function useBoost(id: string | null, includeEligibility = false) {
   const listRow = id ? findBoostInLists(id) : null;
   if (id && listRow && !readBoostCache(boostKeys.boost(id))) {
     cache.set(boostKeys.boost(id), { value: listRow, at: 0, gen: getDashboardCacheGeneration() });
   }
-  return useCached<BusinessBoost>(id ? boostKeys.boost(id) : null, id ? (a) => a.get(id) : null);
+  return useCached<BusinessBoost>(id ? boostKeys.boost(id) : null, id ? async (a) => {
+    if (!includeEligibility) return a.get(id as string);
+    const gen = getDashboardCacheGeneration();
+    const res = await a.getWithEligibility(id as string);
+    if (gen === getDashboardCacheGeneration() && res.eligibility && res.data) {
+      // Keyed by the boost's own business; the screen may be a superuser acting for it.
+      storeBoostEligibility(res.eligibility, res.data.business_id);
+    }
+    return res.data;
+  } : null);
 }
 
 /** The business's products the ad carousel can show; loaded only when a page shows the ad. */
@@ -441,7 +584,14 @@ export function useBoostTarget(
   includeOwn = false
 ) {
   const on = enabled && (includeOwn || !!(businessId ?? '').trim());
-  return useCached<BoostTarget>(on ? boostKeys.targetFor(businessId) : null, on ? (a) => a.target(businessId) : null, 5 * 60_000);
+  return useCached<BoostTarget>(on ? boostKeys.targetFor(businessId) : null, on ? async (a) => {
+    const gen = getDashboardCacheGeneration();
+    const res = await a.target(businessId);
+    if (gen === getDashboardCacheGeneration() && res?.eligibility) {
+      storeBoostEligibility(res.eligibility, businessId, res.id);
+    }
+    return res;
+  } : null, BOOST_CACHE_FRESH_MS);
 }
 
 /** Target stores in the shape the boost pages read from the owner's locations list. */

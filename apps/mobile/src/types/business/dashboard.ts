@@ -32,6 +32,7 @@ export interface DashboardAggregates {
   rejectedItemCount?: number;
   topViewedOutOfStockCount?: number;
   tipsRemindersEnabled?: boolean;
+  boostEligibility?: import('../../utils/boostEligibility').BoostEligibility | null;
   approvedReelCount?: number;
   /** Non-deleted reels (any status). */
   reelCount?: number;

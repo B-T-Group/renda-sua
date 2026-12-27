@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApiClient } from './useApiClient';
+import { rememberOwnBoostBusiness } from './useBusinessBoosts';
 import { useBusinessOrdersLiveRevision } from './useBusinessOrdersLive';
 import {
   dashboardCacheKeys,
@@ -59,6 +60,7 @@ export interface DashboardAggregates {
   ordersToday?: number;
   rentalHandoversToday?: number;
   rentalReturnsToday?: number;
+  boostEligibility?: import('../utils/boostEligibility').BoostEligibility | null;
   approvedReelCount?: number;
   reelCount?: number;
   reelViewCount?: number;
@@ -105,6 +107,7 @@ export function useDashboardAggregates(businessId: string | undefined) {
       );
       if (gen !== getDashboardCacheGeneration()) return;
       if (response.data.success && response.data.data) {
+        rememberOwnBoostBusiness(businessId);
         writeDashboardCache(key, response.data.data, gen);
         setData(response.data.data);
         setError(null);
@@ -120,18 +123,19 @@ export function useDashboardAggregates(businessId: string | undefined) {
       if (!quiet) setLoading(false);
       setLoaded(true);
     }
-  }, [apiClient, key]);
+  }, [apiClient, key, businessId]);
 
   const liveRevision = useBusinessOrdersLiveRevision();
   const seenRevision = useRef(liveRevision);
 
   useEffect(() => {
+    rememberOwnBoostBusiness(businessId);
     if (key && isDashboardCacheFresh(key)) {
       setData(readDashboardCache<DashboardAggregates>(key)?.value ?? null);
       return;
     }
     void fetchAggregates();
-  }, [fetchAggregates, key]);
+  }, [fetchAggregates, key, businessId]);
 
   useEffect(() => {
     if (liveRevision === seenRevision.current) return;

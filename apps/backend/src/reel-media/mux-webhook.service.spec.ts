@@ -120,7 +120,9 @@ describe('MuxWebhookService', () => {
   });
 
   it('triggers 2-step 30s clip when ingest duration is > 30.5s and <= 120.5s', async () => {
-    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-source-1' },
+    });
     muxApi.createClippedAsset.mockResolvedValueOnce({ id: 'asset-clipped-1' });
     hasura.executeMutation.mockResolvedValueOnce({});
 
@@ -211,7 +213,9 @@ describe('MuxWebhookService', () => {
   });
 
   it('rejects uploads > 120.5s and enqueues source asset for cleanup', async () => {
-    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-long-1' },
+    });
     hasura.executeMutation.mockResolvedValueOnce({});
 
     const res = await service.handleEvent(
@@ -292,6 +296,9 @@ describe('MuxWebhookService', () => {
   });
 
   it('marks ingest reel failed on video.asset.errored and cleans up asset', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-bad' },
+    });
     hasura.executeMutation.mockResolvedValueOnce({});
 
     const res = await service.handleEvent({
@@ -330,5 +337,184 @@ describe('MuxWebhookService', () => {
     );
     expect(hasura.executeMutation).not.toHaveBeenCalled();
     expect(merchantNotify.notifyFailed).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late ready webhook from a replaced Mux asset', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: {
+        ...baseReel,
+        processing_status: 'ready',
+        video_provider: 'mux',
+        mux_asset_id: 'asset-new',
+        mux_playback_id: 'play-new',
+      },
+    });
+
+    const res = await service.handleEvent(
+      readyEvent({
+        assetId: 'asset-old',
+        playbackId: 'play-old',
+        passthrough: { reelId: 'reel-1', stage: 'ingest' },
+      })
+    );
+
+    expect(res.action).toBe('ignored_stale_asset');
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(cleanup.enqueue).toHaveBeenCalledWith(
+      'asset-old',
+      'stale_webhook_asset',
+      'reel-1'
+    );
+    expect(aiReview.requestReview).not.toHaveBeenCalled();
+  });
+
+  it('retries a ready webhook that arrives before the new asset id is saved', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-old' },
+    });
+
+    await expect(
+      service.handleEvent(
+        readyEvent({
+          assetId: 'asset-new',
+          passthrough: { reelId: 'reel-1', stage: 'ingest' },
+        })
+      )
+    ).rejects.toThrow('is not current');
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not fail a ready reel when a replaced asset later errors', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: {
+        ...baseReel,
+        processing_status: 'ready',
+        video_provider: 'mux',
+        mux_asset_id: 'asset-new',
+        mux_playback_id: 'play-new',
+      },
+    });
+
+    const res = await service.handleEvent({
+      type: 'video.asset.errored',
+      data: {
+        id: 'asset-old',
+        passthrough: JSON.stringify({ reelId: 'reel-1', stage: 'ingest' }),
+        errors: { messages: ['superseded'] },
+      },
+    });
+
+    expect(res.action).toBe('ignored_stale_asset');
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(merchantNotify.notifyFailed).not.toHaveBeenCalled();
+  });
+
+  it('finalizes a clip whose ready webhook arrives before mux_asset_id is swapped', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: {
+        ...baseReel,
+        mux_asset_id: 'asset-source-1',
+        mux_source_asset_id: null,
+      },
+    });
+    hasura.executeMutation.mockResolvedValueOnce({});
+
+    const res = await service.handleEvent(
+      readyEvent({
+        assetId: 'asset-clipped-1',
+        playbackId: 'play-clip-1',
+        duration: 30,
+        passthrough: {
+          reelId: 'reel-1',
+          stage: 'clip',
+          sourceAssetId: 'asset-source-1',
+        },
+      })
+    );
+
+    expect(res.action).toBe('clip_finalized');
+    expect(aiReview.requestReview).toHaveBeenCalledWith('reel-1');
+  });
+
+  it.each([
+    [30.5, 'merchant_reel_finalized'],
+    [30.51, 'clip_triggered'],
+    [120.5, 'clip_triggered'],
+    [120.51, 'rejected_duration_exceeded'],
+  ] as const)(
+    'applies duration boundary %s as %s',
+    async (duration, action) => {
+      hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+      hasura.executeMutation.mockResolvedValue({});
+      muxApi.createClippedAsset.mockResolvedValueOnce({ id: 'asset-clipped-1' });
+
+      const res = await service.handleEvent(
+        readyEvent({
+          duration,
+          passthrough: { reelId: 'reel-1', stage: 'ingest' },
+        })
+      );
+
+      expect(res.action).toBe(action);
+    }
+  );
+
+  it('finalizes ingest when Mux omits duration instead of clipping', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+    hasura.executeMutation.mockResolvedValueOnce({});
+
+    const event = readyEvent({
+      duration: 24.5,
+      passthrough: { reelId: 'reel-1', stage: 'ingest' },
+    });
+    delete event.data?.duration;
+
+    const res = await service.handleEvent(event);
+    expect(res.action).toBe('merchant_reel_finalized');
+    expect(muxApi.createClippedAsset).not.toHaveBeenCalled();
+  });
+
+  it('does not finalize when the ready asset has no playback id', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+
+    const res = await service.handleEvent({
+      type: 'video.asset.ready',
+      data: {
+        id: 'asset-1',
+        duration: 18,
+        passthrough: JSON.stringify({ reelId: 'reel-1', stage: 'ingest' }),
+        playback_ids: [],
+      },
+    });
+
+    expect(res).toEqual(
+      expect.objectContaining({
+        handled: false,
+        action: 'missing_playback_id',
+        reelId: 'reel-1',
+      })
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(aiReview.requestReview).not.toHaveBeenCalled();
+  });
+
+  it('cleans up a ready asset when the reel was already deleted', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, deleted_at: '2026-12-26T00:00:00.000Z' },
+    });
+
+    const res = await service.handleEvent(
+      readyEvent({
+        passthrough: { reelId: 'reel-1', stage: 'ingest' },
+      })
+    );
+
+    expect(res.action).toBe('cleaned_up_deleted_reel');
+    expect(cleanup.enqueue).toHaveBeenCalledWith(
+      'asset-1',
+      'reel_deleted',
+      'reel-1'
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
   });
 });

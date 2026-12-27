@@ -110,6 +110,21 @@ describe('safeUrlFetch pinned DNS over a real HTTP connection', () => {
         res.end();
         return;
       }
+      if (req.url === '/blocked') {
+        res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<html><body>Forbidden</body></html>');
+        return;
+      }
+      if (req.url === '/challenge') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<html><head><title>Just a moment...</title></head></html>');
+        return;
+      }
+      if (req.url === '/huge') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end('<html><body>' + 'x'.repeat(2048) + '</body></html>');
+        return;
+      }
       res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Content-Encoding': 'gzip',
@@ -223,5 +238,26 @@ describe('safeUrlFetch pinned DNS over a real HTTP connection', () => {
       safeUrlFetch('http://shop.example.com/private-redirect', { lookupFn })
     ).rejects.toMatchObject({ code: URL_IMPORT_ERROR_CODES.BLOCKED_URL });
     expect(receivedHosts).toEqual(['shop.example.com']);
+  });
+
+  it('treats 403 and Cloudflare challenge pages as SITE_BLOCKED_FETCH', async () => {
+    await expect(
+      safeUrlFetch('http://shop.example.com/blocked', { lookupFn })
+    ).rejects.toMatchObject({
+      code: URL_IMPORT_ERROR_CODES.SITE_BLOCKED_FETCH,
+    });
+    await expect(
+      safeUrlFetch('http://shop.example.com/challenge', { lookupFn })
+    ).rejects.toMatchObject({
+      code: URL_IMPORT_ERROR_CODES.SITE_BLOCKED_FETCH,
+    });
+  });
+
+  it('rejects bodies larger than maxBytes', async () => {
+    await expect(
+      safeUrlFetch('http://shop.example.com/huge', { lookupFn, maxBytes: 64 })
+    ).rejects.toMatchObject({
+      code: URL_IMPORT_ERROR_CODES.RESPONSE_TOO_LARGE,
+    });
   });
 });

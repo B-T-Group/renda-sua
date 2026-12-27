@@ -9,7 +9,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { fontFamily } from '../../theme/fonts';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessBoost } from '../../services/businessBoostsApi';
-import { useBoostList, useBoostPackages, useBoostTarget } from '../../hooks/business/useBusinessBoosts';
+import { useBoostEligibility, useBoostList, useBoostPackages, useBoostTarget } from '../../hooks/business/useBusinessBoosts';
+import { BoostUnavailable } from '../../components/business/boosts/BoostUnavailable';
 import { BoostOnBehalfBanner } from '../../components/business/boosts/BoostParts';
 import { BoostProgress, BoostStatusPill } from '../../components/business/boosts/BoostParts';
 import {
@@ -98,7 +99,10 @@ export default function BusinessBoostsScreen() {
   const target = useBoostTarget(forBusinessId);
   const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeName } : {};
   const list = useBoostList(forBusinessId);
-  const packages = useBoostPackages(true, forBusinessId);
+  const eligibilityQ = useBoostEligibility(forBusinessId, list.data && !list.refreshing ? 'missing' : 'passive');
+  const eligibility = eligibilityQ.data;
+  const canPromote = eligibility?.eligible === true;
+  const packages = useBoostPackages(canPromote, forBusinessId);
   const reload = list.reload;
 
   useFocusEffect(
@@ -115,8 +119,17 @@ export default function BusinessBoostsScreen() {
   const rows = list.data ?? [];
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
-      {list.loading && rows.length === 0 ? (
+      {(list.loading && rows.length === 0) || (!eligibility && !list.error && !eligibilityQ.error) ? (
         <ActivityIndicator style={{ marginTop: spacing.xl }} />
+      ) : !canPromote && rows.length === 0 && !list.error ? (
+        <View style={{ padding: spacing.md }}>
+          {forBusinessId ? <BoostOnBehalfBanner businessName={(target.data?.name || routeName || '').trim()} /> : null}
+          <BoostUnavailable
+            eligibility={eligibility}
+            onBehalf={!!forBusinessId}
+            onRetry={() => void reload({ force: true })}
+          />
+        </View>
       ) : (
         <>
         {forBusinessId ? (
@@ -130,6 +143,17 @@ export default function BusinessBoostsScreen() {
           keyExtractor={(b) => b.id}
           contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.md }}
           refreshControl={<RefreshControl refreshing={list.refreshing} onRefresh={() => void reload({ force: true })} />}
+          ListHeaderComponent={
+            !canPromote ? (
+              <BoostUnavailable
+                eligibility={eligibility}
+                onBehalf={!!forBusinessId}
+                showHistory={rows.length > 0}
+                showBack={false}
+                onRetry={() => void reload({ force: true })}
+              />
+            ) : null
+          }
           ListEmptyComponent={
             <Text style={{ color: colors.text.secondary, textAlign: 'center', marginTop: spacing.lg }}>
               {list.error
@@ -152,11 +176,13 @@ export default function BusinessBoostsScreen() {
         />
         </>
       )}
+      {canPromote ? (
       <View style={[styles.footer, { borderTopColor: colors.divider, paddingBottom: Math.max(insets.bottom, spacing.sm), backgroundColor: colors.surface }]}>
         <Button testID="boost-list-new" mode="contained" buttonColor={colors.primary.main} onPress={() => navigation.navigate('BusinessBoostCreate', forBusinessId ? scopeParams : undefined)}>
           {t('business.boosts.list.new', 'New boost')}
         </Button>
       </View>
+      ) : null}
     </View>
   );
 }

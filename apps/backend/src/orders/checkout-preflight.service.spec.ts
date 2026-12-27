@@ -501,6 +501,84 @@ describe('CheckoutPreflightService', () => {
     expect(result.discount).toMatchObject({ valid: true, discount_amount: 100 });
   });
 
+  it('quotes included_in_price listings at the listed buyer price', async () => {
+    const row = makeInventoryRow({ price: 10000, sellerCountry: 'CM' });
+    (row as { commission_bps?: number }).commission_bps = 700;
+    (
+      row.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'included_in_price';
+    mockInventory([row]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.groups[0].items[0].unit_price).toBe(10000);
+    expect(result.groups[0].subtotal).toBe(10000);
+  });
+
+  it('quotes added_to_price listings with commission on top of the listed price', async () => {
+    const row = makeInventoryRow({ price: 10000, sellerCountry: 'CM' });
+    (row as { commission_bps?: number }).commission_bps = 700;
+    (
+      row.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'added_to_price';
+    mockInventory([row]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.groups[0].items[0].unit_price).toBe(10700);
+    expect(result.groups[0].subtotal).toBe(10700);
+  });
+
+  it('blocks checkout when one seller cart mixes commission pricing modes', async () => {
+    const included = makeInventoryRow({
+      id: 'inv-1',
+      price: 10000,
+      sellerCountry: 'CM',
+    });
+    (included as { commission_bps?: number }).commission_bps = 700;
+    (
+      included.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'included_in_price';
+    const added = makeInventoryRow({
+      id: 'inv-2',
+      price: 10000,
+      sellerCountry: 'CM',
+    });
+    (added as { commission_bps?: number }).commission_bps = 700;
+    (
+      added.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'added_to_price';
+    mockInventory([included, added]);
+
+    const result = await service.resolve(
+      {
+        items: [
+          { business_inventory_id: 'inv-1', quantity: 1 },
+          { business_inventory_id: 'inv-2', quantity: 1 },
+        ],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(
+      result.blocking_errors.some((e) => e.code === 'MIXED_COMMISSION_PRICING_MODES')
+    ).toBe(true);
+  });
+
 
   // -------------------------------------------------------------------------
   // Delivery fee: preflight quotes what createOrder will charge

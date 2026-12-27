@@ -31,7 +31,20 @@ const PRODUCT_HTML = `<html><head><script type="application/ld+json">
 
 describe('UrlImportService rate limiting', () => {
   function harness() {
-    const store = new UrlImportSessionStore({ get: jest.fn() } as any);
+    const rows = new Map<string, any>();
+    const sessionDb = {
+      executeMutation: jest.fn(async (_query: string, vars: any) => {
+        rows.set(vars.object.id, JSON.parse(JSON.stringify(vars.object)));
+        return { insert_url_import_sessions_one: { id: vars.object.id } };
+      }),
+      executeQuery: jest.fn(async (_query: string, vars: any) => ({
+        url_import_sessions_by_pk: rows.get(vars.id) ?? null,
+      })),
+    };
+    const store = new UrlImportSessionStore(
+      { get: jest.fn() } as any,
+      sessionDb as any
+    );
     const hasura = {
       resolveBusinessCurrency: jest.fn().mockResolvedValue('XAF'),
       executeQuery: jest.fn().mockResolvedValue({ items: [], item_url_imports: [] }),

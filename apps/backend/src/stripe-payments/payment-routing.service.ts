@@ -9,6 +9,18 @@ import { HasuraSystemService } from '../hasura/hasura-system.service';
 
 export type PaymentRail = 'stripe' | 'mobile_money';
 
+export interface PaymentSystemRow {
+  name?: string | null;
+  country?: string | null;
+}
+
+/**
+ * Mobile Money markets where paid promotions are offered, with the provider
+ * names stored in supported_payment_systems. Stripe markets come from
+ * STRIPE_ENABLED_COUNTRIES. Togo (FedaPay) is not a promotion market.
+ */
+const PROMOTION_MOBILE_MONEY_COUNTRIES: readonly string[] = ['CM', 'GA'];
+
 /**
  * Which side of the order decided the rail. `seller` is the long-standing
  * behavior; `payer` means a diaspora payer's card country unlocked Stripe for a
@@ -121,6 +133,26 @@ export class PaymentRoutingService {
       );
       return false;
     }
+  }
+
+  /**
+   * Paid promotions: the country is on the Stripe rail (configured in
+   * STRIPE_ENABLED_COUNTRIES with an active stripe row) or is a Mobile Money
+   * market with an active provider. Takes the active supported_payment_systems
+   * rows the caller already loaded, so no extra query is needed.
+   */
+  countrySupportsBoostPayments(
+    countryCode: string | null | undefined,
+    activeSystems: readonly PaymentSystemRow[]
+  ): boolean {
+    const code = countryCode?.trim().toUpperCase();
+    if (!code) return false;
+    return activeSystems.some((row) => {
+      if (String(row.country ?? '').trim().toUpperCase() !== code) return false;
+      const name = String(row.name ?? '').trim().toLowerCase();
+      if (name === 'stripe') return this.enabledCountries.includes(code);
+      return !!name && PROMOTION_MOBILE_MONEY_COUNTRIES.includes(code);
+    });
   }
 
   async resolveRailInfoForCountry(

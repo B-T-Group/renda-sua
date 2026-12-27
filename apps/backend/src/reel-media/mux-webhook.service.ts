@@ -7,6 +7,7 @@ import {
   buildMuxPlaybackUrl,
   buildMuxThumbnailUrl,
   parseMuxPassthrough,
+  type MuxPassthrough,
 } from '../mux/mux.util';
 import {
   MuxApiService,
@@ -105,6 +106,13 @@ export class MuxWebhookService {
         assetId,
       };
     }
+
+    const staleReady = await this.ignoreOrRetryStaleReady(
+      reel,
+      assetId,
+      passthrough
+    );
+    if (staleReady) return staleReady;
 
     const playbackId = this.extractPublicPlaybackId(data?.playback_ids);
     if (!playbackId) {
@@ -232,6 +240,19 @@ export class MuxWebhookService {
       };
     }
 
+    const reel = await this.loadReel(passthrough.reelId);
+    if (!reel || reel.deleted_at) {
+      return {
+        handled: true,
+        action: 'ignored_deleted_reel_error',
+        reelId: passthrough.reelId,
+        assetId,
+      };
+    }
+
+    const staleError = this.ignoreOrRetryStaleError(reel, assetId, passthrough);
+    if (staleError) return staleError;
+
     if (passthrough.stage === 'clip' && passthrough.sourceAssetId) {
       await this.cleanup.enqueue(
         passthrough.sourceAssetId,
@@ -240,6 +261,87 @@ export class MuxWebhookService {
       );
     }
 
+    await this.markReelFailed(passthrough.reelId, errorMsg);
+    void this.merchantNotify.notifyFailed(passthrough.reelId);
+
+    return {
+      handled: true,
+      action: 'marked_failed',
+      reelId: passthrough.reelId,
+      assetId,
+    };
+  }
+
+  private async ignoreOrRetryStaleReady(
+    reel: ReelWebhookRow,
+    assetId: string,
+    passthrough: MuxPassthrough
+  ): Promise<MuxWebhookHandleResult | null> {
+    if (!this.isStaleWebhookAsset(reel, assetId, passthrough)) return null;
+    if (this.isTerminalProcessing(reel.processing_status)) {
+      await this.cleanup.enqueue(assetId, 'stale_webhook_asset', reel.id);
+      return {
+        handled: true,
+        action: 'ignored_stale_asset',
+        reelId: reel.id,
+        assetId,
+      };
+    }
+    throw new Error(
+      `Mux asset ${assetId} is not current for reel ${reel.id}; retry`
+    );
+  }
+
+  private ignoreOrRetryStaleError(
+    reel: ReelWebhookRow,
+    assetId: string | undefined,
+    passthrough: MuxPassthrough
+  ): MuxWebhookHandleResult | null {
+    if (!assetId || !this.isStaleWebhookAsset(reel, assetId, passthrough)) {
+      return null;
+    }
+    if (this.isTerminalProcessing(reel.processing_status)) {
+      return {
+        handled: true,
+        action: 'ignored_stale_asset',
+        reelId: reel.id,
+        assetId,
+      };
+    }
+    throw new Error(
+      `Mux asset ${assetId} is not current for reel ${reel.id}; retry`
+    );
+  }
+
+  private isStaleWebhookAsset(
+    reel: ReelWebhookRow,
+    assetId: string,
+    passthrough: MuxPassthrough
+  ): boolean {
+    if (!reel.mux_asset_id || reel.mux_asset_id === assetId) return false;
+    if (
+      passthrough.stage === 'ingest' &&
+      reel.mux_source_asset_id === assetId
+    ) {
+      return false;
+    }
+    if (passthrough.stage === 'clip') {
+      const sourceId = passthrough.sourceAssetId || reel.mux_source_asset_id;
+      if (
+        sourceId &&
+        (reel.mux_asset_id === sourceId || reel.mux_source_asset_id === sourceId)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private isTerminalProcessing(status: string | null): boolean {
+    return status === 'ready' || status === 'failed';
+  }
+
+  private async markReelFailed(reelId: string, errorMsg: string): Promise<void> {
     const now = new Date().toISOString();
     await this.hasura.executeMutation(
       `mutation($id:uuid!,$err:String!,$now:timestamptz!){
@@ -252,16 +354,8 @@ export class MuxWebhookService {
           }
         ){id}
       }`,
-      { id: passthrough.reelId, err: errorMsg.slice(0, 500), now }
+      { id: reelId, err: errorMsg.slice(0, 500), now }
     );
-    void this.merchantNotify.notifyFailed(passthrough.reelId);
-
-    return {
-      handled: true,
-      action: 'marked_failed',
-      reelId: passthrough.reelId,
-      assetId,
-    };
   }
 
   private async triggerClip(

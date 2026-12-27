@@ -37,7 +37,10 @@ import {
   URL_IMPORT_MAX_IMAGE_DIMENSION,
   URL_IMPORT_PREVIEW_MAX_DIMENSION,
 } from './url-import.constants';
-import { UrlImportSessionStore } from './url-import-session.store';
+import {
+  UrlImportSessionStore,
+  UrlImportSessionTooLargeError,
+} from './url-import-session.store';
 import type {
   CategoryTreeNode,
   ExistingCatalogItem,
@@ -312,7 +315,25 @@ export class UrlImportService {
     session.createCompletedCount = 0;
     session.createResults = [];
     session.updatedAt = new Date().toISOString();
-    await this.sessionStore.saveSession(session);
+    const claimed = await this.sessionStore.claimCreate(session);
+    if (!claimed) {
+      const current = await this.getSession(businessId, sessionId);
+      if (current.createStatus === 'creating') {
+        return {
+          sessionId: current.sessionId,
+          createStatus: current.createStatus,
+          totalSelected: current.createTotalSelected,
+        };
+      }
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Import session changed. Please try again.',
+          code: URL_IMPORT_ERROR_CODES.SESSION_NOT_READY,
+        },
+        HttpStatus.CONFLICT
+      );
+    }
 
     void this.runBatchCreate(
       session,
@@ -513,6 +534,10 @@ export class UrlImportService {
       session.updatedAt = new Date().toISOString();
       await this.sessionStore.saveSession(session);
     } catch (err: any) {
+      if (err instanceof UrlImportSessionTooLargeError) {
+        // Persist a small failure record so polling clients do not wait forever.
+        session.candidates = [];
+      }
       const code =
         err instanceof SafeUrlFetchError
           ? err.code
