@@ -59,6 +59,7 @@ import {
 } from '../../components/business/home/BusinessHomeExtras';
 import { BusinessStoreQrCard } from '../../components/business/home/BusinessStoreQrCard';
 import { BusinessBoostHomeCard } from '../../components/business/boosts/BusinessBoostHomeCard';
+import { shouldSuggestBoost } from '../../utils/boostEligibility';
 import { BusinessAiReviewSection } from '../../components/business/home/BusinessAiReviewSection';
 import { useHomeLayout } from '../../hooks/useHomeLayout';
 import { splitTwoColumns } from '../../utils/tabletLayout';
@@ -504,8 +505,14 @@ export function BusinessDashboardView(props: Props) {
     <BusinessFirstReelCta visible onPress={onCreateFirstReel} onDismiss={onDismissFirstReelCta} />
   ) : null;
   const shareNode = showPreviewStoreCta ? <BusinessStoreQrCard /> : null;
-  // Boost ads: shown wherever the store can be shared (it has a live location to promote).
-  const boostNode = showPreviewStoreCta ? <BusinessBoostHomeCard /> : null;
+  // Boost ads: only for eligible businesses (5+ items, payments supported), plus history for past boosts.
+  const boostEligibility = aggregates?.boostEligibility ?? null;
+  const boostNode =
+    showPreviewStoreCta && boostEligibility && (boostEligibility.eligible || boostEligibility.hasExistingBoosts)
+      ? <BusinessBoostHomeCard eligibility={boostEligibility} />
+      : null;
+  const boostNudge = !!boostNode && shouldSuggestBoost(boostEligibility);
+  const footerBoostNode = boostNudge ? null : boostNode;
   const reelsNode = showReelsPerformanceCta ? (
     <View testID="home-reels-performance">
       <BusinessReelsPerformanceCta
@@ -525,7 +532,7 @@ export function BusinessDashboardView(props: Props) {
     <>
       {todoNode}
       {statusNode}
-      {boostNode}
+      {footerBoostNode}
       {firstReelNode}
       {reelsNode}
       {previewNode}
@@ -536,9 +543,10 @@ export function BusinessDashboardView(props: Props) {
   const sideCards: ReactNode[] =
     wide && !firstLoad
       ? [
+          ...(boostNudge ? [boostNode] : []),
           todoNode,
           statusNode,
-          boostNode,
+          footerBoostNode,
           firstReelNode,
           reelsNode,
           previewNode,
@@ -758,6 +766,8 @@ export function BusinessDashboardView(props: Props) {
             />
           </>
         ) : null}
+
+        {!wide && !firstLoad && boostNudge ? boostNode : null}
 
         {body}
 

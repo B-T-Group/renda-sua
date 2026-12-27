@@ -26,6 +26,7 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import { useProfileMe } from '../../../hooks/useProfileMe';
 import { DELEGATION_PERMISSIONS } from '../../../types/delegation';
 import { businessApi } from '../../../services/businessApi';
+import { BoostStoreButton } from '../boosts/BoostUnavailable';
 
 export type LocationDetailActions = {
   onOrders: () => void;
@@ -265,11 +266,7 @@ export function LocationDetailView({
         <Button mode="text" onPress={actions.onPreview}>
           {t('business.locations.overview.preview', 'Preview')}
         </Button>
-        {actions.onBoost ? (
-          <Button mode="text" onPress={actions.onBoost}>
-            {t('business.boosts.store.boost', 'Boost this store')}
-          </Button>
-        ) : null}
+        {actions.onBoost ? <BoostStoreButton onPress={actions.onBoost} /> : null}
       </View>
 
       <Text variant="titleSmall">{t('business.locations.hub.daily', 'Daily operations')}</Text>

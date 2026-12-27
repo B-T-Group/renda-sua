@@ -2909,6 +2909,19 @@
         "fix": "Corriger votre publicité"
       },
       "error": "Une erreur s’est produite. Veuillez réessayer.",
+      "eligibility": {
+        "nudgeTitle": "Aucune vente ces 15 derniers jours",
+        "nudgeTitleNever": "Faites découvrir votre boutique aux acheteurs",
+        "nudgeBody": "Faites la promotion de votre activité pour donner plus de visibilité à votre boutique. Votre publicité présente vos produits à davantage d’acheteurs près de chez vous sur Facebook, ce qui peut attirer plus de visites et générer plus de commandes.",
+        "nudgeCta": "Promouvoir mon activité",
+        "unavailableTitle": "Les boosts ne sont pas encore disponibles",
+        "notEnoughItems": "Ajoutez au moins {{min}} articles pour promouvoir votre activité. Nombre d’articles actuel : {{count}}.",
+        "countryUnsupported": "Les boosts ne sont pas encore disponibles dans votre pays. Ils sont proposés dans les pays où les paiements en ligne sont pris en charge.",
+        "addItems": "Voir mes articles",
+        "backHome": "Retour à l’accueil",
+        "history": "Vous pouvez toujours consulter et gérer vos boosts précédents.",
+        "loadError": "Impossible de vérifier si vous pouvez promouvoir votre activité. Veuillez réessayer."
+      },
       "home": {
         "title": "Boostez votre activité",
         "body": "Montrez votre boutique à plus de personnes près de chez vous sur Facebook.",
@@ -2933,6 +2946,7 @@
       "list": {
         "empty": "Aucun boost pour l’instant. Un boost montre votre boutique dans une publicité Facebook aux personnes proches.",
         "new": "Nouveau boost",
+        "viewExisting": "Voir ce boost",
         "dayOf": "Jour {{day}} sur {{total}}",
         "spent": "{{percent}} % du budget publicitaire dépensé",
         "draftHint": "Pas encore payé. Touchez pour continuer.",

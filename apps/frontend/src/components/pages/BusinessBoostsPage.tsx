@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import SEOHead from '../seo/SEOHead';
 import { BoostOnBehalfBanner, BoostProgress, BoostStatusPill } from '../business/boosts/BoostParts';
-import { useBoostList, useBoostPackages, useBoostTarget, type BusinessBoost } from '../../hooks/useBusinessBoosts';
+import { useBoostEligibility, useBoostList, useBoostPackages, useBoostTarget, type BusinessBoost } from '../../hooks/useBusinessBoosts';
+import { BoostUnavailable } from '../business/boosts/BoostUnavailable';
 import {
   boostOffersUnspentChoice,
   boostScopeBusinessId,
@@ -87,7 +88,10 @@ const BusinessBoostsPage: React.FC = () => {
   const forBusinessId = boostScopeBusinessId(params.get('businessId'));
   const target = useBoostTarget(forBusinessId);
   const list = useBoostList(forBusinessId);
-  const packages = useBoostPackages(true, forBusinessId);
+  const eligibilityQ = useBoostEligibility(forBusinessId, list.data && !list.refreshing ? 'missing' : 'passive');
+  const eligibility = eligibilityQ.data;
+  const canPromote = eligibility?.eligible === true;
+  const packages = useBoostPackages(canPromote, forBusinessId);
   const reload = list.reload;
 
   useEffect(() => {
@@ -112,18 +116,36 @@ const BusinessBoostsPage: React.FC = () => {
         <Typography variant="h4" component="h1">
           {forBusinessId ? t('business.boosts.onBehalf.listTitle', 'Boosts') : t('business.boosts.nav.list', 'My boosts')}
         </Typography>
-        <Button variant="contained" data-testid="boost-list-new" onClick={() => navigate(boostScopedPath('/business/boosts/new', forBusinessId))}>
-          {t('business.boosts.list.new', 'New boost')}
-        </Button>
+        {canPromote ? (
+          <Button variant="contained" data-testid="boost-list-new" onClick={() => navigate(boostScopedPath('/business/boosts/new', forBusinessId))}>
+            {t('business.boosts.list.new', 'New boost')}
+          </Button>
+        ) : null}
       </Stack>
-      {list.loading && rows.length === 0 ? (
+      {(list.loading && rows.length === 0) || (!eligibility && !list.error && !eligibilityQ.error) ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>
       ) : list.error && rows.length === 0 ? (
         <Alert severity="error">{t('business.boosts.error', 'Something went wrong. Please try again.')}</Alert>
+      ) : !canPromote && rows.length === 0 ? (
+        <BoostUnavailable
+          eligibility={eligibility}
+          onBehalf={!!forBusinessId}
+          showBack={false}
+          onRetry={() => void reload({ force: true })}
+        />
       ) : rows.length === 0 ? (
         <Typography color="text.secondary">{t('business.boosts.list.empty', 'No boosts yet. A boost shows your store in a Facebook ad to people nearby.')}</Typography>
       ) : (
         <Stack spacing={1.5} data-testid="boost-list">
+          {!canPromote ? (
+            <BoostUnavailable
+              eligibility={eligibility}
+              onBehalf={!!forBusinessId}
+              showHistory
+              showBack={false}
+              onRetry={() => void reload({ force: true })}
+            />
+          ) : null}
           {rows.map((b) => (
             <BoostRow
               key={b.id}

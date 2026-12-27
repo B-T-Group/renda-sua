@@ -17,6 +17,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import SEOHead from '../seo/SEOHead';
+import { BoostUnavailable } from '../business/boosts/BoostUnavailable';
+import { eligibilityFromBoostError } from '../../utils/boostEligibility';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   BOOST_ACCENT,
@@ -39,7 +41,9 @@ import {
   boostErrorStatus,
   boostTargetLocations,
   invalidateBoost,
+  storeBoostEligibility,
   useBoost,
+  useBoostEligibility,
   useBoostApi,
   useBoostCatalogPreview,
   useBoostLocations,
@@ -86,7 +90,7 @@ const BusinessBoostDetailPage: React.FC = () => {
   const routeBusinessId = search.get('businessId');
   const { profile, loading: profileLoading } = useUserProfileContext();
   const api = useBoostApi();
-  const boostQ = useBoost(boostId || null);
+  const boostQ = useBoost(boostId || null, true);
   const boost = boostQ.data;
   // Superuser acting for another business: from ?businessId=, or (no scope in the URL) when the
   // boost belongs to a business that is not the caller's own. Unknown until the boost and profile load.
@@ -96,13 +100,21 @@ const BusinessBoostDetailPage: React.FC = () => {
   const stage = boostStage(boost?.status);
   // Every stage except cancelled shows the "Your ad" preview (products load alongside the boost, never blocking stats).
   const showsAd = !!boost && boostShowsAd(stage);
-  const previewQ = useBoostCatalogPreview(showsAd && scopeKnown, forBusinessId);
+  const eligibilityQ = useBoostEligibility(
+    forBusinessId,
+    boost && scopeKnown && !boostQ.refreshing ? 'missing' : 'passive',
+    boost?.business_id
+  );
+  const eligibility = scopeKnown ? eligibilityQ.data : null;
+  const canPromote = eligibility?.eligible === true;
+  const previewQ = useBoostCatalogPreview(showsAd && scopeKnown && canPromote, forBusinessId);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const ownLocations = useBoostLocations(!!boost && scopeKnown && !onBehalf);
   const target = useBoostTarget(forBusinessId);
   const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
-  const packages = useBoostPackages(!!boost && scopeKnown, forBusinessId);
+  const packages = useBoostPackages(!!boost && scopeKnown && canPromote, forBusinessId);
   const [choice, setChoice] = useState<'extend' | 'wallet'>('extend');
+  const unspentChoice: 'extend' | 'wallet' = canPromote ? choice : 'wallet';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(
@@ -149,6 +161,8 @@ const BusinessBoostDetailPage: React.FC = () => {
       invalidateBoost(boost.id);
       await reload({ force: true });
     } catch (e) {
+      const blocked = eligibilityFromBoostError(e);
+      if (blocked) storeBoostEligibility(blocked, forBusinessId, boost.business_id);
       setError(boostErrorMessage(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
     } finally {
       setBusy(false);
@@ -231,7 +245,7 @@ const BusinessBoostDetailPage: React.FC = () => {
         ) : null}
       </>
     );
-    const showPay = stage === 'draft' || canRetry;
+    const showPay = canPromote && (stage === 'draft' || canRetry);
     actions =
       showPay || boostCanCancel(boost.status) ? (
         <>
@@ -299,9 +313,11 @@ const BusinessBoostDetailPage: React.FC = () => {
     );
     actions = (
       <>
+{canPromote ? (
         <Button variant="contained" data-testid="boost-fix" disabled={busy} onClick={() => navigate(boostScopedPath('/business/boosts/new', forBusinessId, { boost: boost.id, mode: 'fix' }))}>
           {t('business.boosts.rejected.fix', 'Fix and resubmit')}
         </Button>
+) : null}
         <Button variant="text" data-testid="boost-refund-now" disabled={busy} onClick={() => setConfirmRefund(true)}>
           {t('business.boosts.rejected.refundNow', 'Refund now')}
         </Button>
@@ -353,8 +369,8 @@ const BusinessBoostDetailPage: React.FC = () => {
               <Typography variant="h5" component="p" fontWeight={700}>{money(unspent)}</Typography>
             </Paper>
             <Typography fontWeight={600}>{t('business.boosts.completed.question', 'What would you like to do?')}</Typography>
-            <BoostChoiceCard testId="boost-unspent-extend" selected={choice === 'extend'} title={t('business.boosts.completed.extend', 'Extend my boost')} hint={t('business.boosts.completed.extendHint', 'Keep running with the {{amount}} left', { amount: money(unspent) })} onSelect={() => setChoice('extend')} />
-            <BoostChoiceCard testId="boost-unspent-wallet" selected={choice === 'wallet'} title={t('business.boosts.completed.wallet', 'Refund to my wallet')} hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet.', { amount: money(unspent) })} onSelect={() => setChoice('wallet')} />
+            {canPromote ? (<BoostChoiceCard testId="boost-unspent-extend" selected={choice === 'extend'} title={t('business.boosts.completed.extend', 'Extend my boost')} hint={t('business.boosts.completed.extendHint', 'Keep running with the {{amount}} left', { amount: money(unspent) })} onSelect={() => setChoice('extend')} />) : null}
+            <BoostChoiceCard testId="boost-unspent-wallet" selected={unspentChoice === 'wallet'} title={t('business.boosts.completed.wallet', 'Refund to my wallet')} hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet.', { amount: money(unspent) })} onSelect={() => setChoice('wallet')} />
           </>
         ) : null}
         {statsQ.loading && !statsQ.data ? (
@@ -420,8 +436,8 @@ const BusinessBoostDetailPage: React.FC = () => {
           onClick={() =>
             void act(async () => {
               if (!api) return '';
-              const res = await api.unspent(boost.id, choice);
-              return choice === 'wallet'
+              const res = await api.unspent(boost.id, unspentChoice);
+              return unspentChoice === 'wallet'
                 ? t('business.boosts.completed.refundedDone', '{{amount}} refunded to your wallet.', { amount: money(res?.refunded ?? unspent) })
                 : t('business.boosts.completed.extendedDone', 'Your boost is running again.');
             })
@@ -436,7 +452,7 @@ const BusinessBoostDetailPage: React.FC = () => {
           {busy ? <CircularProgress size={22} /> : t('business.boosts.pause.action', 'Pause boost')}
         </Button>
       );
-    } else if (boostCanResume(boost)) {
+    } else if (canPromote && boostCanResume(boost)) {
       actions = (
         <Button
           variant="contained"
@@ -462,6 +478,16 @@ const BusinessBoostDetailPage: React.FC = () => {
       {back}
       <Stack spacing={2}>
         {onBehalf ? <BoostOnBehalfBanner businessName={(target.data?.name || '').trim()} /> : null}
+        {scopeKnown && !canPromote && (eligibility || eligibilityQ.error) &&
+        (stage === 'draft' || stage === 'awaiting_payment' || stage === 'rejected' || stage === 'paused' || boostOffersUnspentChoice(boost)) ? (
+        <BoostUnavailable
+          eligibility={eligibility}
+          onBehalf={onBehalf}
+          showHistory
+          showBack={false}
+          onRetry={() => void reload({ force: true })}
+        />
+      ) : null}
         {body}
         {done ? <Alert severity="success" data-testid="boost-done">{done}</Alert> : null}
         {error ? <Alert severity="error" data-testid="boost-error">{error}</Alert> : null}

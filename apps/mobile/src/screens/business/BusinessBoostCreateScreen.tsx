@@ -20,7 +20,9 @@ import {
   invalidateBoost,
   locationCanBoost,
   storeBoost,
+  storeBoostEligibility,
   useBoost,
+  useBoostEligibility,
   useBoostCatalogPreview,
   useBoostPackages,
   useBoostTarget,
@@ -33,6 +35,8 @@ import {
 } from '../../components/business/boosts/BoostParts';
 import { BoostAreaSelector } from '../../components/business/boosts/BoostAreaSelector';
 import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
+import { BoostUnavailable } from '../../components/business/boosts/BoostUnavailable';
+import { eligibilityFromBoostError } from '../../utils/boostEligibility';
 import { getCountryStateCity } from '../../utils/countryStateCityLoader';
 import { useOrderStripePayment } from '../../hooks/useOrderStripePayment';
 import { boostErrorStatus, pollBoostAfterCardPayment } from '../../utils/boostPayment';
@@ -129,11 +133,15 @@ export default function BusinessBoostCreateScreen() {
   const forBusinessId = routeBusinessId ?? (scopeKnown && resumeId ? boostOnBehalfBusinessId(null, boost?.business_id, me?.business?.id) : null);
   const onBehalf = !!forBusinessId;
   const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
-  const packages = useBoostPackages(scopeKnown, forBusinessId);
   // Stores to promote, for the own business and for another business (superuser), from
-  // GET /business-boosts/target: one request that also says which stores have active items.
+  // GET /business-boosts/target: one request that also says which stores have active items
+  // and whether the business can boost. Packages and products load only when it can.
   const target = useBoostTarget(forBusinessId, scopeKnown, true);
-  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
+  const eligibilityQ = useBoostEligibility(forBusinessId, 'passive');
+  const eligibility = scopeKnown ? (eligibilityQ.data ?? target.data?.eligibility ?? null) : null;
+  const canPromote = eligibility?.eligible === true;
+  const packages = useBoostPackages(scopeKnown && canPromote, forBusinessId);
+  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown && canPromote, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -285,6 +293,8 @@ export default function BusinessBoostCreateScreen() {
       setBoostId(created.id);
       setStep('preview');
     } catch (e) {
+      const blocked = eligibilityFromBoostError(e);
+      if (blocked) storeBoostEligibility(blocked, forBusinessId);
       setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
     } finally {
       setBusy(null);
@@ -304,6 +314,8 @@ export default function BusinessBoostCreateScreen() {
       }
       setStep('pay');
     } catch (e) {
+      const blocked = eligibilityFromBoostError(e);
+      if (blocked) storeBoostEligibility(blocked, forBusinessId);
       setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
     } finally {
       setBusy(null);
@@ -349,6 +361,8 @@ export default function BusinessBoostCreateScreen() {
       }
       goToDetail();
     } catch (e) {
+      const blocked = eligibilityFromBoostError(e);
+      if (blocked) storeBoostEligibility(blocked, forBusinessId);
       if (boostErrorStatus(e) === 409) {
         setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
       } else {
@@ -389,11 +403,30 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
-  const loading = !scopeKnown || (!resumeId && (packages.loading || locationsLoading)) || (resumeId && boostQ.loading) || (onBehalf && target.loading && !target.data);
+  const targetPending = !target.data && !target.error;
+  const loading = !scopeKnown || targetPending || (canPromote && !resumeId && (packages.loading || locationsLoading)) || (resumeId && boostQ.loading) || (onBehalf && target.loading && !target.data);
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
         <ActivityIndicator />
+      </View>
+    );
+  }
+  if (!canPromote) {
+    return (
+      <View style={[styles.flex, { backgroundColor: colors.pageBackground, padding: spacing.md, gap: spacing.sm }]}>
+        {onBehalf ? <BoostOnBehalfBanner businessName={bannerName} /> : null}
+        <BoostUnavailable
+          eligibility={target.error && !target.data ? null : eligibility}
+          onBehalf={onBehalf}
+          onRetry={() => void target.reload({ force: true })}
+        >
+          {boostId ? (
+            <Button testID="boost-unavailable-existing" mode="outlined" onPress={goToDetail}>
+              {t('business.boosts.list.viewExisting', 'View this boost')}
+            </Button>
+          ) : null}
+        </BoostUnavailable>
       </View>
     );
   }

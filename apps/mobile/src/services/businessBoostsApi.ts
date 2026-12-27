@@ -1,5 +1,6 @@
 import { apiRequest } from './apiClient';
 import type { BoostCurrency, BoostStatus, BoostTargetMode } from '../utils/businessBoosts';
+import type { BoostEligibility } from '../utils/boostEligibility';
 
 /** Business boost ads API (apps/backend/src/business-boosts). */
 
@@ -145,6 +146,7 @@ export type BoostTargetLocation = {
 };
 export type BoostTarget = {
   id: string;
+  eligibility?: BoostEligibility;
   name: string;
   /** Location a new boost should default to: primary if it has active items, else the first that has some, else null. */
   default_location_id?: string | null;
@@ -219,6 +221,21 @@ export function withBoostBusiness(path: string, businessId?: string | null): str
 }
 
 export const businessBoostsApi = {
+  eligibility: (businessId?: string | null) => get<BoostEligibility>(withBoostBusiness('/business-boosts/eligibility', businessId)),
+  listWithEligibility: async (limit = 30, businessId?: string | null) => {
+    const res = await apiRequest<Envelope<BusinessBoost[]> & { eligibility?: BoostEligibility }>(
+      withBoostBusiness('/business-boosts?limit=' + limit + '&includeEligibility=true', businessId),
+      { method: 'GET' }
+    );
+    return { data: res.data, eligibility: res.eligibility };
+  },
+  getWithEligibility: async (boostId: string) => {
+    const res = await apiRequest<Envelope<BusinessBoost> & { eligibility?: BoostEligibility }>(
+      id(boostId) + '?includeEligibility=true',
+      { method: 'GET' }
+    );
+    return { data: res.data, eligibility: res.eligibility };
+  },
   packages: (businessId?: string | null) => get<BoostPackage[]>(withBoostBusiness('/business-boosts/packages', businessId)),
   list: (limit = 20, businessId?: string | null) => get<BusinessBoost[]>(withBoostBusiness('/business-boosts?limit=' + limit, businessId)),
   get: (boostId: string) => get<BusinessBoost>(id(boostId)),
