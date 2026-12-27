@@ -1,14 +1,26 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Cron } from '@nestjs/schedule';
 import type { RedisClientType } from 'redis';
 import {
   createAppRedisClient,
   isRedisConnectionNoise,
 } from '../common/redis-client.util';
 import type { Configuration } from '../config/configuration';
+import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
+  MAX_URL_IMPORT_PRODUCTS,
+  URL_IMPORT_ERROR_CODES,
   URL_IMPORT_RATE_LIMIT_PER_HOUR,
   URL_IMPORT_RATE_LIMIT_WINDOW_MS,
+  URL_IMPORT_SESSION_CLEANUP_BATCH,
+  URL_IMPORT_SESSION_MAX_BYTES,
+  URL_IMPORT_SESSION_STALE_JOB_MS,
   URL_IMPORT_SESSION_TTL_SECONDS,
 } from './url-import.constants';
 import type { UrlImportSession } from './url-import.types';
@@ -16,6 +28,194 @@ import type { UrlImportSession } from './url-import.types';
 const SESSION_KEY_PREFIX = 'url_import:session:';
 const RATE_LIMIT_KEY_PREFIX = 'url_import:ratelimit:';
 const MIN_RETRY_AFTER_SECONDS = 60;
+const SESSION_UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const GET_SESSION = `
+  query GetUrlImportSession($id: uuid!) {
+    url_import_sessions_by_pk(id: $id) {
+      id
+      business_id
+      payload
+      expires_at
+    }
+  }
+`;
+
+const SAVE_SESSION = `
+  mutation SaveUrlImportSession($object: url_import_sessions_insert_input!) {
+    insert_url_import_sessions_one(
+      object: $object,
+      on_conflict: {
+        constraint: url_import_sessions_pkey,
+        update_columns: [payload, create_status, updated_at]
+      }
+    ) {
+      id
+    }
+  }
+`;
+
+const INSERT_LEGACY_SESSION = `
+  mutation InsertLegacyUrlImportSession($object: url_import_sessions_insert_input!) {
+    insert_url_import_sessions_one(
+      object: $object,
+      on_conflict: {
+        constraint: url_import_sessions_pkey,
+        update_columns: []
+      }
+    ) {
+      id
+    }
+  }
+`;
+
+const CLAIM_SESSION_CREATE = `
+  mutation ClaimUrlImportSessionCreate(
+    $id: uuid!
+    $businessId: uuid!
+    $now: timestamptz!
+    $staleBefore: timestamptz!
+    $payload: jsonb!
+    $updatedAt: timestamptz!
+  ) {
+    update_url_import_sessions(
+      where: {
+        id: { _eq: $id }
+        business_id: { _eq: $businessId }
+        expires_at: { _gt: $now }
+        _or: [
+          { create_status: { _neq: "creating" } }
+          { create_status: { _eq: "creating" }, updated_at: { _lt: $staleBefore } }
+        ]
+      }
+      _set: { payload: $payload, create_status: "creating", updated_at: $updatedAt }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
+const LIST_EXPIRED_SESSIONS = `
+  query ListExpiredUrlImportSessions($now: timestamptz!, $limit: Int!) {
+    url_import_sessions(
+      where: { expires_at: { _lte: $now } }
+      order_by: { expires_at: asc }
+      limit: $limit
+    ) {
+      id
+    }
+  }
+`;
+
+const DELETE_EXPIRED_SESSIONS = `
+  mutation DeleteExpiredUrlImportSessions($ids: [uuid!]!, $now: timestamptz!) {
+    delete_url_import_sessions(
+      where: { id: { _in: $ids }, expires_at: { _lte: $now } }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
+interface SessionRow {
+  id: string;
+  business_id: string;
+  payload: UrlImportSession;
+  expires_at: string;
+}
+
+export class UrlImportSessionTooLargeError extends Error {
+  constructor() {
+    super('URL import session exceeds the storage limit.');
+    this.name = 'UrlImportSessionTooLargeError';
+  }
+}
+
+// PostgreSQL jsonb rejects NUL characters and unpaired UTF-16 surrogates.
+const NUL = String.fromCharCode(0);
+const UNPAIRED_SURROGATES = /[\uD800-\uDFFF]/gu;
+
+function hasInvalidJsonChars(value: string): boolean {
+  return value.includes(NUL) || /[\uD800-\uDFFF]/u.test(value);
+}
+
+function cleanJsonString(value: string): string {
+  return value.split(NUL).join('').replace(UNPAIRED_SURROGATES, '');
+}
+
+function sanitizePayload(payload: UrlImportSession): UrlImportSession {
+  const clean = JSON.parse(
+    JSON.stringify(payload, (_key, value) =>
+      typeof value === 'string' ? cleanJsonString(value) : value
+    )
+  ) as UrlImportSession;
+
+  // Never turn an invalid URL into a different, fetchable URL.
+  for (let i = 0; i < payload.candidates.length; i++) {
+    const original = payload.candidates[i];
+    const target = clean.candidates[i];
+    if (
+      original.sourceImageUrl &&
+      hasInvalidJsonChars(original.sourceImageUrl)
+    ) {
+      target.sourceImageUrl = null;
+      target.previewPath = null;
+    }
+    if (original.productUrl && hasInvalidJsonChars(original.productUrl)) {
+      target.productUrl = null;
+    }
+  }
+  if (payload.finalUrl && hasInvalidJsonChars(payload.finalUrl)) {
+    clean.finalUrl = null;
+  }
+  if (hasInvalidJsonChars(payload.sourceUrl)) {
+    throw new Error('URL import session contains an invalid source URL.');
+  }
+  return clean;
+}
+
+function sessionExpiry(session: UrlImportSession): number {
+  const created = Date.parse(session.createdAt);
+  if (!Number.isFinite(created)) {
+    throw new Error('URL import session has an invalid creation time.');
+  }
+  return created + URL_IMPORT_SESSION_TTL_SECONDS * 1000;
+}
+
+function isStale(session: UrlImportSession): boolean {
+  const updated = Date.parse(session.updatedAt);
+  return (
+    Number.isFinite(updated) &&
+    Date.now() - updated > URL_IMPORT_SESSION_STALE_JOB_MS
+  );
+}
+
+// Background work does not survive a process restart. Expose a retryable state
+// instead of leaving a durable session stuck in progress.
+function recoverInterruptedJob(session: UrlImportSession): UrlImportSession {
+  if (!isStale(session)) return session;
+  if (session.status === 'scanning' || session.status === 'queued') {
+    return {
+      ...session,
+      status: 'failed',
+      progress: 100,
+      stage: 'failed',
+      errorCode: URL_IMPORT_ERROR_CODES.FETCH_FAILED,
+      errorMessage:
+        'The scan was interrupted. Paste the link again to start a new scan.',
+    };
+  }
+  if (session.createStatus === 'creating') {
+    return {
+      ...session,
+      createStatus: session.createResults.some((r) => r.status === 'created')
+        ? 'partial'
+        : 'failed',
+    };
+  }
+  return session;
+}
 
 // Atomic so concurrent refunds can never create a negative counter.
 // DECR preserves the existing expiry; the key is removed when it reaches zero.
@@ -39,13 +239,13 @@ function toRetryAfterSeconds(ms: number): number {
 export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(UrlImportSessionStore.name);
   private redis: RedisClientType | null = null;
-  private readonly memorySessions = new Map<
-    string,
-    { session: UrlImportSession; expiresAt: number }
-  >();
+  private readonly writes = new Map<string, Promise<unknown>>();
   private readonly memoryRateLimits = new Map<string, number[]>();
 
-  constructor(private readonly configService: ConfigService<Configuration>) {}
+  constructor(
+    private readonly configService: ConfigService<Configuration>,
+    private readonly hasura: HasuraSystemService
+  ) {}
 
   async onModuleInit(): Promise<void> {
     const redisCfg = this.configService.get('redis', { infer: true });
@@ -59,14 +259,17 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
       });
       client.on('error', (err) => {
         if (!isRedisConnectionNoise(err)) {
-          this.logger.warn('URL import Redis error: ' + String(err?.message ?? err));
+          this.logger.warn(
+            'URL import Redis error: ' + String(err?.message ?? err)
+          );
         }
       });
       await client.connect();
       this.redis = client;
     } catch (err: any) {
       this.logger.warn(
-        'URL import falling back to in-memory session store: ' + String(err?.message ?? err)
+        'URL import falling back to in-memory rate limiter: ' +
+          String(err?.message ?? err)
       );
       this.redis = null;
     }
@@ -83,44 +286,197 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async saveSession(session: UrlImportSession): Promise<void> {
-    const key = SESSION_KEY_PREFIX + session.sessionId;
-    const expiresAt = Date.now() + URL_IMPORT_SESSION_TTL_SECONDS * 1000;
-    this.memorySessions.set(session.sessionId, { session, expiresAt });
-    this.pruneMemorySessions();
-    if (this.redis?.isReady) {
-      try {
-        await this.redis.set(key, JSON.stringify(session), {
-          EX: URL_IMPORT_SESSION_TTL_SECONDS,
-        });
-      } catch (err: any) {
-        if (!isRedisConnectionNoise(err)) {
-          this.logger.warn('Failed to persist url-import session to Redis');
-        }
-      }
+  private prepareRow(session: UrlImportSession) {
+    if (session.candidates.length > MAX_URL_IMPORT_PRODUCTS) {
+      throw new UrlImportSessionTooLargeError();
     }
+    const expires = sessionExpiry(session);
+    let payload = sanitizePayload(session);
+    let size = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+    if (size > URL_IMPORT_SESSION_MAX_BYTES) {
+      const shorten = (value: string | null, max: number): string | null =>
+        value == null
+          ? null
+          : cleanJsonString(value.slice(0, max));
+      payload = {
+        ...payload,
+        candidates: payload.candidates.map((candidate) => ({
+          ...candidate,
+          name: shorten(candidate.name, 200) ?? '',
+          description: shorten(candidate.description, 1500) ?? '',
+          brand: shorten(candidate.brand, 120),
+          categoryHint: shorten(candidate.categoryHint, 120),
+          sku: shorten(candidate.sku, 80),
+          existingItemName: shorten(candidate.existingItemName, 200),
+        })),
+        createResults: payload.createResults.map((result) => ({
+          ...result,
+          ...(result.name !== undefined
+            ? { name: shorten(result.name, 200) ?? '' }
+            : {}),
+          ...(result.error !== undefined
+            ? { error: shorten(result.error, 500) ?? '' }
+            : {}),
+        })),
+      };
+      size = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+    }
+    if (size > URL_IMPORT_SESSION_MAX_BYTES) {
+      throw new UrlImportSessionTooLargeError();
+    }
+    return {
+      id: session.sessionId,
+      business_id: session.businessId,
+      payload,
+      create_status: session.createStatus,
+      created_at: session.createdAt,
+      updated_at: session.updatedAt,
+      expires_at: new Date(expires).toISOString(),
+    };
+  }
+
+  // Batch creation saves progress from several workers. Keep writes for one
+  // session ordered so an earlier progress update cannot overwrite completion.
+  private enqueue<T>(
+    sessionId: string,
+    operation: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.writes.get(sessionId) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(operation);
+    const tracked = current.finally(() => {
+      if (this.writes.get(sessionId) === tracked) {
+        this.writes.delete(sessionId);
+      }
+    });
+    this.writes.set(sessionId, tracked);
+    return tracked;
+  }
+
+  async saveSession(session: UrlImportSession): Promise<void> {
+    await this.enqueue(session.sessionId, async () => {
+      const object = this.prepareRow(session);
+      if (Date.parse(object.expires_at) <= Date.now()) {
+        throw new Error('Cannot save an expired URL import session.');
+      }
+      const result = await this.hasura.executeMutation<{
+        insert_url_import_sessions_one: { id: string } | null;
+      }>(SAVE_SESSION, { object });
+      if (!result?.insert_url_import_sessions_one) {
+        throw new Error('Failed to persist URL import session.');
+      }
+    });
+  }
+
+  async claimCreate(session: UrlImportSession): Promise<boolean> {
+    return this.enqueue(session.sessionId, async () => {
+      const object = this.prepareRow(session);
+      const now = Date.now();
+      const result = await this.hasura.executeMutation<{
+        update_url_import_sessions: { affected_rows: number } | null;
+      }>(CLAIM_SESSION_CREATE, {
+        id: session.sessionId,
+        businessId: session.businessId,
+        now: new Date(now).toISOString(),
+        staleBefore: new Date(
+          now - URL_IMPORT_SESSION_STALE_JOB_MS
+        ).toISOString(),
+        payload: object.payload,
+        updatedAt: object.updated_at,
+      });
+      return (result?.update_url_import_sessions?.affected_rows ?? 0) === 1;
+    });
+  }
+
+  private async loadRow(sessionId: string): Promise<SessionRow | null> {
+    const data = await this.hasura.executeQuery<{
+      url_import_sessions_by_pk: SessionRow | null;
+    }>(GET_SESSION, { id: sessionId });
+    return data?.url_import_sessions_by_pk ?? null;
+  }
+
+  private fromRow(row: SessionRow): UrlImportSession | null {
+    const expires = Date.parse(row.expires_at);
+    if (!Number.isFinite(expires) || expires <= Date.now()) return null;
+    const session = row.payload;
+    if (
+      !session ||
+      session.sessionId !== row.id ||
+      session.businessId !== row.business_id
+    ) {
+      return null;
+    }
+    return recoverInterruptedJob(session);
   }
 
   async getSession(sessionId: string): Promise<UrlImportSession | null> {
+    if (!SESSION_UUID_RE.test(sessionId)) return null;
+    const row = await this.loadRow(sessionId);
+    if (row) return this.fromRow(row);
+
+    // Rolling-deploy compatibility for sessions created by the previous backend.
+    // New sessions are never written to Redis or process memory.
     if (this.redis?.isReady) {
+      let legacy: UrlImportSession | null = null;
       try {
         const raw = await this.redis.get(SESSION_KEY_PREFIX + sessionId);
-        if (raw) {
-          return JSON.parse(raw) as UrlImportSession;
-        }
+        if (raw) legacy = JSON.parse(raw) as UrlImportSession;
       } catch (err: any) {
         if (!isRedisConnectionNoise(err)) {
-          this.logger.warn('Failed to read url-import session from Redis');
+          this.logger.warn(
+            'Failed to read legacy url-import session from Redis'
+          );
         }
       }
+      if (
+        legacy &&
+        legacy.sessionId === sessionId &&
+        Number.isFinite(Date.parse(legacy.createdAt)) &&
+        sessionExpiry(legacy) > Date.now()
+      ) {
+        // Leave in-flight work to the old instance until it finishes.
+        if (
+          (legacy.status === 'scanning' ||
+            legacy.status === 'queued' ||
+            legacy.createStatus === 'creating') &&
+          !isStale(legacy)
+        ) {
+          return legacy;
+        }
+        await this.hasura.executeMutation(INSERT_LEGACY_SESSION, {
+          object: this.prepareRow(legacy),
+        });
+        const copied = await this.loadRow(sessionId);
+        return copied ? this.fromRow(copied) : null;
+      }
     }
-    const mem = this.memorySessions.get(sessionId);
-    if (!mem) return null;
-    if (mem.expiresAt < Date.now()) {
-      this.memorySessions.delete(sessionId);
-      return null;
+    return null;
+  }
+
+  @Cron('*/15 * * * *')
+  async cleanupExpiredSessions(): Promise<void> {
+    try {
+      const now = new Date().toISOString();
+      for (let batch = 0; batch < 10; batch++) {
+        const data = await this.hasura.executeQuery<{
+          url_import_sessions: { id: string }[];
+        }>(LIST_EXPIRED_SESSIONS, {
+          now,
+          limit: URL_IMPORT_SESSION_CLEANUP_BATCH,
+        });
+        const ids = (data?.url_import_sessions ?? []).map((row) => row.id);
+        if (ids.length === 0) return;
+        await this.hasura.executeMutation(DELETE_EXPIRED_SESSIONS, {
+          ids,
+          now,
+        });
+        if (ids.length < URL_IMPORT_SESSION_CLEANUP_BATCH) return;
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        'Failed to clean up expired URL import sessions: ' +
+          String(err?.message ?? err)
+      );
     }
-    return mem.session;
   }
 
   async checkAndRecordScanRateLimit(businessId: string): Promise<{
@@ -206,14 +562,6 @@ export class UrlImportSessionStore implements OnModuleInit, OnModuleDestroy {
       if (timestamps.length === 0) {
         this.memoryRateLimits.delete(businessId);
       }
-    }
-  }
-
-  private pruneMemorySessions(): void {
-    if (this.memorySessions.size < 200) return;
-    const now = Date.now();
-    for (const [id, entry] of this.memorySessions.entries()) {
-      if (entry.expiresAt < now) this.memorySessions.delete(id);
     }
   }
 }

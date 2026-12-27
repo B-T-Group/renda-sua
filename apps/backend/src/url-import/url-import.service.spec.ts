@@ -307,6 +307,10 @@ describe('UrlImportService session ownership and scan guards', () => {
         sessions.set(s.sessionId, JSON.parse(JSON.stringify(s)));
       }),
       getSession: jest.fn(async (id: string) => sessions.get(id) ?? null),
+      claimCreate: jest.fn(async (s: UrlImportSession) => {
+        sessions.set(s.sessionId, JSON.parse(JSON.stringify(s)));
+        return true;
+      }),
       refundScanRateLimit: jest.fn().mockResolvedValue(undefined),
     };
     const bedrock = { complete: jest.fn() };
