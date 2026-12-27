@@ -57,14 +57,26 @@ export class BusinessBoostsController {
   @ApiOperation({ summary: 'Up to 10 of the business products the boost carousel can show (never alcohol); empty means nothing to boost' })
   async catalogPreview(@Query('businessId') requestedBusinessId?: string) {
     const { businessId } = await this.boostScope.resolveBoostScope(await this.caller(), requestedBusinessId);
+    await this.boosts.assertEligible(businessId);
     return { success: true, data: await this.boostCatalog.previewForBusiness(businessId) };
+  }
+
+  @Get('eligibility')
+  @ApiOperation({ summary: 'Whether the business can boost: at least 5 items and a country with online payments' })
+  async eligibility(@Query('businessId') requestedBusinessId?: string) {
+    const { businessId } = await this.boostScope.resolveBoostScope(await this.caller(), requestedBusinessId);
+    return { success: true, data: await this.boosts.getEligibility(businessId) };
   }
 
   @Get('target')
   @ApiOperation({ summary: 'The business and its active stores for the boost create screen (a superuser may pass any businessId)' })
   async target(@Query('businessId') requestedBusinessId?: string) {
     const { businessId } = await this.boostScope.resolveBoostScope(await this.caller(), requestedBusinessId);
-    return { success: true, data: await this.boostScope.getTarget(businessId) };
+    const [target, eligibility] = await Promise.all([
+      this.boostScope.getTarget(businessId),
+      this.boosts.getEligibility(businessId),
+    ]);
+    return { success: true, data: { ...target, eligibility } };
   }
 
   @Post()
@@ -76,18 +88,32 @@ export class BusinessBoostsController {
 
   @Get()
   @ApiOperation({ summary: 'List the business boosts, newest first' })
-  async list(@Query('limit') limit?: string, @Query('offset') offset?: string, @Query('businessId') requestedBusinessId?: string) {
+  async list(
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string,
+    @Query('businessId') requestedBusinessId?: string,
+    @Query('includeEligibility') includeEligibility?: string
+  ) {
     const { businessId } = await this.boostScope.resolveBoostScope(await this.caller(), requestedBusinessId);
-    return {
-      success: true,
-      data: await this.boosts.listForBusiness(businessId, Number(limit) || 20, Number(offset) || 0),
-    };
+    const list = this.boosts.listForBusiness(businessId, Number(limit) || 20, Number(offset) || 0);
+    if (includeEligibility === 'true') {
+      const [data, eligibility] = await Promise.all([list, this.boosts.getEligibility(businessId)]);
+      return { success: true, data, eligibility };
+    }
+    return { success: true, data: await list };
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'One boost of the business' })
-  async get(@Param('id') id: string) {
+  async get(@Param('id') id: string, @Query('includeEligibility') includeEligibility?: string) {
     const businessId = await this.boostScope.resolveBoostBusinessForId(await this.caller(), id);
+    if (includeEligibility === 'true') {
+      const [data, eligibility] = await Promise.all([
+        this.boosts.getForBusiness(businessId, id),
+        this.boosts.getEligibility(businessId),
+      ]);
+      return { success: true, data, eligibility };
+    }
     return { success: true, data: await this.boosts.getForBusiness(businessId, id) };
   }
 

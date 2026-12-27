@@ -8,7 +8,7 @@ const U = '11111111-1111-4111-8111-111111111111';
 describe('BoostLifecycleService (pause / resume)', () => {
   let meta: StubMetaMarketingClient;
   const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn().mockResolvedValue({}) };
-  const boosts = { transition: jest.fn(), getPublicBoost: jest.fn() };
+  const boosts = { transition: jest.fn(), getPublicBoost: jest.fn(), assertEligible: jest.fn().mockResolvedValue(undefined) };
   const boostMeta = { pause: jest.fn().mockResolvedValue(undefined) };
   let service: BoostLifecycleService;
   let row: Record<string, unknown>;

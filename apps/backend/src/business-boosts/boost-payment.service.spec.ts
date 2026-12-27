@@ -13,7 +13,7 @@ describe('BoostPaymentService (money)', () => {
     }),
     executeMutation: jest.fn().mockResolvedValue({ update_business_boosts: { affected_rows: 1 } }),
   };
-  const boosts = { transition: jest.fn().mockResolvedValue(true) };
+  const boosts = { transition: jest.fn().mockResolvedValue(true), assertEligible: jest.fn().mockResolvedValue(undefined) };
   const boostMeta = { archive: jest.fn().mockResolvedValue(undefined) };
   const meta = { kind: 'stub', activate: jest.fn(), updateAdSetSchedule: jest.fn(), setStatus: jest.fn().mockResolvedValue(undefined) };
   const accounts = {
@@ -594,7 +594,7 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
     }),
     executeMutation: jest.fn().mockResolvedValue({ update_business_boosts: { affected_rows: 1 } }),
   };
-  const boosts = { transition: jest.fn().mockResolvedValue(true) };
+  const boosts = { transition: jest.fn().mockResolvedValue(true), assertEligible: jest.fn().mockResolvedValue(undefined) };
   const accounts = { registerPaymentIfNotExists: jest.fn(), registerDepositIfNotExists: jest.fn().mockResolvedValue({ success: true }) };
   const routing = { resolveRailForBusiness: jest.fn().mockResolvedValue('stripe') };
   const stripe = {
