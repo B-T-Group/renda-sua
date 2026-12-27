@@ -3,7 +3,6 @@ import { agentApi } from '../services/agentApi';
 import { useStore } from '../stores/RootStore';
 import type { Order } from '../types/agent';
 import {
-  COMPLETED_ORDER_STATUSES,
   partitionOrdersByActivity,
   TERMINAL_ORDER_STATUSES,
 } from '../utils/orderListGrouping';
@@ -22,47 +21,6 @@ function categorizeOrders<T extends Order>(orders: T[]) {
 export const ACTIVE_AGENT_ORDERS_FILTER = JSON.stringify({
   current_status: { _nin: TERMINAL_ORDER_STATUSES },
 });
-
-/** Valid enum values only (no `completed` alias) so the `_in` query cannot fail. */
-const FINISHED_DELIVERY_FILTER = JSON.stringify({
-  current_status: {
-    _in: COMPLETED_ORDER_STATUSES.filter((status) => status !== 'completed'),
-  },
-});
-
-/**
- * Whether the agent has ever finished a delivery: one row at most, instead of
- * downloading the whole history to read `.length`.
- */
-export async function fetchAgentHasCompletedDelivery(): Promise<boolean> {
-  const res = await agentApi.orders.getList(FINISHED_DELIVERY_FILTER, 1);
-  return !!res.success && (res.orders?.length ?? 0) > 0;
-}
-
-/** Has-completed flag for the activation checklist (one-row probe, refreshable). */
-export function useAgentHasCompletedDelivery(enabled: boolean) {
-  const [hasCompleted, setHasCompleted] = useState(false);
-  const [settled, setSettled] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = useCallback(async () => {
-    if (!enabled) return;
-    try {
-      setHasCompleted(await fetchAgentHasCompletedDelivery());
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load delivery history');
-    } finally {
-      setSettled(true);
-    }
-  }, [enabled]);
-  useEffect(() => {
-    if (!enabled) return;
-    void refresh();
-  }, [refresh, enabled]);
-  // `enabled && !settled` is true on the same render the Deliveries tab is selected,
-  // so the checklist never sees a false "not completed" default.
-  return { hasCompleted, loading: enabled && !settled, error, refresh };
-}
 
 /**
  * Agent orders. `activeOnly` (Home) asks the server for orders still in play

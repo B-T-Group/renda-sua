@@ -8,6 +8,13 @@ import { useStore } from '../stores/RootStore';
  * Turning availability off is rejected by the backend while the agent has
  * active orders; that error is surfaced through `error`.
  */
+const availabilityListeners = new Set<(available: boolean) => void>();
+
+/** Keep mounted availability controls in sync without another request. */
+export function notifyAgentAvailabilityChanged(available: boolean) {
+  availabilityListeners.forEach((listener) => listener(available));
+}
+
 export function useAgentAvailability() {
   const { auth, persona } = useStore();
   const enabled =
@@ -61,7 +68,23 @@ export function useAgentAvailability() {
     }
   }, []);
 
+  useEffect(() => {
+    const listener = (next: boolean) => setAvailableState(next);
+    availabilityListeners.add(listener);
+    return () => {
+      availabilityListeners.delete(listener);
+    };
+  }, []);
+
   const clearError = useCallback(() => setError(null), []);
 
-  return { enabled, available, loading, saving, error, setAvailable, clearError };
+  return {
+    enabled,
+    available,
+    loading,
+    saving,
+    error,
+    setAvailable,
+    clearError,
+  };
 }

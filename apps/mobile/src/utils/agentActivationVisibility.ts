@@ -1,9 +1,8 @@
 /**
  * Whether the agent Deliveries-tab activation checklist may render.
  *
- * Incomplete defaults (unverified, no payout, no first delivery) must not be
- * trusted until every remote input has settled; otherwise a complete account
- * flashes the card while probes are still in flight.
+ * Incomplete defaults must not be trusted until every remote input has settled;
+ * otherwise a complete account flashes the card while probes are still in flight.
  */
 
 export type AgentActivationRemoteState = {
@@ -21,15 +20,18 @@ export type AgentActivationRemoteState = {
   phonesError: string | null;
   hasVerifiedPhone: boolean;
 
-  completedLoading: boolean;
-  completedError: string | null;
-  hasCompletedDelivery: boolean;
-
   availabilitySettled: boolean;
   availabilityDone: boolean;
+
+  vehicleTypeId?: string | null;
+  confirmedVehicle?: string | null;
 };
 
-export type AgentActivationVisibility = 'loading' | 'error' | 'hidden' | 'visible';
+export type AgentActivationVisibility =
+  | 'loading'
+  | 'error'
+  | 'hidden'
+  | 'visible';
 
 export function agentActivationRemoteStatus(
   s: Pick<
@@ -41,18 +43,22 @@ export function agentActivationRemoteStatus(
     | 'isStripeRail'
     | 'phonesSettled'
     | 'phonesError'
-    | 'completedLoading'
-    | 'completedError'
   >
 ): 'loading' | 'error' | 'ready' {
-  if (s.verificationLoading || !s.stripeSettled || s.completedLoading) {
-    return 'loading';
-  }
+  if (s.verificationLoading || !s.stripeSettled) return 'loading';
   if (!s.isStripeRail && !s.phonesSettled) return 'loading';
 
-  if (s.verificationError || s.stripeError || s.completedError) return 'error';
+  if (s.verificationError || s.stripeError) return 'error';
   if (!s.isStripeRail && s.phonesError) return 'error';
   return 'ready';
+}
+
+/** Signup saves "other" by default, so that value needs an explicit confirmation. */
+export function isAgentVehicleConfirmed(
+  s: Pick<AgentActivationRemoteState, 'vehicleTypeId' | 'confirmedVehicle'>
+): boolean {
+  if (s.confirmedVehicle) return true;
+  return !!s.vehicleTypeId && s.vehicleTypeId !== 'other';
 }
 
 export function agentActivationStepsComplete(
@@ -64,21 +70,19 @@ export function agentActivationStepsComplete(
     | 'stripeReady'
     | 'hasVerifiedPhone'
     | 'availabilityDone'
-    | 'hasCompletedDelivery'
+    | 'vehicleTypeId'
+    | 'confirmedVehicle'
   >
 ): boolean {
   const identityDone = s.isStripeRail
     ? true
     : s.isVerified || s.idDocumentStatus === 'approved';
   const payoutDone = s.isStripeRail ? !!s.stripeReady : s.hasVerifiedPhone;
-  const vehicleDone = s.isStripeRail ? payoutDone : identityDone;
-  const availableDone = s.availabilityDone || s.hasCompletedDelivery;
   return (
     identityDone &&
     payoutDone &&
-    vehicleDone &&
-    availableDone &&
-    s.hasCompletedDelivery
+    isAgentVehicleConfirmed(s) &&
+    s.availabilityDone
   );
 }
 
@@ -89,4 +93,31 @@ export function agentActivationVisibility(
   if (remote !== 'ready') return remote;
   if (!s.availabilitySettled) return 'loading';
   return agentActivationStepsComplete(s) ? 'hidden' : 'visible';
+}
+
+/** Keep guiding agents who became verified during setup; skip previously verified agents. */
+export function shouldMountAgentActivation(input: {
+  profileLoaded: boolean;
+  knownVerified: boolean;
+  progressSettled: boolean;
+  started: boolean;
+  completed: boolean;
+}): boolean {
+  if (!input.profileLoaded) return false;
+  if (input.completed) return false;
+  if (!input.knownVerified) return true;
+  return input.progressSettled && input.started;
+}
+
+export function shouldShowAgentStayNearbyTip(input: {
+  showDeliveriesView: boolean;
+  activationCompleted: boolean;
+  activationVisibility: AgentActivationVisibility | null;
+}): boolean {
+  return (
+    input.showDeliveriesView &&
+    input.activationCompleted &&
+    (input.activationVisibility === null ||
+      input.activationVisibility === 'hidden')
+  );
 }
