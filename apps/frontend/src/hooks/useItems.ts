@@ -422,7 +422,17 @@ export const useItems = (
   const updateItem = useCallback(
     async (
       id: string,
-      itemData: Partial<CreateItemData>,
+      itemData: Omit<
+        Partial<CreateItemData>,
+        'brand_id' | 'weight' | 'weight_unit' | 'dimensions' | 'color' | 'model'
+      > & {
+        brand_id?: string | null;
+        weight?: number | null;
+        weight_unit?: string | null;
+        dimensions?: string | null;
+        color?: string | null;
+        model?: string | null;
+      },
       options?: { skipRefetch?: boolean }
     ) => {
       try {

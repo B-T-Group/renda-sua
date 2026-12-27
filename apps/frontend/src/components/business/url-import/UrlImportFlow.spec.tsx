@@ -25,6 +25,11 @@ jest.mock('notistack', () => ({
   useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar }),
 }));
 
+const mockGraphQLClient = { request: jest.fn() };
+jest.mock('../../../hooks/useGraphQLClient', () => ({
+  useGraphQLClient: () => ({ client: mockGraphQLClient, isLoading: false }),
+}));
+
 const mockUpdateItem = jest.fn();
 const mockQuickPublishItem = jest.fn();
 jest.mock('../../../hooks/useItems', () => ({
@@ -344,5 +349,119 @@ describe('UrlImportCreateReviewStep', () => {
       });
       expect(screen.getByTestId('url-import-confirmation-card')).toBeTruthy();
     });
+  });
+
+  it('shows saved autofill details and publishes only the merchant changes', async () => {
+    const mockRequest = jest.fn().mockResolvedValue({
+      item_categories: [
+        {
+          id: 1,
+          name: 'Fashion',
+          item_sub_categories: [
+            { id: 11, name: 'Bags' },
+            { id: 12, name: 'Shoes' },
+          ],
+        },
+      ],
+    });
+    mockGraphQLClient.request = mockRequest;
+
+    render(
+      <UrlImportCreateReviewStep
+        session={mockSession}
+        selectedCandidates={[candidates[0]]}
+        priceOverrides={{}}
+        createStatus={{
+          sessionId: 's1',
+          createStatus: 'completed',
+          createProgress: 100,
+          createTotalSelected: 1,
+          createCompletedCount: 1,
+          createResults: [
+            {
+              candidateId: 'c1',
+              status: 'created',
+              itemId: 'item-1',
+              name: 'Leather tote bag',
+              details: {
+                description: 'A durable leather tote for everyday use.',
+                brand: 'Maison Akwa',
+                categoryName: 'Fashion',
+                subCategoryName: 'Bags',
+                weight: 1.5,
+                weightUnit: 'kg',
+                dimensions: '30 × 20 × 10 cm',
+                color: 'Brown',
+                model: 'T1',
+                isUsed: false,
+                isFragile: true,
+              },
+            },
+          ],
+          aiCleanupAvailable: false,
+        }}
+        locations={locations}
+        initialLocationId="loc-1"
+        onImportAnother={jest.fn()}
+        onViewMyItems={jest.fn()}
+      />
+    );
+
+    const value = (id: string) =>
+      (screen.getByTestId(id) as HTMLInputElement).value;
+    expect(value('url-import-review-description')).toBe(
+      'A durable leather tote for everyday use.'
+    );
+    expect(value('url-import-review-weight')).toBe('1.5');
+    expect(value('url-import-review-dimensions')).toBe('30 × 20 × 10 cm');
+    expect(value('url-import-review-color')).toBe('Brown');
+    expect(value('url-import-review-brand')).toBe('Maison Akwa');
+    expect(
+      screen.getByTestId('url-import-review-category-display').textContent
+    ).toBe('Fashion › Bags');
+    expect(mockRequest).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId('url-import-review-weight'), {
+      target: { value: '-2' },
+    });
+    fireEvent.click(screen.getByTestId('url-import-publish-btn'));
+    expect(mockUpdateItem).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByTestId('url-import-review-weight'), {
+      target: { value: '2' },
+    });
+    fireEvent.change(screen.getByTestId('url-import-review-dimensions'), {
+      target: { value: '40 × 20 × 10 cm' },
+    });
+    fireEvent.change(screen.getByTestId('url-import-review-brand'), {
+      target: { value: '' },
+    });
+
+    fireEvent.click(screen.getByTestId('url-import-change-category'));
+    await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        (screen.getByTestId('url-import-review-subcategory') as HTMLInputElement)
+          .disabled
+      ).toBe(false)
+    );
+    fireEvent.change(screen.getByTestId('url-import-review-subcategory'), {
+      target: { value: 'Shoes' },
+    });
+
+    fireEvent.click(screen.getByTestId('url-import-publish-btn'));
+    await waitFor(() =>
+      expect(mockUpdateItem).toHaveBeenCalledWith('item-1', {
+        name: 'Leather tote bag',
+        description: 'A durable leather tote for everyday use.',
+        price: 25000,
+        categoryName: 'Fashion',
+        subCategoryName: 'Shoes',
+        brand_id: null,
+        weight: 2,
+        weight_unit: 'kg',
+        dimensions: '40 × 20 × 10 cm',
+      })
+    );
   });
 });

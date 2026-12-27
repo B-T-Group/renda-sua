@@ -46,6 +46,14 @@ import {
   type FormOption,
 } from '../item-form/ItemFormOptionDialog';
 import { UrlImportPreviewImage } from './UrlImportPreviewImage';
+import { UrlImportProductDetails } from './UrlImportProductDetails';
+import {
+  changedUrlImportAttributes,
+  initialUrlImportAttributes,
+  parseUrlImportWeight,
+  urlImportCandidateForResult,
+  type UrlImportAttributeForm,
+} from '../../../utils/urlImportEnrichment';
 
 export interface ImportedDraftForm {
   itemId: string;
@@ -64,6 +72,7 @@ export interface ImportedDraftForm {
   extractedCurrency: string | null;
   currencyMatch: boolean;
   published: boolean;
+  attributes?: UrlImportAttributeForm;
 }
 
 export interface UrlImportReviewStepProps {
@@ -73,6 +82,7 @@ export interface UrlImportReviewStepProps {
   selectedLocationId: string;
   locations: BusinessLocation[];
   createStatusData: UrlImportCreateStatusData | null;
+  enrichmentFallback?: boolean;
   authHeaders: Record<string, string> | null;
   onImportAnother: () => void;
   onViewItems: () => void;
@@ -86,6 +96,7 @@ export function UrlImportReviewStep({
   selectedLocationId,
   locations,
   createStatusData,
+  enrichmentFallback = false,
   authHeaders,
   onImportAnother,
   onViewItems,
@@ -156,7 +167,10 @@ export function UrlImportReviewStep({
     setDrafts((prev) => {
       if (prev.length > 0) return prev;
       return createdResults.map((res) => {
-        const cand = candidateMap.get(res.candidateId);
+        const cand = urlImportCandidateForResult(
+          candidateMap.get(res.candidateId),
+          res
+        );
         return {
           itemId: res.itemId,
           candidateId: res.candidateId,
@@ -177,12 +191,36 @@ export function UrlImportReviewStep({
           extractedCurrency: cand?.extractedCurrency ?? null,
           currencyMatch: cand?.currencyMatch ?? true,
           published: false,
+          attributes: initialUrlImportAttributes(cand),
         };
       });
     });
   }, [isCreating, createdResults, candidateMap, selectedLocationId, locations]);
 
   const current = drafts[activeIndex] ?? null;
+
+  const savedCandidate = useCallback(
+    (candidateId: string) => {
+      const res = createdResults.find((r) => r.candidateId === candidateId);
+      const cand = candidateMap.get(candidateId);
+      return res ? urlImportCandidateForResult(cand, res) : cand;
+    },
+    [candidateMap, createdResults]
+  );
+
+  const attributeUpdates = useCallback(
+    (draft: ImportedDraftForm) => {
+      if (!draft.attributes) return {};
+      const saved = savedCandidate(draft.candidateId);
+      const brandCleared =
+        Boolean(saved?.brand?.trim()) && !draft.brandName.trim();
+      return {
+        ...changedUrlImportAttributes(draft.attributes, saved),
+        ...(brandCleared ? { brand_id: null } : {}),
+      };
+    },
+    [savedCandidate]
+  );
 
   const currentLocation = useMemo(
     () =>
@@ -308,6 +346,33 @@ export function UrlImportReviewStep({
       );
       return;
     }
+    if (
+      current.attributes &&
+      parseUrlImportWeight(current.attributes.weight) === undefined
+    ) {
+      onNotify(
+        t(
+          'business.urlImport.autofill.invalidWeight',
+          'Enter a weight greater than 0, or leave this empty.'
+        )
+      );
+      return;
+    }
+    const saved = savedCandidate(current.candidateId);
+    if (
+      saved &&
+      (current.categoryName !== saved.categoryName ||
+        current.subCategoryName !== saved.subCategoryName) &&
+      (!current.categoryName.trim() || !current.subCategoryName.trim())
+    ) {
+      onNotify(
+        t(
+          'business.urlImport.autofill.subcategoryRequired',
+          'Choose a subcategory.'
+        )
+      );
+      return;
+    }
     const qty = Math.max(0, Number.parseInt(current.quantity, 10) || 1);
 
     setBusy(true);
@@ -321,6 +386,7 @@ export function UrlImportReviewStep({
         price: parsedPrice,
         currency: businessCurrency,
         is_cooked_food: isFoodCategoryName(current.categoryName),
+        ...attributeUpdates(current),
       });
 
       const res = await businessApi.catalog.quickPublish(current.itemId, {
@@ -357,9 +423,34 @@ export function UrlImportReviewStep({
     } finally {
       setBusy(false);
     }
-  }, [activeIndex, businessCurrency, current, drafts, onNotify, t]);
+  }, [
+    activeIndex,
+    attributeUpdates,
+    businessCurrency,
+    current,
+    drafts,
+    onNotify,
+    savedCandidate,
+    t,
+  ]);
 
   const handleSaveAllAsDrafts = useCallback(async () => {
+    const invalidIndex = drafts.findIndex(
+      (d) =>
+        !d.published &&
+        d.attributes &&
+        parseUrlImportWeight(d.attributes.weight) === undefined
+    );
+    if (invalidIndex >= 0) {
+      setActiveIndex(invalidIndex);
+      onNotify(
+        t(
+          'business.urlImport.autofill.invalidWeight',
+          'Enter a weight greater than 0, or leave this empty.'
+        )
+      );
+      return;
+    }
     setBusy(true);
     try {
       const remaining = drafts.filter((d) => !d.published);
@@ -374,6 +465,7 @@ export function UrlImportReviewStep({
               brandName: d.brandName.trim() || undefined,
               categoryName: d.categoryName.trim() || undefined,
               subCategoryName: d.subCategoryName.trim() || undefined,
+              ...attributeUpdates(d),
               ...(Number.isFinite(parsedPrice) && parsedPrice > 0
                 ? { price: parsedPrice, currency: businessCurrency }
                 : {}),
@@ -386,7 +478,7 @@ export function UrlImportReviewStep({
     } finally {
       setBusy(false);
     }
-  }, [businessCurrency, drafts]);
+  }, [attributeUpdates, businessCurrency, drafts, onNotify, t]);
 
   // Phase A: Creating drafts progress
   if (isCreating) {
@@ -657,6 +749,20 @@ export function UrlImportReviewStep({
           </View>
         </View>
 
+        {enrichmentFallback ? (
+          <Text
+            variant="bodyMedium"
+            accessibilityLiveRegion="polite"
+            style={{ color: colors.text.secondary }}
+            testID="url-import-enrichment-fallback"
+          >
+            {t(
+              'business.urlImport.autofill.fallback',
+              'Some product details could not be filled in automatically. Check the details below and add anything missing.'
+            )}
+          </Text>
+        ) : null}
+
         {/* Horizontal item switcher pills when multiple items */}
         {drafts.length > 1 ? (
           <ScrollView
@@ -866,7 +972,7 @@ export function UrlImportReviewStep({
             </Pressable>
           </View>
 
-          {subCategoryOptions.length > 0 ? (
+          {subCategoryOptions.length > 0 || current.subCategoryName ? (
             <Pressable
               onPress={() => setPicker('subCategory')}
               testID="url-import-review-subcategory"
@@ -896,6 +1002,17 @@ export function UrlImportReviewStep({
             onChangeText={(description) => patchCurrent({ description })}
             style={{ backgroundColor: colors.surface }}
             testID="url-import-review-description"
+          />
+
+          <UrlImportProductDetails
+            key={current.itemId}
+            value={
+              current.attributes ??
+              initialUrlImportAttributes(savedCandidate(current.candidateId))
+            }
+            candidate={savedCandidate(current.candidateId)}
+            disabled={busy || current.published}
+            onChange={(attributes) => patchCurrent({ attributes })}
           />
 
           {!current.currencyMatch &&

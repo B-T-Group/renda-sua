@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Button, Checkbox, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Checkbox, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useSellerCommissionRate } from '../../../hooks/business/useSellerCommissionRate';
@@ -30,6 +30,7 @@ export interface UrlImportSelectStepProps {
   pricingMode: CommissionPricingMode;
   authHeaders: Record<string, string> | null;
   submitting: boolean;
+  enriching?: boolean;
   onToggleCandidate: (candidateId: string) => void;
   onToggleSelectAll: () => void;
   onChangeLink: () => void;
@@ -42,6 +43,7 @@ export function UrlImportSelectStep({
   pricingMode,
   authHeaders,
   submitting,
+  enriching = false,
   onToggleCandidate,
   onToggleSelectAll,
   onChangeLink,
@@ -503,6 +505,31 @@ export function UrlImportSelectStep({
             )}
           </Text>
         </View>
+
+        {enriching ? (
+          <View
+            accessibilityLiveRegion="polite"
+            accessibilityRole="progressbar"
+            testID="url-import-enriching"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.sm,
+              marginBottom: spacing.sm,
+            }}
+          >
+            <ActivityIndicator size="small" />
+            <Text
+              variant="bodyMedium"
+              style={{ color: colors.text.primary, flex: 1 }}
+            >
+              {t(
+                'business.urlImport.autofill.loading',
+                'Filling in details for your selected products…'
+              )}
+            </Text>
+          </View>
+        ) : null}
 
         <Button
           mode="contained"

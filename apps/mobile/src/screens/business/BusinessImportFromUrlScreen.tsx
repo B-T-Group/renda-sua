@@ -25,6 +25,7 @@ import {
   urlImportApi,
 } from '../../services/urlImportApi';
 import type { BusinessLocation } from '../../types/business/locations';
+import { urlImportLanguage } from '../../utils/urlImportEnrichment';
 import type {
   UrlImportCreateStatusData,
   UrlImportSession,
@@ -50,7 +51,7 @@ type Route = RouteProp<BusinessRootStackParamList, 'BusinessImportFromUrl'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 export default function BusinessImportFromUrlScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const route = useRoute<Route>();
   const navigation = useNavigation<Nav>();
@@ -79,6 +80,9 @@ export default function BusinessImportFromUrlScreen() {
     null
   );
   const [startingCreate, setStartingCreate] = useState(false);
+  const [enriching, setEnriching] = useState(false);
+  const [enrichmentFallback, setEnrichmentFallback] = useState(false);
+  const continueLockRef = useRef(false);
 
   // Step 3 create-status state
   const [createStatusData, setCreateStatusData] =
@@ -317,12 +321,38 @@ export default function BusinessImportFromUrlScreen() {
   );
 
   const handleContinueToCreate = useCallback(async () => {
-    if (!session || selectedIds.length === 0) return;
+    if (!session || selectedIds.length === 0 || continueLockRef.current) return;
+    continueLockRef.current = true;
     clearPoll();
     const runId = ++activeRunRef.current;
     setStartingCreate(true);
+    setEnriching(true);
+    setEnrichmentFallback(false);
 
     try {
+      let fallback = false;
+      try {
+        const enriched = await urlImportApi.enrich(
+          session,
+          selectedIds,
+          urlImportLanguage(i18n?.resolvedLanguage || i18n?.language)
+        );
+        if (!mountedRef.current || activeRunRef.current !== runId) return;
+        setSession(enriched);
+        fallback = enriched.candidates.some(
+          (c) =>
+            selectedIds.includes(c.candidateId) &&
+            c.enrichment?.status !== 'enriched'
+        );
+      } catch {
+        // Autofill is optional: continue with the scraped product data.
+        fallback = true;
+      } finally {
+        if (mountedRef.current) setEnriching(false);
+      }
+      if (!mountedRef.current || activeRunRef.current !== runId) return;
+      setEnrichmentFallback(fallback);
+
       const res = await urlImportApi.startCreate(session.sessionId, {
         candidateIds: selectedIds,
         businessLocationId: selectedLocationId || undefined,
@@ -346,9 +376,13 @@ export default function BusinessImportFromUrlScreen() {
       const errObj = e as { code?: string; message?: string; retryAfterSeconds?: number };
       setSnackbar(localizeUrlImportError(errObj?.code, errObj?.message, t, getUrlImportRetryAfterSeconds(errObj)));
     } finally {
-      if (mountedRef.current) setStartingCreate(false);
+      continueLockRef.current = false;
+      if (mountedRef.current) {
+        setStartingCreate(false);
+        setEnriching(false);
+      }
     }
-  }, [clearPoll, pollCreateStatus, selectedIds, selectedLocationId, session, t]);
+  }, [clearPoll, i18n, pollCreateStatus, selectedIds, selectedLocationId, session, t]);
 
   const handleResetToPaste = useCallback(() => {
     activeRunRef.current += 1;
@@ -405,6 +439,7 @@ export default function BusinessImportFromUrlScreen() {
           pricingMode={pricingMode}
           authHeaders={authHeaders}
           submitting={startingCreate}
+          enriching={enriching}
           onToggleCandidate={(id) =>
             setSelectedIds((prev) =>
               toggleCandidateSelection(session.candidates, prev, id)
@@ -428,6 +463,7 @@ export default function BusinessImportFromUrlScreen() {
           selectedLocationId={selectedLocationId}
           locations={locations}
           createStatusData={createStatusData}
+          enrichmentFallback={enrichmentFallback}
           authHeaders={authHeaders}
           onImportAnother={() => {
             setUrl('');
