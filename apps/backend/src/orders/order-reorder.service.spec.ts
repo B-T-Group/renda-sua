@@ -286,6 +286,38 @@ describe('OrderReorderService', () => {
     expect(result.lines[0].item_data.price).toBe(1120);
   });
 
+  it('keeps included_in_price reorder lines at the listed price', async () => {
+    mockOrderAndInventory(baseOrder, [
+      {
+        ...baseInventory,
+        selling_price: 10000,
+        commission_bps: 700,
+        business_location: {
+          ...baseInventory.business_location,
+          commission_pricing_mode: 'included_in_price',
+        },
+      },
+    ]);
+    const result = await service.reorder('order-1');
+    expect(result.lines[0].item_data.price).toBe(10000);
+  });
+
+  it('adds commission on reorder lines when the location is added_to_price', async () => {
+    mockOrderAndInventory(baseOrder, [
+      {
+        ...baseInventory,
+        selling_price: 10000,
+        commission_bps: 700,
+        business_location: {
+          ...baseInventory.business_location,
+          commission_pricing_mode: 'added_to_price',
+        },
+      },
+    ]);
+    const result = await service.reorder('order-1');
+    expect(result.lines[0].item_data.price).toBe(10700);
+  });
+
   it('partially skips unavailable lines and hints cart', async () => {
     const order = {
       ...baseOrder,

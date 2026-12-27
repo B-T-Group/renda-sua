@@ -109,6 +109,54 @@ describe('ReelAiReviewService', () => {
       expect(model.review).not.toHaveBeenCalled();
     });
 
+    it('sends four Mux moderation frames for a Mux-hosted reel', async () => {
+      mockLoadReel({
+        ...reviewingReel(),
+        video_provider: 'mux',
+        mux_playback_id: 'play-1',
+        duration_ms: 20000,
+      });
+      hasura.executeMutation
+        .mockResolvedValueOnce({
+          insert_reel_ai_reviews_one: { id: 'review-1' },
+        })
+        .mockResolvedValueOnce({});
+      model.review.mockResolvedValueOnce({
+        approve: true,
+        reason: 'On-topic product ad',
+        raw: { decision: 'approve' },
+        model: 'luna',
+        showsProduct: true,
+        policyClean: true,
+        issues: [],
+      });
+
+      await expect(service.runReview('reel-1')).resolves.toEqual({
+        success: true,
+      });
+      expect(model.review).toHaveBeenCalledWith(
+        expect.objectContaining({
+          frame_urls: [
+            'https://image.mux.com/play-1/thumbnail.jpg?time=3&width=640',
+            'https://image.mux.com/play-1/thumbnail.jpg?time=8&width=640',
+            'https://image.mux.com/play-1/thumbnail.jpg?time=13&width=640',
+            'https://image.mux.com/play-1/thumbnail.jpg?time=17&width=640',
+          ],
+        })
+      );
+      expect(hasura.executeMutation).toHaveBeenCalledWith(
+        expect.stringContaining('insert_reel_ai_reviews_one'),
+        expect.objectContaining({
+          object: expect.objectContaining({
+            input_snapshot: expect.objectContaining({
+              videoProvider: 'mux',
+              frameCount: 4,
+            }),
+          }),
+        })
+      );
+    });
+
     it('auto-approves when the model returns approve', async () => {
       mockLoadReel();
       hasura.executeMutation

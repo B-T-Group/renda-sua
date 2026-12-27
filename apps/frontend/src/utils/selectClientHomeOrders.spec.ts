@@ -114,6 +114,24 @@ describe('selectClientHomeOrders', () => {
     expect(result.totalActive).toBe(1);
   });
 
+  it('keeps an older live order when newer history is already terminal', () => {
+    const newestTerminal = Array.from({ length: 5 }, (_, i) =>
+      order({
+        id: `done-${i}`,
+        current_status: i % 2 ? 'complete' : 'cancelled',
+        created_at: `2026-01-0${i + 2}T00:00:00.000Z`,
+      })
+    );
+    const oldActive = order({
+      id: 'old-active',
+      current_status: 'preparing',
+      created_at: '2026-01-01T00:00:00.000Z',
+    });
+    const result = selectClientHomeOrders([...newestTerminal, oldActive]);
+    expect(result.selected.map((o) => o.id)).toEqual(['old-active']);
+    expect(result.totalActive).toBe(1);
+  });
+
   it('hides the sale-order strip on exports and rentals', () => {
     const active = order({ id: 'a', current_status: 'preparing' });
     expect(selectClientHomeOrders([active], { lane: 'exports' })).toEqual({
