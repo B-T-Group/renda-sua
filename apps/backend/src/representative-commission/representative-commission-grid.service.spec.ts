@@ -17,34 +17,41 @@ describe('RepresentativeCommissionGridService', () => {
   });
 
   it('returns null when no grid is open, and coerces stored amounts', async () => {
-    hasura.executeQuery.mockResolvedValueOnce({ representative_commission_grids: [] });
+    hasura.executeQuery.mockResolvedValueOnce({
+      representative_commission_grids: [],
+    });
     await expect(service.loadFor('XAF', new Date())).resolves.toBeNull();
 
     hasura.executeQuery.mockResolvedValueOnce({
       representative_commission_grids: [storedGrid()],
     });
-    const grid = await service.loadFor('XAF', new Date('2026-11-02T00:00:00.000Z'));
+    const grid = await service.loadFor(
+      'XAF',
+      new Date('2026-11-02T00:00:00.000Z')
+    );
     expect(grid).toEqual(
       expect.objectContaining({
         id: 'grid-1',
         currency: 'XAF',
         basePercent: 10,
-        capPercent: 13.5,
+        capPercent: 10,
         holdPercent: 0,
         inactiveDays: 90,
-        tiers: [
-          { minMonthlySales: 0, maxMonthlySales: null, bonusPercent: 2 },
-          { minMonthlySales: 10, maxMonthlySales: 0, bonusPercent: 1 },
-        ],
+        activationAmount: 0,
+        fastStartAmount: 0,
+        quarterlyAmount: 0,
+        courierAmount: 0,
+        ambassadorAmount: 0,
+        tiers: [],
       })
     );
   });
 
   it('rejects a grid that starts before 30 days and closes the open one at the boundary', async () => {
     const tooSoon = new Date(Date.now() + NOTICE_MS - 1);
-    await expect(service.replaceOpenGrid('XAF', tooSoon, { base_percent: 9 })).rejects.toThrow(
-      /30 days/
-    );
+    await expect(
+      service.replaceOpenGrid('XAF', tooSoon, { base_percent: 9 })
+    ).rejects.toThrow(/30 days/);
     expect(hasura.executeQuery).not.toHaveBeenCalled();
 
     const start = new Date(Date.now() + NOTICE_MS);
@@ -70,11 +77,19 @@ describe('RepresentativeCommissionGridService', () => {
 
   it('inserts the next grid when nothing is open at the start date', async () => {
     const start = new Date(Date.now() + NOTICE_MS);
-    hasura.executeQuery.mockResolvedValueOnce({ representative_commission_grids: [] });
+    hasura.executeQuery.mockResolvedValueOnce({
+      representative_commission_grids: [],
+    });
     await service.replaceOpenGrid('CAD', start, { base_percent: 8 });
-    const queries = hasura.executeQuery.mock.calls.map((call) => String(call[0]));
-    expect(queries.some((query) => query.includes('CloseCommissionGrid'))).toBe(false);
-    expect(queries.some((query) => query.includes('InsertCommissionGrid'))).toBe(true);
+    const queries = hasura.executeQuery.mock.calls.map((call) =>
+      String(call[0])
+    );
+    expect(queries.some((query) => query.includes('CloseCommissionGrid'))).toBe(
+      false
+    );
+    expect(
+      queries.some((query) => query.includes('InsertCommissionGrid'))
+    ).toBe(true);
   });
 });
 

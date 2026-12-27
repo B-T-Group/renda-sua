@@ -1,3 +1,13 @@
+> **Current rules (2026-12-27):** The only active business referral commission is
+> 10% of Rendasua’s net profit (item commission), in every market where the
+> portfolio commission is enabled. Future transaction costs or other commissions
+> can be deducted before taking 10%; deductions are currently zero. Fixed business
+> referral payouts, the business-to-business catalog bonus, legacy 1% sale
+> commissions, and all portfolio premiums and volume tiers are retired.
+> Completed orders still trigger portfolio accrual. Historical records remain
+> readable. The agent-to-agent first-delivery bonus remains only where the
+> portfolio commission is off. The description below records the previous rules.
+
 # Representative compensation
 
 When `representative_portfolio_commission_enabled` is on, new agent sale pay

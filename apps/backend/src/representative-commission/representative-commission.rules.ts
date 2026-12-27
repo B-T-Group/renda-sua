@@ -1,4 +1,7 @@
-import { currencyDecimals } from '../orders/fee-percent.util';
+import {
+  computeReferralCommission,
+  roundReferralAmount,
+} from './rendasua-net-profit';
 
 export interface CommissionGridTier {
   minMonthlySales: number;
@@ -45,10 +48,7 @@ export interface StatementMath {
 }
 
 export function roundGridAmount(amount: number, currency: string): number {
-  if (currencyDecimals(currency) > 0) {
-    return Math.round(amount * 100) / 100;
-  }
-  return Math.round(amount);
+  return roundReferralAmount(amount, currency);
 }
 
 export function uncollectedDeliveryAmount(input: {
@@ -61,15 +61,6 @@ export function uncollectedDeliveryAmount(input: {
     return Math.max(0, input.baseDeliveryFee + input.perKmDeliveryFee);
   }
   return Math.max(0, input.firstOrderDiscount);
-}
-
-export function eligibleOrderAmount(
-  itemCommission: number,
-  uncollectedDelivery: number,
-  currency: string
-): number {
-  const net = itemCommission - uncollectedDelivery;
-  return roundGridAmount(Math.max(0, net), currency);
 }
 
 export function growthBonusPercent(
@@ -86,7 +77,9 @@ export function growthBonusPercent(
 export function registrationsNeeded(
   grid: Pick<CommissionGrid, 'registrationTarget' | 'objectiveThresholdPercent'>
 ): number {
-  return Math.ceil((grid.registrationTarget * grid.objectiveThresholdPercent) / 100);
+  return Math.ceil(
+    (grid.registrationTarget * grid.objectiveThresholdPercent) / 100
+  );
 }
 
 export function registrationsMeetObjective(
@@ -100,12 +93,30 @@ export function month3WeeklyPace(salesInWindow: number): number {
   return (salesInWindow * 7) / 30;
 }
 
+/** New and still-open statements pay only a flat 10% of net profit. */
 export function computeStatement(input: StatementInput): StatementMath {
   const met = registrationsMeetObjective(input.registrations, input.grid);
-  const growthPercent = met ? growthBonusPercent(input.gmv, input.grid.tiers) : 0;
-  const parts = statementParts(input, met, growthPercent);
-  const capped = capParts(parts, input.eligible, input.grid);
-  return statementFromParts(input, met, growthPercent, capped);
+  const currency = input.grid.currency;
+  const base = computeReferralCommission({
+    itemCommission: input.eligible,
+    currency,
+  });
+  const hold = percentOf(base, input.grid.holdPercent, currency);
+  return {
+    objectiveMet: met,
+    growthPercent: 0,
+    baseAmount: base,
+    growthAmount: 0,
+    activationEarned: 0,
+    activationPaid: 0,
+    fastStartEarned: 0,
+    fastStartPaid: 0,
+    quarterlyEarned: 0,
+    quarterlyPaid: 0,
+    inCapTotal: base,
+    holdAmount: hold,
+    payableAmount: roundGridAmount(base - hold, currency),
+  };
 }
 
 function inTier(gmv: number, tier: CommissionGridTier): boolean {
@@ -116,55 +127,4 @@ function inTier(gmv: number, tier: CommissionGridTier): boolean {
 function percentOf(amount: number, percent: number, currency: string): number {
   if (amount <= 0 || percent <= 0) return 0;
   return roundGridAmount((amount * percent) / 100, currency);
-}
-
-function statementParts(
-  input: StatementInput,
-  met: boolean,
-  growthPercent: number
-): number[] {
-  const currency = input.grid.currency;
-  const base = percentOf(input.eligible, input.grid.basePercent, currency);
-  const growth = percentOf(input.eligible, growthPercent, currency);
-  const activation = met ? input.activationCount * input.grid.activationAmount : 0;
-  return [base, growth, activation, met ? input.fastStartEarned : 0, met ? input.quarterlyEarned : 0];
-}
-
-function capParts(
-  parts: number[],
-  eligible: number,
-  grid: CommissionGrid
-): number[] {
-  const cap = percentOf(eligible, grid.capPercent, grid.currency);
-  let room = cap;
-  return parts.map((part) => {
-    const paid = roundGridAmount(Math.min(part, Math.max(0, room)), grid.currency);
-    room -= paid;
-    return paid;
-  });
-}
-
-function statementFromParts(
-  input: StatementInput,
-  met: boolean,
-  growthPercent: number,
-  parts: number[]
-): StatementMath {
-  const inCap = parts.reduce((sum, part) => sum + part, 0);
-  const hold = percentOf(inCap, input.grid.holdPercent, input.grid.currency);
-  return {
-    objectiveMet: met,
-    growthPercent,
-    baseAmount: parts[0],
-    growthAmount: parts[1],
-    activationEarned: met ? input.activationCount * input.grid.activationAmount : 0,
-    activationPaid: parts[2],
-    fastStartEarned: met ? input.fastStartEarned : 0,
-    fastStartPaid: parts[3],
-    quarterlyEarned: met ? input.quarterlyEarned : 0,
-    quarterlyPaid: parts[4],
-    inCapTotal: roundGridAmount(inCap, input.grid.currency),
-    holdAmount: hold,
-    payableAmount: roundGridAmount(inCap - hold, input.grid.currency),
-  };
 }

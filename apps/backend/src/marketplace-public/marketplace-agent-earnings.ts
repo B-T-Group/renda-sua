@@ -11,7 +11,9 @@ export interface AgentDeliveryMarketing {
 
 export interface AgentReferralMarketing {
   currency: string;
-  salePercent: number;
+  /** Retired legacy percentage of sales. */
+  salePercent: null;
+  netProfitPercent: number;
 }
 
 export interface MarketplaceAgentEarningsDto {
@@ -42,7 +44,8 @@ export function buildAgentEarningsMarketing(input: {
     },
     referral: {
       currency: amounts.currency,
-      salePercent: amounts.salePercent,
+      salePercent: null,
+      netProfitPercent: 10,
     },
   };
 }

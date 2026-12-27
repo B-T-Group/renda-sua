@@ -25,7 +25,12 @@ interface EligibleAgentReferral {
   agent: {
     id: string;
     user_id: string;
-    user: { id: string; first_name?: string; last_name?: string; preferred_language: string };
+    user: {
+      id: string;
+      first_name?: string;
+      last_name?: string;
+      preferred_language: string;
+    };
   };
   items_aggregate: { aggregate: { count: number } };
 }
@@ -39,7 +44,12 @@ interface EligibleBusinessReferral {
     id: string;
     name?: string;
     user_id: string;
-    user: { id: string; first_name?: string; last_name?: string; preferred_language: string };
+    user: {
+      id: string;
+      first_name?: string;
+      last_name?: string;
+      preferred_language: string;
+    };
   };
   items_aggregate: { aggregate: { count: number } };
 }
@@ -90,6 +100,7 @@ export class BusinessReferralPayoutsService {
   }
 
   async listEligibleForPreview(): Promise<PreviewEligibleBusiness[]> {
+    if (!(await this.isPayoutEnabled())) return [];
     const rows = await this.fetchEligibleBusinesses();
     return rows.map((row) => this.toPreviewEligible(row));
   }
@@ -100,9 +111,7 @@ export class BusinessReferralPayoutsService {
     );
     const normalized = countryCode ? String(countryCode).toUpperCase() : null;
     const configKey = await this.referrerPayoutAmountKey(userId);
-    const amount = configKey
-      ? await this.getPayoutAmount(configKey, countryCode)
-      : 0;
+    const amount = 0;
     return {
       countryCode: normalized,
       currency: this.getCurrencyForCountry(countryCode),
@@ -112,11 +121,14 @@ export class BusinessReferralPayoutsService {
   }
 
   async listIncompleteClaimsForPreview(): Promise<PreviewPendingClaim[]> {
+    if (!(await this.isPayoutEnabled())) return [];
     const rows = await this.loadIncompletePayoutRows();
     return rows.map((row) => this.toPreviewPendingClaim(row));
   }
 
-  async runWeeklyPayouts(): Promise<PayoutSummary & { skippedReason?: string }> {
+  async runWeeklyPayouts(): Promise<
+    PayoutSummary & { skippedReason?: string }
+  > {
     const enabled = await this.isPayoutEnabled();
     if (!enabled) {
       this.logger.log('Business referral payouts are disabled — skipping.');
@@ -204,7 +216,9 @@ export class BusinessReferralPayoutsService {
     }
   }
 
-  private async retryIncompletePayout(row: IncompletePayoutRow): Promise<boolean> {
+  private async retryIncompletePayout(
+    row: IncompletePayoutRow
+  ): Promise<boolean> {
     const earner = this.earnerFromIncompleteRow(row);
     if (!earner) {
       this.logger.warn(
@@ -233,16 +247,9 @@ export class BusinessReferralPayoutsService {
     return true;
   }
 
+  /** Fixed business referral payouts are permanently retired. */
   private async isPayoutEnabled(): Promise<boolean> {
-    try {
-      const config = await this.configurationsService.getConfigurationByKey(
-        'business_referral_payout_enabled'
-      );
-      return config?.boolean_value === true && config?.status === 'active';
-    } catch (error: any) {
-      this.logger.error(`Failed to read payout enabled config: ${error.message}`);
-      return false;
-    }
+    return false;
   }
 
   private async fetchEligibleBusinesses(): Promise<EligibleBusiness[]> {
@@ -253,7 +260,9 @@ export class BusinessReferralPayoutsService {
     return [...agentRefs, ...businessRefs];
   }
 
-  private async fetchEligibleAgentReferrals(): Promise<EligibleAgentReferral[]> {
+  private async fetchEligibleAgentReferrals(): Promise<
+    EligibleAgentReferral[]
+  > {
     const query = `
       query EligibleAgentReferredBusinesses($cutoff: timestamptz!, $minItems: Int!) {
         businesses(
@@ -317,7 +326,7 @@ export class BusinessReferralPayoutsService {
       id: string;
       referral_applied_at?: string | null;
       items_aggregate?: { aggregate?: { count?: number } };
-    },
+    }
   >(rows: T[]): Promise<T[]> {
     const out: T[] = [];
     for (const row of rows) {
@@ -417,9 +426,8 @@ export class BusinessReferralPayoutsService {
     }));
   }
 
-  async processBusinessPayout(
-    business: EligibleBusiness
-  ): Promise<boolean> {
+  async processBusinessPayout(business: EligibleBusiness): Promise<boolean> {
+    if (!(await this.isPayoutEnabled())) return false;
     if (business.kind === 'agent') {
       return this.processAgentReferralPayout(business);
     }
@@ -742,7 +750,9 @@ export class BusinessReferralPayoutsService {
     return amount;
   }
 
-  private async referrerPayoutAmountKey(userId: string): Promise<string | null> {
+  private async referrerPayoutAmountKey(
+    userId: string
+  ): Promise<string | null> {
     const query = `
       query ReferrerPayoutUser($userId: uuid!) {
         users_by_pk(id: $userId) { internal agent { id } }
@@ -942,5 +952,4 @@ export class BusinessReferralPayoutsService {
       message.includes('uq_business_referral_payouts_business_id')
     );
   }
-
 }

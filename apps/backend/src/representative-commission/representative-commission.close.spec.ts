@@ -53,12 +53,16 @@ describe('RepresentativeCommissionService month close', () => {
     });
     await expect(service.closePreviousMonth()).resolves.toBe(0);
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
-    expect(hasura.executeQuery.mock.calls.some(([query]) =>
-      String(query).includes('InsertPortfolioStatement')
-    )).toBe(false);
-    expect(hasura.executeQuery.mock.calls.some(([query]) =>
-      String(query).includes('InsertPortfolioPremium')
-    )).toBe(false);
+    expect(
+      hasura.executeQuery.mock.calls.some(([query]) =>
+        String(query).includes('InsertPortfolioStatement')
+      )
+    ).toBe(false);
+    expect(
+      hasura.executeQuery.mock.calls.some(([query]) =>
+        String(query).includes('InsertPortfolioPremium')
+      )
+    ).toBe(false);
   });
 
   it('does not open a statement for an empty month, but checks the flag', async () => {
@@ -72,14 +76,23 @@ describe('RepresentativeCommissionService month close', () => {
     route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows() });
     await expect(service.closePreviousMonth()).resolves.toBe(1);
     expect(insertedStatement(hasura)).toEqual(
-      expect.objectContaining({ grid_id: null, base_amount: 1000, payable_amount: 900, hold_amount: 100 })
+      expect.objectContaining({
+        grid_id: null,
+        base_amount: 1000,
+        payable_amount: 900,
+        hold_amount: 100,
+      })
     );
   });
 
   it('uses the grid still open at the last millisecond of the month', async () => {
     grids.loadFor.mockResolvedValueOnce(null).mockResolvedValueOnce(grid());
     await service.closePreviousMonth();
-    expect(grids.loadFor).toHaveBeenNthCalledWith(1, 'XAF', new Date('2026-09-01T11:00:00.000Z'));
+    expect(grids.loadFor).toHaveBeenNthCalledWith(
+      1,
+      'XAF',
+      new Date('2026-09-01T11:00:00.000Z')
+    );
     expect(grids.loadFor).toHaveBeenNthCalledWith(
       2,
       'XAF',
@@ -97,7 +110,9 @@ describe('RepresentativeCommissionService month close', () => {
         ],
       },
       OpenPortfolioStatements: {
-        representative_commission_statements: [{ agent_id: 'agent-1', currency: 'XAF' }],
+        representative_commission_statements: [
+          { agent_id: 'agent-1', currency: 'XAF' },
+        ],
       },
     });
     await service.closePreviousMonth();
@@ -108,7 +123,9 @@ describe('RepresentativeCommissionService month close', () => {
     route(hasura, {
       ...base(),
       LoadPortfolioStatement: {
-        representative_commission_statements: [{ id: 'stmt-9', status: 'credited' }],
+        representative_commission_statements: [
+          { id: 'stmt-9', status: 'credited' },
+        ],
       },
     });
     await expect(service.closePreviousMonth()).resolves.toBe(0);
@@ -121,7 +138,11 @@ describe('RepresentativeCommissionService month close', () => {
     await expect(service.closePreviousMonth()).resolves.toBe(1);
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
     expect(insertedStatement(hasura)).toEqual(
-      expect.objectContaining({ payable_amount: 0, hold_amount: 0, gmv_total: 0 })
+      expect.objectContaining({
+        payable_amount: 0,
+        hold_amount: 0,
+        gmv_total: 0,
+      })
     );
     expect(named(hasura, 'CreditPortfolioStatement')).toHaveLength(1);
   });
@@ -131,7 +152,11 @@ describe('RepresentativeCommissionService month close', () => {
     route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows() });
     await expect(service.closePreviousMonth()).resolves.toBe(0);
     expect(insertedStatement(hasura)).toEqual(
-      expect.objectContaining({ payable_amount: 900, hold_amount: 100, status: 'open' })
+      expect.objectContaining({
+        payable_amount: 900,
+        hold_amount: 100,
+        status: 'open',
+      })
     );
     expect(named(hasura, 'CreditPortfolioStatement')).toHaveLength(0);
     expect(named(hasura, 'InsertPortfolioHold')).toHaveLength(0);
@@ -145,7 +170,9 @@ describe('RepresentativeCommissionService month close', () => {
       referenceId: referralReferenceUuid('portfolio:stmt-1:pay'),
     });
     const holdInsert = named(hasura, 'InsertPortfolioHold')[0][0] as string;
-    expect(holdInsert).toContain('uq_representative_commission_holds_statement');
+    expect(holdInsert).toContain(
+      'uq_representative_commission_holds_statement'
+    );
     expect(holdInsert).toContain('update_columns: []');
     expect(named(hasura, 'InsertPortfolioHold')[0][1].object).toEqual(
       expect.objectContaining({
@@ -164,75 +191,49 @@ describe('RepresentativeCommissionService month close', () => {
     route(hasura, {
       ...base(),
       SumPortfolioAccruals: eligibleRows(),
-      InsertPortfolioStatement: { insert_representative_commission_statements_one: null },
+      InsertPortfolioStatement: {
+        insert_representative_commission_statements_one: null,
+      },
     });
     await expect(service.closePreviousMonth()).resolves.toBe(0);
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
   });
 
-  it('pays the two earliest couriers when the registration objective is missed', async () => {
-    route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows(), ...courierHandlers() });
-    await expect(service.closePreviousMonth()).resolves.toBe(1);
-    const amounts = accounts.registerDepositIfNotExists.mock.calls.map((call) => call[0].amount);
-    expect(amounts).toEqual([900, 10000]);
-    expect(premiumObjects(hasura)).toEqual([
-      expect.objectContaining({
-        kind: 'activation',
-        subject_id: 'biz-act',
-        status: 'lost',
-        paid_amount: 0,
-        earned_amount: 4000,
-      }),
-      expect.objectContaining({
-        kind: 'courier',
-        subject_id: 'c1',
-        status: 'paid',
-        paid_amount: 5000,
-        qualified_at: '2026-09-02T10:00:00.000Z',
-      }),
-      expect.objectContaining({
-        kind: 'courier',
-        subject_id: 'c3',
-        status: 'paid',
-        paid_amount: 5000,
-      }),
-    ]);
-  });
-
-  it('still pays when a premium row was already inserted', async () => {
-    const insert = jest.fn(() => {
-      throw new Error('duplicate key value violates unique constraint');
-    });
+  it('pays only 10% and records no premiums, even with an old premium grid', async () => {
     route(hasura, {
       ...base(),
       SumPortfolioAccruals: eligibleRows(),
       ...courierHandlers(),
-      InsertPortfolioPremium: insert,
     });
     await expect(service.closePreviousMonth()).resolves.toBe(1);
-    expect(insert).toHaveBeenCalled();
-    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops before the deposit when a premium insert fails for another reason', async () => {
-    route(hasura, {
-      ...base(),
-      SumPortfolioAccruals: eligibleRows(),
-      ...courierHandlers(),
-      InsertPortfolioPremium: () => {
-        throw new Error('connection reset');
-      },
-    });
-    await expect(service.closePreviousMonth()).rejects.toThrow('connection reset');
-    expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    const amounts = accounts.registerDepositIfNotExists.mock.calls.map(
+      (call) => call[0].amount
+    );
+    expect(amounts).toEqual([900]);
+    expect(premiumObjects(hasura)).toEqual([]);
+    expect(insertedStatement(hasura)).toEqual(
+      expect.objectContaining({
+        base_amount: 1000,
+        growth_amount: 0,
+        activation_paid: 0,
+        fast_start_paid: 0,
+        quarterly_paid: 0,
+        recruitment_amount: 0,
+        payable_amount: 900,
+        hold_amount: 100,
+      })
+    );
+    expect(named(hasura, 'PremiumCloseCandidates')).toHaveLength(0);
   });
 
   it('does not close a CA agent when that country flag is off', async () => {
     paymentRouting.getUserCountryCode.mockResolvedValue('ca');
-    configurations.getConfigurationByKey.mockImplementation(async (_key: string, country?: string) => {
-      if (country === 'CA') return { boolean_value: false, status: 'active' };
-      return { boolean_value: true, status: 'active' };
-    });
+    configurations.getConfigurationByKey.mockImplementation(
+      async (_key: string, country?: string) => {
+        if (country === 'CA') return { boolean_value: false, status: 'active' };
+        return { boolean_value: true, status: 'active' };
+      }
+    );
     route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows() });
 
     await expect(service.closePreviousMonth()).resolves.toBe(0);
@@ -276,61 +277,101 @@ describe('RepresentativeCommissionService month close', () => {
   it('replaces 1% when the currency has no grid and the flag is on', async () => {
     grids.loadFor.mockResolvedValue(null);
     await expect(
-      service.replacesLegacy('CA', 'CAD', new Date('2026-11-02T00:00:00.000+01:00'))
+      service.replacesLegacy(
+        'CA',
+        'CAD',
+        new Date('2026-11-02T00:00:00.000+01:00')
+      )
     ).resolves.toBe(true);
   });
 
   it('replaces 1% when the flag is on and a grid exists', async () => {
     grids.loadFor.mockResolvedValue({ id: 'grid-xaf' });
     await expect(
-      service.replacesLegacy('CM', 'XAF', new Date('2026-11-02T00:00:00.000+01:00'))
+      service.replacesLegacy(
+        'CM',
+        'XAF',
+        new Date('2026-11-02T00:00:00.000+01:00')
+      )
     ).resolves.toBe(true);
   });
 
   it('keeps legacy pay in every currency when the flag is off', async () => {
-    configurations.getConfigurationByKey.mockResolvedValue({ boolean_value: false, status: 'active' });
-    await expect(service.replacesLegacy('CA', 'CAD', new Date('2026-11-02T00:00:00.000Z'))).resolves.toBe(false);
-    await expect(service.replacesLegacy('CA', 'XAF', new Date('2026-11-02T00:00:00.000Z'))).resolves.toBe(false);
+    configurations.getConfigurationByKey.mockResolvedValue({
+      boolean_value: false,
+      status: 'active',
+    });
+    await expect(
+      service.replacesLegacy('CA', 'CAD', new Date('2026-11-02T00:00:00.000Z'))
+    ).resolves.toBe(false);
+    await expect(
+      service.replacesLegacy('CA', 'XAF', new Date('2026-11-02T00:00:00.000Z'))
+    ).resolves.toBe(false);
   });
 
   function base() {
     return {
       AgentsInPortfolioPeriod: {
-        representative_commission_accruals: [{ agent_id: 'agent-1', currency: 'XAF' }],
+        representative_commission_accruals: [
+          { agent_id: 'agent-1', currency: 'XAF' },
+        ],
       },
       PremiumCloseCandidates: {},
       OpenPortfolioStatements: { representative_commission_statements: [] },
       LoadPortfolioStatement: () => ({
         representative_commission_statements: statement ? [statementRow()] : [],
       }),
-      ZeroDeadAccruals: { update_representative_commission_accruals: { affected_rows: 0 } },
+      ZeroDeadAccruals: {
+        update_representative_commission_accruals: { affected_rows: 0 },
+      },
       SumPortfolioAccruals: { representative_commission_accruals: [] },
       StatementPortfolioAccruals: { representative_commission_accruals: [] },
-      PortfolioRegistrations: { businesses_aggregate: { aggregate: { count: 0 } } },
-      ActivationBusinesses: { agents_by_pk: { user_id: 'agent-user' }, businesses: [] },
+      PortfolioRegistrations: {
+        businesses_aggregate: { aggregate: { count: 0 } },
+      },
+      ActivationBusinesses: {
+        agents_by_pk: { user_id: 'agent-user' },
+        businesses: [],
+      },
       PaidPremiumSubjects: { representative_commission_premiums: [] },
       PremiumExists: { representative_commission_premiums: [] },
       AgentSignedAt: { agent_contracts: [] },
       ReferredCouriers: { agents: [] },
       PortfolioAgentAccount: () => ({
-        agents_by_pk: { user: { accounts: accountId ? [{ id: accountId }] : [] } },
+        agents_by_pk: {
+          user: { accounts: accountId ? [{ id: accountId }] : [] },
+        },
       }),
       PortfolioAgentUserId: { agents_by_pk: { user_id: 'agent-user' } },
       InsertPortfolioStatement: () => {
         statement = { id: 'stmt-1', status: 'open' };
-        return { insert_representative_commission_statements_one: { id: 'stmt-1' } };
+        return {
+          insert_representative_commission_statements_one: { id: 'stmt-1' },
+        };
       },
-      UpdatePortfolioStatement: { update_representative_commission_statements_by_pk: { id: 'stmt-1' } },
-      InsertPortfolioHold: { insert_representative_commission_holds_one: { id: 'hold-1' } },
-      AttachPortfolioAccruals: { update_representative_commission_accruals: { affected_rows: 1 } },
+      UpdatePortfolioStatement: {
+        update_representative_commission_statements_by_pk: { id: 'stmt-1' },
+      },
+      InsertPortfolioHold: {
+        insert_representative_commission_holds_one: { id: 'hold-1' },
+      },
+      AttachPortfolioAccruals: {
+        update_representative_commission_accruals: { affected_rows: 1 },
+      },
       CreditPortfolioStatement: () => {
         if (statement) statement = { id: statement.id, status: 'credited' };
-        return { update_representative_commission_statements_by_pk: { id: 'stmt-1' } };
+        return {
+          update_representative_commission_statements_by_pk: { id: 'stmt-1' },
+        };
       },
-      InsertPortfolioPremium: { insert_representative_commission_premiums_one: { id: 'prem-1' } },
+      InsertPortfolioPremium: {
+        insert_representative_commission_premiums_one: { id: 'prem-1' },
+      },
       PortfolioHoldRelease: { representative_commission_holds: [] },
       DuePortfolioHolds: { representative_commission_holds: [] },
-      ReleasePortfolioHold: { update_representative_commission_holds_by_pk: { id: 'hold-1' } },
+      ReleasePortfolioHold: {
+        update_representative_commission_holds_by_pk: { id: 'hold-1' },
+      },
     };
   }
 
@@ -363,7 +404,10 @@ describe('RepresentativeCommissionService hold release', () => {
   const accounts = { registerDepositIfNotExists: jest.fn() };
   const service = new RepresentativeCommissionService(
     hasura as never,
-    { getConfigurationByKey: jest.fn(), getGlobalConfigurationByKey: jest.fn() } as never,
+    {
+      getConfigurationByKey: jest.fn(),
+      getGlobalConfigurationByKey: jest.fn(),
+    } as never,
     { loadFor: jest.fn() } as never,
     accounts as never,
     { getUserCountryCode: jest.fn() } as never
@@ -371,9 +415,11 @@ describe('RepresentativeCommissionService hold release', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    accounts.registerDepositIfNotExists.mockImplementation(async (input: { accountId: string }) => ({
-      success: input.accountId !== 'acct-a2',
-    }));
+    accounts.registerDepositIfNotExists.mockImplementation(
+      async (input: { accountId: string }) => ({
+        success: input.accountId !== 'acct-a2',
+      })
+    );
   });
 
   it('releases only the hold whose credit succeeded', async () => {
@@ -387,13 +433,20 @@ describe('RepresentativeCommissionService hold release', () => {
       },
       PortfolioAgentAccount: (vars: { agentId: string }) => ({
         agents_by_pk: {
-          user: { accounts: vars.agentId === 'a1' ? [] : [{ id: `acct-${vars.agentId}` }] },
+          user: {
+            accounts:
+              vars.agentId === 'a1' ? [] : [{ id: `acct-${vars.agentId}` }],
+          },
         },
       }),
-      ReleasePortfolioHold: { update_representative_commission_holds_by_pk: { id: 'ok' } },
+      ReleasePortfolioHold: {
+        update_representative_commission_holds_by_pk: { id: 'ok' },
+      },
     });
     await expect(service.releaseDueHolds()).resolves.toBe(1);
-    const released = named(hasura, 'ReleasePortfolioHold').map((call) => call[1].id);
+    const released = named(hasura, 'ReleasePortfolioHold').map(
+      (call) => call[1].id
+    );
     expect(released).toEqual(['h-ok']);
     expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: 'acct-a3', amount: 140 })
@@ -413,11 +466,15 @@ describe('RepresentativeCommissionService hold release', () => {
       PortfolioAgentAccount: {
         agents_by_pk: { user: { accounts: [{ id: 'acct-a3' }] } },
       },
-      ReleasePortfolioHold: { update_representative_commission_holds_by_pk: { id: 'h-zero' } },
+      ReleasePortfolioHold: {
+        update_representative_commission_holds_by_pk: { id: 'h-zero' },
+      },
     });
     await expect(service.releaseDueHolds()).resolves.toBe(1);
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
-    expect(named(hasura, 'ReleasePortfolioHold')[0][1]).toEqual({ id: 'h-zero' });
+    expect(named(hasura, 'ReleasePortfolioHold')[0][1]).toEqual({
+      id: 'h-zero',
+    });
   });
 });
 
@@ -491,7 +548,12 @@ function courierHandlers() {
       ],
     },
     ReferredCouriers: {
-      agents: [courier('c1'), courier('c2'), courier('c3'), { id: 'c4', agent_contracts: [] }],
+      agents: [
+        courier('c1'),
+        courier('c2'),
+        courier('c3'),
+        { id: 'c4', agent_contracts: [] },
+      ],
     },
     CourierDeliveries: (vars: { agentId: string }) => ({
       orders: [{ completed_at: COURIER_AT[vars.agentId] }],
@@ -510,17 +572,26 @@ function courier(id: string) {
   return { id, agent_contracts: [{ signed_at: '2026-08-01T00:00:00.000Z' }] };
 }
 
-function route(hasura: { executeQuery: jest.Mock }, handlers: Record<string, unknown>) {
-  hasura.executeQuery.mockImplementation(async (query: string, vars: unknown) => {
-    const name = Object.keys(handlers).find((key) => query.includes(key));
-    if (!name) throw new Error(`unexpected query ${query.slice(0, 70)}`);
-    const handler = handlers[name];
-    return typeof handler === 'function' ? (handler as (input: unknown) => unknown)(vars) : handler;
-  });
+function route(
+  hasura: { executeQuery: jest.Mock },
+  handlers: Record<string, unknown>
+) {
+  hasura.executeQuery.mockImplementation(
+    async (query: string, vars: unknown) => {
+      const name = Object.keys(handlers).find((key) => query.includes(key));
+      if (!name) throw new Error(`unexpected query ${query.slice(0, 70)}`);
+      const handler = handlers[name];
+      return typeof handler === 'function'
+        ? (handler as (input: unknown) => unknown)(vars)
+        : handler;
+    }
+  );
 }
 
 function named(hasura: { executeQuery: jest.Mock }, token: string) {
-  return hasura.executeQuery.mock.calls.filter((call) => String(call[0]).includes(token));
+  return hasura.executeQuery.mock.calls.filter((call) =>
+    String(call[0]).includes(token)
+  );
 }
 
 function insertedStatement(hasura: { executeQuery: jest.Mock }) {

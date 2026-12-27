@@ -1,4 +1,7 @@
-import { isOnboardingFirstSaleRule, SALE_PERCENT } from '../representative-compensation/compensation-rules';
+import {
+  isOnboardingFirstSaleRule,
+  SALE_PERCENT,
+} from '../representative-compensation/compensation-rules';
 import type { ReferredBusinessFollowUp } from '../business-referrals/referred-business-followup.util';
 import type {
   ObjectiveKey,
@@ -48,11 +51,9 @@ export interface PayBoardQuery {
   status: PayBoardStatusFilter;
 }
 
+/** Fixed referral payouts and legacy sale commissions are retired. */
 export function fallbackMarketAmounts(currency: string): MarketAmounts {
-  if (currency === 'CAD') {
-    return { currency, selfSaleAmount: 25, otherBuyerAmount: 25, salePercent: 1 };
-  }
-  return { currency, selfSaleAmount: 5000, otherBuyerAmount: 7500, salePercent: 1 };
+  return { currency, selfSaleAmount: 0, otherBuyerAmount: 0, salePercent: 0 };
 }
 
 export function parsePayBoardStatus(value?: string): PayBoardStatusFilter {
@@ -65,13 +66,19 @@ export function filterPayBoardItems(
   status: PayBoardStatusFilter
 ): EarningItem[] {
   if (status === 'all') return items;
-  if (status === 'expired') return items.filter((item) => item.nextStep === 'window_closed');
+  if (status === 'expired')
+    return items.filter((item) => item.nextStep === 'window_closed');
   return items.filter((item) => item.paymentStatus === status);
 }
 
-export function merchantNextStep(input: MerchantReferralInput): EarningItem['nextStep'] {
+export function merchantNextStep(
+  input: MerchantReferralInput
+): EarningItem['nextStep'] {
   if (input.onboardingStatus === 'credited' || input.legacyPaid) return 'paid';
-  if (input.onboardingStatus === 'pending' || input.onboardingStatus === 'failed') {
+  if (
+    input.onboardingStatus === 'pending' ||
+    input.onboardingStatus === 'failed'
+  ) {
     return 'awaiting_payout';
   }
   if (isWindowClosed(input.windowEndsAt)) return 'window_closed';
@@ -94,20 +101,27 @@ export function toMerchantItem(input: MerchantReferralInput): EarningItem {
   };
 }
 
-export function toScheduleItem(input: ScheduleAssignmentInput): EarningItem | null {
+export function toScheduleItem(
+  input: ScheduleAssignmentInput
+): EarningItem | null {
   if (!input.objectives.length) return null;
   const met = input.objectives.every((row) => row.percent >= 100);
   return scheduleEarningItem(input, met);
 }
 
-export function objectivesFromProgress(progress: ObjectiveProgress): ScheduleObjectiveView[] {
+export function objectivesFromProgress(
+  progress: ObjectiveProgress
+): ScheduleObjectiveView[] {
   return OBJECTIVE_TIE_ORDER.flatMap((key) => objectiveRow(key, progress[key]));
 }
 
 export function merchantItemFromFollowUp(
   business: ReferredBusinessFollowUp,
   amounts: MarketAmounts,
-  extras: Pick<IndexedPayExtras, 'salePercentByBusiness' | 'onboardingByBusiness'>
+  extras: Pick<
+    IndexedPayExtras,
+    'salePercentByBusiness' | 'onboardingByBusiness'
+  >
 ): EarningItem {
   return toMerchantItem(merchantInput(business, amounts, extras));
 }
@@ -116,15 +130,25 @@ export function indexPayBoardExtras(input: {
   currency: string;
   events: PayBoardEventRow[];
   deliveryEarned: number;
-  scheduleRuns: Array<{ assignmentId: string; amount: number; currency: string }>;
+  scheduleRuns: Array<{
+    assignmentId: string;
+    amount: number;
+    currency: string;
+  }>;
 }): IndexedPayExtras {
   const events = foldCompensationEvents(input.events, input.currency);
   const runs = foldScheduleRuns(input.scheduleRuns, input.currency);
   return { ...events, ...runs, deliveryEarned: input.deliveryEarned };
 }
 
-export function sumPaidOnboarding(items: EarningItem[], currency: string): number {
-  return items.reduce((sum, item) => sum + paidOnboardingAmount(item, currency), 0);
+export function sumPaidOnboarding(
+  items: EarningItem[],
+  currency: string
+): number {
+  return items.reduce(
+    (sum, item) => sum + paidOnboardingAmount(item, currency),
+    0
+  );
 }
 
 export function buildPayBoardSummary(input: {
@@ -140,7 +164,10 @@ export function buildPayBoardSummary(input: {
   return {
     currency: input.currency,
     earnedAmount: sources.reduce((sum, source) => sum + source.earnedAmount, 0),
-    pendingAmount: sources.reduce((sum, source) => sum + source.pendingAmount, 0),
+    pendingAmount: sources.reduce(
+      (sum, source) => sum + source.pendingAmount,
+      0
+    ),
     counts: countPayItems(input.items),
     sources,
   };
@@ -152,7 +179,10 @@ export function assemblePayBoard(
   summary: PayBoardSummary,
   portfolio: PayBoard['portfolio'] = null
 ): PayBoard {
-  const board: PayBoard = { summary, items: filterPayBoardItems(items, status) };
+  const board: PayBoard = {
+    summary,
+    items: filterPayBoardItems(items, status),
+  };
   if (portfolio) board.portfolio = portfolio;
   return board;
 }
@@ -166,7 +196,10 @@ export function applyPortfolioSummary(
     ...summary,
     earnedAmount: summary.earnedAmount + totals.earned,
     pendingAmount: summary.pendingAmount + totals.pending,
-    sources: [...summary.sources, source('portfolio_commission', totals.earned, totals.pending)],
+    sources: [
+      ...summary.sources,
+      source('portfolio_commission', totals.earned, totals.pending),
+    ],
   };
 }
 
@@ -205,7 +238,10 @@ function onboardingViewStatus(step: EarningItem['nextStep']) {
   return 'pending' as const;
 }
 
-function scheduleEarningItem(input: ScheduleAssignmentInput, met: boolean): EarningItem {
+function scheduleEarningItem(
+  input: ScheduleAssignmentInput,
+  met: boolean
+): EarningItem {
   return {
     id: `payment_schedule:${input.id}`,
     kind: 'payment_schedule',
@@ -230,9 +266,19 @@ function scheduleStructure(input: ScheduleAssignmentInput) {
   };
 }
 
-function objectiveRow(key: ObjectiveKey, metric: ObjectiveMetric): ScheduleObjectiveView[] {
+function objectiveRow(
+  key: ObjectiveKey,
+  metric: ObjectiveMetric
+): ScheduleObjectiveView[] {
   if (metric.target == null || metric.target <= 0) return [];
-  return [{ key, actual: metric.actual, target: metric.target, percent: metric.percent ?? 0 }];
+  return [
+    {
+      key,
+      actual: metric.actual,
+      target: metric.target,
+      percent: metric.percent ?? 0,
+    },
+  ];
 }
 
 function isWindowClosed(windowEndsAt: string | null): boolean {
@@ -244,7 +290,10 @@ function isWindowClosed(windowEndsAt: string | null): boolean {
 function merchantInput(
   business: ReferredBusinessFollowUp,
   amounts: MarketAmounts,
-  extras: Pick<IndexedPayExtras, 'salePercentByBusiness' | 'onboardingByBusiness'>
+  extras: Pick<
+    IndexedPayExtras,
+    'salePercentByBusiness' | 'onboardingByBusiness'
+  >
 ): MerchantReferralInput {
   const claim = extras.onboardingByBusiness[business.businessId];
   const paid = business.commission.status === 'paid';
@@ -297,22 +346,29 @@ function foldCompensationEvents(events: PayBoardEventRow[], currency: string) {
   for (const event of events) {
     salePercentEarned += creditedSaleInCurrency(event, currency);
     addBusinessSalePercent(salePercentByBusiness, event);
-    if (isOnboardingFirstSaleRule(event.ruleCode)) rememberOnboarding(onboardingByBusiness, event);
+    if (isOnboardingFirstSaleRule(event.ruleCode))
+      rememberOnboarding(onboardingByBusiness, event);
   }
   return {
     salePercentByBusiness,
     salePercentEarned,
     onboardingByBusiness,
-    merchantPending: pendingOnboarding(onboardingByBusiness, currency),
+    merchantPending: 0, // Retired fixed referral payouts are no longer pending.
   };
 }
 
-function creditedSaleInCurrency(event: PayBoardEventRow, currency: string): number {
+function creditedSaleInCurrency(
+  event: PayBoardEventRow,
+  currency: string
+): number {
   if (!isCreditedSalePercent(event) || event.currency !== currency) return 0;
   return event.amount;
 }
 
-function addBusinessSalePercent(map: Record<string, number>, event: PayBoardEventRow) {
+function addBusinessSalePercent(
+  map: Record<string, number>,
+  event: PayBoardEventRow
+) {
   if (!isCreditedSalePercent(event) || !event.businessId) return;
   map[event.businessId] = (map[event.businessId] ?? 0) + event.amount;
 }
@@ -321,24 +377,24 @@ function isCreditedSalePercent(event: PayBoardEventRow): boolean {
   return event.ruleCode === SALE_PERCENT && event.status === 'credited';
 }
 
-function rememberOnboarding(map: Record<string, OnboardingClaim>, event: PayBoardEventRow) {
+function rememberOnboarding(
+  map: Record<string, OnboardingClaim>,
+  event: PayBoardEventRow
+) {
   const status = normalizeClaim(event.status);
   if (!event.businessId || !status) return;
   if (map[event.businessId]?.status === 'credited') return;
-  map[event.businessId] = { status, amount: event.amount, currency: event.currency };
+  map[event.businessId] = {
+    status,
+    amount: event.amount,
+    currency: event.currency,
+  };
 }
 
 function normalizeClaim(status: string): OnboardingClaim['status'] | null {
-  if (status === 'credited' || status === 'pending' || status === 'failed') return status;
+  if (status === 'credited' || status === 'pending' || status === 'failed')
+    return status;
   return null;
-}
-
-function pendingOnboarding(map: Record<string, OnboardingClaim>, currency: string): number {
-  return Object.values(map).reduce((sum, claim) => {
-    if (claim.currency !== currency) return sum;
-    if (claim.status !== 'pending' && claim.status !== 'failed') return sum;
-    return sum + claim.amount;
-  }, 0);
 }
 
 function foldScheduleRuns(
