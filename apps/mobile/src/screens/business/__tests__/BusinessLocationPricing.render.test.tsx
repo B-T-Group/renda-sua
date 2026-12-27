@@ -69,6 +69,14 @@ jest.mock('../../../services/businessApi', () => ({
     orders: { getLocationAvailability: async () => ({ effective_accepting: true }) },
   },
 }));
+jest.mock('../../../services/businessBoostsApi', () => ({
+  businessBoostsApi: {
+    eligibility: async () => ({
+      eligible: false, reason: 'not_enough_items', reasons: ['not_enough_items'],
+      itemCount: 0, minItemsRequired: 5, country: 'CM', paymentSupported: true,
+    }),
+  },
+}));
 jest.mock('../../../services/agentApi', () => ({
   agentApi: { accounts: { getInfo: async () => ({ success: true, data: { accounts: [] } }) } },
 }));
