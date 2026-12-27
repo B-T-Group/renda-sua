@@ -47,6 +47,7 @@ import type { AiReviewFormValues } from './addItemFormValues';
 import { buildMoreDetailsPreview } from '../../../utils/addItemMoreDetailsPreview';
 import { ProductTitleInput } from '@/components/common/ProductTitleInput';
 import { isProductTitleBlocked } from '@/utils/productTitle';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -128,6 +129,14 @@ export function AddItemLooksRightStep({
     initialOpen?.delivery ?? false
   );
   const [moreOpen, setMoreOpen] = useState(initialOpen?.more ?? false);
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name', multiline: true },
+    { name: 'price' },
+    { name: 'brand', available: moreOpen },
+    { name: 'description', available: moreOpen, multiline: true },
+    { name: 'deposit', available: moreOpen && !isFoodItem && values.initialDepositEnabled },
+  ]);
   const [locationMenu, setLocationMenu] = useState(false);
   const [picker, setPicker] = useState<Picker>(null);
   const [categories, setCategories] = useState<ItemFormCategory[] | null>(null);
@@ -495,6 +504,7 @@ export function AddItemLooksRightStep({
 
           <View style={{ padding: spacing.md, paddingBottom: spacing.sm }}>
             <ProductTitleInput
+              {...keyboard('name')}
               testID="looks-right-name"
               mode="outlined"
               // Long names wrap onto 2–3 lines inside the outline instead of clipping.
@@ -558,6 +568,7 @@ export function AddItemLooksRightStep({
               </Text>
             ) : null}
             <TextInput
+              {...keyboard('price')}
               testID="looks-right-price"
               mode="outlined"
               dense
@@ -814,6 +825,7 @@ export function AddItemLooksRightStep({
               }}
             >
               <TextInput
+                {...keyboard('brand')}
                 mode="outlined"
                 dense
                 label={t('business.onboarding.firstSale.create.brand', 'Brand')}
@@ -822,6 +834,7 @@ export function AddItemLooksRightStep({
                 style={{ backgroundColor: colors.surface }}
               />
               <TextInput
+                {...keyboard('description')}
                 mode="outlined"
                 multiline
                 numberOfLines={3}
@@ -887,6 +900,7 @@ export function AddItemLooksRightStep({
                   </View>
                   {values.initialDepositEnabled ? (
                     <TextInput
+                      {...keyboard('deposit')}
                       mode="outlined"
                       dense
                       label={t(

@@ -27,6 +27,7 @@ import {
   canSendAgentAgreement,
 } from '../../utils/agentAgreementSendGate';
 import { spacing } from '../../theme';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 export default function AgentAgreementScreen({ onEntered }: { onEntered?: () => void }) {
   const { t, i18n } = useTranslation();
@@ -338,6 +339,12 @@ function IdDetailsFields(props: {
   draft: DetailDraft;
   onDraft: (next: Partial<DetailDraft>) => void;
 }) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'idNumber' },
+    { name: 'issueDate' },
+    { name: 'expiryDate' },
+  ]);
+
   const { t } = useTranslation();
   return (
     <>
@@ -346,6 +353,7 @@ function IdDetailsFields(props: {
         onChange={(idType) => props.onDraft({ idType })}
       />
       <TextInput
+        {...keyboard('idNumber')}
         mode="outlined"
         label={t('agentContract.idNumber', 'ID number')}
         value={props.draft.idNumber}
@@ -353,6 +361,7 @@ function IdDetailsFields(props: {
         testID="agent-agreement-id-number"
       />
       <TextInput
+        {...keyboard('issueDate')}
         mode="outlined"
         label={t('agentContract.idIssueDate', 'Issue date')}
         placeholder="YYYY-MM-DD"
@@ -361,6 +370,7 @@ function IdDetailsFields(props: {
         testID="agent-agreement-id-issue-date"
       />
       <TextInput
+        {...keyboard('expiryDate')}
         mode="outlined"
         label={t('agentContract.idExpiryDate', 'Expiry date')}
         placeholder="YYYY-MM-DD"

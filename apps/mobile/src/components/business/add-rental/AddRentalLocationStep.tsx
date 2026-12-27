@@ -16,6 +16,7 @@ import { RentalWeeklyHoursSummary } from './RentalWeeklyHoursSummary';
 import { depositInputError, showsListingDeposit } from '../../../utils/rentals/cardDeposit';
 import { RentalModeSwitches, type RentalModes } from '../rentals/RentalModeSwitches';
 import { useClientFlags } from '../../../contexts/ClientFlagsContext';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
@@ -73,6 +74,15 @@ export function AddRentalLocationStep({
   const selected = locations.find((l) => l.id === locationId);
   const hourlyOff = !modes.offersHourly;
   const dailyOff = !modes.offersDaily;
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'hourly', available: !hourlyOff },
+    { name: 'daily', available: !dailyOff },
+    { name: 'deposit', available: !pilotOn && showsListingDeposit(item.currency) },
+    { name: 'units', available: !pilotOn },
+    { name: 'pickup', multiline: true },
+    { name: 'dropoff', multiline: true },
+  ]);
   const hourlyNum = hourlyOff ? 0 : parseFloat(hourly);
   const dailyNum = dailyOff ? 0 : daily.trim() ? parseFloat(daily) : NaN;
   const modePricesOk =
@@ -226,6 +236,7 @@ export function AddRentalLocationStep({
       <RentalModeSwitches value={modes} onChange={setModes} />
       {hourlyOff ? null : (
         <TextInput
+          {...keyboard('hourly')}
           label={t('business.rentals.rentBy.hourPrice', 'Price per hour')}
           value={hourly}
           onChangeText={setHourly}
@@ -237,6 +248,7 @@ export function AddRentalLocationStep({
       )}
       {dailyOff ? null : (
         <TextInput
+          {...keyboard('daily')}
           label={t('business.rentals.rentBy.dayPrice', 'Price per day')}
           value={daily}
           onChangeText={setDaily}
@@ -249,6 +261,7 @@ export function AddRentalLocationStep({
       {!pilotOn && showsListingDeposit(item.currency) ? (
         <>
           <TextInput
+            {...keyboard('deposit')}
             label={t(
               'business.rentals.wizard.location.deposit',
               'Security deposit (optional)'
@@ -280,6 +293,7 @@ export function AddRentalLocationStep({
         </>
       ) : null}
       <TextInput
+        {...keyboard('units')}
         label={t('business.rentals.units', 'Units available')}
         value={pilotOn ? '1' : units}
         onChangeText={setUnits}
@@ -298,6 +312,7 @@ export function AddRentalLocationStep({
         )}
       </Text>
       <TextInput
+        {...keyboard('pickup')}
         label={t('business.rentals.wizard.location.pickup', 'Pickup notes')}
         value={pickup}
         onChangeText={setPickup}
@@ -307,6 +322,7 @@ export function AddRentalLocationStep({
         style={styles.field}
       />
       <TextInput
+        {...keyboard('dropoff')}
         label={t('business.rentals.wizard.location.dropoff', 'Return notes')}
         value={dropoff}
         onChangeText={setDropoff}

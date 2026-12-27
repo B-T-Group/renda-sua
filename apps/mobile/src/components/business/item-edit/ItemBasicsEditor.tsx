@@ -12,6 +12,7 @@ import { ProductTitleInput } from '@/components/common/ProductTitleInput';
 import { isProductTitleBlocked } from '@/utils/productTitle';
 import { isFoodCategoryName } from '@/utils/foodAvailability';
 import { dishSectionOptions, menuSectionLabel } from '@/utils/restaurantMenuSections';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 type Props = {
   itemId: string;
@@ -72,6 +73,15 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
   const { values, patch, categories, subCategories, brands, tags, selectedTags } = form;
   const [picker, setPicker] = useState<Picker>(null);
   const [more, setMore] = useState(false);
+
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name' },
+    { name: 'description', multiline: true },
+    { name: 'model', available: more },
+    { name: 'sku', available: more },
+    { name: 'weight', available: more },
+    { name: 'dimensions', available: more },
+  ]);
 
   const category = categories.find((c) => c.id === values.categoryId)?.name ?? null;
   const storedSub = subCategories.find((s) => s.id === values.item_sub_category_id)?.name ?? null;
@@ -181,6 +191,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
       ) : (
         <>
           <ProductTitleInput
+            {...keyboard('name')}
             label={t('business.itemEdit.basics.fields.name', 'Name')}
             value={values.name}
             savedValue={form.savedName}
@@ -190,6 +201,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
             testID="item-basics-name"
           />
           <TextInput
+            {...keyboard('description')}
             label={t('business.itemEdit.basics.fields.description', 'Description')}
             value={values.description}
             onChangeText={(v) => patch('description', v)}
@@ -253,6 +265,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
               />
               <View style={[styles.row, { gap: spacing.sm }]}>
                 <TextInput
+                  {...keyboard('model')}
                   label={t('business.itemEdit.basics.fields.model', 'Model')}
                   value={values.model}
                   onChangeText={(v) => patch('model', v)}
@@ -260,6 +273,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
                   style={[styles.input, styles.flex]}
                 />
                 <TextInput
+                  {...keyboard('sku')}
                   label={t('business.itemEdit.basics.fields.sku', 'SKU')}
                   value={values.sku}
                   onChangeText={(v) => patch('sku', v)}
@@ -283,6 +297,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
               </View>
               <View style={[styles.row, { gap: spacing.sm }]}>
                 <TextInput
+                  {...keyboard('weight')}
                   label={t('business.itemEdit.basics.fields.weight', 'Weight')}
                   value={values.weight}
                   onChangeText={(v) => patch('weight', v)}
@@ -300,6 +315,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
                 </View>
               </View>
               <TextInput
+                {...keyboard('dimensions')}
                 label={t('business.itemEdit.basics.fields.dimensions', 'Size (L × W × H)')}
                 value={values.dimensions}
                 onChangeText={(v) => patch('dimensions', v)}

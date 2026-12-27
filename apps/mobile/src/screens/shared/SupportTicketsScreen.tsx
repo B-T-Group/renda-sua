@@ -20,6 +20,7 @@ import {
   type SupportTicketType,
 } from '../../services/agentApi';
 import { supportBookingNumber } from './supportBookingNumber';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type RouteParams = {
   bookingNumber?: string;
@@ -314,6 +315,11 @@ function CreateTicketForm({
   onSubmit: () => void;
   onCancel: () => void;
 }) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'subject' },
+    { name: 'description', multiline: true },
+  ]);
+
   const { t } = useTranslation();
   const { colors, typography, borderRadius, spacing } = useTheme();
   const types: Array<{ id: SupportTicketType; label: string }> = [
@@ -366,6 +372,7 @@ function CreateTicketForm({
         })}
       </View>
       <TextInput
+        {...keyboard('subject')}
         value={subject}
         onChangeText={onSubject}
         placeholder={t('support.subjectPlaceholder', 'Short summary')}
@@ -382,6 +389,7 @@ function CreateTicketForm({
         ]}
       />
       <TextInput
+        {...keyboard('description')}
         value={description}
         onChangeText={onDescription}
         placeholder={t('support.descriptionPlaceholder', 'Describe what happened...')}

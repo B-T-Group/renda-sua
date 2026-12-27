@@ -54,6 +54,7 @@ import {
   urlImportCandidateForResult,
   type UrlImportAttributeForm,
 } from '../../../utils/urlImportEnrichment';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 export interface ImportedDraftForm {
   itemId: string;
@@ -102,6 +103,18 @@ export function UrlImportReviewStep({
   onViewItems,
   onNotify,
 }: UrlImportReviewStepProps) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name', multiline: true },
+    { name: 'brand' },
+    { name: 'description', multiline: true },
+    { name: 'weight' },
+    { name: 'dimensions' },
+    { name: 'color' },
+    { name: 'model' },
+    { name: 'price' },
+    { name: 'quantity' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
@@ -932,6 +945,7 @@ export function UrlImportReviewStep({
           ]}
         >
           <ProductTitleInput
+            {...keyboard('name')}
             mode="outlined"
             multiline
             scrollEnabled={false}
@@ -946,6 +960,7 @@ export function UrlImportReviewStep({
 
           <View style={styles.twoCol}>
             <TextInput
+              {...keyboard('brand')}
               mode="outlined"
               dense
               label={t('business.onboarding.firstSale.create.brand', 'Brand')}
@@ -994,6 +1009,7 @@ export function UrlImportReviewStep({
           ) : null}
 
           <TextInput
+            {...keyboard('description')}
             mode="outlined"
             multiline
             numberOfLines={3}
@@ -1006,6 +1022,7 @@ export function UrlImportReviewStep({
 
           <UrlImportProductDetails
             key={current.itemId}
+            keyboardNavigation={keyboard}
             value={
               current.attributes ??
               initialUrlImportAttributes(savedCandidate(current.candidateId))
@@ -1036,6 +1053,7 @@ export function UrlImportReviewStep({
           ) : null}
 
           <TextInput
+            {...keyboard('price')}
             mode="outlined"
             dense
             keyboardType="decimal-pad"
@@ -1076,6 +1094,7 @@ export function UrlImportReviewStep({
               />
             </Pressable>
             <TextInput
+              {...keyboard('quantity')}
               mode="outlined"
               dense
               keyboardType="number-pad"

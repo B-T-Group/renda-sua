@@ -4,9 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { Button, Switch, Text, TextInput } from 'react-native-paper';
 import { useTheme } from '@/contexts/ThemeContext';
 import { businessApi, type BusinessTaxProfile } from '@/services/businessApi';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 /** Tax settings for the business: exempt toggle and optional GST/QST registration numbers. */
 export function BusinessTaxProfileCard() {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'gst' },
+    { name: 'qst' },
+  ]);
+
   const { t } = useTranslation();
   const { colors, spacing, shadows, borderRadius } = useTheme();
   const [loaded, setLoaded] = useState<BusinessTaxProfile | null>(null);
@@ -105,6 +111,7 @@ export function BusinessTaxProfileCard() {
         />
       </View>
       <TextInput
+        {...keyboard('gst')}
         mode="outlined"
         label={t('profile.taxProfile.gst', 'GST number (optional)')}
         value={gst}
@@ -117,6 +124,7 @@ export function BusinessTaxProfileCard() {
         testID="gst-number-input"
       />
       <TextInput
+        {...keyboard('qst')}
         mode="outlined"
         label={t('profile.taxProfile.qst', 'QST number (optional)')}
         value={qst}

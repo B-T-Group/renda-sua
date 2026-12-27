@@ -20,6 +20,7 @@ import {
   type DeliveryValues,
 } from '@/utils/items/itemDeliveryForm';
 import { ItemEditorFrame } from './ItemEditorFrame';
+import { useKeyboardFieldNavigation } from '../../../hooks/useKeyboardFieldNavigation';
 
 type Props = {
   item: BusinessCatalogItem;
@@ -102,6 +103,12 @@ export function ItemDeliveryEditor({ item, note, presentation, onClose, onSaved 
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'shippingPrice', available: values.shipping },
+    { name: 'deposit', available: !ctx.isFood && values.deposit },
+    { name: 'minQty', available: !ctx.isFood },
+    { name: 'maxQty' },
+  ]);
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
   const patch = <K extends keyof DeliveryValues>(key: K, value: DeliveryValues[K]) => {
     setError(null);
@@ -197,6 +204,7 @@ export function ItemDeliveryEditor({ item, note, presentation, onClose, onSaved 
           testID="item-delivery-shipping"
         >
           <TextInput
+            {...keyboard('shippingPrice')}
             mode="outlined"
             dense
             label={t('business.itemEdit.delivery.shippingPrice', 'Shipping price')}
@@ -238,6 +246,7 @@ export function ItemDeliveryEditor({ item, note, presentation, onClose, onSaved 
             testID="item-delivery-deposit"
           >
             <TextInput
+              {...keyboard('deposit')}
               mode="outlined"
               dense
               label={t('business.itemEdit.delivery.depositPercent', 'Deposit')}
@@ -272,6 +281,7 @@ export function ItemDeliveryEditor({ item, note, presentation, onClose, onSaved 
           {!ctx.isFood ? (
             <View style={styles.flex}>
               <TextInput
+                {...keyboard('minQty')}
                 mode="outlined"
                 dense
                 label={t('business.itemEdit.delivery.minQty', 'Minimum')}
@@ -286,6 +296,7 @@ export function ItemDeliveryEditor({ item, note, presentation, onClose, onSaved 
           ) : null}
           <View style={styles.flex}>
             <TextInput
+              {...keyboard('maxQty')}
               mode="outlined"
               dense
               label={t('business.itemEdit.delivery.maxQty', 'Maximum')}

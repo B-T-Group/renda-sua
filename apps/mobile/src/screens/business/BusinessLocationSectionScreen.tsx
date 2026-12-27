@@ -36,6 +36,7 @@ import {
 import { earnMoney } from '../../utils/agentHomeMode';
 import { spacing } from '../../theme/spacing';
 import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type Props = NativeStackScreenProps<BusinessRootStackParamList, 'BusinessLocationSection'>;
 
@@ -279,16 +280,23 @@ function IdentityEditor({
   form: ReturnType<typeof useBusinessLocationForm>;
   onSave: () => void;
 }) {
+  const keyboard = useKeyboardFieldNavigation([
+    { name: 'name' },
+    { name: 'email' },
+  ]);
+
   const { t } = useTranslation();
   return (
     <View style={styles.block}>
       <TextInput
+        {...keyboard('name')}
         mode="outlined"
         label={t('business.locations.locationName', 'Location name')}
         value={form.name}
         onChangeText={form.setName}
       />
       <TextInput
+        {...keyboard('email')}
         mode="outlined"
         label={t('business.locations.basics.email', 'Contact email (optional)')}
         value={form.email}

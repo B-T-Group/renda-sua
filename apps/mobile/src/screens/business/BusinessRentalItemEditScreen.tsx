@@ -42,6 +42,7 @@ import { bufferHoursText, parseBufferHours } from '../../utils/rentals/rentalBuf
 import { ListingBufferOverrideFields } from '../../components/business/rentals/ListingBufferOverrideFields';
 import { TakeHomeDisclaimer } from '../../components/rentals/TakeHomeDisclaimer';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
+import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessRentalItemEdit'>;
 
@@ -99,6 +100,19 @@ export default function BusinessRentalItemEditScreen() {
       }
     >
   >({});
+
+  const keyboard = useKeyboardFieldNavigation<string>([
+    { name: 'name' },
+    { name: 'description', multiline: true },
+    ...Object.entries(listingEdits).flatMap(([listingId, edit]) => [
+      { name: `${listingId}:hourly`, available: edit.offersHourly },
+      { name: `${listingId}:daily`, available: edit.offersDaily },
+      { name: `${listingId}:deposit`, available: !pilotOn && !!item && showsCardDeposit(item.currency) },
+      { name: `${listingId}:units`, available: !pilotOn },
+      { name: `${listingId}:pickup` },
+      { name: `${listingId}:dropoff` },
+    ]),
+  ]);
 
   const load = useCallback(async (opts?: { soft?: boolean }) => {
     if (!opts?.soft) setLoading(true);
@@ -283,6 +297,7 @@ export default function BusinessRentalItemEditScreen() {
       contentContainerStyle={{ padding: spacing.md, paddingBottom: 48 }}
     >
       <TextInput
+        {...keyboard('name')}
         label={t('business.rentals.wizard.details.name', 'Name')}
         value={name}
         onChangeText={setName}
@@ -316,6 +331,7 @@ export default function BusinessRentalItemEditScreen() {
         <TakeHomeDisclaimer acknowledged={takeHomeAck} onChange={setTakeHomeAck} />
       ) : null}
       <TextInput
+        {...keyboard('description')}
         label={t('business.rentals.wizard.details.description', 'Description')}
         value={description}
         onChangeText={setDescription}
@@ -381,6 +397,7 @@ export default function BusinessRentalItemEditScreen() {
               />
             {edit.offersHourly ? (
             <TextInput
+              {...keyboard(`${listingId}:hourly`)}
               label={t('business.rentals.rentBy.hourPrice', 'Price per hour')}
               value={edit.hourly}
               onChangeText={(v) =>
@@ -396,6 +413,7 @@ export default function BusinessRentalItemEditScreen() {
             ) : null}
             {edit.offersDaily ? (
             <TextInput
+              {...keyboard(`${listingId}:daily`)}
               label={t('business.rentals.rentBy.dayPrice', 'Price per day')}
               value={edit.daily}
               onChangeText={(v) =>
@@ -412,6 +430,7 @@ export default function BusinessRentalItemEditScreen() {
             {!pilotOn && showsCardDeposit(item.currency) ? (
               <>
                 <TextInput
+                  {...keyboard(`${listingId}:deposit`)}
                   label={t(
                     'business.rentals.wizard.location.deposit',
                     'Security deposit (optional)'
@@ -450,6 +469,7 @@ export default function BusinessRentalItemEditScreen() {
               </>
             ) : null}
             <TextInput
+              {...keyboard(`${listingId}:units`)}
               label={t('business.rentals.units', 'Units available')}
               value={pilotOn ? '1' : edit.units}
               disabled={pilotOn}
@@ -475,6 +495,7 @@ export default function BusinessRentalItemEditScreen() {
               }
             />
             <TextInput
+              {...keyboard(`${listingId}:pickup`)}
               label={t('business.rentals.wizard.location.pickup', 'Pickup notes')}
               value={edit.pickup}
               onChangeText={(v) =>
@@ -487,6 +508,7 @@ export default function BusinessRentalItemEditScreen() {
               style={styles.field}
             />
             <TextInput
+              {...keyboard(`${listingId}:dropoff`)}
               label={t('business.rentals.wizard.location.dropoff', 'Return notes')}
               value={edit.dropoff}
               onChangeText={(v) =>
