@@ -1,26 +1,17 @@
 export type BusinessReferralPayoutSchedule = {
   currency: string;
-  catalog10Amount: number;
-  catalogSelfAmount: number;
-  catalog10MinSaleTotal: number;
-  salePercent: number;
 };
 
-const CAD_SCHEDULE: BusinessReferralPayoutSchedule = {
-  currency: 'CAD',
-  catalog10Amount: 25,
-  catalogSelfAmount: 25,
-  catalog10MinSaleTotal: 0,
-  salePercent: 1,
-};
+const CAD_SCHEDULE: BusinessReferralPayoutSchedule = { currency: 'CAD' };
+const XAF_SCHEDULE: BusinessReferralPayoutSchedule = { currency: 'XAF' };
 
-const XAF_SCHEDULE: BusinessReferralPayoutSchedule = {
-  currency: 'XAF',
-  catalog10Amount: 7500,
-  catalogSelfAmount: 5000,
-  catalog10MinSaleTotal: 2500,
-  salePercent: 1,
-};
+/** Illustrative example only. Actual earnings use Rendasua's net profit on each sale. */
+export function referralEarningsExample(currency: string) {
+  const xaf = currency === 'XAF';
+  const sale = xaf ? 20000 : 50;
+  const netProfit = xaf ? 1400 : 6;
+  return { sale, netProfit, earn: Math.round(netProfit * 10) / 100 };
+}
 
 /** Prefer the agent's account country; fall back to the catalog market. */
 export function payoutCountryCode(
@@ -32,7 +23,7 @@ export function payoutCountryCode(
   return marketCountry?.trim().toUpperCase() || undefined;
 }
 
-/** Country-scoped amounts shown to agents (matches backend compensation defaults). */
+/** Currency used for illustrative referral earnings. */
 export function businessReferralPayoutSchedule(
   countryCode: string | null | undefined
 ): BusinessReferralPayoutSchedule {

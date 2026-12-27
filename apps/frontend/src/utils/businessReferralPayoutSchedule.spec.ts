@@ -1,49 +1,56 @@
+import en from '../../public/locales/en.json';
+import fr from '../../public/locales/fr.json';
 import {
   businessReferralPayoutSchedule,
   payoutCountryCode,
+  referralEarningsExample,
 } from './businessReferralPayoutSchedule';
 
-const CAD = {
-  currency: 'CAD',
-  catalog10Amount: 25,
-  catalogSelfAmount: 25,
-  catalog10MinSaleTotal: 0,
-  salePercent: 1,
-};
-
 describe('businessReferralPayoutSchedule', () => {
-  it('uses CAD amounts only for Canada, including a padded or lowercase code', () => {
-    expect(businessReferralPayoutSchedule('CA')).toEqual(CAD);
-    expect(businessReferralPayoutSchedule('ca')).toEqual(CAD);
-    expect(businessReferralPayoutSchedule(' Ca ')).toEqual(CAD);
-  });
-
-  it('uses XAF amounts for Cameroon, Gabon, the US, and anything that is not CA', () => {
-    for (const code of [
-      null,
-      undefined,
-      '',
-      '   ',
-      'CM',
-      'cm',
-      'GA',
-      'US',
-      'canada',
-    ]) {
-      const schedule = businessReferralPayoutSchedule(code);
-      expect(schedule.currency).toBe('XAF');
-      expect(schedule.catalog10Amount).toBe(7500);
-      expect(schedule.catalogSelfAmount).toBe(5000);
-      expect(schedule.catalog10MinSaleTotal).toBe(2500);
-      expect(schedule.salePercent).toBe(1);
+  it('uses CAD examples for Canada, including a padded or lowercase code', () => {
+    for (const code of ['CA', 'ca', ' ca ']) {
+      expect(businessReferralPayoutSchedule(code)).toEqual({ currency: 'CAD' });
     }
   });
 
-  it('prefers the account country and ignores blank whitespace', () => {
+  it('uses XAF examples for other markets without fixed referral bonuses', () => {
+    for (const code of [null, undefined, '', '   ', 'CM', 'GA', 'US']) {
+      expect(businessReferralPayoutSchedule(code)).toEqual({ currency: 'XAF' });
+    }
+  });
+
+  it('shows 10% of Rendasua net profit in the earnings example', () => {
+    expect(referralEarningsExample('XAF')).toEqual({
+      sale: 20000,
+      netProfit: 1400,
+      earn: 140,
+    });
+    expect(referralEarningsExample('CAD')).toEqual({
+      sale: 50,
+      netProfit: 6,
+      earn: 0.6,
+    });
+  });
+
+  it('prefers the account country over the catalog market', () => {
+    expect(payoutCountryCode('CA', 'CM')).toBe('CA');
     expect(payoutCountryCode(' CA ', 'CM')).toBe('CA');
     expect(payoutCountryCode('  ', ' cm ')).toBe('CM');
     expect(payoutCountryCode(null, 'GA')).toBe('GA');
     expect(payoutCountryCode('', '   ')).toBeUndefined();
-    expect(payoutCountryCode(null, null)).toBeUndefined();
+  });
+});
+
+describe('referral commission translations', () => {
+  it('describes the net profit commission in English and French', () => {
+    expect(en.becomeAgent.earn.referral.body).toContain('10% of Rendasua’s net profit');
+    expect(fr.becomeAgent.earn.referral.body).toContain('10\u00a0% du bénéfice net de Rendasua');
+    for (const locale of [en, fr]) {
+      const copy = JSON.stringify({
+        tutorial: locale.agent.earnHome.tutorial,
+        business: locale.business.referrals,
+      });
+      expect(copy).not.toMatch(/one-time bonus|bonus unique|1% of each|1\u00a0% de chaque/i);
+    }
   });
 });

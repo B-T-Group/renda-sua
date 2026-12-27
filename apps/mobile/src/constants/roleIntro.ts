@@ -68,7 +68,7 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
       'Pick the orders near you, deliver them and keep most of the delivery fee.',
       [chip('map-marker-check', 'nearYou', 'Near you'), chip('cash-plus', 'earnings', 'Earnings', true)]),
     slide('agent', 'refer', 'storefront', 'Bring shops. Earn on their sales.',
-      'Share your agent code. Get a bonus when a shop gets going, then a commission on every completed sale.',
+      'Share your agent code. Earn 10% of Rendasua’s net profit on every completed sale.',
       [chip('account-plus', 'yourCode', 'Your code'), chip('cash-multiple', 'everySale', 'On every sale', true)]),
     slide('agent', 'grow', 'trending-up', 'Help them sell more',
       'Help your shops add products and land their first orders. Their growth is your income.',
