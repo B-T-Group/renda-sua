@@ -2915,7 +2915,7 @@
         "nudgeBody": "Faites la promotion de votre activité pour donner plus de visibilité à votre boutique. Votre publicité présente vos produits à davantage d’acheteurs près de chez vous sur Facebook, ce qui peut attirer plus de visites et générer plus de commandes.",
         "nudgeCta": "Promouvoir mon activité",
         "unavailableTitle": "Les boosts ne sont pas encore disponibles",
-        "notEnoughItems": "Ajoutez au moins {{min}} articles pour promouvoir votre activité. Nombre d’articles actuel : {{count}}.",
+        "notEnoughItems": "Ajoutez au moins {{min}} articles pour promouvoir votre activité. Nombre d’articles actuel : {{count}}.",
         "countryUnsupported": "Les boosts ne sont pas encore disponibles dans votre pays. Ils sont proposés dans les pays où les paiements en ligne sont pris en charge.",
         "addItems": "Voir mes articles",
         "backHome": "Retour à l’accueil",
