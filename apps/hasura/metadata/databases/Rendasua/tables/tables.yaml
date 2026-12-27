@@ -92,6 +92,7 @@
 - "!include public_item_rejections.yaml"
 - "!include public_item_images.yaml"
 - "!include public_item_url_imports.yaml"
+- "!include public_url_import_sessions.yaml"
 - "!include public_item_sub_categories.yaml"
 - "!include public_item_tags.yaml"
 - "!include public_item_variant_images.yaml"

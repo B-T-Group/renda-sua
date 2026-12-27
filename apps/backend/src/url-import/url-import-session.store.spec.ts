@@ -7,7 +7,7 @@ import {
 const KEY = 'url_import:ratelimit:biz-1';
 
 function memoryStore() {
-  return new UrlImportSessionStore({ get: jest.fn() } as any);
+  return new UrlImportSessionStore({ get: jest.fn() } as any, {} as any);
 }
 
 function redisStore() {

@@ -8,7 +8,10 @@ export const URL_IMPORT_OVERALL_TIMEOUT_MS = 14_000;
 export const URL_IMPORT_USER_AGENT =
   'RendasuaProductImporter/1.0 (+https://rendasua.com)';
 
-export const URL_IMPORT_SESSION_TTL_SECONDS = 3600; // 1 hour
+export const URL_IMPORT_SESSION_TTL_SECONDS = 24 * 60 * 60; // 24 hours from scan start
+export const URL_IMPORT_SESSION_MAX_BYTES = 1024 * 1024;
+export const URL_IMPORT_SESSION_STALE_JOB_MS = 15 * 60 * 1000;
+export const URL_IMPORT_SESSION_CLEANUP_BATCH = 200;
 export const URL_IMPORT_IMAGE_CONCURRENCY = 4;
 export const URL_IMPORT_MAX_IMAGE_DIMENSION = 2048;
 export const URL_IMPORT_PREVIEW_MAX_DIMENSION = 400;

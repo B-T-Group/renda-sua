@@ -1,0 +1,3 @@
+table:
+  name: url_import_sessions
+  schema: public
