@@ -9,10 +9,8 @@ import {
   RepresentativeCommissionService,
   type AccrualOrder,
 } from './representative-commission.service';
-import {
-  computeStatement,
-  eligibleOrderAmount,
-} from './representative-commission.rules';
+import { computeStatement } from './representative-commission.rules';
+import { computeRendasuaNetProfit } from './rendasua-net-profit';
 
 const markets = [
   { currency: 'CAD', country: 'CA' },
@@ -41,7 +39,10 @@ describe('referring agent commission in every market', () => {
     ({ currency }) => {
       const sale = 100;
       const rendasuaCommission = sale * 0.04;
-      const eligible = eligibleOrderAmount(rendasuaCommission, 0, currency);
+      const eligible = computeRendasuaNetProfit({
+        itemCommission: rendasuaCommission,
+        currency,
+      });
       const statement = computeStatement({
         eligible,
         gmv: sale,
@@ -58,7 +59,10 @@ describe('referring agent commission in every market', () => {
       );
 
       const monthly = computeStatement({
-        eligible: eligibleOrderAmount(100000 * 0.04, 0, currency),
+        eligible: computeRendasuaNetProfit({
+          itemCommission: 100000 * 0.04,
+          currency,
+        }),
         gmv: 300000000,
         registrations: 40,
         activationCount: 0,
@@ -277,7 +281,7 @@ describe('referring agent commission in every market', () => {
     expect(grids.loadFor).not.toHaveBeenCalled();
   });
 
-  it('preserves the existing XAF growth tiers and fixed bonuses', () => {
+  it('ignores old XAF growth tiers and fixed bonuses', () => {
     const actual = computeStatement({
       eligible: 4000000,
       gmv: 100000000,
@@ -297,7 +301,7 @@ describe('referring agent commission in every market', () => {
       },
     });
     expect(actual.baseAmount).toBe(400000);
-    expect(actual.growthAmount).toBe(60000);
+    expect(actual.growthAmount).toBe(0);
   });
 
   it('seeds flat 10% grids for CAD, CDF and XOF without overwriting existing grids', () => {

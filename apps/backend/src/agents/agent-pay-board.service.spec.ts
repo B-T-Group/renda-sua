@@ -98,8 +98,7 @@ function createHarness(options?: {
   const service = new AgentPayBoardService(
     { executeQuery } as unknown as Deps[0],
     { listReferredBusinesses } as unknown as Deps[1],
-    { listAcceptedDetails } as unknown as Deps[2],
-    { getConfigurationByKey } as unknown as Deps[3]
+    { listAcceptedDetails } as unknown as Deps[2]
   );
   return {
     service,
@@ -110,7 +109,7 @@ function createHarness(options?: {
 }
 
 describe('AgentPayBoardService', () => {
-  it('prices each shop from its own market and scopes the ledger to that agent', async () => {
+  it('returns no retired referral payouts and scopes the ledger to that agent', async () => {
     const {
       service,
       executeQuery,
@@ -142,21 +141,18 @@ describe('AgentPayBoardService', () => {
       userId: 'user-1',
       currency: 'XAF',
     });
-    expect(getConfigurationByKey).not.toHaveBeenCalledWith(
-      LEGACY_ONBOARDING_FIRST_SALE_AMOUNT_KEY,
-      'GA'
-    );
+    expect(getConfigurationByKey).not.toHaveBeenCalled();
     const shop = merchant(board, 'biz-ga');
     expect(shop.structure).toMatchObject({
-      selfSaleAmount: 4000,
-      otherBuyerAmount: 8000,
-      salePercent: 2,
+      selfSaleAmount: 0,
+      otherBuyerAmount: 0,
+      salePercent: 0,
       ownerName: 'Ada Lovelace',
     });
     expect(shop.currency).toBe('XAF');
   });
 
-  it('falls back when a market amount is missing, non-positive, or unreadable', async () => {
+  it('returns zero retired payouts when market amounts are missing, non-positive, or unreadable', async () => {
     const { service, getConfigurationByKey } = createHarness({
       businesses: [business({ businessId: 'biz-ga', country: 'ga' })],
       config: async (key) => {
@@ -178,18 +174,15 @@ describe('AgentPayBoardService', () => {
       status: 'all',
     });
 
-    expect(getConfigurationByKey).toHaveBeenCalledWith(
-      LEGACY_ONBOARDING_FIRST_SALE_AMOUNT_KEY,
-      'GA'
-    );
+    expect(getConfigurationByKey).not.toHaveBeenCalled();
     expect(merchant(board, 'biz-ga').structure).toMatchObject({
-      selfSaleAmount: 5000,
-      otherBuyerAmount: 7500,
-      salePercent: 1,
+      selfSaleAmount: 0,
+      otherBuyerAmount: 0,
+      salePercent: 0,
     });
   });
 
-  it('uses the CAD defaults and keeps an XAF bonus out of the CAD total', async () => {
+  it('returns no CAD fixed payout and keeps an XAF bonus out of the CAD total', async () => {
     const { service } = createHarness({
       businesses: [
         business({
@@ -260,9 +253,9 @@ describe('AgentPayBoardService', () => {
     });
 
     expect(merchant(board, 'biz-ca').structure).toMatchObject({
-      selfSaleAmount: 25,
-      otherBuyerAmount: 25,
-      salePercent: 1,
+      selfSaleAmount: 0,
+      otherBuyerAmount: 0,
+      salePercent: 0,
       salePercentEarned: 4.5,
     });
     expect(merchant(board, 'biz-ca').currency).toBe('CAD');
@@ -284,7 +277,7 @@ describe('AgentPayBoardService', () => {
     );
   });
 
-  it('keeps a credited bonus, counts a failed one as pending, and drops an empty plan', async () => {
+  it('keeps a credited bonus, excludes a retired failed one from pending, and drops an empty plan', async () => {
     const { service } = createHarness({
       businesses: [
         business({
@@ -403,13 +396,13 @@ describe('AgentPayBoardService', () => {
         stipendAmount: 1000,
       },
     });
-    expect(board.summary.pendingAmount).toBe(2000);
+    expect(board.summary.pendingAmount).toBe(0);
     expect(board.summary.sources).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           kind: 'merchant_referral',
           earnedAmount: 5000,
-          pendingAmount: 2000,
+          pendingAmount: 0,
         }),
         expect.objectContaining({
           kind: 'payment_schedule',
@@ -463,8 +456,8 @@ describe('AgentPayBoardService', () => {
       'merchant_referral:late',
     ]);
     expect(merchant(expired, 'late').structure).toMatchObject({
-      selfSaleAmount: 6500,
-      otherBuyerAmount: 9000,
+      selfSaleAmount: 0,
+      otherBuyerAmount: 0,
     });
     expect(merchant(expired, 'late').currency).toBe('XAF');
     expect(merchant(expired, 'late').nextStep).toBe('window_closed');

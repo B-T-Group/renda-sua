@@ -670,12 +670,9 @@ export class BusinessReferralsService {
       null;
     countryCode = countryCode ? String(countryCode).toUpperCase() : null;
     const currency = this.getCurrencyForCountry(countryCode);
-    const referralAmount = await this.getReferralPayoutAmount(
-      countryCode,
-      business.user
-    );
-    const referralCode =
-      business.user?.referral_code || business.business_code;
+    // Fixed business referral payouts are retired; historical counts remain below.
+    const referralAmount = 0;
+    const referralCode = business.user?.referral_code || business.business_code;
 
     return {
       businessCode: referralCode,

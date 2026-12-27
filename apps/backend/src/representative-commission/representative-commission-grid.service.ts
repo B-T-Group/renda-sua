@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import type { CommissionGrid, CommissionGridTier } from './representative-commission.rules';
+import type {
+  CommissionGrid,
+  CommissionGridTier,
+} from './representative-commission.rules';
+import { REFERRAL_NET_PROFIT_PERCENT } from './rendasua-net-profit';
 
 const MIN_NOTICE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -54,7 +58,7 @@ export class RepresentativeCommissionGridService {
       at: at.toISOString(),
     });
     const row = result?.representative_commission_grids?.[0];
-    return row ? mapGrid(row) : null;
+    return row ? flatGrid(mapGrid(row)) : null;
   }
 
   async replaceOpenGrid(
@@ -86,18 +90,18 @@ export class RepresentativeCommissionGridService {
   }
 }
 
-export const DEFAULT_REPRESENTATIVE_BASE_PERCENT = 10;
+export const DEFAULT_REPRESENTATIVE_BASE_PERCENT = REFERRAL_NET_PROFIT_PERCENT;
 
 /**
- * Default for every currency without a stored grid: 10% of Rendasua's item
- * commission. No currency-specific growth thresholds or fixed bonuses are assumed.
+ * Default for every currency without a stored grid: 10% of Rendasua's net
+ * profit (item commission). No growth bonuses or fixed premiums apply.
  */
 export function defaultCommissionGrid(currency: string): StoredCommissionGrid {
   return {
     id: null,
     currency,
     basePercent: DEFAULT_REPRESENTATIVE_BASE_PERCENT,
-    capPercent: 13,
+    capPercent: DEFAULT_REPRESENTATIVE_BASE_PERCENT,
     holdPercent: 10,
     holdDays: 90,
     registrationTarget: 40,
@@ -198,6 +202,21 @@ function mapGrid(row: GridRow): StoredCommissionGrid {
     ambassadorWindowDays: num(row.ambassador_window_days),
     inactiveDays: num(row.inactive_days),
     tiers: (row.tiers ?? []).map(mapTier),
+  };
+}
+
+/** Enforce the flat referral commission even if a stored grid still has old values. */
+function flatGrid(grid: StoredCommissionGrid): StoredCommissionGrid {
+  return {
+    ...grid,
+    basePercent: REFERRAL_NET_PROFIT_PERCENT,
+    capPercent: REFERRAL_NET_PROFIT_PERCENT,
+    activationAmount: 0,
+    fastStartAmount: 0,
+    quarterlyAmount: 0,
+    courierAmount: 0,
+    ambassadorAmount: 0,
+    tiers: [],
   };
 }
 

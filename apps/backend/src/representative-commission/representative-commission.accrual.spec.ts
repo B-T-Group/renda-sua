@@ -171,7 +171,7 @@ describe('RepresentativeCommissionService.accrue', () => {
     await service.accrue(order());
     expect(accrualObject(hasura)).toEqual(
       expect.objectContaining({
-        eligible_amount: 3700,
+        eligible_amount: 4000,
         gmv_amount: 20000,
         uncollected_delivery: 300,
         self_purchase: false,
@@ -189,6 +189,24 @@ describe('RepresentativeCommissionService.accrue', () => {
     );
     expect(accrualObject(hasura, 2)).toEqual(
       expect.objectContaining({ eligible_amount: 1000, gmv_amount: 0, self_purchase: false })
+    );
+  });
+
+  it('deducts future costs from the accrual only when they are supplied', async () => {
+    await service.accrue(order({ deliveryFeeWaived: true }));
+    expect(accrualObject(hasura)).toEqual(
+      expect.objectContaining({
+        eligible_amount: 4000,
+        uncollected_delivery: 700,
+      })
+    );
+    await service.accrue(order({ deductibleCosts: 1500 }));
+    expect(accrualObject(hasura, 1)).toEqual(
+      expect.objectContaining({ eligible_amount: 2500 })
+    );
+    await service.accrue(order({ deductibleCosts: 9000 }));
+    expect(accrualObject(hasura, 2)).toEqual(
+      expect.objectContaining({ eligible_amount: 0 })
     );
   });
 

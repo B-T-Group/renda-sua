@@ -5,7 +5,7 @@ jest.mock('../notifications/notifications.service', () => ({
 import { BusinessReferralPayoutsService } from './business-referral-payouts.service';
 
 describe('BusinessReferralPayoutsService weekly sweep', () => {
-  it('delegates new credits to the compensation sweeper', async () => {
+  it('does not delegate retired credits to the compensation sweeper', async () => {
     const sweepPending = jest.fn(async () => ({
       credited: 1,
       skipped: 0,
@@ -37,7 +37,7 @@ describe('BusinessReferralPayoutsService weekly sweep', () => {
 
     const summary = await service.runWeeklyPayouts();
 
-    expect(sweepPending).toHaveBeenCalled();
-    expect(summary.credited).toBe(1);
+    expect(sweepPending).not.toHaveBeenCalled();
+    expect(summary.credited).toBe(0);
   });
 });

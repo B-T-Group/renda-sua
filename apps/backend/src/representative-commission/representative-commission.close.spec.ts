@@ -170,61 +170,31 @@ describe('RepresentativeCommissionService month close', () => {
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
   });
 
-  it('pays the two earliest couriers when the registration objective is missed', async () => {
-    route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows(), ...courierHandlers() });
-    await expect(service.closePreviousMonth()).resolves.toBe(1);
-    const amounts = accounts.registerDepositIfNotExists.mock.calls.map((call) => call[0].amount);
-    expect(amounts).toEqual([900, 10000]);
-    expect(premiumObjects(hasura)).toEqual([
-      expect.objectContaining({
-        kind: 'activation',
-        subject_id: 'biz-act',
-        status: 'lost',
-        paid_amount: 0,
-        earned_amount: 4000,
-      }),
-      expect.objectContaining({
-        kind: 'courier',
-        subject_id: 'c1',
-        status: 'paid',
-        paid_amount: 5000,
-        qualified_at: '2026-09-02T10:00:00.000Z',
-      }),
-      expect.objectContaining({
-        kind: 'courier',
-        subject_id: 'c3',
-        status: 'paid',
-        paid_amount: 5000,
-      }),
-    ]);
-  });
-
-  it('still pays when a premium row was already inserted', async () => {
-    const insert = jest.fn(() => {
-      throw new Error('duplicate key value violates unique constraint');
-    });
+  it('pays only 10% and records no premiums, even with an old premium grid', async () => {
     route(hasura, {
       ...base(),
       SumPortfolioAccruals: eligibleRows(),
       ...courierHandlers(),
-      InsertPortfolioPremium: insert,
     });
     await expect(service.closePreviousMonth()).resolves.toBe(1);
-    expect(insert).toHaveBeenCalled();
-    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops before the deposit when a premium insert fails for another reason', async () => {
-    route(hasura, {
-      ...base(),
-      SumPortfolioAccruals: eligibleRows(),
-      ...courierHandlers(),
-      InsertPortfolioPremium: () => {
-        throw new Error('connection reset');
-      },
-    });
-    await expect(service.closePreviousMonth()).rejects.toThrow('connection reset');
-    expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    const amounts = accounts.registerDepositIfNotExists.mock.calls.map(
+      (call) => call[0].amount
+    );
+    expect(amounts).toEqual([900]);
+    expect(premiumObjects(hasura)).toEqual([]);
+    expect(insertedStatement(hasura)).toEqual(
+      expect.objectContaining({
+        base_amount: 1000,
+        growth_amount: 0,
+        activation_paid: 0,
+        fast_start_paid: 0,
+        quarterly_paid: 0,
+        recruitment_amount: 0,
+        payable_amount: 900,
+        hold_amount: 100,
+      })
+    );
+    expect(named(hasura, 'PremiumCloseCandidates')).toHaveLength(0);
   });
 
   it('does not close a CA agent when that country flag is off', async () => {
