@@ -51,22 +51,32 @@
       <tr>
         <td>Ventes d'articles</td>
         <td>{{itemCommission}} %</td>
-        <td>Majoration fixe appliquée sur le prix de vente du Marchand pour les commerces hors restauration, quel que soit le mode d'exécution (livraison, retrait en boutique ou expédition).</td>
+        <td>Commission fixe appliquée sur le prix de vente du Marchand selon le modèle de tarification de la commission du point de vente (section 3.1), pour les commerces hors restauration, quel que soit le mode d’exécution (livraison, retrait en boutique ou expédition).</td>
       </tr>
       <tr>
         <td>Ventes de restauration</td>
         <td>{{restaurantCommission}} %</td>
-        <td>Majoration fixe appliquée sur le prix de vente du Marchand pour tous les articles vendus par un établissement de restauration (plats, boissons et accompagnements), en livraison, retrait ou sur place.</td>
+        <td>Commission fixe appliquée sur le prix de vente du Marchand selon le modèle de tarification de la commission du point de vente (section 3.1), pour tous les articles vendus par un établissement de restauration (plats, boissons et accompagnements), en livraison, retrait ou sur place.</td>
       </tr>
     </tbody>
   </table>
-  <p>Les taux de commission sont configurables par marché sur la Plateforme et peuvent être ajustés par Rendasua moyennant un préavis raisonnable. Les taux applicables aux locations de véhicules ou d'équipements sont affichés dans la Plateforme avant la confirmation de toute réservation.</p>
+  <p>Les taux de commission sont configurables par marché sur la Plateforme et peuvent être ajustés par Rendasua moyennant un préavis raisonnable. Les taux de commission par défaut sont de 5 % pour les ventes de restauration, de 7 % pour les ventes d’articles hors restauration sur les marchés africains et de 12 % pour les ventes d’articles hors restauration au Canada. Les taux applicables aux locations de véhicules ou d’équipements sont affichés dans la Plateforme avant la confirmation de toute réservation.</p>
+
+  <h2>3.1 Modèles de tarification de la commission</h2>
+  <p>Pour les ventes d’articles et les ventes de restauration, le modèle de tarification de la commission est configuré séparément pour chaque point de vente. Le Marchand choisit le modèle lors de son inscription ou lors de la création du point de vente. Le propriétaire de l’entreprise peut modifier le modèle dans les paramètres du point de vente. Si aucun modèle n’est choisi, la commission est ajoutée au prix du Marchand par défaut.</p>
+  <ul>
+    <li><strong>Commission ajoutée au prix du Marchand (par défaut).</strong> Rendasua ajoute sa commission applicable au prix fixé par le Marchand. Le client voit, comme prix de l’article, le prix fixé par le Marchand auquel s’ajoute la commission de Rendasua, et le Marchand reçoit 100 % du prix qu’il a fixé.</li>
+    <li><strong>Commission incluse dans le prix fixé par le Marchand.</strong> Le prix fixé par le Marchand est le prix de l’article présenté au client, sans ajout de commission. Rendasua déduit directement sa commission applicable du prix fixé par le Marchand : la commission est égale à ce prix multiplié par le taux de commission applicable, arrondie à la plus petite unité de la devise. Le Marchand reçoit le prix qu’il a fixé, moins cette commission.</li>
+  </ul>
+  <p>Les montants décrits ci-dessus excluent les taxes applicables aux articles. Les deux modèles de tarification utilisent les taux de commission applicables prévus à la présente section 3.</p>
+  <p>Le changement du modèle de tarification de la commission d’un point de vente s’applique uniquement aux nouvelles commandes. Les prix déjà fixés par le Marchand restent inchangés, et les commandes déjà passées conservent le modèle de tarification de la commission enregistré au moment où elles ont été passées.</p>
+  <p>Ces deux modèles de tarification de la commission ne s’appliquent pas aux locations de véhicules ou d’équipements, qui demeurent soumises aux règles de location existantes.</p>
 
   <h2>4. Facturation, commission et modalités de paiement</h2>
   <ul>
     <li>Aucun frais d'activation et aucun frais mensuel ou récurrent d'abonnement ou de location d'équipement n'est exigé du Marchand.</li>
     <li>La commission n'est prélevée par Rendasua que sur les transactions confirmées (vente ou location effectivement réalisée) ; aucune commission n'est due sur les annonces non transigées.</li>
-    <li>Rendasua perçoit le paiement du client final par l'entremise de son système de paiement sécurisé, retient la commission applicable, puis reverse le solde net au Marchand selon la fréquence de versement convenue et aux coordonnées bancaires fournies.</li>
+    <li>Rendasua perçoit le paiement du client final par l'entremise de son système de paiement sécurisé, retient la commission applicable conformément à la section 3, puis reverse le solde net au Marchand selon la fréquence de versement convenue et aux coordonnées bancaires fournies.</li>
     <li>La rémunération des livreurs affectés aux commandes du Marchand est entièrement prise en charge par Rendasua, sans frais additionnel pour le Marchand.</li>
     <li>La synchronisation de l'inventaire du Marchand avec la Plateforme se fait automatiquement et en temps réel, de façon bidirectionnelle, par l'entremise du système de gestion de stock intégré.</li>
   </ul>
