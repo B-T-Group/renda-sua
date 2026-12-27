@@ -11,6 +11,25 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+const storage = vi.hoisted(() => {
+  const data = new Map<string, string>();
+  return {
+    getItem: async (key: string) => data.get(key) ?? null,
+    setItem: async (key: string, value: string) => {
+      data.set(key, value);
+    },
+    removeItem: async (key: string) => {
+      data.delete(key);
+    },
+    clear: async () => {
+      data.clear();
+    },
+  };
+});
+
+vi.mock('@react-native-async-storage/async-storage', () => ({
+  default: storage,
+}));
 vi.mock('@heycatch/sdk', () => ({ analytics: state.analytics }));
 vi.mock('../config/auth0', () => ({ getEnvName: () => state.env }));
 
@@ -94,10 +113,6 @@ describe('mobile HeyCatch', () => {
 
     expect(await AsyncStorage.getItem('rs_heycatch_identified')).toBe('1');
     const restarted = await load();
-    const restartedStorage = (
-      await import('@react-native-async-storage/async-storage')
-    ).default;
-    await restartedStorage.setItem('rs_heycatch_identified', '1');
     await restarted.resetHeyCatchUser();
     await restarted.resetHeyCatchUser();
     expect(state.analytics.resetIdentity).toHaveBeenCalledTimes(1);
@@ -175,6 +190,49 @@ describe('mobile HeyCatch', () => {
       expect(base._runBeforeSendOnMessage.call(posthog, event)).toBe(event);
       await transport.sendBatch.call(posthog, [event]);
       expect(sent).toHaveBeenLastCalledWith([event]);
+    } finally {
+      base._runBeforeSendOnMessage = originalBefore;
+      transport.sendBatch = originalSend;
+    }
+  });
+
+  it('filters the CommonJS transport used by the React Native SDK', async () => {
+    const { createRequire } = await import('node:module');
+    const require = createRequire(__filename);
+    const core = require('@posthog/core') as typeof import('@posthog/core');
+    const base = core.PostHogCoreBase.prototype as unknown as {
+      _runBeforeSendOnMessage: (message: unknown) => unknown;
+    };
+    const transport = core.PostHogCoreStateless.prototype as unknown as {
+      sendBatch: (messages: unknown[]) => Promise<unknown>;
+    };
+    const originalBefore = base._runBeforeSendOnMessage;
+    const originalSend = transport.sendBatch;
+    const sent = vi.fn(async (_messages: unknown[]) => undefined);
+    base._runBeforeSendOnMessage = (message) => message;
+    transport.sendBatch = sent;
+    try {
+      const hc = await load();
+      expect(hc.isHeyCatchEnabled()).toBe(true);
+      const event = {
+        event: 'Application Opened',
+        properties: {
+          url: 'rendasua://invite/secret?email=jane@example.com',
+          email: 'jane@example.com',
+        },
+      };
+      const hey = { host: 'https://in.heycatch.ai' };
+      const expected = {
+        event: 'Application Opened',
+        properties: {
+          url: 'rendasua://invite/[redacted]',
+          environment: 'production',
+          platform: 'mobile',
+        },
+      };
+      expect(base._runBeforeSendOnMessage.call(hey, event)).toEqual(expected);
+      await transport.sendBatch.call(hey, [event]);
+      expect(sent).toHaveBeenCalledWith([expected]);
     } finally {
       base._runBeforeSendOnMessage = originalBefore;
       transport.sendBatch = originalSend;
