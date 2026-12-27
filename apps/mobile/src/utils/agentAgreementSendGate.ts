@@ -62,3 +62,21 @@ export function agentAgreementEnsureBody(
     activity: needs.needsActivity ? draft.activity || undefined : undefined,
   };
 }
+
+/** Map the agent's saved focus to the activity locked on the agreement. */
+export function savedAgentAgreementActivity(
+  agent?: {
+    focus?: string | null;
+    focus_confirmed_at?: string | null;
+  } | null
+): 'business_development' | 'courier' | 'both' | null {
+  if (!agent) return null;
+  // These values are never the database default, including for agents who
+  // chose their focus before focus_confirmed_at was introduced.
+  if (agent.focus === 'commercial') return 'business_development';
+  if (agent.focus === 'delivery') return 'courier';
+  // 'both' is also the default for agents who were never asked.
+  if (agent.focus === 'both' && agent.focus_confirmed_at !== null)
+    return 'both';
+  return null;
+}

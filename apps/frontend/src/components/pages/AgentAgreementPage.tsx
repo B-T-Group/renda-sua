@@ -35,6 +35,7 @@ import { waitForAgentSignature, type SignatureCheckResult } from '../../utils/wa
 import {
   agentAgreementEnsureBody,
   canSendAgentAgreement,
+  savedAgentAgreementActivity,
 } from '../../utils/agentAgreementSendGate';
 
 const AgentAgreementPage: React.FC = () => {
@@ -42,7 +43,7 @@ const AgentAgreementPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { status, loading, error, submit, releaseLock } = useAgentContractContext();
-  const { profile, refetch } = useUserProfileContext();
+  const { profile, loading: profileLoading, refetch } = useUserProfileContext();
   const apiClient = useApiClient();
   const { logout } = useSessionAuth();
   const [nationality, setNationality] = useState('');
@@ -55,6 +56,9 @@ const AgentAgreementPage: React.FC = () => {
   const [notSignedYet, setNotSignedYet] = useState(false);
   const contractLanguage = chosenLanguage(language, status, i18n.language);
   const needs = fieldNeeds(status, contractLanguage);
+  const savedActivity = savedAgentAgreementActivity(profile?.agent);
+  const effectiveActivity = savedActivity ?? activity;
+  const activityPending = needs.needsActivity && !profile && profileLoading;
 
   useEffect(() => {
     if (appLocale(i18n.language) === contractLanguage) return;
@@ -67,9 +71,10 @@ const AgentAgreementPage: React.FC = () => {
   };
 
   const send = () => {
+    if (activityPending) return;
     setNotSignedYet(false);
     void submit('ensure', agentAgreementEnsureBody(contractLanguage, needs, {
-      nationality, idType, idNumber, idIssueDate, idExpiryDate, activity,
+      nationality, idType, idNumber, idIssueDate, idExpiryDate, activity: effectiveActivity,
     }));
   };
 
@@ -166,7 +171,9 @@ const AgentAgreementPage: React.FC = () => {
             idNumber={idNumber}
             idIssueDate={idIssueDate}
             idExpiryDate={idExpiryDate}
-            activity={activity}
+            activity={effectiveActivity}
+            hideActivity={Boolean(savedActivity) || activityPending}
+            activityPending={activityPending}
             language={contractLanguage}
             needs={needs}
             onNationality={setNationality}
@@ -243,6 +250,8 @@ function PendingState(props: {
   idIssueDate: string;
   idExpiryDate: string;
   activity: AgentContractActivity | '';
+  hideActivity: boolean;
+  activityPending: boolean;
   language: 'en' | 'fr';
   needs: FieldNeeds;
   onNationality: (value: string) => void;
@@ -269,10 +278,10 @@ function PendingState(props: {
         <NationalitySelect value={props.nationality} onChange={props.onNationality} />
       ) : null}
       {props.needs.needsIdDetails ? <IdDetailsFields {...props} /> : null}
-      {props.needs.needsActivity ? (
+      {props.needs.needsActivity && !props.hideActivity ? (
         <ActivityChoice value={props.activity} onChange={props.onActivity} />
       ) : null}
-      <PendingActions waiting={waiting} loading={props.loading} canSendNow={canSendAgentAgreement(status, props, props.needs)} onSend={props.onSend} onResend={props.onResend} onRefresh={props.onRefresh} />
+      <PendingActions waiting={waiting} loading={props.loading} canSendNow={!props.activityPending && canSendAgentAgreement(status, props, props.needs)} onSend={props.onSend} onResend={props.onResend} onRefresh={props.onRefresh} />
     </Stack>
   );
 }
@@ -417,6 +426,16 @@ function IdDateFields(props: {
   onIdExpiryDate: (value: string) => void;
 }) {
   const { t } = useTranslation();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+    2,
+    '0'
+  )}-${String(now.getDate()).padStart(2, '0')}`;
+  const invalidRange = Boolean(
+    props.idIssueDate &&
+      props.idExpiryDate &&
+      props.idExpiryDate < props.idIssueDate
+  );
   return (
     <>
       <TextField
@@ -427,7 +446,10 @@ function IdDateFields(props: {
         value={props.idIssueDate}
         onChange={(event) => props.onIdIssueDate(event.target.value)}
         InputLabelProps={{ shrink: true }}
-        inputProps={{ 'data-testid': 'agent-agreement-id-issue-date' }}
+        inputProps={{
+          'data-testid': 'agent-agreement-id-issue-date',
+          max: today,
+        }}
       />
       <TextField
         required
@@ -437,6 +459,15 @@ function IdDateFields(props: {
         value={props.idExpiryDate}
         onChange={(event) => props.onIdExpiryDate(event.target.value)}
         InputLabelProps={{ shrink: true }}
+        error={invalidRange}
+        helperText={
+          invalidRange
+            ? t(
+                'agentContract.dateRangeError',
+                'The expiry date must be on or after the issue date.'
+              )
+            : undefined
+        }
         inputProps={{
           'data-testid': 'agent-agreement-id-expiry',
           min: props.idIssueDate || undefined,

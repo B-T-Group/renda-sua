@@ -50,9 +50,34 @@ export function useProfileMe(enabled = true) {
     }
   }, [enabled]);
 
+  // A caller can enable this hook after other data loads. Mark the first
+  // enabled render as loading so it does not briefly look like a missing profile.
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (enabled !== wasEnabled) {
+    setWasEnabled(enabled);
+    if (enabled && !me) {
+      const latest = getProfileMeCache();
+      if (latest) {
+        setMe(latest.value.me);
+        setAuth0User(latest.value.auth0User);
+      } else {
+        setLoading(true);
+      }
+    }
+  }
+
+  const syncFromCache = useCallback(() => {
+    if (!enabled) return;
+    const latest = getProfileMeCache();
+    if (latest) {
+      setMe(latest.value.me);
+      setAuth0User(latest.value.auth0User);
+    }
+  }, [enabled]);
+
   useEffect(() => {
     if (enabled) void refetch();
   }, [enabled, refetch]);
 
-  return { me, auth0User, loading, error, refetch };
+  return { me, auth0User, loading, error, refetch, syncFromCache };
 }

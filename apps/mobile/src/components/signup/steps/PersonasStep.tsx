@@ -169,10 +169,10 @@ export function PersonasStep({
                   >
                     {title}
                   </Text>
+                  {/* Wrap instead of truncating: FR taglines are longer than EN. */}
                   <Text
                     variant="bodySmall"
-                    style={{ color: colors.text.secondary, marginTop: 1 }}
-                    numberOfLines={1}
+                    style={[styles.cardTagline, { color: colors.text.secondary }]}
                   >
                     {tagline}
                   </Text>
@@ -274,7 +274,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  cardTextCol: { flex: 1, minWidth: 0 },
+  cardTextCol: { flex: 1, flexShrink: 1, minWidth: 0 },
+  cardTagline: { marginTop: 2, lineHeight: 18, flexShrink: 1 },
   businessField: { marginTop: 2 },
   referralLink: {
     alignSelf: 'flex-start',
