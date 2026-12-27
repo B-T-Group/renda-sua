@@ -594,7 +594,7 @@ export function BusinessAddBlock({ track, onPress }: { track: BusinessHomeTrack;
         <Text variant="bodyMedium" style={{ color: 'rgba(255,255,255,0.88)', marginTop: 2 }}>
           {rent
             ? t('business.home.add.rentalBody', 'Start from a photo. Set a daily price.')
-            : t('business.home.add.itemBody', 'Start from a photo. You check the name and price.')}
+            : t('business.home.add.itemBody', 'Start from a photo or import from your catalog link.')}
         </Text>
       </View>
       <MaterialCommunityIcons name="chevron-right" size={26} color="#fff" />

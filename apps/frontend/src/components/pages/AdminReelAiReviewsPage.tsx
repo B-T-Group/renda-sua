@@ -24,6 +24,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from 'notistack';
 import { Link as RouterLink } from 'react-router-dom';
+import { ReelVideo } from '../common/ReelVideo';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import {
@@ -249,8 +250,7 @@ const AdminReelAiReviewsPage: React.FC = () => {
             {detail?.status} · {detail?.prompt_version}
           </Typography>
           {detail?.reel?.video_url ? (
-            <Box
-              component="video"
+            <ReelVideo
               src={detail.reel.video_url}
               controls
               style={{ width: '100%', maxHeight: 280, marginBottom: 16 }}

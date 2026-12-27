@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { Button, Text } from 'react-native-paper';
+import { Button, Icon, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ImageCleanupKindChips,
@@ -61,6 +61,8 @@ export interface AddItemUploadStepProps {
   /** Sale flow: open the extra-details form to help AI analysis. */
   onAddDetails?: () => void;
   savedDetails?: SavedPhotoDetails;
+  /** Sale flow: switch to importing products from a catalog link. */
+  onImportFromUrl?: () => void;
 }
 
 export function AddItemUploadStep({
@@ -84,6 +86,7 @@ export function AddItemUploadStep({
   continueLabel,
   onAddDetails,
   savedDetails,
+  onImportFromUrl,
 }: AddItemUploadStepProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -397,6 +400,65 @@ export function AddItemUploadStep({
           </Button>
         </View>
 
+        {onImportFromUrl ? (
+          <View
+            testID="add-item-import-from-url-section"
+            style={{ marginTop: spacing.lg }}
+          >
+            <View style={[styles.orDivider, { gap: spacing.sm }]}>
+              <View
+                style={[styles.orLine, { backgroundColor: colors.divider }]}
+              />
+              <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
+                {t('business.addItem.photos.or', 'or')}
+              </Text>
+              <View
+                style={[styles.orLine, { backgroundColor: colors.divider }]}
+              />
+            </View>
+            <Text
+              variant="bodyMedium"
+              style={{
+                color: colors.text.secondary,
+                textAlign: 'center',
+                marginTop: spacing.md,
+              }}
+            >
+              {t(
+                'business.addItem.photos.catalogPrompt',
+                'Already have an online catalog?'
+              )}
+            </Text>
+            <Pressable
+              testID="add-item-import-from-url"
+              accessibilityRole="link"
+              accessibilityLabel={t(
+                'business.addItem.photos.importFromLink',
+                'Import from a link'
+              )}
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={() => onImportFromUrl()}
+              style={({ pressed }) => [
+                styles.importLink,
+                { gap: spacing.xs, marginTop: spacing.xxs },
+                (pressed || busy) && styles.dimmed,
+              ]}
+            >
+              <Icon source="link-variant" size={20} color={colors.primary.main} />
+              <Text
+                variant="labelLarge"
+                style={[styles.importLinkText, { color: colors.primary.main }]}
+              >
+                {t(
+                  'business.addItem.photos.importFromLink',
+                  'Import from a link'
+                )}{' →'}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         <Modal
           visible={previewIndex !== null && !!previewAsset}
           transparent
@@ -534,6 +596,18 @@ const styles = StyleSheet.create({
   // Paper's inner touchable area doesn't grow with the outer button's minHeight.
   // Give the content row the same minimum height so the icon and label are centered.
   actionBtnContent: { width: '100%', minHeight: 48, alignItems: 'center' },
+  orDivider: { flexDirection: 'row', alignItems: 'center' },
+  orLine: { flex: 1, height: 1 },
+  importLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    minHeight: 44,
+    maxWidth: '100%',
+  },
+  importLinkText: { fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  dimmed: { opacity: 0.6 },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.92)',

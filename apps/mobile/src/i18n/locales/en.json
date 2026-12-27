@@ -2533,7 +2533,10 @@
         "editDetails": "Edit details →",
         "detailsSaved": "Details saved: {{details}}",
         "detailsSubtitle": "Add the item name and any details that aren’t visible. We’ll use them with your photos to fill in the listing.",
-        "saveDetails": "Save details"
+        "saveDetails": "Save details",
+        "or": "or",
+        "catalogPrompt": "Already have an online catalog?",
+        "importFromLink": "Import from a link"
       },
       "building": {
         "title": "Getting your listing ready",
@@ -2950,7 +2953,7 @@
       },
       "add": {
         "itemTitle": "Add an item",
-        "itemBody": "Start from a photo. You check the name and price.",
+        "itemBody": "Start from a photo or import from your catalog link.",
         "rentalTitle": "Add a rental",
         "rentalBody": "Start from a photo. Set a daily price."
       },

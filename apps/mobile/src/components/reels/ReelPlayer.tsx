@@ -9,7 +9,6 @@ interface Props {
   active: boolean;
   muted?: boolean;
   posterUri?: string | null;
-  preloadUri?: string | null;
   onMaxLoopsReached?: () => void;
   onDoubleTap?: () => void;
 }
@@ -23,7 +22,6 @@ export function ReelPlayer({
   active,
   muted = true,
   posterUri,
-  preloadUri,
   onMaxLoopsReached,
   onDoubleTap,
 }: Props) {
@@ -31,16 +29,34 @@ export function ReelPlayer({
     return <ReelPlayerUnavailable posterUri={posterUri} />;
   }
 
+  // Inactive cards (and the whole feed when unfocused) only show the poster.
+  if (!active) {
+    return (
+      <View style={styles.wrap} testID="reel-player-poster">
+        {posterUri ? (
+          <Image
+            source={{ uri: posterUri }}
+            style={styles.poster}
+            resizeMode="cover"
+            testID="reel-player-poster-image"
+          />
+        ) : (
+          <View style={styles.posterPlaceholder} />
+        )}
+      </View>
+    );
+  }
+
   // Lazy require so expo-video is never evaluated on binaries without ExpoVideo.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { ReelPlayerNative } = require('./ReelPlayerNative') as typeof import('./ReelPlayerNative');
   return (
     <ReelPlayerNative
+      key={uri}
       uri={uri}
       active={active}
       muted={muted}
       posterUri={posterUri}
-      preloadUri={preloadUri}
       onMaxLoopsReached={onMaxLoopsReached}
       onDoubleTap={onDoubleTap}
     />
