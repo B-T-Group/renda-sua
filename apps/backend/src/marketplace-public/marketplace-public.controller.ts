@@ -130,9 +130,8 @@ export class MarketplacePublicController {
     data: MarketplaceBusinessPricingDto;
     message: string;
   }> {
-    const data = await this.marketplacePublicService.getBusinessPricing(
-      countryCode
-    );
+    const data =
+      await this.marketplacePublicService.getBusinessPricing(countryCode);
     return {
       success: true,
       data,
@@ -185,14 +184,15 @@ export class MarketplacePublicController {
       },
     },
   })
-  async getAgentEarnings(@Query('countryCode') countryCode?: string): Promise<{
+  async getAgentEarnings(
+    @Query('countryCode') countryCode?: string
+  ): Promise<{
     success: boolean;
     data: MarketplaceAgentEarningsDto;
     message: string;
   }> {
-    const data = await this.marketplacePublicService.getAgentEarnings(
-      countryCode
-    );
+    const data =
+      await this.marketplacePublicService.getAgentEarnings(countryCode);
     return {
       success: true,
       data,

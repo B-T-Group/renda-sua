@@ -105,9 +105,7 @@ export class BusinessReferralsService {
       return fromUser;
     }
 
-    const agent = await this.agentReferralsService.findAgentByCode(
-      normalizedCode
-    );
+    const agent = await this.agentReferralsService.findAgentByCode(normalizedCode);
     const business = await this.findBusinessByCode(normalizedCode);
 
     // Codes are unique across agents + businesses; guard against legacy collisions.
@@ -586,15 +584,17 @@ export class BusinessReferralsService {
         `,
         { referredWhere, paidWhere }
       );
-      referredCount = countResult?.businesses_aggregate?.aggregate?.count ?? 0;
+      referredCount =
+        countResult?.businesses_aggregate?.aggregate?.count ?? 0;
       paidCount = countResult?.paid?.aggregate?.count ?? 0;
     }
 
-    let countryCode = user.country ? String(user.country).toUpperCase() : null;
+    let countryCode = user.country
+      ? String(user.country).toUpperCase()
+      : null;
     if (!countryCode) {
-      const fromRouting = await this.paymentRoutingService.getUserCountryCode(
-        params.userId
-      );
+      const fromRouting =
+        await this.paymentRoutingService.getUserCountryCode(params.userId);
       countryCode = fromRouting ? String(fromRouting).toUpperCase() : null;
     }
     const currency = this.getCurrencyForCountry(countryCode);
@@ -681,10 +681,8 @@ export class BusinessReferralsService {
       currency,
       countryCode,
       minApprovedItems: BUSINESS_REFERRAL_MIN_ITEMS,
-      referredCount:
-        business.referred_businesses_aggregate?.aggregate?.count ?? 0,
-      paidCount:
-        business.referral_payouts_earned_aggregate?.aggregate?.count ?? 0,
+      referredCount: business.referred_businesses_aggregate?.aggregate?.count ?? 0,
+      paidCount: business.referral_payouts_earned_aggregate?.aggregate?.count ?? 0,
     };
   }
 
@@ -705,10 +703,7 @@ export class BusinessReferralsService {
             limit: 1
           ) { number_value }
         }`,
-        {
-          key: businessReferralPayoutConfigKeyFromUser(user),
-          country: countryCode,
-        }
+        { key: businessReferralPayoutConfigKeyFromUser(user), country: countryCode }
       );
       return Number(result?.application_configurations?.[0]?.number_value ?? 0);
     } catch {
@@ -735,8 +730,7 @@ export class BusinessReferralsService {
 
   private getPublicWebAppUrl(): string {
     return (
-      this.configService.get<string>('publicWebAppUrl') ||
-      'https://rendasua.com'
+      this.configService.get<string>('publicWebAppUrl') || 'https://rendasua.com'
     ).replace(/\/$/, '');
   }
 }

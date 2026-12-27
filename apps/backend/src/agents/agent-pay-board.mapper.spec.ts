@@ -13,9 +13,7 @@ import type { MerchantReferralInput } from './agent-pay-board.types';
 const FUTURE = '2099-01-01T00:00:00.000Z';
 const PAST = '2020-01-01T00:00:00.000Z';
 
-function merchant(
-  overrides: Partial<MerchantReferralInput> = {}
-): MerchantReferralInput {
+function merchant(overrides: Partial<MerchantReferralInput> = {}): MerchantReferralInput {
   return {
     businessId: 'biz-1',
     businessName: 'Shop',
@@ -56,34 +54,24 @@ describe('agent pay board mapper', () => {
       otherBuyerAmount: 7500,
       salePercent: 1,
     });
-    expect(item.structure).toMatchObject({
-      phone: '+237600000000',
-      email: 'shop@example.com',
-      ownerName: 'Ada Lovelace',
-    });
+    expect(item.structure).toMatchObject({ phone: '+237600000000', email: 'shop@example.com', ownerName: 'Ada Lovelace' });
     expect(item.nextStep).toBe('reach_sales');
     expect(item.paymentStatus).toBe('unpaid');
   });
 
   it('picks the next step from items, sales, claim, and the window', () => {
     expect(merchantNextStep(merchant())).toBe('add_items');
-    expect(
-      merchantNextStep(merchant({ itemsApproved: 2, salesTotal: 1000 }))
-    ).toBe('reach_sales');
+    expect(merchantNextStep(merchant({ itemsApproved: 2, salesTotal: 1000 }))).toBe(
+      'reach_sales'
+    );
     expect(merchantNextStep(merchant({ onboardingStatus: 'pending' }))).toBe(
       'awaiting_payout'
     );
-    expect(merchantNextStep(merchant({ windowEndsAt: PAST }))).toBe(
-      'window_closed'
+    expect(merchantNextStep(merchant({ windowEndsAt: PAST }))).toBe('window_closed');
+    expect(merchantNextStep(merchant({ onboardingStatus: 'credited', paidAmount: 7500 }))).toBe(
+      'paid'
     );
-    expect(
-      merchantNextStep(
-        merchant({ onboardingStatus: 'credited', paidAmount: 7500 })
-      )
-    ).toBe('paid');
-    expect(
-      merchantNextStep(merchant({ legacyPaid: true, paidAmount: 2000 }))
-    ).toBe('paid');
+    expect(merchantNextStep(merchant({ legacyPaid: true, paidAmount: 2000 }))).toBe('paid');
   });
 
   it('marks a closed window unpaid and a credited bonus paid', () => {
@@ -105,35 +93,19 @@ describe('agent pay board mapper', () => {
 
   it('filters paid, unpaid, and expired, and defaults an unknown status to unpaid', () => {
     const items = [
-      toMerchantItem(
-        merchant({ onboardingStatus: 'credited', paidAmount: 5000 })
-      ),
+      toMerchantItem(merchant({ onboardingStatus: 'credited', paidAmount: 5000 })),
       toMerchantItem(merchant({ businessId: 'biz-2', businessName: 'Other' })),
-      toMerchantItem(
-        merchant({
-          businessId: 'biz-3',
-          businessName: 'Late',
-          windowEndsAt: PAST,
-        })
-      ),
-      toMerchantItem(
-        merchant({
-          businessId: 'biz-4',
-          onboardingStatus: 'pending',
-          windowEndsAt: PAST,
-        })
-      ),
+      toMerchantItem(merchant({ businessId: 'biz-3', businessName: 'Late', windowEndsAt: PAST })),
+      toMerchantItem(merchant({ businessId: 'biz-4', onboardingStatus: 'pending', windowEndsAt: PAST })),
     ];
-    expect(filterPayBoardItems(items, 'unpaid').map((item) => item.id)).toEqual(
-      [
-        'merchant_referral:biz-2',
-        'merchant_referral:biz-3',
-        'merchant_referral:biz-4',
-      ]
-    );
-    expect(
-      filterPayBoardItems(items, 'expired').map((item) => item.id)
-    ).toEqual(['merchant_referral:biz-3']);
+    expect(filterPayBoardItems(items, 'unpaid').map((item) => item.id)).toEqual([
+      'merchant_referral:biz-2',
+      'merchant_referral:biz-3',
+      'merchant_referral:biz-4',
+    ]);
+    expect(filterPayBoardItems(items, 'expired').map((item) => item.id)).toEqual([
+      'merchant_referral:biz-3',
+    ]);
     expect(filterPayBoardItems(items, 'paid')).toHaveLength(1);
     expect(filterPayBoardItems(items, 'all')).toHaveLength(4);
     expect(parsePayBoardStatus(undefined)).toBe('unpaid');
@@ -143,11 +115,7 @@ describe('agent pay board mapper', () => {
 
   it('sums earned sources and keeps pending bonuses out of earned', () => {
     const paid = toMerchantItem(
-      merchant({
-        onboardingStatus: 'credited',
-        paidAmount: 5000,
-        salePercentEarned: 40,
-      })
+      merchant({ onboardingStatus: 'credited', paidAmount: 5000, salePercentEarned: 40 })
     );
     const summary = buildPayBoardSummary({
       currency: 'XAF',
@@ -223,22 +191,13 @@ describe('agent pay board mapper', () => {
   it('treats a fully met schedule as paid and an open one as unpaid', () => {
     const open = toScheduleItem(schedule({ percent: 40 }));
     const met = toScheduleItem(schedule({ percent: 100 }));
-    expect(open).toMatchObject({
-      paymentStatus: 'unpaid',
-      nextStep: 'meet_objectives',
-    });
-    expect(met).toMatchObject({
-      paymentStatus: 'paid',
-      nextStep: 'objectives_met',
-    });
+    expect(open).toMatchObject({ paymentStatus: 'unpaid', nextStep: 'meet_objectives' });
+    expect(met).toMatchObject({ paymentStatus: 'paid', nextStep: 'objectives_met' });
     expect(toScheduleItem(schedule({ percent: 0, target: 0 }))).toBeNull();
   });
 });
 
-function schedule(input: {
-  percent: number;
-  target?: number;
-}): Parameters<typeof toScheduleItem>[0] {
+function schedule(input: { percent: number; target?: number }): Parameters<typeof toScheduleItem>[0] {
   const target = input.target ?? 10;
   return {
     id: 'plan-1',
@@ -252,13 +211,6 @@ function schedule(input: {
     objectives:
       target <= 0
         ? []
-        : [
-            {
-              key: 'merchantRecruitments',
-              actual: 4,
-              target,
-              percent: input.percent,
-            },
-          ],
+        : [{ key: 'merchantRecruitments', actual: 4, target, percent: input.percent }],
   };
 }

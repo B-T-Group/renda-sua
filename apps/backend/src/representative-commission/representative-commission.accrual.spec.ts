@@ -1,7 +1,4 @@
-import {
-  RepresentativeCommissionService,
-  type AccrualOrder,
-} from './representative-commission.service';
+import { RepresentativeCommissionService, type AccrualOrder } from './representative-commission.service';
 import type { StoredCommissionGrid } from './representative-commission-grid.service';
 
 function openGrid(): StoredCommissionGrid {
@@ -71,9 +68,7 @@ describe('RepresentativeCommissionService.accrue', () => {
       status: 'active',
     });
     grids.loadFor.mockResolvedValue(openGrid());
-    hasura.executeQuery.mockImplementation(async (query: string) =>
-      answer(query)
-    );
+    hasura.executeQuery.mockImplementation(async (query: string) => answer(query));
   });
 
   afterEach(() => {
@@ -82,24 +77,20 @@ describe('RepresentativeCommissionService.accrue', () => {
   });
 
   it('does not accrue when the country flag is off, even if the global flag is on', async () => {
-    configurations.getConfigurationByKey.mockImplementation(
-      async (_key: string, country?: string) => {
-        if (country === 'CM') return { boolean_value: false, status: 'active' };
-        return { boolean_value: true, status: 'active' };
-      }
-    );
+    configurations.getConfigurationByKey.mockImplementation(async (_key: string, country?: string) => {
+      if (country === 'CM') return { boolean_value: false, status: 'active' };
+      return { boolean_value: true, status: 'active' };
+    });
     await service.accrue(order());
     expect(named(hasura, 'InsertPortfolioAccrual')).toHaveLength(0);
     expect(named(hasura, 'PortfolioBusiness')).toHaveLength(0);
   });
 
   it('accrues after a thrown country lookup falls back to an active global flag', async () => {
-    configurations.getConfigurationByKey.mockImplementation(
-      async (_key: string, country?: string) => {
-        if (country) throw new Error('no country row');
-        return { boolean_value: true, status: 'active' };
-      }
-    );
+    configurations.getConfigurationByKey.mockImplementation(async (_key: string, country?: string) => {
+      if (country) throw new Error('no country row');
+      return { boolean_value: true, status: 'active' };
+    });
     await service.accrue(order());
     expect(named(hasura, 'InsertPortfolioAccrual')).toHaveLength(1);
   });
@@ -109,16 +100,11 @@ describe('RepresentativeCommissionService.accrue', () => {
     expect(grids.loadFor).not.toHaveBeenCalled();
 
     await service.accrue(order({ completedAt: '2026-11-02T00:00:00.000Z' }));
-    expect(grids.loadFor).toHaveBeenCalledWith(
-      'XAF',
-      new Date('2026-11-02T00:00:00.000Z')
-    );
+    expect(grids.loadFor).toHaveBeenCalledWith('XAF', new Date('2026-11-02T00:00:00.000Z'));
   });
 
   it('skips a shop with no referring agent, no agreement, or an exit, and accrues without a grid', async () => {
-    hasura.executeQuery.mockResolvedValueOnce(
-      business({ referred_by_agent_id: null })
-    );
+    hasura.executeQuery.mockResolvedValueOnce(business({ referred_by_agent_id: null }));
     await service.accrue(order());
     hasura.executeQuery.mockResolvedValueOnce(
       business({ merchant_agreement_accepted_at: null })
@@ -139,11 +125,7 @@ describe('RepresentativeCommissionService.accrue', () => {
   it('drops the shop when the agent agreement has already ended', async () => {
     hasura.executeQuery.mockImplementation(async (query: string) => {
       if (query.includes('AgentContractEnd')) {
-        return {
-          agent_contracts: [
-            { cancelled_at: FROZEN.toISOString(), expired_at: null },
-          ],
-        };
+        return { agent_contracts: [{ cancelled_at: FROZEN.toISOString(), expired_at: null }] };
       }
       return answer(query);
     });
@@ -153,9 +135,7 @@ describe('RepresentativeCommissionService.accrue', () => {
 
     hasura.executeQuery.mockImplementation(async (query: string) => {
       if (query.includes('AgentContractEnd')) {
-        return {
-          agent_contracts: [{ cancelled_at: 'not-a-date', expired_at: null }],
-        };
+        return { agent_contracts: [{ cancelled_at: 'not-a-date', expired_at: null }] };
       }
       return answer(query);
     });
@@ -169,22 +149,18 @@ describe('RepresentativeCommissionService.accrue', () => {
     jest.setSystemTime(now);
     const idle = new Date(now.getTime() - 90 * DAY_MS).toISOString();
     hasura.executeQuery.mockImplementation(async (query: string) => {
-      if (query.includes('LastPortfolioSale'))
-        return { orders: [{ completed_at: idle }] };
+      if (query.includes('LastPortfolioSale')) return { orders: [{ completed_at: idle }] };
       return answer(query);
     });
     // The accruing sale itself is activity (#560), so the idle case needs a
     // sale that is itself at least 90 days old.
     await service.accrue(order({ completedAt: idle }));
-    expect(named(hasura, 'ExitPortfolio')[0][1].object.reason).toBe(
-      'inactive_90_days'
-    );
+    expect(named(hasura, 'ExitPortfolio')[0][1].object.reason).toBe('inactive_90_days');
     expect(named(hasura, 'InsertPortfolioAccrual')).toHaveLength(0);
 
     const active = new Date(now.getTime() - 90 * DAY_MS + 1).toISOString();
     hasura.executeQuery.mockImplementation(async (query: string) => {
-      if (query.includes('LastPortfolioSale'))
-        return { orders: [{ completed_at: active }] };
+      if (query.includes('LastPortfolioSale')) return { orders: [{ completed_at: active }] };
       return answer(query);
     });
     await service.accrue(order());
@@ -205,27 +181,14 @@ describe('RepresentativeCommissionService.accrue', () => {
 
     await service.accrue(order({ clientUserId: 'agent-user', subtotal: -50 }));
     expect(accrualObject(hasura, 1)).toEqual(
-      expect.objectContaining({
-        eligible_amount: 0,
-        gmv_amount: 0,
-        self_purchase: true,
-      })
+      expect.objectContaining({ eligible_amount: 0, gmv_amount: 0, self_purchase: true })
     );
 
     await service.accrue(
-      order({
-        clientUserId: null,
-        subtotal: -50,
-        itemCommission: 1000,
-        firstOrderDiscount: 0,
-      })
+      order({ clientUserId: null, subtotal: -50, itemCommission: 1000, firstOrderDiscount: 0 })
     );
     expect(accrualObject(hasura, 2)).toEqual(
-      expect.objectContaining({
-        eligible_amount: 1000,
-        gmv_amount: 0,
-        self_purchase: false,
-      })
+      expect.objectContaining({ eligible_amount: 1000, gmv_amount: 0, self_purchase: false })
     );
   });
 
@@ -252,13 +215,9 @@ describe('RepresentativeCommissionService.accrue', () => {
       boolean_value: false,
       status: 'active',
     });
-    await expect(
-      service.previewForAgent('agent-1', 'XAF', 'CM')
-    ).resolves.toBeNull();
+    await expect(service.previewForAgent('agent-1', 'XAF', 'CM')).resolves.toBeNull();
     hasura.executeQuery.mockRejectedValue(new Error('down'));
-    await expect(
-      service.boardTotals('agent-1', 'XAF', 'CM')
-    ).resolves.toBeNull();
+    await expect(service.boardTotals('agent-1', 'XAF', 'CM')).resolves.toBeNull();
   });
 });
 
@@ -303,17 +262,13 @@ function answer(query: string) {
     return { insert_representative_commission_accruals_one: { id: 'acc-1' } };
   }
   if (query.includes('ExitPortfolio')) {
-    return {
-      insert_representative_portfolio_exits_one: { business_id: 'biz-1' },
-    };
+    return { insert_representative_portfolio_exits_one: { business_id: 'biz-1' } };
   }
   throw new Error(`unexpected query ${query.slice(0, 80)}`);
 }
 
 function named(hasura: { executeQuery: jest.Mock }, token: string) {
-  return hasura.executeQuery.mock.calls.filter((call) =>
-    String(call[0]).includes(token)
-  );
+  return hasura.executeQuery.mock.calls.filter((call) => String(call[0]).includes(token));
 }
 
 function accrualObject(hasura: { executeQuery: jest.Mock }, index = 0) {

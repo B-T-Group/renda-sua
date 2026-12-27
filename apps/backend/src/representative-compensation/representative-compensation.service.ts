@@ -1,10 +1,4 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  Optional,
-  forwardRef,
-} from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, forwardRef } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service';
 import { ConfigurationsService } from '../admin/configurations.service';
 import {
@@ -191,10 +185,7 @@ export class RepresentativeCompensationService {
     }
   }
 
-  async evaluateForOrderSafe(
-    orderId: string,
-    businessId: string
-  ): Promise<void> {
+  async evaluateForOrderSafe(orderId: string, businessId: string): Promise<void> {
     try {
       await this.evaluate(businessId, orderId);
     } catch (error: any) {
@@ -204,9 +195,7 @@ export class RepresentativeCompensationService {
     }
   }
 
-  async evaluateForBusiness(
-    businessId: string
-  ): Promise<CompensationCreditResult> {
+  async evaluateForBusiness(businessId: string): Promise<CompensationCreditResult> {
     return this.evaluate(businessId);
   }
 
@@ -229,9 +218,7 @@ export class RepresentativeCompensationService {
     return totals;
   }
 
-  async previewPending(
-    countryCode?: string
-  ): Promise<CompensationPreviewRow[]> {
+  async previewPending(countryCode?: string): Promise<CompensationPreviewRow[]> {
     if (!(await this.isEnabled())) return [];
     const wanted = countryCode?.toUpperCase();
     const rows: CompensationPreviewRow[] = [];
@@ -333,18 +320,13 @@ export class RepresentativeCompensationService {
     try {
       await this.commissions?.accruePortfolioForCompletedOrder(orderId);
     } catch (error: any) {
-      this.logger.error(
-        `Portfolio accrual for ${orderId} failed: ${error.message}`
-      );
+      this.logger.error(`Portfolio accrual for ${orderId} failed: ${error.message}`);
     }
   }
 
   private async dropPortfolioReplaced(
     actions: CompensationAction[],
-    context: {
-      input: Parameters<typeof evaluateCompensation>[0];
-      eval: EvalContext;
-    }
+    context: { input: Parameters<typeof evaluateCompensation>[0]; eval: EvalContext }
   ): Promise<CompensationAction[]> {
     const kept: CompensationAction[] = [];
     for (const action of actions) {
@@ -355,24 +337,15 @@ export class RepresentativeCompensationService {
 
   private async replacedByPortfolio(
     action: CompensationAction,
-    context: {
-      input: Parameters<typeof evaluateCompensation>[0];
-      eval: EvalContext;
-    }
+    context: { input: Parameters<typeof evaluateCompensation>[0]; eval: EvalContext }
   ): Promise<boolean> {
-    if (
-      action.ruleCode !== SALE_PERCENT &&
-      !isOnboardingFirstSaleRule(action.ruleCode)
-    ) {
+    if (action.ruleCode !== SALE_PERCENT && !isOnboardingFirstSaleRule(action.ruleCode)) {
       return false;
     }
-    const sale = context.input.completedSales.find(
-      (s) => s.id === action.orderId
-    );
+    const sale = context.input.completedSales.find((s) => s.id === action.orderId);
     if (!sale?.completedAt) return false;
     const at = saleInstant(context.input.completedSales, action.orderId);
-    const currency =
-      sale?.currency ?? currencyForReferralPayout(context.eval.countryCode);
+    const currency = sale?.currency ?? currencyForReferralPayout(context.eval.countryCode);
     return (
       (await this.commissions?.portfolioReplacesLegacy(
         context.eval.countryCode,
@@ -390,15 +363,14 @@ export class RepresentativeCompensationService {
     const context = await this.buildContext(snapshot);
     if (!context) return [];
     const actions = await this.dropPortfolioReplaced(
-      [
-        ...evaluateCompensation(context.input),
-        ...this.pendingOrderActions(context),
-      ],
+      [...evaluateCompensation(context.input), ...this.pendingOrderActions(context)],
       context
     );
     return [
       ...(await this.pendingOnboardingPreviewRows(snapshot, context)),
-      ...actions.map((action) => this.toPreviewRow(snapshot, context, action)),
+      ...actions.map((action) =>
+        this.toPreviewRow(snapshot, context, action)
+      ),
     ];
   }
 
@@ -493,12 +465,9 @@ export class RepresentativeCompensationService {
     }
   }
 
-  private isEligible(
-    snapshot: BusinessSnapshot | null
-  ): snapshot is BusinessSnapshot {
+  private isEligible(snapshot: BusinessSnapshot | null): snapshot is BusinessSnapshot {
     if (!snapshot) return false;
-    if (snapshot.created_at < BUSINESS_REFERRAL_PAYOUT_CUTOFF_DATE)
-      return false;
+    if (snapshot.created_at < BUSINESS_REFERRAL_PAYOUT_CUTOFF_DATE) return false;
     const agentReferred = Boolean(snapshot.referred_by_agent_id);
     const businessReferred = Boolean(snapshot.referred_by_business_id);
     if (!agentReferred && !businessReferred) return false;
@@ -535,9 +504,7 @@ export class RepresentativeCompensationService {
     const claimedEvents = events.filter((event) =>
       ['credited', 'pending', 'failed'].includes(event.status)
     );
-    const creditedEvents = events.filter(
-      (event) => event.status === 'credited'
-    );
+    const creditedEvents = events.filter((event) => event.status === 'credited');
     const paidOnboardingRules = this.claimedOnboardingRules(claimedEvents);
     if (
       legacyTenItemPaid &&
@@ -602,9 +569,7 @@ export class RepresentativeCompensationService {
   private async fulfillEvent(
     event: EventClaim,
     snapshot: BusinessSnapshot,
-    context: NonNullable<
-      Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>
-    >,
+    context: NonNullable<Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>>,
     action: CompensationAction
   ): Promise<boolean> {
     if (!(await this.isEnabled())) return false;
@@ -623,9 +588,7 @@ export class RepresentativeCompensationService {
   private async creditMilestone(
     event: EventClaim,
     snapshot: BusinessSnapshot,
-    context: NonNullable<
-      Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>
-    >,
+    context: NonNullable<Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>>,
     action: CompensationAction
   ): Promise<boolean> {
     const earner = context.eval.earner;
@@ -655,9 +618,7 @@ export class RepresentativeCompensationService {
   private async creditSalePercent(
     event: EventClaim,
     snapshot: BusinessSnapshot,
-    context: NonNullable<
-      Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>
-    >,
+    context: NonNullable<Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>>,
     action: CompensationAction
   ): Promise<boolean> {
     const earner = context.eval.earner;
@@ -798,14 +759,11 @@ export class RepresentativeCompensationService {
     );
   }
 
-  private previewRowFromPendingEvent(
-    row: Record<string, any>
-  ): CompensationPreviewRow {
+  private previewRowFromPendingEvent(row: Record<string, any>): CompensationPreviewRow {
     const agent = row.earner_agent;
     const business = row.earner_business;
-    const agentName = `${agent?.user?.first_name ?? ''} ${
-      agent?.user?.last_name ?? ''
-    }`.trim();
+    const agentName =
+      `${agent?.user?.first_name ?? ''} ${agent?.user?.last_name ?? ''}`.trim();
     return {
       businessId: row.business?.id ?? '',
       businessName: row.business?.name ?? '',
@@ -818,13 +776,13 @@ export class RepresentativeCompensationService {
       earnerKind: agent ? 'agent' : 'business',
       earnerId: agent?.id ?? business?.id ?? '',
       earnerUserId: agent?.user_id ?? business?.user_id ?? '',
-      earnerName: agent ? agentName || 'Agent' : business?.name || 'Business',
+      earnerName: agent
+        ? agentName || 'Agent'
+        : business?.name || 'Business',
     };
   }
 
-  private async loadSnapshot(
-    businessId: string
-  ): Promise<BusinessSnapshot | null> {
+  private async loadSnapshot(businessId: string): Promise<BusinessSnapshot | null> {
     const query = `
       query CompensationBusiness($id: uuid!) {
         businesses_by_pk(id: $id) {
@@ -901,12 +859,12 @@ export class RepresentativeCompensationService {
     clientUserId: string | null,
     referringAgentUserId: string | null
   ): boolean {
-    return Boolean(
-      referringAgentUserId && clientUserId === referringAgentUserId
-    );
+    return Boolean(referringAgentUserId && clientUserId === referringAgentUserId);
   }
 
-  private async loadEvents(businessId: string): Promise<
+  private async loadEvents(
+    businessId: string
+  ): Promise<
     Array<{
       rule_code: string;
       amount: number;
@@ -928,9 +886,7 @@ export class RepresentativeCompensationService {
     return result?.representative_compensation_events ?? [];
   }
 
-  private async loadLegacyHas10ItemPayout(
-    businessId: string
-  ): Promise<boolean> {
+  private async loadLegacyHas10ItemPayout(businessId: string): Promise<boolean> {
     const query = `
       query LegacyReferralPayout($businessId: uuid!) {
         business_referral_payouts(where: { business_id: { _eq: $businessId } }) {
@@ -1008,11 +964,7 @@ export class RepresentativeCompensationService {
     currency: string
   ): Promise<CompensationMarketConfig> {
     const fallback = DEFAULTS[countryCode] ?? { ...DEFAULTS.CM, currency };
-    const read = async (
-      key: string,
-      fallbackValue: number,
-      allowZero = false
-    ) => {
+    const read = async (key: string, fallbackValue: number, allowZero = false) => {
       try {
         const config = await this.configurationsService.getConfigurationByKey(
           key,

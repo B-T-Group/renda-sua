@@ -64,34 +64,18 @@ export class AgentPayBoardService {
   async getBoard(input: PayBoardQuery): Promise<PayBoard> {
     const loaded = await this.loadBoard(input);
     const items = composeItems(loaded);
-    const portfolio = await this.portfolioMonth(
-      input.agentId,
-      loaded.currency,
-      input.country
-    );
-    const totals = await this.portfolioTotals(
-      input.agentId,
-      loaded.currency,
-      input.country
-    );
+    const portfolio = await this.portfolioMonth(input.agentId, loaded.currency, input.country);
+    const totals = await this.portfolioTotals(input.agentId, loaded.currency, input.country);
     const summary = applyPortfolioSummary(summaryFor(loaded, items), totals);
     return assemblePayBoard(items, input.status, summary, portfolio);
   }
 
-  private async portfolioMonth(
-    agentId: string,
-    currency: string,
-    country: string | null
-  ) {
+  private async portfolioMonth(agentId: string, currency: string, country: string | null) {
     if (!this.portfolio) return null;
     return this.portfolio.previewForAgent(agentId, currency, country);
   }
 
-  private async portfolioTotals(
-    agentId: string,
-    currency: string,
-    country: string | null
-  ) {
+  private async portfolioTotals(agentId: string, currency: string, country: string | null) {
     if (!this.portfolio) return null;
     return this.portfolio.boardTotals(agentId, currency, country);
   }
@@ -115,20 +99,15 @@ export class AgentPayBoardService {
   }
 
   private async loadExtras(agentId: string, userId: string, currency: string) {
-    const result = await this.hasura.executeQuery<ExtrasResult>(
-      PAY_BOARD_EXTRAS,
-      {
-        agentId,
-        userId,
-        currency,
-      }
-    );
+    const result = await this.hasura.executeQuery<ExtrasResult>(PAY_BOARD_EXTRAS, {
+      agentId,
+      userId,
+      currency,
+    });
     return indexPayBoardExtras({
       currency,
       events: (result.compensation_events ?? []).map(mapEvent),
-      deliveryEarned: Number(
-        result.commission_payouts_aggregate?.aggregate?.sum?.amount ?? 0
-      ),
+      deliveryEarned: Number(result.commission_payouts_aggregate?.aggregate?.sum?.amount ?? 0),
       scheduleRuns: (result.payment_schedule_runs ?? []).map(mapRun),
     });
   }
@@ -143,9 +122,7 @@ export class AgentPayBoardService {
       if (business.country) countries.add(business.country.toUpperCase());
     }
     const entries = await Promise.all(
-      [...countries].map(
-        async (country) => [country, await this.marketAmounts(country)] as const
-      )
+      [...countries].map(async (country) => [country, await this.marketAmounts(country)] as const)
     );
     return new Map(entries);
   }
@@ -157,11 +134,7 @@ export class AgentPayBoardService {
 
 function composeItems(loaded: LoadedBoard): EarningItem[] {
   const merchants = loaded.businesses.map((business) =>
-    merchantItemFromFollowUp(
-      business,
-      amountsFor(loaded, business),
-      loaded.extras
-    )
+    merchantItemFromFollowUp(business, amountsFor(loaded, business), loaded.extras)
   );
   const schedules = loaded.schedules
     .map((row) => toScheduleItem(scheduleInput(row, loaded.extras)))
@@ -169,10 +142,7 @@ function composeItems(loaded: LoadedBoard): EarningItem[] {
   return [...merchants, ...schedules];
 }
 
-function amountsFor(
-  loaded: LoadedBoard,
-  business: ReferredBusinessFollowUp
-): MarketAmounts {
+function amountsFor(loaded: LoadedBoard, business: ReferredBusinessFollowUp): MarketAmounts {
   const country = (business.country ?? loaded.country ?? '').toUpperCase();
   return loaded.markets.get(country) ?? fallbackMarketAmounts(loaded.currency);
 }
@@ -189,10 +159,7 @@ function summaryFor(loaded: LoadedBoard, items: EarningItem[]) {
   });
 }
 
-function scheduleInput(
-  row: AcceptedSchedule,
-  extras: IndexedPayExtras
-): ScheduleAssignmentInput {
+function scheduleInput(row: AcceptedSchedule, extras: IndexedPayExtras): ScheduleAssignmentInput {
   return {
     id: row.id,
     title: row.schedule?.name?.trim() || '',
@@ -240,9 +207,7 @@ interface RunRow {
 
 interface ExtrasResult {
   compensation_events?: EventRow[];
-  commission_payouts_aggregate?: {
-    aggregate?: { sum?: { amount?: number | null } | null };
-  };
+  commission_payouts_aggregate?: { aggregate?: { sum?: { amount?: number | null } | null } };
   payment_schedule_runs?: RunRow[];
 }
 

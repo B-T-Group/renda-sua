@@ -201,11 +201,7 @@ describe('referring agent commission in every market', () => {
       };
 
       await expect(
-        service.replacesLegacy(
-          country,
-          currency,
-          new Date('2026-11-20T12:00:00.000Z')
-        )
+        service.replacesLegacy(country, currency, new Date('2026-11-20T12:00:00.000Z'))
       ).resolves.toBe(true);
       await service.accrue(order);
       expect(accrual).toEqual(

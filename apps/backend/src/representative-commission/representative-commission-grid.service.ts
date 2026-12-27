@@ -52,10 +52,7 @@ export interface StoredCommissionGrid extends CommissionGrid {
 export class RepresentativeCommissionGridService {
   constructor(private readonly hasura: HasuraSystemService) {}
 
-  async loadFor(
-    currency: string,
-    at: Date
-  ): Promise<StoredCommissionGrid | null> {
+  async loadFor(currency: string, at: Date): Promise<StoredCommissionGrid | null> {
     const result = await this.hasura.executeQuery(loadGridQuery(), {
       currency,
       at: at.toISOString(),
@@ -88,11 +85,7 @@ export class RepresentativeCommissionGridService {
     amounts: Record<string, number>
   ): Promise<void> {
     await this.hasura.executeQuery(insertGridMutation(), {
-      object: {
-        currency,
-        effective_from: effectiveFrom.toISOString(),
-        ...amounts,
-      },
+      object: { currency, effective_from: effectiveFrom.toISOString(), ...amounts },
     });
   }
 }
@@ -139,9 +132,7 @@ export function defaultCommissionGrid(currency: string): StoredCommissionGrid {
 
 function assertNotice(effectiveFrom: Date): void {
   if (effectiveFrom.getTime() < Date.now() + MIN_NOTICE_MS) {
-    throw new Error(
-      'A commission grid change must start at least 30 days from now'
-    );
+    throw new Error('A commission grid change must start at least 30 days from now');
   }
 }
 
@@ -200,9 +191,7 @@ function mapGrid(row: GridRow): StoredCommissionGrid {
     quarterlyAmount: num(row.quarterly_amount),
     quarterlyMinWeeks: num(row.quarterly_min_weeks),
     quarterlyWeekSpan: num(row.quarterly_week_span),
-    quarterlyMinRegistrationsPerWeek: num(
-      row.quarterly_min_registrations_per_week
-    ),
+    quarterlyMinRegistrationsPerWeek: num(row.quarterly_min_registrations_per_week),
     quarterlyMinWeeklySales: num(row.quarterly_min_weekly_sales),
     courierAmount: num(row.courier_amount),
     courierMinDeliveries: num(row.courier_min_deliveries),
@@ -234,8 +223,7 @@ function flatGrid(grid: StoredCommissionGrid): StoredCommissionGrid {
 function mapTier(row: TierRow): CommissionGridTier {
   return {
     minMonthlySales: num(row.min_monthly_sales),
-    maxMonthlySales:
-      row.max_monthly_sales == null ? null : num(row.max_monthly_sales),
+    maxMonthlySales: row.max_monthly_sales == null ? null : num(row.max_monthly_sales),
     bonusPercent: num(row.bonus_percent),
   };
 }

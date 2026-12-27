@@ -77,9 +77,7 @@ export function growthBonusPercent(
 export function registrationsNeeded(
   grid: Pick<CommissionGrid, 'registrationTarget' | 'objectiveThresholdPercent'>
 ): number {
-  return Math.ceil(
-    (grid.registrationTarget * grid.objectiveThresholdPercent) / 100
-  );
+  return Math.ceil((grid.registrationTarget * grid.objectiveThresholdPercent) / 100);
 }
 
 export function registrationsMeetObjective(

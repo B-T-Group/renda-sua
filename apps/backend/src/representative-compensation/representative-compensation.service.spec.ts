@@ -86,42 +86,40 @@ describe('RepresentativeCompensationService', () => {
     events: Array<Record<string, unknown>> = [],
     itemCount = 12
   ) {
-    hasuraSystemService.executeQuery.mockImplementation(
-      async (query: string) => {
-        if (query.includes('CompensationBusiness')) {
-          return {
-            businesses_by_pk: {
-              ...snapshot.businesses_by_pk,
-              items_aggregate: { aggregate: { count: itemCount } },
-            },
-          };
-        }
-        if (query.includes('CompensationSales')) {
-          return {
-            orders: sales.map((sale) => ({
-              id: sale.id,
-              subtotal: sale.subtotal,
-              currency: 'XAF',
-              completed_at: sale.completedAt ?? '2026-05-10T00:00:00.000Z',
-              client: { user_id: sale.clientUserId ?? 'client-user' },
-            })),
-          };
-        }
-        if (query.includes('CompensationEventsForBusiness')) {
-          return { representative_compensation_events: events };
-        }
-        if (query.includes('LegacyReferralPayout')) {
-          return { business_referral_payouts: [] };
-        }
-        if (
-          query.includes('CompensationPersonalAccount') ||
-          query.includes('CompensationBusinessAccount')
-        ) {
-          return { accounts: [{ id: 'acct-1' }] };
-        }
-        return {};
+    hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('CompensationBusiness')) {
+        return {
+          businesses_by_pk: {
+            ...snapshot.businesses_by_pk,
+            items_aggregate: { aggregate: { count: itemCount } },
+          },
+        };
       }
-    );
+      if (query.includes('CompensationSales')) {
+        return {
+          orders: sales.map((sale) => ({
+            id: sale.id,
+            subtotal: sale.subtotal,
+            currency: 'XAF',
+            completed_at: sale.completedAt ?? '2026-05-10T00:00:00.000Z',
+            client: { user_id: sale.clientUserId ?? 'client-user' },
+          })),
+        };
+      }
+      if (query.includes('CompensationEventsForBusiness')) {
+        return { representative_compensation_events: events };
+      }
+      if (query.includes('LegacyReferralPayout')) {
+        return { business_referral_payouts: [] };
+      }
+      if (
+        query.includes('CompensationPersonalAccount') ||
+        query.includes('CompensationBusinessAccount')
+      ) {
+        return { accounts: [{ id: 'acct-1' }] };
+      }
+      return {};
+    });
   }
 
   function stubSaleCredit() {

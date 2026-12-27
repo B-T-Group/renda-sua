@@ -69,31 +69,29 @@ describe('BusinessReferralPayoutsService', () => {
     );
     paymentRoutingService.getUserCountryCode.mockResolvedValue('CM');
     paymentRoutingService.resolveRailForUser.mockResolvedValue('mobile_money');
-    hasuraSystemService.executeQuery.mockImplementation(
-      async (query: string) => {
-        if (query.includes('EligibleAgentReferredBusinesses')) {
-          return { businesses: [business] };
-        }
-        if (query.includes('EligibleBusinessReferredBusinesses')) {
-          return { businesses: [] };
-        }
-        if (query.includes('ReferrerPayoutUser')) {
-          return { users_by_pk: { internal: false, agent: { id: 'agent-1' } } };
-        }
-        if (query.includes('GetPersonalAccount')) {
-          return { accounts: [{ id: 'account-1' }] };
-        }
-        if (query.includes('EarnerAgentName')) {
-          return {
-            agents_by_pk: { user: { first_name: 'Ada', last_name: 'Agent' } },
-          };
-        }
-        if (query.includes('IncompleteBusinessReferralPayouts')) {
-          return { business_referral_payouts: [] };
-        }
-        return {};
+    hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('EligibleAgentReferredBusinesses')) {
+        return { businesses: [business] };
       }
-    );
+      if (query.includes('EligibleBusinessReferredBusinesses')) {
+        return { businesses: [] };
+      }
+      if (query.includes('ReferrerPayoutUser')) {
+        return { users_by_pk: { internal: false, agent: { id: 'agent-1' } } };
+      }
+      if (query.includes('GetPersonalAccount')) {
+        return { accounts: [{ id: 'account-1' }] };
+      }
+      if (query.includes('EarnerAgentName')) {
+        return {
+          agents_by_pk: { user: { first_name: 'Ada', last_name: 'Agent' } },
+        };
+      }
+      if (query.includes('IncompleteBusinessReferralPayouts')) {
+        return { business_referral_payouts: [] };
+      }
+      return {};
+    });
   });
 
   it.each([true, false])(
