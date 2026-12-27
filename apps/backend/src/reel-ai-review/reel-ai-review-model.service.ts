@@ -11,6 +11,10 @@ export interface ReelReviewInput {
   subject_id?: string;
   market_country: string;
   thumbnail_url?: string | null;
+  frame_urls?: string[];
+  video_provider?: string | null;
+  mux_playback_id?: string | null;
+  duration_ms?: number | null;
   processing_status?: string | null;
   product_name?: string | null;
   product_image_urls?: string[];
@@ -81,8 +85,14 @@ export class ReelAiReviewModelService {
         text: `Subject: ${reel.subject_type}\nMarket: ${reel.market_country}${productLine}\nCaption: ${reel.caption || ''}`,
       },
     ];
+    const reelFrames =
+      reel.frame_urls && reel.frame_urls.length > 0
+        ? reel.frame_urls.slice(0, 4)
+        : reel.thumbnail_url
+          ? [reel.thumbnail_url]
+          : [];
     const images = [
-      ...(reel.thumbnail_url ? [reel.thumbnail_url] : []),
+      ...reelFrames,
       ...(reel.product_image_urls ?? []).slice(0, 3),
     ];
     for (const url of images) {

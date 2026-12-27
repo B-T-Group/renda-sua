@@ -56,6 +56,9 @@ select_permissions:
         - thumbnail_s3_key
         - video_url
         - thumbnail_url
+        - mux_asset_id
+        - mux_playback_id
+        - video_provider
         - duration_ms
         - width
         - height
@@ -92,6 +95,8 @@ select_permissions:
         - share_count
         - video_url
         - thumbnail_url
+        - mux_playback_id
+        - video_provider
         - duration_ms
         - width
         - height

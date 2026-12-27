@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AwsService } from '../aws/aws.service';
@@ -18,6 +19,7 @@ import {
   SetReelActiveDto,
   UpdateReelDto,
 } from './dto/reels.dto';
+import { ReelMuxCleanupService } from '../mux/reel-mux-cleanup.service';
 import { ReelMediaQueueService } from './reel-media-queue.service';
 import {
   DEFAULT_REEL_STUCK_AFTER_MINUTES,
@@ -46,6 +48,10 @@ export interface ReelRow {
   generation_prompt?: string | null;
   market_country?: string | null;
   video_url?: string | null;
+  mux_asset_id?: string | null;
+  mux_playback_id?: string | null;
+  mux_source_asset_id?: string | null;
+  video_provider?: string | null;
   thumbnail_url?: string | null;
   caption?: string | null;
   subject_type?: string;
@@ -69,7 +75,8 @@ export class ReelsService {
     private readonly rbac: RbacService,
     private readonly mediaQueue: ReelMediaQueueService,
     private readonly merchantNotify: ReelMerchantNotifyService,
-    private readonly tokens: ReelAiTokensService
+    private readonly tokens: ReelAiTokensService,
+    @Optional() private readonly muxCleanup?: ReelMuxCleanupService
   ) {}
 
   async listForMerchant(
@@ -183,6 +190,21 @@ export class ReelsService {
     this.assertCanSoftDelete(reel);
     await this.refundCancelledAiGeneration(reel);
     await this.markReelDeleted(reelId);
+    if (this.muxCleanup) {
+      if (reel.mux_asset_id) {
+        await this.muxCleanup.enqueue(reel.mux_asset_id, 'reel_deleted', reelId);
+      }
+      if (
+        reel.mux_source_asset_id &&
+        reel.mux_source_asset_id !== reel.mux_asset_id
+      ) {
+        await this.muxCleanup.enqueue(
+          reel.mux_source_asset_id,
+          'reel_deleted',
+          reelId
+        );
+      }
+    }
   }
 
   private async markReelDeleted(reelId: string): Promise<void> {
@@ -436,7 +458,7 @@ export class ReelsService {
         reels_by_pk(id:$id){
           id business_id source_s3_key moderation_status processing_status
           generation_source processing_error is_active subject_type subject_id
-          deleted_at updated_at
+          mux_asset_id mux_source_asset_id deleted_at updated_at
         }
       }`,
       { id: reelId }

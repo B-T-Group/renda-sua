@@ -7,6 +7,7 @@ import {
   type ReelReviewDecision,
   type ReelReviewInput,
 } from './reel-ai-review-model.service';
+import { buildMuxModerationFrameUrls } from '../mux/mux.util';
 import { REEL_AI_REVIEW_PROMPT_VERSION } from './reel-ai-review.prompt';
 import { ReelAiReviewQueueService } from './reel-ai-review-queue.service';
 
@@ -101,7 +102,7 @@ export class ReelAiReviewService {
         subject_id: string;
       }) | null;
     }>(
-      `query($id:uuid!){reels_by_pk(id:$id){caption subject_type subject_id market_country thumbnail_url processing_status moderation_status}}`,
+      `query($id:uuid!){reels_by_pk(id:$id){caption subject_type subject_id market_country thumbnail_url mux_playback_id video_provider duration_ms processing_status moderation_status}}`,
       { id: reelId }
     );
     const reel = result.reels_by_pk;
@@ -110,7 +111,11 @@ export class ReelAiReviewService {
       reel.subject_type,
       reel.subject_id
     );
-    return { ...reel, ...product };
+    const frame_urls =
+      reel.video_provider === 'mux' && reel.mux_playback_id
+        ? buildMuxModerationFrameUrls(reel.mux_playback_id, reel.duration_ms)
+        : undefined;
+    return { ...reel, ...product, ...(frame_urls ? { frame_urls } : {}) };
   }
 
   private async loadProductContext(
@@ -155,6 +160,8 @@ export class ReelAiReviewService {
             subjectId: reel.subject_id,
             productName: reel.product_name,
             hasThumbnail: !!reel.thumbnail_url,
+            videoProvider: reel.video_provider ?? 'cloudfront',
+            frameCount: reel.frame_urls?.length ?? (reel.thumbnail_url ? 1 : 0),
           },
         },
       }
