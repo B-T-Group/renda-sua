@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-26 (branch `fix/url-import-rate-limit`, backend only, no migration, no feature flag). **Import products from URL:** each business can run 30 scans per hour (`URL_IMPORT_RATE_LIMIT_PER_HOUR`, previously 15). Failed scans, including scans that find no products, refund their hourly quota. The controller burst limit remains 10 scan requests per minute. A 429 `RATE_LIMITED` response includes `retryAfterSeconds` and a `Retry-After` header.
+>
 > **Last verified:** 2026-12-26 (branch `fix/url-import-node-dns-lookup`, backend only, no migration, no feature flag). **Import products from URL:** DNS-pinned fetching supports Node 20+ multi-address lookup callbacks, and structured extraction falls back to Shopify product cards on store homepages and listing pages when no other structured products are found.
 >
 > **Last verified:** 2026-12-26 (branch `fix/mobile-location-pricing-model`, mobile + docs, no migration, no feature flag). Mobile location overview now links directly to the commission pricing model editor. | §2.2 Business
@@ -321,6 +323,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| URL import rate limit | – | **URL import allows 30 scans per hour per business (previously 15); failed scans refund their quota.** 429 `RATE_LIMITED` includes `retryAfterSeconds`. The 10 requests/minute burst limit remains. | – |
 | Merchant agreement commission models | – | **Merchant Partnership Agreement EN/FR `2026-12-2` describes both per-location commission pricing models.** In-app preview and PDF use the same v2 templates; no forced re-sign. | §2.2 Business |
 | Mobile add-item photo details tip | – | **Mobile sale add-item photo step shows a brand visibility tip and an optional “Add details” shortcut.** Saved name and details return to the photo step and accompany photo analysis; rental wizard and its 2-photo minimum are unchanged. | §2.2 Business |
 | Nova prompt caching and AI model inventory | – | **Bedrock Nova Converse requests add a system prompt cache checkpoint; stale `gpt-4.1` defaults are replaced with Nova Lite.** All AI models are tracked in [AI models](ai-models.md). | §1.1, §1.4, Appendix C.3, Appendix D |
