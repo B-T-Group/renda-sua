@@ -47,9 +47,7 @@ describe('UrlImportService rate limiting', () => {
     );
     const hasura = {
       resolveBusinessCurrency: jest.fn().mockResolvedValue('XAF'),
-      executeQuery: jest
-        .fn()
-        .mockResolvedValue({ items: [], item_url_imports: [] }),
+      executeQuery: jest.fn().mockResolvedValue({ items: [], item_url_imports: [] }),
     };
     const service = new UrlImportService(
       store,
@@ -66,13 +64,11 @@ describe('UrlImportService rate limiting', () => {
       .mockResolvedValue([]);
     const background: Promise<void>[] = [];
     const originalRun = service.runScan.bind(service);
-    jest
-      .spyOn(service, 'runScan')
-      .mockImplementation((session: UrlImportSession) => {
-        const p = originalRun(session);
-        background.push(p.catch(() => undefined));
-        return p;
-      });
+    jest.spyOn(service, 'runScan').mockImplementation((session: UrlImportSession) => {
+      const p = originalRun(session);
+      background.push(p.catch(() => undefined));
+      return p;
+    });
     const scan = async () => {
       const result = await service.startScan('biz-1', 'user-1', {
         url: 'https://shop.example.com/item',
@@ -80,8 +76,7 @@ describe('UrlImportService rate limiting', () => {
       await Promise.all(background);
       return store.getSession(result.sessionId);
     };
-    const count = () =>
-      ((store as any).memoryRateLimits.get('biz-1') ?? []).length as number;
+    const count = () => ((store as any).memoryRateLimits.get('biz-1') ?? []).length as number;
     return { store, hasura, service, ai, scan, count };
   }
 
@@ -127,24 +122,15 @@ describe('UrlImportService rate limiting', () => {
         statusCode: 429,
         code: 'RATE_LIMITED',
         retryAfterSeconds: 3600,
-        error:
-          'Too many URL import scans. Please try again in about 60 minutes.',
+        error: 'Too many URL import scans. Please try again in about 60 minutes.',
       })
     );
     expect(h.count()).toBe(30);
 
-    const res = {
-      setHeader: jest.fn(),
-      status: jest.fn().mockReturnThis(),
-      json: jest.fn(),
-    };
+    const res = { setHeader: jest.fn(), status: jest.fn().mockReturnThis(), json: jest.fn() };
     const controller = new UrlImportController(
       h.service,
-      {
-        resolveAccess: jest
-          .fn()
-          .mockResolvedValue({ targetBusinessId: 'biz-1' }),
-      } as any,
+      { resolveAccess: jest.fn().mockResolvedValue({ targetBusinessId: 'biz-1' }) } as any,
       { getUser: jest.fn().mockResolvedValue({ id: 'user-1' }) } as any
     );
     let controllerError: unknown;
@@ -160,17 +146,11 @@ describe('UrlImportService rate limiting', () => {
     }
     expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '3600');
 
-    const filter = new AllExceptionsFilter({
-      error: jest.fn(),
-      warn: jest.fn(),
-    } as any);
+    const filter = new AllExceptionsFilter({ error: jest.fn(), warn: jest.fn() } as any);
     filter.catch(controllerError, {
       switchToHttp: () => ({
         getResponse: () => res,
-        getRequest: () => ({
-          method: 'POST',
-          url: '/api/business-items/url-import/scan',
-        }),
+        getRequest: () => ({ method: 'POST', url: '/api/business-items/url-import/scan' }),
       }),
     } as any);
     expect(res.status).toHaveBeenCalledWith(429);
@@ -189,8 +169,7 @@ describe('UrlImportService rate limiting', () => {
     await expect(h.scan()).rejects.toMatchObject({
       response: expect.objectContaining({
         retryAfterSeconds: 61,
-        message:
-          'Too many URL import scans. Please try again in about 2 minutes.',
+        message: 'Too many URL import scans. Please try again in about 2 minutes.',
       }),
     });
     jest.spyOn(h.store, 'checkAndRecordScanRateLimit').mockResolvedValue({
@@ -201,8 +180,7 @@ describe('UrlImportService rate limiting', () => {
     await expect(h.scan()).rejects.toMatchObject({
       response: expect.objectContaining({
         retryAfterSeconds: 60,
-        message:
-          'Too many URL import scans. Please try again in about 1 minute.',
+        message: 'Too many URL import scans. Please try again in about 1 minute.',
       }),
     });
   });
@@ -210,10 +188,7 @@ describe('UrlImportService rate limiting', () => {
   it('refunds failed scans before exposing the failed session', async () => {
     const h = harness();
     mockSafeUrlFetch.mockRejectedValue(
-      new SafeUrlFetchError(
-        URL_IMPORT_ERROR_CODES.FETCH_FAILED,
-        'Could not fetch page.'
-      )
+      new SafeUrlFetchError(URL_IMPORT_ERROR_CODES.FETCH_FAILED, 'Could not fetch page.')
     );
     const countsWhenFailed: number[] = [];
     const save = h.store.saveSession.bind(h.store);
@@ -257,14 +232,9 @@ describe('UrlImportService rate limiting', () => {
   it('keeps the original scan failure when the refund fails', async () => {
     const h = harness();
     mockSafeUrlFetch.mockRejectedValue(
-      new SafeUrlFetchError(
-        URL_IMPORT_ERROR_CODES.FETCH_TIMEOUT,
-        'The site timed out.'
-      )
+      new SafeUrlFetchError(URL_IMPORT_ERROR_CODES.FETCH_TIMEOUT, 'The site timed out.')
     );
-    jest
-      .spyOn(h.store, 'refundScanRateLimit')
-      .mockRejectedValue(new Error('redis down'));
+    jest.spyOn(h.store, 'refundScanRateLimit').mockRejectedValue(new Error('redis down'));
     const session = await h.scan();
     expect(session).toMatchObject({
       status: 'failed',
@@ -275,9 +245,7 @@ describe('UrlImportService rate limiting', () => {
 
   it('refunds when the scan cannot be started and rethrows the original error', async () => {
     const h = harness();
-    h.hasura.resolveBusinessCurrency.mockRejectedValue(
-      new Error('currency unavailable')
-    );
+    h.hasura.resolveBusinessCurrency.mockRejectedValue(new Error('currency unavailable'));
     jest.spyOn(h.store, 'refundScanRateLimit');
     await expect(h.scan()).rejects.toThrow('currency unavailable');
     expect(h.store.refundScanRateLimit).toHaveBeenCalledWith('biz-1');
