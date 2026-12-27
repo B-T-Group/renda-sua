@@ -341,7 +341,16 @@ function executeSinglePinnedRequest(
           Host: url.host,
         },
         servername: isHttps && net.isIP(url.hostname) === 0 ? url.hostname : undefined,
-        lookup: (_hostname, _options, callback) => {
+        lookup: (_hostname, options, callback) => {
+          if (typeof options === 'object' && options?.all) {
+            (
+              callback as unknown as (
+                err: NodeJS.ErrnoException | null,
+                addresses: dns.LookupAddress[]
+              ) => void
+            )(null, [{ address: pinned.address, family: pinned.family }]);
+            return;
+          }
           callback(null, pinned.address, pinned.family);
         },
       },

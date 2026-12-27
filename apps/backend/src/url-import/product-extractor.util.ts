@@ -307,6 +307,156 @@ function walkJsonLdNode(
   }
 }
 
+function extractShopifyCards(
+  $: cheerio.CheerioAPI,
+  html: string,
+  baseUrl: string,
+  currency: string | null
+): ExtractedRawProduct[] {
+  if (
+    !/cdn\.shopify\.com|Shopify\.(?:shop|theme|currency)\b|shopify-section/.test(
+      html
+    )
+  ) {
+    return [];
+  }
+  let page: URL;
+  try {
+    page = new URL(baseUrl);
+  } catch {
+    return [];
+  }
+  // A single product page should not import its related-product cards.
+  if (/\/products\/[^/]+\/?$/.test(page.pathname)) return [];
+
+  const productHandle = (href: string | undefined): string | null => {
+    const resolved = resolveAbsoluteUrl(href, baseUrl);
+    if (!resolved) return null;
+    const url = new URL(resolved);
+    if (
+      url.hostname.replace(/^www\./, '') !== page.hostname.replace(/^www\./, '')
+    ) {
+      return null;
+    }
+    const match = url.pathname.match(
+      /^(?:\/[a-z]{2}(?:-[a-z]{2})?)?(?:\/collections\/[^/]+)?\/products\/([^/]+)\/?$/i
+    );
+    return match ? match[1] : null;
+  };
+
+  const products = new Map<string, ExtractedRawProduct>();
+  $('a[href*="/products/"]').each((_i, el) => {
+    const link = $(el);
+    if (link.closest('nav, header, footer').length > 0) return;
+    const handle = productHandle(link.attr('href'));
+    if (!handle || products.has(handle)) return;
+
+    // Walk up to the largest container that refers only to this product.
+    let card = link;
+    while (card.parent().length > 0) {
+      const parent = card.parent();
+      const tag = parent.get(0)?.tagName.toLowerCase();
+      if (
+        !tag ||
+        [
+          'body',
+          'html',
+          'main',
+          'section',
+          'ul',
+          'ol',
+          'header',
+          'nav',
+          'footer',
+        ].includes(tag)
+      ) {
+        break;
+      }
+      let containsOtherProduct = false;
+      parent.find('a[href*="/products/"]').each((_j, other) => {
+        const otherHandle = productHandle($(other).attr('href'));
+        if (otherHandle && otherHandle !== handle) {
+          containsOtherProduct = true;
+          return false;
+        }
+        return undefined;
+      });
+      if (containsOtherProduct) break;
+      card = parent;
+    }
+
+    const title = card
+      .find(
+        '.card-information__text, .card__heading, .product-card__title, .product-card__name, .product-item__title, .product-item__name, .product__title, .product-title, .card-title, h2, h3, h4'
+      )
+      .first();
+    const image = card.find('img').first();
+    let name = cleanText(title.text(), 200);
+    if (!name) {
+      const links = card.is('a') ? card : card.find('a[href*="/products/"]');
+      links.each((_j, candidate) => {
+        if (!name) name = cleanText($(candidate).text(), 200);
+      });
+    }
+    if (!name) name = cleanText(image.attr('alt'), 200);
+
+    const priceSelectors = [
+      '.price--on-sale .price-item--sale',
+      '.price__regular .price-item--regular',
+      '[itemprop="price"]',
+      '.price-item--regular',
+      '.product-card__price',
+      '.product-item__price',
+      '.product__price',
+      '.price ins',
+      '.price',
+    ];
+    let price: number | null = null;
+    for (const selector of priceSelectors) {
+      const priceEl = card.find(selector).first();
+      if (!priceEl.length) continue;
+      const copy = priceEl.clone();
+      copy.find('s, del, .price__compare, .visually-hidden').remove();
+      const money = copy.find('price-money').first();
+      const text =
+        copy.attr('content') || (money.length ? money.text() : copy.text());
+      // Use the first price when a card displays a variant price range.
+      const match = text.match(/\d+(?:[.,\u00a0\u202f]\d+)*/);
+      price = parseNumericPrice(match?.[0]);
+      if (price !== null) break;
+    }
+
+    let rawImage =
+      image.attr('data-src') ||
+      image.attr('data-lazy-src') ||
+      image.attr('data-original') ||
+      image.attr('src');
+    if (!rawImage || rawImage.startsWith('data:')) {
+      rawImage =
+        (image.attr('srcset') || image.attr('data-srcset') || '')
+          .split(',')[0]
+          .trim()
+          .split(/\s+/)[0] || undefined;
+    }
+    const imageUrl = resolveAbsoluteUrl(rawImage, baseUrl);
+    if (!name || (price === null && !imageUrl)) return;
+
+    products.set(handle, {
+      name,
+      description: null,
+      brand: null,
+      categoryHint: null,
+      sku: null,
+      productUrl: page.origin + '/products/' + handle,
+      imageUrl,
+      price,
+      currency,
+      source: 'shopify_html',
+    });
+  });
+  return Array.from(products.values());
+}
+
 export function extractStructuredProductsFromHtml(
   html: string,
   baseUrl: string
@@ -419,6 +569,18 @@ export function extractStructuredProductsFromHtml(
         source: 'woocommerce',
       });
     });
+  }
+
+  if (products.length === 0) {
+    for (const product of extractShopifyCards(
+      $,
+      html,
+      baseUrl,
+      detectedPageCurrency
+    )) {
+      products.push(product);
+      if (product.imageUrl) pageImageUrls.add(product.imageUrl);
+    }
   }
 
   if (products.length === 0) {
