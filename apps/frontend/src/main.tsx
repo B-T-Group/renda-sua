@@ -1,3 +1,5 @@
+// Initialize before the app and router evaluate, including on short-link visits.
+import './utils/heycatch';
 import { Auth0Provider } from '@auth0/auth0-react';
 import { SnackbarProvider } from 'notistack';
 import CssBaseline from '@mui/material/CssBaseline';
@@ -13,6 +15,7 @@ import App from './app/app';
 import { AnalyticsInit } from './components/analytics/AnalyticsInit';
 import AuthSessionObservedTracker from './components/analytics/AuthSessionObservedTracker';
 import PostHogIdentityTracker from './components/analytics/PostHogIdentityTracker';
+import HeyCatchIdentityTracker from './components/analytics/HeyCatchIdentityTracker';
 import { completeAuthIntentFromPendingStorage } from './utils/authFunnelTracking';
 import { environment } from './config/environment';
 import { authorizationParamsWithActivePersona } from './utils/activePersonaStorage';
@@ -98,6 +101,7 @@ async function bootstrap() {
                 <AuthSessionObservedTracker />
                 <UserProfileProvider>
                   <PostHogIdentityTracker />
+                  <HeyCatchIdentityTracker />
                   <MarketProvider>
                     <CartProvider>
                       <SnackbarProvider maxSnack={3} autoHideDuration={4000}>

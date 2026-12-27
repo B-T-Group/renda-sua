@@ -1846,6 +1846,13 @@
   dependencies:
     "@hapi/hoek" "^9.0.0"
 
+"@heycatch/sdk@^0.8.6":
+  version "0.8.6"
+  resolved "https://registry.yarnpkg.com/@heycatch/sdk/-/sdk-0.8.6.tgz#f5841b0ee79a7ba0ce3860ae37a34933ff3716c8"
+  integrity sha512-9yW+wwWkG41oqebzArh96q3qLVUKvU8Cwi9vp4HvPAv0Z0kOSr8Wq46eHm1TlawQDKQDUtD79QWTis70yP19Tw==
+  dependencies:
+    posthog-react-native "^4.61.1"
+
 "@humanfs/core@^0.19.2":
   version "0.19.2"
   resolved "https://registry.yarnpkg.com/@humanfs/core/-/core-0.19.2.tgz#a8272ca03b2acf492670222b2320b6c421bfde60"
@@ -2167,14 +2174,14 @@
   resolved "https://registry.npmjs.org/@pkgjs/parseargs/-/parseargs-0.11.0.tgz"
   integrity sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg==
 
-"@posthog/core@^1.74.5":
+"@posthog/core@^1.69.9", "@posthog/core@^1.74.5":
   version "1.74.5"
   resolved "https://registry.yarnpkg.com/@posthog/core/-/core-1.74.5.tgz#371e79eb3f54d0b2a72555cd1830157bd3e34077"
   integrity sha512-B7tID2oO24Vk/+dhlDCx+JFOuDyWXynmkCroeH8XK5We/ONJrQxE7yniGHhpNtq/S+iIHSd7WI0RqYrFqvDkeg==
   dependencies:
     "@posthog/types" "^1.430.2"
 
-"@posthog/types@^1.430.2":
+"@posthog/types@^1.428.0", "@posthog/types@^1.430.2":
   version "1.430.2"
   resolved "https://registry.yarnpkg.com/@posthog/types/-/types-1.430.2.tgz#e636d1e3bbbfffb69542cb247a0c2f33243a356f"
   integrity sha512-lArG9BNKELOS0nf2POs5muxeouUjc8ZkLx/Dy5dVk0dLoL5v8UygaySyGfMdTlw9GsbLRspNVw+0Ctz86rYwCA==
@@ -7503,6 +7510,15 @@ postcss@^8.5.14, postcss@^8.5.3:
     nanoid "^3.3.12"
     picocolors "^1.1.1"
     source-map-js "^1.2.1"
+
+posthog-react-native@^4.61.1:
+  version "4.90.1"
+  resolved "https://registry.yarnpkg.com/posthog-react-native/-/posthog-react-native-4.90.1.tgz#b6cd84a99895829e1bfdaa4040d69d718f21ff02"
+  integrity sha512-Ff/E4//zyNY2mV2g5lfb/XD3JYOBYHWck+MtOjKGXqmpLKpRs+WOtDxPY2ExktFnyCzX4JWdI4UDBuTuaN/nVg==
+  dependencies:
+    "@babel/runtime" "^7.27.1"
+    "@posthog/core" "^1.69.9"
+    "@posthog/types" "^1.428.0"
 
 posthog-react-native@^5.6.2:
   version "5.6.2"

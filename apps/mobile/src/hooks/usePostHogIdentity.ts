@@ -7,6 +7,7 @@ import {
   initPostHog,
   resetPostHogUser,
 } from '../services/posthog';
+import { identifyHeyCatchUser, resetHeyCatchUser } from '../services/heycatch';
 import { decodeHasuraUserIdFromAccessToken } from '../utils/jwtHasura';
 
 export function syncPostHogIdentity(store: RootStore): () => void {
@@ -33,13 +34,16 @@ export function syncPostHogIdentity(store: RootStore): () => void {
 
   const apply = (identity: ReturnType<typeof readIdentity>) => {
     if (!identity.signedIn) {
+      void resetHeyCatchUser();
       resetPostHogUser();
     } else if (identity.userId) {
-      identifyPostHogUser(identity.userId, {
+      const traits = {
         user_type: identity.userType,
         country_code: identity.country,
         preferred_language: identity.language,
-      });
+      };
+      void identifyHeyCatchUser(identity.userId, traits);
+      identifyPostHogUser(identity.userId, traits);
     }
   };
 

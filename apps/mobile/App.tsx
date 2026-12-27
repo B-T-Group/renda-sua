@@ -1,3 +1,4 @@
+import './src/services/heycatch';
 import './src/i18n';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
@@ -61,6 +62,11 @@ import { rootNavigationRef } from './src/navigation/rootNavigationRef';
 import { initializeFacebookSdk } from './src/utils/safeFacebookSdk';
 import { usePostHogIdentity } from './src/hooks/usePostHogIdentity';
 import { capturePostHogScreen } from './src/services/posthog';
+import { HeyCatchProvider } from '@heycatch/sdk';
+import {
+  captureHeyCatchScreen,
+  isHeyCatchEnabled,
+} from './src/services/heycatch';
 
 const rootStore = new RootStore();
 
@@ -149,9 +155,11 @@ function AppContentBase() {
                 onReady={() => {
                   setNavReady(true);
                   capturePostHogScreen(currentPostHogScreen());
+                  captureHeyCatchScreen(currentPostHogScreen());
                 }}
                 onStateChange={() => {
                   capturePostHogScreen(currentPostHogScreen());
+                  captureHeyCatchScreen(currentPostHogScreen());
                 }}
               >
                 <AppNavigator />
@@ -212,8 +220,7 @@ function ThemedProviders({ children }: { children: React.ReactNode }) {
 export default function App() {
   const fontsReady = useBrandFonts();
   if (!fontsReady) return null;
-  return (
-    <GestureHandlerRootView style={styles.root}>
+  const content = (
       <RootStoreProvider store={rootStore}>
         <ThemeProvider>
           <ApolloProvider client={client}>
@@ -223,6 +230,15 @@ export default function App() {
           </ApolloProvider>
         </ThemeProvider>
       </RootStoreProvider>
+  );
+  return (
+    <GestureHandlerRootView style={styles.root}>
+      {isHeyCatchEnabled() ? (
+        // React Navigation reports screen changes above; capture taps only here.
+        <HeyCatchProvider trackScreens={false}>{content}</HeyCatchProvider>
+      ) : (
+        content
+      )}
     </GestureHandlerRootView>
   );
 }
