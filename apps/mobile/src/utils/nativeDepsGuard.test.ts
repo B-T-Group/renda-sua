@@ -64,9 +64,9 @@ describe('check-native-deps evaluate()', () => {
 
 describe('repo native dependency baseline', () => {
   it('current package.json has no unguarded new native dependencies', () => {
-    // PostHog's React Native SDK is JavaScript-only and uses existing storage.
+    // PostHog and HeyCatch are JavaScript-only and use existing storage.
     // Treat every other new dependency as native to keep this check conservative.
-    const jsOnly = new Set(['posthog-react-native']);
+    const jsOnly = new Set(['posthog-react-native', '@heycatch/sdk']);
     for (const name of jsOnly) {
       expect(isNativePackage(name)).toBe(false);
     }

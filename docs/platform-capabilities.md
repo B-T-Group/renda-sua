@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-27 (branch `feat/heycatch-analytics`, mobile + web only, no migration, no feature flag). **HeyCatch analytics:** web (landing and web app) and mobile send usage analytics to HeyCatch in parallel with PostHog. See §2.10.
+
 > **Last verified:** 2026-12-27 (branch `feat/referral-net-profit-client`, mobile + web only, no migration, no feature flag). **Referral UI:** Mobile and web describe agent referrals as 10% of Rendasua’s net profit. Retired fixed referral payouts, portfolio premiums and volume tiers are no longer advertised; previously paid referral amounts remain visible. Business referral cards invite other businesses without promising a payout, and the retired web Saturday payout projection no longer loads.
 
 > **Last verified:** 2026-12-27 (branch `feat/referral-net-profit-backend`, backend + Hasura migration `20261227211500_referral_flat_net_profit`, no feature flag). **Referrals simplified to a flat 10% of Rendasua’s net profit.** Fixed business referral payouts and all portfolio premiums and volume tiers are removed; historical records and holdbacks are preserved.
@@ -881,6 +883,14 @@ Rendasua sends product analytics to PostHog US Cloud (`https://us.i.posthog.com`
 - **Web (separate client change):** `REACT_APP_POSTHOG_KEY` / `REACT_APP_POSTHOG_HOST` with public defaults in the frontend environment config. Captures SPA `$pageview`, page leaves, autocaptured interactions, and mirrors client site events. Session replay masks all inputs. Localhost is disabled unless explicitly configured.
 - **Mobile (separate client change):** `EXPO_PUBLIC_POSTHOG_KEY` / `EXPO_PUBLIC_POSTHOG_HOST`. Captures `$screen` navigation events and mirrors mobile site events, using existing storage so no native rebuild is required.
 
+### 2.10 HeyCatch product analytics
+Web (landing pages and the web app on rendasua.com) and mobile send product analytics to HeyCatch (`https://in.heycatch.ai`) using `@heycatch/sdk` 0.8.6, in parallel with PostHog (§2.9). There is no feature flag and no environment variable: both clients inline the same public, write-only project key. The SDK is inactive during unit tests. Events are batched asynchronously and tagged with `environment` and `platform`.
+
+- **Web:** initializes once at startup from the first import of `apps/frontend/src/main.tsx`. The SDK automatically captures page views, SPA route changes, and clicks; element text and attributes are masked. The landing site and web app share one untagged project. Single-character HeyCatch attribution links (`/x`, `/f`, etc.) are served by the existing SPA fallback and forwarded by the SDK to `/?utm_campaign=heycatch&...`.
+- **Mobile:** initializes at startup in `apps/mobile/App.tsx`. `HeyCatchProvider` captures taps, and the existing React Navigation callbacks report screen changes, skipping consecutive repeats. The SDK is JavaScript-only and uses `expo-file-system`, `expo-device`, and `expo-localization`, which are already in the store binary, so it ships over OTA without a native rebuild. `expo-application` is optional and is not installed.
+- **Identity and privacy:** signed-in users are identified by the same internal Rendasua user id as PostHog, with only `user_type`, `country_code`, and `preferred_language` (plus web `signup_date` set once). Sign-out resets the identity. No email, name, phone number, or address is sent. URLs keep only safe campaign parameters, and captured element text is removed. The React Native SDK does not support its own `beforeSend` hook, so `apps/mobile/src/services/heycatchTransport.ts` filters HeyCatch events in the shared transport; if that filter is unavailable, mobile HeyCatch does not start.
+- **Business events:** this client integration does not send server-side business events (sign-ups, payments, orders). Those would require a separate backend change.
+
 ## 3. Money movements — who is paid when
 
 - **Boost ads (held PR).** Business pays ad budget + 20% fee, tax included (wallet debit or MoMo/Stripe with no wallet movement); refunds to the wallet only (rejected: full; unspent: budget share, fee kept). Rendasua then pays Meta in CAD from its own ad account. See 2.8.
@@ -1404,12 +1414,15 @@ Notes: client cancellation via `POST /orders/cancel` (`pending_payment…ready_f
 ### C.3 Environment gates
 PostHog: `POSTHOG_API_KEY` / `POSTHOG_HOST` (backend), `REACT_APP_POSTHOG_KEY` / `REACT_APP_POSTHOG_HOST` (web), `EXPO_PUBLIC_POSTHOG_KEY` / `EXPO_PUBLIC_POSTHOG_HOST` (mobile). Public write-only ingest keys; see §2.9.
 
+HeyCatch: no environment variable; the public write-only project key is inlined in web and mobile. See §2.10.
+
 `STRIPE_ENABLED_COUNTRIES` (CA,US,PH), `STRIPE_MANUAL_CAPTURE_ENABLED/_COUNTRIES`, `STRIPE_TAX_ENABLED/_COUNTRIES` (CA), `STRIPE_AUTH_EXPIRY_GRACE_HOURS` (24), `STRIPE_AUTHORIZED_NO_AGENT_TIMEOUT_HOURS` (48), `DIASPORA_CHECKOUT_ENABLED` (on), `DIASPORA_PAYER_COUNTRIES`, `DIASPORA_FX_RATES`, `REFUNDS_V2_ENABLED` (true), merchant lifecycle checkout gate, MyPVit/Freemopay credentials, payment-timeout minutes (10). Boost ads Meta: `META_MARKETING_ACCESS_TOKEN` (needs `ads_management`, `catalog_management`; system user must have catalog `MANAGE` on `META_CATALOG_ID`), `META_AD_ACCOUNT_ID` (default act_1464574301829462), `META_PAGE_ID` (default 392376353968446, Rendasua Page, in business 521447337351837), `META_BUSINESS_ID` (default 1509964527313046, owner of the ad account), `META_INSTAGRAM_USER_ID` (optional; when empty, boost ad sets use Facebook-only placements `publisher_platforms: ["facebook"]`), `META_APP_SECRET` (optional, appsecret_proof), `META_MARKETING_API_VERSION` (v23.0), `META_CATALOG_ID` (default 1862738311080751), `META_APP_ID` (default 2312235419578713), `META_APP_STORE_URLS` (comma-separated; defaults to the Play Store com.rendasua.agent and App Store id6760085423 URLs); the real client is used once the token is set (it still creates PAUSED objects only), otherwise the stub.
 
 ## Appendix D — Key file index
 | Topic | Files |
 |---|---|
 | PostHog product analytics | `apps/backend/src/posthog/`, `apps/backend/src/site-events/site-events.service.ts`, `apps/backend/src/meta-conversions/meta-conversions.service.ts`, web `apps/frontend/src/utils/posthog.ts`, mobile `apps/mobile/src/services/posthog.ts` |
+| HeyCatch product analytics | web `apps/frontend/src/utils/heycatch.ts`, `apps/frontend/src/utils/heycatchPrivacy.ts`, `apps/frontend/src/components/analytics/HeyCatchIdentityTracker.tsx`; mobile `apps/mobile/src/services/heycatch.ts`, `apps/mobile/src/services/heycatchPrivacy.ts`, `apps/mobile/src/services/heycatchTransport.ts` |
 | AI models and Bedrock prompt caching | `docs/ai-models.md`, `apps/backend/src/ai/bedrock-luna.service.ts`, `apps/backend/src/ai/bedrock-converse.mapper.ts` |
 | Location order pause | `apps/backend/src/location-availability/*`, `orders/order-acceptance.service.ts` (`pauseLocation`, `clearExpiredPauses`), `orders/location-pause.util.ts`, migration `1797958549976_location_orders_pause` |
 | Business locations list and overview | web `BusinessLocationsPage.tsx`, `BusinessLocationSettingsPage.tsx`, `components/business/locations/*`; mobile `LocationsHub.tsx`, `BusinessLocationsTabScreen.tsx`, `BusinessLocationsListScreen.tsx`, `LocationDetailView.tsx`, `BusinessLocationSectionScreen.tsx` |
