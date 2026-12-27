@@ -222,6 +222,8 @@ export class BoostPaymentService {
       const settled = await this.settleEarlierAttempts(boost);
       if (settled) return settled;
     }
+    // Earlier successful payments are settled above; only a new charge needs eligibility.
+    await this.boosts.assertEligible(params.businessId);
     if (params.method === 'wallet') return this.payFromWallet(boost, total, fromStatuses);
 
     const rail = await this.paymentRouting.resolveRailForBusiness(params.businessId);
@@ -726,6 +728,7 @@ export class BoostPaymentService {
     if (boost.status !== 'rejected') throw new BadRequestException('Only rejected boosts can be resubmitted');
     if (boost.refund_amount != null) throw new BadRequestException('This boost is already being refunded');
     if (!boost.payment_reference) throw new BadRequestException('This boost was never paid');
+    await this.boosts.assertEligible(businessId);
     for (const adId of boost.meta_ad_ids ?? []) {
       await this.meta.setStatus(adId, 'ARCHIVED').catch((e) => this.logger.warn(`Archive ad ${adId}: ${e.message}`));
     }
@@ -764,6 +767,7 @@ export class BoostPaymentService {
     const refund = this.unspentRefund(boost);
     if (refund < minUnspentForChoice(boost.currency)) throw new BadRequestException('No unspent budget left on this boost');
     if (params.choice === 'wallet') return this.settleUnspentToWallet(boost, refund);
+    await this.boosts.assertEligible(params.businessId);
     return this.settleUnspentByExtending(boost);
   }
 

@@ -10,6 +10,7 @@ import { resolveCountryCity } from './boost-city.util';
 import { isUuid } from '../common/uuid.util';
 import { BOOST_FEE_TAX_INCLUDED } from './business-boost-pricing';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { assertBoostEligibility, loadBoostEligibility, type BoostEligibility } from './boost-eligibility';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import {
   assertBoostTransition,
@@ -132,8 +133,18 @@ export class BusinessBoostsService {
     return { currency, country };
   }
 
+  getEligibility(businessId: string): Promise<BoostEligibility> {
+    return loadBoostEligibility(this.hasura, this.paymentRouting, businessId);
+  }
+
+  /** Re-checked before every action that starts, pays for or restarts a boost. */
+  async assertEligible(businessId: string): Promise<void> {
+    assertBoostEligibility(await this.getEligibility(businessId));
+  }
+
   /** Packages with budget, fee and total in the business's currency (no fee %, no Meta spend). */
   async listPackagesForBusiness(businessId: string) {
+    await this.assertEligible(businessId);
     const [{ currency, country }, packages] = await Promise.all([
       this.resolveBusinessCurrency(businessId),
       this.settings.listActivePackages(),
@@ -144,6 +155,7 @@ export class BusinessBoostsService {
 
   async createDraft(params: { businessId: string; userId: string; dto: CreateBusinessBoostDto }) {
     const { businessId, userId, dto } = params;
+    await this.assertEligible(businessId);
     // A boost links to /store/<locationId>: only a location with active items can be boosted.
     const location = await this.resolveBoostLocation(businessId, dto.businessLocationId);
     const [pkg, { currency, country }] = await Promise.all([

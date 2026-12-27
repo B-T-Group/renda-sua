@@ -13,7 +13,7 @@ const LOC2 = '33333333-3333-4333-8333-333333333333';
 describe('BusinessBoostsService', () => {
   const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn() };
   const settings = { listActivePackages: jest.fn(), getActivePackage: jest.fn(), getFeePercent: jest.fn() };
-  const routing = { getBusinessCountryCode: jest.fn() };
+  const routing = { getBusinessCountryCode: jest.fn(), countrySupportsBoostPayments: jest.fn() };
   let service: BusinessBoostsService;
 
   const pkg = { id: 'boost_3d', name_en: 'S', name_fr: 'S', xaf_price: 10000, cad_price: 23, cad_ad_spend: 23, duration_days: 3 };
@@ -22,10 +22,18 @@ describe('BusinessBoostsService', () => {
     jest.resetAllMocks();
     service = new BusinessBoostsService(hasura as never, settings as never, routing as never);
     routing.getBusinessCountryCode.mockResolvedValue('CM');
+    routing.countrySupportsBoostPayments.mockReturnValue(true);
     settings.getActivePackage.mockResolvedValue(pkg);
     settings.listActivePackages.mockResolvedValue([pkg]);
     settings.getFeePercent.mockResolvedValue(20);
     hasura.executeQuery.mockImplementation(async (q: string) => {
+      if (q.includes('query BoostEligibility')) {
+        return {
+          businesses_by_pk: { id: BIZ, user: { country: 'CM' }, business_locations: [] },
+          items_aggregate: { aggregate: { count: 5 } },
+          supported_payment_systems: [{ name: 'freemopay', country: 'CM' }],
+        };
+      }
       if (q.includes('country_currencies') || q.includes('currency')) return { countries: [{ currency_code: 'XAF' }] };
       if (q.includes('BoostBusinessLocationsWithInventory')) {
         return {
@@ -102,6 +110,13 @@ describe('BusinessBoostsService', () => {
     function withLocations(locations: unknown[], byPk: Record<string, unknown> | null = null) {
       jest.spyOn(service, 'resolveBusinessCurrency').mockResolvedValue({ currency: 'CAD', country: 'CA' });
       hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('query BoostEligibility')) {
+          return {
+            businesses_by_pk: { id: BIZ, user: { country: 'CA' }, business_locations: [] },
+            items_aggregate: { aggregate: { count: 5 } },
+            supported_payment_systems: [{ name: 'stripe', country: 'CA' }],
+          };
+        }
         if (q.includes('BoostBusinessLocationsWithInventory')) return { business_locations: locations };
         if (q.includes('BoostLocation')) return { business_locations_by_pk: byPk };
         return {};
