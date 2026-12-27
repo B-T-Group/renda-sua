@@ -2918,7 +2918,7 @@
       },
       "add": {
         "itemTitle": "Ajouter un article",
-        "itemBody": "Partez d’une photo. Vous vérifiez le nom et le prix.",
+        "itemBody": "Partez d’une photo ou importez depuis votre catalogue en ligne.",
         "rentalTitle": "Ajouter une location",
         "rentalBody": "Partez d’une photo. Fixez un prix par jour."
       },

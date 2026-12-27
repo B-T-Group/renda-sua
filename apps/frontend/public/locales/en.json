@@ -4069,7 +4069,7 @@
       },
       "add": {
         "itemTitle": "Add an item",
-        "itemBody": "Start from a photo. You check the name and price.",
+        "itemBody": "Start from a photo or import from your catalog link.",
         "rentalTitle": "Add a rental",
         "rentalBody": "Start from a photo. Set a daily price."
       },
