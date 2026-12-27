@@ -108,4 +108,73 @@ describe('product-extractor.util', () => {
       source: 'shopify_json',
     });
   });
+  it('extracts unique Shopify product cards with current prices and images', () => {
+    const html = `<html><head>
+      <script>Shopify.currency = {"active":"EUR","rate":"1.0"};</script>
+      <script type="application/ld+json">{"@type":"Organization","name":"Shop"}</script>
+      <meta property="og:type" content="website">
+      <meta property="og:title" content="Shop homepage">
+    </head><body>
+      <ul>
+        <li><div class="card-wrapper">
+          <a href="/collections/sets/products/brightening-set"><span class="visually-hidden">Brightening Set</span></a>
+          <img src="//shop.example.com/cdn/shop/set.jpg" alt="Brightening Set">
+          <a class="card-information__text" href="/collections/sets/products/brightening-set">Brightening Set</a>
+          <div class="price price--on-sale">
+            <div class="price__sale">
+              <s class="price-item price-item--regular">€179,99</s>
+              <span class="price-item price-item--sale"><price-money>€173,90</price-money></span>
+            </div>
+          </div>
+        </div></li>
+        <li><div class="card-wrapper">
+          <a href="/products/face-serum"><img src="data:image/gif;base64,AAAA" data-src="/serum.jpg" alt="Face Serum"></a>
+          <h3 class="card__heading"><a href="/products/face-serum">Face Serum</a></h3>
+          <div class="price"><div class="price__regular">
+            <span class="price-item price-item--regular"><price-money>€9,90</price-money><price-money>€396,00</price-money></span>
+          </div></div>
+        </div></li>
+        <li><div class="card-wrapper">
+          <a class="card-information__text" href="/products/brightening-set">Brightening Set</a>
+        </div></li>
+      </ul>
+      <footer><a href="/products/footer-item"><img src="/footer.jpg" alt="Footer item"></a></footer>
+      <a href="https://other.example.com/products/external"><img src="/external.jpg" alt="External item"></a>
+    </body></html>`;
+
+    const result = extractStructuredProductsFromHtml(
+      html,
+      'https://shop.example.com/'
+    );
+    expect(result.products).toHaveLength(2);
+    expect(result.products[0]).toMatchObject({
+      name: 'Brightening Set',
+      price: 173.9,
+      currency: 'EUR',
+      imageUrl: 'https://shop.example.com/cdn/shop/set.jpg',
+      productUrl: 'https://shop.example.com/products/brightening-set',
+      source: 'shopify_html',
+    });
+    expect(result.products[1]).toMatchObject({
+      name: 'Face Serum',
+      price: 9.9,
+      currency: 'EUR',
+      imageUrl: 'https://shop.example.com/serum.jpg',
+      productUrl: 'https://shop.example.com/products/face-serum',
+    });
+    expect(
+      result.pageImageUrls.has('https://shop.example.com/cdn/shop/set.jpg')
+    ).toBe(true);
+
+    const productPage = html.replace(
+      '<meta property="og:type" content="website">',
+      '<meta property="og:type" content="product">'
+    );
+    const single = extractStructuredProductsFromHtml(
+      productPage,
+      'https://shop.example.com/products/main-product'
+    );
+    expect(single.products).toHaveLength(1);
+    expect(single.products[0].source).toBe('opengraph');
+  });
 });

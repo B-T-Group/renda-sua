@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-26 (branch `fix/url-import-node-dns-lookup`, backend only, no migration, no feature flag). **Import products from URL:** DNS-pinned fetching supports Node 20+ multi-address lookup callbacks, and structured extraction falls back to Shopify product cards on store homepages and listing pages when no other structured products are found.
+>
 > **Last verified:** 2026-12-26 (branch `fix/mobile-location-pricing-model`, mobile + docs, no migration, no feature flag). Mobile location overview now links directly to the commission pricing model editor. | §2.2 Business
 >
 > **Last verified:** 2026-12-26 (branch `feat/business-contract-commission-models`, backend + docs, no migration, no feature flag). **Merchant Partnership Agreement EN/FR bumped to `2026-12-2`** to describe both per-location commission pricing models (`added_to_price` default and `included_in_price`), switching rules, and default commission rates. In-app preview and signed PDF share the v2 templates; existing signed businesses are not required to re-sign. | §2.2 Business

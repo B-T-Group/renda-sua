@@ -1,5 +1,9 @@
+import * as http from 'http';
+import * as net from 'net';
+import * as zlib from 'zlib';
 import {
   isBlockedIp,
+  safeUrlFetch,
   resolveAndValidateHost,
   SafeUrlFetchError,
   validateExternalUrl,
@@ -81,5 +85,143 @@ describe('safe-url-fetch SSRF validation', () => {
       { address: '93.184.216.34', family: 4 },
     ]);
     expect(resolved).toEqual({ address: '93.184.216.34', family: 4 });
+  });
+});
+
+describe('safeUrlFetch pinned DNS over a real HTTP connection', () => {
+  let server: http.Server;
+  let port: number;
+  let previousAutoSelectFamily: boolean;
+  const publicAddress = '93.184.216.34';
+  const lookupFn = async () => [{ address: publicAddress, family: 4 }];
+  let observedLookups: Array<{ all: boolean; result: unknown }>;
+  let receivedHosts: Array<string | undefined>;
+
+  beforeAll(async () => {
+    server = http.createServer((req, res) => {
+      receivedHosts.push(req.headers.host);
+      if (req.url === '/redirect') {
+        res.writeHead(302, { Location: '/product' });
+        res.end();
+        return;
+      }
+      if (req.url === '/private-redirect') {
+        res.writeHead(302, { Location: 'http://127.0.0.1/private' });
+        res.end();
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Encoding': 'gzip',
+      });
+      res.end(zlib.gzipSync('<html><body>Pinned product page</body></html>'));
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, '127.0.0.1', resolve)
+    );
+    port = (server.address() as net.AddressInfo).port;
+  });
+
+  beforeEach(() => {
+    previousAutoSelectFamily = net.getDefaultAutoSelectFamily();
+    observedLookups = [];
+    receivedHosts = [];
+    const originalRequest = http.request;
+    // Keep public URL validation intact and route only the transport to the local server.
+    jest.spyOn(http, 'request').mockImplementation(((
+      options: http.RequestOptions,
+      listener: (res: http.IncomingMessage) => void
+    ) => {
+      const pinnedLookup = options.lookup;
+      if (!pinnedLookup) throw new Error('Expected a pinned DNS lookup');
+      const lookup: net.LookupFunction = (
+        hostname,
+        lookupOptions,
+        callback
+      ) => {
+        pinnedLookup(hostname, lookupOptions, (err, address, family) => {
+          observedLookups.push({
+            all: lookupOptions.all === true,
+            result: address,
+          });
+          if (Array.isArray(address)) {
+            callback(
+              err,
+              address.map((entry) => ({
+                ...entry,
+                address:
+                  entry.address === publicAddress ? '127.0.0.1' : entry.address,
+              }))
+            );
+          } else {
+            callback(
+              err,
+              address === publicAddress ? '127.0.0.1' : address,
+              family
+            );
+          }
+        });
+      };
+      return originalRequest(
+        { ...options, port, agent: false, lookup },
+        listener
+      );
+    }) as typeof http.request);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    net.setDefaultAutoSelectFamily(previousAutoSelectFamily);
+  });
+
+  afterAll(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve, reject) =>
+      server.close((err) => (err ? reject(err) : resolve()))
+    );
+  });
+
+  it.each([true, false])(
+    'fetches a pinned hostname and follows redirects (autoSelectFamily=%s)',
+    async (autoSelectFamily) => {
+      net.setDefaultAutoSelectFamily(autoSelectFamily);
+      const result = await safeUrlFetch('http://shop.example.com/redirect', {
+        lookupFn,
+      });
+
+      expect(result.statusCode).toBe(200);
+      expect(result.finalUrl).toBe('http://shop.example.com/product');
+      expect(result.body.toString('utf8')).toContain('Pinned product page');
+      expect(receivedHosts).toEqual(['shop.example.com', 'shop.example.com']);
+      expect(observedLookups).toEqual([
+        {
+          all: autoSelectFamily,
+          result: autoSelectFamily
+            ? [{ address: publicAddress, family: 4 }]
+            : publicAddress,
+        },
+        {
+          all: autoSelectFamily,
+          result: autoSelectFamily
+            ? [{ address: publicAddress, family: 4 }]
+            : publicAddress,
+        },
+      ]);
+    }
+  );
+
+  it('still blocks loopback destinations and redirects to them', async () => {
+    net.setDefaultAutoSelectFamily(true);
+    await expect(
+      safeUrlFetch('http://shop.example.com/product', {
+        lookupFn: async () => [{ address: '127.0.0.1', family: 4 }],
+      })
+    ).rejects.toMatchObject({ code: URL_IMPORT_ERROR_CODES.BLOCKED_URL });
+    expect(receivedHosts).toHaveLength(0);
+
+    await expect(
+      safeUrlFetch('http://shop.example.com/private-redirect', { lookupFn })
+    ).rejects.toMatchObject({ code: URL_IMPORT_ERROR_CODES.BLOCKED_URL });
+    expect(receivedHosts).toEqual(['shop.example.com']);
   });
 });
