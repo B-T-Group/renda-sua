@@ -16,14 +16,11 @@ import {
 } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BusinessReferralPayoutSchedule } from '../../../utils/businessReferralPayoutSchedule';
+import { referralEarningsExample, type BusinessReferralPayoutSchedule } from '../../../utils/businessReferralPayoutSchedule';
 import {
   earnMoney,
   type AgentTutorialTrack,
 } from '../../../utils/agentHomeMode';
-
-/** Approved items the onboarding bonus needs (backend representative-compensation rule). */
-export const ONBOARDING_BONUS_MIN_ITEMS = 2;
 
 type CardId = 'refer' | 'start' | 'share' | 'choose' | 'deliver' | 'finish';
 const TRACK_CARDS: Record<AgentTutorialTrack, CardId[]> = {
@@ -65,22 +62,8 @@ export const AgentEarnTutorial: React.FC<Props> = ({
   const card = cards[Math.min(index, cards.length - 1)];
   const last = index >= cards.length - 1;
   const money = (n: number) => earnMoney(n, schedule.currency, i18n.language);
-  const hasMin = schedule.catalog10MinSaleTotal > 0;
   const title = t(`agent.earnHome.tutorial.${card}.title`);
-  const body =
-    card === 'start'
-      ? hasMin
-        ? t('agent.earnHome.tutorial.start.body', {
-            items: ONBOARDING_BONUS_MIN_ITEMS,
-            minSales: money(schedule.catalog10MinSaleTotal),
-            bonus: money(schedule.catalog10Amount),
-            selfBonus: money(schedule.catalogSelfAmount),
-          })
-        : t('agent.earnHome.tutorial.start.bodyAnySale', {
-            items: ONBOARDING_BONUS_MIN_ITEMS,
-            bonus: money(schedule.catalog10Amount),
-          })
-      : t(`agent.earnHome.tutorial.${card}.body`);
+  const body = t(`agent.earnHome.tutorial.${card}.body`);
 
   return (
     <Dialog
@@ -281,33 +264,17 @@ function CardPanel({
         <Line icon={<Storefront color="primary" />} label="Chez Mama Ngozi" />
         <Line
           icon={<CheckCircle color="success" />}
-          label={t('agent.earnHome.tutorial.start.itemsLine', {
-            items: ONBOARDING_BONUS_MIN_ITEMS,
-          })}
+          label={t('agent.earnHome.tutorial.start.itemsLine')}
         />
         <Line
           icon={<CheckCircle color="success" />}
-          label={
-            schedule.catalog10MinSaleTotal > 0
-              ? t('agent.earnHome.tutorial.start.salesLine', {
-                  minSales: money(schedule.catalog10MinSaleTotal),
-                })
-              : t('agent.earnHome.tutorial.start.anySaleLine')
-          }
+          label={t('agent.earnHome.tutorial.start.salesLine')}
         />
-        <Box sx={split}>
-          <Typography variant="body2" color="text.secondary">
-            {t('agent.earnHome.tutorial.start.bonusLabel')}
-          </Typography>
-          <Typography variant="h6" fontWeight={700} color="success.main">
-            {money(schedule.catalog10Amount)}
-          </Typography>
-        </Box>
       </Stack>
     );
   }
   if (card === 'share') {
-    const sale = xaf ? 20000 : 50;
+    const { sale, netProfit, earn } = referralEarningsExample(schedule.currency);
     return (
       <Box sx={panelBox}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -318,12 +285,20 @@ function CardPanel({
             {money(sale)}
           </Typography>
         </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+          <Typography variant="body2" color="text.secondary">
+            {t('agent.earnHome.tutorial.share.profitLabel', 'Rendasua’s net profit')}
+          </Typography>
+          <Typography variant="subtitle1" fontWeight={700}>
+            {money(netProfit)}
+          </Typography>
+        </Box>
         <Box sx={split}>
           <Typography variant="body2" color="text.secondary">
             {t('agent.earnHome.tutorial.share.youEarn')}
           </Typography>
           <Typography variant="h5" fontWeight={700} color="success.main">
-            + {money((sale * schedule.salePercent) / 100)}
+            + {money(earn)}
           </Typography>
         </Box>
       </Box>

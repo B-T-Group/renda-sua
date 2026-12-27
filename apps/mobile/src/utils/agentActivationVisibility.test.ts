@@ -3,6 +3,9 @@ import {
   agentActivationRemoteStatus,
   agentActivationStepsComplete,
   agentActivationVisibility,
+  isAgentVehicleConfirmed,
+  shouldMountAgentActivation,
+  shouldShowAgentStayNearbyTip,
   type AgentActivationRemoteState,
 } from './agentActivationVisibility';
 
@@ -18,11 +21,10 @@ const completeMomo: AgentActivationRemoteState = {
   phonesSettled: true,
   phonesError: null,
   hasVerifiedPhone: true,
-  completedLoading: false,
-  completedError: null,
-  hasCompletedDelivery: true,
   availabilitySettled: true,
   availabilityDone: true,
+  vehicleTypeId: 'van',
+  confirmedVehicle: null,
 };
 
 const completeStripe: AgentActivationRemoteState = {
@@ -35,17 +37,19 @@ const completeStripe: AgentActivationRemoteState = {
 };
 
 describe('agentActivationRemoteStatus', () => {
-  it('is loading while verification, Stripe rail, first-delivery, or MoMo phones are in flight', () => {
-    expect(agentActivationRemoteStatus({ ...completeMomo, verificationLoading: true })).toBe(
-      'loading'
-    );
-    expect(agentActivationRemoteStatus({ ...completeMomo, stripeSettled: false })).toBe('loading');
-    expect(agentActivationRemoteStatus({ ...completeMomo, completedLoading: true })).toBe(
-      'loading'
-    );
-    expect(agentActivationRemoteStatus({ ...completeMomo, phonesSettled: false })).toBe(
-      'loading'
-    );
+  it('is loading while verification, Stripe rail, or MoMo phones are in flight', () => {
+    expect(
+      agentActivationRemoteStatus({
+        ...completeMomo,
+        verificationLoading: true,
+      })
+    ).toBe('loading');
+    expect(
+      agentActivationRemoteStatus({ ...completeMomo, stripeSettled: false })
+    ).toBe('loading');
+    expect(
+      agentActivationRemoteStatus({ ...completeMomo, phonesSettled: false })
+    ).toBe('loading');
   });
 
   it('does not wait for MoMo phones on the Stripe rail', () => {
@@ -58,102 +62,143 @@ describe('agentActivationRemoteStatus', () => {
     ).toBe('ready');
   });
 
-  it('is error when a required input failed, and does not treat incomplete defaults as ready', () => {
-    expect(agentActivationRemoteStatus({ ...completeMomo, verificationError: 'boom' })).toBe(
-      'error'
-    );
-    expect(agentActivationRemoteStatus({ ...completeMomo, stripeError: 'boom' })).toBe('error');
-    expect(agentActivationRemoteStatus({ ...completeMomo, completedError: 'boom' })).toBe(
-      'error'
-    );
-    expect(agentActivationRemoteStatus({ ...completeMomo, phonesError: 'boom' })).toBe('error');
+  it('is error when a required input failed', () => {
+    expect(
+      agentActivationRemoteStatus({
+        ...completeMomo,
+        verificationError: 'boom',
+      })
+    ).toBe('error');
+    expect(
+      agentActivationRemoteStatus({ ...completeMomo, stripeError: 'boom' })
+    ).toBe('error');
+    expect(
+      agentActivationRemoteStatus({ ...completeMomo, phonesError: 'boom' })
+    ).toBe('error');
   });
 });
 
 describe('agentActivationVisibility', () => {
-  it('hides the checklist while any input is still loading', () => {
-    expect(agentActivationVisibility({ ...completeMomo, verificationLoading: true })).toBe(
-      'loading'
-    );
-    expect(agentActivationVisibility({ ...completeMomo, availabilitySettled: false })).toBe(
-      'loading'
-    );
+  it('hides the checklist while loading or after an error', () => {
     expect(
-      agentActivationVisibility({
-        ...completeMomo,
-        hasCompletedDelivery: false,
-        completedLoading: true,
-      })
+      agentActivationVisibility({ ...completeMomo, verificationLoading: true })
     ).toBe('loading');
-  });
-
-  it('hides the checklist when a required input failed (does not flash as incomplete)', () => {
+    expect(
+      agentActivationVisibility({ ...completeMomo, availabilitySettled: false })
+    ).toBe('loading');
     expect(
       agentActivationVisibility({
         ...completeMomo,
-        hasCompletedDelivery: false,
-        completedError: 'network',
-      })
-    ).toBe('error');
-    expect(
-      agentActivationVisibility({
-        ...completeMomo,
-        isVerified: false,
-        idDocumentStatus: 'missing',
         verificationError: 'network',
       })
     ).toBe('error');
   });
 
-  it('hides the checklist when a fully loaded account is complete', () => {
+  it('hides the checklist as soon as the setup steps are complete, without a first delivery', () => {
     expect(agentActivationVisibility(completeMomo)).toBe('hidden');
     expect(agentActivationVisibility(completeStripe)).toBe('hidden');
   });
 
-  it('shows the checklist when a fully loaded account is still incomplete', () => {
+  it('shows the checklist when any setup step is incomplete', () => {
     expect(
-      agentActivationVisibility({ ...completeMomo, hasCompletedDelivery: false })
+      agentActivationVisibility({ ...completeMomo, availabilityDone: false })
+    ).toBe('visible');
+    expect(
+      agentActivationVisibility({ ...completeMomo, vehicleTypeId: 'other' })
     ).toBe('visible');
     expect(
       agentActivationVisibility({
         ...completeMomo,
         isVerified: false,
         idDocumentStatus: 'pending',
-        hasCompletedDelivery: false,
-        availabilityDone: false,
       })
     ).toBe('visible');
     expect(
-      agentActivationVisibility({
-        ...completeMomo,
-        hasVerifiedPhone: false,
-        hasCompletedDelivery: false,
-      })
+      agentActivationVisibility({ ...completeMomo, hasVerifiedPhone: false })
     ).toBe('visible');
     expect(
       agentActivationVisibility({ ...completeStripe, stripeReady: false })
     ).toBe('visible');
   });
-});
 
-describe('agentActivationStepsComplete', () => {
-  it('treats identity as done for Stripe-rail agents even without an ID document', () => {
+  it('distinguishes the default Other vehicle from an explicit confirmation', () => {
+    expect(isAgentVehicleConfirmed({ vehicleTypeId: 'other' })).toBe(false);
+    expect(isAgentVehicleConfirmed({ vehicleTypeId: null })).toBe(false);
     expect(
-      agentActivationStepsComplete({
-        ...completeStripe,
-        isVerified: false,
-        idDocumentStatus: 'missing',
+      isAgentVehicleConfirmed({
+        vehicleTypeId: 'other',
+        confirmedVehicle: 'other',
       })
     ).toBe(true);
+    expect(isAgentVehicleConfirmed({ vehicleTypeId: 'wheeler_2' })).toBe(true);
   });
 
-  it('treats go-available as done once the agent has completed a delivery', () => {
+  it('treats identity as done for Stripe-rail agents even without an ID document', () => {
+    expect(agentActivationStepsComplete(completeStripe)).toBe(true);
+  });
+});
+
+describe('agent Home activation and nearby tip', () => {
+  const base = {
+    profileLoaded: true,
+    knownVerified: false,
+    progressSettled: true,
+    started: false,
+    completed: false,
+  };
+
+  it('continues setup when payout setup verifies the agent', () => {
+    expect(shouldMountAgentActivation(base)).toBe(true);
     expect(
-      agentActivationStepsComplete({
-        ...completeMomo,
-        availabilityDone: false,
-        hasCompletedDelivery: true,
+      shouldMountAgentActivation({
+        ...base,
+        knownVerified: true,
+        started: true,
       })
     ).toBe(true);
+    expect(shouldMountAgentActivation({ ...base, knownVerified: true })).toBe(
+      false
+    );
+    expect(
+      shouldMountAgentActivation({
+        ...base,
+        knownVerified: true,
+        started: true,
+        completed: true,
+      })
+    ).toBe(false);
+  });
+
+  it('shows the nearby tip only after activation is complete', () => {
+    for (const visibility of ['visible', 'loading', 'error'] as const) {
+      expect(
+        shouldShowAgentStayNearbyTip({
+          showDeliveriesView: true,
+          activationCompleted: false,
+          activationVisibility: visibility,
+        })
+      ).toBe(false);
+      expect(
+        shouldShowAgentStayNearbyTip({
+          showDeliveriesView: true,
+          activationCompleted: true,
+          activationVisibility: visibility,
+        })
+      ).toBe(false);
+    }
+    expect(
+      shouldShowAgentStayNearbyTip({
+        showDeliveriesView: true,
+        activationCompleted: true,
+        activationVisibility: null,
+      })
+    ).toBe(true);
+    expect(
+      shouldShowAgentStayNearbyTip({
+        showDeliveriesView: false,
+        activationCompleted: true,
+        activationVisibility: null,
+      })
+    ).toBe(false);
   });
 });

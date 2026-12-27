@@ -267,7 +267,6 @@ const AgentDashboard: React.FC = () => {
               <AgentProspectingHome
                 code={agentCode}
                 currency={schedule.currency}
-                salePercent={schedule.salePercent}
                 compact={mode === 'both'}
               />
             </Box>

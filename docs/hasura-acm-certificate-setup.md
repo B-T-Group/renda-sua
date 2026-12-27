@@ -51,7 +51,7 @@ Add the certificate ARN to `cdk.json`:
 {
   "context": {
     "hasuraEc2Enabled": "true",
-    "hasuraDevInstanceType": "t4g.small",
+    "hasuraDevInstanceType": "t4g.medium",
     "hasuraDevDbSecretArn": "arn:aws:secretsmanager:ca-central-1:235680477887:secret:hasura-dev-db-7R53Sp",
     "hasuraDevAdminSecretArn": "arn:aws:secretsmanager:ca-central-1:235680477887:secret:hasura-dev-admin-lvXQN9",
     "hasuraDevJwtSecretArn": "arn:aws:secretsmanager:ca-central-1:235680477887:secret:hasura-jwt-secret-dev-RcX0vs",

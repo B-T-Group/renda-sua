@@ -1,6 +1,6 @@
+import { computeRendasuaNetProfit } from './rendasua-net-profit';
 import {
   computeStatement,
-  eligibleOrderAmount,
   growthBonusPercent,
   month3WeeklyPace,
   registrationsMeetObjective,
@@ -32,7 +32,7 @@ function xafGrid(): CommissionGrid {
 }
 
 describe('representative commission rules', () => {
-  it('subtracts a waived delivery fee and floors the order at zero', () => {
+  it('records a waived delivery fee and floors net profit at zero', () => {
     expect(
       uncollectedDeliveryAmount({
         deliveryFeeWaived: true,
@@ -41,8 +41,20 @@ describe('representative commission rules', () => {
         firstOrderDiscount: 0,
       })
     ).toBe(1500);
-    expect(eligibleOrderAmount(1000, 1500, 'XAF')).toBe(0);
-    expect(eligibleOrderAmount(4000, 1500, 'XAF')).toBe(2500);
+    expect(
+      computeRendasuaNetProfit({
+        itemCommission: 1000,
+        deductibleCosts: 1500,
+        currency: 'XAF',
+      })
+    ).toBe(0);
+    expect(
+      computeRendasuaNetProfit({
+        itemCommission: 4000,
+        deductibleCosts: 1500,
+        currency: 'XAF',
+      })
+    ).toBe(2500);
   });
 
   it('subtracts only the first-order discount when delivery was not waived', () => {
@@ -56,59 +68,39 @@ describe('representative commission rules', () => {
     ).toBe(300);
   });
 
-  it('matches the contract monthly example', () => {
-    const actual = computeStatement({
-      eligible: 8_400_000,
-      gmv: 48_000_000,
-      registrations: 40,
-      activationCount: 17,
-      fastStartEarned: 0,
-      quarterlyEarned: 0,
-      grid: xafGrid(),
-    });
-    expect(actual.growthPercent).toBe(1);
-    expect(actual.baseAmount).toBe(840_000);
-    expect(actual.growthAmount).toBe(84_000);
-    expect(actual.activationPaid).toBe(68_000);
-    expect(actual.inCapTotal).toBe(992_000);
-    expect(actual.payableAmount).toBe(892_800);
-    expect(actual.holdAmount).toBe(99_200);
-  });
-
-  it('pays base only when registrations are under 70 percent', () => {
-    const actual = computeStatement({
-      eligible: 8_400_000,
-      gmv: 48_000_000,
-      registrations: 27,
-      activationCount: 17,
-      fastStartEarned: 120_000,
-      quarterlyEarned: 100_000,
-      grid: xafGrid(),
-    });
-    expect(registrationsNeeded(xafGrid())).toBe(28);
-    expect(registrationsMeetObjective(28, xafGrid())).toBe(true);
-    expect(registrationsMeetObjective(27, xafGrid())).toBe(false);
-    expect(actual.growthAmount).toBe(0);
-    expect(actual.activationPaid).toBe(0);
-    expect(actual.fastStartPaid).toBe(0);
-    expect(actual.baseAmount).toBe(840_000);
-  });
-
-  it('trims fast start after base so the total stays inside 13 percent', () => {
-    const actual = computeStatement({
-      eligible: 100_000,
-      gmv: 0,
-      registrations: 40,
-      activationCount: 0,
-      fastStartEarned: 120_000,
-      quarterlyEarned: 0,
-      grid: xafGrid(),
-    });
-    expect(actual.baseAmount).toBe(10_000);
-    expect(actual.fastStartEarned).toBe(120_000);
-    expect(actual.fastStartPaid).toBe(3_000);
-    expect(actual.inCapTotal).toBe(13_000);
-  });
+  it.each([40, 27])(
+    'pays a flat 10% with no premiums or growth bonus (%s registrations)',
+    (registrations) => {
+      const actual = computeStatement({
+        eligible: 8_400_000,
+        gmv: 48_000_000,
+        registrations,
+        activationCount: 17,
+        fastStartEarned: 120_000,
+        quarterlyEarned: 100_000,
+        grid: xafGrid(),
+      });
+      expect(registrationsNeeded(xafGrid())).toBe(28);
+      expect(registrationsMeetObjective(registrations, xafGrid())).toBe(
+        registrations >= 28
+      );
+      expect(actual).toEqual({
+        objectiveMet: registrations >= 28,
+        growthPercent: 0,
+        baseAmount: 840_000,
+        growthAmount: 0,
+        activationEarned: 0,
+        activationPaid: 0,
+        fastStartEarned: 0,
+        fastStartPaid: 0,
+        quarterlyEarned: 0,
+        quarterlyPaid: 0,
+        inCapTotal: 840_000,
+        payableAmount: 756_000,
+        holdAmount: 84_000,
+      });
+    }
+  );
 
   it('uses only the reached sales tier', () => {
     expect(growthBonusPercent(17_319_999, tiers)).toBe(0);
@@ -121,8 +113,14 @@ describe('representative commission rules', () => {
   });
 
   it('rounds a CAD net to cents and an XAF net to a whole franc', () => {
-    expect(eligibleOrderAmount(10.005, 0, 'CAD')).toBe(10.01);
-    expect(eligibleOrderAmount(10.004, 0, 'USD')).toBe(10);
-    expect(eligibleOrderAmount(10.6, 0, 'XAF')).toBe(11);
+    expect(
+      computeRendasuaNetProfit({ itemCommission: 10.005, currency: 'CAD' })
+    ).toBe(10.01);
+    expect(
+      computeRendasuaNetProfit({ itemCommission: 10.004, currency: 'USD' })
+    ).toBe(10);
+    expect(
+      computeRendasuaNetProfit({ itemCommission: 10.6, currency: 'XAF' })
+    ).toBe(11);
   });
 });

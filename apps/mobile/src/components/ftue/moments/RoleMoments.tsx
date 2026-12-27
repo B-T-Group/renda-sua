@@ -212,9 +212,9 @@ export function AgentReferMoment({ active, reduced, chips }: MomentProps) {
   const v = useCountUp(targets[k], active, reduced);
   const sale = t('roleIntro.moment.sale', 'Sale');
   const rows = [
-    { l: t('roleIntro.moment.newShop', 'New shop'), tag: t('roleIntro.moment.bonus', 'Bonus'), amt: 1500, icon: 'storefront' },
-    { l: `${sale} #1`, tag: '', amt: 2500, icon: 'receipt' },
+    { l: `${sale} #1`, tag: '', amt: 1500, icon: 'receipt' },
     { l: `${sale} #2`, tag: '', amt: 2500, icon: 'receipt' },
+    { l: `${sale} #3`, tag: '', amt: 2500, icon: 'receipt' },
   ];
   return (
     <View style={s.stack}>

@@ -90,6 +90,7 @@ export class BusinessReferralPayoutsService {
   }
 
   async listEligibleForPreview(): Promise<PreviewEligibleBusiness[]> {
+    if (!(await this.isPayoutEnabled())) return [];
     const rows = await this.fetchEligibleBusinesses();
     return rows.map((row) => this.toPreviewEligible(row));
   }
@@ -100,9 +101,7 @@ export class BusinessReferralPayoutsService {
     );
     const normalized = countryCode ? String(countryCode).toUpperCase() : null;
     const configKey = await this.referrerPayoutAmountKey(userId);
-    const amount = configKey
-      ? await this.getPayoutAmount(configKey, countryCode)
-      : 0;
+    const amount = 0;
     return {
       countryCode: normalized,
       currency: this.getCurrencyForCountry(countryCode),
@@ -112,6 +111,7 @@ export class BusinessReferralPayoutsService {
   }
 
   async listIncompleteClaimsForPreview(): Promise<PreviewPendingClaim[]> {
+    if (!(await this.isPayoutEnabled())) return [];
     const rows = await this.loadIncompletePayoutRows();
     return rows.map((row) => this.toPreviewPendingClaim(row));
   }
@@ -233,16 +233,9 @@ export class BusinessReferralPayoutsService {
     return true;
   }
 
+  /** Fixed business referral payouts are permanently retired. */
   private async isPayoutEnabled(): Promise<boolean> {
-    try {
-      const config = await this.configurationsService.getConfigurationByKey(
-        'business_referral_payout_enabled'
-      );
-      return config?.boolean_value === true && config?.status === 'active';
-    } catch (error: any) {
-      this.logger.error(`Failed to read payout enabled config: ${error.message}`);
-      return false;
-    }
+    return false;
   }
 
   private async fetchEligibleBusinesses(): Promise<EligibleBusiness[]> {
@@ -417,9 +410,8 @@ export class BusinessReferralPayoutsService {
     }));
   }
 
-  async processBusinessPayout(
-    business: EligibleBusiness
-  ): Promise<boolean> {
+  async processBusinessPayout(business: EligibleBusiness): Promise<boolean> {
+    if (!(await this.isPayoutEnabled())) return false;
     if (business.kind === 'agent') {
       return this.processAgentReferralPayout(business);
     }

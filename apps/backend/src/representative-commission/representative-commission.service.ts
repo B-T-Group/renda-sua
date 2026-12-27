@@ -14,12 +14,11 @@ import {
 import { defaultCommissionGrid, RepresentativeCommissionGridService, type StoredCommissionGrid } from './representative-commission-grid.service';
 import {
   computeStatement,
-  eligibleOrderAmount,
   registrationsNeeded,
   uncollectedDeliveryAmount,
   type StatementMath,
 } from './representative-commission.rules';
-import { activationSubjectIds, fastStartAmountDue } from './representative-commission-premiums';
+import { computeRendasuaNetProfit } from './rendasua-net-profit';
 import {
   livePortfolioPending,
   portfolioTotalsFromSums,
@@ -32,6 +31,8 @@ export interface AccrualOrder {
   currency: string;
   subtotal: number;
   itemCommission: number;
+  /** Future transaction costs or other commissions. Not supplied today. */
+  deductibleCosts?: number;
   deliveryFeeWaived: boolean;
   baseDeliveryFee: number;
   perKmDeliveryFee: number;
@@ -209,7 +210,6 @@ export class RepresentativeCommissionService {
   private async closePeriodOnce(period: { start: string; end: string }): Promise<number> {
     const agents = uniqueAgents([
       ...(await this.agentsWithAccruals(period)),
-      ...(await this.premiumAgents(period)),
       ...(await this.agentsWithOpenStatements(period)),
     ]);
     let closed = 0;
@@ -288,9 +288,15 @@ export class RepresentativeCommissionService {
   private async insertAccrual(order: AccrualOrder, business: ReferredBusiness): Promise<void> {
     const selfPurchase = order.clientUserId != null && order.clientUserId === business.agent_user_id;
     const uncollected = uncollectedDeliveryAmount(order);
+    // No transaction costs are deducted today. uncollected delivery is kept on
+    // the accrual only as an audit record.
     const eligible = selfPurchase
       ? 0
-      : eligibleOrderAmount(order.itemCommission, uncollected, order.currency);
+      : computeRendasuaNetProfit({
+          itemCommission: order.itemCommission,
+          deductibleCosts: order.deductibleCosts ?? 0,
+          currency: order.currency,
+        });
     await this.hasura.executeQuery(insertAccrualMutation(), {
       object: accrualObject(order, business, uncollected, eligible, selfPurchase),
     });
@@ -306,7 +312,7 @@ export class RepresentativeCommissionService {
     await this.zeroDeadAccruals(agentId);
     const totals = await this.sumAccruals(agentId, currency, period, statementId);
     const registrations = await this.countRegistrations(agentId, period);
-    const extras = await this.monthExtras(agentId, currency, period, grid, registrations, statementId);
+    const extras = this.monthExtras();
     const { premiums, ...mathInput } = extras;
     const math = computeStatement({ ...totals, registrations, ...mathInput, grid });
     const month = monthView(period.start, totals, registrations, math, grid, 'open', null);
@@ -352,8 +358,16 @@ export class RepresentativeCommissionService {
     const id = existingId ?? (await this.insertStatement(agentId, currency, grid.id, described.month));
     if (!id) return 0;
     if (existingId) await this.updateStatement(id, described.month);
-    await this.recordPremiums(agentId, currency, id, period.start, described.premiums, described.month.objectiveMet);
-    if (!(await this.payStatement(agentId, currency, id, described.month, grid.holdDays))) return 0;
+    if (
+      !(await this.payStatement(
+        agentId,
+        currency,
+        id,
+        described.month,
+        grid.holdDays
+      ))
+    )
+      return 0;
     await this.attachAccruals(agentId, currency, period, id);
     await this.markCredited(id);
     return 1;
@@ -495,18 +509,6 @@ export class RepresentativeCommissionService {
     return result?.representative_commission_statements ?? [];
   }
 
-  private async premiumAgents(period: { start: string; end: string }) {
-    const start = doualaMidnight(period.start);
-    const end = doualaMidnight(period.end);
-    const result = await this.hasura.executeQuery(premiumAgentsQuery(), {
-      fastFrom: addDays(start, -89).toISOString(),
-      fastTo: addDays(end, -89).toISOString(),
-      recruitFrom: addDays(start, -60).toISOString(),
-      periodEnd: end.toISOString(),
-    });
-    return xafAgents(result);
-  }
-
   private async periodHasAccrual(
     agentId: string,
     currency: string,
@@ -520,39 +522,11 @@ export class RepresentativeCommissionService {
     return (result?.representative_commission_accruals ?? []).length > 0;
   }
 
-  private async recordPremiums(
+  private async loadStatement(
     agentId: string,
     currency: string,
-    statementId: string,
-    periodStart: string,
-    drafts: PremiumDraft[],
-    objectiveMet: boolean
-  ): Promise<void> {
-    for (const premium of drafts) {
-      await this.insertPremium(agentId, currency, statementId, periodStart, premium, objectiveMet);
-    }
-  }
-
-  private async insertPremium(
-    agentId: string,
-    currency: string,
-    statementId: string,
-    periodStart: string,
-    premium: PremiumDraft,
-    objectiveMet: boolean
-  ): Promise<void> {
-    if (await this.premiumExists(agentId, premium.kind, premium.subjectId)) return;
-    const lost = !objectiveMet && premium.kind !== 'courier' && premium.kind !== 'ambassador';
-    try {
-      await this.hasura.executeQuery(insertPremiumMutation(), {
-        object: premiumObject(agentId, currency, statementId, periodStart, premium, lost),
-      });
-    } catch (error: any) {
-      if (!isUniqueViolation(error)) throw error;
-    }
-  }
-
-  private async loadStatement(agentId: string, currency: string, periodStart: string) {
+    periodStart: string
+  ) {
     const result = await this.hasura.executeQuery(loadStatementQuery(), {
       agentId,
       currency,
@@ -636,253 +610,15 @@ export class RepresentativeCommissionService {
     return !!ended && Date.parse(ended) <= Date.now();
   }
 
-  private async monthExtras(
-    agentId: string,
-    currency: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    registrations: number,
-    statementId: string | null
-  ) {
-    // Flat grids disable fixed bonuses. Do not record zero-value premiums:
-    // premium records are unique per subject and would block a later bonus.
-    if (
-      grid.activationAmount <= 0 &&
-      grid.fastStartAmount <= 0 &&
-      grid.courierAmount <= 0 &&
-      grid.ambassadorAmount <= 0
-    ) {
-      return {
-        activationCount: 0,
-        fastStartEarned: 0,
-        quarterlyEarned: 0,
-        recruitmentAmount: 0,
-        premiums: [] as PremiumDraft[],
-      };
-    }
-    const activation = await this.activationAward(agentId, currency, period, grid, statementId);
-    const fastStart = await this.fastStartAward(agentId, currency, period, grid, statementId);
-    const recruitment = await this.recruitmentAwards(agentId, currency, period, grid, statementId);
+  private monthExtras() {
+    // Portfolio premiums are retired. Stored statements keep their historical values.
     return {
-      activationCount: activation.ids.length,
-      fastStartEarned: fastStart.amount,
+      activationCount: 0,
+      fastStartEarned: 0,
       quarterlyEarned: 0,
-      recruitmentAmount: registrations >= 0 ? recruitment.amount : 0,
-      premiums: [...activation.premiums, ...fastStart.premiums, ...recruitment.premiums],
+      recruitmentAmount: 0,
+      premiums: [] as PremiumDraft[],
     };
-  }
-
-  private async activationAward(
-    agentId: string,
-    currency: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<{ ids: string[]; premiums: PremiumDraft[] }> {
-    const result = await this.hasura.executeQuery(activationBusinessesQuery(), { agentId, currency });
-    const paid = await this.paidSubjects(agentId, 'activation', statementId);
-    const ids = activationSubjectIds(
-      result?.businesses ?? [],
-      period,
-      grid,
-      result?.agents_by_pk?.user_id ?? null,
-      paid
-    );
-    return { ids, premiums: ids.map((subjectId) => draft('activation', subjectId, grid.activationAmount)) };
-  }
-
-  private async fastStartAward(
-    agentId: string,
-    currency: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<{ amount: number; premiums: PremiumDraft[] }> {
-    if (await this.premiumExists(agentId, 'fast_start', agentId, statementId)) return { amount: 0, premiums: [] };
-    const signedAt = await this.contractSignedAt(agentId);
-    if (!signedAt || !fastStartAmountDue(signedAt, period)) return { amount: 0, premiums: [] };
-    const earned = await this.fastStartQualified(agentId, currency, signedAt, grid);
-    if (!earned) return { amount: 0, premiums: [] };
-    return { amount: grid.fastStartAmount, premiums: [draft('fast_start', agentId, grid.fastStartAmount)] };
-  }
-
-  private async fastStartQualified(
-    agentId: string,
-    currency: string,
-    signedAt: string,
-    grid: StoredCommissionGrid
-  ): Promise<boolean> {
-    const sales = await this.windowSales(agentId, currency, addDays(new Date(signedAt), 60), addDays(new Date(signedAt), 90));
-    const signups = await this.windowRegistrations(agentId, new Date(signedAt), addDays(new Date(signedAt), 90));
-    const pace = (sales * 7) / 30;
-    return signups >= grid.fastStartMinRegistrations && pace >= grid.fastStartWeeklySales;
-  }
-
-  private async recruitmentAwards(
-    agentId: string,
-    currency: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<{ amount: number; premiums: PremiumDraft[] }> {
-    const couriers = await this.courierAward(agentId, currency, period, grid, statementId);
-    const ambassadors = await this.ambassadorAward(agentId, period, grid, statementId);
-    return {
-      amount: couriers.amount + ambassadors.amount,
-      premiums: [...couriers.premiums, ...ambassadors.premiums],
-    };
-  }
-
-  private async courierAward(
-    agentId: string,
-    currency: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<{ amount: number; premiums: PremiumDraft[] }> {
-    const qualified = await this.qualifiedCouriers(await this.referredAgents(agentId), currency, period, grid, statementId);
-    const paid = qualified.slice(0, grid.courierMaxPerMonth);
-    return { amount: paid.length * grid.courierAmount, premiums: paid.map((recruit) => draft('courier', recruit.id, grid.courierAmount, recruit.at)) };
-  }
-
-  private async ambassadorAward(
-    agentId: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<{ amount: number; premiums: PremiumDraft[] }> {
-    const qualified = await this.qualifiedAmbassadors(await this.referredAgents(agentId), period, grid, statementId);
-    return {
-      amount: qualified.length * grid.ambassadorAmount,
-      premiums: qualified.map((recruit) => draft('ambassador', recruit.id, grid.ambassadorAmount, recruit.at)),
-    };
-  }
-
-  private async qualifiedCouriers(
-    recruits: Recruit[],
-    currency: string,
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<Array<Recruit & { at: number }>> {
-    if (recruits.length === 0) return [];
-    const paid = await this.paidSubjects(recruits[0].referrerId, 'courier', statementId);
-    const qualified: Array<Recruit & { at: number }> = [];
-    for (const recruit of recruits) {
-      const at = await this.courierQualifiedAt(recruit, currency, grid);
-      if (at != null && inPeriod(at, period) && !paid.has(recruit.id)) qualified.push({ ...recruit, at });
-    }
-    return qualified.sort((a, b) => a.at - b.at);
-  }
-
-  private async qualifiedAmbassadors(
-    recruits: Recruit[],
-    period: { start: string; end: string },
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<Array<Recruit & { at: number }>> {
-    const qualified: Array<Recruit & { at: number }> = [];
-    for (const recruit of recruits) {
-      const at = await this.ambassadorQualifiedAt(recruit, grid, statementId);
-      if (at != null && inPeriod(at, period)) qualified.push({ ...recruit, at });
-    }
-    return qualified;
-  }
-
-  private async courierQualifiedAt(
-    recruit: Recruit,
-    currency: string,
-    grid: StoredCommissionGrid
-  ): Promise<number | null> {
-    if (!recruit.signedAt) return null;
-    const end = addDays(new Date(recruit.signedAt), grid.courierWindowDays);
-    const result = await this.hasura.executeQuery(deliveryQuery(), {
-      agentId: recruit.id,
-      currency,
-      start: recruit.signedAt,
-      end: end.toISOString(),
-      offset: grid.courierMinDeliveries - 1,
-    });
-    const at = Date.parse(result?.orders?.[0]?.completed_at ?? '');
-    return Number.isNaN(at) ? null : at;
-  }
-
-  private async ambassadorQualifiedAt(
-    recruit: Recruit,
-    grid: StoredCommissionGrid,
-    statementId: string | null
-  ): Promise<number | null> {
-    if (!recruit.signedAt || (await this.premiumExists(recruit.referrerId, 'ambassador', recruit.id, statementId))) {
-      return null;
-    }
-    const end = addDays(new Date(recruit.signedAt), grid.ambassadorWindowDays);
-    const result = await this.hasura.executeQuery(ambassadorSignupsQuery(), {
-      agentId: recruit.id,
-      start: recruit.signedAt,
-      end: end.toISOString(),
-      offset: grid.ambassadorMinRegistrations - 1,
-    });
-    const at = Date.parse(result?.businesses?.[0]?.merchant_agreement_accepted_at ?? '');
-    return Number.isNaN(at) ? null : at;
-  }
-
-  private async referredAgents(agentId: string): Promise<Recruit[]> {
-    const result = await this.hasura.executeQuery(referredAgentsQuery(), { agentId });
-    return (result?.agents ?? []).map((row: RecruitRow) => ({
-      id: row.id,
-      referrerId: agentId,
-      signedAt: row.agent_contracts?.[0]?.signed_at ?? null,
-    }));
-  }
-
-  private async premiumExists(
-    agentId: string,
-    kind: string,
-    subjectId = agentId,
-    openStatementId: string | null = null
-  ): Promise<boolean> {
-    const result = await this.hasura.executeQuery(premiumExistsQuery(), { agentId, kind, subjectId });
-    const row = result?.representative_commission_premiums?.[0];
-    if (!row) return false;
-    return !(openStatementId && row.statement_id === openStatementId);
-  }
-
-  private async paidSubjects(
-    agentId: string,
-    kind: string,
-    openStatementId: string | null = null
-  ): Promise<Set<string>> {
-    const result = await this.hasura.executeQuery(paidSubjectsQuery(), { agentId, kind });
-    const rows = result?.representative_commission_premiums ?? [];
-    return new Set(
-      rows
-        .filter((row: { statement_id?: string | null }) => row.statement_id !== openStatementId || !openStatementId)
-        .map((row: { subject_id: string }) => row.subject_id)
-    );
-  }
-
-  private async contractSignedAt(agentId: string): Promise<string | null> {
-    const result = await this.hasura.executeQuery(signedAtQuery(), { agentId });
-    return result?.agent_contracts?.[0]?.signed_at ?? null;
-  }
-
-  private async windowSales(agentId: string, currency: string, start: Date, end: Date): Promise<number> {
-    const result = await this.hasura.executeQuery(windowSalesQuery(), {
-      agentId,
-      currency,
-      start: start.toISOString(),
-      end: end.toISOString(),
-    });
-    return Number(result?.orders_aggregate?.aggregate?.sum?.subtotal ?? 0);
-  }
-
-  private async windowRegistrations(agentId: string, start: Date, end: Date): Promise<number> {
-    const result = await this.hasura.executeQuery(registrationCountQuery(), {
-      agentId,
-      start: start.toISOString(),
-      end: end.toISOString(),
-    });
-    return result?.businesses_aggregate?.aggregate?.count ?? 0;
   }
 
   private async insertExit(businessId: string, agentId: string): Promise<void> {
@@ -1381,11 +1117,6 @@ function releaseHoldMutation(): string {
   `;
 }
 
-function inPeriod(at: number, period: { start: string; end: string }): boolean {
-  const range = periodRange(period);
-  return at >= Date.parse(range.start) && at < Date.parse(range.end);
-}
-
 function saleInstant(completedAt?: string | null): Date | null {
   const parsed = Date.parse(completedAt ?? '');
   return Number.isNaN(parsed) ? null : new Date(parsed);
@@ -1401,209 +1132,11 @@ function monthIsEmpty(month: PortfolioCommissionMonth): boolean {
   return month.payableAmount <= 0 && month.holdAmount <= 0 && month.recruitmentAmount <= 0;
 }
 
-function isUniqueViolation(error: any): boolean {
-  return /uniqueness|unique constraint/i.test(String(error?.message ?? error));
-}
-
 interface PremiumDraft {
   kind: 'activation' | 'fast_start' | 'courier' | 'ambassador';
   subjectId: string;
   amount: number;
   qualifiedAt?: string;
-}
-
-function draft(
-  kind: PremiumDraft['kind'],
-  subjectId: string,
-  amount: number,
-  at?: number
-): PremiumDraft {
-  return { kind, subjectId, amount, qualifiedAt: at == null ? undefined : new Date(at).toISOString() };
-}
-
-function premiumObject(
-  agentId: string,
-  currency: string,
-  statementId: string,
-  periodStart: string,
-  premium: PremiumDraft,
-  lost: boolean
-) {
-  return {
-    agent_id: agentId,
-    currency,
-    kind: premium.kind,
-    subject_id: premium.subjectId,
-    earned_amount: premium.amount,
-    paid_amount: lost ? 0 : premium.amount,
-    status: lost ? 'lost' : 'paid',
-    qualified_at: premium.qualifiedAt ?? new Date().toISOString(),
-    statement_id: statementId,
-    period_start: periodStart,
-  };
-}
-
-function xafAgents(result: {
-  agent_contracts?: Array<{ agent_id?: string | null }>;
-  agents?: Array<{ referred_by_agent_id?: string | null }>;
-  businesses?: Array<{ referred_by_agent_id?: string | null }>;
-}) {
-  const ids = [
-    ...(result?.agent_contracts ?? []).map((row) => row.agent_id),
-    ...(result?.agents ?? []).map((row) => row.referred_by_agent_id),
-    ...(result?.businesses ?? []).map((row) => row.referred_by_agent_id),
-  ];
-  return ids.filter((id): id is string => !!id).map((agent_id) => ({ agent_id, currency: 'XAF' }));
-}
-
-interface Recruit {
-  id: string;
-  referrerId: string;
-  signedAt: string | null;
-}
-
-interface RecruitRow {
-  id: string;
-  agent_contracts?: Array<{ signed_at?: string | null }>;
-}
-
-function activationBusinessesQuery(): string {
-  return `
-    query ActivationBusinesses($agentId: uuid!, $currency: String!) {
-      agents_by_pk(id: $agentId) { user_id }
-      businesses(where: {
-        referred_by_agent_id: { _eq: $agentId }
-        merchant_agreement_accepted_at: { _is_null: false }
-      }) {
-        id merchant_agreement_accepted_at
-        orders(where: { currency: { _eq: $currency }, current_status: { _in: [complete, delivered] } }) {
-          subtotal completed_at
-          client { user_id }
-        }
-      }
-    }
-  `;
-}
-
-function referredAgentsQuery(): string {
-  return `
-    query ReferredCouriers($agentId: uuid!) {
-      agents(where: { referred_by_agent_id: { _eq: $agentId } }) {
-        id
-        agent_contracts(where: { signed_at: { _is_null: false } }, order_by: { signed_at: asc }, limit: 1) {
-          signed_at
-        }
-      }
-    }
-  `;
-}
-
-function deliveryQuery(): string {
-  return `
-    query CourierDeliveries(
-      $agentId: uuid!, $currency: String!, $start: timestamptz!, $end: timestamptz!,
- $offset: Int!
-    ) {
-      orders(
-        where: {
-          assigned_agent_id: { _eq: $agentId }, currency: { _eq: $currency },
-          current_status: { _in: [complete, delivered] }, completed_at: { _gte: $start, _lte: $end }
-        }
-        order_by: { completed_at: asc }
-        limit: 1
-        offset: $offset
-      ) { completed_at }
-    }
-  `;
-}
-
-function ambassadorSignupsQuery(): string {
-  return `
-    query AmbassadorSignups($agentId: uuid!, $start: timestamptz!, $end: timestamptz!, $offset: Int!) {
-      businesses(
-        where: {
-          referred_by_agent_id: { _eq: $agentId }
-          merchant_agreement_accepted_at: { _gte: $start, _lte: $end }
-        }
-        order_by: { merchant_agreement_accepted_at: asc }
-        limit: 1
-        offset: $offset
-      ) { merchant_agreement_accepted_at }
-    }
-  `;
-}
-
-function premiumExistsQuery(): string {
-  return `
-    query PremiumExists($agentId: uuid!, $kind: String!, $subjectId: uuid!) {
-      representative_commission_premiums(where: {
-        agent_id: { _eq: $agentId }, kind: { _eq: $kind }, subject_id: { _eq: $subjectId }
-      }, limit: 1) { id statement_id }
-    }
-  `;
-}
-
-function paidSubjectsQuery(): string {
-  return `
-    query PaidPremiumSubjects($agentId: uuid!, $kind: String!) {
-      representative_commission_premiums(where: { agent_id: { _eq: $agentId }, kind: { _eq: $kind } }) {
-        subject_id statement_id
-      }
-    }
-  `;
-}
-
-function premiumAgentsQuery(): string {
-  return `
-    query PremiumCloseCandidates(
-      $fastFrom: timestamptz!, $fastTo: timestamptz!, $recruitFrom: timestamptz!, $periodEnd: timestamptz!
-    ) {
-      agent_contracts(where: { signed_at: { _gte: $fastFrom, _lt: $fastTo } }) { agent_id }
-      agents(where: {
-        referred_by_agent_id: { _is_null: false }
-        agent_contracts: { signed_at: { _gte: $recruitFrom, _lt: $periodEnd } }
-      }) { referred_by_agent_id }
-      businesses(where: {
-        referred_by_agent_id: { _is_null: false }
-        merchant_agreement_accepted_at: { _gte: $recruitFrom, _lt: $periodEnd }
-      }) { referred_by_agent_id }
-    }
-  `;
-}
-
-function insertPremiumMutation(): string {
-  return `
-    mutation InsertPortfolioPremium($object: representative_commission_premiums_insert_input!) {
-      insert_representative_commission_premiums_one(object: $object) { id }
-    }
-  `;
-}
-
-function signedAtQuery(): string {
-  return `
-    query AgentSignedAt($agentId: uuid!) {
-      agent_contracts(
-        where: { agent_id: { _eq: $agentId }, signed_at: { _is_null: false } }
-        order_by: { signed_at: asc }
-        limit: 1
-      ) { signed_at }
-    }
-  `;
-}
-
-function windowSalesQuery(): string {
-  return `
-    query WindowPortfolioSales(
-      $agentId: uuid!, $currency: String!, $start: timestamptz!, $end: timestamptz!
-    ) {
-      orders_aggregate(where: {
-        business: { referred_by_agent_id: { _eq: $agentId } }
-        currency: { _eq: $currency }
-        current_status: { _in: [complete, delivered] }
-        completed_at: { _gte: $start, _lt: $end }
-      }) { aggregate { sum { subtotal } } }
-    }
-  `;
 }
 
 function personalAccountQuery(): string {

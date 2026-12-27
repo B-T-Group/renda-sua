@@ -48,11 +48,9 @@ export interface PayBoardQuery {
   status: PayBoardStatusFilter;
 }
 
+/** Fixed referral payouts and legacy sale commissions are retired. */
 export function fallbackMarketAmounts(currency: string): MarketAmounts {
-  if (currency === 'CAD') {
-    return { currency, selfSaleAmount: 25, otherBuyerAmount: 25, salePercent: 1 };
-  }
-  return { currency, selfSaleAmount: 5000, otherBuyerAmount: 7500, salePercent: 1 };
+  return { currency, selfSaleAmount: 0, otherBuyerAmount: 0, salePercent: 0 };
 }
 
 export function parsePayBoardStatus(value?: string): PayBoardStatusFilter {
@@ -303,7 +301,7 @@ function foldCompensationEvents(events: PayBoardEventRow[], currency: string) {
     salePercentByBusiness,
     salePercentEarned,
     onboardingByBusiness,
-    merchantPending: pendingOnboarding(onboardingByBusiness, currency),
+    merchantPending: 0, // Retired fixed referral payouts are no longer pending.
   };
 }
 
@@ -331,14 +329,6 @@ function rememberOnboarding(map: Record<string, OnboardingClaim>, event: PayBoar
 function normalizeClaim(status: string): OnboardingClaim['status'] | null {
   if (status === 'credited' || status === 'pending' || status === 'failed') return status;
   return null;
-}
-
-function pendingOnboarding(map: Record<string, OnboardingClaim>, currency: string): number {
-  return Object.values(map).reduce((sum, claim) => {
-    if (claim.currency !== currency) return sum;
-    if (claim.status !== 'pending' && claim.status !== 'failed') return sum;
-    return sum + claim.amount;
-  }, 0);
 }
 
 function foldScheduleRuns(

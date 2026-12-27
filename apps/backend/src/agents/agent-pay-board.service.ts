@@ -1,5 +1,4 @@
 import { Inject, Injectable, Optional, forwardRef } from '@nestjs/common';
-import { ConfigurationsService } from '../admin/configurations.service';
 import { currencyForReferralPayout } from '../business-referral-payouts/business-referral-payout.constants';
 import type { ReferredBusinessFollowUp } from '../business-referrals/referred-business-followup.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -7,10 +6,7 @@ import { PaymentScheduleConsentService } from '../payment-programs/payment-sched
 import type { ObjectiveProgress } from '../payment-programs/payment-schedule-progress.service';
 import {
   LEGACY_ONBOARDING_FIRST_SALE,
-  LEGACY_ONBOARDING_FIRST_SALE_AMOUNT_KEY,
   ONBOARDING_X_FIRST_SALE,
-  ONBOARDING_X_FIRST_SALE_AMOUNT_KEY,
-  ONBOARDING_X_SELF_SALE_AMOUNT_KEY,
   SALE_PERCENT,
 } from '../representative-compensation/compensation-rules';
 import {
@@ -35,8 +31,6 @@ import type {
 } from './agent-pay-board.types';
 import { AgentReferralsService } from './agent-referrals.service';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
-
-const SALE_PERCENT_KEY = 'sale_only_commission_percent';
 
 interface AcceptedSchedule {
   id: string;
@@ -64,7 +58,6 @@ export class AgentPayBoardService {
     private readonly referrals: AgentReferralsService,
     @Inject(forwardRef(() => PaymentScheduleConsentService))
     private readonly schedules: PaymentScheduleConsentService,
-    private readonly configurations: ConfigurationsService,
     @Optional() private readonly portfolio?: RepresentativeCommissionService
   ) {}
 
@@ -135,31 +128,7 @@ export class AgentPayBoardService {
   }
 
   private async marketAmounts(country: string): Promise<MarketAmounts> {
-    const currency = currencyForReferralPayout(country);
-    const fallback = fallbackMarketAmounts(currency);
-    const [selfSaleAmount, otherBuyerAmount, salePercent] = await Promise.all([
-      this.readAmount(country, ONBOARDING_X_SELF_SALE_AMOUNT_KEY, fallback.selfSaleAmount),
-      this.readOtherAmount(country, fallback.otherBuyerAmount),
-      this.readAmount(country, SALE_PERCENT_KEY, fallback.salePercent),
-    ]);
-    return { currency, selfSaleAmount, otherBuyerAmount, salePercent };
-  }
-
-  private async readOtherAmount(country: string, fallback: number): Promise<number> {
-    const current = await this.readAmount(country, ONBOARDING_X_FIRST_SALE_AMOUNT_KEY, 0);
-    if (current > 0) return current;
-    return this.readAmount(country, LEGACY_ONBOARDING_FIRST_SALE_AMOUNT_KEY, fallback);
-  }
-
-  private async readAmount(country: string, key: string, fallback: number): Promise<number> {
-    try {
-      const config = await this.configurations.getConfigurationByKey(key, country);
-      const value = Number(config?.number_value);
-      if (!Number.isFinite(value) || value <= 0) return fallback;
-      return value;
-    } catch {
-      return fallback;
-    }
+    return fallbackMarketAmounts(currencyForReferralPayout(country));
   }
 }
 

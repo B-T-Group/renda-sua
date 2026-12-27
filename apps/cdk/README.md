@@ -117,7 +117,8 @@ This repository includes two additional stacks:
 - `HasuraEc2InfrastructureDev`
 - `HasuraEc2InfrastructureProd`
 
-Each stack provisions one public EC2 instance (`t4g.micro`) for the matching environment:
+Each stack provisions one public EC2 instance (`t4g.medium`, 4 GiB RAM) for the matching environment:
+- Persistent 2 GiB swapfile (`/swapfile`, `vm.swappiness=10`); user data configures new instances, and existing instances need the same setup applied through SSM
 - Route53 records in `rendasua.com` (default: `hasura-dev.rendasua.com`, `hasura.rendasua.com`)
 - Nginx reverse proxy with Let's Encrypt certificates
 - Runtime secret fetch from AWS Secrets Manager
@@ -154,7 +155,7 @@ nx run cdk:deploy -- HasuraEc2InfrastructureProd
 - `hasuraDevDomain` (default: `hasura-dev.rendasua.com`)
 - `hasuraProdDomain` (default: `hasura.rendasua.com`)
 - `hasuraSshCidr` (if omitted, no SSH ingress rule is opened)
-- `hasuraInstanceType` (default: `t4g.micro`)
+- `hasuraInstanceType` (default: `t4g.medium`)
 - `hasuraImage` (default: `hasura/graphql-engine:v2.48.3`)
 
 ### Destroy Infrastructure

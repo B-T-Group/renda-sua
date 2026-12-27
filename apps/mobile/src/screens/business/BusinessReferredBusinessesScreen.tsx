@@ -43,6 +43,7 @@ export default function BusinessReferredBusinessesScreen() {
         {t('referrals.followUp.listTitle', 'Referred businesses')}
       </Text>
       <ReferredBusinessesList
+        showCommission={false}
         businesses={businesses}
         loading={loading}
         error={error}

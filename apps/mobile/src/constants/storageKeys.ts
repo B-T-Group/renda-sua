@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   rsAnonymousId: '@RendasuaAgent:rs_anon_id',
   contactNudgeDismissed: '@RendasuaAgent:nudge:contactDismissed',
   agentWentAvailable: '@RendasuaAgent:ftue:agentWentAvailable',
+  agentActivation: '@RendasuaAgent:ftue:agentActivation',
   shoppingCart: '@RendasuaAgent:shoppingCart',
   language: '@BTGroupe:language',
   /** Soft store-update dismiss — stores the recommended version that was dismissed. */

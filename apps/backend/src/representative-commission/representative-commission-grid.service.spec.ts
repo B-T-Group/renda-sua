@@ -29,13 +29,15 @@ describe('RepresentativeCommissionGridService', () => {
         id: 'grid-1',
         currency: 'XAF',
         basePercent: 10,
-        capPercent: 13.5,
+        capPercent: 10,
         holdPercent: 0,
         inactiveDays: 90,
-        tiers: [
-          { minMonthlySales: 0, maxMonthlySales: null, bonusPercent: 2 },
-          { minMonthlySales: 10, maxMonthlySales: 0, bonusPercent: 1 },
-        ],
+        activationAmount: 0,
+        fastStartAmount: 0,
+        quarterlyAmount: 0,
+        courierAmount: 0,
+        ambassadorAmount: 0,
+        tiers: [],
       })
     );
   });

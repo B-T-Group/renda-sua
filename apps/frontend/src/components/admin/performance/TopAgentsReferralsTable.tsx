@@ -394,7 +394,7 @@ const EarnedHeader: React.FC = () => {
   return headerTip(
     t(
       'admin.performance.topAgents.earnedTooltip',
-      'Credited representative compensation in this period (10-item bonus and 1% of sales). Upcoming is the sum of pending compensation events waiting for Saturday credit.'
+      'Credited referral compensation in this period, including previously paid referral bonuses.'
     ),
     t('admin.performance.topAgents.earned', 'Earned')
   );

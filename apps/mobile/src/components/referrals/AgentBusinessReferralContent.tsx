@@ -11,12 +11,6 @@ import { useAgentCode } from '../../hooks/useAgentCode';
 import { ReferredBusinessesList } from './ReferredBusinessesList';
 import { RecruitmentTipsSection } from './RecruitmentTipsSection';
 import { BusinessReferralPayoutsSection } from './BusinessReferralPayoutsSection';
-import { useStore } from '../../stores/RootStore';
-import { useUserCurrency } from '../../hooks/useUserCurrency';
-import {
-  businessReferralPayoutSchedule,
-  payoutCountryCode,
-} from '../../utils/businessReferralPayoutSchedule';
 
 function BenefitCard({
   title,
@@ -59,12 +53,6 @@ function BenefitCard({
 export function AgentBusinessReferralContent() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
-  const { market } = useStore();
-  const { country: accountCountry } = useUserCurrency();
-  const schedule = businessReferralPayoutSchedule(
-    payoutCountryCode(accountCountry, market.selectedCountryCode)
-  );
-  const hasMinSales = schedule.catalog10MinSaleTotal > 0;
   const {
     count,
     agentCode: summaryCode,
@@ -125,12 +113,8 @@ export function AgentBusinessReferralContent() {
       <BenefitCard
         title={t('agent.businessReferrals.benefitTitle', 'Your benefit')}
         body={t(
-          hasMinSales
-            ? 'agent.businessReferrals.benefitBodyWithMinSales'
-            : 'agent.businessReferrals.benefitBody',
-          hasMinSales
-            ? 'You earn a one-time bonus when they list 2 products and reach the minimum sales total within 30 days, plus 1% on every completed sale.'
-            : 'You earn a one-time bonus when they list 2 products and complete a sale within 30 days, plus 1% on every completed sale.'
+          'agent.businessReferrals.benefitBody',
+          'On every completed sale, you earn 10% of Rendasua’s net profit.'
         )}
         illustration={<BusinessReferralCommissionVector size={128} />}
       />

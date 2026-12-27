@@ -8,7 +8,6 @@ import {
 import { CommissionsService } from '../commissions/commissions.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { ReferralPyramidService } from '../referrals/referral-pyramid.service';
-import { referralReferenceUuid } from '../referrals/referral-pyramid.util';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import {
   BUSINESS_REFERRAL_10_ITEMS,
@@ -28,15 +27,6 @@ import {
   type CompletedSale,
   type OnboardingRuleCode,
 } from './compensation-rules';
-
-const BIND_ORDER_MUTATION = `
-  mutation BindCompensationOrder($id: uuid!, $orderId: uuid!) {
-    update_representative_compensation_events_by_pk(
-      pk_columns: { id: $id }
-      _set: { triggering_order_id: $orderId }
-    ) { id triggering_order_id }
-  }
-`;
 
 const DEFAULTS: Record<string, CompensationMarketConfig> = {
   CM: {
@@ -315,25 +305,14 @@ export class RepresentativeCompensationService {
     businessId: string,
     triggeringOrderId?: string
   ): Promise<CompensationCreditResult> {
+    // Legacy fixed referral payouts and sale commissions are retired.
+    // Completed orders still accrue the 10% portfolio commission.
     const result = this.emptyResult();
-    if (!(await this.isEnabled())) return result;
+    result.skipped += 1;
+    if (!triggeringOrderId) return result;
     const snapshot = await this.loadSnapshot(businessId);
-    if (!this.isEligible(snapshot)) {
-      result.skipped += 1;
-      return result;
-    }
-    const context = await this.buildContext(snapshot, triggeringOrderId);
-    if (!context) {
-      result.skipped += 1;
-      return result;
-    }
-    const actions = await this.dropPortfolioReplaced(
-      this.actionsForEvaluate(context, triggeringOrderId),
-      context
-    );
-    await this.creditActions(result, snapshot, context, actions);
-    if (triggeringOrderId) await this.accrueReplacingPortfolio(triggeringOrderId);
-    if (actions.length === 0) result.skipped += 1;
+    if (!this.isEligible(snapshot) || !this.earnerFrom(snapshot)) return result;
+    await this.accrueReplacingPortfolio(triggeringOrderId);
     return result;
   }
 
@@ -343,18 +322,6 @@ export class RepresentativeCompensationService {
     } catch (error: any) {
       this.logger.error(`Portfolio accrual for ${orderId} failed: ${error.message}`);
     }
-  }
-
-  private actionsForEvaluate(
-    context: NonNullable<
-      Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>
-    >,
-    triggeringOrderId?: string
-  ): CompensationAction[] {
-    return [
-      ...evaluateCompensation(context.input),
-      ...this.pendingOrderActions(context, triggeringOrderId),
-    ];
   }
 
   private async dropPortfolioReplaced(
@@ -386,46 +353,6 @@ export class RepresentativeCompensationService {
         at
       )) === true
     );
-  }
-
-  private async creditActions(
-    result: CompensationCreditResult,
-    snapshot: BusinessSnapshot,
-    context: NonNullable<
-      Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>
-    >,
-    actions: CompensationAction[]
-  ): Promise<void> {
-    for (const action of actions) {
-      await this.creditOneAction(result, snapshot, context, action);
-    }
-  }
-
-  private async creditOneAction(
-    result: CompensationCreditResult,
-    snapshot: BusinessSnapshot,
-    context: NonNullable<
-      Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>
-    >,
-    action: CompensationAction
-  ): Promise<void> {
-    try {
-      this.recordCredit(result, await this.creditAction(snapshot, context, action));
-    } catch (error: any) {
-      result.failed += 1;
-      this.logger.error(
-        `Compensation ${action.ruleCode} for ${snapshot.id} failed: ${error.message}`
-      );
-    }
-  }
-
-  private recordCredit(
-    result: CompensationCreditResult,
-    credited: boolean | null
-  ): void {
-    if (credited === true) result.credited += 1;
-    else if (credited === false) result.failed += 1;
-    else result.skipped += 1;
   }
 
   private async previewBusiness(
@@ -639,94 +566,13 @@ export class RepresentativeCompensationService {
     return null;
   }
 
-  private async creditAction(
-    snapshot: BusinessSnapshot,
-    context: NonNullable<Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>>,
-    action: CompensationAction
-  ): Promise<boolean | null> {
-    const claimed = await this.claimEvent(snapshot, context, action);
-    if (!claimed) return null;
-    if (claimed.status === 'credited') return null;
-    const event = await this.bindOrderIfMissing(claimed, action.orderId);
-    if (!event || event.status === 'credited') return null;
-    if (this.isDeferredOnboarding(event, action)) return null;
-    return this.fulfillEvent(
-      event,
-      snapshot,
-      context,
-      this.actionForExisting(event, action)
-    );
-  }
-
-  private isDeferredOnboarding(
-    event: EventClaim,
-    action: CompensationAction
-  ): boolean {
-    const rule = event.rule_code ?? action.ruleCode;
-    return isOnboardingFirstSaleRule(rule);
-  }
-
-  private actionForExisting(
-    claimed: EventClaim,
-    action: CompensationAction
-  ): CompensationAction {
-    if (!claimed.rule_code || claimed.rule_code === action.ruleCode) {
-      return action;
-    }
-    return {
-      ruleCode: claimed.rule_code,
-      amount: Number(claimed.amount ?? 0),
-      grossMilestoneAmount: claimed.gross_milestone_amount ?? null,
-      orderId: claimed.triggering_order_id ?? action.orderId,
-      saleAmount: claimed.sale_amount ?? null,
-    };
-  }
-
-  private async bindOrderIfMissing(
-    claimed: EventClaim,
-    orderId: string | null
-  ): Promise<EventClaim | null> {
-    if (!orderId || claimed.triggering_order_id) return claimed;
-    try {
-      await this.hasuraSystemService.executeMutation(BIND_ORDER_MUTATION, {
-        id: claimed.id,
-        orderId,
-      });
-      return { ...claimed, triggering_order_id: orderId };
-    } catch (error: any) {
-      if (!this.isUniqueViolation(error)) throw error;
-      return this.findEventByOrder(orderId, claimed.rule_code);
-    }
-  }
-
-  private async findEventByOrder(
-    orderId: string,
-    ruleCode?: CompensationRuleCode
-  ): Promise<EventClaim | null> {
-    const query = `
-      query CompensationEventByOrder(
-        $where: representative_compensation_events_bool_exp!
-      ) {
-        representative_compensation_events(where: $where, limit: 1) {
-          id reference_id status rule_code amount
-          gross_milestone_amount triggering_order_id sale_amount
-        }
-      }
-    `;
-    const where: Record<string, unknown> = {
-      triggering_order_id: { _eq: orderId },
-    };
-    if (ruleCode) where.rule_code = { _eq: ruleCode };
-    const result = await this.hasuraSystemService.executeQuery(query, { where });
-    return result?.representative_compensation_events?.[0] ?? null;
-  }
-
   private async fulfillEvent(
     event: EventClaim,
     snapshot: BusinessSnapshot,
     context: NonNullable<Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>>,
     action: CompensationAction
   ): Promise<boolean> {
+    if (!(await this.isEnabled())) return false;
     try {
       if (action.ruleCode === SALE_PERCENT) {
         return this.creditSalePercent(event, snapshot, context, action);
@@ -811,94 +657,6 @@ export class RepresentativeCompensationService {
       account_transaction_id: transactionId,
     });
     return true;
-  }
-
-  private async claimEvent(
-    snapshot: BusinessSnapshot,
-    context: NonNullable<Awaited<ReturnType<RepresentativeCompensationService['buildContext']>>>,
-    action: CompensationAction
-  ): Promise<EventClaim | null> {
-    const referenceId = referralReferenceUuid(
-      `comp:${action.ruleCode}:${snapshot.id}:${action.orderId ?? 'none'}`
-    );
-    const mutation = `
-      mutation InsertCompensationEvent(
-        $object: representative_compensation_events_insert_input!
-      ) {
-        insert_representative_compensation_events_one(object: $object) {
-          id reference_id status rule_code amount
-          gross_milestone_amount triggering_order_id sale_amount
-        }
-      }
-    `;
-    const earner = context.eval.earner;
-    try {
-      const result = await this.hasuraSystemService.executeMutation(mutation, {
-        object: {
-          rule_code: action.ruleCode,
-          earner_agent_id: earner.kind === 'agent' ? earner.id : null,
-          earner_business_id: earner.kind === 'business' ? earner.id : null,
-          earner_user_id: earner.userId,
-          business_id: snapshot.id,
-          triggering_order_id: action.orderId,
-          amount: action.amount,
-          gross_milestone_amount: action.grossMilestoneAmount,
-          currency: context.eval.currency,
-          country_code: context.eval.countryCode,
-          rail: context.eval.rail,
-          item_count: context.eval.itemCount,
-          sale_amount: action.saleAmount,
-          status: 'pending',
-          reference_id: referenceId,
-        },
-      });
-      return result?.insert_representative_compensation_events_one ?? null;
-    } catch (error: any) {
-      if (!this.isUniqueViolation(error)) throw error;
-      return this.findExistingEvent(action.ruleCode, snapshot.id, action.orderId);
-    }
-  }
-
-  private async findExistingEvent(
-    ruleCode: CompensationRuleCode,
-    businessId: string,
-    orderId: string | null
-  ): Promise<EventClaim | null> {
-    const query = `
-      query ExistingCompensationEvent(
-        $where: representative_compensation_events_bool_exp!
-      ) {
-        representative_compensation_events(where: $where, limit: 1) {
-          id reference_id status rule_code amount
-          gross_milestone_amount triggering_order_id sale_amount
-        }
-      }
-    `;
-    const lookups =
-      ruleCode === SALE_PERCENT && orderId
-        ? [
-            {
-              triggering_order_id: { _eq: orderId },
-              rule_code: { _eq: SALE_PERCENT },
-            },
-          ]
-        : orderId
-          ? [
-              {
-                triggering_order_id: { _eq: orderId },
-                rule_code: { _eq: ruleCode },
-              },
-              { rule_code: { _eq: ruleCode }, business_id: { _eq: businessId } },
-            ]
-          : [
-              { rule_code: { _eq: ruleCode }, business_id: { _eq: businessId } },
-            ];
-    for (const where of lookups) {
-      const result = await this.hasuraSystemService.executeQuery(query, { where });
-      const row = result?.representative_compensation_events?.[0];
-      if (row) return row;
-    }
-    return null;
   }
 
   private async markEvent(
@@ -1248,15 +1006,9 @@ export class RepresentativeCompensationService {
     };
   }
 
+  /** Legacy referral compensation is permanently retired, regardless of stored config. */
   private async isEnabled(): Promise<boolean> {
-    try {
-      const config = await this.configurationsService.getConfigurationByKey(
-        'business_referral_payout_enabled'
-      );
-      return config?.boolean_value === true && config?.status === 'active';
-    } catch {
-      return false;
-    }
+    return false;
   }
 
   private async listReferredBusinessIds(params: {
@@ -1353,14 +1105,5 @@ export class RepresentativeCompensationService {
 
   private emptyResult(): CompensationCreditResult {
     return { credited: 0, skipped: 0, failed: 0 };
-  }
-
-  private isUniqueViolation(error: any): boolean {
-    const message = String(error?.message || error || '').toLowerCase();
-    return (
-      message.includes('uniqueness violation') ||
-      message.includes('unique constraint') ||
-      message.includes('uq_rce_')
-    );
   }
 }

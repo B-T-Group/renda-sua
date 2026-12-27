@@ -183,7 +183,7 @@ describe('agent pay board mapper', () => {
     });
     expect(extras.salePercentEarned).toBe(80);
     expect(extras.salePercentByBusiness['biz-1']).toBe(80);
-    expect(extras.merchantPending).toBe(7500);
+    expect(extras.merchantPending).toBe(0);
     expect(extras.scheduleEarned).toBe(2000);
     expect(extras.deliveryEarned).toBe(10);
   });
