@@ -27,7 +27,8 @@ import {
   normalizeCommissionPricingMode,
   type CommissionPricingMode,
 } from '../../utils/buyerPrice';
-import { invalidateLocationsCache } from '../../utils/locationsListCache';
+import { invalidateLocationsCache, publishLocationPricingChange } from '../../utils/locationsListCache';
+import { getDashboardCacheGeneration } from '../../utils/dashboardDataCache';
 import type { OperatingHours } from '../../utils/operatingHours';
 import {
   getPrimaryLocationSetupPrefill,
@@ -402,11 +403,53 @@ export function useBusinessLocationForm(
 
   const saveCommissionPricingMode = useCallback(
     async (next: CommissionPricingMode) => {
-      await patchFields({ commission_pricing_mode: next });
-      setCommissionPricingMode(next);
-      invalidateLocationsCache();
+      if (!locationId) return;
+      if (!canEditCommissionPricingMode) {
+        const message = t(
+          'business.locations.payAfter.ownerOnly',
+          'Only the business owner can change this.'
+        );
+        setSaveError(message);
+        throw new Error(message);
+      }
+      setSaving(true);
+      setSaveError(null);
+      const generation = getDashboardCacheGeneration();
+      try {
+        const res = await businessApi.locations.update(locationId, {
+          commission_pricing_mode: next,
+        });
+        if (res && res.success === false) {
+          throw new Error(t('business.locations.saveError', 'Failed to save location'));
+        }
+        setCommissionPricingMode(next);
+        setLocation((prev) => (prev ? { ...prev, commission_pricing_mode: next } : prev));
+        setExistingLocations((prev) =>
+          prev.map((item) =>
+            item.id === locationId ? { ...item, commission_pricing_mode: next } : item
+          )
+        );
+        if (generation === getDashboardCacheGeneration()) {
+          publishLocationPricingChange(
+            { locationId, mode: next },
+            existingLocations.length > 0 ? existingLocations : location ? [location] : [],
+            primaryCountry
+          );
+          try {
+            const { clearRestaurantCaches } = await import('../../services/restaurantsApi');
+            clearRestaurantCaches();
+          } catch {
+            // The pricing model is saved; restaurant cache entries expire within a minute.
+          }
+        }
+      } catch (err: unknown) {
+        setSaveError(ownerErrorMessage(err, t));
+        throw err;
+      } finally {
+        setSaving(false);
+      }
     },
-    [patchFields]
+    [locationId, canEditCommissionPricingMode, existingLocations, location, primaryCountry, t]
   );
 
   const savePayAtConfirm = useCallback(

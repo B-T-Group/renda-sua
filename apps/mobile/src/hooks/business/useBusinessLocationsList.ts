@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessLocation } from '../../types/business/locations';
@@ -8,8 +8,12 @@ import {
 } from '../../utils/dashboardDataCache';
 import { sortLocations } from '../../utils/businessLocationStats';
 import {
+  applyLocationPricingChange,
   cachedLocationsSnapshot,
+  getLocationPricingRevision,
   invalidateLocationsCache,
+  onLocationPricingChanged,
+  reconcileLocationPricing,
   isLocationsCacheFresh,
   readLocationsCache,
   readPrimaryAddressCountry,
@@ -24,8 +28,11 @@ export {
 
 export async function fetchBusinessLocations(): Promise<BusinessLocation[]> {
   const gen = getDashboardCacheGeneration();
+  const revision = getLocationPricingRevision();
   const response = await businessApi.locations.list();
-  const locations = response.success ? (response.data.business_locations ?? []) : [];
+  const locations = response.success
+    ? reconcileLocationPricing(response.data.business_locations ?? [], revision)
+    : [];
   const country = response.success
     ? (response.data.primary_address_country ?? null)
     : null;
@@ -55,9 +62,10 @@ export function useBusinessLocationsList() {
     }
     setLoading(true);
     setError(null);
+    const revision = getLocationPricingRevision();
     try {
       const rows = await shareInflight('locations:list', fetchBusinessLocations);
-      setLocations(rows);
+      setLocations(reconcileLocationPricing(rows, revision));
       setPrimaryAddressCountry(readPrimaryAddressCountry());
       setLoaded(true);
     } catch (e: unknown) {
@@ -71,6 +79,14 @@ export function useBusinessLocationsList() {
     useCallback(() => {
       void load();
     }, [load])
+  );
+
+  useEffect(
+    () =>
+      onLocationPricingChanged((change) => {
+        setLocations((prev) => applyLocationPricingChange(prev, change));
+      }),
+    []
   );
 
   return {

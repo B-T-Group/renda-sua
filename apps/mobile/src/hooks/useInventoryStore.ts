@@ -4,6 +4,7 @@ import {
   fetchPublicCatalogStoreById,
 } from '../services/inventoryItemsApi';
 import type { CatalogStore } from '../types/stores';
+import { useRefreshOnPricingChange } from './useRefreshOnPricingChange';
 
 export interface UseInventoryStoreOptions {
   /** Location id, or business id (resolves to primary location). */
@@ -92,6 +93,14 @@ export function useInventoryStore({
     void refetch();
     return () => abortRef.current?.abort();
   }, [refetch, enabled]);
+
+  const markPricingFresh = useRefreshOnPricingChange(
+    refetch,
+    enabled && Boolean(businessId.trim())
+  );
+  useEffect(() => {
+    markPricingFresh();
+  }, [refetch, markPricingFresh]);
 
   return { store, loading, error, refetch };
 }
