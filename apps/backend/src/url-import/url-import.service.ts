@@ -3,14 +3,33 @@ import { ConfigService } from '@nestjs/config';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { randomUUID } from 'crypto';
 import sharp from 'sharp';
+import { AiService } from '../ai/ai.service';
 import { BedrockLunaService } from '../ai/bedrock-luna.service';
+import { formatCatalogForVisionPrompt } from '../categories/match-item-category';
+import { normalizeWeightUnit } from '../common/weight-units';
 import { AwsService } from '../aws/aws.service';
 import { BusinessImagesService } from '../business-images/business-images.service';
 import { BusinessItemsService } from '../business-items/business-items.service';
+import type { CreateItemFromImageDto } from '../business-items/dto/create-item-from-image.dto';
 import { CategoriesService } from '../categories/categories.service';
 import type { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import type { CreateUrlImportItemsDto, ScanUrlImportDto } from './dto/url-import.dto';
+import type {
+  CandidateCreateOverride,
+  CreateUrlImportItemsDto,
+  EnrichUrlImportDto,
+  ScanUrlImportDto,
+} from './dto/url-import.dto';
+import {
+  applyMerchantEdits,
+  hasMerchantProductEdits,
+  mergeProductSuggestion,
+  normalizeProductWeight,
+  URL_IMPORT_ENRICH_CONCURRENCY,
+  URL_IMPORT_ENRICH_ITEM_TIMEOUT_MS,
+  URL_IMPORT_ENRICH_MAX_ATTEMPTS,
+  URL_IMPORT_ENRICH_TOTAL_TIMEOUT_MS,
+} from './url-import-enrichment.util';
 import {
   classifyCatalogDuplicate,
   deduplicateIntraPageProducts,
@@ -48,6 +67,7 @@ import type {
   ExtractedRawProduct,
   UrlImportCandidate,
   UrlImportCreatedItemResult,
+  UrlImportProductAttributes,
   UrlImportSession,
 } from './url-import.types';
 
@@ -96,9 +116,55 @@ const NOVA_EXTRACTION_SYSTEM_PROMPT = [
   '- If no real retail products exist on the page, return { "products": [] }.',
 ].join('\n');
 
+const PRODUCT_ATTRIBUTE_KEYS = [
+  'weight',
+  'weightUnit',
+  'dimensions',
+  'color',
+  'model',
+  'barcodeValues',
+  'isSizeRequired',
+  'isUsed',
+  'isFoodItem',
+  'isFragile',
+  'isPerishable',
+  'requiresSpecialHandling',
+] as const;
+
+function productAttributes(
+  source: UrlImportProductAttributes
+): UrlImportProductAttributes {
+  const out: Record<string, unknown> = {};
+  for (const key of PRODUCT_ATTRIBUTE_KEYS) {
+    if (source[key] !== undefined) out[key] = source[key];
+  }
+  return out as UrlImportProductAttributes;
+}
+
+async function withEnrichmentTimeout<T>(
+  promise: Promise<T>,
+  ms: number
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Product autofill timed out.')),
+          Math.max(1, ms)
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 @Injectable()
 export class UrlImportService {
   private readonly logger = new Logger(UrlImportService.name);
+  private readonly enrichmentChains = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly sessionStore: UrlImportSessionStore,
@@ -108,7 +174,8 @@ export class UrlImportService {
     private readonly businessImagesService: BusinessImagesService,
     private readonly businessItemsService: BusinessItemsService,
     private readonly awsService: AwsService,
-    private readonly configService: ConfigService<Configuration>
+    private readonly configService: ConfigService<Configuration>,
+    private readonly aiService?: AiService
   ) {}
 
   async startScan(
@@ -268,11 +335,328 @@ export class UrlImportService {
     }
   }
 
+  /** Free enrichment of merchant-selected candidates. Never consumes AI credits. */
+  async enrichSelected(
+    businessId: string,
+    sessionId: string,
+    dto: EnrichUrlImportDto
+  ): Promise<{ session: UrlImportSession; candidates: UrlImportCandidate[] }> {
+    await this.getSession(businessId, sessionId);
+    if (
+      !dto ||
+      !Array.isArray(dto.candidateIds) ||
+      dto.candidateIds.length === 0 ||
+      dto.candidateIds.length > MAX_URL_IMPORT_PRODUCTS ||
+      dto.candidateIds.some(
+        (id) => typeof id !== 'string' || !id || id.length > 100
+      )
+    ) {
+      throw new HttpException(
+        { success: false, error: 'Select between 1 and 20 products.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (dto.language !== 'en' && dto.language !== 'fr') {
+      throw new HttpException(
+        { success: false, error: 'Language must be en or fr.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const ids = Array.from(new Set(dto.candidateIds));
+    const previous = this.enrichmentChains.get(sessionId) ?? Promise.resolve();
+    const deadline = Date.now() + URL_IMPORT_ENRICH_TOTAL_TIMEOUT_MS;
+    const task = previous
+      .catch(() => undefined)
+      .then(() =>
+        this.runEnrichment(businessId, sessionId, ids, dto, deadline)
+      );
+    this.enrichmentChains.set(sessionId, task);
+    try {
+      return await task;
+    } finally {
+      if (this.enrichmentChains.get(sessionId) === task) {
+        this.enrichmentChains.delete(sessionId);
+      }
+    }
+  }
+
+  private async runEnrichment(
+    businessId: string,
+    sessionId: string,
+    ids: string[],
+    dto: EnrichUrlImportDto,
+    deadline: number
+  ): Promise<{ session: UrlImportSession; candidates: UrlImportCandidate[] }> {
+    let session = await this.getSession(businessId, sessionId);
+    if (session.status !== 'ready') {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Scan session is not ready for product autofill.',
+          code: URL_IMPORT_ERROR_CODES.SESSION_NOT_READY,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const known = new Set(session.candidates.map((c) => c.candidateId));
+    if (ids.some((id) => !known.has(id))) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'One or more selected products were not found.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const edits = dto.edits ?? {};
+    if (typeof edits !== 'object' || Array.isArray(edits)) {
+      throw new HttpException(
+        { success: false, error: 'Invalid product edits.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (Object.keys(edits).some((id) => !ids.includes(id))) {
+      throw new HttpException(
+        { success: false, error: 'Edits must belong to selected products.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const result = (current: UrlImportSession) => ({
+      session: current,
+      candidates: current.candidates.filter((c) => ids.includes(c.candidateId)),
+    });
+    // Drafts already created are edited directly by the merchant in review.
+    if (session.createStatus !== 'idle') return result(session);
+
+    const hasEdits = Object.keys(edits).length > 0;
+    const pendingInitially = session.candidates.filter(
+      (c) => ids.includes(c.candidateId) && c.enrichment?.status !== 'enriched'
+    );
+    if (!pendingInitially.length && !hasEdits) return result(session);
+
+    let tree: CategoryTreeNode[];
+    try {
+      tree =
+        (await withEnrichmentTimeout(
+          this.categoriesService.listCategoryTree() as Promise<
+            CategoryTreeNode[]
+          >,
+          Math.min(10_000, deadline - Date.now())
+        )) ?? [];
+    } catch (err) {
+      this.logger.warn(
+        'URL import autofill could not load categories: ' +
+          (err instanceof Error ? err.message : String(err))
+      );
+      if (hasEdits) throw err;
+      return result(session);
+    }
+
+    if (hasEdits) {
+      // Validate before writing anything.
+      for (const id of Object.keys(edits)) {
+        const candidate = session.candidates.find((c) => c.candidateId === id)!;
+        applyMerchantEdits(candidate, edits[id], tree);
+      }
+    }
+
+    let reserved: string[] = [];
+    const claimed = await this.sessionStore.updateBeforeCreate(
+      businessId,
+      sessionId,
+      (current) => {
+        let candidates = current.candidates.map((c) =>
+          Object.prototype.hasOwnProperty.call(edits, c.candidateId)
+            ? applyMerchantEdits(c, edits[c.candidateId], tree)
+            : c
+        );
+        const available = Math.max(
+          0,
+          URL_IMPORT_ENRICH_MAX_ATTEMPTS - (current.enrichmentAttempts ?? 0)
+        );
+        reserved =
+          Date.now() < deadline
+            ? candidates
+                .filter(
+                  (c) =>
+                    ids.includes(c.candidateId) &&
+                    c.enrichment?.status !== 'enriched'
+                )
+                .slice(0, available)
+                .map((c) => c.candidateId)
+            : [];
+        candidates = [...candidates];
+        return {
+          ...current,
+          candidates,
+          enrichmentAttempts:
+            (current.enrichmentAttempts ?? 0) + reserved.length,
+        };
+      }
+    );
+    if (!claimed) return result(await this.getSession(businessId, sessionId));
+    session = claimed;
+
+    const catalogPrompt = formatCatalogForVisionPrompt(
+      tree,
+      Number.MAX_SAFE_INTEGER,
+      Number.MAX_SAFE_INTEGER
+    );
+    const queue = [...reserved];
+    const worker = async () => {
+      while (queue.length > 0) {
+        const id = queue.shift();
+        if (!id) break;
+        const candidate = session.candidates.find((c) => c.candidateId === id);
+        if (!candidate) continue;
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+
+        let suggestion: Awaited<
+          ReturnType<AiService['generateImageItemSuggestions']>
+        > | null = null;
+        try {
+          const itemDeadline = Math.min(
+            deadline,
+            Date.now() + URL_IMPORT_ENRICH_ITEM_TIMEOUT_MS
+          );
+          suggestion = await withEnrichmentTimeout(
+            (async () => {
+              let imageDataUrl: string | null = null;
+              if (candidate.sourceImageUrl) {
+                try {
+                  const fetched = await safeUrlFetch(candidate.sourceImageUrl, {
+                    maxBytes: URL_IMPORT_MAX_IMAGE_BYTES,
+                    accept: 'image/webp,image/jpeg,image/png,*/*;q=0.5',
+                    overallTimeoutMs: Math.max(
+                      1,
+                      Math.min(10_000, itemDeadline - Date.now())
+                    ),
+                  });
+                  const meta = await sharp(fetched.body, {
+                    failOn: 'error',
+                  }).metadata();
+                  if (!meta.format || !ALLOWED_IMAGE_FORMATS.has(meta.format)) {
+                    throw new Error('Unsupported product image format.');
+                  }
+                  const image = await sharp(fetched.body, { failOn: 'error' })
+                    .rotate()
+                    .resize({
+                      width: 1024,
+                      height: 1024,
+                      fit: 'inside',
+                      withoutEnlargement: true,
+                    })
+                    .flatten({ background: '#ffffff' })
+                    .jpeg({ quality: 82 })
+                    .toBuffer();
+                  imageDataUrl =
+                    'data:image/jpeg;base64,' + image.toString('base64');
+                } catch (err) {
+                  this.logger.warn(
+                    'URL import autofill image unavailable for candidate ' +
+                      id +
+                      ': ' +
+                      (err instanceof Error ? err.message : String(err))
+                  );
+                  // Keep the scraped values when the product image cannot be loaded.
+                  throw err;
+                }
+              }
+              if (Date.now() >= itemDeadline) {
+                throw new Error('Product autofill timed out.');
+              }
+              const productContext = JSON.stringify({
+                name: candidate.name.slice(0, 200),
+                brand: candidate.brand?.slice(0, 120) ?? null,
+                description: candidate.description.slice(0, 1500),
+                categoryHint: candidate.categoryHint?.slice(0, 120) ?? null,
+                ...productAttributes(candidate),
+              });
+              return this.aiService!.generateImageItemSuggestions({
+                imageUrls: [],
+                defaultCurrency: session.businessCurrency,
+                preferredLanguage: dto.language,
+                existingCatalogPrompt: catalogPrompt,
+                urlImport: {
+                  imageDataUrl,
+                  productContext,
+                  timeoutMs: Math.max(1, itemDeadline - Date.now()),
+                },
+              });
+            })(),
+            itemDeadline - Date.now()
+          );
+          if (!suggestion || suggestion.autofillFailed) {
+            throw new Error('Product autofill returned no result.');
+          }
+        } catch (err) {
+          suggestion = null;
+          this.logger.warn(
+            'URL import autofill failed for candidate ' +
+              id +
+              '; keeping existing values: ' +
+              (err instanceof Error ? err.message : String(err))
+          );
+        }
+
+        try {
+          const completed = suggestion;
+          const saved = await this.sessionStore.updateBeforeCreate(
+            businessId,
+            sessionId,
+            (current) => ({
+              ...current,
+              candidates: current.candidates.map((c) => {
+                if (c.candidateId !== id) return c;
+                if (c.enrichment?.status === 'enriched') return c;
+                if (!completed) {
+                  return {
+                    ...c,
+                    enrichment: { status: 'fallback', language: dto.language },
+                  };
+                }
+                return mergeProductSuggestion(c, completed, tree, dto.language);
+              }),
+            })
+          );
+          if (!saved) {
+            queue.length = 0;
+            break;
+          }
+        } catch (err) {
+          this.logger.warn(
+            'Could not persist URL import autofill for candidate ' +
+              id +
+              ': ' +
+              (err instanceof Error ? err.message : String(err))
+          );
+        }
+      }
+    };
+    await Promise.all(
+      Array.from(
+        { length: Math.min(URL_IMPORT_ENRICH_CONCURRENCY, queue.length) },
+        () => worker()
+      )
+    );
+
+    try {
+      return result(await this.getSession(businessId, sessionId));
+    } catch (err) {
+      if (err instanceof HttpException) throw err;
+      this.logger.warn('Could not reload enriched URL import session.');
+      return result(session);
+    }
+  }
+
   async startCreate(
     businessId: string,
     sessionId: string,
     dto: CreateUrlImportItemsDto,
-    preferredLanguage = 'en'
+    preferredLanguage = 'en',
+    retry = 0
   ): Promise<{
     sessionId: string;
     createStatus: UrlImportSession['createStatus'];
@@ -298,7 +682,7 @@ export class UrlImportService {
     }
 
     const uniqueIds = Array.from(new Set(dto.candidateIds));
-    const selected = uniqueIds
+    let selected = uniqueIds
       .map((id) => session.candidates.find((c) => c.candidateId === id))
       .filter((c): c is UrlImportCandidate => Boolean(c));
 
@@ -309,15 +693,62 @@ export class UrlImportService {
       );
     }
 
+    const overrides = dto.overrides ?? {};
+    const editedCandidates = selected.filter(
+      (c) =>
+        Object.prototype.hasOwnProperty.call(overrides, c.candidateId) &&
+        hasMerchantProductEdits(overrides[c.candidateId])
+    );
+    if (editedCandidates.length) {
+      const needsTree = editedCandidates.some((c) => {
+        const o = overrides[c.candidateId];
+        return o.categoryName !== undefined || o.subCategoryName !== undefined;
+      });
+      const tree = needsTree
+        ? ((await this.categoriesService.listCategoryTree()) as CategoryTreeNode[])
+        : null;
+      const replacements = new Map<string, UrlImportCandidate>();
+      for (const c of editedCandidates) {
+        replacements.set(
+          c.candidateId,
+          applyMerchantEdits(c, overrides[c.candidateId], tree)
+        );
+      }
+      session.candidates = session.candidates.map(
+        (c) => replacements.get(c.candidateId) ?? c
+      );
+      selected = selected.map((c) => replacements.get(c.candidateId) ?? c);
+    }
+
+    const expectedUpdatedAt = session.updatedAt;
     session.createStatus = 'creating';
     session.createProgress = 5;
     session.createTotalSelected = selected.length;
     session.createCompletedCount = 0;
     session.createResults = [];
-    session.updatedAt = new Date().toISOString();
-    const claimed = await this.sessionStore.claimCreate(session);
+    session.updatedAt = new Date(
+      Math.max(Date.now(), (Date.parse(expectedUpdatedAt) || 0) + 1)
+    ).toISOString();
+    const claimed = await this.sessionStore.claimCreate(
+      session,
+      expectedUpdatedAt
+    );
     if (!claimed) {
       const current = await this.getSession(businessId, sessionId);
+      if (
+        current.createStatus === 'idle' &&
+        current.updatedAt !== expectedUpdatedAt &&
+        retry < 3
+      ) {
+        // Enrichment saved while this request was starting; use the latest values.
+        return this.startCreate(
+          businessId,
+          sessionId,
+          dto,
+          preferredLanguage,
+          retry + 1
+        );
+      }
       if (current.createStatus === 'creating') {
         return {
           sessionId: current.sessionId,
@@ -503,6 +934,7 @@ export class UrlImportService {
           categoryName: cat.categoryName,
           subCategoryName: cat.subCategoryName,
           categoryHint: prod.categoryHint ?? null,
+          ...productAttributes(prod),
           sku: prod.sku ?? null,
           productUrl: prod.productUrl ?? null,
           sourceImageUrl: safeImage,
@@ -680,7 +1112,7 @@ export class UrlImportService {
   async runBatchCreate(
     session: UrlImportSession,
     selected: UrlImportCandidate[],
-    overrides: Record<string, { name?: string; price?: number }>,
+    overrides: Record<string, CandidateCreateOverride>,
     preferredLanguage: string
   ): Promise<void> {
     // Recheck catalog duplicates at creation time (prevents double-taps & race conditions)
@@ -734,7 +1166,7 @@ export class UrlImportService {
   private async createOneCandidate(
     session: UrlImportSession,
     candidate: UrlImportCandidate,
-    override: { name?: string; price?: number } | undefined,
+    override: CandidateCreateOverride | undefined,
     catalogData: {
       catalogItems: ExistingCatalogItem[];
       provenanceRows: ExistingProvenanceRow[];
@@ -828,9 +1260,25 @@ export class UrlImportService {
           description: candidate.description || undefined,
           price,
           currency: session.businessCurrency,
+          ...this.itemAttributesForCreate(candidate),
         },
         preferredLanguage
       );
+
+      if (candidate.barcodeValues?.length) {
+        try {
+          await this.businessImagesService.storeBarcodeValuesOnImage(
+            session.businessId,
+            imageId,
+            candidate.barcodeValues
+          );
+        } catch (err) {
+          this.logger.warn(
+            'Could not store imported product barcode: ' +
+              (err instanceof Error ? err.message : String(err))
+          );
+        }
+      }
 
       await this.recordProvenance({
         businessId: session.businessId,
@@ -850,6 +1298,17 @@ export class UrlImportService {
         imageId,
         name: item.name ?? finalName,
         sku: item.sku ?? null,
+        ...(candidate.enrichment || candidate.merchantEditedFields?.length
+          ? {
+              details: {
+                ...productAttributes(candidate),
+                description: candidate.description,
+                brand: candidate.brand,
+                categoryName: candidate.categoryName,
+                subCategoryName: candidate.subCategoryName,
+              },
+            }
+          : {}),
       };
     } catch (err: any) {
       const code =
@@ -864,6 +1323,37 @@ export class UrlImportService {
         errorCode: code,
       };
     }
+  }
+
+  private itemAttributesForCreate(
+    candidate: UrlImportCandidate
+  ): Partial<CreateItemFromImageDto> {
+    const weight = normalizeProductWeight(
+      candidate.weight,
+      normalizeWeightUnit(candidate.weightUnit)
+    );
+    return {
+      ...(weight
+        ? { weight: weight.weight, weight_unit: weight.weightUnit }
+        : {}),
+      ...(candidate.dimensions?.trim()
+        ? { dimensions: candidate.dimensions.trim() }
+        : {}),
+      ...(candidate.color?.trim() ? { color: candidate.color.trim() } : {}),
+      ...(candidate.model?.trim() ? { model: candidate.model.trim() } : {}),
+      ...(typeof candidate.isUsed === 'boolean'
+        ? { is_used: candidate.isUsed }
+        : {}),
+      ...(typeof candidate.isFragile === 'boolean'
+        ? { is_fragile: candidate.isFragile }
+        : {}),
+      ...(typeof candidate.isPerishable === 'boolean'
+        ? { is_perishable: candidate.isPerishable }
+        : {}),
+      ...(typeof candidate.requiresSpecialHandling === 'boolean'
+        ? { requires_special_handling: candidate.requiresSpecialHandling }
+        : {}),
+    };
   }
 
   private async downloadAndRehostImage(

@@ -1,11 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 
 export class CreateItemFromImageDto {
@@ -101,5 +103,45 @@ export class CreateItemFromImageDto {
   @IsString()
   @IsOptional()
   dimensions?: string;
+  @ApiProperty({ description: 'Product weight', required: false })
+  @IsNumber()
+  @IsOptional()
+  weight?: number;
+
+  @ApiProperty({
+    description: 'Weight unit',
+    enum: ['g', 'kg', 'lb', 'oz'],
+    required: false,
+  })
+  @IsIn(['g', 'kg', 'lb', 'oz'])
+  @IsOptional()
+  weight_unit?: string;
+
+  @ApiProperty({ description: 'Product color', required: false })
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  color?: string;
+
+  @ApiProperty({ description: 'Product model', required: false })
+  @IsString()
+  @MaxLength(120)
+  @IsOptional()
+  model?: string;
+
+  @ApiProperty({ required: false })
+  @IsBoolean()
+  @IsOptional()
+  is_fragile?: boolean;
+
+  @ApiProperty({ required: false })
+  @IsBoolean()
+  @IsOptional()
+  is_perishable?: boolean;
+
+  @ApiProperty({ required: false })
+  @IsBoolean()
+  @IsOptional()
+  requires_special_handling?: boolean;
 }
 
