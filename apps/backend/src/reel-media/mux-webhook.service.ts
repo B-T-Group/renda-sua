@@ -152,6 +152,11 @@ export class MuxWebhookService {
       });
     }
 
+    // Retry / sweeper persist the new asset id immediately. A late ready for the
+    // previous asset must not replace the current video or delete it.
+    const staleReady = this.supersededAssetAction(reel, assetId, passthrough.stage);
+    if (staleReady) return staleReady;
+
     if (passthrough.stage === 'ingest') {
       if (
         durationSec != null &&
@@ -163,14 +168,6 @@ export class MuxWebhookService {
         durationSec != null &&
         durationSec > MUX_MAX_DIRECT_DURATION_SECONDS
       ) {
-        if (reel.mux_source_asset_id === assetId) {
-          return {
-            handled: true,
-            action: 'clip_already_triggered',
-            reelId: reel.id,
-            assetId: reel.mux_asset_id ?? assetId,
-          };
-        }
         return this.triggerClip(reel.id, assetId);
       }
       return this.finalizeNewReel(reel, {
@@ -240,6 +237,25 @@ export class MuxWebhookService {
       );
     }
 
+    const reel = await this.loadReel(passthrough.reelId);
+    if (!reel || reel.deleted_at) {
+      return {
+        handled: true,
+        action: 'errored_deleted_reel',
+        reelId: passthrough.reelId,
+        assetId,
+      };
+    }
+    // A late error for a replaced ingest/clip must not fail the current reel.
+    if (this.isSupersededAsset(reel, assetId)) {
+      return {
+        handled: true,
+        action: 'ignored_stale_asset',
+        reelId: reel.id,
+        assetId,
+      };
+    }
+
     const now = new Date().toISOString();
     await this.hasura.executeMutation(
       `mutation($id:uuid!,$err:String!,$now:timestamptz!){
@@ -260,6 +276,37 @@ export class MuxWebhookService {
       handled: true,
       action: 'marked_failed',
       reelId: passthrough.reelId,
+      assetId,
+    };
+  }
+
+  private isSupersededAsset(
+    reel: ReelWebhookRow,
+    assetId: string | undefined
+  ): boolean {
+    return Boolean(
+      assetId && reel.mux_asset_id && reel.mux_asset_id !== assetId
+    );
+  }
+
+  private supersededAssetAction(
+    reel: ReelWebhookRow,
+    assetId: string,
+    stage: string | undefined
+  ): MuxWebhookHandleResult | null {
+    if (!this.isSupersededAsset(reel, assetId)) return null;
+    if (stage === 'ingest' && reel.mux_source_asset_id === assetId) {
+      return {
+        handled: true,
+        action: 'clip_already_triggered',
+        reelId: reel.id,
+        assetId: reel.mux_asset_id ?? assetId,
+      };
+    }
+    return {
+      handled: true,
+      action: 'ignored_stale_asset',
+      reelId: reel.id,
       assetId,
     };
   }

@@ -120,7 +120,9 @@ describe('MuxWebhookService', () => {
   });
 
   it('triggers 2-step 30s clip when ingest duration is > 30.5s and <= 120.5s', async () => {
-    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-source-1' },
+    });
     muxApi.createClippedAsset.mockResolvedValueOnce({ id: 'asset-clipped-1' });
     hasura.executeMutation.mockResolvedValueOnce({});
 
@@ -211,7 +213,9 @@ describe('MuxWebhookService', () => {
   });
 
   it('rejects uploads > 120.5s and enqueues source asset for cleanup', async () => {
-    hasura.executeQuery.mockResolvedValueOnce({ reels_by_pk: baseReel });
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-long-1' },
+    });
     hasura.executeMutation.mockResolvedValueOnce({});
 
     const res = await service.handleEvent(
@@ -292,6 +296,9 @@ describe('MuxWebhookService', () => {
   });
 
   it('marks ingest reel failed on video.asset.errored and cleans up asset', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: { ...baseReel, mux_asset_id: 'asset-bad' },
+    });
     hasura.executeMutation.mockResolvedValueOnce({});
 
     const res = await service.handleEvent({
@@ -310,6 +317,59 @@ describe('MuxWebhookService', () => {
       'reel-1'
     );
     expect(merchantNotify.notifyFailed).toHaveBeenCalledWith('reel-1');
+  });
+
+  it('ignores video.asset.errored for a superseded Mux asset after retry', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: {
+        ...baseReel,
+        processing_status: 'processing',
+        mux_asset_id: 'asset-retry-2',
+      },
+    });
+
+    const res = await service.handleEvent({
+      type: 'video.asset.errored',
+      data: {
+        id: 'asset-1',
+        passthrough: JSON.stringify({ reelId: 'reel-1', stage: 'ingest' }),
+        errors: { messages: ['Input timeout'] },
+      },
+    });
+
+    expect(res.action).toBe('ignored_stale_asset');
+    expect(cleanup.enqueue).toHaveBeenCalledWith(
+      'asset-1',
+      'asset_errored',
+      'reel-1'
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(merchantNotify.notifyFailed).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale video.asset.ready so it cannot replace the current asset', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: {
+        ...baseReel,
+        processing_status: 'ready',
+        video_provider: 'mux',
+        mux_asset_id: 'asset-retry-2',
+        mux_playback_id: 'play-retry-2',
+      },
+    });
+
+    const res = await service.handleEvent(
+      readyEvent({
+        assetId: 'asset-1',
+        playbackId: 'play-stale-1',
+        passthrough: { reelId: 'reel-1', stage: 'ingest' },
+      })
+    );
+
+    expect(res.action).toBe('ignored_stale_asset');
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(cleanup.enqueue).not.toHaveBeenCalled();
+    expect(aiReview.requestReview).not.toHaveBeenCalled();
   });
 
   it('preserves live CloudFront reel if backfill asset errors', async () => {
