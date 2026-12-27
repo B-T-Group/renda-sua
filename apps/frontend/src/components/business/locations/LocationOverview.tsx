@@ -1,7 +1,6 @@
 import {
   AccessTime,
   AccountBalanceWalletOutlined,
-  CampaignOutlined,
   LocationOnOutlined,
   NotificationsOutlined,
   PaymentsOutlined,
@@ -42,6 +41,7 @@ import {
 } from '../../../utils/locationHub';
 import LocationOrdersCard from '../location-settings/LocationOrdersCard';
 import LocationSettingRow from './LocationSettingRow';
+import { BoostStoreButton } from '../boosts/BoostUnavailable';
 
 export default function LocationOverview({
   location,
@@ -198,9 +198,7 @@ export default function LocationOverview({
         <Button size="small" onClick={() => navigate(previewStorePathForLocation(location.id))}>
           {t('business.locations.overview.preview', 'Preview')}
         </Button>
-        <Button size="small" startIcon={<CampaignOutlined />} onClick={() => navigate('/business/boosts/new?location=' + location.id)}>
-          {t('business.boosts.store.boost', 'Boost this store')}
-        </Button>
+        <BoostStoreButton locationId={location.id} />
       </Stack>
       <Group title={t('business.locations.hub.daily', 'Daily operations')}>
         <LocationSettingRow

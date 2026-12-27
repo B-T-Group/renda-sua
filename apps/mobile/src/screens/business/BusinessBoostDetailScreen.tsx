@@ -13,7 +13,9 @@ import { businessBoostsApi } from '../../services/businessBoostsApi';
 import {
   boostTargetLocations,
   invalidateBoost,
+  storeBoostEligibility,
   useBoost,
+  useBoostEligibility,
   useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
@@ -36,6 +38,8 @@ import {
   BoostYourAdSection,
 } from '../../components/business/boosts/BoostParts';
 import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
+import { BoostUnavailable } from '../../components/business/boosts/BoostUnavailable';
+import { eligibilityFromBoostError } from '../../utils/boostEligibility';
 import { boostErrorStatus } from '../../utils/boostPayment';
 import { boostBudgetParts, formatBoostStartDate } from '../../utils/boostStatsView';
 import {
@@ -75,7 +79,7 @@ export default function BusinessBoostDetailScreen() {
   const navigation = useNavigation<Nav>();
   const { boostId, cancelled: justCancelled, businessId: routeBusinessId, businessName: routeBusinessName } = useRoute<Route>().params;
   const { me, loading: meLoading } = useProfileMe();
-  const boostQ = useBoost(boostId);
+  const boostQ = useBoost(boostId, true);
   const boost = boostQ.data;
   // Superuser acting for another business: from the route, or (no route scope) when the boost
   // belongs to a business that is not the caller's own. Unknown until the boost loads.
@@ -87,13 +91,21 @@ export default function BusinessBoostDetailScreen() {
   const stage = boostStage(boost?.status);
   // Every stage except cancelled shows the "Your ad" preview (products load alongside the boost, never blocking stats).
   const showsAd = !!boost && boostShowsAd(stage);
-  const previewQ = useBoostCatalogPreview(showsAd && scopeKnown, forBusinessId);
+  const eligibilityQ = useBoostEligibility(
+    forBusinessId,
+    boost && scopeKnown && !boostQ.refreshing ? 'missing' : 'passive',
+    boost?.business_id
+  );
+  const eligibility = scopeKnown ? eligibilityQ.data : null;
+  const canPromote = eligibility?.eligible === true;
+  const previewQ = useBoostCatalogPreview(showsAd && scopeKnown && canPromote, forBusinessId);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const ownLocations = useBoostLocations(!!boost && scopeKnown && !onBehalf);
   const target = useBoostTarget(forBusinessId);
   const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
-  const packages = useBoostPackages(!!boost && scopeKnown, forBusinessId);
+  const packages = useBoostPackages(!!boost && scopeKnown && canPromote, forBusinessId);
   const [choice, setChoice] = useState<'extend' | 'wallet'>('extend');
+  const unspentChoice: 'extend' | 'wallet' = canPromote ? choice : 'wallet';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(
@@ -138,6 +150,8 @@ export default function BusinessBoostDetailScreen() {
       invalidateBoost(boost.id);
       await reload({ force: true });
     } catch (e) {
+      const blocked = eligibilityFromBoostError(e);
+      if (blocked) storeBoostEligibility(blocked, forBusinessId, boost.business_id);
       setError(e instanceof Error && e.message ? e.message : t('business.boosts.error', 'Something went wrong. Please try again.'));
     } finally {
       setBusy(false);
@@ -220,8 +234,8 @@ export default function BusinessBoostDetailScreen() {
 
   const settle = () =>
     void act(async () => {
-      const res = await businessBoostsApi.unspent(boost.id, choice);
-      return choice === 'wallet'
+      const res = await businessBoostsApi.unspent(boost.id, unspentChoice);
+      return unspentChoice === 'wallet'
         ? t('business.boosts.completed.refundedDone', '{{amount}} refunded to your wallet.', { amount: money(res?.refunded ?? unspent) })
         : t('business.boosts.completed.extendedDone', 'Your boost is running again.');
     });
@@ -283,7 +297,7 @@ export default function BusinessBoostDetailScreen() {
         ) : null}
       </>
     );
-    const showPay = stage === 'draft' || canRetry;
+    const showPay = canPromote && (stage === 'draft' || canRetry);
     footer =
       showPay || boostCanCancel(boost.status) ? (
         <>
@@ -371,9 +385,11 @@ export default function BusinessBoostDetailScreen() {
     );
     footer = (
       <>
+{canPromote ? (
         <Button testID="boost-fix" mode="contained" buttonColor={colors.primary.main} disabled={busy} onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, mode: 'fix', ...scopeParams })}>
           {t('business.boosts.rejected.fix', 'Fix and resubmit')}
         </Button>
+) : null}
         <Button testID="boost-refund-now" mode="text" disabled={busy} loading={busy} onPress={refundNow}>
           {t('business.boosts.rejected.refundNow', 'Refund now')}
         </Button>
@@ -486,6 +502,7 @@ export default function BusinessBoostDetailScreen() {
                 <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold }}>
                   {t('business.boosts.completed.question', 'What would you like to do?')}
                 </Text>
+                {canPromote ? (
                 <BoostChoiceCard
                   testID="boost-unspent-extend"
                   selected={choice === 'extend'}
@@ -493,9 +510,10 @@ export default function BusinessBoostDetailScreen() {
                   hint={t('business.boosts.completed.extendHint', 'Keep running with the {{amount}} left', { amount: money(unspent) })}
                   onPress={() => setChoice('extend')}
                 />
+                ) : null}
                 <BoostChoiceCard
                   testID="boost-unspent-wallet"
-                  selected={choice === 'wallet'}
+                  selected={unspentChoice === 'wallet'}
                   title={t('business.boosts.completed.wallet', 'Refund to my wallet')}
                   hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet.', { amount: money(unspent) })}
                   onPress={() => setChoice('wallet')}
@@ -524,7 +542,7 @@ export default function BusinessBoostDetailScreen() {
           {t('business.boosts.pause.action', 'Pause boost')}
         </Button>
       );
-    } else if (boostCanResume(boost)) {
+    } else if (canPromote && boostCanResume(boost)) {
       footer = (
         <Button testID="boost-resume" mode="contained" buttonColor={colors.primary.main} loading={busy} disabled={busy} onPress={resumeBoost}>
           {t('business.boosts.resume.action', 'Resume boost')}
@@ -537,6 +555,16 @@ export default function BusinessBoostDetailScreen() {
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }}>
         {onBehalf ? <BoostOnBehalfBanner businessName={(target.data?.name || routeBusinessName || '').trim()} /> : null}
+        {scopeKnown && !canPromote && (eligibility || eligibilityQ.error) &&
+        (stage === 'draft' || stage === 'awaiting_payment' || stage === 'rejected' || stage === 'paused' || boostOffersUnspentChoice(boost)) ? (
+        <BoostUnavailable
+          eligibility={eligibility}
+          onBehalf={onBehalf}
+          showHistory
+          showBack={false}
+          onRetry={() => void reload({ force: true })}
+        />
+      ) : null}
         {body}
         {done ? <Text testID="boost-done" style={{ color: colors.success.main, textAlign: 'center' }}>{done}</Text> : null}
         {error ? <Text testID="boost-error" style={{ color: colors.error.main, textAlign: 'center' }}>{error}</Text> : null}
