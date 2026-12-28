@@ -146,6 +146,10 @@ A persisted Developer Options choice still selects the env name. The three endpo
 
 Production OTAs stay on `deploy-mobile-ota.yml` (push to `prod` only, branch `production`). This workflow does not modify that file.
 
+### Frontend CI (`frontend-ci.yml`)
+
+Runs on pull requests and pushes to `main` and `prod` that change the web frontend or its dependencies. Checks TypeScript errors in changed files (existing errors in untouched files are ignored), runs ESLint on changed frontend files, runs all frontend Jest tests, and builds the frontend for production.
+
 ## Required Secrets
 
 The following secrets must be configured in your GitHub repository:

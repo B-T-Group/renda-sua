@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import en from '../../../public/locales/en.json';
 import fr from '../../../public/locales/fr.json';
 import { theme } from '../../theme/theme';
+import { DELEGATE_ACTIVE_FILTER } from '../../hooks/useDelegateOrders';
 import OrdersPage from './OrdersPage';
 import DelegateOrdersPage from './DelegateOrdersPage';
 import BusinessAnalyticsPage from './BusinessAnalyticsPage';
@@ -70,11 +71,12 @@ const mockSalesResponse = {
   ],
 };
 let mockAnalytics: Record<string, unknown> = {};
+let mockSalesOverride: typeof mockSalesResponse | null = null;
 
 const mockGet = jest.fn(async (url: string, config?: { params?: Record<string, string> }) => {
   mockCalls.push({ url, params: config?.params });
   if (url === '/orders/sales' || url === '/delegate/orders/sales') {
-    return { data: { ...mockSalesResponse, period: config?.params?.period ?? 'today' } };
+    return { data: { ...(mockSalesOverride ?? mockSalesResponse), period: config?.params?.period ?? 'today' } };
   }
   if (url === '/analytics/business') return { data: mockAnalytics };
   if (url.startsWith('/delegate/orders')) return { data: { success: true, orders: [] } };
@@ -177,6 +179,7 @@ const listCalls = () =>
 beforeAll(() => setupI18n('en'));
 beforeEach(() => {
   mockCalls.length = 0;
+  mockSalesOverride = null;
   mockGet.mockClear();
   mockProfile.current = businessProfile;
 });
@@ -217,16 +220,11 @@ describe('Business Orders: period and By item views', () => {
   });
 
   it('shows item tax separately only when itemTaxTotal > 0', async () => {
-    mockGet.mockImplementationOnce(async (url, config) => {
-      mockCalls.push({ url, params: config?.params });
-      return {
-        data: {
-          ...mockSalesResponse,
-          currency: 'CAD',
-          summary: { ...mockSalesResponse.summary, itemTaxTotal: 3.5 },
-        },
-      };
-    });
+    mockSalesOverride = {
+      ...mockSalesResponse,
+      currency: 'CAD',
+      summary: { ...mockSalesResponse.summary, itemTaxTotal: 3.5 },
+    };
     renderAt('/orders?period=today', <OrdersPage />);
     const tax = await screen.findByTestId('business-sales-summary-tax');
     expect(tax.textContent).toContain('3.50');
@@ -296,10 +294,7 @@ describe('Business Orders: period and By item views', () => {
   });
 
   it('shows a clean empty state for By item', async () => {
-    mockGet.mockImplementationOnce(async (url, config) => {
-      mockCalls.push({ url, params: config?.params });
-      return { data: { ...mockSalesResponse, items: [], orders: [] } };
-    });
+    mockSalesOverride = { ...mockSalesResponse, items: [], orders: [] };
     renderAt('/orders?period=today&view=items', <OrdersPage />);
     const empty = await screen.findByTestId('business-sales-empty');
     expect(empty.textContent).toContain('No items sold in this period.');
@@ -340,8 +335,11 @@ describe('Delegate orders: period and By item views', () => {
   it('All keeps the existing delegate list', async () => {
     mockProfile.current = delegateProfile;
     renderAt('/delegate/orders', <DelegateOrdersPage />, '/delegate/orders');
-    await waitFor(() => expect(listCalls().length).toBe(1));
-    expect(listCalls()[0].url).toBe('/delegate/orders');
+    const delegateCalls = () =>
+      mockCalls.filter((c) => c.url.startsWith('/delegate/orders?'));
+    await waitFor(() => expect(delegateCalls().length).toBe(1));
+    const query = new URLSearchParams(delegateCalls()[0].url.split('?')[1]);
+    expect(JSON.parse(query.get('filters') ?? '{}')).toEqual(DELEGATE_ACTIVE_FILTER);
     expect(salesCalls()).toHaveLength(0);
   });
 });
