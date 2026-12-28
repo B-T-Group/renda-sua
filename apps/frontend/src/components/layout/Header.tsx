@@ -108,7 +108,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const {
     isAuthenticated: hasSession,
     isSessionReady,
-    isLoading,
     user,
     logout,
   } = useSessionAuth();
