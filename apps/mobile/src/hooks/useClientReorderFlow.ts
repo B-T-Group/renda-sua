@@ -116,7 +116,7 @@ export function useClientReorderFlow(
       const lines = payload.lines.map((line) =>
         mapReorderLineToCartLine(line, payload.business_id)
       );
-      if (action === 'replace') cart.replaceLines(lines);
+      if (action === 'replace') cart.replaceLines(lines, 'reorder');
       else cart.addLines(lines);
       navigateAfterApply(payload, action);
     },

@@ -10,6 +10,7 @@ import React, {
 import { useTranslation } from 'react-i18next';
 import { cartLineKey } from './cartLineKey';
 import { cappedCartQuantity } from '../utils/cartLineCap';
+import { trackAddToCart } from '../utils/cartAnalytics';
 
 export interface CartItem {
   inventoryItemId: string;
@@ -60,7 +61,7 @@ interface CartContextType {
   ) => void;
   clearCart: () => void;
   /** Replace entire cart without per-item snackbars (reorder). */
-  replaceItems: (items: CartItem[]) => void;
+  replaceItems: (items: CartItem[], trackSource?: 'reorder' | 'assistant') => void;
   /** Merge lines into cart without per-item snackbars (reorder add). */
   addItems: (items: CartItem[]) => void;
   getCartItemCount: () => number;
@@ -132,6 +133,12 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
 
   const addToCart = useCallback(
     (item: CartItem) => {
+      let tracked = false;
+      const track = (line: CartItem, added: number, cart: CartItem[]) => {
+        if (tracked) return;
+        tracked = true;
+        trackAddToCart(line, added, cart, 'add_to_cart');
+      };
       setCartItems((prevItems) => {
         const lineKey = cartLineKey(item.inventoryItemId, item.variantId);
         let existingItemIndex = prevItems.findIndex(
@@ -211,6 +218,11 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
             t('cart.itemUpdated', 'Item quantity updated in cart'),
             { variant: 'success' }
           );
+          track(
+            updatedItems[existingItemIndex],
+            finalQuantity - existing.quantity,
+            updatedItems
+          );
           return updatedItems;
         } else {
           const initialQuantity = cappedCartQuantity(
@@ -246,13 +258,10 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
           enqueueSnackbar(t('cart.itemAdded', 'Item added to cart'), {
             variant: 'success',
           });
-          return [
-            ...prevItems,
-            {
-              ...item,
-              quantity: initialQuantity,
-            },
-          ];
+          const added = { ...item, quantity: initialQuantity };
+          const nextItems = [...prevItems, added];
+          track(added, initialQuantity, nextItems);
+          return nextItems;
         }
       });
     },
@@ -278,8 +287,10 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
 
   const updateQuantity = useCallback(
     (inventoryItemId: string, quantity: number, variantId?: string) => {
+      let tracked = false;
       setCartItems((prevItems) => {
         const nextItems: CartItem[] = [];
+        let increased: { line: CartItem; added: number } | null = null;
         const lineKey = cartLineKey(inventoryItemId, variantId);
 
         prevItems.forEach((item) => {
@@ -314,12 +325,28 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
             ...item,
             quantity: finalQuantity,
           });
+          if (finalQuantity > item.quantity) {
+            increased = { line: item, added: finalQuantity - item.quantity };
+          }
         });
 
         enqueueSnackbar(t('cart.quantityUpdated', 'Quantity updated'), {
           variant: 'success',
         });
 
+        const quantityIncrease = increased as {
+          line: CartItem;
+          added: number;
+        } | null;
+        if (quantityIncrease && !tracked) {
+          tracked = true;
+          trackAddToCart(
+            quantityIncrease.line,
+            quantityIncrease.added,
+            nextItems,
+            'cart_quantity'
+          );
+        }
         return nextItems;
       });
     },
@@ -332,13 +359,23 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
     enqueueSnackbar(t('cart.cleared', 'Cart cleared'), { variant: 'info' });
   }, [enqueueSnackbar, t]);
 
-  const replaceItems = useCallback((items: CartItem[]) => {
-    setCartItems(items);
-  }, []);
+  const replaceItems = useCallback(
+    (items: CartItem[], trackSource?: 'reorder' | 'assistant') => {
+      setCartItems(items);
+      if (trackSource) {
+        for (const item of items) {
+          trackAddToCart(item, item.quantity, items, trackSource);
+        }
+      }
+    },
+    []
+  );
 
   const addItems = useCallback((items: CartItem[]) => {
+    let tracked = false;
     setCartItems((prevItems) => {
       const next = [...prevItems];
+      const added: Array<{ line: CartItem; quantity: number }> = [];
       for (const incoming of items) {
         const key = cartLineKey(incoming.inventoryItemId, incoming.variantId);
         const idx = next.findIndex(
@@ -351,13 +388,26 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({
             ...existing,
             quantity: cappedCartQuantity(existing, merged, next),
           };
+          added.push({
+            line: next[idx],
+            quantity: next[idx].quantity - existing.quantity,
+          });
         } else {
           const quantity = cappedCartQuantity(
             incoming,
             incoming.quantity,
             next
           );
-          if (quantity > 0) next.push({ ...incoming, quantity });
+          if (quantity > 0) {
+            next.push({ ...incoming, quantity });
+            added.push({ line: { ...incoming, quantity }, quantity });
+          }
+        }
+      }
+      if (!tracked) {
+        tracked = true;
+        for (const entry of added) {
+          trackAddToCart(entry.line, entry.quantity, next, 'bulk');
         }
       }
       return next;

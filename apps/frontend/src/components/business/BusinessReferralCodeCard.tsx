@@ -11,6 +11,7 @@ import {
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBusinessReferrals } from '../../hooks/useBusinessReferrals';
+import { trackReferralShared } from '../../utils/referralAnalytics';
 import { useReferredBusinesses } from '../../hooks/useReferredBusinesses';
 import { ReferredBusinessesList } from '../referrals/ReferredBusinessesList';
 
@@ -35,6 +36,7 @@ const BusinessReferralCodeCard: React.FC<BusinessReferralCodeCardProps> = ({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(summary.businessCode);
+      trackReferralShared('business', 'copy', 'business_referral_card');
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -51,6 +53,7 @@ const BusinessReferralCodeCard: React.FC<BusinessReferralCodeCardProps> = ({
     if (navigator.share) {
       try {
         await navigator.share({ text });
+        trackReferralShared('business', 'native_share', 'business_referral_card');
         return;
       } catch {
         // fall through to copy
