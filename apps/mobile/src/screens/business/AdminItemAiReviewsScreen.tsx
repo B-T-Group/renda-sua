@@ -21,7 +21,9 @@ import {
   Text,
   TextInput,
 } from 'react-native-paper';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppImage } from '../../components/common/AppImage';
 import { StatusPill } from '../../components/common/StatusPill';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useProfileMe } from '../../hooks/useProfileMe';
@@ -43,8 +45,20 @@ import {
   categoryDefaultLabel,
   categoryLabelKey,
 } from '../../utils/itemRejectionRecovery';
+import {
+  effectiveItemAiReviewStatus,
+  isAdminOverridden,
+  itemAiReviewImageUrl,
+  type ItemAiReviewImage,
+} from '../../utils/itemAiReviewDisplay';
 
 const PAGE_SIZE = 20;
+const CARD_THUMB = 72;
+const DETAIL_THUMB = 88;
+
+type ReviewWithImages = {
+  item?: { item_images?: ItemAiReviewImage[] } | null;
+};
 
 export default function AdminItemAiReviewsScreen() {
   const { t } = useTranslation();
@@ -72,6 +86,116 @@ export default function AdminItemAiReviewsScreen() {
   const [snack, setSnack] = useState<string | null>(null);
   const openDetailRequestRef = React.useRef(0);
   const lastOpenedAtRef = React.useRef<number | undefined>(undefined);
+
+  const statusLabel = (value: string): string => {
+    switch (value) {
+      case 'approved':
+        return t('admin.items.aiReviews.statusApproved', 'Approved');
+      case 'rejected':
+        return t('admin.items.aiReviews.statusRejected', 'Rejected');
+      case 'proposal':
+        return t('admin.items.aiReviews.statusProposal', 'Proposal');
+      case 'failed':
+        return t('admin.items.aiReviews.statusFailed', 'Failed');
+      case 'requeued':
+        return t('admin.items.aiReviews.statusRequeued', 'Requeued');
+      default:
+        return value;
+    }
+  };
+
+  const statusColors = (value: string): { bg: string; fg: string } => {
+    switch (value) {
+      case 'approved':
+        return { bg: colors.success.main + '22', fg: colors.success.main };
+      case 'rejected':
+        return { bg: colors.error.main + '22', fg: colors.error.main };
+      case 'proposal':
+        return { bg: colors.warning.main + '22', fg: colors.warning.main };
+      default:
+        return { bg: colors.info.main + '22', fg: colors.info.main };
+    }
+  };
+
+  const overrideLabel = (action: string | null): string => {
+    switch (action) {
+      case 'force_approve':
+        return t('admin.items.aiReviews.overriddenApproved', 'Admin approved');
+      case 'force_reject':
+        return t('admin.items.aiReviews.overriddenRejected', 'Admin rejected');
+      case 'force_requeue':
+        return t('admin.items.aiReviews.overriddenRequeued', 'Admin requeued');
+      default:
+        return t('admin.items.aiReviews.overridden', 'Admin override');
+    }
+  };
+
+  const renderThumb = (
+    images: ItemAiReviewImage[] | undefined,
+    size: number,
+    key: string
+  ) => {
+    const uri = itemAiReviewImageUrl(images?.[0]);
+    const frame = {
+      width: size,
+      height: size,
+      borderRadius: borderRadius.sm,
+      borderWidth: 1,
+      borderColor: colors.divider,
+      backgroundColor: colors.pageBackground,
+    };
+    if (!uri) {
+      return (
+        <View
+          style={[frame, styles.thumbFallback]}
+          accessibilityLabel={t('admin.items.aiReviews.noImage', 'No image')}
+        >
+          <MaterialCommunityIcons
+            name="image-off-outline"
+            size={Math.round(size * 0.38)}
+            color={colors.text.disabled}
+          />
+        </View>
+      );
+    }
+    return (
+      <AppImage
+        uri={uri}
+        recyclingKey={key}
+        style={frame}
+        contentFit="cover"
+        accessibilityLabel={t('admin.items.aiReviews.itemImage', 'Item image')}
+      />
+    );
+  };
+
+  const renderStatusPills = (
+    review: Pick<AdminItemAiReviewRow, 'status' | 'admin_override_action'>
+  ) => {
+    const effective = effectiveItemAiReviewStatus(review);
+    const tone = statusColors(effective);
+    const overridden = isAdminOverridden(review);
+    return (
+      <View style={styles.pillRow}>
+        <StatusPill
+          compact
+          label={statusLabel(effective)}
+          backgroundColor={tone.bg}
+          textColor={tone.fg}
+        />
+        {overridden ? (
+          <StatusPill
+            compact
+            icon="account-check-outline"
+            label={overrideLabel(review.admin_override_action)}
+            backgroundColor={colors.surface}
+            textColor={colors.text.secondary}
+            borderColor={colors.divider}
+          />
+        ) : null}
+      </View>
+    );
+  };
 
   const load = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -185,6 +309,9 @@ export default function AdminItemAiReviewsScreen() {
     );
   }
 
+  const detailImages = (detail as (AdminItemAiReviewDetail & ReviewWithImages) | null)
+    ?.item?.item_images;
+
   return (
     <View
       style={{
@@ -245,50 +372,62 @@ export default function AdminItemAiReviewsScreen() {
               {t('admin.items.aiReviews.empty', 'No AI reviews yet.')}
             </Text>
           }
-          renderItem={({ item }) => (
-            <View
-              style={[
-                styles.card,
-                shadows.sm,
-                {
-                  borderColor: colors.divider,
-                  backgroundColor: colors.surface,
-                  borderRadius: borderRadius.md,
-                  padding: spacing.md,
-                  marginBottom: spacing.sm,
-                },
-              ]}
-            >
-              <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
-                {item.item?.name ?? item.item_id}
-              </Text>
-              <Text style={{ color: colors.text.secondary, marginTop: 4 }}>
-                {item.item?.business?.name}
-              </Text>
-              <StatusPill
-                compact
-                style={{ marginTop: 8 }}
-                label={item.status}
-                backgroundColor={colors.info.main + '22'}
-                textColor={colors.info.main}
-              />
-              {item.decision_reason ? (
-                <Text
-                  numberOfLines={3}
-                  style={{ color: colors.text.secondary, marginTop: 8 }}
-                >
-                  {item.decision_reason}
+          renderItem={({ item }) => {
+            const images = (item as AdminItemAiReviewRow & ReviewWithImages).item
+              ?.item_images;
+            return (
+              <View
+                style={[
+                  styles.card,
+                  shadows.sm,
+                  {
+                    borderColor: colors.divider,
+                    backgroundColor: colors.surface,
+                    borderRadius: borderRadius.md,
+                    padding: spacing.md,
+                    marginBottom: spacing.sm,
+                  },
+                ]}
+              >
+                <View style={styles.cardRow}>
+                  {renderThumb(images, CARD_THUMB, item.id)}
+                  <View style={styles.cardBody}>
+                    <Text
+                      numberOfLines={2}
+                      style={{ color: colors.text.primary, fontWeight: '600' }}
+                    >
+                      {item.item?.name ?? item.item_id}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{ color: colors.text.secondary, marginTop: 2 }}
+                    >
+                      {item.item?.business?.name}
+                    </Text>
+                    <View style={{ marginTop: 8 }}>{renderStatusPills(item)}</View>
+                  </View>
+                </View>
+                {item.decision_reason ? (
+                  <Text
+                    numberOfLines={3}
+                    style={{ color: colors.text.secondary, marginTop: 8 }}
+                  >
+                    {item.decision_reason}
+                  </Text>
+                ) : null}
+                <Text style={{ color: colors.text.secondary, marginTop: 4, fontSize: 12 }}>
+                  {item.prompt_version}
+                  {item.admin_feedback ? ` · ${item.admin_feedback}` : ''}
+                  {isAdminOverridden(item)
+                    ? ` · ${t('admin.items.aiReviews.aiDecision', 'AI')}: ${statusLabel(item.status)}`
+                    : ''}
                 </Text>
-              ) : null}
-              <Text style={{ color: colors.text.secondary, marginTop: 4, fontSize: 12 }}>
-                {item.prompt_version}
-                {item.admin_feedback ? ` · ${item.admin_feedback}` : ''}
-              </Text>
-              <Button mode="text" onPress={() => void openDetail(item.id)}>
-                {t('admin.items.aiReviews.open', 'Review')}
-              </Button>
-            </View>
-          )}
+                <Button mode="text" onPress={() => void openDetail(item.id)}>
+                  {t('admin.items.aiReviews.open', 'Review')}
+                </Button>
+              </View>
+            );
+          }}
           ListFooterComponent={
             pagination && pagination.totalPages > 1 ? (
               <View style={styles.footer}>
@@ -315,11 +454,55 @@ export default function AdminItemAiReviewsScreen() {
           <Dialog.Title>
             {t('admin.items.aiReviews.detailTitle', 'AI decision detail')}
           </Dialog.Title>
-          <Dialog.ScrollArea style={{ maxHeight: 420 }}>
+          <Dialog.ScrollArea style={{ maxHeight: 460 }}>
             <ScrollView>
-              <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
-                {detail?.item?.name}
-              </Text>
+              {detail ? (
+                <View style={[styles.cardRow, { marginBottom: spacing.sm }]}>
+                  {detailImages && detailImages.length > 1 ? (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 8 }}
+                      style={{ flexGrow: 0 }}
+                    >
+                      {detailImages.map((img, idx) => (
+                        <View key={img.id ?? idx}>
+                          {renderThumb([img], DETAIL_THUMB, `${detail.id}-${idx}`)}
+                        </View>
+                      ))}
+                    </ScrollView>
+                  ) : (
+                    renderThumb(detailImages, DETAIL_THUMB, detail.id)
+                  )}
+                  {!(detailImages && detailImages.length > 1) ? (
+                    <View style={styles.cardBody}>
+                      <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
+                        {detail.item?.name}
+                      </Text>
+                      <Text
+                        numberOfLines={1}
+                        style={{ color: colors.text.secondary, marginTop: 2 }}
+                      >
+                        {detail.item?.business?.name}
+                      </Text>
+                      <View style={{ marginTop: 8 }}>{renderStatusPills(detail)}</View>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+              {detail && detailImages && detailImages.length > 1 ? (
+                <View style={{ marginBottom: spacing.sm }}>
+                  <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
+                    {detail.item?.name}
+                  </Text>
+                  <View style={{ marginTop: 8 }}>{renderStatusPills(detail)}</View>
+                </View>
+              ) : null}
+              {detail && isAdminOverridden(detail) ? (
+                <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
+                  {`${t('admin.items.aiReviews.aiDecision', 'AI')}: ${statusLabel(detail.status)}`}
+                </Text>
+              ) : null}
               <Text style={{ color: colors.text.secondary, marginTop: 8 }}>
                 {detail?.decision_reason}
               </Text>
@@ -384,6 +567,10 @@ export default function AdminItemAiReviewsScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: 1 },
+  cardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  cardBody: { flex: 1, minWidth: 0 },
+  thumbFallback: { alignItems: 'center', justifyContent: 'center' },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
