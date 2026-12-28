@@ -1702,7 +1702,8 @@
       "businesses": "Businesses",
       "account": "Account",
       "pay": "Money",
-      "agentOrders": "Orders"
+      "agentOrders": "Orders",
+      "dashboard": "Home"
     }
   },
   "public": {
