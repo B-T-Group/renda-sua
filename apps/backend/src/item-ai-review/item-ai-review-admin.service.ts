@@ -108,10 +108,8 @@ export class ItemAiReviewAdminService {
         HttpStatus.BAD_REQUEST
       );
     }
-    await this.hasura.executeMutation(Q.SET_AI_REVIEW_OVERRIDE, {
-      id: reviewId,
-      action: dto.action,
-    });
+    // Apply the item change first, then record the override, so a failed
+    // approval/rejection never marks the review as overridden.
     if (dto.action === 'force_approve') {
       await this.forceApprove(review, adminUserId);
     } else if (dto.action === 'force_reject') {
@@ -119,6 +117,10 @@ export class ItemAiReviewAdminService {
     } else {
       await this.forceRequeue(review.item_id);
     }
+    await this.hasura.executeMutation(Q.SET_AI_REVIEW_OVERRIDE, {
+      id: reviewId,
+      action: dto.action,
+    });
     return { success: true };
   }
 
@@ -129,7 +131,27 @@ export class ItemAiReviewAdminService {
   }): Record<string, unknown> {
     const and: Record<string, unknown>[] = [{ status: { _neq: 'running' } }];
     const status = (params.status || 'all').toLowerCase();
-    if (status !== 'all') {
+    // Tabs filter on the effective decision: an admin override replaces the
+    // original AI status (which is kept for prompt-tuning audit).
+    const notOverridden = {
+      _or: [
+        { admin_override_action: { _is_null: true } },
+        { admin_override_action: { _eq: 'none' } },
+      ],
+    };
+    if (status === 'approved' || status === 'rejected') {
+      const overrideAction =
+        status === 'approved' ? 'force_approve' : 'force_reject';
+      and.push({
+        _or: [
+          { admin_override_action: { _eq: overrideAction } },
+          { _and: [{ status: { _eq: status } }, notOverridden] },
+        ],
+      });
+    } else if (status === 'proposal' || status === 'failed') {
+      and.push({ status: { _eq: status } });
+      and.push(notOverridden);
+    } else if (status !== 'all') {
       and.push({ status: { _eq: status } });
     }
     if (params.adminFeedback === 'agree' || params.adminFeedback === 'disagree') {
