@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DiasporaConfig, StripeConfig } from '../config/configuration';
 import {
@@ -6,6 +6,7 @@ import {
   trustedPayerCountry,
 } from '../diaspora/diaspora-order.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { CountryOnboardingService } from '../locations/country-onboarding.service';
 
 export type PaymentRail = 'stripe' | 'mobile_money';
 
@@ -41,8 +42,21 @@ export class PaymentRoutingService {
 
   constructor(
     private readonly hasuraService: HasuraSystemService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Optional()
+    private readonly countryOnboardingService?: CountryOnboardingService
   ) {}
+
+  private async isStripeCountryAllowed(code: string): Promise<boolean> {
+    if (this.enabledCountries.includes(code)) return true;
+    if (!this.countryOnboardingService) return false;
+    try {
+      const cfg = await this.countryOnboardingService.getConfigForCountry(code);
+      return cfg?.paymentRail === 'stripe';
+    } catch {
+      return false;
+    }
+  }
 
   private get enabledCountries(): string[] {
     return (
@@ -60,7 +74,7 @@ export class PaymentRoutingService {
   ): Promise<PaymentRail> {
     if (!countryCode) return 'mobile_money';
     const code = countryCode.trim().toUpperCase();
-    if (!this.enabledCountries.includes(code)) return 'mobile_money';
+    if (!(await this.isStripeCountryAllowed(code))) return 'mobile_money';
     const query = `
       query StripeEnabledForCountry($country: bpchar!) {
         supported_payment_systems(
@@ -121,10 +135,15 @@ export class PaymentRoutingService {
       });
       const rows: Array<{ name?: string | null }> =
         response?.supported_payment_systems ?? [];
+      const stripeAllowed = rows.some(
+        (r) => String(r.name ?? '').trim().toLowerCase() === 'stripe'
+      )
+        ? await this.isStripeCountryAllowed(code)
+        : false;
       return rows.some((row) => {
         const name = String(row.name ?? '').trim().toLowerCase();
         if (!name) return false;
-        if (name === 'stripe') return this.enabledCountries.includes(code);
+        if (name === 'stripe') return stripeAllowed;
         return true;
       });
     } catch (error: any) {
@@ -218,7 +237,17 @@ export class PaymentRoutingService {
     if (this.diasporaConfig?.enabled === false) return false;
     const code = payerCountry?.trim().toUpperCase();
     if (!code || code.length !== 2) return false;
-    if (!this.diasporaPayerCountries.includes(code)) return false;
+    const cfg = this.countryOnboardingService
+      ? await this.countryOnboardingService
+          .getConfigForCountry(code)
+          .catch(() => null)
+      : null;
+    if (
+      !this.diasporaPayerCountries.includes(code) &&
+      !cfg?.diasporaPayerEnabled
+    ) {
+      return false;
+    }
     return (await this.resolveRailForCountry(code)) === 'stripe';
   }
 

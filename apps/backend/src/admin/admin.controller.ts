@@ -1,5 +1,6 @@
 import {
   Body,
+  Headers,
   Controller,
   Get,
   HttpCode,
@@ -33,9 +34,11 @@ import {
 import { GeoScopeService } from '../rbac/geo-scope.service';
 import { ApplicationSetupService } from './application-setup.service';
 import { CountryOnboardingService } from './country-onboarding.service';
+import { CountryOnboardingWizardService } from './country-onboarding-wizard.service';
 import { BusinessLocationTransferService } from '../business-items/business-location-transfer.service';
 import { BusinessVerificationService } from '../business-verification/business-verification.service';
 import type { CountryOnboardingConfigDto } from './dto/country-onboarding.dto';
+import type { OnboardCountryRequestDto } from './dto/country-onboarding-wizard.dto';
 import { RejectRentalListingDto } from './dto/rental-listing-moderation.dto';
 import {
   MessageBusinessAboutItemDto,
@@ -94,6 +97,7 @@ export class AdminController {
     private readonly itemAiReviewAdminService: ItemAiReviewAdminService,
     private readonly applicationSetupService: ApplicationSetupService,
     private readonly countryOnboardingService: CountryOnboardingService,
+    private readonly countryOnboardingWizardService: CountryOnboardingWizardService,
     private readonly transferService: BusinessLocationTransferService,
     private readonly threadsService: ThreadsService,
     private readonly aiImageCleanupService: AiImageCleanupService,
@@ -1500,6 +1504,107 @@ export class AdminController {
         error: error.message || 'Failed to save delivery pricing',
       };
     }
+  }
+
+
+  @Get('countries')
+  @RequirePermissions(PlatformPermissions.CONFIG_COUNTRY_ONBOARDING)
+  @ApiOperation({
+    summary: 'List all onboarded countries and latest onboarding run',
+  })
+  async listAdminCountries(@Req() request: RequestWithUser) {
+    await this.countryOnboardingWizardService.assertGlobalOnboardingAccess(
+      request.user?.id
+    );
+    const countries = await this.countryOnboardingWizardService.listCountries();
+    return { success: true, countries };
+  }
+
+  @Post('countries/onboard')
+  @RequirePermissions(PlatformPermissions.CONFIG_COUNTRY_ONBOARDING)
+  @ApiOperation({
+    summary: 'Dry-run or commit full onboarding for a new or existing country',
+    description:
+      'Idempotently creates all country configuration, pricing, delivery, payment rail (auto-enabling Cash at Pickup for non-Stripe rails), referral grid, and HQ account defaults inside a single transaction.',
+  })
+  async onboardCountry(
+    @Body() body: OnboardCountryRequestDto,
+    @Req() request: RequestWithUser,
+    @Headers('idempotency-key') idempotencyKey?: string
+  ) {
+    await this.countryOnboardingWizardService.assertGlobalOnboardingAccess(
+      request.user?.id
+    );
+    const data = await this.countryOnboardingWizardService.onboardCountry(
+      body,
+      request.user?.id,
+      idempotencyKey
+    );
+    return { success: true, data };
+  }
+
+  @Post('countries/:countryCode/launch')
+  @RequirePermissions(PlatformPermissions.CONFIG_COUNTRY_ONBOARDING)
+  @ApiOperation({
+    summary: 'Launch a preview or paused country live',
+  })
+  async launchCountry(
+    @Param('countryCode') countryCode: string,
+    @Req() request: RequestWithUser,
+    @Headers('idempotency-key') idempotencyKey?: string
+  ) {
+    await this.countryOnboardingWizardService.assertGlobalOnboardingAccess(
+      request.user?.id
+    );
+    const data = await this.countryOnboardingWizardService.launchCountry(
+      countryCode,
+      request.user?.id,
+      idempotencyKey
+    );
+    return { success: true, data };
+  }
+
+  @Post('countries/:countryCode/pause')
+  @RequirePermissions(PlatformPermissions.CONFIG_COUNTRY_ONBOARDING)
+  @ApiOperation({
+    summary: 'Pause a live country (hides country and closes signup while retaining all data)',
+  })
+  async pauseCountry(
+    @Param('countryCode') countryCode: string,
+    @Req() request: RequestWithUser,
+    @Headers('idempotency-key') idempotencyKey?: string
+  ) {
+    await this.countryOnboardingWizardService.assertGlobalOnboardingAccess(
+      request.user?.id
+    );
+    const data = await this.countryOnboardingWizardService.pauseCountry(
+      countryCode,
+      request.user?.id,
+      idempotencyKey
+    );
+    return { success: true, data };
+  }
+
+  @Post('countries/:countryCode/rollback')
+  @RequirePermissions(PlatformPermissions.CONFIG_COUNTRY_ONBOARDING)
+  @ApiOperation({
+    summary: 'Roll back a preview country that has no users or orders',
+  })
+  async rollbackPreviewCountry(
+    @Param('countryCode') countryCode: string,
+    @Req() request: RequestWithUser,
+    @Headers('idempotency-key') idempotencyKey?: string
+  ) {
+    await this.countryOnboardingWizardService.assertGlobalOnboardingAccess(
+      request.user?.id
+    );
+    const data =
+      await this.countryOnboardingWizardService.rollbackPreviewCountry(
+        countryCode,
+        request.user?.id,
+        idempotencyKey
+      );
+    return { success: true, data };
   }
 
   @Get('country-onboarding/:countryCode')

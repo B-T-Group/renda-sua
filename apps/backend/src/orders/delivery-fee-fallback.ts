@@ -6,6 +6,7 @@ export const CFA_DELIVERY_FALLBACK_COUNTRIES = [
   'BJ',
   'CI',
   'CG',
+  'SN',
 ] as const;
 
 export type CfaDeliveryFallbackCountry =
