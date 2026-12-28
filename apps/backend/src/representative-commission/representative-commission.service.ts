@@ -286,17 +286,16 @@ export class RepresentativeCommissionService {
   }
 
   private async insertAccrual(order: AccrualOrder, business: ReferredBusiness): Promise<void> {
+    // Recorded for audit only: self-purchases earn the same commission.
     const selfPurchase = order.clientUserId != null && order.clientUserId === business.agent_user_id;
     const uncollected = uncollectedDeliveryAmount(order);
     // No transaction costs are deducted today. uncollected delivery is kept on
     // the accrual only as an audit record.
-    const eligible = selfPurchase
-      ? 0
-      : computeRendasuaNetProfit({
-          itemCommission: order.itemCommission,
-          deductibleCosts: order.deductibleCosts ?? 0,
-          currency: order.currency,
-        });
+    const eligible = computeRendasuaNetProfit({
+      itemCommission: order.itemCommission,
+      deductibleCosts: order.deductibleCosts ?? 0,
+      currency: order.currency,
+    });
     await this.hasura.executeQuery(insertAccrualMutation(), {
       object: accrualObject(order, business, uncollected, eligible, selfPurchase),
     });
@@ -635,9 +634,8 @@ export class RepresentativeCommissionService {
 
 function addOpenAccrual(
   sum: { eligible: number; gmv: number },
-  row: { eligible_amount: unknown; gmv_amount: unknown; self_purchase: boolean }
+  row: { eligible_amount: unknown; gmv_amount: unknown }
 ) {
-  if (row.self_purchase) return sum;
   return {
     eligible: sum.eligible + Number(row.eligible_amount ?? 0),
     gmv: sum.gmv + Number(row.gmv_amount ?? 0),
@@ -669,7 +667,7 @@ function accrualObject(
     item_commission: order.itemCommission,
     uncollected_delivery: uncollected,
     eligible_amount: eligible,
-    gmv_amount: selfPurchase ? 0 : Math.max(0, order.subtotal),
+    gmv_amount: Math.max(0, order.subtotal),
     self_purchase: selfPurchase,
     status: 'open',
   };
@@ -916,7 +914,7 @@ function sumAccrualsQuery(): string {
       representative_commission_accruals(where: {
         agent_id: { _eq: $agentId }, currency: { _eq: $currency }, status: { _eq: "open" },
         order: { current_status: { _in: [complete, delivered] }, completed_at: { _gte: $start, _lt: $end } }
-      }) { eligible_amount gmv_amount self_purchase }
+      }) { eligible_amount gmv_amount }
     }
   `;
 }
@@ -926,7 +924,7 @@ function statementAccrualsQuery(): string {
     query StatementPortfolioAccruals($statementId: uuid!) {
       representative_commission_accruals(where: {
         statement_id: { _eq: $statementId }, status: { _eq: "closed" }
-      }) { eligible_amount gmv_amount self_purchase }
+      }) { eligible_amount gmv_amount }
     }
   `;
 }
