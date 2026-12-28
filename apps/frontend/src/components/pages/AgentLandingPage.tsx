@@ -384,6 +384,18 @@ const AgentLandingPage: React.FC = () => {
           </Box>
         </Container>
       </Box>
+      <RelatedPagesSection
+        breadcrumbs={[
+          { label: t('nav.home', 'Home'), to: '/' },
+          { label: t('nav.becomeAgent', 'Become an Agent') },
+        ]}
+        links={[
+          { to: '/for-business', title: t('nav.forBusiness', 'For Business'), description: t('seo.relatedPages.forBusinessDesc', 'Refer local shops and earn 10% of Rendasua net profit on their orders.') },
+          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'See how Rendasua commission works across Africa and Canada.') },
+          { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read agent onboarding, payout, and delivery FAQs.') },
+          { to: '/support', title: t('footer.support', 'Support'), description: t('seo.relatedPages.supportDesc', 'Reach our support team anytime by phone, email, or WhatsApp.') },
+        ]}
+      />
     </Box>
   );
 };
@@ -490,22 +502,9 @@ function HeroMock() {
             Accept
           </text>
         </svg>
-            <RelatedPagesSection
-        breadcrumbs={[
-          { label: t('nav.home', 'Home'), to: '/' },
-          { label: t('nav.becomeAgent', 'Become an Agent') },
-        ]}
-        links={[
-          { to: '/for-business', title: t('nav.forBusiness', 'For Business'), description: t('seo.relatedPages.forBusinessDesc', 'Refer local shops and earn 10% of Rendasua net profit on their orders.') },
-          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'See how Rendasua commission works across Africa and Canada.') },
-          { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read agent onboarding, payout, and delivery FAQs.') },
-          { to: '/support', title: t('footer.support', 'Support'), description: t('seo.relatedPages.supportDesc', 'Reach our support team anytime by phone, email, or WhatsApp.') },
-        ]}
-      />
-</Box>
+      </Box>
     </motion.div>
   );
 }
 
-// RelatedPagesSection wired inside component
 export default AgentLandingPage;
