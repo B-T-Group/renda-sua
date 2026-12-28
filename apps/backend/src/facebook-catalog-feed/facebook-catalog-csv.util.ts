@@ -1,5 +1,6 @@
 import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
 import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
+import { metaFeedExclusionReason } from './facebook-catalog-policy.util';
 
 const FACEBOOK_CATALOG_HEADERS = [
   'id',
@@ -104,6 +105,7 @@ type ItemTagLike = {
 };
 
 type ItemSubCategoryLike = {
+  name?: string | null;
   google_product_category?: string | number | null;
   fb_product_category?: number | null;
   item_category?: { name?: string | null } | null;
@@ -139,6 +141,7 @@ export type FeedInventoryRow = {
   } | null;
   item?: {
     name?: string | null;
+    stripe_tax_code_id?: string | null;
     description?: string | null;
     price?: number | null;
     currency?: string | null;
@@ -438,6 +441,7 @@ export function buildFacebookCatalogRowsFromInventories(input: {
   const rows: FacebookCatalogRow[] = [];
   for (const inv of input.inventories ?? []) {
     if (!inv?.id) continue;
+    if (metaFeedExclusionReason(inv.item)) continue;
     rows.push(
       buildRow(inv, origin, {
         defaultCurrencyCode,
