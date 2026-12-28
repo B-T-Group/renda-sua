@@ -1934,6 +1934,8 @@ function completedPortfolioOrderQuery(): string {
         current_status
         completed_at
         pricing_version
+        merchant_items_subtotal
+        commission_amount
         commission_rate_bps
         delivery_fee_waived
         base_delivery_fee

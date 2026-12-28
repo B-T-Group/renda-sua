@@ -103,6 +103,37 @@ describe('CommissionsService portfolio accrual', () => {
     );
   });
 
+  it('accrues saved commission_amount on net-priced added_to_price completion, not subtotal × rate', async () => {
+    const service = createService();
+    const configsSpy = jest.spyOn(service, 'getCommissionConfigs').mockResolvedValue(configs(7));
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('CompletedPortfolioOrder')) {
+        expect(query).toContain('commission_amount');
+        expect(query).toContain('merchant_items_subtotal');
+        return {
+          orders_by_pk: completedOrder({
+            current_status: 'delivered',
+            pricing_version: 2,
+            subtotal: 10700,
+            merchant_items_subtotal: 10000,
+            commission_amount: 700,
+            commission_rate_bps: 700,
+          }),
+        };
+      }
+      return { businesses_by_pk: { referring_agent: { user_id: 'agent-user' } } };
+    });
+    await service.accruePortfolioForCompletedOrder('order-1');
+    expect(portfolio.accrue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'order-1',
+        subtotal: 10700,
+        itemCommission: 700,
+      })
+    );
+    expect(configsSpy).not.toHaveBeenCalled();
+  });
+
   it('defaults a missing agent country to CM and ignores a non-numeric subtotal', async () => {
     const service = createService();
     const configsSpy = jest.spyOn(service, 'getCommissionConfigs').mockResolvedValue(configs(10));
