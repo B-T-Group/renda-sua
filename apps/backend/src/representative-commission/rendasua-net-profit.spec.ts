@@ -121,14 +121,14 @@ describe('Rendasua net profit referral commission', () => {
   );
 
   it.each(['XAF', 'CAD', 'XOF', 'CDF', 'EUR'])(
-    'defaults %s to a flat ten percent without premiums and keeps the holdback',
+    'defaults %s to a flat ten percent without premiums or holdback',
     (currency) => {
       expect(defaultCommissionGrid(currency)).toEqual(
         expect.objectContaining({
           basePercent: 10,
           capPercent: 10,
-          holdPercent: 10,
-          holdDays: 90,
+          holdPercent: 0,
+          holdDays: 0,
           activationAmount: 0,
           fastStartAmount: 0,
           quarterlyAmount: 0,

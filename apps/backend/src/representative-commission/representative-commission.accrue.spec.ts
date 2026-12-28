@@ -26,7 +26,7 @@ describe('RepresentativeCommissionService.accrue', () => {
     ),
   };
   const grids = { loadFor: jest.fn() };
-  const accounts = {};
+  const accounts = { registerDepositIfNotExists: jest.fn().mockResolvedValue({ success: true }) };
   const service = new RepresentativeCommissionService(
     hasura as never,
     configurations as never,
@@ -36,6 +36,7 @@ describe('RepresentativeCommissionService.accrue', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    accounts.registerDepositIfNotExists.mockResolvedValue({ success: true });
     configurations.getConfigurationByKey.mockResolvedValue({
       boolean_value: true,
       status: 'active',
@@ -62,6 +63,12 @@ describe('RepresentativeCommissionService.accrue', () => {
       }
       if (query.includes('InsertPortfolioAccrual')) {
         return { insert_representative_commission_accruals_one: { id: 'acc-1' } };
+      }
+      if (query.includes('PortfolioAgentAccount')) {
+        return { agents_by_pk: { user: { accounts: [{ id: 'acct-1' }] } } };
+      }
+      if (query.includes('MarkPortfolioAccrualCredited')) {
+        return { update_representative_commission_accruals: { affected_rows: 1 } };
       }
       throw new Error(`unexpected query ${query.slice(0, 60)}`);
     });

@@ -15,10 +15,14 @@ import { defaultCommissionGrid, RepresentativeCommissionGridService, type Stored
 import {
   computeStatement,
   registrationsNeeded,
+  roundGridAmount,
   uncollectedDeliveryAmount,
   type StatementMath,
 } from './representative-commission.rules';
-import { computeRendasuaNetProfit } from './rendasua-net-profit';
+import {
+  computeReferralCommission,
+  computeRendasuaNetProfit,
+} from './rendasua-net-profit';
 import {
   livePortfolioPending,
   portfolioTotalsFromSums,
@@ -107,7 +111,7 @@ export class RepresentativeCommissionService {
     const grid =
       (await this.grids.loadFor(order.currency, at)) ?? defaultCommissionGrid(order.currency);
     if (await this.blocked(business, grid, order.completedAt)) return;
-    await this.insertAccrual(order, business);
+    await this.accrueAndCredit(order, business);
   }
 
   async replacesLegacy(
@@ -154,16 +158,21 @@ export class RepresentativeCommissionService {
     if (!grid) return null;
     const saved = await this.loadStatement(agentId, currency, period.start);
     const release = saved?.id ? await this.holdReleaseFor(saved.id) : null;
-    const month = saved
-      ? monthFromStatement(saved, grid, release)
-      : (await this.liveMonth(agentId, currency, period, grid)).month;
-    return { view: viewFrom(grid, month), stored: Boolean(saved) };
+    if (saved) {
+      const month = monthFromStatement(saved, grid, release);
+      return { view: viewFrom(grid, month), stored: true, openPending: 0 };
+    }
+    const openMonth = (await this.liveMonth(agentId, currency, period, grid)).month;
+    const credited = await this.sumCreditedAccruals(agentId, currency, period);
+    const month = mergeCreditedMonth(openMonth, credited, currency);
+    const openPending = livePortfolioPending(false, openMonth);
+    return { view: viewFrom(grid, month), stored: false, openPending };
   }
 
   private async livePending(agentId: string, currency: string, country: string | null) {
     try {
       const current = await this.currentMonth(agentId, currency, country);
-      return livePortfolioPending(Boolean(current?.stored), current?.view.month ?? null);
+      return current?.openPending ?? 0;
     } catch (error: any) {
       this.logger.warn(`Portfolio live month skipped: ${error.message}`);
       return 0;
@@ -285,7 +294,7 @@ export class RepresentativeCommissionService {
     return true;
   }
 
-  private async insertAccrual(order: AccrualOrder, business: ReferredBusiness): Promise<void> {
+  private async accrueAndCredit(order: AccrualOrder, business: ReferredBusiness): Promise<void> {
     // Recorded for audit only: self-purchases earn the same commission.
     const selfPurchase = order.clientUserId != null && order.clientUserId === business.agent_user_id;
     const uncollected = uncollectedDeliveryAmount(order);
@@ -296,8 +305,76 @@ export class RepresentativeCommissionService {
       deductibleCosts: order.deductibleCosts ?? 0,
       currency: order.currency,
     });
-    await this.hasura.executeQuery(insertAccrualMutation(), {
-      object: accrualObject(order, business, uncollected, eligible, selfPurchase),
+    const commission = computeReferralCommission({
+      itemCommission: order.itemCommission,
+      deductibleCosts: order.deductibleCosts ?? 0,
+      currency: order.currency,
+    });
+    const insertedId = await this.insertAccrual(
+      order,
+      business,
+      uncollected,
+      eligible,
+      commission,
+      selfPurchase
+    );
+    if (insertedId && commission <= 0) return;
+
+    let amountToCredit = commission;
+    if (!insertedId) {
+      const existing = await this.loadAccrualByOrder(order.orderId);
+      if (!existing || existing.status !== 'open') return;
+      const storedCommission = Number(existing.commission_amount ?? 0);
+      amountToCredit = storedCommission > 0 ? storedCommission : commission;
+      if (amountToCredit <= 0) {
+        await this.markAccrualCredited(order.orderId, 0);
+        return;
+      }
+    }
+
+    const accountId = await this.personalAccount(business.referred_by_agent_id, order.currency);
+    if (!accountId) {
+      this.logger.error(
+        `Referring agent ${business.referred_by_agent_id} has no active personal ${order.currency} wallet for order ${order.orderId}; accrual remains open`
+      );
+      return;
+    }
+
+    const paid = await this.credit(accountId, amountToCredit, `portfolio:order:${order.orderId}`);
+    if (!paid) {
+      this.logger.error(
+        `Immediate portfolio commission deposit failed for agent ${business.referred_by_agent_id} order ${order.orderId}; accrual remains open`
+      );
+      return;
+    }
+
+    await this.markAccrualCredited(order.orderId, amountToCredit);
+  }
+
+  private async insertAccrual(
+    order: AccrualOrder,
+    business: ReferredBusiness,
+    uncollected: number,
+    eligible: number,
+    commission: number,
+    selfPurchase: boolean
+  ): Promise<string | null> {
+    const result = await this.hasura.executeQuery(insertAccrualMutation(), {
+      object: accrualObject(order, business, uncollected, eligible, commission, selfPurchase),
+    });
+    return result?.insert_representative_commission_accruals_one?.id ?? null;
+  }
+
+  private async loadAccrualByOrder(orderId: string): Promise<ExistingAccrualRow | null> {
+    const result = await this.hasura.executeQuery(accrualByOrderQuery(), { orderId });
+    return result?.representative_commission_accruals?.[0] ?? null;
+  }
+
+  private async markAccrualCredited(orderId: string, commission: number): Promise<void> {
+    await this.hasura.executeQuery(markAccrualCreditedMutation(), {
+      orderId,
+      commission,
+      at: new Date().toISOString(),
     });
   }
 
@@ -487,6 +564,25 @@ export class RepresentativeCommissionService {
     return result?.representative_commission_accruals ?? [];
   }
 
+  private async sumCreditedAccruals(
+    agentId: string,
+    currency: string,
+    period: { start: string; end: string }
+  ): Promise<CreditedPeriodTotals> {
+    const result = await this.hasura.executeQuery(creditedAccrualsQuery(), {
+      agentId,
+      currency,
+      ...periodRange(period),
+    });
+    const rows = result?.representative_commission_accruals ?? [];
+    return rows.reduce(addCreditedAccrual, {
+      eligible: 0,
+      gmv: 0,
+      commission: 0,
+      count: 0,
+    });
+  }
+
   private async countRegistrations(
     agentId: string,
     period: { start: string; end: string }
@@ -657,8 +753,10 @@ function accrualObject(
   business: ReferredBusiness,
   uncollected: number,
   eligible: number,
+  commission: number,
   selfPurchase: boolean
 ) {
+  const zeroCommission = commission <= 0;
   return {
     order_id: order.orderId,
     agent_id: business.referred_by_agent_id,
@@ -668,8 +766,52 @@ function accrualObject(
     uncollected_delivery: uncollected,
     eligible_amount: eligible,
     gmv_amount: Math.max(0, order.subtotal),
+    commission_amount: commission,
     self_purchase: selfPurchase,
-    status: 'open',
+    status: zeroCommission ? 'credited' : 'open',
+    credited_at: zeroCommission ? new Date().toISOString() : null,
+  };
+}
+
+interface ExistingAccrualRow {
+  id: string;
+  status: string;
+  commission_amount?: unknown;
+}
+
+interface CreditedPeriodTotals {
+  eligible: number;
+  gmv: number;
+  commission: number;
+  count: number;
+}
+
+function addCreditedAccrual(
+  sum: CreditedPeriodTotals,
+  row: { eligible_amount?: unknown; gmv_amount?: unknown; commission_amount?: unknown }
+): CreditedPeriodTotals {
+  return {
+    eligible: sum.eligible + Number(row.eligible_amount ?? 0),
+    gmv: sum.gmv + Number(row.gmv_amount ?? 0),
+    commission: sum.commission + Number(row.commission_amount ?? 0),
+    count: sum.count + 1,
+  };
+}
+
+function mergeCreditedMonth(
+  openMonth: PortfolioCommissionMonth,
+  credited: CreditedPeriodTotals,
+  currency: string
+): PortfolioCommissionMonth {
+  if (credited.count <= 0) return openMonth;
+  const hasOpen = openMonth.payableAmount > 0 || openMonth.holdAmount > 0;
+  return {
+    ...openMonth,
+    gmv: openMonth.gmv + credited.gmv,
+    eligible: openMonth.eligible + credited.eligible,
+    baseAmount: roundGridAmount(openMonth.baseAmount + credited.commission, currency),
+    payableAmount: roundGridAmount(openMonth.payableAmount + credited.commission, currency),
+    status: hasOpen ? 'open' : 'credited',
   };
 }
 
@@ -913,8 +1055,44 @@ function sumAccrualsQuery(): string {
     ) {
       representative_commission_accruals(where: {
         agent_id: { _eq: $agentId }, currency: { _eq: $currency }, status: { _eq: "open" },
+        credited_at: { _is_null: true },
         order: { current_status: { _in: [complete, delivered] }, completed_at: { _gte: $start, _lt: $end } }
       }) { eligible_amount gmv_amount }
+    }
+  `;
+}
+
+function creditedAccrualsQuery(): string {
+  return `
+    query CreditedPortfolioAccruals(
+      $agentId: uuid!, $currency: currency_enum!, $start: timestamptz!, $end: timestamptz!
+    ) {
+      representative_commission_accruals(where: {
+        agent_id: { _eq: $agentId }, currency: { _eq: $currency }, status: { _eq: "credited" },
+        order: { current_status: { _in: [complete, delivered] }, completed_at: { _gte: $start, _lt: $end } }
+      }) { eligible_amount gmv_amount commission_amount }
+    }
+  `;
+}
+
+function accrualByOrderQuery(): string {
+  return `
+    query ExistingPortfolioAccrual($orderId: uuid!) {
+      representative_commission_accruals(
+        where: { order_id: { _eq: $orderId } }
+        limit: 1
+      ) { id status commission_amount }
+    }
+  `;
+}
+
+function markAccrualCreditedMutation(): string {
+  return `
+    mutation MarkPortfolioAccrualCredited($orderId: uuid!, $commission: numeric!, $at: timestamptz!) {
+      update_representative_commission_accruals(
+        where: { order_id: { _eq: $orderId }, status: { _eq: "open" } }
+        _set: { status: "credited", commission_amount: $commission, credited_at: $at }
+      ) { affected_rows }
     }
   `;
 }
@@ -945,6 +1123,7 @@ function agentsInPeriodQuery(): string {
     query AgentsInPortfolioPeriod($start: timestamptz!, $end: timestamptz!) {
       representative_commission_accruals(where: {
         status: { _eq: "open" }
+        credited_at: { _is_null: true }
         order: { current_status: { _in: [complete, delivered] }, completed_at: { _gte: $start, _lt: $end } }
       }) { agent_id currency }
     }
@@ -1037,6 +1216,7 @@ function attachAccrualsMutation(): string {
       update_representative_commission_accruals(
         where: {
           agent_id: { _eq: $agentId }, currency: { _eq: $currency }, status: { _eq: "open" },
+          credited_at: { _is_null: true },
           order: { current_status: { _in: [complete, delivered] }, completed_at: { _gte: $start, _lt: $end } }
         }
         _set: { status: "closed", statement_id: $statementId }
@@ -1090,6 +1270,9 @@ function portfolioPaidQuery(): string {
       holds: representative_commission_holds_aggregate(where: {
         agent_id: { _eq: $agentId }, currency: { _eq: $currency }, status: { _eq: "released" }
       }) { aggregate { sum { amount } } }
+      directAccruals: representative_commission_accruals_aggregate(where: {
+        agent_id: { _eq: $agentId }, currency: { _eq: $currency }, status: { _eq: "credited" }
+      }) { aggregate { sum { commission_amount } } }
     }
   `;
 }

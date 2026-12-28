@@ -1,4 +1,5 @@
 import { readFileSync } from 'fs';
+import { referralReferenceUuid } from '../referrals/referral-pyramid.util';
 import { join } from 'path';
 import {
   defaultCommissionGrid,
@@ -72,8 +73,8 @@ describe('referring agent commission in every market', () => {
       });
       expect(monthly.baseAmount).toBe(400);
       expect(monthly.growthAmount).toBe(0);
-      expect(monthly.payableAmount).toBe(360);
-      expect(monthly.holdAmount).toBe(40);
+      expect(monthly.payableAmount).toBe(400);
+      expect(monthly.holdAmount).toBe(0);
     }
   );
 
@@ -130,18 +131,28 @@ describe('referring agent commission in every market', () => {
         },
         AgentContractEnd: { agent_contracts: [] },
         InsertPortfolioAccrual: (vars: { object: Record<string, unknown> }) => {
-          accrual = vars.object;
+          accrual = { ...vars.object };
           return {
             insert_representative_commission_accruals_one: { id: 'acc-1' },
           };
         },
-        AgentsInPortfolioPeriod: {
-          representative_commission_accruals: [
-            { agent_id: 'agent-1', currency },
-          ],
+        MarkPortfolioAccrualCredited: (vars: { commission: number; at: string }) => {
+          if (accrual) {
+            accrual.status = 'credited';
+            accrual.commission_amount = vars.commission;
+            accrual.credited_at = vars.at;
+          }
+          return { update_representative_commission_accruals: { affected_rows: 1 } };
         },
+        AgentsInPortfolioPeriod: () => ({
+          representative_commission_accruals:
+            accrual && accrual.status === 'open'
+              ? [{ agent_id: 'agent-1', currency }]
+              : [],
+        }),
         SumPortfolioAccruals: () => ({
-          representative_commission_accruals: accrual ? [accrual] : [],
+          representative_commission_accruals:
+            accrual && accrual.status === 'open' ? [accrual] : [],
         }),
         LoadPortfolioStatement: () => ({
           representative_commission_statements: statement
@@ -209,27 +220,23 @@ describe('referring agent commission in every market', () => {
           currency,
           item_commission: 400,
           eligible_amount: 400,
-        })
-      );
-
-      await expect(service.closePreviousMonth()).resolves.toBe(1);
-      expect(insertedStatement(hasura)).toEqual(
-        expect.objectContaining({
-          currency,
-          grid_id: stored ? 'stored-' + currency : null,
-          base_amount: 40,
-          growth_amount: 0,
-          payable_amount: 36,
-          hold_amount: 4,
-          recruitment_amount: 0,
+          commission_amount: 40,
+          status: 'credited',
         })
       );
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(1);
-      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
-        expect.objectContaining({ accountId: 'acct-1', amount: 36 })
-      );
-      expect(named(hasura, 'InsertPortfolioPremium')).toHaveLength(0);
+      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith({
+        accountId: 'acct-1',
+        amount: 40,
+        memo: 'Portfolio commission',
+        referenceId: referralReferenceUuid('portfolio:order:order-1'),
+      });
+
+      // Month close must not pay out or create a statement for already-credited orders
       await expect(service.closePreviousMonth()).resolves.toBe(0);
+      expect(named(hasura, 'InsertPortfolioStatement')).toHaveLength(0);
+      expect(named(hasura, 'InsertPortfolioHold')).toHaveLength(0);
+      expect(named(hasura, 'InsertPortfolioPremium')).toHaveLength(0);
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(1);
     }
   );
@@ -415,9 +422,6 @@ function named(hasura: { executeQuery: jest.Mock }, token: string) {
   );
 }
 
-function insertedStatement(hasura: { executeQuery: jest.Mock }) {
-  return named(hasura, 'InsertPortfolioStatement')[0][1].object;
-}
 
 const COURIER_AT: Record<string, string> = {
   c1: '2026-09-02T10:00:00.000Z',
