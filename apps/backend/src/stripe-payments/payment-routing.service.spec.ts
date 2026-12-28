@@ -294,4 +294,47 @@ describe('PaymentRoutingService', () => {
       ).resolves.toBe('CA');
     });
   });
+
+  describe('countrySupportsBoostPayments', () => {
+    const systems = [
+      { name: 'stripe', country: 'CA' },
+      { name: ' Stripe ', country: ' us ' },
+      { name: 'freemopay', country: 'CM' },
+      { name: 'airtel', country: 'GA' },
+      { name: 'fedapay', country: 'TG' },
+      { name: 'stripe', country: 'PH' },
+    ];
+
+    it.each(['CA', ' ca ', 'US', 'CM', 'GA', 'PH'])(
+      'allows boost payments in %s when the matching rail is active',
+      (country) => {
+        expect(service.countrySupportsBoostPayments(country, systems)).toBe(true);
+      }
+    );
+
+    it.each(['TG', 'CD', 'DE', '', '   ', null, undefined])(
+      'rejects boost payments in %s',
+      (country) => {
+        expect(service.countrySupportsBoostPayments(country, systems)).toBe(false);
+      }
+    );
+
+    it('requires an active Mobile Money provider for CM and GA', () => {
+      expect(
+        service.countrySupportsBoostPayments('CM', [{ name: 'stripe', country: 'CM' }])
+      ).toBe(false);
+      expect(
+        service.countrySupportsBoostPayments('GA', [{ name: '', country: 'GA' }])
+      ).toBe(false);
+    });
+
+    it('requires Stripe to be both configured and present for a Stripe market', () => {
+      expect(
+        service.countrySupportsBoostPayments('CA', [{ name: 'freemopay', country: 'CA' }])
+      ).toBe(false);
+      expect(
+        service.countrySupportsBoostPayments('FR', [{ name: 'stripe', country: 'FR' }])
+      ).toBe(false);
+    });
+  });
 });
