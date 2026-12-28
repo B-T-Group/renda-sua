@@ -1,74 +1,86 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import Profile from './Profile';
 
 const mockPost = jest.fn();
 const mockRefetch = jest.fn();
 
+// Every mocked hook returns these module-level objects, so references stay
+// stable across renders. Profile syncs its form in useEffect(..., [profile]);
+// a fresh profile object on each render caused an infinite update loop.
+const mockT = (key: string, fallback?: unknown) =>
+  typeof fallback === 'string' ? fallback : key;
+const mockTranslation = { t: mockT, i18n: { language: 'en' } };
+const mockNavigate = jest.fn();
+const mockLocation = { key: 'default', pathname: '/profile' };
+const mockProfile = {
+  id: 'user-1',
+  first_name: 'Samuel',
+  last_name: 'Besong',
+  email: 'samuel@example.com',
+  phone_number: '+237600000000',
+  addresses: [{ country: 'CM', is_primary: true }],
+};
+const mockPersonas = ['client'];
+const mockUserProfileContext = {
+  profile: mockProfile,
+  loading: false,
+  error: null,
+  successMessage: null,
+  errorMessage: null,
+  updateProfile: jest.fn(),
+  updateProfilePicture: jest.fn(),
+  clearMessages: jest.fn(),
+  refetch: mockRefetch,
+  personas: mockPersonas,
+  userType: 'client',
+};
+const mockApiClient = { post: mockPost, patch: jest.fn(), get: jest.fn() };
+const mockVehicleTypes = { vehicleTypes: [] };
+const mockPublicBusinessPricing = {
+  pricing: {
+    countryCode: 'CM',
+    itemCommissionPercent: 7,
+    restaurantCommissionPercent: 5,
+    plans: [{ id: 'STANDARD', commissionPercent: 7 }],
+    launchPromo: null,
+  },
+  loading: false,
+  error: null,
+  refetch: jest.fn(),
+};
+const mockAgentReferralLookup = { result: null, loading: false, error: null };
+
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, fallback?: unknown) =>
-      typeof fallback === 'string' ? fallback : key,
-    i18n: { language: 'en' },
-  }),
+  useTranslation: () => mockTranslation,
 }));
 
 jest.mock('react-router-dom', () => ({
-  useNavigate: () => jest.fn(),
-  useLocation: () => ({ key: 'default', pathname: '/profile' }),
+  useNavigate: () => mockNavigate,
+  useLocation: () => mockLocation,
   Link: ({ children }: { children?: React.ReactNode }) => (
     <a href="/profile">{children}</a>
   ),
 }));
 
 jest.mock('../../contexts/UserProfileContext', () => ({
-  useUserProfileContext: () => ({
-    profile: {
-      id: 'user-1',
-      first_name: 'Samuel',
-      last_name: 'Besong',
-      email: 'samuel@example.com',
-      phone_number: '+237600000000',
-      addresses: [{ country: 'CM', is_primary: true }],
-    },
-    loading: false,
-    error: null,
-    successMessage: null,
-    errorMessage: null,
-    updateProfile: jest.fn(),
-    updateProfilePicture: jest.fn(),
-    clearMessages: jest.fn(),
-    refetch: mockRefetch,
-    personas: ['client'],
-    userType: 'client',
-  }),
+  useUserProfileContext: () => mockUserProfileContext,
 }));
 
 jest.mock('../../hooks/useApiClient', () => ({
-  useApiClient: () => ({ post: mockPost, patch: jest.fn(), get: jest.fn() }),
+  useApiClient: () => mockApiClient,
 }));
 
 jest.mock('../../hooks/useVehicleTypes', () => ({
-  useVehicleTypes: () => ({ vehicleTypes: [] }),
+  useVehicleTypes: () => mockVehicleTypes,
 }));
 
 jest.mock('../../hooks/usePublicBusinessPricing', () => ({
-  usePublicBusinessPricing: () => ({
-    pricing: {
-      countryCode: 'CM',
-      itemCommissionPercent: 7,
-      restaurantCommissionPercent: 5,
-      plans: [{ id: 'STANDARD', commissionPercent: 7 }],
-      launchPromo: null,
-    },
-    loading: false,
-    error: null,
-    refetch: jest.fn(),
-  }),
+  usePublicBusinessPricing: () => mockPublicBusinessPricing,
 }));
 
 jest.mock('../../hooks/useAgentReferralLookup', () => ({
-  useAgentReferralLookup: () => ({ result: null, loading: false, error: null }),
+  useAgentReferralLookup: () => mockAgentReferralLookup,
 }));
 
 jest.mock('../../utils/roleIntroStorage', () => ({
@@ -110,6 +122,10 @@ describe('Profile add business persona', () => {
     mockRefetch.mockReset();
     mockPost.mockResolvedValue({ data: { success: true } });
     mockRefetch.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   it('renders the profile page without crashing', () => {
