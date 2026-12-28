@@ -7692,6 +7692,7 @@
     "rentals": "Rentals",
     "support": "Support",
     "forBusiness": "For Business",
+    "blog": "Blog",
     "becomeAgent": "Become an Agent",
     "downloadApp": "Download App",
     "clientTabs": {
@@ -13419,5 +13420,15 @@
     "title": "Page not found",
     "description": "That link does not match a page on Rendasua. Use the links below to browse local items, rentals, or pricing.",
     "goHome": "Go to homepage"
+  },
+  "blog": {
+    "title": "Blog",
+    "empty": "No articles yet",
+    "toc": "Table of contents",
+    "readTime": "{{count}} min read",
+    "seo": {
+      "title": "Blog — Rendasua",
+      "description": "Guides and updates from Rendasua on local shopping, rentals, delivery, and selling."
+    }
   }
 }

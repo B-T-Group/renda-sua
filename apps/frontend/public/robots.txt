@@ -17,6 +17,7 @@ Allow: /business/items/*
 
 # Sitemap location
 Sitemap: https://rendasua.com/sitemap.xml
+Sitemap: https://prod.api.rendasua.com/api/blog/sitemap.xml
 
 # Crawl delay (optional - be respectful to server)
 Crawl-delay: 1 
