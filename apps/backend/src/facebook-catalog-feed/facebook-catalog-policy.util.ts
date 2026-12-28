@@ -22,6 +22,7 @@ function has(text: string, re: RegExp): boolean {
 
 function normalize(value: string | null | undefined): string {
   return (value ?? '')
+    .replace(/\b0[.,]0+(?=\s*%|\s|$)/g, '0')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -187,6 +188,9 @@ const SAFE_ALCOHOL_PHRASES = pattern(
     '(?:liquor|wine|beer|champagne) (?:beer|wine|champagne|liquor) (?:dispensers?|glasses|cabinets?|fridges?)',
     '(?:wine|beer|alcohol|coffee) stains?',
     'holy spirits?',
+    '0 percent (?:abv|vol)',
+    '(?:beer|beer|wine|biere|vin|heineken|lager) 0 percent',
+    '0 percent (?:beer|wine|biere|vin|lager)',
   ],
   true
 );
@@ -374,6 +378,7 @@ const CATEGORY_ONLY: Array<[MetaFeedExclusionReason, RegExp]> = [
 
 function clauses(value: string | null | undefined): string[] {
   return (value ?? '')
+    .replace(/\b0[.,]0+(?=\s*%|\s|$)/g, '0')
     .split(/[.!?;\n\r|]+/)
     .map(normalize)
     .filter(Boolean);
@@ -385,9 +390,19 @@ function withoutSafeAlcohol(text: string): string {
   return strip(strip(text, MEDICAL_ALCOHOL_GLOBAL), SAFE_ALCOHOL_PHRASES);
 }
 
+const ZERO_PERCENT_DRINK = pattern([
+  '(?:beer|wine|biere|vin|heineken|lager|champagne) 0 percent',
+  '0 percent (?:beer|wine|biere|vin|lager|champagne)',
+  'heineken 0',
+]);
+
+function declaresNonAlcoholic(text: string): boolean {
+  return has(text, NON_ALCOHOLIC_DECLARATION) || has(text, ZERO_PERCENT_DRINK);
+}
+
 function isNonAlcoholicTitle(title: string): boolean {
   return (
-    has(title, NON_ALCOHOLIC_DECLARATION) &&
+    declaresNonAlcoholic(title) &&
     !has(
       title,
       pattern([
@@ -400,10 +415,22 @@ function isNonAlcoholicTitle(title: string): boolean {
   );
 }
 
+const STANDALONE_ACCESSORY = pattern([
+  'corkscrews?',
+  'tire bouchons?',
+  'bottle openers?',
+  'ouvre bouteilles?',
+]);
+
 /** True when the title names an allowed accessory or lookalike and nothing alcoholic remains. */
 function isAllowedAlcoholLookalikeTitle(title: string): boolean {
   if (!title) return false;
   if (isNonAlcoholicTitle(title)) return true;
+  if (
+    has(title, STANDALONE_ACCESSORY) &&
+    !has(withoutSafeAlcohol(title), ALCOHOL)
+  )
+    return true;
   const remaining = withoutSafeAlcohol(title);
   return (
     remaining !== title &&
@@ -432,7 +459,6 @@ function categorySegments(value: string | null | undefined): string[] {
 const FRAGRANCE = pattern([
   'perfumes?',
   'parfums?',
-  'fragrances?',
   'colognes?',
   'eau de toilette',
   'eau de parfum',
@@ -441,6 +467,10 @@ const FRAGRANCE = pattern([
   'scented candles?',
   'bougies? parfumees?',
 ]);
+
+// Food descriptions often suggest a drink pairing without selling that drink.
+const PAIRING_SUGGESTION =
+  /^(?:(?:it |this |these )?(?:pairs? (?:well |perfectly |beautifully )?with|goes well with)|(?:ideal|perfect|great) (?:to serve )?with (?:a |an )?(?:glass of )?(?:red |white )?(?:wine|beer|champagne)|se marie (?:bien |parfaitement )?avec|a accompagner (?:de|avec|dun|dune)|saccorde (?:bien |parfaitement )?avec) /;
 
 const STAIN_PHRASES = pattern(
   [
@@ -507,7 +537,7 @@ export function metaFeedExclusionReason(
     const other = otherRestriction(category);
     if (other) return other;
     for (const [reason, re] of CATEGORY_ONLY) {
-      if (reason !== 'alcohol' && has(category, re)) return reason;
+      if (has(category, re)) return reason;
     }
   }
   const fragrance =
@@ -528,7 +558,20 @@ export function metaFeedExclusionReason(
   // Some sellers only state "sans alcool" / "non-alcoholic" in the opening description.
   const firstDescription = description[0] ?? '';
   const describedNonAlcoholic =
-    has(firstDescription, NON_ALCOHOLIC_DECLARATION) &&
+    declaresNonAlcoholic(firstDescription) &&
+    !has(
+      firstDescription,
+      pattern([
+        'also available',
+        'available as',
+        'also includes',
+        'includes',
+        'egalement disponible',
+        'aussi disponible',
+        'comprend',
+        'inclut',
+      ])
+    ) &&
     !description.some((d) =>
       has(
         d,
@@ -546,8 +589,22 @@ export function metaFeedExclusionReason(
     'with alcohol',
     'avec alcool',
   ]);
+  // A bundle such as "Non-alcoholic beer and vodka" still contains alcohol.
+  const titleParts = (item.name ?? '')
+    .split(/\s*(?:&|\+|,|\band\b|\bet\b|\bwith\b|\bavec\b)\s*/i)
+    .map(normalize)
+    .filter(Boolean);
+  const mixedBundle =
+    titleParts.length > 1 &&
+    titleParts.some(
+      (part) =>
+        !isAllowedAlcoholLookalikeTitle(part) &&
+        has(withoutSafeAlcohol(part), ALCOHOL)
+    ) &&
+    titleParts.some((part) => isAllowedAlcoholLookalikeTitle(part));
   const allowedLookalike =
     (isAllowedAlcoholLookalikeTitle(title) || describedNonAlcoholic) &&
+    !mixedBundle &&
     !has(title, containsAlcohol);
   if (!allowedLookalike) {
     if (
@@ -567,7 +624,9 @@ export function metaFeedExclusionReason(
       ...categories,
       title,
       brand,
-      ...(fragrance ? [] : [...description, ...tags]),
+      ...(fragrance
+        ? []
+        : [...description.filter((d) => !PAIRING_SUGGESTION.test(d)), ...tags]),
     ].filter(Boolean);
     for (const text of alcoholTexts) {
       if (has(withoutSafeAlcohol(strip(text, STAIN_PHRASES)), ALCOHOL))

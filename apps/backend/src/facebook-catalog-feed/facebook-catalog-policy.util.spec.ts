@@ -44,6 +44,12 @@ describe('Meta catalog feed policy exclusions', () => {
     ['Special reserve', 'Ce spiritueux est distillé avec soin.'],
     ['Gift box', 'Includes a bottle of champagne and two glasses.'],
     ['Red wine with 2 wine glasses', ''],
+    ['Non alcoholic beer and vodka', ''],
+    [
+      'Special bottle',
+      'A rich fragrance of oak, this whisky is aged 12 years.',
+    ],
+    ['Red wine', 'A fine red wine, also available as a non-alcoholic version.'],
   ])('excludes miscategorized alcohol: %s', (name, description) => {
     const item: Item = {
       name,
@@ -234,6 +240,11 @@ describe('Meta catalog feed policy exclusions', () => {
     ['Vinaigre de cidre', 'Pour la cuisine.'],
     ['Bourbon vanilla extract', 'Natural vanilla.'],
     ['Wine red dress', 'Cotton dress.'],
+    ['Corkscrew', 'Perfect for wine.'],
+    ['Tire-bouchon', 'Pour ouvrir les bouteilles de vin.'],
+    ['Beer 0.0%', ''],
+    ['0.0% beer', ''],
+    ['Cheese board', 'Wooden serving board. Pairs well with red wine.'],
     ['Kitchen knife', 'Stainless steel chef knife.'],
     ['Glue gun', 'Une arme à colle à chaud pour le bricolage.'],
     ['Adult diapers', 'Comfortable and absorbent.'],
