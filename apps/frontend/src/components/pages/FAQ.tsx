@@ -24,6 +24,8 @@ import {
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { SEOHead } from '../seo';
+import RelatedPagesSection from '../seo/RelatedPagesSection';
 import {
   buildFaqSections,
   FaqItem,
@@ -61,6 +63,23 @@ const FAQ: React.FC = () => {
   const [search, setSearch] = useState('');
 
   const sections = useMemo(() => buildFaqSections(t), [t]);
+  const faqStructuredData = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: sections.flatMap((section) =>
+        section.items.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.a,
+          },
+        }))
+      ),
+    }),
+    [sections]
+  );
   const visibleSections = useMemo(
     () => filterSections(sections, search),
     [sections, search]
@@ -84,6 +103,15 @@ const FAQ: React.FC = () => {
           `linear-gradient(180deg, ${alpha(muiTheme.palette.primary.main, 0.06)} 0%, ${muiTheme.palette.background.default} 28%)`,
       }}
     >
+      <SEOHead
+        title={t('faq.seo.title', 'Rendasua FAQ — Orders, Payments, Delivery & Refunds')}
+        description={t(
+          'faq.seo.description',
+          'Answers to common Rendasua questions on local orders, rentals, Mobile Money, Stripe payouts, 3-day refunds, and live markets.'
+        )}
+        canonical="https://rendasua.com/faq"
+        structuredData={faqStructuredData}
+      />
       <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, px: { xs: 2, sm: 3 } }}>
         <Paper
           elevation={0}
@@ -216,7 +244,7 @@ const FAQ: React.FC = () => {
             borderColor: primaryBorder,
           }}
         >
-          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+          <Typography component="h2" variant="subtitle1" fontWeight={600} gutterBottom>
             {t('faq.needMoreHelp', 'Still need help?')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -236,6 +264,18 @@ const FAQ: React.FC = () => {
           </Button>
         </Paper>
       </Container>
+      <RelatedPagesSection
+        breadcrumbs={[
+          { label: t('nav.home', 'Home'), to: '/' },
+          { label: t('footer.faq', 'FAQ') },
+        ]}
+        links={[
+          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'See Rendasua commission rates across Africa and Canada.') },
+          { to: '/for-business', title: t('nav.forBusiness', 'For Business'), description: t('seo.relatedPages.forBusinessDesc', 'Open a verified local storefront in under 5 minutes.') },
+          { to: '/support', title: t('footer.support', 'Support'), description: t('seo.relatedPages.supportDesc', 'Contact our support team by phone, email, or WhatsApp.') },
+          { to: '/items', title: t('footer.forClients', 'Browse Items'), description: t('seo.relatedPages.itemsDesc', 'Shop live products from verified local businesses.') },
+        ]}
+      />
     </Box>
   );
 };

@@ -1,6 +1,6 @@
 import { Apple, GetApp, Schedule, Security, Store } from '@mui/icons-material';
 import { Box, Container, Divider, Stack, Typography } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,12 +25,11 @@ const TrustIcon: React.FC<{ iconKey: typeof trustItems[number]['iconKey'] }> = (
 
 const TrustStripSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
 
   const translationKeys = [
-    { key: 'home.trust.fastDelivery', defaultText: 'Fast local delivery' },
-    { key: 'home.trust.securePayments', defaultText: 'Secure payments' },
-    { key: 'home.trust.verifiedBusinesses', defaultText: 'Verified businesses' },
+    { key: 'home.trust.fastDelivery', defaultText: 'Track your order on a live map' },
+    { key: 'home.trust.securePayments', defaultText: 'Mobile Money, card & pay when it arrives' },
+    { key: 'home.trust.verifiedBusinesses', defaultText: 'Verified businesses · 3-day refund window' },
     { key: 'home.trust.availableIos', defaultText: 'Available on iOS' },
     { key: 'home.trust.availableAndroid', defaultText: 'Available on Android' },
   ];
@@ -58,7 +57,7 @@ const TrustStripSection: React.FC = () => {
           {trustItems.map((item, i) => (
             <motion.div
               key={item.iconKey}
-              initial={{ opacity: 0, y: shouldReduce ? 0 : 8 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: i * 0.07 }}

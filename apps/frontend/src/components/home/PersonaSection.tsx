@@ -1,6 +1,6 @@
 import { ArrowForward, CheckCircle } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Tab, Tabs, Typography, alpha } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -69,7 +69,6 @@ const PersonaIllustration: React.FC<{ id: 'client' | 'business' | 'agent'; color
 
 const PersonaSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
   const [activeTab, setActiveTab] = useState(0);
   const { trackSiteEvent } = useTrackSiteEvent();
 
@@ -84,7 +83,7 @@ const PersonaSection: React.FC = () => {
       <Container maxWidth="lg">
         <Box sx={{ textAlign: 'center', mb: 6 }}>
           <motion.div
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -152,7 +151,7 @@ const PersonaSection: React.FC = () => {
         <Box id={`persona-${activePersona.id}`}>
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 12 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >

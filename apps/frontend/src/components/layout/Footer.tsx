@@ -81,6 +81,15 @@ const Footer: React.FC = () => {
                     variant="body2"
                     color="grey.400"
                     component={RouterLink}
+                    to="/pricing"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('nav.pricing', 'Pricing')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
                     to="/become-a-delivery-agent"
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
@@ -103,6 +112,33 @@ const Footer: React.FC = () => {
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
                     {t('rentals.title', 'Rentals')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
+                    to="/deals"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('footer.deals', 'Deals')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
+                    to="/collections"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('collections.indexTitle', 'Collections')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
+                    to="/exports"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('footer.exports', 'Exports')}
                   </Typography>
                 </Stack>
               </Box>
@@ -166,6 +202,33 @@ const Footer: React.FC = () => {
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
                     {t('footer.about', 'About')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
+                    to="/vs/facebook-marketplace"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('vs.fb.shortTitle', 'Rendasua vs Facebook Marketplace')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
+                    to="/vs/coinafrique"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('vs.coinafrique.shortTitle', 'Rendasua vs CoinAfrique')}
+                  </Typography>
+                  <Typography
+                    variant="body2"
+                    color="grey.400"
+                    component={RouterLink}
+                    to="/vs/rent-vs-buy"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
+                    {t('vs.rent.shortTitle', 'Rent instead of buying')}
                   </Typography>
                   <Typography
                     variant="body2"

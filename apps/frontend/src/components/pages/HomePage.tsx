@@ -5,10 +5,12 @@ import { useSEO } from '../../hooks/useSEO';
 import { useTranslation } from 'react-i18next';
 import { APP_STORE_URL, PLAY_STORE_URL } from '../../hooks/useAppStoreLinks';
 import { useHomeAnalytics } from '../../hooks/useHomeAnalytics';
+import { homeFaqItems } from '../home/data/homeFaqData';
+import RelatedPagesSection from '../seo/RelatedPagesSection';
 
 const STRUCTURED_DATA_ID = 'home-software-app-schema';
 
-function useHomeStructuredData() {
+function useHomeStructuredData(t: (key: string, defaultValue: string) => string) {
   useEffect(() => {
     if (document.getElementById(STRUCTURED_DATA_ID)) return;
     const script = document.createElement('script');
@@ -28,16 +30,19 @@ function useHomeStructuredData() {
       {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
-        mainEntity: [
-          { '@type': 'Question', name: 'What is Rendasua?', acceptedAnswer: { '@type': 'Answer', text: 'Rendasua is a local marketplace for buying and renting. Want to own something? We have your back. Just want to rent it? We still have your back — with delivery to your door.' } },
-          { '@type': 'Question', name: 'How do I place an order?', acceptedAnswer: { '@type': 'Answer', text: 'Download the Rendasua app, browse products or rentals from local businesses near you, and checkout in minutes.' } },
-          { '@type': 'Question', name: 'How do I start selling as a business?', acceptedAnswer: { '@type': 'Answer', text: 'Create a free business account on rendasua.com, set up your storefront, list products and rentals, and start receiving orders.' } },
-        ],
+        mainEntity: homeFaqItems.map((item) => ({
+          '@type': 'Question',
+          name: t(item.questionKey, item.defaultQuestion),
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: t(item.answerKey, item.defaultAnswer),
+          },
+        })),
       },
     ]);
     document.head.appendChild(script);
     return () => { const el = document.getElementById(STRUCTURED_DATA_ID); if (el) el.remove(); };
-  }, []);
+  }, [t]);
 }
 
 // Above-the-fold: import directly (ships in main chunk)
@@ -63,14 +68,14 @@ const SectionFallback: React.FC = () => (
 const HomePage: React.FC = () => {
   const { t } = useTranslation();
 
-  useHomeStructuredData();
+  useHomeStructuredData(t);
   useHomeAnalytics();
 
   const seoConfig = useSEO({
-    title: t('home.seo.title', 'Rendasua — Own It or Rent It, Locally'),
+    title: t('home.seo.title', 'Rendasua — Local Marketplace to Buy or Rent with Tracked Delivery'),
     description: t(
       'home.seo.description',
-      "Want to own something? Rendasua's got your back. Just want to rent it? We've still got your back. Shop or rent from local businesses and track every delivery in real time."
+      'Buy or rent from verified local shops and restaurants on Rendasua. Track your order on a live map and pay with Mobile Money, card, or Cash at Pickup.'
     ),
     keywords: t(
       'home.seo.keywords',
@@ -128,6 +133,31 @@ const HomePage: React.FC = () => {
       <Suspense fallback={<SectionFallback />}>
         <HomeFaqSection />
       </Suspense>
+
+      <RelatedPagesSection
+        links={[
+          {
+            to: '/pricing',
+            title: t('nav.pricing', 'Pricing'),
+            description: t('seo.relatedPages.pricingDesc', 'Free to join, no subscription. See commission rates across Africa and Canada.'),
+          },
+          {
+            to: '/for-business',
+            title: t('nav.forBusiness', 'For Business'),
+            description: t('seo.relatedPages.forBusinessDesc', 'Open a verified storefront and get discovered beyond WhatsApp.'),
+          },
+          {
+            to: '/vs/facebook-marketplace',
+            title: t('vs.fb.shortTitle', 'Rendasua vs Facebook Marketplace'),
+            description: t('seo.relatedPages.vsFbDesc', 'Compare verified storefronts, payments, and live map delivery.'),
+          },
+          {
+            to: '/vs/coinafrique',
+            title: t('vs.coinafrique.shortTitle', 'Rendasua vs CoinAfrique'),
+            description: t('seo.relatedPages.vsCaDesc', 'Compare commission-only sales against free classifieds and paid boosts.'),
+          },
+        ]}
+      />
     </Box>
   );
 };

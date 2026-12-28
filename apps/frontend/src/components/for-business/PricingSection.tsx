@@ -166,6 +166,12 @@ const PricingSection: React.FC = () => {
         >
           {t('forBusiness.plans.cta', 'Create your store for free')}
         </Button>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, maxWidth: 560, mx: 'auto' }}>
+          {t(
+            'home.hero.trustCallout',
+            "Every business is verified before it sells. Something wrong? Request a refund within 3 days of delivery. Your delivery isn't done until you say so."
+          )}
+        </Typography>
       </Box>
     </SectionShell>
   );

@@ -42,6 +42,7 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useAgentOnboarding } from '../../hooks/useAgentOnboarding';
 import AgentOnboardingModal from '../dialogs/AgentOnboardingModal';
 import SEOHead from '../seo/SEOHead';
+import RelatedPagesSection from '../seo/RelatedPagesSection';
 import { supportBookingNumber } from './supportBookingNumber';
 
 const SupportPage: React.FC = () => {
@@ -285,11 +286,18 @@ const SupportPage: React.FC = () => {
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
       <SEOHead
-        title={t('support.seo.title', 'Support & Help Center - Rendasua')}
+        title={t('support.seo.title', 'Support & Contact — Rendasua Help Center')}
         description={t(
           'support.seo.description',
-          'Get help with orders, deliveries, payments, and account issues. Contact our support team 24/7.'
+          'Contact Rendasua support for help with orders, live deliveries, Mobile Money or Stripe payments, and 3-day refund requests.'
         )}
+        canonical="https://rendasua.com/support"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'ContactPage',
+          name: 'Rendasua Support & Help Center',
+          url: 'https://rendasua.com/support',
+        }}
         keywords={t(
           'support.seo.keywords',
           'support, help, customer service, contact, FAQ, delivery help'
@@ -758,7 +766,19 @@ const SupportPage: React.FC = () => {
           loading={false}
         />
       )}
-    </Container>
+          <RelatedPagesSection
+        breadcrumbs={[
+          { label: t('nav.home', 'Home'), to: '/' },
+          { label: t('footer.support', 'Support') },
+        ]}
+        links={[
+          { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read answers on orders, refunds, and supported markets.') },
+          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'See Rendasua commission rates across Africa and Canada.') },
+          { to: '/about', title: t('footer.about', 'About Us'), description: t('seo.relatedPages.aboutDesc', 'Meet the Groupe BT team and find our regional offices.') },
+          { to: '/for-business', title: t('nav.forBusiness', 'For Business'), description: t('seo.relatedPages.forBusinessDesc', 'Open a verified local storefront in under 5 minutes.') },
+        ]}
+      />
+</Container>
   );
 };
 

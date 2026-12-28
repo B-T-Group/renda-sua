@@ -1,6 +1,6 @@
 import { ArrowForward, ShoppingBag } from '@mui/icons-material';
 import { Box, Button, Card, CardActionArea, CardContent, CardMedia, Container, Grid, Skeleton, Stack, Typography, alpha } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -52,7 +52,6 @@ const ProductPreviewCard: React.FC<{ item: InventoryItem }> = ({ item }) => {
 
 const BrowseProductsPreviewSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
 
   const { inventoryItems, loading } = useInventoryItems({ limit: 8, sort: 'top_rated' });
 
@@ -65,7 +64,7 @@ const BrowseProductsPreviewSection: React.FC = () => {
       <Container maxWidth="xl">
         <Box sx={{ textAlign: 'center', mb: 6 }}>
           <motion.div
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -103,7 +102,7 @@ const BrowseProductsPreviewSection: React.FC = () => {
             {inventoryItems.slice(0, 8).map((item, i) => (
               <Grid key={item.id} size={{ xs: 6, sm: 4, md: 3 }}>
                 <motion.div
-                  initial={{ opacity: 0, y: shouldReduce ? 0 : 16 }}
+                  initial={false}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.4, delay: i * 0.06 }}

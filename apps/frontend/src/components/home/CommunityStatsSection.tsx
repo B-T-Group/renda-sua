@@ -29,7 +29,7 @@ const CommunityStatsSection: React.FC = () => {
       }}
     >
       <Container maxWidth="lg">
-        <StatsHeader reduceMotion={Boolean(shouldReduce)} />
+        <StatsHeader reduceMotion={Boolean(shouldReduce)} merchants={stats?.merchants} products={stats?.products} />
         <CommunityStatsIllustration
           loading={loading && !stats}
           counts={{
@@ -59,13 +59,13 @@ const CommunityStatsSection: React.FC = () => {
   );
 };
 
-const StatsHeader: React.FC<{ reduceMotion: boolean }> = ({ reduceMotion }) => {
+const StatsHeader: React.FC<{ reduceMotion: boolean; merchants?: number; products?: number }> = ({ reduceMotion, merchants, products }) => {
   const { t } = useTranslation();
   return (
     <Box sx={{ textAlign: 'center', mb: 3 }}>
       <LiveBadge reduceMotion={reduceMotion} />
       <motion.div
-        initial={{ opacity: 0, y: reduceMotion ? 0 : 16 }}
+        initial={false}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.45 }}
@@ -98,10 +98,16 @@ const StatsHeader: React.FC<{ reduceMotion: boolean }> = ({ reduceMotion }) => {
           variant="body1"
           sx={{ color: 'text.secondary', maxWidth: 520, mx: 'auto' }}
         >
-          {t(
-            'home.stats.subtitle',
-            'Real people, real shops, and real products in your city — updated live.'
-          )}
+          {merchants && products
+            ? t(
+                'home.stats.liveCountsSubtitle',
+                '{{merchants}} local businesses and {{products}} live listings in your city — updated every few minutes.',
+                { merchants: merchants.toLocaleString(), products: products.toLocaleString() }
+              )
+            : t(
+                'home.stats.subtitle',
+                'Real people, real shops, and real products in your city — updated live.'
+              )}
         </Typography>
       </motion.div>
     </Box>

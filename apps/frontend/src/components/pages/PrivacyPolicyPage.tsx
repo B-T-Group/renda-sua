@@ -1,6 +1,7 @@
 import { Box, Container, Paper, Typography, useTheme } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { SEOHead } from '../seo';
 
 const PrivacyPolicyPage: React.FC = () => {
   const { t } = useTranslation();
@@ -14,6 +15,15 @@ const PrivacyPolicyPage: React.FC = () => {
         py: 4,
       }}
     >
+      <SEOHead
+        title={t('privacyPolicy.seo.title', 'Privacy Policy — Rendasua')}
+        description={t(
+          'privacyPolicy.seo.description',
+          'Read how Rendasua collects, uses, and safeguards your personal information across our local marketplace web and mobile apps.'
+        )}
+        canonical="https://rendasua.com/privacy"
+        structuredData={{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy Policy — Rendasua', url: 'https://rendasua.com/privacy' }}
+      />
       <Container maxWidth="md">
         <Paper
           elevation={0}

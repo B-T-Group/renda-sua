@@ -22,9 +22,11 @@ select_permissions:
         - currency
         - eligible_amount
         - gmv_amount
+        - commission_amount
         - self_purchase
         - status
         - statement_id
+        - credited_at
         - created_at
       filter:
         agent:

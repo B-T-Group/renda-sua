@@ -51,7 +51,7 @@ interface StructuredDataProps {
 const StructuredData: React.FC<StructuredDataProps> = ({ type, data }) => {
   const structuredData = useMemo(() => {
     switch (type) {
-      case 'product':
+      case 'product': {
         const productData = data as ProductStructuredData;
         return {
           '@context': 'https://schema.org',
@@ -72,8 +72,9 @@ const StructuredData: React.FC<StructuredDataProps> = ({ type, data }) => {
           ...(productData.category && { category: productData.category }),
           ...(productData.sku && { sku: productData.sku }),
         };
+      }
 
-      case 'business':
+      case 'business': {
         const businessData = data as BusinessStructuredData;
         return {
           '@context': 'https://schema.org',
@@ -104,8 +105,9 @@ const StructuredData: React.FC<StructuredDataProps> = ({ type, data }) => {
           }),
           ...(businessData.sameAs && { sameAs: businessData.sameAs }),
         };
+      }
 
-      case 'breadcrumb':
+      case 'breadcrumb': {
         const breadcrumbData = data as BreadcrumbStructuredData;
         return {
           '@context': 'https://schema.org',
@@ -117,6 +119,7 @@ const StructuredData: React.FC<StructuredDataProps> = ({ type, data }) => {
             item: item.url,
           })),
         };
+      }
 
       case 'organization':
         return {
@@ -124,12 +127,15 @@ const StructuredData: React.FC<StructuredDataProps> = ({ type, data }) => {
           '@type': 'Organization',
           name: 'Rendasua',
           url: 'https://rendasua.com',
-          logo: 'https://rendasua.com/logo.png',
+          logo: 'https://rendasua.com/apple-touch-icon.png',
           description:
-            'Rendasua is a comprehensive business platform connecting agents, businesses, and clients.',
+            'Local marketplace to buy or rent from verified shops and restaurants with live delivery tracking across Cameroon, Gabon, Canada, DR Congo, and Senegal.',
           sameAs: [
-            'https://twitter.com/rendasua',
-            'https://linkedin.com/company/rendasua',
+            'https://x.com/rendasuainc',
+            'https://www.linkedin.com/company/rendasua',
+            'https://www.reddit.com/user/rendasua',
+            'https://www.tiktok.com/@rendasua5',
+            'https://www.youtube.com/rendasua',
           ],
           contactPoint: {
             '@type': 'ContactPoint',
