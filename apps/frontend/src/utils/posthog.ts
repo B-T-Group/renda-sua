@@ -178,7 +178,10 @@ export function initPostHog(): void {
       .then((mod) => {
         const ph = mod.default;
         ph.init(key, {
-          api_host: environment.posthogHost || 'https://us.i.posthog.com',
+          api_host: environment.posthogHost || 'https://v.rendasua.com',
+          // Managed reverse proxy: links in the PostHog UI must point back to PostHog.
+          ui_host: 'https://us.posthog.com',
+          defaults: '2026-08-30',
           person_profiles: 'identified_only',
           capture_pageview: false,
           capture_pageleave: true,
@@ -210,6 +213,9 @@ export function initPostHog(): void {
             },
             recordHeaders: false,
             recordBody: false,
+            streamNetworkBody: false,
+            // Keep replay from capturing page JSON-LD (defaults 2026-08-30 turns it on).
+            captureJsonLd: false,
             maskCapturedNetworkRequestFn: (request) => ({
               ...request,
               name: sanitizePostHogUrl(request.name),

@@ -36,7 +36,7 @@ const getProductionEnvironment = () => {
       process.env.REACT_APP_POSTHOG_KEY ??
       'phc_yNdzWqrBzEUFHSQZkYhEBaEusVgcYtnrprxvXTQLUymH',
     posthogHost:
-      process.env.REACT_APP_POSTHOG_HOST || 'https://us.i.posthog.com',
+      process.env.REACT_APP_POSTHOG_HOST || 'https://v.rendasua.com',
   };
 };
 

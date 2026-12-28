@@ -11,7 +11,7 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: mockPh }));
 
 const mockEnvironment = {
   posthogKey: 'phc_test',
-  posthogHost: 'https://us.i.posthog.com',
+  posthogHost: 'https://v.rendasua.com',
   apiUrl: 'https://prod.api.rendasua.com/api',
   isProduction: true,
 };
@@ -85,12 +85,19 @@ describe('PostHog web analytics', () => {
     expect(mockPh.init).toHaveBeenCalledWith(
       'phc_test',
       expect.objectContaining({
-        api_host: 'https://us.i.posthog.com',
+        api_host: 'https://v.rendasua.com',
+        ui_host: 'https://us.posthog.com',
+        defaults: '2026-08-30',
         person_profiles: 'identified_only',
         capture_pageview: false,
         capture_pageleave: true,
         autocapture: true,
-        session_recording: expect.objectContaining({ maskAllInputs: true }),
+        session_recording: expect.objectContaining({
+          maskAllInputs: true,
+          recordBody: false,
+          streamNetworkBody: false,
+          captureJsonLd: false,
+        }),
       })
     );
     expect(mockPh.register).toHaveBeenCalledWith({
