@@ -11,7 +11,6 @@ import {
   clientCanAskIfReady,
   clientCanCancelOrder,
   clientCanConfirmReceipt,
-  clientShowDeliveryPin,
 } from '../../utils/clientOrderActions';
 import { useDeliveryConfirmation } from '../../hooks/useDeliveryConfirmation';
 import {
@@ -20,7 +19,6 @@ import {
 } from '../../utils/deliveryConfirmationUi';
 import { trackCancellationEvent } from '../../utils/cancellationAnalytics';
 import { CancellationConfirmSheet } from './CancellationConfirmSheet';
-import { SendDeliveryPinButton } from './SendDeliveryPinButton';
 
 type Props = {
   order: Order;
@@ -47,7 +45,6 @@ export function ClientOrderRowActions({ order, onOrderMutated, onRatePress }: Pr
     order.current_status,
     order.fulfillment_method
   );
-  const showPin = clientShowDeliveryPin(order, resolveUsesLegacyPin(confirmState));
   const showCancel = clientCanCancelOrder(order);
   const showReceipt =
     clientCanConfirmReceipt(order) ||
@@ -80,7 +77,7 @@ export function ClientOrderRowActions({ order, onOrderMutated, onRatePress }: Pr
   const [cancelOpen, setCancelOpen] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
 
-  if (!showPin && !showCancel && !showRate && !showReceipt && !showAskReady) {
+  if (!showCancel && !showRate && !showReceipt && !showAskReady) {
     return null;
   }
 
@@ -135,14 +132,6 @@ export function ClientOrderRowActions({ order, onOrderMutated, onRatePress }: Pr
   return (
     <>
       <ClientOrderCtaCluster>
-        {showPin ? (
-          <SendDeliveryPinButton
-            orderId={order.id}
-            onSent={onOrderMutated}
-            onError={(msg) => setSnack(msg)}
-            compact
-          />
-        ) : null}
         {actions.length > 0 ? (
           <EntityActionRow
             layout="column"

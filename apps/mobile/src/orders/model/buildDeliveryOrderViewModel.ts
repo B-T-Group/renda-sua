@@ -10,7 +10,6 @@ import {
 } from './helpers';
 import type {
   DeliveryOrderViewModel,
-  DeliveryRequirement,
   OrderActionDescriptor,
   OrderLike,
   OrderViewModelContext,
@@ -70,26 +69,6 @@ function packageProperties(
     });
   }
   return props;
-}
-
-function requirements(
-  order: OrderLike,
-  ctx: OrderViewModelContext
-): DeliveryRequirement[] {
-  const list: DeliveryRequirement[] = [];
-  const pinStatuses = [
-    'out_for_delivery',
-    'assigned_to_agent',
-    'picked_up',
-    'in_transit',
-  ];
-  if (order.uses_legacy_pin === true && pinStatuses.includes(order.current_status)) {
-    list.push({
-      id: 'pin',
-      label: ctx.t('orders.delivery.requirements.pin', 'PIN required'),
-    });
-  }
-  return list;
 }
 
 function deliveryActions(
@@ -237,7 +216,8 @@ export function buildDeliveryOrderViewModel(
         null,
       properties: packageProperties(order, ctx),
     },
-    deliveryRequirements: requirements(order, ctx),
+    // Delivery PIN removed: the "PIN required" chip is no longer shown.
+    deliveryRequirements: [],
     earnings: {
       commission: order.delivery_commission,
       tips: order.tip_amount,

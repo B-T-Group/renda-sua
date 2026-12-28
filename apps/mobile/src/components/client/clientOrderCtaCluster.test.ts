@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spacing } from '../../theme/spacing';
 import { clientOrderCtaClusterSpacing } from './clientOrderCtaCluster';
-import {
-  clientCanShowConfirmReceipt,
-  resolveUsesLegacyPin,
-} from '../../utils/deliveryConfirmationUi';
-import { clientShowDeliveryPin } from '../../utils/clientOrderActions';
+import { clientCanShowConfirmReceipt } from '../../utils/deliveryConfirmationUi';
 import type { Order } from '../../types/agent';
 
 function order(partial: Partial<Order>): Order {
@@ -37,12 +33,9 @@ describe('clientOrderCtaClusterSpacing', () => {
   });
 });
 
-describe('active order stacked PIN + confirm visibility', () => {
-  it('shows both legacy PIN and confirm on out_for_delivery', () => {
+describe('active order confirm visibility', () => {
+  it('offers confirm receipt on out_for_delivery for non-legacy orders', () => {
     const active = order({});
-    expect(clientShowDeliveryPin(active, resolveUsesLegacyPin({ usesLegacyPin: true }))).toBe(
-      true
-    );
     expect(
       clientCanShowConfirmReceipt({
         status: active.current_status,
@@ -51,11 +44,8 @@ describe('active order stacked PIN + confirm visibility', () => {
     ).toBe(true);
   });
 
-  it('hides PIN when GET says the order is not legacy PIN', () => {
+  it('offers confirm receipt on out_for_delivery when GET says the order is not legacy PIN', () => {
     const active = order({});
-    expect(clientShowDeliveryPin(active, resolveUsesLegacyPin({ usesLegacyPin: false }))).toBe(
-      false
-    );
     expect(
       clientCanShowConfirmReceipt({
         status: active.current_status,

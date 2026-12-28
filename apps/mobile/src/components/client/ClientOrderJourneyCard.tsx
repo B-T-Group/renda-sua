@@ -4,19 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { OrderJourneyIllustration } from '../illustrations/OrderJourneyIllustrations';
-import { SendDeliveryPinButton } from './SendDeliveryPinButton';
 import type { Order } from '../../types/agent';
 import { isStorePickupOrder } from '../../utils/businessOrderListDisplay';
 import { getClientOrderJourney, type JourneyTone } from '../../utils/clientOrderJourney';
-import { clientShowDeliveryPin } from '../../utils/clientOrderActions';
 import { PickupStoreLocator } from './PickupStoreLocator';
 
 export interface ClientOrderJourneyCardProps {
   order: Order;
   variant: 'compact' | 'full';
-  onPinSent?: () => void;
-  onPinError?: (message: string) => void;
-  showPinAction?: boolean;
 }
 
 function toneColor(
@@ -29,20 +24,12 @@ function toneColor(
 export function ClientOrderJourneyCard({
   order,
   variant,
-  onPinSent,
-  onPinError,
-  showPinAction = true,
 }: ClientOrderJourneyCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const journey = useMemo(() => getClientOrderJourney(order), [order]);
   const accent = toneColor(journey.tone, colors);
   const isPickup = isStorePickupOrder(order);
-  const showPinButton =
-    variant === 'full' &&
-    showPinAction &&
-    journey.emphasizePinCta &&
-    clientShowDeliveryPin(order);
   const showPickupLocator =
     variant === 'full' &&
     isPickup &&
@@ -157,7 +144,7 @@ export function ClientOrderJourneyCard({
           phone={order.business?.user?.phone_number}
         />
       ) : null}
-      {journey.showPinHint && !showPinButton ? (
+      {journey.showPinHint ? (
         <Text
           variant="labelSmall"
           style={{
@@ -166,17 +153,8 @@ export function ClientOrderJourneyCard({
             marginTop: spacing.sm,
           }}
         >
-          {t('client.orderJourney.pinHint', 'Have your delivery PIN ready in the app.')}
+          {t('client.orderJourney.pinHint', 'Confirm receipt in the app when your order arrives.')}
         </Text>
-      ) : null}
-      {showPinButton ? (
-        <View style={{ marginTop: spacing.md }}>
-          <SendDeliveryPinButton
-            orderId={order.id}
-            onSent={onPinSent}
-            onError={onPinError}
-          />
-        </View>
       ) : null}
     </View>
   );

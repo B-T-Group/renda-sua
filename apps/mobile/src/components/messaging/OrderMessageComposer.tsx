@@ -15,6 +15,7 @@ import { QuickMessageButtons } from '../orders/QuickMessageButtons';
 import { MentionChip } from './MentionChip';
 import { MentionInput } from './MentionInput';
 import { MessageRenderer } from './MessageRenderer';
+import { isDeliveryPinMessage } from '../../utils/resolveMessageText';
 
 interface OrderMessageComposerProps {
   messages: OrderMessage[];
@@ -103,11 +104,13 @@ export function OrderMessageComposer({
     }
   }, [newMessage, onSend, selectedMention, sending]);
 
+  // Delivery PIN removed: legacy delivery PIN chat messages are not shown.
+  const visibleMessages = (Array.isArray(messages) ? messages : []).filter(
+    (m) => !isDeliveryPinMessage(m)
+  );
   const displayMessages = showAllMessages
-    ? Array.isArray(messages)
-      ? messages
-      : []
-    : (Array.isArray(messages) ? messages : []).slice(0, 10);
+    ? visibleMessages
+    : visibleMessages.slice(0, 10);
 
   useEffect(() => {
     highlightDoneRef.current = false;

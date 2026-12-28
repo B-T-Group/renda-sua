@@ -55,3 +55,30 @@ export function resolveMessageText(rawMessage: string, t: TFunc): string {
     return rawMessage;
   }
 }
+
+const PICKUP_PIN_KEY = 'orders.messaging.deliveryPin.sharedPickup';
+const DELIVERY_PIN_SHARED_KEY = 'orders.messaging.deliveryPin.shared';
+
+function messageI18nKey(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { i18nKey?: unknown };
+    return typeof parsed.i18nKey === 'string' ? parsed.i18nKey : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Delivery PIN removed. Legacy delivery PIN chat messages and notifications are
+ * hidden; store-pickup PIN messages (sharedPickup) are kept.
+ */
+export function isDeliveryPinMessage(message: {
+  message_type?: string | null;
+  message?: string | null;
+}): boolean {
+  const key = messageI18nKey(message.message);
+  if (key === PICKUP_PIN_KEY) return false;
+  if (message.message_type === 'DELIVERY_PIN') return true;
+  return key === DELIVERY_PIN_SHARED_KEY;
+}

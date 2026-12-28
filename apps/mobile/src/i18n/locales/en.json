@@ -821,7 +821,7 @@
       "completeDelivery": "Complete delivery",
       "confirmPickup": "Confirm pickup",
       "collectPickupPayment": "Collect pickup payment",
-      "sendPin": "Send PIN",
+      "sendPin": "View order",
       "complete": "Complete order",
       "rate": "Rate order",
       "openRefunds": "Manage refund",
@@ -903,12 +903,6 @@
       "proofPhoto": "Delivery photo",
       "problemDescription": "What happened? (optional)",
       "problemSubmitted": "We opened a support case."
-    },
-    "deliveryPin": {
-      "viewPin": "View delivery PIN",
-      "title": "Delivery PIN",
-      "shareWithAgent": "Share this PIN with your delivery agent. They will enter it to complete the delivery.",
-      "unavailable": "Delivery PIN is not available. Try again in a moment."
     },
     "messaging": {
       "deliveryPin": {
@@ -1385,16 +1379,16 @@
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",
       "readyDeliveryBusiness": "Waiting for an agent to claim this delivery.",
       "readyAgent": "Claim this order to start the delivery.",
-      "inDeliveryClient": "Your order is on the way. Have your delivery PIN ready.",
+      "inDeliveryClient": "Your order is on the way.",
       "inDeliveryAgent": "Continue the delivery workflow for this order.",
       "pickUpAgent": "Pick up this order from the business to continue delivery.",
       "outForDeliveryAgent": "Mark the order out for delivery when you are heading to the client.",
       "inDeliveryBusiness": "An agent is delivering this order.",
-      "ofdClientPin": "Send your delivery PIN in chat so the agent can complete delivery.",
+      "ofdClientPin": "Your order is arriving. Stay available for the agent.",
       "ofdClient": "Your order is arriving. Stay available for the agent.",
-      "ofdAgent": "Enter the client PIN to complete delivery.",
+      "ofdAgent": "Mark as delivered, then wait for the client to confirm.",
       "ofdAgentMark": "Mark as delivered, then wait for the client to confirm.",
-      "ofdBusiness": "Generate an overwrite code if the client can’t share their code.",
+      "ofdBusiness": "The courier marks delivered; the client confirms receipt.",
       "ofdBusinessConfirm": "The courier marks delivered; the client confirms receipt.",
       "awaitingClientConfirm": "Confirm receipt or report a problem.",
       "awaitingAgentConfirm": "Waiting for the client to confirm receipt.",
@@ -6360,7 +6354,7 @@
       }
     },
     "orderJourney": {
-      "pinHint": "Have your delivery PIN ready in the app.",
+      "pinHint": "Confirm receipt in the app when your order arrives.",
       "pendingPayment": {
         "title": "Payment needed",
         "now": "Finish payment so the store can confirm your order.",
@@ -6429,7 +6423,7 @@
         "title": "On the way to you",
         "now": "Your delivery person picked up your order and is coming to you.",
         "nowNamed": "{{agentName}} picked up your order and is coming to you.",
-        "next": "When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.",
+        "next": "When they arrive, confirm receipt in the app after the agent marks the order delivered.",
         "nextPayAtDelivery": "When they arrive, approve the payment request on your phone, then confirm receipt in the app.",
         "nextConfirmReceipt": "When they arrive, confirm receipt in the app after the agent marks the order delivered."
       },
@@ -6437,7 +6431,7 @@
         "title": "Almost there",
         "now": "Your order is out for delivery and will arrive soon.",
         "nowNamed": "{{agentName}} is out for delivery and will arrive soon.",
-        "next": "Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.",
+        "next": "Be available at your address. When the agent marks it delivered, confirm receipt in the app.",
         "nextPayAtDelivery": "Be available at your address. Approve the agent’s payment request on your phone, then confirm receipt in the app.",
         "nextConfirmReceipt": "Be available at your address. When the agent marks it delivered, confirm receipt in the app."
       },
@@ -6445,7 +6439,7 @@
         "title": "Agent is here",
         "now": "Your delivery person is at your door with your order.",
         "nowNamed": "{{agentName}} is at your door with your order.",
-        "next": "Send the delivery PIN from this app now so they can complete the order and get paid."
+        "next": "When the agent marks it delivered, confirm receipt in the app."
       },
       "delivered": {
         "title": "Delivered",
@@ -6508,7 +6502,7 @@
       "previewTitle": "Here's what happens next",
       "previewBody": "You can follow this path on your order until it is complete.",
       "previewYouAreHere": "You are here",
-      "pinExplainerDelivery": "Your delivery PIN is required. Share it with the courier only once you have your order. Your delivery isn’t done until you say so.",
+      "pinExplainerDelivery": "When your order arrives, confirm receipt in the app. Your delivery isn’t done until you say so.",
       "storeAddressLabel": "Store address",
       "openInMaps": "Open in Maps",
       "openStoreInMaps": "Open store address in Maps",

@@ -18,7 +18,10 @@ import { useThreads } from '../../hooks/useThreads';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import { useNotificationNavigation } from '../../hooks/useNotificationNavigation';
 import type { ThreadListItem } from '../../types/threads';
-import { resolveMessageText } from '../../utils/resolveMessageText';
+import {
+  isDeliveryPinMessage,
+  resolveMessageText,
+} from '../../utils/resolveMessageText';
 
 type AnyNavigation = NativeStackNavigationProp<{ ThreadDetail: { threadId: string }; [key: string]: any }>;
 
@@ -171,7 +174,10 @@ export default function MessagesScreen() {
     setEntityError(null);
     try {
       const res = await agentApi.messages.getMyMessages({ limit: 100 });
-      setEntityMessages(res?.messages ?? []);
+      // Delivery PIN removed: legacy delivery PIN messages are not listed.
+      setEntityMessages(
+        (res?.messages ?? []).filter((m) => !isDeliveryPinMessage(m))
+      );
     } catch (e: any) {
       setEntityError(e?.message ?? t('common.error'));
       setEntityMessages([]);
