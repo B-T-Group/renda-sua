@@ -23,6 +23,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
+import { PostHogService } from '../posthog/posthog.service';
 import {
   AddressResponse,
   AddressesService,
@@ -184,7 +185,8 @@ export class UsersController {
     private readonly launchPromoService: LaunchPromoService,
     private readonly locationDelegationsFlag: LocationDelegationsFlagService,
     private readonly delegationAccess: DelegationAccessService,
-    @Optional() private readonly stripeConnectService?: StripeConnectService
+    @Optional() private readonly stripeConnectService?: StripeConnectService,
+    @Optional() private readonly posthog?: PostHogService
   ) {}
 
   private scheduleEnsureContract(businessId: string): void {
@@ -1336,6 +1338,20 @@ export class UsersController {
               ),
             }
           );
+          try {
+            this.posthog?.capture({
+              distinctId: result.user?.id,
+              event: 'business_created',
+              properties: {
+                business_id: result.business?.id ?? null,
+                main_interest: profileData.mainInterest ?? 'sell_items',
+                creation_source: 'user_create',
+                has_referral: false,
+              },
+            });
+          } catch {
+            this.logger.warn('PostHog business creation tracking failed');
+          }
           return {
             success: true,
             user: result.user,
@@ -1523,6 +1539,37 @@ export class UsersController {
             inserted.business.id,
             userData.address?.country
           );
+        }
+        try {
+          if (inserted.business?.id) {
+            this.posthog?.capture({
+              distinctId: inserted.user.id,
+              event: 'business_created',
+              properties: {
+                business_id: inserted.business.id,
+                country_code: userData.address?.country ?? null,
+                main_interest: mi,
+                creation_source: 'user_create',
+                has_referral: Boolean(signupReferral),
+              },
+            });
+          }
+          if (signupReferral) {
+            this.posthog?.capture({
+              distinctId: inserted.user.id,
+              event: 'referral_signup',
+              properties: {
+                referrer_user_id: signupReferral.userId,
+                referrer_type: signupReferral.kind,
+                personas,
+                business_id: inserted.business?.id ?? null,
+                country_code: userData.address?.country ?? null,
+                attribution_source: 'signup',
+              },
+            });
+          }
+        } catch {
+          this.logger.warn('PostHog user creation tracking failed');
         }
         return {
           success: true,
@@ -1844,6 +1891,22 @@ export class UsersController {
           id: r.insert_agents_one.id,
         });
       }
+      if (agentReferral) {
+        try {
+          this.posthog?.capture({
+            distinctId: uid,
+            event: 'referral_signup',
+            properties: {
+              referrer_user_id: agentReferral.userId,
+              referrer_type: agentReferral.kind,
+              personas: ['agent'],
+              attribution_source: 'add_persona',
+            },
+          });
+        } catch {
+          this.logger.warn('PostHog referral tracking failed');
+        }
+      }
       return { success: true, agent: r.insert_agents_one };
     }
     if (persona === 'business') {
@@ -2008,6 +2071,36 @@ export class UsersController {
         );
       }
       const countryCode = await this.resolveUserCountry(user);
+      try {
+        const businessCountry = source?.country ?? countryCode ?? null;
+        this.posthog?.capture({
+          distinctId: uid,
+          event: 'business_created',
+          properties: {
+            business_id: r.insert_businesses_one.id,
+            country_code: businessCountry,
+            main_interest: mi,
+            creation_source: 'add_persona',
+            has_referral: Boolean(businessReferral),
+          },
+        });
+        if (businessReferral) {
+          this.posthog?.capture({
+            distinctId: uid,
+            event: 'referral_signup',
+            properties: {
+              referrer_user_id: businessReferral.userId,
+              referrer_type: businessReferral.kind,
+              personas: ['business'],
+              business_id: r.insert_businesses_one.id,
+              country_code: businessCountry,
+              attribution_source: 'add_persona',
+            },
+          });
+        }
+      } catch {
+        this.logger.warn('PostHog business creation tracking failed');
+      }
       if (businessReferral) {
         await this.businessReferralsService.notifyReferrerOfBusinessReferral(
           {

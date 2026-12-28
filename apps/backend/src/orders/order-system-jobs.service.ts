@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { PostHogService } from '../posthog/posthog.service';
 import { ConfigService } from '@nestjs/config';
 import type { Configuration } from '../config/configuration';
 import { Orders } from '../generated/graphql';
@@ -31,7 +32,8 @@ export class OrderSystemJobsService {
     private readonly notificationsService: NotificationsService,
     private readonly configService: ConfigService<Configuration>,
     private readonly orderCleanupService: OrderCleanupService,
-    private readonly depositRefundService: DepositRefundService
+    private readonly depositRefundService: DepositRefundService,
+    @Optional() private readonly posthog?: PostHogService
   ) {}
 
   /** Daily cleanup: unpaid pending_payment past grace. */
@@ -476,6 +478,49 @@ export class OrderSystemJobsService {
       }
       const msg = failureMessage?.trim() || 'Payment failed';
       await this.markPaymentFailed(orderId, msg);
+      try {
+        const details = order as Orders & {
+          total_amount?: number | string | null;
+          currency?: string | null;
+          payer_country?: string | null;
+          payer_payment_rail?: string | null;
+          payment_source?: string | null;
+          business_id?: string | null;
+          deposit_status?: string | null;
+        };
+        const source = details.payment_source;
+        const rail =
+          details.payer_payment_rail ||
+          (source === 'credit_card'
+            ? 'stripe'
+            : source === 'mobile_payment'
+            ? 'mobile_money'
+            : source || null);
+        this.posthog?.capture({
+          distinctId: order.client?.user_id,
+          event: 'payment_failed',
+          properties: {
+            orderId,
+            business_id: details.business_id ?? null,
+            value: Number(details.total_amount) || 0,
+            currency: details.currency ?? null,
+            country_code: details.payer_country ?? null,
+            payment_rail: rail,
+            payment_source: source ?? null,
+            payment_timing: (order as any).payment_timing ?? null,
+            payment_kind:
+              details.deposit_status === 'failed' ? 'deposit' : 'order',
+            failure_stage: 'provider',
+            failure_reason:
+              msg === 'Checkout session expired'
+                ? 'checkout_session_expired'
+                : 'payment_failed',
+            is_retry: order.payment_status === 'failed',
+          },
+        });
+      } catch {
+        this.logger.warn('PostHog payment failure tracking failed');
+      }
       await this.waitAndExecuteScheduleService.schedulePaymentTimeout(
         'order.payment_failed',
         { order_id: orderId },
@@ -710,6 +755,10 @@ export class OrderSystemJobsService {
           fulfillment_method
           business_id
           client_id
+          total_amount
+          currency
+          payer_country
+          payer_payment_rail
           deposit_amount
           deposit_mobile_payment_transaction_id
           deposit_status

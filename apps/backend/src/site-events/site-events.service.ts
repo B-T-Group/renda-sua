@@ -5,6 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { PostHogService } from '../posthog/posthog.service';
+import { getServerAnalyticsIdentity } from './server-site-event-origin';
 import { safeAnalyticsId } from '../posthog/posthog-privacy';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { TrackViewerIdentity } from '../tracking/resolve-track-viewer';
@@ -368,8 +369,14 @@ export class SiteEventsService {
           safeAnalyticsId(metadata['session_id']) ||
           safeAnalyticsId(metadata['anonymousId']) ||
           safeAnalyticsId(metadata['anonymous_id']);
+        const anonymousId = safeAnalyticsId(
+          getServerAnalyticsIdentity(viewer)?.anonymousId
+        );
+        if (userId && anonymousId) {
+          this.posthog.alias(userId, anonymousId);
+        }
         this.posthog.capture({
-          distinctId: userId || sessionId,
+          distinctId: userId || anonymousId || sessionId,
           event: body.eventType,
           properties: {
             ...metadata,

@@ -296,7 +296,8 @@ describe('LoginService start, lockout, and session gates', () => {
       expect(signupService.startIdentifierOnlyOtp).toHaveBeenCalledWith(
         'missing@example.com',
         '',
-        '9.9.9.9'
+        '9.9.9.9',
+        'web'
       );
       expect(result).toMatchObject({
         flowId: 'attempt-v2',
@@ -786,7 +787,8 @@ describe('LoginService start, lockout, and session gates', () => {
       );
       expect(signupService.verifyOtpForAuthFlowV2).toHaveBeenCalledWith(
         'attempt-v2',
-        '1234'
+        '1234',
+        'mobile'
       );
       expect(result.response).toEqual({
         success: true,
