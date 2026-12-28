@@ -18,38 +18,41 @@ describe('CountryOnboardingService fallbacks', () => {
     const byCode = Object.fromEntries(
       configs.map((config) => [config.countryCode, config])
     );
-    expect(byCode.TG).toEqual({
+    expect(byCode.TG).toEqual(expect.objectContaining({
       countryCode: 'TG',
       signupEnabled: true,
       postalCodeRequired: false,
       verificationFlow: 'national_id',
       defaultCurrency: 'XOF',
-    });
+      paymentRail: 'cash_only',
+      cashAtPickupEnabled: true,
+    }));
     expect(byCode.BJ.defaultCurrency).toBe('XOF');
     expect(byCode.CI.defaultCurrency).toBe('XOF');
-    expect(byCode.CG).toEqual({
+    expect(byCode.CG).toEqual(expect.objectContaining({
       countryCode: 'CG',
       signupEnabled: true,
       postalCodeRequired: false,
       verificationFlow: 'national_id',
       defaultCurrency: 'XAF',
-    });
-    expect(byCode.CD).toEqual({
+    }));
+    expect(byCode.CD).toEqual(expect.objectContaining({
       countryCode: 'CD',
       signupEnabled: true,
       postalCodeRequired: false,
       verificationFlow: 'national_id',
       defaultCurrency: 'CDF',
-    });
+    }));
     expect(byCode.CM.defaultCurrency).toBe('XAF');
     expect(byCode.CA.verificationFlow).toBe('stripe_connect');
-    expect(byCode.PH).toEqual({
+    expect(byCode.PH).toEqual(expect.objectContaining({
       countryCode: 'PH',
       signupEnabled: true,
       postalCodeRequired: true,
       verificationFlow: 'stripe_connect',
       defaultCurrency: 'PHP',
-    });
+      paymentRail: 'stripe',
+    }));
   }
 
   it('seeds Togo, Benin, Côte d\'Ivoire, and Congo when the table is empty', async () => {
@@ -90,13 +93,13 @@ describe('CountryOnboardingService fallbacks', () => {
       ],
     });
 
-    await expect(service.getConfigForCountry('tg')).resolves.toEqual({
+    await expect(service.getConfigForCountry('tg')).resolves.toEqual(expect.objectContaining({
       countryCode: 'TG',
       signupEnabled: false,
       postalCodeRequired: true,
       verificationFlow: 'national_id',
       defaultCurrency: 'XOF',
-    });
+    }));
     await expect(service.getSignupEnabledCodes()).resolves.toEqual([]);
     await expect(service.getConfigForCountry('BJ')).resolves.toBeNull();
   });

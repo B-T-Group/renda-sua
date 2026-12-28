@@ -480,6 +480,16 @@ export class LocationsController {
       signupEnabled: boolean;
       postalCodeRequired: boolean;
       verificationFlow: string;
+      dialCode?: string | null;
+      defaultLanguage?: 'en' | 'fr';
+      timezone?: string;
+      currencyDecimals?: number;
+      marketRegion?: 'africa' | 'other';
+      paymentRail?: 'stripe' | 'mobile_money' | 'cash_only';
+      launchStatus?: 'preview' | 'live' | 'paused';
+      boostEnabled?: boolean;
+      cashAtPickupEnabled?: boolean;
+      maxCashOrderAmount?: number | null;
     }>;
   }> {
     try {
@@ -835,6 +845,16 @@ export class LocationsController {
         postalCodeRequired: boolean;
         verificationFlow: string;
         defaultCurrency: string;
+        dialCode?: string | null;
+        defaultLanguage?: 'en' | 'fr';
+        timezone?: string;
+        currencyDecimals?: number;
+        marketRegion?: 'africa' | 'other';
+        paymentRail?: 'stripe' | 'mobile_money' | 'cash_only';
+        launchStatus?: 'preview' | 'live' | 'paused';
+        boostEnabled?: boolean;
+        cashAtPickupEnabled?: boolean;
+        maxCashOrderAmount?: number | null;
       }
     >
   ): Array<{
@@ -847,6 +867,16 @@ export class LocationsController {
     signupEnabled: boolean;
     postalCodeRequired: boolean;
     verificationFlow: string;
+    dialCode?: string | null;
+    defaultLanguage?: 'en' | 'fr';
+    timezone?: string;
+    currencyDecimals?: number;
+    marketRegion?: 'africa' | 'other';
+    paymentRail?: 'stripe' | 'mobile_money' | 'cash_only';
+    launchStatus?: 'preview' | 'live' | 'paused';
+    boostEnabled?: boolean;
+    cashAtPickupEnabled?: boolean;
+    maxCashOrderAmount?: number | null;
   }> {
     const countryMap = new Map<string, any>();
 
@@ -871,6 +901,16 @@ export class LocationsController {
         signupEnabled: onboarding?.signupEnabled ?? false,
         postalCodeRequired: onboarding?.postalCodeRequired ?? false,
         verificationFlow: onboarding?.verificationFlow ?? 'national_id',
+        dialCode: onboarding?.dialCode ?? null,
+        defaultLanguage: onboarding?.defaultLanguage ?? 'en',
+        timezone: onboarding?.timezone ?? 'UTC',
+        currencyDecimals: onboarding?.currencyDecimals ?? 2,
+        marketRegion: onboarding?.marketRegion ?? 'other',
+        paymentRail: onboarding?.paymentRail ?? 'cash_only',
+        launchStatus: onboarding?.launchStatus ?? 'live',
+        boostEnabled: onboarding?.boostEnabled ?? false,
+        cashAtPickupEnabled: onboarding?.cashAtPickupEnabled ?? true,
+        maxCashOrderAmount: onboarding?.maxCashOrderAmount ?? null,
       });
     }
 

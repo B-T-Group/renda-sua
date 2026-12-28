@@ -1,4 +1,5 @@
 import { Module, forwardRef } from '@nestjs/common';
+import { LocationsModule } from '../locations/locations.module';
 import { RefundsModule } from '../orders/refunds.module';
 import { MerchantLifecycleModule } from '../merchant-lifecycle/merchant-lifecycle.module';
 import { StripeTaxModule } from '../stripe-tax/stripe-tax.module';
@@ -17,6 +18,7 @@ import { StripeService } from './stripe.service';
 
 @Module({
   imports: [
+    LocationsModule,
     forwardRef(() => MerchantLifecycleModule),
     forwardRef(() => StripeTaxModule),
     forwardRef(() => RefundsModule),

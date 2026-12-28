@@ -31,6 +31,13 @@ export const AFRICA_COMMISSION_COUNTRIES = new Set([
   'CI',
   'CG',
   'CD',
+  'SN',
+  'KE',
+  'GH',
+  'NG',
+  'RW',
+  'UG',
+  'TZ',
 ]);
 
 export const BusinessAccountType = {
@@ -82,6 +89,10 @@ export function normalizeBusinessCountryCode(
   ) {
     return 'CD';
   }
+  if (raw === 'SENEGAL' || raw === 'SÉNÉGAL') return 'SN';
+  if (raw === 'KENYA') return 'KE';
+  if (raw === 'GHANA') return 'GH';
+  if (raw === 'UNITED KINGDOM' || raw === 'UK') return 'GB';
   if (raw === 'CANADA') return 'CA';
   return raw;
 }

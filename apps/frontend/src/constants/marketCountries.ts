@@ -1,7 +1,7 @@
 /**
- * Hardcoded market allowlists used when API onboarding config is unavailable
+ * Fallback market allowlists used when API onboarding config is unavailable
  * or for UX rules (postal optional, SMS signup, CFA currency fallbacks).
- * Keep in sync with country_onboarding_configs / supported_country_states.
+ * Runtime screens should prefer /locations/supported-countries from the DB.
  */
 
 /** African markets with national_id verification and optional postal codes. */
@@ -13,6 +13,7 @@ export const AFRICAN_MARKET_COUNTRY_CODES = [
   'CI',
   'CG',
   'CD',
+  'SN',
 ] as const;
 
 export type AfricanMarketCountryCode =
@@ -29,8 +30,11 @@ export const SIGNUP_COUNTRY_CODES = [
 export type SignupCountryCode = (typeof SIGNUP_COUNTRY_CODES)[number];
 
 export function isAfricanMarketCountry(
-  countryCode: string | null | undefined
+  countryCode: string | null | undefined,
+  marketRegion?: 'africa' | 'other' | null
 ): boolean {
+  if (marketRegion === 'africa') return true;
+  if (marketRegion === 'other') return false;
   const code = String(countryCode || '')
     .trim()
     .toUpperCase();

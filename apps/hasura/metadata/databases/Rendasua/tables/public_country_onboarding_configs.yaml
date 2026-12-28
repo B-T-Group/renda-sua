@@ -6,6 +6,22 @@ select_permissions:
     permission:
       columns:
         - country_code
+        - country_name
+        - country_aliases
+        - dial_code
+        - default_language
+        - timezone
+        - currency_decimals
+        - market_region
+        - payment_rail
+        - signup_otp_channel
+        - launch_status
+        - boost_enabled
+        - tax_mode
+        - tax_rate_percent
+        - diaspora_payer_enabled
+        - cash_at_pickup_enabled
+        - max_cash_order_amount
         - signup_enabled
         - postal_code_required
         - verification_flow
@@ -17,6 +33,22 @@ select_permissions:
     permission:
       columns:
         - country_code
+        - country_name
+        - country_aliases
+        - dial_code
+        - default_language
+        - timezone
+        - currency_decimals
+        - market_region
+        - payment_rail
+        - signup_otp_channel
+        - launch_status
+        - boost_enabled
+        - tax_mode
+        - tax_rate_percent
+        - diaspora_payer_enabled
+        - cash_at_pickup_enabled
+        - max_cash_order_amount
         - signup_enabled
         - postal_code_required
         - verification_flow
@@ -28,6 +60,22 @@ select_permissions:
     permission:
       columns:
         - country_code
+        - country_name
+        - country_aliases
+        - dial_code
+        - default_language
+        - timezone
+        - currency_decimals
+        - market_region
+        - payment_rail
+        - signup_otp_channel
+        - launch_status
+        - boost_enabled
+        - tax_mode
+        - tax_rate_percent
+        - diaspora_payer_enabled
+        - cash_at_pickup_enabled
+        - max_cash_order_amount
         - signup_enabled
         - postal_code_required
         - verification_flow
@@ -39,6 +87,22 @@ select_permissions:
     permission:
       columns:
         - country_code
+        - country_name
+        - country_aliases
+        - dial_code
+        - default_language
+        - timezone
+        - currency_decimals
+        - market_region
+        - payment_rail
+        - signup_otp_channel
+        - launch_status
+        - boost_enabled
+        - tax_mode
+        - tax_rate_percent
+        - diaspora_payer_enabled
+        - cash_at_pickup_enabled
+        - max_cash_order_amount
         - signup_enabled
         - postal_code_required
         - verification_flow

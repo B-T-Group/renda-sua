@@ -25,11 +25,33 @@ jest.mock('../../hooks/usePublicBusinessPricing', () => ({
   }),
 }));
 
-jest.mock('../common/ReferralCodeEntryButton', () => ({
-  ReferralCodeEntryButton: () => null,
+// ReferralCodeEntryButton is intentionally NOT mocked: it only has a default
+// export, and a named import rendered undefined and crashed this dialog.
+jest.mock('../../hooks/useAgentReferralLookup', () => ({
+  useAgentReferralLookup: () => ({
+    result: null,
+    loading: false,
+    error: null,
+  }),
 }));
 
 describe('AddBusinessPersonaDialog', () => {
+  it('renders the real referral code entry on the details step', () => {
+    render(
+      <AddBusinessPersonaDialog
+        open
+        onClose={jest.fn()}
+        onSubmit={jest.fn()}
+        defaultFirstName="Samuel"
+        countryCode="CM"
+      />
+    );
+
+    expect(
+      screen.getByText('Enter the code of the agent who referred you to Rendasua')
+    ).toBeTruthy();
+  });
+
   it('captures restaurant, commission model, and working hours and passes them in submit payload', () => {
     const onSubmit = jest.fn();
     render(

@@ -14,6 +14,7 @@ describe('isAfricanMarketCountry', () => {
       'CI',
       'CG',
       'CD',
+      'SN',
     ]);
     expect(isAfricanMarketCountry(' tg ')).toBe(true);
     expect(isAfricanMarketCountry('bj')).toBe(true);

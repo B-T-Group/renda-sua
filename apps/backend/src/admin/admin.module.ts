@@ -10,6 +10,7 @@ import { BusinessContractsModule } from '../business-contracts/business-contract
 import { BusinessItemsModule } from '../business-items/business-items.module';
 import { BusinessVerificationModule } from '../business-verification/business-verification.module';
 import { HasuraModule } from '../hasura/hasura.module';
+import { LocationsModule } from '../locations/locations.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { MerchantLifecycleModule } from '../merchant-lifecycle/merchant-lifecycle.module';
 import { SiteEventsModule } from '../site-events/site-events.module';
@@ -26,6 +27,7 @@ import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { ApplicationSetupService } from './application-setup.service';
 import { CountryOnboardingService } from './country-onboarding.service';
+import { CountryOnboardingWizardService } from './country-onboarding-wizard.service';
 import { ConfigurationsController } from './configurations.controller';
 import { ConfigurationsService } from './configurations.service';
 import { RbacAdminController } from './rbac-admin.controller';
@@ -68,6 +70,7 @@ import { AdminMapService } from './admin-map.service';
     AdminAuthModule,
     RbacModule,
     HasuraModule,
+    LocationsModule,
     NotificationsModule,
     AiGenerationModule,
     SiteEventsModule,
@@ -113,6 +116,7 @@ import { AdminMapService } from './admin-map.service';
     AdminCatalogItemsService,
     ApplicationSetupService,
     CountryOnboardingService,
+    CountryOnboardingWizardService,
     WithdrawalPinService,
     AdminBroadcastService,
     AdminBroadcastAudienceService,
