@@ -337,4 +337,29 @@ describe('PaymentRoutingService', () => {
       ).toBe(false);
     });
   });
+
+  it('resolves Stripe rail via DB-driven country_onboarding_configs even when not in STRIPE_ENABLED_COUNTRIES env', async () => {
+    const hasura = {
+      executeQuery: jest.fn().mockResolvedValue({
+        supported_payment_systems: [{ id: 'sps-gb' }],
+      }),
+    };
+    const config = {
+      get: jest.fn((key: string) =>
+        key === 'stripe' ? { enabledCountries: ['CA', 'US'] } : undefined
+      ),
+    };
+    const countryOnboarding = {
+      getConfigForCountry: jest.fn().mockResolvedValue({
+        countryCode: 'GB',
+        paymentRail: 'stripe',
+      }),
+    };
+    const svc = new PaymentRoutingService(
+      hasura as any,
+      config as any,
+      countryOnboarding as any
+    );
+    await expect(svc.resolveRailForCountry('GB')).resolves.toBe('stripe');
+  });
 });
