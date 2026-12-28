@@ -430,6 +430,11 @@ export const AI_REVIEWS_ADMIN_LIST = `
         description
         moderation_status
         business { id name user_id }
+        item_images(order_by: { display_order: asc }, limit: 1) {
+          id
+          image_url
+          display_url
+        }
       }
     }
     item_ai_reviews_aggregate(where: $where) {
@@ -471,6 +476,7 @@ export const AI_REVIEW_BY_PK = `
         item_images(order_by: { display_order: asc }) {
           id
           image_url
+          display_url
           display_order
         }
       }
