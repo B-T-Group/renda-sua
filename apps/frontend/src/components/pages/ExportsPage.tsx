@@ -180,9 +180,16 @@ const ExportsPage: React.FC = () => {
       <SEOHead
         title={intoTitle}
         description={t(
-          'exportCatalog.pageSubtitle',
-          'Browse goods available for export into this market. Submit interest and the seller will contact you.'
+          'exportCatalog.seoDescription',
+          'Browse verified goods available for cross-border export on Rendasua. Submit product interest and connect directly with export sellers.'
         )}
+        canonical="https://rendasua.com/exports"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: intoTitle,
+          url: 'https://rendasua.com/exports',
+        }}
       />
       <Box
         component="header"

@@ -1,6 +1,6 @@
 import { ExpandMore } from '@mui/icons-material';
 import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Container, Typography } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -8,7 +8,6 @@ import { homeFaqItems } from './data/homeFaqData';
 
 const HomeFaqSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
   const [expanded, setExpanded] = useState<string | false>(false);
 
   const handleChange = (panel: string) => (_: React.SyntheticEvent, isExpanded: boolean) => {
@@ -24,7 +23,7 @@ const HomeFaqSection: React.FC = () => {
       <Container maxWidth="md">
         <Box sx={{ textAlign: 'center', mb: 6 }}>
           <motion.div
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -49,7 +48,7 @@ const HomeFaqSection: React.FC = () => {
         </Box>
 
         <motion.div
-          initial={{ opacity: 0 }}
+          initial={false}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.4, delay: 0.1 }}
@@ -77,7 +76,7 @@ const HomeFaqSection: React.FC = () => {
                 id={`faq-${i}-header`}
                 sx={{ px: 3, py: 1.5, '&:hover': { bgcolor: 'action.hover' } }}
               >
-                <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 600 }}>
                   {t(item.questionKey, item.defaultQuestion)}
                 </Typography>
               </AccordionSummary>
@@ -90,7 +89,14 @@ const HomeFaqSection: React.FC = () => {
           ))}
         </motion.div>
 
-        <Box sx={{ textAlign: 'center', mt: 5 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', mt: 4, maxWidth: 620, mx: 'auto' }}>
+          {t(
+            'home.scopeHonesty',
+            'Built for physical products, local rentals, and restaurant food in Cameroon, Gabon, Canada, DR Congo, and Senegal — not digital downloads.'
+          )}
+        </Typography>
+
+        <Box sx={{ textAlign: 'center', mt: 3 }}>
           <Button
             component={RouterLink}
             to="/faq"

@@ -1,6 +1,6 @@
 import { AutoAwesome, Chat, LocationOn, Map, NotificationsActive, TaskAlt } from '@mui/icons-material';
 import { Box, Card, CardContent, Container, Grid, Stack, Typography, alpha } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_ACCENTS } from './homeTheme';
@@ -70,7 +70,6 @@ const features: FeatureTile[] = [
 ];
 
 const FeatureIllustration: React.FC<{ titleKey: string; color: string }> = ({ titleKey, color }) => {
-  const shouldReduce = useReducedMotion();
   if (titleKey.includes('tracking')) {
     return (
       <svg viewBox="0 0 240 120" style={{ width: '100%', maxWidth: 240, height: 'auto' }} aria-hidden="true">
@@ -118,7 +117,7 @@ const PlatformFeaturesSection: React.FC = () => {
       <Container maxWidth="lg">
         <Box sx={{ textAlign: 'center', mb: 8 }}>
           <motion.div
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -147,7 +146,7 @@ const PlatformFeaturesSection: React.FC = () => {
           {heroFeatures.map((f, i) => (
             <Grid key={f.titleKey} size={{ xs: 12, md: 6 }}>
               <motion.div
-                initial={{ opacity: 0, y: shouldReduce ? 0 : 24 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.12 }}
@@ -192,7 +191,7 @@ const PlatformFeaturesSection: React.FC = () => {
           {compactFeatures.map((f, i) => (
             <Grid key={f.titleKey} size={{ xs: 12, sm: 6, md: 3 }}>
               <motion.div
-                initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: i * 0.08 }}

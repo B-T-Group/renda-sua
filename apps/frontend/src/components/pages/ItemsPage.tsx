@@ -921,9 +921,16 @@ const ItemsPage: React.FC = () => {
       sx={{ mt: 2, mb: 2, px: 0 }}
     >
       <SEOHead
-        title={t('seo.public-items.title')}
-        description={t('seo.public-items.description')}
+        title={t('seo.public-items.title', 'Browse Local Products Near You — Rendasua')}
+        description={t('seo.public-items.description', 'Shop live products from verified local businesses on Rendasua. Pay with Mobile Money, card, or Cash at Pickup and track delivery live.')}
         keywords={t('seo.public-items.keywords')}
+        canonical="https://rendasua.com/items"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: t('seo.public-items.title', 'Browse Local Products Near You — Rendasua'),
+          url: 'https://rendasua.com/items',
+        }}
       />
 
       {/* App download banner — dismissible, guests only */}

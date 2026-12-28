@@ -1,6 +1,6 @@
 import { BusinessCenter, DirectionsBike, ShoppingBag } from '@mui/icons-material';
 import { Box, Card, CardContent, Container, Grid, Typography, alpha } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_ACCENTS } from './homeTheme';
@@ -18,7 +18,6 @@ interface PersonaCard {
 
 const MarketplaceOverviewSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
 
   const personas: PersonaCard[] = [
     {
@@ -59,7 +58,7 @@ const MarketplaceOverviewSection: React.FC = () => {
       <Container maxWidth="lg">
         <Box sx={{ textAlign: 'center', mb: 8 }}>
           <motion.div
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -150,7 +149,7 @@ const MarketplaceOverviewSection: React.FC = () => {
           {personas.map((p, i) => (
             <Grid key={p.anchor} size={{ xs: 12, md: 4 }}>
               <motion.div
-                initial={{ opacity: 0, y: shouldReduce ? 0 : 28 }}
+                initial={false}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.12 }}

@@ -297,6 +297,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
 
   const getGuestUtilityItems = () => [
     { label: t('nav.forBusiness', 'For Business'), path: '/for-business', icon: <Dashboard /> },
+    { label: t('nav.pricing', 'Pricing'), path: '/pricing', icon: <Dashboard /> },
     { label: t('nav.becomeAgent', 'Become an Agent'), path: '/become-a-delivery-agent', icon: <Assignment /> },
     { label: t('footer.about', 'About Us'), path: '/about', icon: <InfoOutlined /> },
   ];

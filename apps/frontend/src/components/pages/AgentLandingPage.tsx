@@ -5,6 +5,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { SEOHead } from '../seo';
+import RelatedPagesSection from '../seo/RelatedPagesSection';
 import { useSEO } from '../../hooks/useSEO';
 import { useMarket } from '../../hooks/useMarket';
 import { usePublicAgentEarnings } from '../../hooks/usePublicAgentEarnings';
@@ -83,6 +84,12 @@ const AgentLandingPage: React.FC = () => {
     ),
     type: 'website',
     canonical: 'https://rendasua.com/become-a-delivery-agent',
+    structuredData: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: t('becomeAgent.seo.title', 'Become a Rendasua Delivery Agent — Earn on Your Schedule'),
+      url: 'https://rendasua.com/become-a-delivery-agent',
+    },
   });
 
   return (
@@ -483,9 +490,22 @@ function HeroMock() {
             Accept
           </text>
         </svg>
-      </Box>
+            <RelatedPagesSection
+        breadcrumbs={[
+          { label: t('nav.home', 'Home'), to: '/' },
+          { label: t('nav.becomeAgent', 'Become an Agent') },
+        ]}
+        links={[
+          { to: '/for-business', title: t('nav.forBusiness', 'For Business'), description: t('seo.relatedPages.forBusinessDesc', 'Refer local shops and earn 10% of Rendasua net profit on their orders.') },
+          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'See how Rendasua commission works across Africa and Canada.') },
+          { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read agent onboarding, payout, and delivery FAQs.') },
+          { to: '/support', title: t('footer.support', 'Support'), description: t('seo.relatedPages.supportDesc', 'Reach our support team anytime by phone, email, or WhatsApp.') },
+        ]}
+      />
+</Box>
     </motion.div>
   );
 }
 
+// RelatedPagesSection wired inside component
 export default AgentLandingPage;

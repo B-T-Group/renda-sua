@@ -1,6 +1,7 @@
 import { Box, Container, Paper, Typography, useTheme } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { SEOHead } from '../seo';
 
 const TermsOfServicePage: React.FC = () => {
   const { t } = useTranslation();
@@ -14,6 +15,15 @@ const TermsOfServicePage: React.FC = () => {
         py: 4,
       }}
     >
+      <SEOHead
+        title={t('termsOfService.seo.title', 'Terms of Service — Rendasua')}
+        description={t(
+          'termsOfService.seo.description',
+          'Review the Rendasua Terms of Service covering orders, local rentals, verified merchant accounts, payouts, and 3-day refund requests.'
+        )}
+        canonical="https://rendasua.com/terms"
+        structuredData={{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Terms of Service — Rendasua', url: 'https://rendasua.com/terms' }}
+      />
       <Container maxWidth="md">
         <Paper
           elevation={0}

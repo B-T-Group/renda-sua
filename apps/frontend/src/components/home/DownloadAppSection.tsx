@@ -42,7 +42,7 @@ const DownloadAppSection: React.FC = () => {
           {/* Content */}
           <Grid size={{ xs: 12, md: 6 }}>
             <motion.div
-              initial={{ opacity: 0, y: shouldReduce ? 0 : 24 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.55 }}
@@ -89,7 +89,7 @@ const DownloadAppSection: React.FC = () => {
           {/* Phone mockup */}
           <Grid size={{ xs: 12, md: 5 }} sx={{ display: { xs: 'none', md: 'flex' }, justifyContent: 'center' }}>
             <motion.div
-              initial={{ opacity: 0, y: shouldReduce ? 0 : 32 }}
+              initial={false}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.65, delay: 0.15 }}

@@ -148,12 +148,19 @@ const DealsPage: React.FC = () => {
       sx={{ mt: 4, mb: 4, px: { xs: 0, sm: 2 } }}
     >
       <SEOHead
-        title={t('seo.deals.title', 'Deals')}
+        title={t('seo.deals.title', 'Local Deals & Discounts Near You — Rendasua')}
         description={t(
           'seo.deals.description',
-          'Discover all items that are currently on deal.'
+          'Shop discounted products and limited-time deals from verified local businesses on Rendasua with live tracked delivery.'
         )}
-        keywords={t('seo.deals.keywords', 'deals, discounts, offers')}
+        keywords={t('seo.deals.keywords', 'deals, discounts, local offers, Rendasua')}
+        canonical="https://rendasua.com/deals"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: t('seo.deals.title', 'Local Deals & Discounts Near You — Rendasua'),
+          url: 'https://rendasua.com/deals',
+        }}
       />
 
       <Box sx={{ mb: 4 }}>
