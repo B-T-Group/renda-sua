@@ -22,7 +22,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { PlatformPermissions } from '../../constants/platformPermissions';
@@ -40,6 +40,8 @@ import { CountryOnboardingWizard } from '../admin/CountryOnboardingWizard';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
 
+const PaymentMethodFeesTab = lazy(() => import('../admin/PaymentMethodFeesTab'));
+
 const CountryOnboardingPage: React.FC = () => {
   const { t } = useTranslation();
   const { module: countryStateCity } = useCountryStateCity();
@@ -53,7 +55,7 @@ const CountryOnboardingPage: React.FC = () => {
     applyConfig,
     applying,
   } = useCountryOnboardingConfig();
-  const [pageTab, setPageTab] = useState<'wizard' | 'delivery'>('wizard');
+  const [pageTab, setPageTab] = useState<'wizard' | 'delivery' | 'paymentFees'>('wizard');
   const [countryCode, setCountryCode] = useState<string>('GA');
   const [step, setStep] = useState(0);
   const [workingConfig, setWorkingConfig] = useState<CountryOnboardingConfig | null>(null);
@@ -235,6 +237,8 @@ const CountryOnboardingPage: React.FC = () => {
       </Box>
 
       <Tabs
+        variant="scrollable"
+        allowScrollButtonsMobile
         value={pageTab}
         onChange={(_, v) => setPageTab(v)}
         sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
@@ -253,10 +257,27 @@ const CountryOnboardingPage: React.FC = () => {
             'Delivery & time slots editor'
           )}
         />
+        <Tab
+          value="paymentFees"
+          label={t(
+            'admin.countryOnboardingWizard.tabPaymentMethodFees',
+            'Payment method fees'
+          )}
+        />
       </Tabs>
 
       {pageTab === 'wizard' ? (
         <CountryOnboardingWizard />
+      ) : pageTab === 'paymentFees' ? (
+        <Suspense fallback={<LoadingScreen open />}>
+          <PaymentMethodFeesTab
+            countries={countryStateCity?.Country.getAllCountries().map((c) => ({
+              code: c.isoCode,
+              name: c.name,
+              currency: c.currency,
+            }))}
+          />
+        </Suspense>
       ) : (
         <>
       {error && (
