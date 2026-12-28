@@ -72,6 +72,68 @@ describe('CommissionsService portfolio accrual', () => {
     expect(launchPromo.orderConsumedPromo).not.toHaveBeenCalled();
   });
 
+  it('loads saved net commission fields on the completion query', async () => {
+    const service = createService();
+    jest.spyOn(service, 'getCommissionConfigs').mockResolvedValue(configs(10));
+    await service.accruePortfolioForCompletedOrder('order-1');
+    const query = String(hasura.executeQuery.mock.calls[0][0]);
+    expect(query).toContain('commission_amount');
+    expect(query).toContain('merchant_items_subtotal');
+    expect(query).toContain('commission_rate_bps');
+    expect(query).toContain('pricing_version');
+  });
+
+  it('accrues the saved added_to_price commission instead of buyer subtotal times rate', async () => {
+    const service = createService();
+    const configsSpy = jest.spyOn(service, 'getCommissionConfigs').mockResolvedValue(configs(7));
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('CompletedPortfolioOrder')) {
+        return {
+          orders_by_pk: completedOrder({
+            pricing_version: 2,
+            subtotal: 10700,
+            merchant_items_subtotal: 10000,
+            commission_rate_bps: 700,
+            commission_amount: 700,
+          }),
+        };
+      }
+      return { businesses_by_pk: { referring_agent: { user_id: 'agent-user' } } };
+    });
+    await service.accruePortfolioForCompletedOrder('order-1');
+    expect(portfolio.accrue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderId: 'order-1',
+        subtotal: 10700,
+        itemCommission: 700,
+      })
+    );
+    expect(configsSpy).not.toHaveBeenCalled();
+  });
+
+  it('falls back to merchant items subtotal times saved rate when completion commission is missing', async () => {
+    const service = createService();
+    jest.spyOn(service, 'getCommissionConfigs').mockResolvedValue(configs(7));
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('CompletedPortfolioOrder')) {
+        return {
+          orders_by_pk: completedOrder({
+            pricing_version: 2,
+            subtotal: 10700,
+            merchant_items_subtotal: 10000,
+            commission_rate_bps: 700,
+            commission_amount: null,
+          }),
+        };
+      }
+      return { businesses_by_pk: { referring_agent: { user_id: 'agent-user' } } };
+    });
+    await service.accruePortfolioForCompletedOrder('order-1');
+    expect(portfolio.accrue).toHaveBeenCalledWith(
+      expect.objectContaining({ itemCommission: 700, subtotal: 10700 })
+    );
+  });
+
   it('accrues the item percent for a delivered order and zero when promo was consumed', async () => {
     const service = createService();
     const configsSpy = jest.spyOn(service, 'getCommissionConfigs').mockResolvedValue(configs(10));

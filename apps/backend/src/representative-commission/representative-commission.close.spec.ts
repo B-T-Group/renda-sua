@@ -16,7 +16,10 @@ describe('RepresentativeCommissionService month close', () => {
     ),
   };
   const grids = { loadFor: jest.fn() };
-  const accounts = { registerDepositIfNotExists: jest.fn() };
+  const accounts = {
+    registerDepositIfNotExists: jest.fn(),
+    registerWithdrawalIfNotExists: jest.fn(),
+  };
   const paymentRouting = { getUserCountryCode: jest.fn() };
   const service = new RepresentativeCommissionService(
     hasura as never,
@@ -34,6 +37,7 @@ describe('RepresentativeCommissionService month close', () => {
     accountId = 'acct-1';
     grids.loadFor.mockResolvedValue(grid());
     accounts.registerDepositIfNotExists.mockResolvedValue({ success: true });
+    accounts.registerWithdrawalIfNotExists.mockResolvedValue({ success: true });
     paymentRouting.getUserCountryCode.mockResolvedValue('CM');
     configurations.getConfigurationByKey.mockResolvedValue({
       boolean_value: true,
@@ -59,6 +63,62 @@ describe('RepresentativeCommissionService month close', () => {
     expect(hasura.executeQuery.mock.calls.some(([query]) =>
       String(query).includes('InsertPortfolioPremium')
     )).toBe(false);
+  });
+
+  it('retries an open immediate credit with the per-order reference before month close', async () => {
+    route(hasura, {
+      ...base(),
+      OpenImmediatePortfolioAccruals: {
+        representative_commission_accruals: [
+          {
+            order_id: 'order-open-1',
+            agent_id: 'agent-1',
+            currency: 'XAF',
+            commission_amount: '400',
+          },
+        ],
+      },
+      MarkPortfolioAccrualCredited: {
+        update_representative_commission_accruals: { affected_rows: 1 },
+      },
+    });
+    await service.closePreviousMonth();
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith({
+      accountId: 'acct-1',
+      amount: 400,
+      memo: 'Portfolio commission',
+      referenceId: referralReferenceUuid('portfolio:order:order-open-1'),
+    });
+    expect(named(hasura, 'MarkPortfolioAccrualCredited')).toHaveLength(1);
+  });
+
+  it('claws back an immediately credited commission after the sale is refunded', async () => {
+    route(hasura, {
+      ...base(),
+      RefundedCreditedPortfolioAccruals: {
+        representative_commission_accruals: [
+          {
+            order_id: 'order-refund-1',
+            agent_id: 'agent-1',
+            currency: 'XAF',
+            commission_amount: '70',
+          },
+        ],
+      },
+      MarkPortfolioAccrualZeroed: {
+        update_representative_commission_accruals: { affected_rows: 1 },
+      },
+    });
+    await expect(service.reconcileImmediateCredits()).resolves.toBe(1);
+    expect(accounts.registerWithdrawalIfNotExists).toHaveBeenCalledWith({
+      accountId: 'acct-1',
+      amount: 70,
+      memo: 'Portfolio commission reversal',
+      referenceId: referralReferenceUuid('portfolio:order:order-refund-1:clawback'),
+    });
+    expect(named(hasura, 'MarkPortfolioAccrualZeroed')[0][1]).toEqual({
+      orderId: 'order-refund-1',
+    });
   });
 
   it('queries only uncredited open accruals so immediately-credited orders are never double-paid', async () => {
@@ -342,6 +402,8 @@ describe('RepresentativeCommissionService month close', () => {
 
   function base() {
     return {
+      OpenImmediatePortfolioAccruals: { representative_commission_accruals: [] },
+      RefundedCreditedPortfolioAccruals: { representative_commission_accruals: [] },
       AgentsInPortfolioPeriod: {
         representative_commission_accruals: [{ agent_id: 'agent-1', currency: 'XAF' }],
       },

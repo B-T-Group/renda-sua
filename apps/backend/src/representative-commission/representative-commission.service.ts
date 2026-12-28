@@ -217,6 +217,8 @@ export class RepresentativeCommissionService {
   }
 
   private async closePeriodOnce(period: { start: string; end: string }): Promise<number> {
+    await this.retryOpenImmediateCredits();
+    await this.clawBackRefundedImmediateCredits();
     const agents = uniqueAgents([
       ...(await this.agentsWithAccruals(period)),
       ...(await this.agentsWithOpenStatements(period)),
@@ -224,6 +226,13 @@ export class RepresentativeCommissionService {
     let closed = 0;
     for (const row of agents) closed += await this.closeOne(row.agent_id, row.currency, period);
     return closed;
+  }
+
+  /** Retry immediate credits that stayed open, and reverse credits on dead sales. */
+  async reconcileImmediateCredits(): Promise<number> {
+    const credited = await this.retryOpenImmediateCredits();
+    const clawed = await this.clawBackRefundedImmediateCredits();
+    return credited + clawed;
   }
 
   async releaseDueHolds(): Promise<number> {
@@ -378,6 +387,20 @@ export class RepresentativeCommissionService {
     });
   }
 
+  private async openImmediateAccruals(): Promise<ImmediateAccrualRow[]> {
+    const result = await this.hasura.executeQuery(openImmediateAccrualsQuery(), {});
+    return result?.representative_commission_accruals ?? [];
+  }
+
+  private async refundedCreditedAccruals(): Promise<ImmediateAccrualRow[]> {
+    const result = await this.hasura.executeQuery(refundedCreditedAccrualsQuery(), {});
+    return result?.representative_commission_accruals ?? [];
+  }
+
+  private async markAccrualZeroed(orderId: string): Promise<void> {
+    await this.hasura.executeQuery(markAccrualZeroedMutation(), { orderId });
+  }
+
   private async liveMonth(
     agentId: string,
     currency: string,
@@ -497,6 +520,52 @@ export class RepresentativeCommissionService {
       referenceId: referralReferenceUuid(seed),
     });
     return result.success === true;
+  }
+
+  private async retryOpenImmediateCredits(): Promise<number> {
+    const rows = await this.openImmediateAccruals();
+    let credited = 0;
+    for (const row of rows) credited += await this.retryOneImmediateCredit(row);
+    return credited;
+  }
+
+  private async retryOneImmediateCredit(row: ImmediateAccrualRow): Promise<number> {
+    const amount = Number(row.commission_amount ?? 0);
+    if (!(amount > 0)) return 0;
+    const accountId = await this.personalAccount(row.agent_id, row.currency);
+    if (!accountId) return 0;
+    const paid = await this.credit(accountId, amount, `portfolio:order:${row.order_id}`);
+    if (!paid) return 0;
+    await this.markAccrualCredited(row.order_id, amount);
+    return 1;
+  }
+
+  private async clawBackRefundedImmediateCredits(): Promise<number> {
+    const rows = await this.refundedCreditedAccruals();
+    let clawed = 0;
+    for (const row of rows) clawed += await this.clawBackOneImmediateCredit(row);
+    return clawed;
+  }
+
+  private async clawBackOneImmediateCredit(row: ImmediateAccrualRow): Promise<number> {
+    const amount = Number(row.commission_amount ?? 0);
+    if (!(amount > 0)) return 0;
+    const accountId = await this.personalAccount(row.agent_id, row.currency);
+    if (!accountId) return 0;
+    const reversed = await this.accounts.registerWithdrawalIfNotExists({
+      accountId,
+      amount,
+      memo: 'Portfolio commission reversal',
+      referenceId: referralReferenceUuid(`portfolio:order:${row.order_id}:clawback`),
+    });
+    if (reversed.success !== true) {
+      this.logger.error(
+        `Immediate portfolio commission clawback failed for order ${row.order_id}`
+      );
+      return 0;
+    }
+    await this.markAccrualZeroed(row.order_id);
+    return 1;
   }
 
   private async parkHold(
@@ -776,6 +845,13 @@ function accrualObject(
 interface ExistingAccrualRow {
   id: string;
   status: string;
+  commission_amount?: unknown;
+}
+
+interface ImmediateAccrualRow {
+  order_id: string;
+  agent_id: string;
+  currency: string;
   commission_amount?: unknown;
 }
 
@@ -1092,6 +1168,42 @@ function markAccrualCreditedMutation(): string {
       update_representative_commission_accruals(
         where: { order_id: { _eq: $orderId }, status: { _eq: "open" } }
         _set: { status: "credited", commission_amount: $commission, credited_at: $at }
+      ) { affected_rows }
+    }
+  `;
+}
+
+function openImmediateAccrualsQuery(): string {
+  return `
+    query OpenImmediatePortfolioAccruals {
+      representative_commission_accruals(where: {
+        status: { _eq: "open" },
+        credited_at: { _is_null: true },
+        commission_amount: { _gt: 0 },
+        order: { current_status: { _in: [complete, delivered] } }
+      }) { order_id agent_id currency commission_amount }
+    }
+  `;
+}
+
+function refundedCreditedAccrualsQuery(): string {
+  return `
+    query RefundedCreditedPortfolioAccruals {
+      representative_commission_accruals(where: {
+        status: { _eq: "credited" },
+        commission_amount: { _gt: 0 },
+        order: { current_status: { _in: [refunded, cancelled, failed] } }
+      }) { order_id agent_id currency commission_amount }
+    }
+  `;
+}
+
+function markAccrualZeroedMutation(): string {
+  return `
+    mutation MarkPortfolioAccrualZeroed($orderId: uuid!) {
+      update_representative_commission_accruals(
+        where: { order_id: { _eq: $orderId }, status: { _eq: "credited" } }
+        _set: { status: "zeroed" }
       ) { affected_rows }
     }
   `;

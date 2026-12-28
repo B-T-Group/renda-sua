@@ -91,6 +91,9 @@ describe('referring agent commission in every market', () => {
         registerDepositIfNotExists: jest
           .fn()
           .mockResolvedValue({ success: true }),
+        registerWithdrawalIfNotExists: jest
+          .fn()
+          .mockResolvedValue({ success: true }),
       };
       const configurations = {
         getConfigurationByKey: jest
@@ -431,6 +434,8 @@ const COURIER_AT: Record<string, string> = {
 
 function base() {
   return {
+    OpenImmediatePortfolioAccruals: { representative_commission_accruals: [] },
+    RefundedCreditedPortfolioAccruals: { representative_commission_accruals: [] },
     AgentsInPortfolioPeriod: {
       representative_commission_accruals: [
         { agent_id: 'agent-1', currency: 'XAF' },

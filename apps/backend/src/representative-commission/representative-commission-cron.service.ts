@@ -19,6 +19,11 @@ export class RepresentativeCommissionCronService {
     await this.run('release', () => this.commissions.releaseDueHolds());
   }
 
+  @Cron(CronExpression.EVERY_DAY_AT_7AM)
+  async reconcileImmediateCredits(): Promise<void> {
+    await this.run('immediate-credit', () => this.commissions.reconcileImmediateCredits());
+  }
+
   private async run(label: string, work: () => Promise<number>): Promise<void> {
     try {
       const count = await work();

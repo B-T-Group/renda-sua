@@ -150,6 +150,8 @@ describe('portfolio month-close admin trigger', () => {
       svc.agentsWithAccruals = jest.fn().mockResolvedValue([{ agent_id: 'a1', currency: 'XAF' }]);
       svc.premiumAgents = jest.fn().mockResolvedValue([]);
       svc.agentsWithOpenStatements = jest.fn().mockResolvedValue([]);
+      svc.retryOpenImmediateCredits = jest.fn().mockResolvedValue(0);
+      svc.clawBackRefundedImmediateCredits = jest.fn().mockResolvedValue(0);
 
       await expect(svc.closeMonthForAdmin('2026-09')).resolves.toMatchObject({ closed: 0 });
       expect(svc.finishClose).not.toHaveBeenCalled();
