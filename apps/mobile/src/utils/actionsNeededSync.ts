@@ -11,3 +11,17 @@ export function subscribeActionsNeededRefresh(listener: Listener): () => void {
 export function notifyActionsNeededRefresh(): void {
   listeners.forEach((listener) => listener());
 }
+
+const payoutReadyListeners = new Set<Listener>();
+
+/** Notifies agent action lists that Stripe confirmed payouts are ready. */
+export function subscribeAgentPayoutsReady(listener: Listener): () => void {
+  payoutReadyListeners.add(listener);
+  return () => {
+    payoutReadyListeners.delete(listener);
+  };
+}
+
+export function notifyAgentPayoutsReady(): void {
+  payoutReadyListeners.forEach((listener) => listener());
+}

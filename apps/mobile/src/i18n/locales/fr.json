@@ -1667,7 +1667,8 @@
       "businesses": "Commerces",
       "account": "Compte",
       "pay": "Argent",
-      "agentOrders": "Commandes"
+      "agentOrders": "Commandes",
+      "dashboard": "Accueil"
     }
   },
   "public": {

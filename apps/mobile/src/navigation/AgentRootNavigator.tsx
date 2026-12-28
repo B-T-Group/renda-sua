@@ -216,12 +216,12 @@ function MainTabsScreen() {
         name="Dashboard"
         component={HomeScreen}
         options={{
-          tabBarLabel: t('nav.tabs.dashboard', 'Accueil'),
-          tabBarAccessibilityLabel: t('nav.tabs.dashboard', 'Accueil'),
+          tabBarLabel: t('nav.tabs.dashboard', 'Home'),
+          tabBarAccessibilityLabel: t('nav.tabs.dashboard', 'Home'),
           tabBarBadge: attentionBadgeCount > 0 ? attentionBadgeCount : undefined,
           tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIconContent focused={focused} label={t('nav.tabs.dashboard', 'Accueil')}>
+            <TabBarIconContent focused={focused} label={t('nav.tabs.dashboard', 'Home')}>
               <MaterialCommunityIcons
                 name={focused ? 'view-dashboard' : 'view-dashboard-outline'}
                 size={24}

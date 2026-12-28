@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useState } from 'react';
 import { agentApi } from '../services/agentApi';
 import type { StripeConnectStatusResponse } from '../types/stripe';
+import { notifyAgentPayoutsReady } from '../utils/actionsNeededSync';
 
 type ConnectStatus = NonNullable<StripeConnectStatusResponse['data']>;
 
@@ -24,6 +25,11 @@ export function useStripeConnect(enabled = true) {
       const res = await agentApi.stripe.connectStatus();
       const next = res.data ?? null;
       setStatus(next);
+      // The status endpoint syncs with Stripe. Reuse that result to clear the
+      // agent's payout action and tab badge without another actions request.
+      if (next?.connected && next.chargesEnabled && next.payoutsEnabled) {
+        notifyAgentPayoutsReady();
+      }
       return next;
     } catch (e: any) {
       setError(e?.message || 'Failed to load Stripe status');
