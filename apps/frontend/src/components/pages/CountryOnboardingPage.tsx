@@ -16,7 +16,9 @@ import {
   TableBody,
   TableCell,
   TableHead,
+  Tab,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from '@mui/material';
@@ -34,13 +36,14 @@ import {
   ServiceHoursEditor,
   type ServiceHoursValue,
 } from '../admin/ServiceHoursEditor';
+import { CountryOnboardingWizard } from '../admin/CountryOnboardingWizard';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
 
 const CountryOnboardingPage: React.FC = () => {
   const { t } = useTranslation();
   const { module: countryStateCity } = useCountryStateCity();
-  const { profile, loading, error } = useUserProfileContext();
+  const { loading, error } = useUserProfileContext();
   const canAccess = usePermission(PlatformPermissions.CONFIG_COUNTRY_ONBOARDING);
   const {
     data,
@@ -50,6 +53,7 @@ const CountryOnboardingPage: React.FC = () => {
     applyConfig,
     applying,
   } = useCountryOnboardingConfig();
+  const [pageTab, setPageTab] = useState<'wizard' | 'delivery'>('wizard');
   const [countryCode, setCountryCode] = useState<string>('GA');
   const [step, setStep] = useState(0);
   const [workingConfig, setWorkingConfig] = useState<CountryOnboardingConfig | null>(null);
@@ -230,6 +234,31 @@ const CountryOnboardingPage: React.FC = () => {
         </Typography>
       </Box>
 
+      <Tabs
+        value={pageTab}
+        onChange={(_, v) => setPageTab(v)}
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab
+          value="wizard"
+          label={t(
+            'admin.countryOnboardingWizard.tabOnboardNew',
+            'Onboard a new country'
+          )}
+        />
+        <Tab
+          value="delivery"
+          label={t(
+            'admin.countryOnboardingWizard.tabDeliveryEditor',
+            'Delivery & time slots editor'
+          )}
+        />
+      </Tabs>
+
+      {pageTab === 'wizard' ? (
+        <CountryOnboardingWizard />
+      ) : (
+        <>
       {error && (
         <Box sx={{ mb: 2 }}>
           <Alert severity="error">
@@ -1155,6 +1184,8 @@ const CountryOnboardingPage: React.FC = () => {
             )}
           </Box>
         </Box>
+      )}
+            </>
       )}
     </Container>
   );
