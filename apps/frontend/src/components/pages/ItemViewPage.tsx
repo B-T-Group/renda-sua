@@ -50,13 +50,14 @@ export default function ItemViewPage() {
   const listItem = (location.state as { item?: Item } | null)?.item;
 
   const [item, setItem] = useState<Item | null>(
-    listItem?.id === itemId ? listItem : null
+    listItem && listItem.id === itemId ? listItem : null
   );
   const [loading, setLoading] = useState(!listItem || listItem.id !== itemId);
   const [error, setError] = useState<string | null>(null);
   const [section, setSection] = useState<ItemSection | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [hasOptionalAiSuggestions, setHasOptionalAiSuggestions] = useState(false);
   const [showUpdateInventoryDialog, setShowUpdateInventoryDialog] =
     useState(false);
   const [selectedInventory, setSelectedInventory] =
@@ -71,7 +72,7 @@ export default function ItemViewPage() {
   );
   const [itemActiveToggling, setItemActiveToggling] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [cleanupPendingIds, setCleanupPendingIds] = useState<Set<string>>(
+  const [cleanupPendingIds, setCleanupPendingIds] = useState<ReadonlySet<string>>(
     () => new Set()
   );
 
@@ -80,7 +81,7 @@ export default function ItemViewPage() {
   const { cleanupImage } = useBusinessImages();
   const { trackJob, inFlightJobIds } = useImageEnhancements();
   const prevInFlightCountRef = useRef(0);
-  const {
+  const { fetchItemAiProposal,
     fetchSingleItem,
     brands,
     itemSubCategories,
@@ -382,6 +383,24 @@ export default function ItemViewPage() {
   };
   const openSection = (next: ItemSection) => setSection(next);
 
+  useEffect(() => {
+    if (!item?.id || item.moderation_status !== 'approved') {
+      setHasOptionalAiSuggestions(false);
+      return;
+    }
+    let cancelled = false;
+    void fetchItemAiProposal(item.id)
+      .then((res) => {
+        if (!cancelled) setHasOptionalAiSuggestions(!!res?.proposal);
+      })
+      .catch(() => {
+        if (!cancelled) setHasOptionalAiSuggestions(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item?.id, item?.moderation_status, fetchItemAiProposal]);
+
   if (loading) {
     return (
       <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
@@ -443,7 +462,8 @@ export default function ItemViewPage() {
               onItemUpdated={() => fetchItemDetails({ silent: true })}
               onEdit={() => setSection('basics')}
             />
-            {item.moderation_status === 'proposal_pending' ? (
+            {item.moderation_status === 'proposal_pending' ||
+            (item.moderation_status === 'approved' && hasOptionalAiSuggestions) ? (
               <Alert
                 severity="info"
                 action={
@@ -453,7 +473,12 @@ export default function ItemViewPage() {
                 }
               >
                 <Typography variant="body2">
-                  {t('business.items.attention.aiProposalHint', 'AI suggestions are ready for your review.')}
+                  {item.moderation_status === 'approved'
+                    ? t(
+                        'business.items.attention.optionalAiSuggestionsHint',
+                        'Your item is approved and live. Optional AI suggestions are ready for your review.'
+                      )
+                    : t('business.items.attention.aiProposalHint', 'AI suggestions are ready for your review.')}
                 </Typography>
               </Alert>
             ) : null}

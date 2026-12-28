@@ -17,6 +17,7 @@ import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialo
 import { useTheme } from '../../contexts/ThemeContext';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import type { BusinessRootStackParamList } from '../../navigation/types';
+import { fetchBusinessItemAiProposal } from '../../services/adminItemsApi';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessCatalogItem } from '../../types/business/items';
 import { itemReadiness } from '../../utils/items/itemReadiness';
@@ -58,6 +59,7 @@ function BusinessItemHub({ route, navigation }: Props) {
   const [snack, setSnack] = useState<Snack>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [hasOptionalAiSuggestions, setHasOptionalAiSuggestions] = useState(false);
   const [refineOpen, setRefineOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -184,6 +186,24 @@ function BusinessItemHub({ route, navigation }: Props) {
     });
   }, [colors.error.main, colors.text.primary, item?.is_favorite, menuOpen, navigation, t, toggleFavorite]);
 
+  useEffect(() => {
+    if (!item?.id || item.moderation_status !== 'approved') {
+      setHasOptionalAiSuggestions(false);
+      return;
+    }
+    let cancelled = false;
+    void fetchBusinessItemAiProposal(item.id)
+      .then((res) => {
+        if (!cancelled) setHasOptionalAiSuggestions(!!res?.proposal);
+      })
+      .catch(() => {
+        if (!cancelled) setHasOptionalAiSuggestions(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item, item?.id, item?.moderation_status]);
+
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 48 }} />;
   if (!item) {
     return <Text style={{ padding: 16, color: colors.text.secondary }}>{t('business.items.notFound', 'Item not found')}</Text>;
@@ -216,10 +236,16 @@ function BusinessItemHub({ route, navigation }: Props) {
           onEdit={(target) => open(target)}
           onMessage={(text) => setSnack({ text })}
         />
-        {item.moderation_status === 'proposal_pending' ? (
+        {item.moderation_status === 'proposal_pending' ||
+        (item.moderation_status === 'approved' && hasOptionalAiSuggestions) ? (
           <View style={[styles.banner, { backgroundColor: colors.infoTint, borderRadius: borderRadius.lg, padding: spacing.md, marginBottom: spacing.md }]}>
             <Text variant="bodyMedium" style={{ flex: 1, color: colors.text.primary }}>
-              {t('business.items.attention.aiProposalHint', 'AI suggestions are ready for your review.')}
+              {item.moderation_status === 'approved'
+                ? t(
+                    'business.items.attention.optionalAiSuggestionsHint',
+                    'Your item is approved and live. Optional AI suggestions are ready for your review.'
+                  )
+                : t('business.items.attention.aiProposalHint', 'AI suggestions are ready for your review.')}
             </Text>
             <Button mode="contained-tonal" compact onPress={() => navigation.navigate('BusinessItemAiProposal', { itemId })}>
               {t('business.items.aiProposal.reviewCta', 'Review AI suggestions')}

@@ -110,8 +110,14 @@ export default function BusinessRentalAiProposalScreen() {
     try {
       const ok = await declineBusinessAiProposal(listingId);
       if (!ok) throw new Error('Decline failed');
+      const alreadyApproved = data?.listing?.moderation_status === 'approved';
       setSnack(
-        t('business.rentals.aiProposal.declineSuccess', 'Proposal declined; re-reviewing')
+        alreadyApproved
+          ? t(
+              'business.rentals.aiProposal.dismissOptionalSuccess',
+              'Suggestions dismissed. Your listing remains live.'
+            )
+          : t('business.rentals.aiProposal.declineSuccess', 'Proposal declined; re-reviewing')
       );
       exitAfterProposal();
     } catch (e: unknown) {
@@ -131,9 +137,10 @@ export default function BusinessRentalAiProposalScreen() {
 
   const original = data?.listing?.rental_item;
   const proposal = data?.proposal;
+  const isApproved = data?.listing?.moderation_status === 'approved';
   const canAct =
     !!data?.listing &&
-    data.listing.moderation_status === 'proposal_pending' &&
+    (data.listing.moderation_status === 'proposal_pending' || isApproved) &&
     !!proposal;
 
   if (!canAct) {
@@ -184,6 +191,23 @@ export default function BusinessRentalAiProposalScreen() {
       <Text style={[typography.h6, { color: colors.text.primary }]}>
         {t('business.rentals.aiProposal.title', 'Review AI suggestions')}
       </Text>
+      {isApproved && proposal ? (
+        <View
+          style={{
+            marginTop: spacing.sm,
+            padding: spacing.sm,
+            borderRadius: borderRadius.md,
+            backgroundColor: '#E6F4EA',
+          }}
+        >
+          <Text style={{ color: '#137333', fontWeight: '600' }}>
+            {t(
+              'business.rentals.aiProposal.approvedLiveBanner',
+              'Your listing is approved and live. These AI suggestions are optional — accept any you want or reject them.'
+            )}
+          </Text>
+        </View>
+      ) : null}
       {proposal?.decision_reason ? (
         <Text style={{ color: colors.text.secondary, marginTop: spacing.sm }}>
           {proposal.decision_reason}
@@ -274,24 +298,30 @@ export default function BusinessRentalAiProposalScreen() {
         style={{ marginTop: spacing.lg }}
         onPress={() => void onAccept(false)}
       >
-        {t('business.rentals.aiProposal.applySelected', 'Apply selected & publish')}
+        {isApproved
+          ? t('business.rentals.aiProposal.acceptOptional', 'Accept selected suggestions')
+          : t('business.rentals.aiProposal.applySelected', 'Apply selected & publish')}
       </Button>
+      {!isApproved ? (
+        <Button
+          mode="outlined"
+          disabled={busy}
+          style={{ marginTop: spacing.sm }}
+          onPress={() => void onAccept(true)}
+        >
+          {t('business.rentals.aiProposal.publishAsIs', 'Publish without changes')}
+        </Button>
+      ) : null}
       <Button
-        mode="outlined"
+        mode={isApproved ? 'outlined' : 'text'}
         disabled={busy}
-        style={{ marginTop: spacing.sm }}
-        onPress={() => void onAccept(true)}
-      >
-        {t('business.rentals.aiProposal.publishAsIs', 'Publish without changes')}
-      </Button>
-      <Button
-        mode="text"
-        disabled={busy}
-        textColor={colors.text.secondary}
+        textColor={isApproved ? undefined : colors.text.secondary}
         style={{ marginTop: spacing.sm }}
         onPress={() => void onDecline()}
       >
-        {t('business.rentals.aiProposal.decline', 'Decline & resubmit for AI review')}
+        {isApproved
+          ? t('business.rentals.aiProposal.rejectOptional', 'Reject suggestions')
+          : t('business.rentals.aiProposal.decline', 'Decline & resubmit for AI review')}
       </Button>
       <Text
         style={[
@@ -299,10 +329,15 @@ export default function BusinessRentalAiProposalScreen() {
           { color: colors.text.secondary, marginTop: spacing.sm },
         ]}
       >
-        {t(
-          'business.rentals.aiProposal.actionsHint',
-          '"Publish without changes" publishes the listing exactly as you wrote it. Declining sends it back for another AI review.'
-        )}
+        {isApproved
+          ? t(
+              'business.rentals.aiProposal.optionalActionsHint',
+              'Rejecting dismisses these optional suggestions. Your listing stays approved and live.'
+            )
+          : t(
+              'business.rentals.aiProposal.actionsHint',
+              '"Publish without changes" publishes the listing exactly as you wrote it. Declining sends it back for another AI review.'
+            )}
       </Text>
 
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={4000}>

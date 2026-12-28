@@ -3924,7 +3924,10 @@
         "acceptedToast": "Changements enregistrés. Votre article est en ligne.",
         "ignoredToast": "Vos informations sont conservées. Votre article est en ligne.",
         "fallback": "Des suggestions de l’IA sont prêtes à vérifier",
-        "review": "Vérifier"
+        "review": "Vérifier",
+        "approvedLiveChip": "Approuvé et en ligne",
+        "alreadyLive": "Votre article est déjà approuvé et en ligne. Acceptez pour appliquer les modifications ou refusez pour les ignorer.",
+        "reject": "Refuser"
       },
       "aiReady": {
         "sectionTitle": "Prêt pour vous",
@@ -4229,7 +4232,12 @@
         "accept": "Accepter et publier",
         "decline": "Refuser et renvoyer en revue IA",
         "acceptSuccess": "Proposition acceptée",
-        "declineSuccess": "Proposition refusée ; nouvelle revue"
+        "declineSuccess": "Proposition refusée ; nouvelle revue",
+        "approvedLiveBanner": "Votre annonce est approuvée et en ligne. Ces suggestions IA sont facultatives — acceptez celles que vous souhaitez ou refusez-les.",
+        "acceptOptional": "Accepter les suggestions sélectionnées",
+        "rejectOptional": "Refuser les suggestions",
+        "optionalActionsHint": "Refuser ignore ces suggestions facultatives. Votre annonce reste approuvée et en ligne.",
+        "dismissOptionalSuccess": "Suggestions ignorées. Votre annonce reste en ligne."
       },
       "modes": {
         "operatedTitle": "Avec opérateur",
@@ -5503,7 +5511,8 @@
         "draftHint": "Publiez cet article pour le rendre visible aux clients.",
         "aiProposalHint": "Des suggestions IA sont prêtes pour votre examen.",
         "addPhoto": "Ajoutez une photo pour que les clients voient cet article.",
-        "noStock": "Ajoutez du stock dans un emplacement pour que les clients puissent commander."
+        "noStock": "Ajoutez du stock dans un emplacement pour que les clients puissent commander.",
+        "optionalAiSuggestionsHint": "Votre article est approuvé et en ligne. Des suggestions IA facultatives sont prêtes à être consultées."
       },
       "moderation": {
         "approved": "En ligne",
@@ -5634,7 +5643,14 @@
         "accept": "Accepter et publier",
         "decline": "Refuser et renvoyer en revue IA",
         "acceptSuccess": "Proposition acceptée",
-        "declineSuccess": "Proposition refusée ; nouvelle revue"
+        "declineSuccess": "Proposition refusée ; nouvelle revue",
+        "approvedLiveBanner": "Votre article est approuvé et en ligne. Ces suggestions IA sont facultatives — acceptez celles que vous souhaitez ou refusez-les.",
+        "acceptOptional": "Accepter {{count}} suggestions",
+        "keepAsIs": "Garder tel quel",
+        "rejectOptional": "Refuser les suggestions",
+        "optionalActionsHint": "Refuser ignore ces suggestions facultatives. Votre article reste approuvé et en ligne.",
+        "acceptOptionalSuccess": "Suggestions appliquées à votre article en ligne.",
+        "dismissOptionalSuccess": "Suggestions ignorées. Votre article reste en ligne."
       },
       "essentialInfo": "Informations essentielles",
       "productDetails": "Détails du produit",

@@ -224,13 +224,24 @@ const BusinessItemAiProposalPage: React.FC = () => {
       const ok = await acceptItemAiProposal(itemId, edits);
       if (!ok) throw new Error('Accept failed');
       clearDraft();
+      const alreadyApproved = data?.item?.moderation_status === 'approved';
       enqueueSnackbar(
-        asIs
-          ? t(
-              'business.items.aiProposal.publishAsIsSuccess',
-              'Published without changes'
-            )
-          : t('business.items.aiProposal.acceptSuccess', 'Proposal accepted'),
+        alreadyApproved
+          ? asIs
+            ? t(
+                'business.items.aiProposal.dismissOptionalSuccess',
+                'Suggestions dismissed. Your item remains live.'
+              )
+            : t(
+                'business.items.aiProposal.acceptOptionalSuccess',
+                'Suggestions applied to your live item.'
+              )
+          : asIs
+            ? t(
+                'business.items.aiProposal.publishAsIsSuccess',
+                'Published without changes'
+              )
+            : t('business.items.aiProposal.acceptSuccess', 'Proposal accepted'),
         { variant: 'success' }
       );
       goBackToItem();
@@ -255,11 +266,17 @@ const BusinessItemAiProposalPage: React.FC = () => {
       const ok = await declineItemAiProposal(itemId);
       if (!ok) throw new Error('Decline failed');
       clearDraft();
+      const alreadyApproved = data?.item?.moderation_status === 'approved';
       enqueueSnackbar(
-        t(
-          'business.items.aiProposal.declineSuccess',
-          'Proposal declined; re-reviewing'
-        ),
+        alreadyApproved
+          ? t(
+              'business.items.aiProposal.dismissOptionalSuccess',
+              'Suggestions dismissed. Your item remains live.'
+            )
+          : t(
+              'business.items.aiProposal.declineSuccess',
+              'Proposal declined; re-reviewing'
+            ),
         { variant: 'success' }
       );
       goBackToItem();
@@ -283,10 +300,11 @@ const BusinessItemAiProposalPage: React.FC = () => {
     );
   }
 
+  const isApproved = data?.item?.moderation_status === 'approved';
   const canAct =
     !!itemId &&
     data?.item?.id === itemId &&
-    data.item.moderation_status === 'proposal_pending' &&
+    (data.item.moderation_status === 'proposal_pending' || isApproved) &&
     !!proposal;
 
   return (
@@ -315,6 +333,14 @@ const BusinessItemAiProposalPage: React.FC = () => {
             )}
             sx={{ mb: 2, bgcolor: '#FBEFD0', color: '#7A5200', fontWeight: 600 }}
           />
+        ) : null}
+        {isApproved && proposal ? (
+          <Alert severity="success" data-testid="proposal-approved-live-banner" sx={{ mb: 2 }}>
+            {t(
+              'business.items.aiProposal.approvedLiveBanner',
+              'Your item is approved and live. These AI suggestions are optional — accept any you want or reject them.'
+            )}
+          </Alert>
         ) : null}
         {proposal?.decision_reason ? (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -525,34 +551,55 @@ const BusinessItemAiProposalPage: React.FC = () => {
                 onClick={() => void onAccept(changeCount === 0)}
                 startIcon={busy ? <CircularProgress size={16} /> : undefined}
               >
-                {changeCount > 0
-                  ? t(
-                      'business.reviewQueue.publishWithChanges',
-                      'Publish with {{count}} changes',
-                      { count: changeCount }
-                    )
-                  : t(
-                      'business.items.aiProposal.publishAsIs',
-                      'Publish without changes'
-                    )}
+                {isApproved
+                  ? changeCount > 0
+                    ? t(
+                        'business.items.aiProposal.acceptOptional',
+                        'Accept {{count}} suggestions',
+                        { count: changeCount }
+                      )
+                    : t(
+                        'business.items.aiProposal.keepAsIs',
+                        'Keep as is'
+                      )
+                  : changeCount > 0
+                    ? t(
+                        'business.reviewQueue.publishWithChanges',
+                        'Publish with {{count}} changes',
+                        { count: changeCount }
+                      )
+                    : t(
+                        'business.items.aiProposal.publishAsIs',
+                        'Publish without changes'
+                      )}
               </Button>
               <Button
-                variant="text"
+                variant={isApproved ? 'outlined' : 'text'}
                 color="inherit"
                 disabled={busy}
                 onClick={() => void onDecline()}
               >
-                {t(
-                  'business.reviewQueue.askNewSuggestion',
-                  'Ask for a new suggestion'
-                )}
+                {isApproved
+                  ? t(
+                      'business.items.aiProposal.rejectOptional',
+                      'Reject suggestions'
+                    )
+                  : t(
+                      'business.reviewQueue.askNewSuggestion',
+                      'Ask for a new suggestion'
+                    )}
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary">
-              {t(
-                'business.items.aiProposal.actionsHint',
-                'Declining sends your item back for another AI review.'
-              )}
+              {isApproved
+                ? t(
+                    'business.items.aiProposal.optionalActionsHint',
+                    'Rejecting dismisses these optional suggestions. Your item stays approved and live.'
+                  )
+                : t(
+                    'business.items.aiProposal.actionsHint',
+                    'Declining sends your item back for another AI review.'
+                  )}
             </Typography>
           </Stack>
         )}

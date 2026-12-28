@@ -3959,7 +3959,10 @@
         "acceptedToast": "Changes saved. Your item is live.",
         "ignoredToast": "Kept your details. Your item is live.",
         "fallback": "AI suggestions are ready to review",
-        "review": "Review"
+        "review": "Review",
+        "approvedLiveChip": "Approved & live",
+        "alreadyLive": "Your item is already approved and live. Accept to apply changes, or reject to dismiss.",
+        "reject": "Reject"
       },
       "aiReady": {
         "sectionTitle": "Ready for you",
@@ -4264,7 +4267,12 @@
         "accept": "Accept & publish",
         "decline": "Decline & resubmit for AI review",
         "acceptSuccess": "Proposal accepted",
-        "declineSuccess": "Proposal declined; re-reviewing"
+        "declineSuccess": "Proposal declined; re-reviewing",
+        "approvedLiveBanner": "Your listing is approved and live. These AI suggestions are optional — accept any you want or reject them.",
+        "acceptOptional": "Accept selected suggestions",
+        "rejectOptional": "Reject suggestions",
+        "optionalActionsHint": "Rejecting dismisses these optional suggestions. Your listing stays approved and live.",
+        "dismissOptionalSuccess": "Suggestions dismissed. Your listing remains live."
       },
       "modes": {
         "operatedTitle": "With an operator",
@@ -5560,7 +5568,8 @@
         "draftHint": "Publish this item to make it visible to customers.",
         "aiProposalHint": "AI suggestions are ready for your review.",
         "addPhoto": "Add a photo so customers can see this item.",
-        "noStock": "Add stock at a location so customers can order this item."
+        "noStock": "Add stock at a location so customers can order this item.",
+        "optionalAiSuggestionsHint": "Your item is approved and live. Optional AI suggestions are ready for your review."
       },
       "moderation": {
         "approved": "Live",
@@ -5691,7 +5700,14 @@
         "accept": "Accept & publish",
         "decline": "Decline & resubmit for AI review",
         "acceptSuccess": "Proposal accepted",
-        "declineSuccess": "Proposal declined; re-reviewing"
+        "declineSuccess": "Proposal declined; re-reviewing",
+        "approvedLiveBanner": "Your item is approved and live. These AI suggestions are optional — accept any you want or reject them.",
+        "acceptOptional": "Accept {{count}} suggestions",
+        "keepAsIs": "Keep as is",
+        "rejectOptional": "Reject suggestions",
+        "optionalActionsHint": "Rejecting dismisses these optional suggestions. Your item stays approved and live.",
+        "acceptOptionalSuccess": "Suggestions applied to your live item.",
+        "dismissOptionalSuccess": "Suggestions dismissed. Your item remains live."
       },
       "essentialInfo": "Essential Information",
       "productDetails": "Product Details",

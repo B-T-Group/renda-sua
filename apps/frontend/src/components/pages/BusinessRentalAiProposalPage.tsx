@@ -1,5 +1,6 @@
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import {
+  Alert,
   Box,
   Button,
   CircularProgress,
@@ -133,11 +134,17 @@ const BusinessRentalAiProposalPage: React.FC = () => {
     try {
       const ok = await declineBusinessAiProposal(listingId);
       if (!ok) throw new Error('Decline failed');
+      const alreadyApproved = data?.listing?.moderation_status === 'approved';
       enqueueSnackbar(
-        t(
-          'business.rentals.aiProposal.declineSuccess',
-          'Proposal declined; re-reviewing'
-        ),
+        alreadyApproved
+          ? t(
+              'business.rentals.aiProposal.dismissOptionalSuccess',
+              'Suggestions dismissed. Your listing remains live.'
+            )
+          : t(
+              'business.rentals.aiProposal.declineSuccess',
+              'Proposal declined; re-reviewing'
+            ),
         { variant: 'success' }
       );
       goBackToItem();
@@ -161,10 +168,11 @@ const BusinessRentalAiProposalPage: React.FC = () => {
 
   const original = data?.listing?.rental_item;
   const proposal = data?.proposal;
+  const isApproved = data?.listing?.moderation_status === 'approved';
   const canAct =
     !!listingId &&
     data?.listing?.id === listingId &&
-    data.listing.moderation_status === 'proposal_pending' &&
+    (data.listing.moderation_status === 'proposal_pending' || isApproved) &&
     !!proposal;
 
   return (
@@ -179,6 +187,14 @@ const BusinessRentalAiProposalPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
           {t('business.rentals.aiProposal.title', 'Review AI suggestions')}
         </Typography>
+        {isApproved && proposal ? (
+          <Alert severity="success" sx={{ mb: 2 }}>
+            {t(
+              'business.rentals.aiProposal.approvedLiveBanner',
+              'Your listing is approved and live. These AI suggestions are optional — accept any you want or reject them.'
+            )}
+          </Alert>
+        ) : null}
         {proposal?.decision_reason ? (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {proposal.decision_reason}
@@ -281,38 +297,55 @@ const BusinessRentalAiProposalPage: React.FC = () => {
                 onClick={() => void onAccept(false)}
                 startIcon={busy ? <CircularProgress size={16} /> : undefined}
               >
-                {t(
-                  'business.rentals.aiProposal.applySelected',
-                  'Apply selected & publish'
-                )}
+                {isApproved
+                  ? t(
+                      'business.rentals.aiProposal.acceptOptional',
+                      'Accept selected suggestions'
+                    )
+                  : t(
+                      'business.rentals.aiProposal.applySelected',
+                      'Apply selected & publish'
+                    )}
               </Button>
+              {!isApproved ? (
+                <Button
+                  variant="outlined"
+                  disabled={busy}
+                  onClick={() => void onAccept(true)}
+                >
+                  {t(
+                    'business.rentals.aiProposal.publishAsIs',
+                    'Publish without changes'
+                  )}
+                </Button>
+              ) : null}
               <Button
-                variant="outlined"
-                disabled={busy}
-                onClick={() => void onAccept(true)}
-              >
-                {t(
-                  'business.rentals.aiProposal.publishAsIs',
-                  'Publish without changes'
-                )}
-              </Button>
-              <Button
-                variant="text"
+                variant={isApproved ? 'outlined' : 'text'}
                 color="inherit"
                 disabled={busy}
                 onClick={() => void onDecline()}
               >
-                {t(
-                  'business.rentals.aiProposal.decline',
-                  'Decline & resubmit for AI review'
-                )}
+                {isApproved
+                  ? t(
+                      'business.rentals.aiProposal.rejectOptional',
+                      'Reject suggestions'
+                    )
+                  : t(
+                      'business.rentals.aiProposal.decline',
+                      'Decline & resubmit for AI review'
+                    )}
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary">
-              {t(
-                'business.rentals.aiProposal.actionsHint',
-                '"Publish without changes" publishes the listing exactly as you wrote it. Declining sends it back for another AI review.'
-              )}
+              {isApproved
+                ? t(
+                    'business.rentals.aiProposal.optionalActionsHint',
+                    'Rejecting dismisses these optional suggestions. Your listing stays approved and live.'
+                  )
+                : t(
+                    'business.rentals.aiProposal.actionsHint',
+                    '"Publish without changes" publishes the listing exactly as you wrote it. Declining sends it back for another AI review.'
+                  )}
             </Typography>
           </Stack>
         )}

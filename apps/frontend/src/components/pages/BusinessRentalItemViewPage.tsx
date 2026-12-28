@@ -33,13 +33,20 @@ const BusinessRentalItemViewPage: React.FC = () => {
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
   const businessId = profile?.business?.id;
-  const { fetchBusinessRentalItem, fetchBusinessRentalItemActivity, publishBusinessRentalListing } =
-    useRentalApi();
+  const {
+    fetchBusinessRentalItem,
+    fetchBusinessRentalItemActivity,
+    publishBusinessRentalListing,
+    fetchBusinessAiProposal,
+  } = useRentalApi();
   const [item, setItem] = useState<BusinessRentalItemDetail | null>(null);
   const [stats, setStats] = useState<BusinessRentalItemActivityStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [publishTakeHomeId, setPublishTakeHomeId] = useState<string | null>(null);
+  // Approved listings can carry optional AI suggestions; ask only for those.
+  const [optionalSuggestionListingIds, setOptionalSuggestionListingIds] =
+    useState<ReadonlySet<string>>(() => new Set());
 
   const load = useCallback(async () => {
     if (!itemId) return;
@@ -59,6 +66,36 @@ const BusinessRentalItemViewPage: React.FC = () => {
     setLoading(true);
     void load().finally(() => setLoading(false));
   }, [businessId, itemId, load]);
+
+  const approvedListingIdsKey = (item?.rental_location_listings ?? [])
+    .filter((l) => !l.deleted_at && l.moderation_status === 'approved')
+    .map((l) => l.id)
+    .join(',');
+
+  useEffect(() => {
+    const ids = approvedListingIdsKey ? approvedListingIdsKey.split(',') : [];
+    if (ids.length === 0) {
+      setOptionalSuggestionListingIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(
+      ids.map((id) =>
+        fetchBusinessAiProposal(id)
+          .then((res) => (res?.proposal ? id : null))
+          .catch(() => null)
+      )
+    ).then((found) => {
+      if (!cancelled) {
+        setOptionalSuggestionListingIds(
+          new Set(found.filter((id): id is string => !!id))
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [approvedListingIdsKey, fetchBusinessAiProposal]);
 
   const publishListing = useCallback(
     async (listingId: string, takeHomeAcknowledged?: boolean) => {
@@ -312,7 +349,8 @@ const BusinessRentalItemViewPage: React.FC = () => {
                           {t('business.rentals.publishListing', 'Publish listing')}
                         </Button>
                       ) : null}
-                      {listing.moderation_status === 'proposal_pending' ? (
+                      {listing.moderation_status === 'proposal_pending' ||
+                      optionalSuggestionListingIds.has(listing.id) ? (
                         <Button
                           size="small"
                           variant="contained"
