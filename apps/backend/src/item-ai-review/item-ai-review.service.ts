@@ -24,9 +24,15 @@ import {
 } from '../item-appeals/item-recovery.constants';
 import { stripRedundantCleanupRecommendations } from './strip-redundant-cleanup-recommendations';
 import {
+  dropIdenticalSuggestion,
   resolveEmptyPropose,
   stripIdenticalCopySuggestions,
 } from './strip-identical-copy-suggestions';
+import {
+  hasActionableAiSuggestions,
+  hasBlockingAiReviewIssues,
+} from './ai-review-blocking.util';
+import { extractUnresolvedNonBlockingSuggestions } from './item-ai-listing-attestation.util';
 import { ItemAiListingAttestationService } from './item-ai-listing-attestation.service';
 import {
   AiReviewModelResult,
@@ -162,23 +168,43 @@ export class ItemAiReviewService {
         item,
         attestation.prompt_version
       );
+      const unresolved = extractUnresolvedNonBlockingSuggestions(
+        attestation.suggestions,
+        attestation.suggestion_decisions
+      );
+      const proposedTitle = dropIdenticalSuggestion(
+        unresolved.proposedTitle,
+        item.name
+      );
+      const proposedDescription = dropIdenticalSuggestion(
+        unresolved.proposedDescription,
+        item.description
+      );
       const modelResult: AiReviewModelResult = {
         decision: 'approve',
         reason:
           attestation.reason || 'Approved via unified listing AI attestation',
         issues: attestation.issues ?? [],
-        proposedTitle: attestation.suggestions?.proposedTitle ?? null,
-        proposedDescription:
-          attestation.suggestions?.proposedDescription ?? null,
-        imageActions: attestation.suggestions?.imageActions ?? [],
+        proposedTitle,
+        proposedDescription,
+        imageActions: unresolved.imageActions,
         alignmentScore: attestation.alignment_score ?? undefined,
         rubric: attestation.rubric ?? undefined,
       };
-      await this.completeReview(reviewId, 'approved', modelResult, {
-        provider: 'unified_listing_fast_path',
-        attestationId: attestation.id,
-        verdict: attestation.verdict,
-      });
+      const suggestionResolution = hasActionableAiSuggestions(modelResult)
+        ? 'pending'
+        : null;
+      await this.completeReview(
+        reviewId,
+        'approved',
+        modelResult,
+        {
+          provider: 'unified_listing_fast_path',
+          attestationId: attestation.id,
+          verdict: attestation.verdict,
+        },
+        suggestionResolution
+      );
 
       const now = new Date().toISOString();
       const patchRes = await this.hasura.executeMutation<{
@@ -401,13 +427,16 @@ export class ItemAiReviewService {
       title: item.name,
       description: item.description,
     });
+    const imageQualityBlocksApproval =
+      qualityAssessment.mustReject || qualityAssessment.mustNotApprove;
     const finalResult = resolveEmptyPropose(strippedCopy.result, {
-      imageQualityBlocksApproval:
-        qualityAssessment.mustReject || qualityAssessment.mustNotApprove,
+      imageQualityBlocksApproval,
       strippedTitle: strippedCopy.strippedTitle,
       strippedDescription: strippedCopy.strippedDescription,
     });
-    await this.applyDecision(item, reviewId, finalResult, modelMeta);
+    await this.applyDecision(item, reviewId, finalResult, modelMeta, {
+      imageQualityBlocksApproval,
+    });
   }
 
   private async loadModerationRow(
@@ -572,14 +601,26 @@ export class ItemAiReviewService {
     item: ItemForAiReview,
     reviewId: string,
     result: AiReviewModelResult,
-    modelMeta: Record<string, unknown>
+    modelMeta: Record<string, unknown>,
+    ctx: { imageQualityBlocksApproval: boolean } = {
+      imageQualityBlocksApproval: false,
+    }
   ): Promise<void> {
     if (result.decision === 'approve') {
       await this.applyApproveDecision(item, reviewId, result, modelMeta);
       return;
     }
     if (result.decision === 'propose') {
-      await this.applyProposeDecision(item, reviewId, result, modelMeta);
+      if (hasBlockingAiReviewIssues(result, ctx)) {
+        await this.applyProposeDecision(item, reviewId, result, modelMeta);
+        return;
+      }
+      await this.applyApproveWithSuggestionsDecision(
+        item,
+        reviewId,
+        result,
+        modelMeta
+      );
       return;
     }
     await this.applyRejectDecision(item, reviewId, result, modelMeta);
@@ -625,13 +666,64 @@ export class ItemAiReviewService {
     );
   }
 
+  private async applyApproveWithSuggestionsDecision(
+    item: ItemForAiReview,
+    reviewId: string,
+    result: AiReviewModelResult,
+    modelMeta: Record<string, unknown>
+  ): Promise<void> {
+    try {
+      await this.activationValidation.assertItemCanActivateAsSystem(item.id);
+    } catch {
+      await this.applyProposeDecision(item, reviewId, result, modelMeta);
+      return;
+    }
+    const suggestionResolution = hasActionableAiSuggestions(result)
+      ? 'pending'
+      : null;
+    await this.completeReview(
+      reviewId,
+      'approved',
+      result,
+      modelMeta,
+      suggestionResolution
+    );
+    const applied = await this.patchItemStatusIfAiReviewing(
+      item.id,
+      'approved',
+      true,
+      'ai'
+    );
+    if (!applied) {
+      this.logger.warn(
+        `Skipped AI approve-with-suggestions for ${item.id}; item left ai_reviewing`
+      );
+      return;
+    }
+    await this.runApproveSideEffects(item);
+    if (suggestionResolution === 'pending') {
+      const summary = this.buildProposalSummary(result);
+      await this.insertOwnerMessage(
+        item.business.user_id,
+        item.id,
+        `Your product is approved and live. AI also has optional suggestions you can accept or dismiss. ${summary || result.reason}`
+      );
+    }
+  }
+
   private async applyProposeDecision(
     item: ItemForAiReview,
     reviewId: string,
     result: AiReviewModelResult,
     modelMeta: Record<string, unknown>
   ): Promise<void> {
-    await this.completeReview(reviewId, 'proposal', result, modelMeta);
+    await this.completeReview(
+      reviewId,
+      'proposal',
+      result,
+      modelMeta,
+      'pending'
+    );
     const applied = await this.patchItemStatusIfAiReviewing(
       item.id,
       'proposal_pending',
@@ -679,7 +771,8 @@ export class ItemAiReviewService {
     reviewId: string,
     status: 'approved' | 'proposal' | 'rejected' | 'failed',
     result: AiReviewModelResult,
-    modelMeta: Record<string, unknown>
+    modelMeta: Record<string, unknown>,
+    suggestionResolution: 'pending' | null = null
   ): Promise<void> {
     const rejectionFields = [
       ...new Set(result.issues.map((i) => i.field).filter(Boolean)),
@@ -696,6 +789,7 @@ export class ItemAiReviewService {
       rejectionFields,
       modelMeta,
       completedAt: new Date().toISOString(),
+      suggestionResolution,
     });
   }
 
@@ -793,11 +887,8 @@ export class ItemAiReviewService {
     });
   }
 
-  private async notifyProposal(
-    item: ItemForAiReview,
-    result: AiReviewModelResult
-  ): Promise<void> {
-    const summary = [
+  private buildProposalSummary(result: AiReviewModelResult): string {
+    return [
       result.proposedTitle ? `Suggested title: ${result.proposedTitle}` : null,
       result.proposedDescription ? 'Suggested description updates' : null,
       // Cleanup is merchant opt-in (consumes AI tokens); the review only
@@ -808,6 +899,13 @@ export class ItemAiReviewService {
     ]
       .filter(Boolean)
       .join('. ');
+  }
+
+  private async notifyProposal(
+    item: ItemForAiReview,
+    result: AiReviewModelResult
+  ): Promise<void> {
+    const summary = this.buildProposalSummary(result);
     await this.insertOwnerMessage(
       item.business.user_id,
       item.id,

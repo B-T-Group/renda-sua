@@ -13,6 +13,10 @@ import { MerchantLifecycleService } from '../merchant-lifecycle/merchant-lifecyc
 import { NotificationsService } from '../notifications/notifications.service';
 import { RentalListingAiReviewModelService } from './rental-listing-ai-review-model.service';
 import { RentalListingAiReviewQueueService } from './rental-listing-ai-review-queue.service';
+import {
+  hasActionableAiSuggestions,
+  hasBlockingAiReviewIssues,
+} from '../item-ai-review/ai-review-blocking.util';
 import * as Q from './rental-listing-ai-review.queries';
 import {
   AiReviewModelResult,
@@ -242,7 +246,11 @@ export class RentalListingAiReviewService {
       qualityAssessment,
       images
     );
-    await this.applyDecision(listing, reviewId, finalResult, modelMeta);
+    const imageQualityBlocksApproval =
+      qualityAssessment.mustReject || qualityAssessment.mustNotApprove;
+    await this.applyDecision(listing, reviewId, finalResult, modelMeta, {
+      imageQualityBlocksApproval,
+    });
   }
 
   private async resumeByStatus(row: {
@@ -431,14 +439,26 @@ export class RentalListingAiReviewService {
     listing: ListingForAiReview,
     reviewId: string,
     result: AiReviewModelResult,
-    modelMeta: Record<string, unknown>
+    modelMeta: Record<string, unknown>,
+    ctx: { imageQualityBlocksApproval: boolean } = {
+      imageQualityBlocksApproval: false,
+    }
   ): Promise<void> {
     if (result.decision === 'approve') {
       await this.applyApproveDecision(listing, reviewId, result, modelMeta);
       return;
     }
     if (result.decision === 'propose') {
-      await this.applyProposeDecision(listing, reviewId, result, modelMeta);
+      if (hasBlockingAiReviewIssues(result, ctx)) {
+        await this.applyProposeDecision(listing, reviewId, result, modelMeta);
+        return;
+      }
+      await this.applyApproveWithSuggestionsDecision(
+        listing,
+        reviewId,
+        result,
+        modelMeta
+      );
       return;
     }
     await this.applyRejectDecision(listing, reviewId, result, modelMeta);
@@ -473,13 +493,57 @@ export class RentalListingAiReviewService {
     );
   }
 
+  private async applyApproveWithSuggestionsDecision(
+    listing: ListingForAiReview,
+    reviewId: string,
+    result: AiReviewModelResult,
+    modelMeta: Record<string, unknown>
+  ): Promise<void> {
+    const suggestionResolution = hasActionableAiSuggestions(result)
+      ? 'pending'
+      : null;
+    await this.completeReview(
+      reviewId,
+      'approved',
+      result,
+      modelMeta,
+      suggestionResolution
+    );
+    const applied = await this.patchListingStatusIfAiReviewing(
+      listing.id,
+      'approved',
+      'ai'
+    );
+    if (!applied) {
+      this.logger.warn(
+        `Skipped AI approve-with-suggestions for ${listing.id}; listing left ai_reviewing`
+      );
+      return;
+    }
+    await this.notifications.sendRentalListingApprovedEmail({
+      listingId: listing.id,
+      businessUserId: listing.rental_item.business.user_id,
+      rentalItemName: listing.rental_item.name,
+    });
+    await this.merchantLifecycleService.recompute(
+      listing.rental_item.business_id,
+      'rental_listing_approved'
+    );
+  }
+
   private async applyProposeDecision(
     listing: ListingForAiReview,
     reviewId: string,
     result: AiReviewModelResult,
     modelMeta: Record<string, unknown>
   ): Promise<void> {
-    await this.completeReview(reviewId, 'proposal', result, modelMeta);
+    await this.completeReview(
+      reviewId,
+      'proposal',
+      result,
+      modelMeta,
+      'pending'
+    );
     const applied = await this.patchListingStatusIfAiReviewing(
       listing.id,
       'proposal_pending',
@@ -530,7 +594,8 @@ export class RentalListingAiReviewService {
     reviewId: string,
     status: 'approved' | 'proposal' | 'rejected' | 'failed',
     result: AiReviewModelResult,
-    modelMeta: Record<string, unknown>
+    modelMeta: Record<string, unknown>,
+    suggestionResolution: 'pending' | null = null
   ): Promise<void> {
     const rejectionFields = [
       ...new Set(result.issues.map((i) => i.field).filter(Boolean)),
@@ -547,6 +612,7 @@ export class RentalListingAiReviewService {
       rejectionFields,
       modelMeta,
       completedAt: new Date().toISOString(),
+      suggestionResolution,
     });
   }
 

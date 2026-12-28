@@ -67,6 +67,7 @@ export type ReviewQueueItemRow = {
     thumbnail_status?: string | null;
   }>;
   ai_reviews?: Array<{
+    suggestion_resolution?: string | null;
     proposed_title?: string | null;
     proposed_description?: string | null;
     rubric?: Record<string, unknown> | null;
@@ -136,8 +137,13 @@ export function isWaitingOnPhotoReview(
 function proposalSummary(
   row: ReviewQueueItemRow
 ): ReviewQueueEntry['proposal'] {
-  if (row.moderation_status !== 'proposal_pending') return null;
   const review = row.ai_reviews?.[0];
+  const hasPendingApprovedSuggestions =
+    row.moderation_status === 'approved' &&
+    review?.suggestion_resolution === 'pending';
+  if (row.moderation_status !== 'proposal_pending' && !hasPendingApprovedSuggestions) {
+    return null;
+  }
   return {
     has_title: !!review?.proposed_title?.trim(),
     has_description: !!review?.proposed_description?.trim(),

@@ -401,9 +401,9 @@ export class DashboardService {
       transferPending,
       cleanupPending,
     ] = await Promise.all([
-      this.listItemsByModeration(businessId, 'proposal_pending'),
+      this.listItemsWithPendingSuggestions(businessId),
       this.listItemsByModeration(businessId, 'rejected'),
-      this.listRentalsByModeration(businessId, 'proposal_pending'),
+      this.listRentalsWithPendingSuggestions(businessId),
       this.listRentalsByModeration(businessId, 'rejected'),
       this.countOrdersByStatus(businessId, 'pending'),
       this.getPendingCashReconciliationCount(businessId),
@@ -601,6 +601,90 @@ export class DashboardService {
         return order[a.priority] - order[b.priority];
       });
     return { actions, totalCount: actions.reduce((s, a) => s + a.count, 0) };
+  }
+
+  private async listItemsWithPendingSuggestions(
+    businessId: string
+  ): Promise<{ count: number; firstId?: string }> {
+    const q = `
+      query ItemsWithPendingSuggestions($businessId: uuid!) {
+        items(
+          where: {
+            business_id: { _eq: $businessId }
+            status: { _eq: active }
+            _or: [
+              { moderation_status: { _eq: proposal_pending } }
+              {
+                moderation_status: { _eq: approved }
+                ai_reviews: { suggestion_resolution: { _eq: "pending" } }
+              }
+            ]
+          }
+          order_by: { updated_at: desc }
+          limit: 1
+        ) { id }
+        items_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            status: { _eq: active }
+            _or: [
+              { moderation_status: { _eq: proposal_pending } }
+              {
+                moderation_status: { _eq: approved }
+                ai_reviews: { suggestion_resolution: { _eq: "pending" } }
+              }
+            ]
+          }
+        ) {
+          aggregate { count }
+        }
+      }
+    `;
+    const r = await this.hasuraSystemService.executeQuery(q, { businessId });
+    const count = r?.items_aggregate?.aggregate?.count ?? 0;
+    const firstId = r?.items?.[0]?.id as string | undefined;
+    return { count, firstId: count > 0 ? firstId : undefined };
+  }
+
+  private async listRentalsWithPendingSuggestions(
+    businessId: string
+  ): Promise<{ count: number; firstId?: string }> {
+    const q = `
+      query RentalsWithPendingSuggestions($businessId: uuid!) {
+        rental_location_listings(
+          where: {
+            rental_item: { business_id: { _eq: $businessId }, deleted_at: { _is_null: true } }
+            deleted_at: { _is_null: true }
+            _or: [
+              { moderation_status: { _eq: proposal_pending } }
+              {
+                moderation_status: { _eq: approved }
+                ai_reviews: { suggestion_resolution: { _eq: "pending" } }
+              }
+            ]
+          }
+          order_by: { updated_at: desc }
+          limit: 1
+        ) { id }
+        rental_location_listings_aggregate(
+          where: {
+            rental_item: { business_id: { _eq: $businessId }, deleted_at: { _is_null: true } }
+            deleted_at: { _is_null: true }
+            _or: [
+              { moderation_status: { _eq: proposal_pending } }
+              {
+                moderation_status: { _eq: approved }
+                ai_reviews: { suggestion_resolution: { _eq: "pending" } }
+              }
+            ]
+          }
+        ) { aggregate { count } }
+      }
+    `;
+    const r = await this.hasuraSystemService.executeQuery(q, { businessId });
+    const count = r?.rental_location_listings_aggregate?.aggregate?.count ?? 0;
+    const firstId = r?.rental_location_listings?.[0]?.id as string | undefined;
+    return { count, firstId: count > 0 ? firstId : undefined };
   }
 
   private async listItemsByModeration(
