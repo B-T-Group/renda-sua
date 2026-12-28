@@ -108,7 +108,7 @@ export function OrderJourneyPinVector({ size = 112 }: Props) {
   const warning = colors.warning.main;
   const paper = colors.surface;
   return (
-    <Frame size={size} label="Send delivery PIN">
+    <Frame size={size} label="Delivery on the way">
       <Circle cx="60" cy="60" r="54" fill={warning} opacity={0.12} />
       <Rect x="38" y="48" width="44" height="36" rx="8" fill={primary} />
       <Path

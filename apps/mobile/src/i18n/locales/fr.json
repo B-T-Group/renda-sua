@@ -770,7 +770,7 @@
       "completeDelivery": "Terminer la livraison",
       "confirmPickup": "Confirmer le retrait",
       "collectPickupPayment": "Encaisser au retrait",
-      "sendPin": "Envoyer le code PIN",
+      "sendPin": "Voir la commande",
       "complete": "Terminer la commande",
       "rate": "Noter la commande",
       "openRefunds": "Gérer le remboursement",
@@ -852,12 +852,6 @@
       "proofPhoto": "Photo de livraison",
       "problemDescription": "Que s’est-il passé ? (facultatif)",
       "problemSubmitted": "Nous avons ouvert un ticket de support."
-    },
-    "deliveryPin": {
-      "viewPin": "Voir le PIN de livraison",
-      "title": "PIN de livraison",
-      "shareWithAgent": "Communiquez ce PIN à votre agent de livraison. Il le saisira pour finaliser la livraison.",
-      "unavailable": "Le PIN de livraison n’est pas disponible. Réessayez dans un instant."
     },
     "messaging": {
       "deliveryPin": {
@@ -1393,16 +1387,16 @@
       "readyDeliveryClient": "En attente qu’un livreur prenne votre commande.",
       "readyDeliveryBusiness": "En attente qu’un agent prenne cette livraison.",
       "readyAgent": "Prenez cette commande pour démarrer la livraison.",
-      "inDeliveryClient": "Votre commande est en route. Ayez votre code PIN prêt.",
+      "inDeliveryClient": "Votre commande est en route.",
       "inDeliveryAgent": "Continuez le parcours de livraison.",
       "pickUpAgent": "Récupérez cette commande chez le commerçant pour continuer la livraison.",
       "outForDeliveryAgent": "Marquez la commande en cours de livraison lorsque vous vous dirigez vers le client.",
       "inDeliveryBusiness": "Un agent livre cette commande.",
-      "ofdClientPin": "Envoyez votre code PIN dans la discussion pour finaliser la livraison.",
+      "ofdClientPin": "Votre commande arrive. Restez disponible pour le livreur.",
       "ofdClient": "Votre commande arrive. Restez disponible pour le livreur.",
-      "ofdAgent": "Saisissez le code PIN du client pour terminer la livraison.",
+      "ofdAgent": "Marquez comme livrée, puis attendez la confirmation du client.",
       "ofdAgentMark": "Marquez comme livrée, puis attendez la confirmation du client.",
-      "ofdBusiness": "Générez un code de remplacement si le client ne peut pas partager son code.",
+      "ofdBusiness": "Le livreur marque la livraison ; le client confirme la réception.",
       "ofdBusinessConfirm": "Le livreur marque la livraison ; le client confirme la réception.",
       "awaitingClientConfirm": "Confirmez la réception ou signalez un problème.",
       "awaitingAgentConfirm": "En attente de la confirmation du client.",
@@ -6325,7 +6319,7 @@
       }
     },
     "orderJourney": {
-      "pinHint": "Ayez votre code PIN de livraison prêt dans l’application.",
+      "pinHint": "Confirmez la réception dans l’application quand votre commande arrive.",
       "pendingPayment": {
         "title": "Paiement requis",
         "now": "Terminez le paiement pour que le commerce puisse confirmer votre commande.",
@@ -6394,7 +6388,7 @@
         "title": "En route vers vous",
         "now": "Votre livreur a récupéré votre commande et vient vers vous.",
         "nowNamed": "{{agentName}} a récupéré votre commande et vient vers vous.",
-        "next": "À son arrivée, envoyez-lui le code PIN de livraison depuis cette application pour qu’il puisse finaliser et être payé.",
+        "next": "À son arrivée, confirmez la réception dans l’application une fois que le livreur a marqué la commande comme livrée.",
         "nextPayAtDelivery": "À son arrivée, approuvez la demande de paiement sur votre téléphone, puis confirmez la réception dans l’application.",
         "nextConfirmReceipt": "À son arrivée, confirmez la réception dans l’application après que l’agent a marqué la commande comme livrée."
       },
@@ -6402,7 +6396,7 @@
         "title": "Presque arrivé",
         "now": "Votre commande est en cours de livraison et arrivera bientôt.",
         "nowNamed": "{{agentName}} est en livraison et arrivera bientôt.",
-        "next": "Soyez disponible à votre adresse. À son arrivée, envoyez le code PIN de livraison depuis cette application pour qu’il puisse finaliser et être payé.",
+        "next": "Soyez disponible à votre adresse. Quand le livreur marque la commande comme livrée, confirmez la réception dans l’application.",
         "nextPayAtDelivery": "Soyez disponible à votre adresse. Approuvez la demande de paiement de l’agent sur votre téléphone, puis confirmez la réception dans l’application.",
         "nextConfirmReceipt": "Soyez disponible à votre adresse. Quand l’agent marque la livraison, confirmez la réception dans l’application."
       },
@@ -6410,7 +6404,7 @@
         "title": "Le livreur est là",
         "now": "Votre livreur est à votre porte avec votre commande.",
         "nowNamed": "{{agentName}} est à votre porte avec votre commande.",
-        "next": "Envoyez le code PIN de livraison depuis cette application pour qu’il puisse finaliser la commande et être payé."
+        "next": "Quand le livreur marque la commande comme livrée, confirmez la réception dans l’application."
       },
       "delivered": {
         "title": "Livrée",
@@ -6473,7 +6467,7 @@
       "previewTitle": "Voici la suite",
       "previewBody": "Vous pouvez suivre ce parcours jusqu’à la fin de votre commande.",
       "previewYouAreHere": "Vous êtes ici",
-      "pinExplainerDelivery": "Votre code PIN de livraison est obligatoire. Partagez-le avec le livreur uniquement une fois votre commande en main. Votre livraison n’est terminée que lorsque vous le dites.",
+      "pinExplainerDelivery": "Quand votre commande arrive, confirmez la réception dans l’application. Votre livraison n’est pas terminée tant que vous ne l’avez pas dit.",
       "storeAddressLabel": "Adresse du magasin",
       "openInMaps": "Ouvrir dans Plans",
       "openStoreInMaps": "Ouvrir l’adresse du magasin dans Plans",

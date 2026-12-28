@@ -12,7 +12,6 @@ type Props = {
   storeName?: string | null;
   storeAddress?: string | null;
   onOpenMap?: () => void;
-  onPin?: () => void;
 };
 
 function deliveryCopy(
@@ -74,7 +73,6 @@ export function ClientTrackingHero({
   storeName,
   storeAddress,
   onOpenMap,
-  onPin,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, swiftRadius } = useTheme();
@@ -94,9 +92,6 @@ export function ClientTrackingHero({
       </AppText>
       {delivery && onOpenMap ? (
         <AppButton label={t('orders.viewMap', 'View map')} variant="outline" onPress={onOpenMap} style={{ marginTop: spacing.sm }} />
-      ) : null}
-      {onPin ? (
-        <AppButton label={t('orders.deliveryPin', 'Delivery PIN')} variant="primary" onPress={onPin} style={{ marginTop: spacing.sm }} />
       ) : null}
     </View>
   );

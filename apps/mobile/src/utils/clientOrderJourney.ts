@@ -313,7 +313,7 @@ function onTheWayNext(mode: DoorstepNextMode): {
     return {
       nextKey: 'client.orderJourney.onTheWay.next',
       nextDefault:
-        'When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.',
+        'When they arrive, confirm receipt in the app after the agent marks the order delivered.',
     };
   }
   if (mode === 'pay_at_delivery') {
@@ -338,7 +338,7 @@ function outForDeliveryNext(mode: DoorstepNextMode): {
     return {
       nextKey: 'client.orderJourney.outForDelivery.next',
       nextDefault:
-        'Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.',
+        'Be available at your address. When the agent marks it delivered, confirm receipt in the app.',
     };
   }
   if (mode === 'pay_at_delivery') {

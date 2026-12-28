@@ -26,7 +26,7 @@ function order(overrides: Partial<OrderLike> = {}): OrderLike {
 }
 
 describe('buildDeliveryOrderViewModel client-confirm copy', () => {
-  it('hides PIN required unless uses_legacy_pin is true', () => {
+  it('never shows the PIN required chip, even for legacy PIN orders', () => {
     expect(
       buildDeliveryOrderViewModel(
         order({ current_status: 'out_for_delivery' }),
@@ -38,7 +38,7 @@ describe('buildDeliveryOrderViewModel client-confirm copy', () => {
         order({ current_status: 'out_for_delivery', uses_legacy_pin: true }),
         ctx
       ).deliveryRequirements
-    ).toEqual([{ id: 'pin', label: 'PIN required' }]);
+    ).toEqual([]);
   });
 
   it('uses mark-as-delivered hero for new-flow OFD', () => {

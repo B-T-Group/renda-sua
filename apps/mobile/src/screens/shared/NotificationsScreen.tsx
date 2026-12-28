@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
@@ -16,7 +16,10 @@ import { useNotificationNavigation } from '../../hooks/useNotificationNavigation
 import type { UserMessage } from '../../types/messages';
 import { spacing } from '../../theme';
 import { formatDate } from '../../utils/formatters';
-import { resolveMessageText } from '../../utils/resolveMessageText';
+import {
+  isDeliveryPinMessage,
+  resolveMessageText,
+} from '../../utils/resolveMessageText';
 
 function EmptyState({ t }: { t: (key: string, fallback: string) => string }) {
   const { colors, spacing } = useTheme();
@@ -142,6 +145,11 @@ export default function NotificationsScreen() {
     markRead,
     markAllRead,
   } = useNotifications();
+  // Delivery PIN removed: legacy delivery PIN notifications are not listed.
+  const visibleMessages = useMemo(
+    () => messages.filter((m) => !isDeliveryPinMessage(m)),
+    [messages]
+  );
   const getNavTarget = useNotificationNavigation();
   const [noNavSnack, setNoNavSnack] = useState(false);
 
@@ -189,7 +197,7 @@ export default function NotificationsScreen() {
         ) : null}
       </View>
 
-      {loading && messages.length === 0 ? (
+      {loading && visibleMessages.length === 0 ? (
         <ActivityIndicator
           size="large"
           color={c.primary.main}
@@ -197,7 +205,7 @@ export default function NotificationsScreen() {
         />
       ) : (
         <FlatList
-          data={messages}
+          data={visibleMessages}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl
@@ -211,7 +219,7 @@ export default function NotificationsScreen() {
             styles.list,
             {
               paddingBottom: insets.bottom + spacing.xl,
-              flexGrow: messages.length === 0 ? 1 : undefined,
+              flexGrow: visibleMessages.length === 0 ? 1 : undefined,
             },
           ]}
           ListEmptyComponent={<EmptyState t={t} />}

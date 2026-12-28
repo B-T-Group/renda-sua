@@ -166,7 +166,7 @@ describe('resolveOrderPhase client confirm delivery', () => {
     ).toBe('orders.nextStep.ofdAgent');
   });
 
-  it('keeps send PIN only for mid-flight PIN orders', () => {
+  it('never offers Send PIN, even for mid-flight PIN orders', () => {
     expect(
       resolveOrderPhase(
         { status: 'out_for_delivery', fulfillmentMethod: 'delivery' },
@@ -182,7 +182,7 @@ describe('resolveOrderPhase client confirm delivery', () => {
         },
         'client'
       ).primaryActionId
-    ).toBe('send_pin');
+    ).toBe('none');
   });
 });
 
