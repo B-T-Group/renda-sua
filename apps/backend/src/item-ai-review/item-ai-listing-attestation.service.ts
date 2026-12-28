@@ -434,7 +434,8 @@ export class ItemAiListingAttestationService {
     const verdictCheck = isAttestationVerdictEligibleForFastPath(
       att.verdict,
       att.suggestions,
-      att.suggestion_decisions
+      att.suggestion_decisions,
+      att.rubric
     );
     if (
       !verdictCheck.eligible &&

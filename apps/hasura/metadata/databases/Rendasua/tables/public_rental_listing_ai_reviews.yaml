@@ -31,6 +31,8 @@ select_permissions:
         - rejection_fields
         - prompt_version
         - created_at
+        - suggestion_resolution
+        - suggestion_resolved_at
         - completed_at
       filter:
         listing:

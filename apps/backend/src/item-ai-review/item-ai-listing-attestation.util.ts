@@ -137,46 +137,68 @@ export function hasHighKeyFieldConfidence(
 }
 
 /**
- * Decision 5:
- * - approve -> eligible
+ * Fast-path eligibility:
  * - reject -> never eligible
- * - propose -> eligible once every actionable suggestion (title, description,
- *   or cleanup imageAction) has been either applied or dismissed on the draft.
- *   A replace_required imageAction is never fast-path eligible even if dismissed.
+ * - replace_required imageAction -> never eligible (blocking photo issue)
+ * - rubric.appropriate === false -> never eligible (policy/safety concern)
+ * - approve -> eligible
+ * - propose -> eligible even with unresolved non-blocking suggestions (title,
+ *   description, or optional photo cleanup); unresolved suggestions are
+ *   persisted on the approved review so the merchant can accept or reject them.
  */
 export function isAttestationVerdictEligibleForFastPath(
   verdict: AiReviewDecision,
   suggestions: AttestationSuggestions | null | undefined,
-  decisions: SuggestionDecisionsMap | null | undefined
+  _decisions?: SuggestionDecisionsMap | null | undefined,
+  rubric?: Record<string, unknown> | null | undefined
 ): { eligible: boolean; reason?: string } {
   if (verdict === 'reject') {
     return { eligible: false, reason: 'verdict_reject' };
+  }
+  if (rubric?.appropriate === false) {
+    return { eligible: false, reason: 'inappropriate' };
   }
   const actions = suggestions?.imageActions ?? [];
   if (actions.some((a) => a.action === 'replace_required')) {
     return { eligible: false, reason: 'image_replace_required' };
   }
-  if (verdict === 'approve') {
-    return { eligible: true };
-  }
-  const decided = decisions ?? {};
-  const requiredKeys: string[] = [];
-  if (suggestions?.proposedTitle) {
-    requiredKeys.push('title');
-  }
-  if (suggestions?.proposedDescription) {
-    requiredKeys.push('description');
-  }
-  for (const act of actions) {
-    if (act.action === 'cleanup') {
-      requiredKeys.push(`image:${act.imageId}`);
-    }
-  }
-  for (const key of requiredKeys) {
-    const entry = decided[key];
-    if (!entry || (entry.status !== 'applied' && entry.status !== 'dismissed')) {
-      return { eligible: false, reason: `unresolved_suggestion:${key}` };
-    }
-  }
   return { eligible: true };
+}
+
+function isDecided(
+  decisions: SuggestionDecisionsMap | null | undefined,
+  key: string
+): boolean {
+  const entry = decisions?.[key];
+  return !!entry && (entry.status === 'applied' || entry.status === 'dismissed');
+}
+
+/**
+ * Returns only the non-blocking suggestions from an attestation that were not
+ * already applied or dismissed on the draft.
+ */
+export function extractUnresolvedNonBlockingSuggestions(
+  suggestions: AttestationSuggestions | null | undefined,
+  decisions: SuggestionDecisionsMap | null | undefined
+): {
+  proposedTitle: string | null;
+  proposedDescription: string | null;
+  imageActions: AiImageAction[];
+  hasPending: boolean;
+} {
+  const proposedTitle =
+    suggestions?.proposedTitle && !isDecided(decisions, 'title')
+      ? suggestions.proposedTitle
+      : null;
+  const proposedDescription =
+    suggestions?.proposedDescription && !isDecided(decisions, 'description')
+      ? suggestions.proposedDescription
+      : null;
+  const imageActions = (suggestions?.imageActions ?? []).filter(
+    (act) =>
+      act.action === 'cleanup' && !isDecided(decisions, `image:${act.imageId}`)
+  );
+  const hasPending =
+    !!proposedTitle || !!proposedDescription || imageActions.length > 0;
+  return { proposedTitle, proposedDescription, imageActions, hasPending };
 }
