@@ -15,10 +15,8 @@ import {
   startUrlImportCreate,
   startUrlImportScan,
 } from '../../services/urlImportApi';
-import {
-  pickDefaultLocationId,
-  readLastUsedLocationId,
-} from '../../utils/addItemLocationDefault';
+import { readLastUsedLocationId } from '../../utils/addItemLastLocationStorage';
+import { pickDefaultLocationId } from '../../utils/addItemLocationDefault';
 import {
   buildCreateOverrides,
   buildInitialSelection,
