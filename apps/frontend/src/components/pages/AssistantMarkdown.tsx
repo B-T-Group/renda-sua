@@ -282,7 +282,7 @@ export function AssistantMarkdown({ content, rich = true }: Props) {
 
   const applyLines = useCallback((payload: ReorderOrderResponse, action: 'replace' | 'add') => {
     const items = payload.lines.map((line) => mapReorderLineToCartItem(line, payload.business_id));
-    if (action === 'replace') replaceItems(items);
+    if (action === 'replace') replaceItems(items, 'assistant');
     else addItems(items);
     navigateAfter(payload, action);
   }, [addItems, navigateAfter, replaceItems]);

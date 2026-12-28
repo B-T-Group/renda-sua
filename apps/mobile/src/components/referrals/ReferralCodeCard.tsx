@@ -4,9 +4,14 @@ import { Share, StyleSheet, View } from 'react-native';
 import { Button, IconButton, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@/contexts/ThemeContext';
+import {
+  trackReferralShared,
+  type ReferrerType,
+} from '@/utils/referralAnalytics';
 
 export interface ReferralCodeCardProps {
   code: string;
+  referrerType?: ReferrerType;
   title?: string;
   helpText?: string;
   amountHint?: string;
@@ -17,6 +22,7 @@ export interface ReferralCodeCardProps {
 
 export function ReferralCodeCard({
   code,
+  referrerType = 'agent',
   title,
   helpText,
   amountHint,
@@ -32,12 +38,13 @@ export function ReferralCodeCard({
     if (!code) return;
     try {
       await Clipboard.setStringAsync(code);
+      trackReferralShared(referrerType, 'copy', 'referral_card');
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
       setCopied(false);
     }
-  }, [code]);
+  }, [code, referrerType]);
 
   const handleShare = useCallback(async () => {
     if (!code) return;
@@ -46,11 +53,14 @@ export function ReferralCodeCard({
       code,
     });
     try {
-      await Share.share({ message });
+      const result = await Share.share({ message });
+      if (result?.action === Share.sharedAction) {
+        trackReferralShared(referrerType, 'native_share', 'referral_card');
+      }
     } catch {
       await handleCopy();
     }
-  }, [code, handleCopy, t]);
+  }, [code, handleCopy, referrerType, t]);
 
   if (!code) return null;
 

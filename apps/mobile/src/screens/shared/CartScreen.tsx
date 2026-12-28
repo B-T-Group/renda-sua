@@ -157,7 +157,7 @@ export default observer(function CartScreen() {
         <Button mode="contained" style={{ marginTop: spacing.lg }} onPress={() => navigation.goBack()}>
           {t('cart.continueShopping', 'Continue shopping')}
         </Button>
-        <CartUndoSnackbar line={removed} onUndo={() => cart.addLines(removed ? [removed] : [])} onDismiss={() => setRemoved(null)} />
+        <CartUndoSnackbar line={removed} onUndo={() => cart.addLines(removed ? [removed] : [], { skipAnalytics: true })} onDismiss={() => setRemoved(null)} />
       </View>
     );
   }
@@ -265,7 +265,7 @@ export default observer(function CartScreen() {
           </Dialog.Actions>
         </Dialog>
       </Portal>
-      <CartUndoSnackbar line={removed} onUndo={() => cart.addLines(removed ? [removed] : [])} onDismiss={() => setRemoved(null)} />
+      <CartUndoSnackbar line={removed} onUndo={() => cart.addLines(removed ? [removed] : [], { skipAnalytics: true })} onDismiss={() => setRemoved(null)} />
     </View>
   );
 });

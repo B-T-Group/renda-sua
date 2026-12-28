@@ -35,6 +35,7 @@ export function BusinessReferralCodeCard({ showFollowUpCta = true }: Props) {
   return (
     <ReferralCodeCard
       code={code}
+      referrerType="business"
       title={t(
         'business.referrals.sideCashTitle',
         'Invite other businesses'

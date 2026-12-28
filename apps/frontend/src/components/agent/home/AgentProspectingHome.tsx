@@ -11,6 +11,7 @@ import {
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReferredBusinesses } from '../../../hooks/useReferredBusinesses';
+import { trackReferralShared } from '../../../utils/referralAnalytics';
 import { earnMoney } from '../../../utils/agentHomeMode';
 import { referralEarningsExample } from '../../../utils/businessReferralPayoutSchedule';
 import { ReferredBusinessesList } from '../../referrals/ReferredBusinessesList';
@@ -30,9 +31,11 @@ async function shareCode(
   try {
     if (typeof navigator !== 'undefined' && navigator.share) {
       await navigator.share({ text });
+      trackReferralShared('agent', 'native_share', 'agent_home');
       return 'shared';
     }
     await navigator.clipboard.writeText(code);
+    trackReferralShared('agent', 'copy', 'agent_home');
     return 'copied';
   } catch {
     return 'failed';
