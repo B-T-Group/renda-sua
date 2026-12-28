@@ -171,13 +171,24 @@ export default function BusinessItemAiProposalScreen() {
       const ok = await acceptBusinessItemAiProposal(itemId, edits);
       if (!ok) throw new Error('Accept failed');
       await clearDraft();
+      const alreadyApproved = data?.item?.moderation_status === 'approved';
       setSnack(
-        asIs
-          ? t(
-              'business.items.aiProposal.publishAsIsSuccess',
-              'Published without changes'
-            )
-          : t('business.items.aiProposal.acceptSuccess', 'Proposal accepted')
+        alreadyApproved
+          ? asIs
+            ? t(
+                'business.items.aiProposal.dismissOptionalSuccess',
+                'Suggestions dismissed. Your item remains live.'
+              )
+            : t(
+                'business.items.aiProposal.acceptOptionalSuccess',
+                'Suggestions applied to your live item.'
+              )
+          : asIs
+            ? t(
+                'business.items.aiProposal.publishAsIsSuccess',
+                'Published without changes'
+              )
+            : t('business.items.aiProposal.acceptSuccess', 'Proposal accepted')
       );
       navigation.goBack();
     } catch (e: unknown) {
@@ -193,11 +204,17 @@ export default function BusinessItemAiProposalScreen() {
       const ok = await declineBusinessItemAiProposal(itemId);
       if (!ok) throw new Error('Decline failed');
       await clearDraft();
+      const alreadyApproved = data?.item?.moderation_status === 'approved';
       setSnack(
-        t(
-          'business.items.aiProposal.declineSuccess',
-          'Proposal declined; re-reviewing'
-        )
+        alreadyApproved
+          ? t(
+              'business.items.aiProposal.dismissOptionalSuccess',
+              'Suggestions dismissed. Your item remains live.'
+            )
+          : t(
+              'business.items.aiProposal.declineSuccess',
+              'Proposal declined; re-reviewing'
+            )
       );
       navigation.goBack();
     } catch (e: unknown) {
@@ -238,9 +255,10 @@ export default function BusinessItemAiProposalScreen() {
     );
   }
 
+  const isApproved = original?.moderation_status === 'approved';
   const canAct =
     !!original &&
-    original.moderation_status === 'proposal_pending' &&
+    (original.moderation_status === 'proposal_pending' || isApproved) &&
     !!proposal;
 
   if (!canAct) {
@@ -296,6 +314,24 @@ export default function BusinessItemAiProposalScreen() {
           <Icon source="image-search-outline" size={16} color="#7A5200" />
           <Text style={styles.waitingText}>
             {t('business.reviewQueue.waitingChip', 'Waiting for your photo review')}
+          </Text>
+        </View>
+      ) : null}
+      {isApproved && proposal ? (
+        <View
+          testID="proposal-approved-live-banner"
+          style={{
+            marginTop: spacing.sm,
+            padding: spacing.sm,
+            borderRadius: borderRadius.md,
+            backgroundColor: '#E6F4EA',
+          }}
+        >
+          <Text style={{ color: '#137333', fontWeight: '600' }}>
+            {t(
+              'business.items.aiProposal.approvedLiveBanner',
+              'Your item is approved and live. These AI suggestions are optional — accept any you want or reject them.'
+            )}
           </Text>
         </View>
       ) : null}
@@ -530,20 +566,28 @@ export default function BusinessItemAiProposalScreen() {
         style={{ marginTop: spacing.lg }}
         onPress={() => void onAccept(changeCount === 0)}
       >
-        {changeCount > 0
-          ? t('business.reviewQueue.publishWithChanges', 'Publish with {{count}} changes', {
-              count: changeCount,
-            })
-          : t('business.items.aiProposal.publishAsIs', 'Publish without changes')}
+        {isApproved
+          ? changeCount > 0
+            ? t('business.items.aiProposal.acceptOptional', 'Accept {{count}} suggestions', {
+                count: changeCount,
+              })
+            : t('business.items.aiProposal.keepAsIs', 'Keep as is')
+          : changeCount > 0
+            ? t('business.reviewQueue.publishWithChanges', 'Publish with {{count}} changes', {
+                count: changeCount,
+              })
+            : t('business.items.aiProposal.publishAsIs', 'Publish without changes')}
       </Button>
       <Button
-        mode="text"
+        mode={isApproved ? 'outlined' : 'text'}
         disabled={busy}
-        textColor={colors.text.secondary}
+        textColor={isApproved ? undefined : colors.text.secondary}
         style={{ marginTop: spacing.sm }}
         onPress={() => void onDecline()}
       >
-        {t('business.reviewQueue.askNewSuggestion', 'Ask for a new suggestion')}
+        {isApproved
+          ? t('business.items.aiProposal.rejectOptional', 'Reject suggestions')
+          : t('business.reviewQueue.askNewSuggestion', 'Ask for a new suggestion')}
       </Button>
       <Text
         style={[
@@ -551,10 +595,15 @@ export default function BusinessItemAiProposalScreen() {
           { color: colors.text.secondary, marginTop: spacing.sm },
         ]}
       >
-        {t(
-          'business.items.aiProposal.actionsHint',
-          'Declining sends your item back for another AI review.'
-        )}
+        {isApproved
+          ? t(
+              'business.items.aiProposal.optionalActionsHint',
+              'Rejecting dismisses these optional suggestions. Your item stays approved and live.'
+            )
+          : t(
+              'business.items.aiProposal.actionsHint',
+              'Declining sends your item back for another AI review.'
+            )}
       </Text>
 
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={4000}>

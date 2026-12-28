@@ -95,7 +95,9 @@ export function useAiSuggestionCards({ pendingCount, onEmptied }: Options) {
     void fetchBusinessItemAiProposal(itemId)
       .then((payload) => {
         const pending =
-          payload.item?.moderation_status === 'proposal_pending' && !!payload.proposal;
+          (payload.item?.moderation_status === 'proposal_pending' ||
+            payload.item?.moderation_status === 'approved') &&
+          !!payload.proposal;
         if (!pending) {
           // Already decided elsewhere (web, inbox): the card leaves quietly.
           setEntries((prev) => prev.filter((e) => e.item_id !== itemId));

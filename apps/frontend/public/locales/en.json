@@ -5184,7 +5184,12 @@
         "loadFailed": "Could not load proposal",
         "acceptFailed": "Could not accept proposal",
         "declineFailed": "Could not decline proposal",
-        "notAvailable": "No AI proposal is waiting for this listing."
+        "notAvailable": "No AI proposal is waiting for this listing.",
+        "approvedLiveBanner": "Your listing is approved and live. These AI suggestions are optional — accept any you want or reject them.",
+        "acceptOptional": "Accept selected suggestions",
+        "rejectOptional": "Reject suggestions",
+        "optionalActionsHint": "Rejecting dismisses these optional suggestions. Your listing stays approved and live.",
+        "dismissOptionalSuccess": "Suggestions dismissed. Your listing remains live."
       },
       "listingAtLocation": "Listing: {{location}}",
       "saveListing": "Save listing",
@@ -6019,7 +6024,14 @@
         "loadFailed": "Could not load proposal",
         "acceptFailed": "Could not accept proposal",
         "declineFailed": "Could not decline proposal",
-        "notAvailable": "No AI proposal is waiting for this item."
+        "notAvailable": "No AI proposal is waiting for this item.",
+        "approvedLiveBanner": "Your item is approved and live. These AI suggestions are optional — accept any you want or reject them.",
+        "acceptOptional": "Accept {{count}} suggestions",
+        "keepAsIs": "Keep as is",
+        "rejectOptional": "Reject suggestions",
+        "optionalActionsHint": "Rejecting dismisses these optional suggestions. Your item stays approved and live.",
+        "acceptOptionalSuccess": "Suggestions applied to your live item.",
+        "dismissOptionalSuccess": "Suggestions dismissed. Your item remains live."
       },
       "tabs": {
         "overview": "Overview",
@@ -6131,7 +6143,10 @@
       "preparationMinutes": "Preparation time (minutes)",
       "preparationMinutesHelp": "Roughly how long this dish takes to cook.",
       "cardGalleryPhotosBadge_one": "{{count}} photo",
-      "cardGalleryPhotosBadge_other": "{{count}} photos"
+      "cardGalleryPhotosBadge_other": "{{count}} photos",
+      "attention": {
+        "optionalAiSuggestionsHint": "Your item is approved and live. Optional AI suggestions are ready for your review."
+      }
     },
     "variants": {
       "sectionTitle": "Variants",
