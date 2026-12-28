@@ -167,7 +167,7 @@ describe('RepresentativeCommissionService.accrue', () => {
     expect(named(hasura, 'InsertPortfolioAccrual')).toHaveLength(1);
   });
 
-  it('stores a normal net, zeroes a self purchase, and floors a negative subtotal', async () => {
+  it('stores a normal net, includes a self purchase, and floors a negative subtotal', async () => {
     await service.accrue(order());
     expect(accrualObject(hasura)).toEqual(
       expect.objectContaining({
@@ -181,7 +181,7 @@ describe('RepresentativeCommissionService.accrue', () => {
 
     await service.accrue(order({ clientUserId: 'agent-user', subtotal: -50 }));
     expect(accrualObject(hasura, 1)).toEqual(
-      expect.objectContaining({ eligible_amount: 0, gmv_amount: 0, self_purchase: true })
+      expect.objectContaining({ eligible_amount: 4000, gmv_amount: 0, self_purchase: true })
     );
 
     await service.accrue(
@@ -191,6 +191,78 @@ describe('RepresentativeCommissionService.accrue', () => {
       expect.objectContaining({ eligible_amount: 1000, gmv_amount: 0, self_purchase: false })
     );
   });
+
+  it.each([
+    ['CAD', 'CA', 5, 0.6, 0, 0.6, 0.06],
+    ['XAF', 'CM', 10000, 700, 0, 700, 70],
+    ['CAD', 'CA', 100, 12, 2, 10, 1],
+  ] as const)(
+    'accrues and previews a %s self-purchase (%s, subtotal %s)',
+    async (
+      currency,
+      countryCode,
+      subtotal,
+      itemCommission,
+      deductibleCosts,
+      expected,
+      commission
+    ) => {
+      grids.loadFor.mockResolvedValue({ ...openGrid(), currency });
+      await service.accrue(
+        order({
+          currency,
+          countryCode,
+          subtotal,
+          itemCommission,
+          deductibleCosts,
+          clientUserId: 'agent-user',
+        })
+      );
+      const saved = accrualObject(hasura);
+      expect(saved).toEqual(
+        expect.objectContaining({
+          agent_id: 'agent-1',
+          currency,
+          item_commission: itemCommission,
+          eligible_amount: expected,
+          gmv_amount: subtotal,
+          self_purchase: true,
+          status: 'open',
+        })
+      );
+
+      hasura.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('LoadPortfolioStatement')) {
+          return { representative_commission_statements: [] };
+        }
+        if (query.includes('ZeroDeadAccruals')) {
+          return {
+            update_representative_commission_accruals: { affected_rows: 0 },
+          };
+        }
+        if (query.includes('SumPortfolioAccruals')) {
+          return { representative_commission_accruals: [saved] };
+        }
+        if (query.includes('PortfolioRegistrations')) {
+          return { businesses_aggregate: { aggregate: { count: 0 } } };
+        }
+        return answer(query);
+      });
+      jest.setSystemTime(new Date('2026-11-02T12:00:00.000Z'));
+      const preview = await service.previewForAgent(
+        'agent-1',
+        currency,
+        countryCode
+      );
+      expect(preview?.month).toEqual(
+        expect.objectContaining({
+          eligible: expected,
+          gmv: subtotal,
+          baseAmount: commission,
+        })
+      );
+    }
+  );
 
   it('deducts future costs from the accrual only when they are supplied', async () => {
     await service.accrue(order({ deliveryFeeWaived: true }));

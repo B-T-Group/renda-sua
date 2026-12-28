@@ -116,14 +116,76 @@ describe('RepresentativeCommissionService month close', () => {
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
   });
 
-  it('closes a self-purchase month at zero without a deposit', async () => {
+  it('pays 10% for a self-purchase month with the usual hold, only once', async () => {
     route(hasura, { ...base(), SumPortfolioAccruals: selfPurchaseRows() });
+    await expect(service.closePreviousMonth()).resolves.toBe(1);
+    expect(insertedStatement(hasura)).toEqual(
+      expect.objectContaining({
+        eligible_total: 10000,
+        gmv_total: 100000,
+        base_amount: 1000,
+        payable_amount: 900,
+        hold_amount: 100,
+      })
+    );
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith({
+      accountId: 'acct-1',
+      amount: 900,
+      memo: 'Portfolio commission',
+      referenceId: referralReferenceUuid('portfolio:stmt-1:pay'),
+    });
+    expect(named(hasura, 'InsertPortfolioHold')[0][1].object).toEqual(
+      expect.objectContaining({ amount: 100, remaining: 100, status: 'held' })
+    );
+    expect(named(hasura, 'CreditPortfolioStatement')).toHaveLength(1);
+    await expect(service.closePreviousMonth()).resolves.toBe(0);
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(1);
+  });
+
+  it('combines self-purchases and other purchases, including accruals on an open statement', async () => {
+    statement = { id: 'stmt-1', status: 'open' };
+    route(hasura, {
+      ...base(),
+      SumPortfolioAccruals: {
+        representative_commission_accruals: [
+          {
+            eligible_amount: '10000',
+            gmv_amount: '100000',
+            self_purchase: false,
+          },
+        ],
+      },
+      StatementPortfolioAccruals: selfPurchaseRows(),
+    });
+    await expect(service.closePreviousMonth()).resolves.toBe(1);
+    expect(named(hasura, 'UpdatePortfolioStatement')[0][1].set).toEqual(
+      expect.objectContaining({
+        eligible_total: 20000,
+        gmv_total: 200000,
+        base_amount: 2000,
+        payable_amount: 1800,
+        hold_amount: 200,
+      })
+    );
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'acct-1', amount: 1800 })
+    );
+  });
+
+  it('keeps a previously recorded zero self-purchase accrual at zero', async () => {
+    route(hasura, {
+      ...base(),
+      SumPortfolioAccruals: {
+        representative_commission_accruals: [
+          { eligible_amount: '0', gmv_amount: '0', self_purchase: true },
+        ],
+      },
+    });
     await expect(service.closePreviousMonth()).resolves.toBe(1);
     expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
     expect(insertedStatement(hasura)).toEqual(
       expect.objectContaining({ payable_amount: 0, hold_amount: 0, gmv_total: 0 })
     );
-    expect(named(hasura, 'CreditPortfolioStatement')).toHaveLength(1);
   });
 
   it('keeps an open statement when the wallet is missing, then pays it once', async () => {
@@ -429,7 +491,7 @@ function eligibleRows() {
   return {
     representative_commission_accruals: [
       { eligible_amount: '10000', gmv_amount: null, self_purchase: false },
-      { eligible_amount: '99999', gmv_amount: '99999', self_purchase: true },
+      { eligible_amount: '0', gmv_amount: '0', self_purchase: true },
     ],
   };
 }
@@ -437,7 +499,7 @@ function eligibleRows() {
 function selfPurchaseRows() {
   return {
     representative_commission_accruals: [
-      { eligible_amount: '99999', gmv_amount: '99999', self_purchase: true },
+      { eligible_amount: '10000', gmv_amount: '100000', self_purchase: true },
     ],
   };
 }
