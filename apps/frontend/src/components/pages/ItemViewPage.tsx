@@ -50,7 +50,7 @@ export default function ItemViewPage() {
   const listItem = (location.state as { item?: Item } | null)?.item;
 
   const [item, setItem] = useState<Item | null>(
-    listItem?.id === itemId ? listItem : null
+    listItem && listItem.id === itemId ? listItem : null
   );
   const [loading, setLoading] = useState(!listItem || listItem.id !== itemId);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export default function ItemViewPage() {
   );
   const [itemActiveToggling, setItemActiveToggling] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [cleanupPendingIds, setCleanupPendingIds] = useState<Set<string>>(
+  const [cleanupPendingIds, setCleanupPendingIds] = useState<ReadonlySet<string>>(
     () => new Set()
   );
 

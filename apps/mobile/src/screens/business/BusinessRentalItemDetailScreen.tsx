@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Image,
@@ -28,6 +28,7 @@ import { ItemDetailReelsSection } from '../../components/business/item-detail/It
 import { RentalItemActivityStatsStrip } from '../../components/business/rentals/RentalItemActivityStatsStrip';
 import { useTheme } from '../../contexts/ThemeContext';
 import { rentalsApi } from '../../services/rentalsApi';
+import { fetchBusinessAiProposal } from '../../services/adminRentalsApi';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type {
   BusinessRentalItemActivityStats,
@@ -50,6 +51,39 @@ export default function BusinessRentalItemDetailScreen() {
   const [stats, setStats] = useState<BusinessRentalItemActivityStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  // Approved listings can carry optional AI suggestions; ask only for those.
+  const [optionalSuggestionListingIds, setOptionalSuggestionListingIds] =
+    useState<ReadonlySet<string>>(() => new Set());
+
+  const approvedListingIdsKey = (item?.rental_location_listings ?? [])
+    .filter((l) => !l.deleted_at && l.moderation_status === 'approved')
+    .map((l) => l.id)
+    .join(',');
+
+  useEffect(() => {
+    const ids = approvedListingIdsKey ? approvedListingIdsKey.split(',') : [];
+    if (ids.length === 0) {
+      setOptionalSuggestionListingIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(
+      ids.map((id) =>
+        fetchBusinessAiProposal(id)
+          .then((res) => (res?.proposal ? id : null))
+          .catch(() => null)
+      )
+    ).then((found) => {
+      if (!cancelled) {
+        setOptionalSuggestionListingIds(
+          new Set(found.filter((id): id is string => !!id))
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [approvedListingIdsKey, item]);
   const [busy, setBusy] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -523,7 +557,8 @@ export default function BusinessRentalItemDetailScreen() {
                 </Text>
               </View>
             ) : null}
-            {listing.moderation_status === 'proposal_pending' ? (
+            {listing.moderation_status === 'proposal_pending' ||
+            optionalSuggestionListingIds.has(listing.id) ? (
               <Button
                 mode="contained-tonal"
                 style={{ marginTop: 8 }}

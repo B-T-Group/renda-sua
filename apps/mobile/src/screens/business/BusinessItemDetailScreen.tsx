@@ -202,7 +202,7 @@ function BusinessItemHub({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [item?.id, item?.moderation_status]);
+  }, [item, item?.id, item?.moderation_status]);
 
   if (loading && !item) return <ActivityIndicator style={{ marginTop: 48 }} />;
   if (!item) {

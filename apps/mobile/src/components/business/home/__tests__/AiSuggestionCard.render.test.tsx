@@ -100,11 +100,12 @@ describe('AiSuggestionCard', () => {
       ...entry,
       moderation_status: 'approved',
     };
+    if (ready.state !== 'ready') throw new Error('fixture');
     const approvedDetail: SuggestionDetail = {
       state: 'ready',
       payload: {
         ...ready.payload,
-        item: { ...ready.payload.item, moderation_status: 'approved' },
+        item: { ...ready.payload.item!, moderation_status: 'approved' },
       },
     };
     const handlers = {
