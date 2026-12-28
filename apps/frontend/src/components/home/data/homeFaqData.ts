@@ -43,10 +43,10 @@ export const homeFaqItems: HomeFaqItem[] = [
   },
   {
     questionKey: 'home.faq.pinDelivery.question',
-    defaultQuestion: 'What is the delivery PIN?',
+    defaultQuestion: 'How is my delivery confirmed?',
     answerKey: 'home.faq.pinDelivery.answer',
     defaultAnswer:
-      'A delivery PIN is a secure 4-digit code shared with you when your order is out for delivery. The agent must scan your PIN to confirm a successful handover, protecting you from fraudulent deliveries.',
+      "When the agent hands over your order, they mark it delivered. You then confirm receipt in the app, or report a problem. Your delivery isn't done until you say so.",
   },
   {
     questionKey: 'home.faq.isItFree.question',

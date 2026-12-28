@@ -451,7 +451,8 @@ function standardPrimaryAction(
     ) {
       return 'complete';
     }
-    if (s === 'out_for_delivery' && isPinEligible(input)) return 'send_pin';
+    // Delivery PIN removed: legacy PIN orders get no client "Send PIN" action.
+    if (s === 'out_for_delivery' && isPinEligible(input)) return 'none';
     if (
       s === 'out_for_delivery' ||
       s === 'awaiting_client_confirmation' ||
@@ -683,7 +684,8 @@ export const ORDER_PRIMARY_ACTION_LABEL: Record<
     'orders.actions.collectPickupPayment',
     'Collect pickup payment',
   ],
-  send_pin: ['orders.actions.sendPin', 'Send PIN'],
+  // Delivery PIN removed: never label a client action "Send PIN".
+  send_pin: ['client.home.liveOrders.ctaView', 'View order'],
   complete: ['orders.actions.complete', 'Complete order'],
   rate: ['orders.actions.rate', 'Rate order'],
   open_refunds: ['orders.actions.openRefunds', 'Manage refund'],

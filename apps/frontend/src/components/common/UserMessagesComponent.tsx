@@ -25,7 +25,10 @@ import { useOrderMessages } from '../../hooks/useOrderMessages';
 import { useRentalBookingMessages } from '../../hooks/useRentalBookingMessages';
 import { useRentalBookingParticipants } from '../../hooks/useRentalBookingParticipants';
 import { useUserMessages, type UserMessage } from '../../hooks/useUserMessages';
-import { MessageRenderer } from '../messaging/MessageRenderer';
+import {
+  isDeliveryPinMessage,
+  MessageRenderer,
+} from '../messaging/MessageRenderer';
 import { QuickMessageButtons } from '../orders/QuickMessageButtons';
 import { MentionChip } from './MentionChip';
 import { MentionPicker } from './MentionPicker';
@@ -104,8 +107,11 @@ export const UserMessagesComponent: React.FC<UserMessagesComponentProps> = ({
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const threadEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Delivery PIN removed: legacy delivery PIN chat messages are not shown.
   const entityMessages = isOrder
-    ? (orderMessagesHook.messages as OrderMessage[])
+    ? (orderMessagesHook.messages as OrderMessage[]).filter(
+        (m) => !isDeliveryPinMessage(m)
+      )
     : isRentalBooking
       ? (rentalMessagesHook.messages as OrderMessage[])
       : (userMessagesHook.getMessagesForEntity(entityType, entityId) as UserMessage[]);

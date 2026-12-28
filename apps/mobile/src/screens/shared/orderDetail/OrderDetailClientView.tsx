@@ -17,7 +17,6 @@ import { ClientPickupPaymentSheet } from '../../../components/client/ClientPicku
 import { CompleteOrderReadyNote } from '../../../components/client/CompleteOrderReadyNote';
 import { SlideToComplete } from '../../../components/client/SlideToComplete';
 import { NoAgentOptionsSheet } from '../../../components/client/NoAgentOptionsSheet';
-import { SendDeliveryPinButton } from '../../../components/client/SendDeliveryPinButton';
 import { navigateToDeliveryConfirm } from '../../../navigation/rootNavigationRef';
 import { ClientConfirmReceiptCard } from '../../../components/client/ClientConfirmReceiptCard';
 import { ReportDeliveryProblemDialog } from '../../../components/dialogs/ReportDeliveryProblemDialog';
@@ -53,7 +52,7 @@ import { useCancellationPreview } from '../../../hooks/useCancellationPreview';
 import { agentApi } from '../../../services/agentApi';
 import type { Order, OrderItem } from '../../../types/agent';
 import { useStore } from '../../../stores/RootStore';
-import { clientCanCancelOrder, clientShowAgentLocation, clientShowDeliveryPin, clientShowNoAgentOptions } from '../../../utils/clientOrderActions';
+import { clientCanCancelOrder, clientShowAgentLocation, clientShowNoAgentOptions } from '../../../utils/clientOrderActions';
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
 import {
   clientCanShowConfirmReceipt,
@@ -443,14 +442,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     }
   }, [orderId, rateIntent, eligibility]);
 
-  const onPinSent = useCallback(() => {
-    setSnack(t('orders.messaging.deliveryPin.sendSuccess', 'PIN sent in order messages'));
-  }, [t]);
-
-  const onPinError = useCallback((message: string) => {
-    setSnack(message);
-  }, []);
-
   if (loading && !order) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
@@ -523,7 +514,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const showStickyPrimary =
     [
       'pay',
-      'send_pin',
       'rate',
       'complete',
       ...(canConfirmDelivery ? [] : ['confirm_receipt']),
@@ -588,7 +578,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const showForfeitDialog = showCancel && isForfeitRiskState && depositAmount != null && depositAmount > 0;
   
   const cur = order.currency || 'XAF';
-  const showPin = clientShowDeliveryPin(order, usesLegacyPin);
   const showMap = clientShowAgentLocation(status, order.fulfillment_method);
   const isShipping = isCarrierShipping(order.fulfillment_method);
   const journey = getClientOrderJourney(order);
@@ -596,10 +585,9 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     ...journey.interpolation,
     defaultValue: journey.titleDefault,
   });
-  const showStickyPin = showPin && stickyPrimaryId !== 'send_pin';
   const showArrival = canSignalArrival(order) || hasArrived(order);
   const showStickyBar =
-    showPrimaryButton || completeBarVisible || showCancel || showMap || showStickyPin || showArrival;
+    showPrimaryButton || completeBarVisible || showCancel || showMap || showArrival;
   const scrollPad = {
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
@@ -917,9 +905,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             <ClientOrderJourneyCard
               order={order}
               variant="full"
-              showPinAction={false}
-              onPinSent={onPinSent}
-              onPinError={onPinError}
             />
             <Pressable
               onPress={() => setProgressOpen((open) => !open)}
@@ -1219,13 +1204,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               onStale={() => void refreshQuietly()}
             />
           ) : null}
-          {stickyPrimaryId === 'send_pin' ? (
-            <SendDeliveryPinButton
-              orderId={orderId}
-              onSent={onPinSent}
-              onError={onPinError}
-            />
-          ) : completeBarVisible ? (
+          {completeBarVisible ? (
             <SlideToComplete
               testID="client-complete-order-bar"
               state={completeBarState}
@@ -1266,13 +1245,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             <Button mode="outlined" icon="map" onPress={() => setMapOpen(true)}>
               {t('orders.viewOnMap', 'View agent on map')}
             </Button>
-          ) : null}
-          {showStickyPin ? (
-            <SendDeliveryPinButton
-              orderId={orderId}
-              onSent={onPinSent}
-              onError={onPinError}
-            />
           ) : null}
           {showCancel && !completeDone ? (
             <Pressable

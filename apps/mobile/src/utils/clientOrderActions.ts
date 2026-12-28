@@ -3,29 +3,10 @@ import { isStorePickupOrder } from './businessOrderListDisplay';
 import { isCarrierShipping } from './fulfillmentMethod';
 
 const AGENT_TRACK_STATUSES = ['picked_up', 'in_transit', 'out_for_delivery'];
-const PIN_STATUSES = ['picked_up', 'in_transit', 'out_for_delivery'];
 
 export function clientShowAgentLocation(status: string | undefined, fulfillmentMethod?: string | null): boolean {
   if (isCarrierShipping(fulfillmentMethod)) return false;
   return !!status && AGENT_TRACK_STATUSES.includes(status);
-}
-
-/** Delivery PIN only — store pickup uses client Complete (no PIN). */
-export function clientShowDeliveryPin(order: Order, usesLegacyPin?: boolean): boolean {
-  if (usesLegacyPin !== true && !isStorePickupOrder(order)) return false;
-  if (isCarrierShipping(order.fulfillment_method)) return false;
-  if (isStorePickupOrder(order)) return false;
-  const payAfterDelivery =
-    order.pay_after_merchant_confirm === true &&
-    order.fulfillment_method !== 'pickup';
-  if (!payAfterDelivery) {
-    if (order.payment_timing === 'pay_at_delivery') return false;
-    if (order.payment_method === 'pay_on_delivery') return false;
-    if (order.payment_timing === 'pay_at_pickup') return false;
-  }
-
-  const status = order.current_status || '';
-  return PIN_STATUSES.includes(status);
 }
 
 /** Client may ask once whether a confirmed order is ready. */

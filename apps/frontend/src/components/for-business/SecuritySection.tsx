@@ -16,7 +16,7 @@ const SecuritySection: React.FC = () => {
   const items = [
     { icon: <Lock />, key: 'payments', title: 'Secure payments', desc: 'Protected checkout for you and your customers.' },
     { icon: <GppGood />, key: 'data', title: 'Protected customer data', desc: 'Privacy-minded handling of shopper information.' },
-    { icon: <LocalShipping />, key: 'delivery', title: 'Reliable deliveries', desc: 'PIN-verified handovers with delivery agents.' },
+    { icon: <LocalShipping />, key: 'delivery', title: 'Reliable deliveries', desc: 'Clients confirm receipt in the app when their order arrives.' },
     { icon: <Headphones />, key: 'support', title: 'Merchant support', desc: 'Help when you need to grow or resolve issues.' },
     { icon: <VerifiedUser />, key: 'verified', title: 'Verified platform', desc: 'A professional marketplace customers already trust.' },
   ];

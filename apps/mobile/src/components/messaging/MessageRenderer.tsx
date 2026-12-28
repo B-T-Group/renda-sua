@@ -7,7 +7,10 @@ import type {
 } from '../../services/agentApi';
 import { DeliveryPinMessageCard } from './DeliveryPinMessageCard';
 import { QuickMessageCard } from './QuickMessageCard';
-import { resolveMessageText } from '../../utils/resolveMessageText';
+import {
+  isDeliveryPinMessage,
+  resolveMessageText,
+} from '../../utils/resolveMessageText';
 
 type Props = {
   message: OrderMessage;
@@ -21,6 +24,10 @@ function isQuickMessageContent(
 
 export function MessageRenderer({ message }: Props) {
   const { t } = useTranslation();
+
+  if (isDeliveryPinMessage(message)) {
+    return null;
+  }
 
   if (message.message_type === 'DELIVERY_PIN' && message.structured_content) {
     return (

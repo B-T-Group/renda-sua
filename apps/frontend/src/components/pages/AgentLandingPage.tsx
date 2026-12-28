@@ -35,7 +35,7 @@ const benefits = [
   },
   {
     key: 'becomeAgent.benefits.pin',
-    defaultLabel: 'Secure delivery PIN — every handover is verified',
+    defaultLabel: 'Clients confirm receipt in the app',
   },
 ];
 

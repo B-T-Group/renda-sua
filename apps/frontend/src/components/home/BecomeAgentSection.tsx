@@ -11,7 +11,7 @@ const agentBenefits = [
   { key: 'home.agent.benefits.flexible', defaultLabel: 'Flexible hours — work when you want' },
   { key: 'home.agent.benefits.navigation', defaultLabel: 'Efficient in-app navigation' },
   { key: 'home.agent.benefits.chat', defaultLabel: 'Chat with businesses and customers' },
-  { key: 'home.agent.benefits.pin', defaultLabel: 'Secure delivery PIN verification' },
+  { key: 'home.agent.benefits.pin', defaultLabel: 'Clients confirm receipt in the app' },
   { key: 'home.agent.benefits.tracking', defaultLabel: 'Full delivery history & tracking' },
   { key: 'home.agent.benefits.earn', defaultLabel: 'Earn per delivery — no caps' },
 ];

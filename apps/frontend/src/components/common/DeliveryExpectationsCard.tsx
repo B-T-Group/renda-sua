@@ -85,7 +85,7 @@ function getTrustLineLabel(
   t: (key: string, fallback: string) => string
 ): string {
   if (trustVariant === 'map_and_pin') {
-    return t('delivery.trackWithPin', 'Live map tracking + delivery PIN after you order');
+    return t('delivery.trackWithPin', 'Live map tracking after you order');
   }
   if (trustVariant === 'sms_link') {
     return t('delivery.trackSms', 'Track by SMS link');

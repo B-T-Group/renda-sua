@@ -212,7 +212,7 @@ const CANCELLED: StepTemplate = {
 
 const PIN_DELIVERY_KEY = 'client.firstOrder.pinExplainerDelivery';
 const PIN_DELIVERY_DEFAULT =
-  'Your delivery PIN is required. Share it with the courier only once you have your order. Your delivery isn’t done until you say so.';
+  'When your order arrives, confirm receipt in the app. Your delivery isn’t done until you say so.';
 
 const FIRST_ORDER_WAVE_MS = 15 * 60 * 1000;
 
