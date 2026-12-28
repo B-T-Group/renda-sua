@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,6 +25,7 @@ import {
 import {
   notifyActionsNeededRefresh,
   subscribeActionsNeededRefresh,
+  subscribeAgentPayoutsReady,
 } from '../utils/actionsNeededSync';
 import { isOrderAlertsTodoCompleted } from '../utils/orderAlertsTodoStorage';
 import {
@@ -619,16 +620,38 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [rawActions, setRawActions] = useState<ActionItemDto[]>([]);
+  const latestActionsRef = useRef<ActionItemDto[]>([]);
+  const payoutReadyVersionRef = useRef(0);
+  const actionVersionsRef = useRef(new WeakMap<ActionItemDto[], number>());
+
+  // Drop the payout action from data fetched before Stripe confirmed readiness.
+  const reconcilePayoutActions = useCallback(
+    (actions: ActionItemDto[]): ActionItemDto[] => {
+      if (persona !== 'agent') return actions;
+      const version = actionVersionsRef.current.get(actions);
+      if (version === undefined || version === payoutReadyVersionRef.current) {
+        return actions;
+      }
+      const next = actions.some((action) => action.kind === 'setup_payouts')
+        ? actions.filter((action) => action.kind !== 'setup_payouts')
+        : actions;
+      actionVersionsRef.current.set(next, payoutReadyVersionRef.current);
+      return next;
+    },
+    [persona]
+  );
 
   const applyActions = useCallback(
-    async (actions: ActionItemDto[]) => {
+    async (inputActions: ActionItemDto[]) => {
       if (!persona) {
+        latestActionsRef.current = [];
         setItems([]);
         setTotalCount(0);
         setDismissableCount(0);
         setRawActions([]);
         return;
       }
+      const actions = reconcilePayoutActions(inputActions);
       const dismissed = await readDismissedActions(persona);
       const visible = filterDismissedActions(actions, dismissed);
       const railVisible =
@@ -656,17 +679,24 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       } else {
         built = buildClientItems(railVisible, navigation, t);
       }
-      const needsYou = partitionNeedsYou(built);
+      const finalActions = reconcilePayoutActions(actions);
+      const needsYou = partitionNeedsYou(
+        finalActions === actions
+          ? built
+          : built.filter((item) => item.kind !== 'setup_payouts')
+      );
+      latestActionsRef.current = finalActions;
       setItems(needsYou);
       setTotalCount(needsYou.reduce((s, a) => s + (a.count ?? 1), 0));
       setDismissableCount(dismissableNeedsYouItems(needsYou).length);
-      setRawActions(actions);
+      setRawActions(finalActions);
     },
-    [navigation, paymentRail, persona, reachability, t, mainInterest]
+    [navigation, paymentRail, persona, reachability, t, mainInterest, reconcilePayoutActions]
   );
 
   const load = useCallback(async () => {
     if (!persona) {
+      latestActionsRef.current = [];
       setItems([]);
       setTotalCount(0);
       setDismissableCount(0);
@@ -675,9 +705,16 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
     }
     setLoading(true);
     try {
-      const actions = await fetchActions(persona);
+      const version = payoutReadyVersionRef.current;
+      const fetched = await fetchActions(persona);
+      let actions = fetched;
+      if (persona === 'agent') {
+        actions = [...fetched];
+        actionVersionsRef.current.set(actions, version);
+      }
       await applyActions(actions);
     } catch {
+      latestActionsRef.current = [];
       setItems([]);
       setTotalCount(0);
       setDismissableCount(0);
@@ -715,6 +752,17 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       }
     });
   }, [persona, rawActions, applyActions, load]);
+
+  useEffect(() => {
+    if (persona !== 'agent') return undefined;
+    return subscribeAgentPayoutsReady(() => {
+      payoutReadyVersionRef.current += 1;
+      const current = latestActionsRef.current;
+      if (current.some((action) => action.kind === 'setup_payouts')) {
+        void applyActions(current);
+      }
+    });
+  }, [persona, applyActions]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
