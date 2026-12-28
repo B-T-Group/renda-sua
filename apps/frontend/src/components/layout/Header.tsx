@@ -1,4 +1,5 @@
 import {
+    Article,
     Assignment,
     Dashboard,
     Description,
@@ -60,6 +61,7 @@ import UserRatingSummary from '../common/UserRatingSummary';
 import { MarketSelector } from '../market/MarketSelector';
 import { HeaderSearchPopover } from './HeaderSearchPopover';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
+import { useBlogHasArticles } from '../../hooks/useBlog';
 import type { MarketStatesCatalog } from '../../types/market';
 import { brandTokens } from '../../theme/brandTokens';
 import { DELEGATION_PERMISSIONS } from '../../types/delegation';
@@ -112,6 +114,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   } = useSessionAuth();
   const trackAssistantEntry = useAssistantLauncherAnalytics(hasSession);
   const isAuthenticated = hasSession || !isSessionReady;
+  const showBlogLink = useBlogHasArticles();
   const {
     userType,
     profile,
@@ -300,6 +303,9 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     { label: t('nav.pricing', 'Pricing'), path: '/pricing', icon: <Dashboard /> },
     { label: t('nav.becomeAgent', 'Become an Agent'), path: '/become-a-delivery-agent', icon: <Assignment /> },
     { label: t('footer.about', 'About Us'), path: '/about', icon: <InfoOutlined /> },
+    ...(showBlogLink
+      ? [{ label: t('nav.blog', 'Blog'), path: '/blog', icon: <Article /> }]
+      : []),
   ];
 
   const getMainNavigationItems = () => {

@@ -12,12 +12,14 @@ import { Link as RouterLink } from 'react-router-dom';
 import Logo from '../common/Logo';
 import AppStoreBadges from '../common/AppStoreBadges';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
+import { useBlogHasArticles } from '../../hooks/useBlog';
 
 const Footer: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const currentYear = new Date().getFullYear();
   const { isAuthenticated } = useSessionAuth();
+  const showBlogLink = useBlogHasArticles();
 
   return (
     <Box
@@ -203,6 +205,17 @@ const Footer: React.FC = () => {
                   >
                     {t('footer.about', 'About')}
                   </Typography>
+                  {showBlogLink ? (
+                    <Typography
+                      variant="body2"
+                      color="grey.400"
+                      component={RouterLink}
+                      to="/blog"
+                      style={{ textDecoration: 'none', color: 'inherit' }}
+                    >
+                      {t('nav.blog', 'Blog')}
+                    </Typography>
+                  ) : null}
                   <Typography
                     variant="body2"
                     color="grey.400"
