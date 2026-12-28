@@ -113,6 +113,8 @@ export interface CountryOnboardingRunSummaryDto {
   createdAt: string;
 }
 
+import type { PaymentMethodFeeConfig } from '../../payment-method-fees/payment-method-fee.util';
+
 export interface AdminCountrySummaryDto {
   countryCode: string;
   countryName: string;
@@ -132,4 +134,6 @@ export interface AdminCountrySummaryDto {
   regionsCount: number;
   activeRegionsCount: number;
   latestRun: CountryOnboardingRunSummaryDto | null;
+  defaultItemCommissionBps?: number;
+  paymentMethodFees?: PaymentMethodFeeConfig[];
 }

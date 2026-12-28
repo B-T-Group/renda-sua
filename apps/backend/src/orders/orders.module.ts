@@ -12,6 +12,7 @@ import { LocationsModule } from '../locations/locations.module';
 import { GoogleModule } from '../google/google.module';
 import { LoyaltyModule } from '../loyalty/loyalty.module';
 import { PaymentProgramsModule } from '../payment-programs/payment-programs.module';
+import { PaymentMethodFeesModule } from '../payment-method-fees/payment-method-fees.module';
 import { MessagingModule } from '../messaging/messaging.module';
 import { MetaConversionsModule } from '../meta-conversions/meta-conversions.module';
 import { MerchantLifecycleModule } from '../merchant-lifecycle/merchant-lifecycle.module';
@@ -114,6 +115,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     MessagingModule,
     LoyaltyModule,
     forwardRef(() => PaymentProgramsModule),
+    PaymentMethodFeesModule,
     AdminModule,
     AgentsModule,
     DeliveryModule,

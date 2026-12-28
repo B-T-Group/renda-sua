@@ -24,6 +24,9 @@ import {
 import type { Request } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
+import { Optional } from '@nestjs/common';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
+import { inferCountryCodeFromProvider } from '../payment-method-fees/payment-method-fee.util';
 import { AccountsService } from '../accounts/accounts.service';
 import { BadRequestException } from '@nestjs/common';
 import { isoCountryCode } from '../orders/delivery-pricing.util';
@@ -161,7 +164,9 @@ export class MobilePaymentsController {
     private readonly withdrawalPinService: WithdrawalPinService,
     private readonly pendingWithdrawalResolveService: PendingWithdrawalResolveService,
     private readonly transactionAccessService: MobileTransactionAccessService,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    @Optional()
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
   ) {}
 
   /**
@@ -361,18 +366,46 @@ export class MobilePaymentsController {
       const random = Math.random().toString(36).substr(2, 4);
       const reference = `P${timestamp}${random}`;
 
+      const effectiveProvider = await resolvedProvider;
+      const collectionFeeCountry = inferCountryCodeFromProvider(
+        effectiveProvider,
+        paymentRequest.currency
+      );
+      const collectionFee = this.paymentMethodFeeConfigService
+        ? await this.paymentMethodFeeConfigService.computeCollectionFee({
+            countryCode: collectionFeeCountry,
+            provider: effectiveProvider,
+            currency: paymentRequest.currency,
+            amount: paymentRequest.amount,
+          })
+        : null;
+
       // Create transaction record in database
       const transaction = await this.databaseService.createTransaction({
         reference: reference,
         amount: paymentRequest.amount,
         currency: paymentRequest.currency,
         description: paymentRequest.description,
-        provider: await resolvedProvider,
+        provider: effectiveProvider,
         payment_method: paymentRequest.paymentMethod || 'mobile_money',
         customer_phone: paymentRequest.customerPhone,
         customer_email: paymentRequest.customerEmail,
         account_id: paymentRequest.accountId,
         transaction_type: paymentRequest.transactionType || 'PAYMENT',
+        ...(collectionFee
+          ? {
+              payment_fee_config_id: collectionFee.configId,
+              fee_direction: 'COLLECTION' as const,
+              fee_bearer: collectionFee.bearer,
+              fee_rate_bps: collectionFee.rateBps,
+              fee_amount: collectionFee.feeAmount,
+              gross_amount: paymentRequest.amount,
+              net_amount:
+                collectionFee.bearer === 'MERCHANT'
+                  ? collectionFee.netAmount
+                  : paymentRequest.amount,
+            }
+          : {}),
       });
 
       // Get the current user's ID for MTN payments

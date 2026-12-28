@@ -4,7 +4,9 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
 import { createHash } from 'crypto';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { SUPPORTED_COUNTRIES_CACHE_KEY } from '../catalog-cache/catalog-cache-keys';
@@ -115,7 +117,9 @@ export class CountryOnboardingWizardService {
     private readonly db: DatabaseService,
     private readonly rbacService: RbacService,
     private readonly catalogCacheService: CatalogCacheService,
-    private readonly publicCountryOnboardingService: PublicCountryOnboardingService
+    private readonly publicCountryOnboardingService: PublicCountryOnboardingService,
+    @Optional()
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
   ) {}
 
   /**
@@ -152,7 +156,7 @@ export class CountryOnboardingWizardService {
   }
 
   async listCountries(): Promise<AdminCountrySummaryDto[]> {
-    const [configs, stateCounts, recentRuns] = await Promise.all([
+    const [configs, stateCounts, recentRuns, feeSummaryMap, commissionRows] = await Promise.all([
       this.db.query<Record<string, any>>(
         `SELECT * FROM public.country_onboarding_configs ORDER BY country_code ASC`
       ),
@@ -174,7 +178,25 @@ export class CountryOnboardingWizardService {
          FROM public.country_onboarding_runs
          ORDER BY TRIM(country_code), created_at DESC`
       ).catch(() => [] as Array<Record<string, any>>),
+      this.paymentMethodFeeConfigService
+        ? this.paymentMethodFeeConfigService.listFeeSummariesByCountry()
+        : Promise.resolve(new Map()),
+      this.db
+        .query<{ country_code: string; number_value: string | number }>(
+          `SELECT TRIM(country_code) AS country_code, number_value
+           FROM public.application_configurations
+           WHERE config_key = 'rendasua_item_commission_percentage'
+             AND country_code IS NOT NULL`
+        )
+        .catch(() => [] as Array<{ country_code: string; number_value: string | number }>),
     ]);
+
+    const commissionBpsMap = new Map(
+      commissionRows.map((r) => [
+        String(r.country_code).trim().toUpperCase(),
+        Math.round(Number(r.number_value ?? 0) * 100),
+      ])
+    );
 
     const stateMap = new Map(
       stateCounts.map((r) => [
@@ -237,6 +259,10 @@ export class CountryOnboardingWizardService {
         regionsCount: counts.total,
         activeRegionsCount: counts.active,
         latestRun: runMap.get(code) ?? null,
+        defaultItemCommissionBps:
+          commissionBpsMap.get(code) ??
+          (row.market_region === 'africa' ? 700 : 1200),
+        paymentMethodFees: feeSummaryMap.get(code) ?? [],
       };
     });
   }
