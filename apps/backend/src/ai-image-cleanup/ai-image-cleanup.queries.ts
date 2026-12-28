@@ -266,7 +266,14 @@ export const GET_REVIEW_QUEUE_SOURCES = `
     proposal_items: items(
       where: {
         business_id: { _eq: $businessId }
-        moderation_status: { _eq: proposal_pending }
+        status: { _eq: active }
+        _or: [
+          { moderation_status: { _eq: proposal_pending } }
+          {
+            moderation_status: { _eq: approved }
+            ai_reviews: { suggestion_resolution: { _eq: "pending" } }
+          }
+        ]
       }
       order_by: { updated_at: desc }
       limit: $cap
@@ -291,10 +298,16 @@ export const GET_REVIEW_QUEUE_ITEMS = `
         thumbnail_status
       }
       ai_reviews(
-        where: { status: { _eq: proposal } }
+        where: {
+          _or: [
+            { suggestion_resolution: { _eq: "pending" } }
+            { status: { _eq: proposal }, suggestion_resolution: { _is_null: true } }
+          ]
+        }
         order_by: { created_at: desc }
         limit: 1
       ) {
+        suggestion_resolution
         proposed_title
         proposed_description
         rubric

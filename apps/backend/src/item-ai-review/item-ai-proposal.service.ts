@@ -30,8 +30,10 @@ export class ItemAiProposalService {
   async getProposal(itemId: string) {
     await this.assertBusinessOwnsItem(itemId);
     const data = await this.loadProposal(itemId);
-    const review = data.item_ai_reviews?.[0] ?? null;
-    const currentPrice = data.items_by_pk?.price;
+    const item = data.items_by_pk;
+    const rawReview = data.item_ai_reviews?.[0] ?? null;
+    const review = this.isPendingProposal(item, rawReview) ? rawReview : null;
+    const currentPrice = item?.price;
     const view = review
       ? buildAiProposalView(
           review,
@@ -62,22 +64,27 @@ export class ItemAiProposalService {
     const businessId = await this.requireBusinessId();
     const data = await this.loadProposal(itemId);
     const item = data.items_by_pk;
-    this.assertProposalPending(item);
+    const review = data.item_ai_reviews?.[0] ?? null;
+    this.assertProposalActionable(item, review);
     this.assertOwned(item, businessId);
-    const review = data.item_ai_reviews?.[0];
-    if (!review) {
-      throw new HttpException('No AI proposal found', HttpStatus.NOT_FOUND);
+    const appliedAny = await this.applyAcceptedCopy(item, review, dto);
+    const resolution: 'accepted' | 'dismissed' = appliedAny
+      ? 'accepted'
+      : 'dismissed';
+    if (item.moderation_status === 'proposal_pending') {
+      await this.activationValidation.assertItemCanActivateAsSystem(itemId);
+      await this.markApproved(itemId);
+      await this.resolveSuggestions(review.id, resolution);
+      await this.merchantLifecycleService.recompute(
+        businessId,
+        'item_ai_proposal_accepted'
+      );
+      void this.representativeCompensationService?.evaluateForBusinessSafe(
+        businessId
+      );
+    } else {
+      await this.resolveSuggestions(review.id, resolution);
     }
-    await this.applyAcceptedCopy(item, review, dto);
-    await this.activationValidation.assertItemCanActivateAsSystem(itemId);
-    await this.markApproved(itemId);
-    await this.merchantLifecycleService.recompute(
-      businessId,
-      'item_ai_proposal_accepted'
-    );
-    void this.representativeCompensationService?.evaluateForBusinessSafe(
-      businessId
-    );
     return { success: true };
   }
 
@@ -85,12 +92,16 @@ export class ItemAiProposalService {
     const businessId = await this.requireBusinessId();
     const data = await this.loadProposal(itemId);
     const item = data.items_by_pk;
-    this.assertProposalPending(item);
+    const review = data.item_ai_reviews?.[0] ?? null;
+    this.assertProposalActionable(item, review);
     this.assertOwned(item, businessId);
-    await this.hasuraSystem.executeMutation(Q.RESET_ITEM_PENDING, {
-      id: itemId,
-    });
-    await this.reviewService.requestReview(itemId);
+    await this.resolveSuggestions(review.id, 'dismissed');
+    if (item.moderation_status === 'proposal_pending') {
+      await this.hasuraSystem.executeMutation(Q.RESET_ITEM_PENDING, {
+        id: itemId,
+      });
+      await this.reviewService.requestReview(itemId);
+    }
     return { success: true };
   }
 
@@ -101,16 +112,44 @@ export class ItemAiProposalService {
     }>(Q.GET_AI_PROPOSAL_FOR_ITEM, { itemId });
   }
 
-  private assertProposalPending(item: any): void {
+  private isPendingProposal(item: any, review: any): boolean {
+    if (!item || !review) return false;
+    if (review.suggestion_resolution === 'pending') {
+      return (
+        item.moderation_status === 'approved' ||
+        item.moderation_status === 'proposal_pending'
+      );
+    }
+    return (
+      item.moderation_status === 'proposal_pending' &&
+      review.suggestion_resolution == null
+    );
+  }
+
+  private assertProposalActionable(item: any, review: any): void {
     if (!item) {
       throw new HttpException('Item not found', HttpStatus.NOT_FOUND);
     }
-    if (item.moderation_status !== 'proposal_pending') {
+    if (item.moderation_status === 'proposal_pending' && !review) {
+      throw new HttpException('No AI proposal found', HttpStatus.NOT_FOUND);
+    }
+    if (!this.isPendingProposal(item, review)) {
       throw new HttpException(
         'Item does not have a pending AI proposal',
         HttpStatus.BAD_REQUEST
       );
     }
+  }
+
+  private async resolveSuggestions(
+    reviewId: string,
+    resolution: 'accepted' | 'dismissed'
+  ): Promise<void> {
+    await this.hasuraSystem.executeMutation(Q.RESOLVE_AI_REVIEW_SUGGESTIONS, {
+      id: reviewId,
+      resolution,
+      resolvedAt: new Date().toISOString(),
+    });
   }
 
   private assertOwned(item: any, businessId: string): void {
@@ -140,7 +179,7 @@ export class ItemAiProposalService {
     item: { id: string; price?: number | string | null },
     review: any,
     dto: AcceptAiProposalDto
-  ): Promise<void> {
+  ): Promise<boolean> {
     const _set: Record<string, string | number> = {};
     if (dto.applyTitle !== false) {
       // A title the seller typed is validated (400 when over the limit); the
@@ -163,12 +202,13 @@ export class ItemAiProposalService {
     }
     const price = this.resolveAcceptedPrice(review, dto);
     if (price != null) _set.price = price;
-    if (!Object.keys(_set).length) return;
+    if (!Object.keys(_set).length) return false;
     await this.hasuraSystem.executeMutation(Q.UPDATE_ITEM_COPY, {
       id: item.id,
       _set,
     });
     if (price != null) await this.syncInventoryPrice(item, price);
+    return true;
   }
 
   /** The catalog shows the stock rows' selling price, so keep those that mirrored the old price in step. */

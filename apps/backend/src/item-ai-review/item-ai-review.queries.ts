@@ -90,6 +90,7 @@ export const COMPLETE_AI_REVIEW = `
     $rejectionFields: [String!]
     $modelMeta: jsonb
     $completedAt: timestamptz!
+    $suggestionResolution: String
   ) {
     update_item_ai_reviews_by_pk(
       pk_columns: { id: $id }
@@ -104,6 +105,25 @@ export const COMPLETE_AI_REVIEW = `
         rejection_fields: $rejectionFields
         model_meta: $modelMeta
         completed_at: $completedAt
+        suggestion_resolution: $suggestionResolution
+      }
+    ) {
+      id
+    }
+  }
+`;
+
+export const RESOLVE_AI_REVIEW_SUGGESTIONS = `
+  mutation ResolveAiReviewSuggestions(
+    $id: uuid!
+    $resolution: String!
+    $resolvedAt: timestamptz!
+  ) {
+    update_item_ai_reviews_by_pk(
+      pk_columns: { id: $id }
+      _set: {
+        suggestion_resolution: $resolution
+        suggestion_resolved_at: $resolvedAt
       }
     ) {
       id
@@ -335,13 +355,21 @@ export const GET_AI_PROPOSAL_FOR_ITEM = `
       }
     }
     item_ai_reviews(
-      where: { item_id: { _eq: $itemId }, status: { _eq: proposal } }
+      where: {
+        item_id: { _eq: $itemId }
+        _or: [
+          { suggestion_resolution: { _eq: "pending" } }
+          { status: { _eq: proposal }, suggestion_resolution: { _is_null: true } }
+        ]
+      }
       order_by: { created_at: desc }
       limit: 1
     ) {
       id
       item_id
       status
+      suggestion_resolution
+      suggestion_resolved_at
       decision_reason
       proposed_title
       proposed_description
