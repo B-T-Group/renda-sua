@@ -5,7 +5,7 @@ type CountryCurrencyHint = {
 
 /**
  * Locks catalog currency to the business country when onboarding config
- * is missing. West African CFA (TG/BJ/CI) is XOF; Central African CFA is XAF.
+ * is missing. Prefers DB-returned currencyCode from /locations/supported-countries.
  */
 export function resolveCurrencyForCountry(
   country: string | null | undefined,
@@ -19,9 +19,12 @@ export function resolveCurrencyForCountry(
   }
   if (code === 'CA') return 'CAD';
   if (code === 'US') return 'USD';
+  if (code === 'GB') return 'GBP';
   if (code === 'PH') return 'PHP';
   if (code === 'CD') return 'CDF';
-  if (['TG', 'BJ', 'CI'].includes(code)) return 'XOF';
+  if (code === 'KE') return 'KES';
+  if (code === 'GH') return 'GHS';
+  if (['TG', 'BJ', 'CI', 'SN'].includes(code)) return 'XOF';
   if (['GA', 'CM', 'TD', 'CF', 'CG', 'GQ'].includes(code)) return 'XAF';
   return 'XAF';
 }
