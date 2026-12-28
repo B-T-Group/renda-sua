@@ -49,6 +49,8 @@ export function AiSuggestionCard({
   const { t, i18n } = useTranslation();
   const { colors, borderRadius, shadows } = useTheme();
   const payload = detail?.state === 'ready' ? detail.payload : null;
+  const isApproved =
+    (payload?.item?.moderation_status ?? entry.moderation_status) === 'approved';
   const fields = useMemo(() => suggestionFields(payload), [payload]);
   const fieldsKey = fields.map((f) => f.key).join('|');
   const [checked, setChecked] = useState<Set<SuggestionFieldKey>>(new Set());
@@ -162,11 +164,24 @@ export function AiSuggestionCard({
           </View>
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={[styles.chip, { backgroundColor: colors.accent.tint }]}>
-            <MaterialCommunityIcons name="creation" size={12} color={colors.accent.text} />
-            <Text style={[styles.chipText, { color: colors.accent.text }]}>
-              {t('business.dashboard.aiReview.suggestionChip', 'AI suggestions')}
-            </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <View style={[styles.chip, { backgroundColor: colors.accent.tint }]}>
+              <MaterialCommunityIcons name="creation" size={12} color={colors.accent.text} />
+              <Text style={[styles.chipText, { color: colors.accent.text }]}>
+                {t('business.dashboard.aiReview.suggestionChip', 'AI suggestions')}
+              </Text>
+            </View>
+            {isApproved ? (
+              <View
+                testID="ai-suggestion-approved-chip"
+                style={[styles.chip, { backgroundColor: '#E6F4EA' }]}
+              >
+                <MaterialCommunityIcons name="check-circle-outline" size={12} color="#137333" />
+                <Text style={[styles.chipText, { color: '#137333' }]}>
+                  {t('business.dashboard.aiReview.approvedLiveChip', 'Approved & live')}
+                </Text>
+              </View>
+            ) : null}
           </View>
           <Text variant="titleSmall" numberOfLines={2} style={{ color: colors.text.primary, fontWeight: '700', marginTop: 4 }}>
             {entry.name}
@@ -200,7 +215,12 @@ export function AiSuggestionCard({
       )}
 
       <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 10 }}>
-        {t('business.dashboard.aiReview.goesLive', 'Your item goes live when you accept or ignore.')}
+        {isApproved
+          ? t(
+              'business.dashboard.aiReview.alreadyLive',
+              'Your item is already approved and live. Accept to apply changes, or reject to dismiss.'
+            )
+          : t('business.dashboard.aiReview.goesLive', 'Your item goes live when you accept or ignore.')}
       </Text>
       <View style={styles.buttons}>
         <Button
@@ -212,7 +232,9 @@ export function AiSuggestionCard({
           labelStyle={styles.buttonLabel}
           testID={'ai-suggestion-ignore-' + entry.item_id}
         >
-          {t('business.dashboard.aiReview.ignore', 'Ignore')}
+          {isApproved
+            ? t('business.dashboard.aiReview.reject', 'Reject')
+            : t('business.dashboard.aiReview.ignore', 'Ignore')}
         </Button>
         <Button
           mode="contained"

@@ -95,4 +95,33 @@ describe('AiSuggestionCard', () => {
     await fireEvent.press(screen.getByText('Try again'));
     expect(h.onRetry).toHaveBeenCalledTimes(1);
   });
+  it('shows Approved & live badge and Reject button for already-approved items with optional suggestions', async () => {
+    const approvedEntry: ReviewQueueEntry = {
+      ...entry,
+      moderation_status: 'approved',
+    };
+    const approvedDetail: SuggestionDetail = {
+      state: 'ready',
+      payload: {
+        ...ready.payload,
+        item: { ...ready.payload.item, moderation_status: 'approved' },
+      },
+    };
+    const handlers = {
+      onAccept: jest.fn(),
+      onIgnore: jest.fn(),
+      onRetry: jest.fn(),
+      onEdit: jest.fn(),
+    };
+    await renderWithProviders(
+      <ThemeProvider>
+        <AiSuggestionCard entry={approvedEntry} detail={approvedDetail} {...handlers} />
+      </ThemeProvider>
+    );
+    expect(screen.getByTestId('ai-suggestion-approved-chip')).toBeTruthy();
+    expect(screen.getByText('Approved & live')).toBeTruthy();
+    expect(screen.getByText('Reject')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ai-suggestion-ignore-i1'));
+    expect(handlers.onIgnore).toHaveBeenCalledTimes(1);
+  });
 });

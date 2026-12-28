@@ -4824,7 +4824,12 @@
         "loadFailed": "Impossible de charger la proposition",
         "acceptFailed": "Impossible d’accepter la proposition",
         "declineFailed": "Impossible de refuser la proposition",
-        "notAvailable": "Aucune proposition IA en attente pour cette annonce."
+        "notAvailable": "Aucune proposition IA en attente pour cette annonce.",
+        "approvedLiveBanner": "Votre annonce est approuvée et en ligne. Ces suggestions IA sont facultatives — acceptez celles que vous souhaitez ou refusez-les.",
+        "acceptOptional": "Accepter les suggestions sélectionnées",
+        "rejectOptional": "Refuser les suggestions",
+        "optionalActionsHint": "Refuser ignore ces suggestions facultatives. Votre annonce reste approuvée et en ligne.",
+        "dismissOptionalSuccess": "Suggestions ignorées. Votre annonce reste en ligne."
       },
       "listingAtLocation": "Annonce : {{location}}",
       "saveListing": "Enregistrer l’annonce",
@@ -5659,7 +5664,14 @@
         "loadFailed": "Impossible de charger la proposition",
         "acceptFailed": "Impossible d’accepter la proposition",
         "declineFailed": "Impossible de refuser la proposition",
-        "notAvailable": "Aucune proposition IA en attente pour cet article."
+        "notAvailable": "Aucune proposition IA en attente pour cet article.",
+        "approvedLiveBanner": "Votre article est approuvé et en ligne. Ces suggestions IA sont facultatives — acceptez celles que vous souhaitez ou refusez-les.",
+        "acceptOptional": "Accepter {{count}} suggestions",
+        "keepAsIs": "Garder tel quel",
+        "rejectOptional": "Refuser les suggestions",
+        "optionalActionsHint": "Refuser ignore ces suggestions facultatives. Votre article reste approuvé et en ligne.",
+        "acceptOptionalSuccess": "Suggestions appliquées à votre article en ligne.",
+        "dismissOptionalSuccess": "Suggestions ignorées. Votre article reste en ligne."
       },
       "tabs": {
         "overview": "Aperçu",
@@ -5771,7 +5783,10 @@
       "preparationMinutes": "Temps de préparation (minutes)",
       "preparationMinutesHelp": "Environ combien de temps ce plat prend à cuisiner.",
       "cardGalleryPhotosBadge_one": "{{count}} photo",
-      "cardGalleryPhotosBadge_other": "{{count}} photos"
+      "cardGalleryPhotosBadge_other": "{{count}} photos",
+      "attention": {
+        "optionalAiSuggestionsHint": "Votre article est approuvé et en ligne. Des suggestions IA facultatives sont prêtes à être consultées."
+      }
     },
     "variants": {
       "sectionTitle": "Variantes",

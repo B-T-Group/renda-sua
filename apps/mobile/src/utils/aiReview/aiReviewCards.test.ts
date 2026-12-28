@@ -209,3 +209,26 @@ describe('runOptimistic (rollback)', () => {
     expect(restoreAt(['a'], 'z', 9, key)).toEqual(['a', 'z']);
   });
 });
+
+describe('approved items with non-blocking suggestions', () => {
+  it('extracts suggestionFields and keeps suggestionEntries when moderation_status is approved', () => {
+    const approvedPayload = payload({}, { moderation_status: 'approved' });
+    expect(suggestionFields(approvedPayload).map((f) => f.key)).toEqual([
+      'title',
+      'price',
+      'description',
+    ]);
+    const approvedEntry: ReviewQueueEntry = {
+      item_id: 'i-approved',
+      name: 'red shoes',
+      moderation_status: 'approved',
+      thumbnail_url: null,
+      section: 'ready',
+      waiting_on_photo_review: false,
+      photos: null,
+      proposal: { has_title: true, has_description: false, has_price: false },
+      updated_at: '2026-12-28T10:00:00Z',
+    };
+    expect(suggestionEntries([approvedEntry])).toHaveLength(1);
+  });
+});
