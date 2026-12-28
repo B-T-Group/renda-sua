@@ -48,6 +48,7 @@ const FEED_INVENTORY_GQL = `
       item {
         name
         description
+        stripe_tax_code_id
         price
         currency
         is_used
@@ -59,6 +60,7 @@ const FEED_INVENTORY_GQL = `
         }
         item_tags { tag { name } }
         item_sub_category {
+          name
           google_product_category
           fb_product_category
           item_category { name }

@@ -258,4 +258,49 @@ describe('FacebookCatalogFeedService', () => {
     expect(full).toContain('12');
     expect(short).toContain('out of stock');
   });
+
+  it('excludes restricted items using fields from the existing feed query', async () => {
+    const location = {
+      name: 'Yaounde',
+      mobile_payment_phone: { is_verified: true },
+      address: { country: 'CM' },
+      business: { name: 'Biz' },
+    };
+    const make = (id: string, name: string, sub: string) => ({
+      id,
+      selling_price: 1000,
+      computed_available_quantity: 1,
+      is_active: true,
+      item: {
+        name,
+        description: '',
+        price: 1000,
+        currency: 'XAF',
+        item_sub_category: {
+          name: sub,
+          item_category: { name: 'Retail & Shopping' },
+        },
+      },
+      business_location: location,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ supported_payment_systems: [{ country: 'CA' }] })
+      .mockResolvedValueOnce({
+        business_inventory: [
+          make('inv-restricted', 'House special', 'Spiritueux'),
+          make('inv-replica', 'Phone (Possible Replica)', 'Phones'),
+          make('inv-allowed', 'Wine glasses', 'Kitchenware'),
+        ],
+      });
+
+    const { csv, rowCount } = await service.buildCsv();
+    expect(rowCount).toBe(1);
+    expect(csv).toContain('inv-allowed');
+    expect(csv).not.toContain('inv-restricted');
+    expect(csv).not.toContain('inv-replica');
+    expect(hasura.executeQuery).toHaveBeenCalledTimes(2);
+    const query = String(hasura.executeQuery.mock.calls[1][0]);
+    expect(query).toMatch(/item_sub_category\s*\{\s*name\b/);
+    expect(query).toContain('stripe_tax_code_id');
+  });
 });
