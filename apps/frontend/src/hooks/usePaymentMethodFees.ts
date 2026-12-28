@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { AxiosInstance } from 'axios';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApiClient } from './useApiClient';
 
 export type CollectionFeeBearer = 'PLATFORM' | 'MERCHANT' | 'CUSTOMER';
@@ -27,10 +28,10 @@ export interface PaymentMethodFeeConfig {
   updatedBy: string | null;
 }
 
-export interface UpsertPaymentMethodFeeInput {
+export interface PaymentMethodFeeInput {
   countryCode: string;
   provider: string;
-  network?: string;
+  network: string;
   currency: string;
   collectionFeeBearer: CollectionFeeBearer;
   disbursementFeeBearer: DisbursementFeeBearer;
@@ -46,180 +47,353 @@ export interface UpsertPaymentMethodFeeInput {
   notes: string | null;
 }
 
-export interface NetMarginPreview {
-  itemCommissionBps: number;
-  platformCollectionCostBps: number;
-  platformDisbursementCostBps: number;
-  totalPlatformPaymentCostBps: number;
-  netMarginBps: number;
+export type PaymentMethodFeeUpdate = Omit<
+  PaymentMethodFeeInput,
+  'countryCode' | 'provider' | 'network' | 'currency'
+>;
+
+export interface FeeForm {
+  id: string | null;
+  countryCode: string;
+  provider: string;
+  network: string;
+  currency: string;
+  collectionFeeBearer: CollectionFeeBearer;
+  disbursementFeeBearer: DisbursementFeeBearer;
+  collectionRate: string;
+  disbursementRate: string;
+  collectionFixedFee: string;
+  collectionMinFee: string;
+  collectionMaxFee: string;
+  disbursementFixedFee: string;
+  disbursementMinFee: string;
+  disbursementMaxFee: string;
+  isActive: boolean;
+  notes: string;
 }
+
+export type FeeFormErrors = Partial<
+  Record<
+    keyof FeeForm,
+    | 'errorCountry'
+    | 'errorProvider'
+    | 'errorCurrency'
+    | 'errorBearer'
+    | 'errorRate'
+    | 'errorAmount'
+    | 'errorMinMax'
+    | 'errorDuplicate'
+  >
+>;
+
+export const ENDPOINT = '/admin/payment-method-fees';
 
 export function bpsToPercent(bps: number): string {
-  const pct = (Number(bps || 0) / 100).toFixed(2);
-  return pct.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+  return String(Number(bps) / 100);
 }
 
-export function percentToBps(percent: string | number): number {
-  const n = Number(percent);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(10000, Math.round(n * 100));
+function parseDecimal(raw: string): number {
+  const value = raw.trim().replace(',', '.');
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return NaN;
+  return Number(value);
 }
 
-export function computeNetMarginPreview(params: {
-  itemCommissionBps: number;
-  collectionFeeRateBps: number;
-  collectionFeeBearer: CollectionFeeBearer;
-  disbursementFeeRateBps: number;
-  disbursementFeeBearer: DisbursementFeeBearer;
-}): NetMarginPreview {
-  const platformCollectionCostBps =
-    params.collectionFeeBearer === 'PLATFORM' ? params.collectionFeeRateBps : 0;
-  const platformDisbursementCostBps =
-    params.disbursementFeeBearer === 'PLATFORM' ? params.disbursementFeeRateBps : 0;
-  const totalPlatformPaymentCostBps =
-    platformCollectionCostBps + platformDisbursementCostBps;
+function decimalPlaces(raw: string): number {
+  return raw.trim().replace(',', '.').split('.')[1]?.length ?? 0;
+}
+
+export function emptyFeeForm(
+  countryCode = '',
+  currency = '',
+  provider = ''
+): FeeForm {
   return {
-    itemCommissionBps: params.itemCommissionBps,
-    platformCollectionCostBps,
-    platformDisbursementCostBps,
-    totalPlatformPaymentCostBps,
-    netMarginBps: params.itemCommissionBps - totalPlatformPaymentCostBps,
+    id: null,
+    countryCode,
+    provider,
+    network: 'DEFAULT',
+    currency,
+    collectionFeeBearer: 'PLATFORM',
+    disbursementFeeBearer: 'PLATFORM',
+    collectionRate: '',
+    disbursementRate: '',
+    collectionFixedFee: '',
+    collectionMinFee: '',
+    collectionMaxFee: '',
+    disbursementFixedFee: '',
+    disbursementMinFee: '',
+    disbursementMaxFee: '',
+    isActive: true,
+    notes: '',
   };
 }
+
+export function feeConfigToForm(c: PaymentMethodFeeConfig): FeeForm {
+  const optional = (n: number | null) => (n == null ? '' : String(n));
+  return {
+    id: c.id,
+    countryCode: c.countryCode,
+    provider: c.provider,
+    network: c.network,
+    currency: c.currency,
+    collectionFeeBearer: c.collectionFeeBearer,
+    disbursementFeeBearer: c.disbursementFeeBearer,
+    collectionRate: bpsToPercent(c.collectionFeeRateBps),
+    disbursementRate: bpsToPercent(c.disbursementFeeRateBps),
+    collectionFixedFee: String(c.collectionFixedFee),
+    collectionMinFee: optional(c.collectionMinFee),
+    collectionMaxFee: optional(c.collectionMaxFee),
+    disbursementFixedFee: String(c.disbursementFixedFee),
+    disbursementMinFee: optional(c.disbursementMinFee),
+    disbursementMaxFee: optional(c.disbursementMaxFee),
+    isActive: c.isActive,
+    notes: c.notes ?? '',
+  };
+}
+
+export function findDuplicateFeeConfig(
+  form: FeeForm,
+  configs: PaymentMethodFeeConfig[]
+): PaymentMethodFeeConfig | undefined {
+  if (form.id) return undefined;
+  return configs.find(
+    (c) =>
+      c.countryCode.toUpperCase() === form.countryCode.trim().toUpperCase() &&
+      c.provider.toLowerCase() === form.provider.trim().toLowerCase() &&
+      c.network.toUpperCase() ===
+        (form.network.trim().toUpperCase() || 'DEFAULT') &&
+      c.currency.toUpperCase() === form.currency.trim().toUpperCase()
+  );
+}
+
+export function validateFeeForm(
+  form: FeeForm,
+  configs: PaymentMethodFeeConfig[] = []
+): FeeFormErrors {
+  const errors: FeeFormErrors = {};
+  if (!/^[A-Z]{2}$/.test(form.countryCode.trim().toUpperCase()))
+    errors.countryCode = 'errorCountry';
+  if (!form.provider.trim()) errors.provider = 'errorProvider';
+  if (!/^[A-Z]{3}$/.test(form.currency.trim().toUpperCase()))
+    errors.currency = 'errorCurrency';
+  if (!['PLATFORM', 'MERCHANT', 'CUSTOMER'].includes(form.collectionFeeBearer))
+    errors.collectionFeeBearer = 'errorBearer';
+  if (!['PLATFORM', 'MERCHANT'].includes(form.disbursementFeeBearer))
+    errors.disbursementFeeBearer = 'errorBearer';
+
+  for (const key of ['collectionRate', 'disbursementRate'] as const) {
+    const n = parseDecimal(form[key]);
+    if (!Number.isFinite(n) || n < 0 || n > 100 || decimalPlaces(form[key]) > 2)
+      errors[key] = 'errorRate';
+  }
+  for (const direction of ['collection', 'disbursement'] as const) {
+    const fixedKey = (direction + 'FixedFee') as
+      | 'collectionFixedFee'
+      | 'disbursementFixedFee';
+    const minKey = (direction + 'MinFee') as
+      | 'collectionMinFee'
+      | 'disbursementMinFee';
+    const maxKey = (direction + 'MaxFee') as
+      | 'collectionMaxFee'
+      | 'disbursementMaxFee';
+    for (const key of [fixedKey, minKey, maxKey]) {
+      if (!form[key].trim()) continue;
+      const n = parseDecimal(form[key]);
+      if (
+        !Number.isFinite(n) ||
+        n < 0 ||
+        n >= 10000000000 ||
+        decimalPlaces(form[key]) > 4
+      )
+        errors[key] = 'errorAmount';
+    }
+    if (
+      form[minKey].trim() &&
+      form[maxKey].trim() &&
+      !errors[minKey] &&
+      !errors[maxKey] &&
+      parseDecimal(form[minKey]) > parseDecimal(form[maxKey])
+    ) {
+      errors[maxKey] = 'errorMinMax';
+    }
+  }
+  if (findDuplicateFeeConfig(form, configs)) errors.provider = 'errorDuplicate';
+  return errors;
+}
+
+export function feeFormToInput(form: FeeForm): PaymentMethodFeeInput {
+  const optional = (raw: string) => (raw.trim() ? parseDecimal(raw) : null);
+  return {
+    countryCode: form.countryCode.trim().toUpperCase(),
+    provider: form.provider.trim().toLowerCase(),
+    network: form.network.trim().toUpperCase() || 'DEFAULT',
+    currency: form.currency.trim().toUpperCase(),
+    collectionFeeBearer: form.collectionFeeBearer,
+    disbursementFeeBearer: form.disbursementFeeBearer,
+    collectionFeeRateBps: Math.round(parseDecimal(form.collectionRate) * 100),
+    disbursementFeeRateBps: Math.round(
+      parseDecimal(form.disbursementRate) * 100
+    ),
+    collectionFixedFee: optional(form.collectionFixedFee) ?? 0,
+    collectionMinFee: optional(form.collectionMinFee),
+    collectionMaxFee: optional(form.collectionMaxFee),
+    disbursementFixedFee: optional(form.disbursementFixedFee) ?? 0,
+    disbursementMinFee: optional(form.disbursementMinFee),
+    disbursementMaxFee: optional(form.disbursementMaxFee),
+    isActive: form.isActive,
+    notes: form.notes.trim() || null,
+  };
+}
+
+export interface FeeFilters {
+  countryCode: string;
+  provider: string;
+  status: 'all' | 'active' | 'inactive';
+}
+
+export function filterFeeConfigs(
+  configs: PaymentMethodFeeConfig[],
+  filters: FeeFilters
+): PaymentMethodFeeConfig[] {
+  return configs.filter(
+    (c) =>
+      (!filters.countryCode || c.countryCode === filters.countryCode) &&
+      (!filters.provider || c.provider === filters.provider) &&
+      (filters.status === 'all' ||
+        (filters.status === 'active' ? c.isActive : !c.isActive))
+  );
+}
+
+export function feeErrorMessage(err: unknown): string {
+  const message = (err as { response?: { data?: { message?: unknown } } })
+    ?.response?.data?.message;
+  if (Array.isArray(message))
+    return message.filter((m) => typeof m === 'string').join(' ');
+  return typeof message === 'string' ? message : '';
+}
+
+function sortConfigs(configs: PaymentMethodFeeConfig[]) {
+  return [...configs].sort((a, b) =>
+    [a.countryCode, a.provider, a.network, a.currency]
+      .join('|')
+      .localeCompare(
+        [b.countryCode, b.provider, b.network, b.currency].join('|')
+      )
+  );
+}
+
+// Share an in-flight list request, including during React Strict Mode remounts.
+const pendingLists = new WeakMap<
+  AxiosInstance,
+  Promise<PaymentMethodFeeConfig[]>
+>();
 
 export function usePaymentMethodFees() {
   const apiClient = useApiClient();
   const [configs, setConfigs] = useState<PaymentMethodFeeConfig[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ message: string } | null>(null);
+  const mutationLock = useRef(false);
+  const requestId = useRef(0);
 
-  const fetchConfigs = useCallback(
-    async (countryCode?: string) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const params = countryCode ? { countryCode } : undefined;
-        const res = await apiClient.get<{
-          success: boolean;
-          configs?: PaymentMethodFeeConfig[];
-        }>('/admin/payment-method-fees', { params });
-        setConfigs(res.data.configs ?? []);
-      } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } }; message?: string })
-            ?.response?.data?.message ||
-          (err as { message?: string })?.message ||
-          'Failed to load payment method fees';
-        setError(msg);
-      } finally {
-        setLoading(false);
+  const fetchConfigs = useCallback(async () => {
+    const current = ++requestId.current;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      let request = pendingLists.get(apiClient);
+      if (!request) {
+        request = apiClient
+          .get<{ success: boolean; configs: PaymentMethodFeeConfig[] }>(
+            ENDPOINT
+          )
+          .then((res) => res.data.configs ?? [])
+          .finally(() => {
+            pendingLists.delete(apiClient);
+          });
+        pendingLists.set(apiClient, request);
       }
-    },
-    [apiClient]
-  );
+      const data = await request;
+      if (current === requestId.current) setConfigs(data);
+    } catch (err) {
+      if (current === requestId.current)
+        setLoadError({ message: feeErrorMessage(err) });
+    } finally {
+      if (current === requestId.current) setLoading(false);
+    }
+  }, [apiClient]);
 
-  const upsertConfig = useCallback(
-    async (input: UpsertPaymentMethodFeeInput): Promise<PaymentMethodFeeConfig> => {
-      setSaving(true);
-      setError(null);
-      try {
-        const res = await apiClient.post<{
-          success: boolean;
-          config: PaymentMethodFeeConfig;
-        }>('/admin/payment-method-fees', input);
-        const saved = res.data.config;
-        setConfigs((prev) => {
-          const idx = prev.findIndex((c) => c.id === saved.id);
-          if (idx >= 0) {
-            const copy = [...prev];
-            copy[idx] = saved;
-            return copy;
-          }
-          return [...prev, saved].sort((a, b) =>
-            `${a.countryCode}-${a.provider}-${a.network}-${a.currency}`.localeCompare(
-              `${b.countryCode}-${b.provider}-${b.network}-${b.currency}`
-            )
-          );
-        });
-        return saved;
-      } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } }; message?: string })
-            ?.response?.data?.message ||
-          (err as { message?: string })?.message ||
-          'Failed to save payment method fee';
-        setError(msg);
-        throw err;
-      } finally {
-        setSaving(false);
-      }
-    },
-    [apiClient]
-  );
+  useEffect(() => {
+    void fetchConfigs();
+  }, [fetchConfigs]);
 
-  const updateConfig = useCallback(
+  const mutate = useCallback(
     async (
-      id: string,
-      input: Partial<UpsertPaymentMethodFeeInput>
+      action: () => Promise<{ data: { config: PaymentMethodFeeConfig } }>
     ): Promise<PaymentMethodFeeConfig> => {
+      if (mutationLock.current)
+        throw new Error('A fee configuration is already being saved.');
+      mutationLock.current = true;
       setSaving(true);
-      setError(null);
       try {
-        const res = await apiClient.patch<{
-          success: boolean;
-          config: PaymentMethodFeeConfig;
-        }>(`/admin/payment-method-fees/${id}`, input);
-        const saved = res.data.config;
-        setConfigs((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
+        const { data } = await action();
+        const saved = data.config;
+        setConfigs((prev) =>
+          sortConfigs([...prev.filter((c) => c.id !== saved.id), saved])
+        );
         return saved;
-      } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } }; message?: string })
-            ?.response?.data?.message ||
-          (err as { message?: string })?.message ||
-          'Failed to update payment method fee';
-        setError(msg);
-        throw err;
       } finally {
+        mutationLock.current = false;
         setSaving(false);
       }
     },
-    [apiClient]
+    []
+  );
+
+  const saveConfig = useCallback(
+    (form: FeeForm): Promise<PaymentMethodFeeConfig> => {
+      const input = feeFormToInput(form);
+      if (form.id) {
+        const {
+          countryCode: _countryCode,
+          provider: _provider,
+          network: _network,
+          currency: _currency,
+          ...update
+        } = input;
+        return mutate(() =>
+          apiClient.patch<{ config: PaymentMethodFeeConfig }>(
+            ENDPOINT + '/' + encodeURIComponent(form.id as string),
+            update satisfies PaymentMethodFeeUpdate
+          )
+        );
+      }
+      return mutate(() =>
+        apiClient.post<{ config: PaymentMethodFeeConfig }>(ENDPOINT, input)
+      );
+    },
+    [apiClient, mutate]
   );
 
   const toggleActive = useCallback(
-    async (id: string, isActive: boolean): Promise<PaymentMethodFeeConfig> => {
-      setError(null);
-      try {
-        const res = await apiClient.patch<{
-          success: boolean;
-          config: PaymentMethodFeeConfig;
-        }>(`/admin/payment-method-fees/${id}/active`, { isActive });
-        const saved = res.data.config;
-        setConfigs((prev) => prev.map((c) => (c.id === saved.id ? saved : c)));
-        return saved;
-      } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } }; message?: string })
-            ?.response?.data?.message ||
-          (err as { message?: string })?.message ||
-          'Failed to toggle active state';
-        setError(msg);
-        throw err;
-      }
-    },
-    [apiClient]
+    (id: string, isActive: boolean) =>
+      mutate(() =>
+        apiClient.patch<{ config: PaymentMethodFeeConfig }>(
+          ENDPOINT + '/' + encodeURIComponent(id) + '/active',
+          { isActive }
+        )
+      ),
+    [apiClient, mutate]
   );
 
   return {
     configs,
     loading,
     saving,
-    error,
+    loadError,
     fetchConfigs,
-    upsertConfig,
-    updateConfig,
+    saveConfig,
     toggleActive,
   };
 }

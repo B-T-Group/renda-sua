@@ -37,10 +37,10 @@ import {
   type ServiceHoursValue,
 } from '../admin/ServiceHoursEditor';
 import { CountryOnboardingWizard } from '../admin/CountryOnboardingWizard';
-
-const PaymentMethodFeesPanel = lazy(() => import('../admin/PaymentMethodFeesPanel'));
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
+
+const PaymentMethodFeesTab = lazy(() => import('../admin/PaymentMethodFeesTab'));
 
 const CountryOnboardingPage: React.FC = () => {
   const { t } = useTranslation();
@@ -237,6 +237,8 @@ const CountryOnboardingPage: React.FC = () => {
       </Box>
 
       <Tabs
+        variant="scrollable"
+        allowScrollButtonsMobile
         value={pageTab}
         onChange={(_, v) => setPageTab(v)}
         sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
@@ -268,7 +270,13 @@ const CountryOnboardingPage: React.FC = () => {
         <CountryOnboardingWizard />
       ) : pageTab === 'paymentFees' ? (
         <Suspense fallback={<LoadingScreen open />}>
-          <PaymentMethodFeesPanel />
+          <PaymentMethodFeesTab
+            countries={countryStateCity?.Country.getAllCountries().map((c) => ({
+              code: c.isoCode,
+              name: c.name,
+              currency: c.currency,
+            }))}
+          />
         </Suspense>
       ) : (
         <>
