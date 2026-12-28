@@ -103,7 +103,7 @@ const SEOHead: React.FC<SEOHeadProps> = ({
       const script = existingDynamic || document.createElement('script');
       script.id = SEO_HEAD_STRUCTURED_DATA_ID;
       script.setAttribute('type', 'application/ld+json');
-      script.textContent = JSON.stringify(structuredData);
+      script.textContent = JSON.stringify(structuredData).replace(/</g, '\\u003c');
       if (!existingDynamic) {
         document.head.appendChild(script);
       }

@@ -7361,6 +7361,7 @@
   "nav": {
     "rentals": "Locations",
     "forBusiness": "Pour les entreprises",
+    "blog": "Blogue",
     "becomeAgent": "Devenir agent",
     "downloadApp": "Télécharger l’appli",
     "clientTabs": {
@@ -13394,5 +13395,15 @@
     "title": "Page introuvable",
     "description": "Ce lien ne correspond à aucune page sur Rendasua. Utilisez les liens ci-dessous pour parcourir les articles, les locations ou les tarifs.",
     "goHome": "Retour à l’accueil"
+  },
+  "blog": {
+    "title": "Blogue",
+    "empty": "Aucun article pour le moment",
+    "toc": "Table des matières",
+    "readTime": "{{count}} min de lecture",
+    "seo": {
+      "title": "Blogue — Rendasua",
+      "description": "Guides et nouvelles de Rendasua sur les achats locaux, les locations, la livraison et la vente."
+    }
   }
 }

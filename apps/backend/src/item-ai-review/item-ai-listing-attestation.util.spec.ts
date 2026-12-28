@@ -3,6 +3,7 @@ import {
   computeListingAttestationFingerprint,
   fingerprintsMatch,
   hasHighKeyFieldConfidence,
+  extractUnresolvedNonBlockingSuggestions,
   isAttestationVerdictEligibleForFastPath,
   normalizeAttestationText,
   photoLineageKey,
@@ -134,7 +135,7 @@ describe('item-ai-listing-attestation.util', () => {
       ).toBe(false);
     });
 
-    it('requires every propose suggestion to be applied or dismissed', () => {
+    it('allows fast-path approval for propose when suggestions are non-blocking', () => {
       const suggestions = {
         proposedTitle: 'Better Title',
         proposedDescription: 'Better Desc',
@@ -145,16 +146,26 @@ describe('item-ai-listing-attestation.util', () => {
 
       expect(
         isAttestationVerdictEligibleForFastPath('propose', suggestions, {})
-          .eligible
-      ).toBe(false);
-
-      expect(
-        isAttestationVerdictEligibleForFastPath('propose', suggestions, {
-          title: { status: 'applied', value: 'Better Title', decidedAt: 'now' },
-          description: { status: 'dismissed', decidedAt: 'now' },
-          'image:img-1': { status: 'dismissed', decidedAt: 'now' },
-        })
       ).toEqual({ eligible: true });
+
+      const unresolved = extractUnresolvedNonBlockingSuggestions(suggestions, {
+        title: { status: 'applied', value: 'Better Title', decidedAt: 'now' },
+      });
+      expect(unresolved.proposedTitle).toBeNull();
+      expect(unresolved.proposedDescription).toBe('Better Desc');
+      expect(unresolved.imageActions).toHaveLength(1);
+      expect(unresolved.hasPending).toBe(true);
+    });
+
+    it('blocks fast-path when rubric.appropriate is false', () => {
+      expect(
+        isAttestationVerdictEligibleForFastPath(
+          'propose',
+          { proposedTitle: 'Safer Title', proposedDescription: null, imageActions: [] },
+          {},
+          { appropriate: false }
+        )
+      ).toEqual({ eligible: false, reason: 'inappropriate' });
     });
 
     it('never fast-paths a replace_required image action even if dismissed', () => {

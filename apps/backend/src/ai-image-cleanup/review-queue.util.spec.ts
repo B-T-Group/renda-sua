@@ -191,4 +191,35 @@ describe('parsePaging', () => {
     expect(parsePaging('500', '-3')).toEqual({ limit: 50, offset: 0 });
     expect(parsePaging('5', '10')).toEqual({ limit: 5, offset: 10 });
   });
+  it('surfaces proposal summary for an approved item with pending non-blocking suggestions', () => {
+    const out = buildReviewQueue({
+      jobs: [],
+      items: [
+        {
+          id: 'item-approved-sugg',
+          name: 'Nivea Lotion',
+          business_id: 'biz-1',
+          moderation_status: 'approved',
+          updated_at: '2026-12-28T10:00:00Z',
+          item_images: [],
+          ai_reviews: [
+            {
+              suggestion_resolution: 'pending',
+              proposed_title: 'Nivea Body Lotion 400ml',
+              proposed_description: null,
+              rubric: { priceOk: true },
+            },
+          ],
+        },
+      ],
+      limit: 10,
+      offset: 0,
+    });
+    expect(out.items).toHaveLength(1);
+    expect(out.items[0].proposal).toEqual({
+      has_title: true,
+      has_description: false,
+      has_price: false,
+    });
+  });
 });

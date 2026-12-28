@@ -496,6 +496,12 @@ export const AssistantPage = lazy(() =>
 export const SupportPage = lazy(() =>
   import('../components/pages/SupportPage')
 );
+export const BlogIndexPage = lazy(() =>
+  import('../components/pages/BlogIndexPage')
+);
+export const BlogArticlePage = lazy(() =>
+  import('../components/pages/BlogArticlePage')
+);
 export const SupportTicketsPage = lazy(() =>
   import('../components/pages/SupportTicketsPage')
 );

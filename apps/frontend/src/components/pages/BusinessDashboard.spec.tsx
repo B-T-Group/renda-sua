@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import en from '../../../public/locales/en.json';
 import fr from '../../../public/locales/fr.json';
 import { theme } from '../../theme/theme';
+import { LoadingProvider } from '../../contexts/LoadingContext';
 import BusinessDashboard from './BusinessDashboard';
 
 const mockNavigate = jest.fn();
@@ -130,7 +131,9 @@ function renderHome() {
     <ThemeProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
         <MemoryRouter>
-          <BusinessDashboard />
+          <LoadingProvider>
+            <BusinessDashboard />
+          </LoadingProvider>
         </MemoryRouter>
       </I18nextProvider>
     </ThemeProvider>
@@ -171,7 +174,9 @@ describe('business Home', () => {
       <ThemeProvider theme={theme}>
         <I18nextProvider i18n={i18n}>
           <MemoryRouter>
-            <BusinessDashboard />
+            <LoadingProvider>
+              <BusinessDashboard />
+            </LoadingProvider>
           </MemoryRouter>
         </I18nextProvider>
       </ThemeProvider>

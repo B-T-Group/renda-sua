@@ -1,0 +1,193 @@
+name: Frontend CI
+
+on:
+  pull_request:
+    branches: [main, prod]
+    paths:
+      - 'apps/frontend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'yarn.lock'
+      - '.github/workflows/frontend-ci.yml'
+  push:
+    branches: [main, prod]
+    paths:
+      - 'apps/frontend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'yarn.lock'
+      - '.github/workflows/frontend-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: 'true'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: TypeScript, ESLint and Jest
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'yarn'
+          cache-dependency-path: yarn.lock
+
+      - name: Install dependencies
+        id: install
+        run: yarn install --frozen-lockfile
+
+      - name: Collect changed files
+        id: changed
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          changed="$RUNNER_TEMP/frontend-changed-files"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            git diff --name-only -z "origin/$BASE_REF...HEAD" > "$changed"
+          else
+            git diff --name-only -z HEAD~1..HEAD > "$changed"
+          fi
+          echo "Changed files:"
+          tr '\0' '\n' < "$changed"
+
+      - name: Type-check changed frontend files
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.changed.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/frontend-tsc.log"
+          status=0
+          npx tsc -p apps/frontend/tsconfig.app.json --noEmit --pretty false > "$log" 2>&1 || status=$?
+          node - "$log" "$RUNNER_TEMP/frontend-changed-files" "$status" <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          const [logPath, changedPath, exitCode] = process.argv.slice(2);
+          const status = Number(exitCode);
+          const changed = new Set(
+            fs.readFileSync(changedPath, 'utf8').split('\0').filter(Boolean)
+          );
+          const lines = fs.readFileSync(logPath, 'utf8').split(/\r?\n/);
+          const diagnostics = [];
+          let current = null;
+
+          for (const line of lines) {
+            const located = line.match(/^(.+?)(?:\((\d+),(\d+)\))?: (error|warning) TS(\d+): (.*)$/);
+            const global = line.match(/^(error|warning) TS(\d+): (.*)$/);
+            if (global) {
+              current = { file: null, severity: global[1], lines: [line] };
+              diagnostics.push(current);
+            } else if (located) {
+              const file = path.isAbsolute(located[1])
+                ? path.relative(process.cwd(), located[1])
+                : path.normalize(located[1]);
+              current = {
+                file: file.split(path.sep).join('/'),
+                line: located[2],
+                column: located[3],
+                severity: located[4],
+                message: 'TS' + located[5] + ': ' + located[6],
+                lines: [line],
+              };
+              diagnostics.push(current);
+            } else if (current && /^\s+\S/.test(line)) {
+              current.lines.push(line);
+            } else if (line.trim()) {
+              current = null;
+            }
+          }
+
+          const errors = diagnostics.filter((d) => d.severity === 'error');
+          const blocking = errors.filter((d) => d.file === null || changed.has(d.file));
+          const ignored = errors.length - blocking.length;
+
+          if ((status !== 0 && errors.length === 0) || ![0, 1, 2].includes(status)) {
+            console.error('TypeScript failed unexpectedly (exit code ' + status + ').');
+            console.error(lines.join('\n'));
+            process.exit(1);
+          }
+
+          console.log(
+            'TypeScript: ' + errors.length + ' error(s); ' + blocking.length +
+            ' blocking; ' + ignored + ' error(s) in unchanged files ignored.'
+          );
+
+          if (blocking.length > 0) {
+            console.error('TypeScript errors in changed files or global configuration:');
+            for (const d of blocking) {
+              console.error(d.lines.join('\n'));
+              if (d.file) {
+                const escape = (value) => String(value)
+                  .replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+                const property = (value) => escape(value).replace(/:/g, '%3A').replace(/,/g, '%2C');
+                const location = 'file=' + property(d.file) +
+                  (d.line ? ',line=' + d.line + ',col=' + d.column : '');
+                console.log('::error ' + location + '::' + escape(d.message));
+              }
+            }
+            process.exit(1);
+          }
+          console.log('No TypeScript errors in changed files.');
+          NODE
+
+      - name: Lint changed frontend files
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.changed.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          files=()
+          while IFS= read -r -d '' file; do
+            if [[ "$file" == apps/frontend/* && "$file" =~ \.(ts|tsx|js|jsx)$ && -f "$file" ]]; then
+              files+=("$file")
+            fi
+          done < "$RUNNER_TEMP/frontend-changed-files"
+
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No changed frontend files to lint."
+            exit 0
+          fi
+
+          printf 'Linting %s\n' "${files[@]}"
+          npx eslint --config apps/frontend/eslint.config.mjs --no-warn-ignored -- "${files[@]}"
+
+      - name: Run frontend Jest tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.changed.outcome == 'success' }}
+        run: npx nx test frontend --watchAll=false --skip-nx-cache --maxWorkers=50% --silent
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'yarn'
+          cache-dependency-path: yarn.lock
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build frontend for production
+        run: npx nx build frontend --configuration=production --skip-nx-cache

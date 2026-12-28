@@ -34,6 +34,7 @@ import { AgentContractsModule } from '../agent-contracts/agent-contracts.module'
 import { BusinessContractsModule } from '../business-contracts/business-contracts.module';
 import { CategoriesModule } from '../categories/categories.module';
 import { ClientsModule } from '../clients/clients.module';
+import { BlogModule } from '../blog/blog.module';
 import { CollectionsModule } from '../collections/collections.module';
 import { CommerceIntegrationsModule } from '../commerce-integrations/commerce-integrations.module';
 import configuration from '../config/configuration';
@@ -185,6 +186,7 @@ import { AppService } from './app.service';
     MobilePaymentsCoreModule,
     AuthModule,
     AnalyticsModule,
+    BlogModule,
     CollectionsModule,
     LocationsModule,
     MessagesModule,

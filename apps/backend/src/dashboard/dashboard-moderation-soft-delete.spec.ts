@@ -81,10 +81,7 @@ describe('DashboardService moderation soft-delete filters', () => {
     });
     hasuraSystemService.executeQuery.mockImplementation(
       async (query: string, vars: { status?: string }) => {
-        if (
-          query.includes('RentalsByModeration') &&
-          vars.status === 'proposal_pending'
-        ) {
+        if (query.includes('RentalsWithPendingSuggestions')) {
           return {
             rental_location_listings_aggregate: {
               aggregate: { count: 3 },
@@ -98,7 +95,9 @@ describe('DashboardService moderation soft-delete filters', () => {
     const result = await service.getActionsNeeded();
 
     const rentalCalls = hasuraSystemService.executeQuery.mock.calls.filter(
-      ([query]) => String(query).includes('RentalsByModeration')
+      ([query]) =>
+        String(query).includes('RentalsByModeration') ||
+        String(query).includes('RentalsWithPendingSuggestions')
     );
     expect(rentalCalls.length).toBeGreaterThan(0);
     for (const [query] of rentalCalls) {
@@ -107,7 +106,6 @@ describe('DashboardService moderation soft-delete filters', () => {
         'rental_item: { business_id: { _eq: $businessId }, deleted_at: { _is_null: true } }'
       );
       expect(q).toContain('deleted_at: { _is_null: true }');
-      expect(q).toContain('moderation_status: { _eq: $status }');
     }
     expect(result.actions).toEqual([
       expect.objectContaining({

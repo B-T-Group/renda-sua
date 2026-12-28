@@ -404,6 +404,8 @@ function App() {
             <Route path="/assistant" element={<LazyPages.AssistantPage />} />
             <Route path="/support" element={<LazyPages.SupportPage />} />
             <Route path="/about" element={<LazyPages.AboutUsPage />} />
+            <Route path="/blog" element={<LazyPages.BlogIndexPage />} />
+            <Route path="/blog/:slug" element={<LazyPages.BlogArticlePage />} />
             <Route
               path="/privacy"
               element={<LazyPages.PrivacyPolicyPage />}

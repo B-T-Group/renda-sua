@@ -109,6 +109,7 @@ export const COMPLETE_AI_REVIEW = `
     $rejectionFields: [String!]
     $modelMeta: jsonb
     $completedAt: timestamptz!
+    $suggestionResolution: String
   ) {
     update_rental_listing_ai_reviews_by_pk(
       pk_columns: { id: $id }
@@ -123,6 +124,25 @@ export const COMPLETE_AI_REVIEW = `
         rejection_fields: $rejectionFields
         model_meta: $modelMeta
         completed_at: $completedAt
+        suggestion_resolution: $suggestionResolution
+      }
+    ) {
+      id
+    }
+  }
+`;
+
+export const RESOLVE_AI_REVIEW_SUGGESTIONS = `
+  mutation ResolveRentalAiReviewSuggestions(
+    $id: uuid!
+    $resolution: String!
+    $resolvedAt: timestamptz!
+  ) {
+    update_rental_listing_ai_reviews_by_pk(
+      pk_columns: { id: $id }
+      _set: {
+        suggestion_resolution: $resolution
+        suggestion_resolved_at: $resolvedAt
       }
     ) {
       id
@@ -265,13 +285,21 @@ export const GET_AI_PROPOSAL_FOR_LISTING = `
       }
     }
     rental_listing_ai_reviews(
-      where: { listing_id: { _eq: $listingId }, status: { _eq: proposal } }
+      where: {
+        listing_id: { _eq: $listingId }
+        _or: [
+          { suggestion_resolution: { _eq: "pending" } }
+          { status: { _eq: proposal }, suggestion_resolution: { _is_null: true } }
+        ]
+      }
       order_by: { created_at: desc }
       limit: 1
     ) {
       id
       listing_id
       status
+      suggestion_resolution
+      suggestion_resolved_at
       decision_reason
       proposed_title
       proposed_description

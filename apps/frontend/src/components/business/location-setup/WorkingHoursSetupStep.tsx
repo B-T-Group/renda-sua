@@ -14,7 +14,8 @@ import {
 } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import ServiceHoursEditor, {
+import {
+  ServiceHoursEditor,
   type ServiceHoursValue,
 } from '../../admin/ServiceHoursEditor';
 import {
