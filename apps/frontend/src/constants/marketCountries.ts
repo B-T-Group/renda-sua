@@ -14,8 +14,6 @@ export const AFRICAN_MARKET_COUNTRY_CODES = [
   'CG',
   'CD',
   'SN',
-  'KE',
-  'GH',
 ] as const;
 
 export type AfricanMarketCountryCode =
@@ -27,7 +25,6 @@ export const SIGNUP_COUNTRY_CODES = [
   'US',
   'CA',
   'PH',
-  'GB',
 ] as const;
 
 export type SignupCountryCode = (typeof SIGNUP_COUNTRY_CODES)[number];

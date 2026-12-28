@@ -7,12 +7,9 @@ export const ACTIVE_PHONE_COUNTRY_ISO_CODES = [
   'CG',
   'CD',
   'SN',
-  'KE',
-  'GH',
   'CA',
   'US',
   'PH',
-  'GB',
 ] as const;
 
 export type ActivePhoneCountryIsoCode = (typeof ACTIVE_PHONE_COUNTRY_ISO_CODES)[number];
@@ -32,12 +29,9 @@ const ACTIVE_PHONE_COUNTRY_DIAL_CODES: Record<ActivePhoneCountryIsoCode, string>
   CG: '242',
   CD: '243',
   SN: '221',
-  KE: '254',
-  GH: '233',
   CA: '1',
   US: '1',
   PH: '63',
-  GB: '44',
 };
 
 function iso2ToFlag(iso2: string): string {
