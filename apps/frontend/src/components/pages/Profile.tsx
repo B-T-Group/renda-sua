@@ -73,6 +73,9 @@ import PhoneInput from '../common/PhoneInput';
 import { ClientMobileMoneyPhoneSection } from '../common/ClientMobileMoneyPhoneSection';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
 import { PhoneVerificationDialog } from '../dialogs/PhoneVerificationDialog';
+import AddBusinessPersonaDialog, {
+  type AddBusinessPersonaPayload,
+} from '../profile/AddBusinessPersonaDialog';
 
 const PROFILE_PICTURE_ACCEPT = 'image/jpeg,image/jpg,image/png,image/webp';
 const PROFILE_PICTURE_MAX_SIZE = 5 * 1024 * 1024; // 5MB
@@ -220,7 +223,7 @@ const Profile: React.FC = () => {
   const [missingEmailOpen, setMissingEmailOpen] = useState(false);
   const [phoneVerifyDialogOpen, setPhoneVerifyDialogOpen] = useState(false);
   const [verifyComingSoonTarget, setVerifyComingSoonTarget] = useState<
-    'email' | null
+    'email' | 'phone' | null
   >(null);
   const [profileEditError, setProfileEditError] = useState<string | null>(null);
 
@@ -360,7 +363,6 @@ const Profile: React.FC = () => {
       await refetch();
       setAgentDialogOpen(false);
       setBusinessDialogOpen(false);
-      setBusinessName('');
       setPersonaReferralCode('');
     } catch (e: unknown) {
       const msg =

@@ -30,7 +30,7 @@ import {
   type WorkingHoursChoice,
   WorkingHoursSetupStep,
 } from '../business/location-setup';
-import { ReferralCodeEntryButton } from '../common/ReferralCodeEntryButton';
+import ReferralCodeEntryButton from '../common/ReferralCodeEntryButton';
 
 export interface AddBusinessPersonaPayload {
   name: string;
