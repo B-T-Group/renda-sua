@@ -61,6 +61,21 @@ describe('RepresentativeCommissionService month close', () => {
     )).toBe(false);
   });
 
+  it('queries only uncredited open accruals so immediately-credited orders are never double-paid', async () => {
+    await expect(service.closePreviousMonth()).resolves.toBe(0);
+    const periodQueries = named(hasura, 'AgentsInPortfolioPeriod');
+    expect(periodQueries).toHaveLength(1);
+    expect(String(periodQueries[0][0])).toContain('status: { _eq: "open" }');
+    expect(String(periodQueries[0][0])).toContain('credited_at: { _is_null: true }');
+    const sumQueries = named(hasura, 'SumPortfolioAccruals');
+    expect(sumQueries.length).toBeGreaterThanOrEqual(1);
+    for (const [query] of sumQueries) {
+      expect(String(query)).toContain('status: { _eq: "open" }');
+      expect(String(query)).toContain('credited_at: { _is_null: true }');
+    }
+    expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+  });
+
   it('does not open a statement for an empty month, but checks the flag', async () => {
     await expect(service.closePreviousMonth()).resolves.toBe(0);
     expect(named(hasura, 'InsertPortfolioStatement')).toHaveLength(0);
@@ -72,7 +87,7 @@ describe('RepresentativeCommissionService month close', () => {
     route(hasura, { ...base(), SumPortfolioAccruals: eligibleRows() });
     await expect(service.closePreviousMonth()).resolves.toBe(1);
     expect(insertedStatement(hasura)).toEqual(
-      expect.objectContaining({ grid_id: null, base_amount: 1000, payable_amount: 900, hold_amount: 100 })
+      expect.objectContaining({ grid_id: null, base_amount: 1000, payable_amount: 1000, hold_amount: 0 })
     );
   });
 

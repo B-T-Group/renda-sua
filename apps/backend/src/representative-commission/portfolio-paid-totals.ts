@@ -4,6 +4,7 @@ export interface PortfolioPaidSums {
   openPayable: number;
   openRecruitment: number;
   releasedHolds: number;
+  directCredited: number;
 }
 
 interface SumPair {
@@ -15,6 +16,9 @@ export interface PortfolioPaidQueryResult {
   credited?: { aggregate?: { sum?: SumPair | null } | null } | null;
   open?: { aggregate?: { sum?: SumPair | null } | null } | null;
   holds?: { aggregate?: { sum?: { amount?: unknown } | null } | null } | null;
+  directAccruals?: {
+    aggregate?: { sum?: { commission_amount?: unknown } | null } | null;
+  } | null;
 }
 
 export function readPortfolioSums(
@@ -28,6 +32,9 @@ export function readPortfolioSums(
     openPayable: amount(open?.payable_amount),
     openRecruitment: amount(open?.recruitment_amount),
     releasedHolds: amount(result?.holds?.aggregate?.sum?.amount),
+    directCredited: amount(
+      result?.directAccruals?.aggregate?.sum?.commission_amount
+    ),
   };
 }
 
@@ -35,7 +42,11 @@ export function portfolioTotalsFromSums(
   sums: PortfolioPaidSums,
   livePending: number
 ): { earned: number; pending: number } | null {
-  const earned = sums.creditedPayable + sums.creditedRecruitment + sums.releasedHolds;
+  const earned =
+    sums.creditedPayable +
+    sums.creditedRecruitment +
+    sums.releasedHolds +
+    sums.directCredited;
   const pending = sums.openPayable + sums.openRecruitment + livePending;
   if (earned <= 0 && pending <= 0) return null;
   return { earned, pending };
