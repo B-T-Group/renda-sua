@@ -331,6 +331,8 @@ import {
 import { remainderTimingLabel } from './remainder-timing-label.util';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { ServiceFeeService } from './service-fee.service';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
+import { mapCountryToMobileMoneyProvider } from '../mobile-payments/item-country.util';
 import { DepositLedgerService } from './deposit-ledger.service';
 import {
   DepositForfeitReason,
@@ -931,7 +933,9 @@ export class OrdersService {
     @Optional()
     private readonly cashAtPickupService?: CashAtPickupService,
     @Optional()
-    private readonly posthog?: PostHogService
+    private readonly posthog?: PostHogService,
+    @Optional()
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -17560,9 +17564,30 @@ export class OrdersService {
       }
     }
 
-    const serviceFee = isCashAtPickup
+    const baseServiceFee = isCashAtPickup
       ? 0
       : await this.serviceFeeService.resolve(sellerCountry, currency);
+    const collectionFeeProvider =
+      railResolution.rail === 'stripe'
+        ? 'stripe'
+        : mapCountryToMobileMoneyProvider(sellerCountry);
+    const orderCollectionFee =
+      !isCashAtPickup && this.paymentMethodFeeConfigService
+        ? await this.paymentMethodFeeConfigService.computeCollectionFee({
+            countryCode: sellerCountry,
+            provider: collectionFeeProvider,
+            currency,
+            amount: Number((total_amount + baseServiceFee).toFixed(2)),
+          })
+        : null;
+    // CUSTOMER bearer folds into the client's service fee (hidden from business-facing screens).
+    // PLATFORM bearer leaves client & business totals unchanged (snapshot recorded for net-profit tracking).
+    // MERCHANT bearer deducts from business_net_total at settlement.
+    const customerCollectionFee =
+      orderCollectionFee?.bearer === 'CUSTOMER' ? orderCollectionFee.feeAmount : 0;
+    const merchantCollectionFee =
+      orderCollectionFee?.bearer === 'MERCHANT' ? orderCollectionFee.feeAmount : 0;
+    const serviceFee = Number((baseServiceFee + customerCollectionFee).toFixed(2));
     total_amount = Number((total_amount + serviceFee).toFixed(2));
     if (isCashAtPickup) {
       const cashCap = checkMaxCashOrderAmount(
@@ -18002,7 +18027,10 @@ export class OrdersService {
         $commissionPromoApplied: Boolean!,
         $itemsTaxExempt: Boolean!,
         $clientChargedTotal: numeric!,
-        $businessNetTotal: numeric!
+        $businessNetTotal: numeric!,
+        $paymentCollectionFeeAmount: numeric,
+        $paymentCollectionFeeBearer: String,
+        $paymentCollectionFeeRateBps: Int
       ) {
         insert_orders_one(object: {
           client_id: $clientId,
@@ -18031,6 +18059,9 @@ export class OrdersService {
           items_tax_exempt: $itemsTaxExempt,
           client_charged_total: $clientChargedTotal,
           business_net_total: $businessNetTotal,
+          payment_collection_fee_amount: $paymentCollectionFeeAmount,
+          payment_collection_fee_bearer: $paymentCollectionFeeBearer,
+          payment_collection_fee_rate_bps: $paymentCollectionFeeRateBps,
           tax_status: $taxStatus,
           pre_tax_total: $preTaxTotal,
           total_amount: $totalAmount,
@@ -18224,7 +18255,18 @@ export class OrdersService {
         itemsTaxExempt,
         // Tax (Canada) is added when the PaymentIntent's Stripe Tax calculation runs.
         clientChargedTotal: total_amount,
-        businessNetTotal: businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency),
+        businessNetTotal: Math.max(
+          0,
+          Number(
+            (
+              businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency) -
+              merchantCollectionFee
+            ).toFixed(2)
+          )
+        ),
+        paymentCollectionFeeAmount: orderCollectionFee?.feeAmount ?? null,
+        paymentCollectionFeeBearer: orderCollectionFee?.bearer ?? null,
+        paymentCollectionFeeRateBps: orderCollectionFee?.rateBps ?? null,
         taxStatus: tax_status,
         preTaxTotal: pre_tax_total,
         baseDeliveryFee: deliveryFeeInfo.baseDeliveryFee,

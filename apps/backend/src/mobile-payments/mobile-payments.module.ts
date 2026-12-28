@@ -5,6 +5,7 @@ import { AdminMobilePaymentsController } from './admin-mobile-payments.controlle
 import { GiveChangePayoutService } from './give-change-payout.service';
 import { MobilePaymentCallbackProcessor } from './mobile-payment-callback.processor';
 import { MobilePaymentsCoreModule } from './mobile-payments-core.module';
+import { PaymentMethodFeesModule } from '../payment-method-fees/payment-method-fees.module';
 import { MobilePaymentsController } from './mobile-payments.controller';
 import { MobileTransactionAccessService } from './mobile-transaction-access.service';
 import { PaymentCallbackRegistryService } from './payment-callback/payment-callback-registry.service';
@@ -14,6 +15,7 @@ import { PendingWithdrawalResolveService } from './pending-withdrawal-resolve.se
 @Module({
   imports: [
     MobilePaymentsCoreModule,
+    PaymentMethodFeesModule,
     forwardRef(() => AdminModule),
     AuthModule,
   ],

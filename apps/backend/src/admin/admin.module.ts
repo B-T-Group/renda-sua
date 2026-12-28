@@ -58,6 +58,8 @@ import { AdminWhatsAppInboxController } from './admin-whatsapp-inbox.controller'
 import { AdminWhatsAppInboxService } from './admin-whatsapp-inbox.service';
 import { AdminMapController } from './admin-map.controller';
 import { AdminMapService } from './admin-map.service';
+import { PaymentMethodFeesModule } from '../payment-method-fees/payment-method-fees.module';
+import { AdminPaymentMethodFeesController } from '../payment-method-fees/admin-payment-method-fees.controller';
 
 @Module({
   imports: [
@@ -87,6 +89,7 @@ import { AdminMapService } from './admin-map.service';
     AiImageCleanupModule,
     ThreadsModule,
     WhatsAppModule,
+    PaymentMethodFeesModule,
   ],
   controllers: [
     AdminController,
@@ -102,6 +105,7 @@ import { AdminMapService } from './admin-map.service';
     AdminWhatsAppTemplatesController,
     AdminWhatsAppInboxController,
     AdminMapController,
+    AdminPaymentMethodFeesController,
   ],
   providers: [
     AdminPerformanceService,
