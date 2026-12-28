@@ -1,6 +1,6 @@
 import { AutoAwesome, Chat, LocationOn, Map, NotificationsActive, TaskAlt } from '@mui/icons-material';
 import { Box, Card, CardContent, Container, Grid, Stack, Typography, alpha } from '@mui/material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_ACCENTS } from './homeTheme';
@@ -70,6 +70,7 @@ const features: FeatureTile[] = [
 ];
 
 const FeatureIllustration: React.FC<{ titleKey: string; color: string }> = ({ titleKey, color }) => {
+  const shouldReduce = useReducedMotion();
   if (titleKey.includes('tracking')) {
     return (
       <svg viewBox="0 0 240 120" style={{ width: '100%', maxWidth: 240, height: 'auto' }} aria-hidden="true">
@@ -103,7 +104,6 @@ const FeatureIllustration: React.FC<{ titleKey: string; color: string }> = ({ ti
 
 const PlatformFeaturesSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
 
   const heroFeatures = features.filter((f) => f.heroSize);
   const compactFeatures = features.filter((f) => !f.heroSize);
