@@ -201,6 +201,7 @@ import {
   isLocationPurchaseEnabled,
 } from '../inventory-items/inventory-catalog-eligibility.util';
 import { ORDER_PAID_EVENT } from '../meta-conversions/meta-conversions.constants';
+import { PostHogService } from '../posthog/posthog.service';
 import { buildOrderMetaCapiContext } from '../meta-conversions/order-meta-capi.util';
 import {
   packQuantityOf,
@@ -928,11 +929,34 @@ export class OrdersService {
     @Optional()
     private readonly orderTaxLifecycle?: OrderTaxLifecycleService,
     @Optional()
-    private readonly cashAtPickupService?: CashAtPickupService
+    private readonly cashAtPickupService?: CashAtPickupService,
+    @Optional()
+    private readonly posthog?: PostHogService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
     this.eventEmitter.emit(ORDER_PAID_EVENT, { orderId });
+  }
+
+  private capturePaymentInitiationFailure(
+    userId: string,
+    orderId: string,
+    properties: Record<string, unknown>
+  ): void {
+    try {
+      this.posthog?.capture({
+        distinctId: userId,
+        event: 'payment_failed',
+        properties: {
+          orderId,
+          ...properties,
+          failure_stage: 'initiation',
+          failure_reason: 'payment_initiation_failed',
+        },
+      });
+    } catch {
+      this.logger.warn('PostHog payment failure tracking failed');
+    }
   }
 
   /** System cancel for cooked-food MoMo still unpaid after confirm timeout. */
@@ -18345,6 +18369,43 @@ export class OrdersService {
       }
     }
 
+    // Analytics: every payment rail, after the order and inventory are persisted
+    // and before payment starts, so this precedes order_paid / payment_failed.
+    try {
+      if (this.posthog?.isEnabled()) {
+        this.posthog.capture({
+          distinctId: user.id,
+          event: 'order_created',
+          properties: {
+            orderId: order.id,
+            business_id,
+            value: Number(total_amount) || 0,
+            currency,
+            country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+            fulfillment_country: fulfillmentCountry ?? null,
+            num_items: orderItemsData.reduce(
+              (sum: number, item: { quantity: number }) =>
+                sum + (Number(item.quantity) || 0),
+              0
+            ),
+            payment_rail: isCashAtPickup
+              ? 'cash_at_pickup'
+              : payer_payment_rail,
+            payment_method,
+            payment_source,
+            payment_timing: paymentTiming,
+            payment_status,
+            fulfillment_method: fulfillmentMethod,
+            order_status: current_status,
+            is_cooked_food_pickup: Boolean(isCookedFoodPickup),
+            action_source: orderData.metaActionSource ?? null,
+          },
+        });
+      }
+    } catch {
+      this.logger.warn('PostHog order creation tracking failed');
+    }
+
     // Send order.created message to SQS queue for all creates EXCEPT MoMo deposit-required
     // MoMo deposit-required orders get this message after deposit SUCCESS in finalizeDepositAfterCallback
     // (Stripe, pay_now, wallet, non-XAF PAD/pickup all send immediately)
@@ -18508,6 +18569,14 @@ export class OrdersService {
             `Deposit collection failed for order ${order.order_number}:`,
             safeErrorMessage(error)
           );
+          this.capturePaymentInitiationFailure(user.id, order.id, {
+            business_id,
+            value: Number(total_amount) || 0,
+            currency,
+            country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+            payment_rail: 'mobile_money',
+            payment_kind: 'deposit',
+          });
           await this.compensateUnpaidCreate(
             order.id,
             'Create failed: deposit collection error',
@@ -18737,6 +18806,14 @@ export class OrdersService {
           database_transaction: null,
         };
       } catch (error: any) {
+        this.capturePaymentInitiationFailure(user.id, order.id, {
+          business_id,
+          value: Number(total_amount) || 0,
+          currency,
+          country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+          payment_rail: 'stripe',
+          payment_kind: 'order',
+        });
         await this.compensateUnpaidCreate(
           order.id,
           'Create failed: Stripe payment initiation error'
@@ -18806,6 +18883,14 @@ export class OrdersService {
           },
         };
       } catch (error: any) {
+        this.capturePaymentInitiationFailure(user.id, order.id, {
+          business_id,
+          value: Number(total_amount) || 0,
+          currency,
+          country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+          payment_rail: 'mobile_money',
+          payment_kind: 'order',
+        });
         await this.compensateUnpaidCreate(
           order.id,
           'Create failed: mobile money payment initiation error'
@@ -18853,6 +18938,14 @@ export class OrdersService {
         database_transaction: null,
       };
     } catch (error: any) {
+      this.capturePaymentInitiationFailure(user.id, order.id, {
+        business_id,
+        value: Number(total_amount) || 0,
+        currency,
+        country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+        payment_rail: 'wallet',
+        payment_kind: 'order',
+      });
       await this.compensateUnpaidCreate(
         order.id,
         'Create failed: wallet payment finalization error'

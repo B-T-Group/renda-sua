@@ -1104,7 +1104,8 @@ export class LoginService {
     const attempt = await this.signupService.startIdentifierOnlyOtp(
       email,
       phone,
-      ip
+      ip,
+      platform
     );
     return toUniformFlowStartResult(
       attempt.attemptId,
@@ -1139,7 +1140,29 @@ export class LoginService {
       ip,
       isChannelSwitch: false,
     });
-    await this.sendOtpToChannel(user, channel);
+    try {
+      await this.sendOtpToChannel(user, channel);
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_code_sent',
+        platform,
+        { channel, context: 'login' },
+        serverAuthViewer(user.id)
+      );
+    } catch (error: any) {
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_code_send_failed',
+        platform,
+        {
+          channel,
+          context: 'login',
+          fail_reason: authSendFailReason(error),
+        },
+        serverAuthViewer(user.id)
+      );
+      throw error;
+    }
     const timing = await this.otpSendLimiter.recordSend({
       destination,
       identifier,
@@ -1164,7 +1187,11 @@ export class LoginService {
     userAgent?: string,
     activePersona?: string
   ): Promise<LoginVerifyServiceResult> {
-    const signupResult = await this.tryVerifySignupFlowV2(flowId, otp);
+    const signupResult = await this.tryVerifySignupFlowV2(
+      flowId,
+      otp,
+      platform
+    );
     if (signupResult) return signupResult;
     return this.verifyKnownAuthFlowV2(
       flowId,
@@ -1178,10 +1205,11 @@ export class LoginService {
 
   private async tryVerifySignupFlowV2(
     flowId: string,
-    otp: string
+    otp: string,
+    platform: ClientPlatform = 'web'
   ): Promise<LoginVerifyServiceResult | null> {
     try {
-      await this.signupService.verifyOtpForAuthFlowV2(flowId, otp);
+      await this.signupService.verifyOtpForAuthFlowV2(flowId, otp, platform);
       return {
         response: {
           success: true,

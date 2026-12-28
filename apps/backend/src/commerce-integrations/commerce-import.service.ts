@@ -3,7 +3,9 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { MerchantAnalyticsService } from '../posthog/merchant-analytics.service';
 import { shortenProductTitle } from '../common/product-title';
 import { BusinessItemsAccessService } from '../business-items/business-items-access.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -19,7 +21,8 @@ export class CommerceImportService {
     private readonly db: CommerceIntegrationsDatabaseService,
     private readonly connection: CommerceConnectionService,
     private readonly access: BusinessItemsAccessService,
-    private readonly hasura: HasuraSystemService
+    private readonly hasura: HasuraSystemService,
+    @Optional() private readonly merchantAnalytics?: MerchantAnalyticsService
   ) {}
 
   async previewProducts(
@@ -413,6 +416,14 @@ export class CommerceImportService {
           })),
         },
       },
+    });
+    this.merchantAnalytics?.listingCreated({
+      businessId: params.businessId,
+      listingId: res.insert_items_one.id,
+      listingType: 'product',
+      currency: params.currency,
+      categoryId: params.subCategoryId,
+      source: 'commerce_import',
     });
     return res.insert_items_one.id;
   }

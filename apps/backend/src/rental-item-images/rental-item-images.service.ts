@@ -1,4 +1,10 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
+import { MerchantAnalyticsService } from '../posthog/merchant-analytics.service';
 import { AiService } from '../ai/ai.service';
 import { loadOpenCleanupKinds } from '../ai-image-cleanup/open-cleanup-kinds';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -253,7 +259,8 @@ export class RentalItemImagesService {
     private readonly hasuraUserService: HasuraUserService,
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly aiService: AiService,
-    private readonly imageThumbnailsService: ImageThumbnailsService
+    private readonly imageThumbnailsService: ImageThumbnailsService,
+    @Optional() private readonly merchantAnalytics?: MerchantAnalyticsService
   ) {}
 
   async getRentalItemImages(
@@ -612,6 +619,14 @@ export class RentalItemImagesService {
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
+    this.merchantAnalytics?.listingCreated({
+      businessId,
+      listingId: item.id,
+      listingType: 'rental',
+      currency: fields.currency,
+      categoryId: fields.rental_category_id,
+      source: 'image',
+    });
     await this.applyImageUpdate(businessId, image.id, {
       rental_item_id: item.id,
       status: 'assigned',
