@@ -441,6 +441,178 @@ describe('RepresentativeCommissionService.accrue', () => {
     hasura.executeQuery.mockRejectedValue(new Error('down'));
     await expect(service.boardTotals('agent-1', 'XAF', 'CM')).resolves.toBeNull();
   });
+
+  it('records a zero commission as credited and never deposits', async () => {
+    await service.accrue(order({ itemCommission: 0 }));
+    expect(accrualObject(hasura)).toEqual(
+      expect.objectContaining({
+        eligible_amount: 0,
+        commission_amount: 0,
+        status: 'credited',
+      })
+    );
+    expect(accrualObject(hasura).credited_at).toEqual(expect.any(String));
+    expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    expect(named(hasura, 'MarkPortfolioAccrualCredited')).toHaveLength(0);
+
+    await service.accrue(order({ deductibleCosts: 4000 }));
+    expect(accrualObject(hasura, 1)).toEqual(
+      expect.objectContaining({
+        eligible_amount: 0,
+        commission_amount: 0,
+        status: 'credited',
+      })
+    );
+    expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+  });
+
+  it.each(['closed', 'zeroed'] as const)(
+    'does not deposit when a replay finds a %s accrual',
+    async (status) => {
+      hasura.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('InsertPortfolioAccrual')) {
+          return { insert_representative_commission_accruals_one: null };
+        }
+        if (query.includes('ExistingPortfolioAccrual')) {
+          return {
+            representative_commission_accruals: [
+              { id: 'acc-closed', status, commission_amount: '400' },
+            ],
+          };
+        }
+        return answer(query);
+      });
+
+      await service.accrue(order({ orderId: 'order-closed-1' }));
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+      expect(named(hasura, 'MarkPortfolioAccrualCredited')).toHaveLength(0);
+    }
+  );
+
+  it('retries an open accrual with the stored commission, not a recomputed amount', async () => {
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('InsertPortfolioAccrual')) {
+        return { insert_representative_commission_accruals_one: null };
+      }
+      if (query.includes('ExistingPortfolioAccrual')) {
+        return {
+          representative_commission_accruals: [
+            { id: 'acc-open', status: 'open', commission_amount: '250' },
+          ],
+        };
+      }
+      return answer(query);
+    });
+
+    await service.accrue(order({ orderId: 'order-stored-1', itemCommission: 4000 }));
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(1);
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith({
+      accountId: 'acct-1',
+      amount: 250,
+      memo: 'Portfolio commission',
+      referenceId: referralReferenceUuid('portfolio:order:order-stored-1'),
+    });
+    expect(named(hasura, 'MarkPortfolioAccrualCredited')[0][1]).toEqual(
+      expect.objectContaining({ orderId: 'order-stored-1', commission: 250 })
+    );
+  });
+
+  it('retries the same wallet reference after a successful deposit fails to mark credited', async () => {
+    let status = 'open';
+    let inserted = false;
+    let markAttempts = 0;
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('InsertPortfolioAccrual')) {
+        if (inserted) return { insert_representative_commission_accruals_one: null };
+        inserted = true;
+        return { insert_representative_commission_accruals_one: { id: 'acc-mark' } };
+      }
+      if (query.includes('ExistingPortfolioAccrual')) {
+        return {
+          representative_commission_accruals: [
+            { id: 'acc-mark', status, commission_amount: '400' },
+          ],
+        };
+      }
+      if (query.includes('MarkPortfolioAccrualCredited')) {
+        markAttempts += 1;
+        if (markAttempts === 1) throw new Error('mark failed');
+        status = 'credited';
+        return { update_representative_commission_accruals: { affected_rows: 1 } };
+      }
+      return answer(query);
+    });
+
+    await expect(
+      service.accrue(order({ orderId: 'order-mark-1', itemCommission: 4000 }))
+    ).rejects.toThrow('mark failed');
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(1);
+    expect(status).toBe('open');
+
+    await service.accrue(order({ orderId: 'order-mark-1', itemCommission: 4000 }));
+    expect(accounts.registerDepositIfNotExists).toHaveBeenCalledTimes(2);
+    expect(accounts.registerDepositIfNotExists).toHaveBeenLastCalledWith({
+      accountId: 'acct-1',
+      amount: 400,
+      memo: 'Portfolio commission',
+      referenceId: referralReferenceUuid('portfolio:order:order-mark-1'),
+    });
+    expect(status).toBe('credited');
+  });
+
+  it('previews leftover open accruals together with already credited orders', async () => {
+    jest.setSystemTime(new Date('2026-11-02T12:00:00.000Z'));
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('LoadPortfolioStatement')) {
+        return { representative_commission_statements: [] };
+      }
+      if (query.includes('ZeroDeadAccruals')) {
+        return { update_representative_commission_accruals: { affected_rows: 0 } };
+      }
+      if (query.includes('SumPortfolioAccruals')) {
+        return {
+          representative_commission_accruals: [
+            { eligible_amount: '2000', gmv_amount: '10000' },
+          ],
+        };
+      }
+      if (query.includes('CreditedPortfolioAccruals')) {
+        return {
+          representative_commission_accruals: [
+            { eligible_amount: '4000', gmv_amount: '20000', commission_amount: '400' },
+          ],
+        };
+      }
+      if (query.includes('PortfolioRegistrations')) {
+        return { businesses_aggregate: { aggregate: { count: 0 } } };
+      }
+      if (query.includes('PortfolioPaidTotals')) {
+        return {
+          credited: { aggregate: { sum: { payable_amount: null, recruitment_amount: null } } },
+          open: { aggregate: { sum: { payable_amount: null, recruitment_amount: null } } },
+          holds: { aggregate: { sum: { amount: null } } },
+          directAccruals: { aggregate: { sum: { commission_amount: '400' } } },
+        };
+      }
+      return answer(query);
+    });
+
+    const preview = await service.previewForAgent('agent-1', 'XAF', 'CM');
+    expect(preview?.month).toEqual(
+      expect.objectContaining({
+        eligible: 6000,
+        gmv: 30000,
+        baseAmount: 600,
+        payableAmount: 600,
+        holdAmount: 0,
+        status: 'open',
+      })
+    );
+    await expect(service.boardTotals('agent-1', 'XAF', 'CM')).resolves.toEqual({
+      earned: 400,
+      pending: 200,
+    });
+  });
 });
 
 function order(overrides: Partial<AccrualOrder> = {}): AccrualOrder {
