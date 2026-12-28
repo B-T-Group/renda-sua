@@ -69,6 +69,12 @@ export interface AdminItemAiReviewRow {
     description: string | null;
     moderation_status: string;
     business: { name: string; user_id: string };
+    item_images?: {
+      id?: string;
+      image_url: string;
+      display_url?: string | null;
+      display_order?: number;
+    }[];
   };
 }
 
