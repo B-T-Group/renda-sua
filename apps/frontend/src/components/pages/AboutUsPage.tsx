@@ -12,6 +12,8 @@ import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useTrackPageView } from '../../hooks/useTrackPageView';
+import { SEOHead } from '../seo';
+import RelatedPagesSection from '../seo/RelatedPagesSection';
 import type { AboutUsOfficeEntry } from './aboutUsOfficesData';
 import { ABOUT_US_OFFICE_ENTRIES } from './aboutUsOfficesData';
 
@@ -68,6 +70,17 @@ const AboutUsPage: React.FC = () => {
   const theme = useTheme();
   useTrackPageView(pathname, t('aboutUs.title', 'About Us'));
 
+  const structuredData = {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    name: t('aboutUs.seo.title', 'About Rendasua — Local Buy-and-Rent Marketplace by Groupe BT'),
+    url: 'https://rendasua.com/about',
+    description: t(
+      'aboutUs.seo.description',
+      'Learn about Rendasua, the local buy-and-rent marketplace by Groupe BT serving Cameroon, Gabon, Canada, DR Congo, and Senegal.'
+    ),
+  };
+
   return (
     <Box
       sx={{
@@ -76,6 +89,15 @@ const AboutUsPage: React.FC = () => {
         py: 4,
       }}
     >
+      <SEOHead
+        title={t('aboutUs.seo.title', 'About Rendasua — Local Buy-and-Rent Marketplace by Groupe BT')}
+        description={t(
+          'aboutUs.seo.description',
+          'Learn about Rendasua, the local buy-and-rent marketplace by Groupe BT serving Cameroon, Gabon, Canada, DR Congo, and Senegal.'
+        )}
+        canonical="https://rendasua.com/about"
+        structuredData={structuredData}
+      />
       <Container maxWidth="lg">
         <Paper
           elevation={0}
@@ -212,9 +234,15 @@ const AboutUsPage: React.FC = () => {
             <Typography variant="body1" paragraph>
               {t(
                 'aboutUs.teamText',
-                'Our team consists of passionate individuals who are committed to revolutionizing the way local businesses operate and serve their communities. We combine expertise in technology, business operations, and customer service to deliver exceptional results.'
+                'Rendasua is built by Groupe BT across Canada, Cameroon, and Gabon, with technology and engineering led by IT Director Samuel Besong. Our teams work directly with local shops, restaurants, and delivery agents.'
               )}
             </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 1 }}>
+              <Link href="https://www.linkedin.com/company/rendasua" target="_blank" rel="noopener noreferrer" underline="hover">LinkedIn</Link>
+              <Link href="https://x.com/rendasuainc" target="_blank" rel="noopener noreferrer" underline="hover">X (@rendasuainc)</Link>
+              <Link href="https://www.reddit.com/user/rendasua" target="_blank" rel="noopener noreferrer" underline="hover">Reddit (u/rendasua)</Link>
+              <Link href="https://www.tiktok.com/@rendasua5" target="_blank" rel="noopener noreferrer" underline="hover">TikTok (@rendasua5)</Link>
+            </Box>
           </Box>
 
           <Box sx={{ mb: 4 }}>
@@ -240,6 +268,18 @@ const AboutUsPage: React.FC = () => {
           </Box>
         </Paper>
       </Container>
+      <RelatedPagesSection
+        breadcrumbs={[
+          { label: t('nav.home', 'Home'), to: '/' },
+          { label: t('aboutUs.title', 'About Us') },
+        ]}
+        links={[
+          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'See Rendasua commission rates across Africa and Canada.') },
+          { to: '/for-business', title: t('nav.forBusiness', 'For Business'), description: t('seo.relatedPages.forBusinessDesc', 'Open a verified local storefront in under 5 minutes.') },
+          { to: '/support', title: t('footer.support', 'Support'), description: t('seo.relatedPages.supportDesc', 'Contact our support team by phone, email, or WhatsApp.') },
+          { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read answers on orders, refunds, and supported markets.') },
+        ]}
+      />
     </Box>
   );
 };

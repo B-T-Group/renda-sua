@@ -8,26 +8,29 @@ export interface SEOHeadProps {
   image?: string;
   url?: string;
   type?: 'website' | 'article' | 'product';
-  structuredData?: object;
+  structuredData?: object | object[];
   noindex?: boolean;
   canonical?: string;
 }
 
+const SEO_HEAD_STRUCTURED_DATA_ID = 'seo-head-structured-data';
+
 function seoLocaleFromLanguage(lng: string | undefined): {
+  htmlLang: string;
   language: string;
   ogLocale: string;
 } {
   const code = lng?.split(/[-_]/)[0]?.toLowerCase();
-  if (code === 'en') {
-    return { language: 'English', ogLocale: 'en_US' };
+  if (code === 'fr') {
+    return { htmlLang: 'fr', language: 'French', ogLocale: 'fr_FR' };
   }
-  return { language: 'French', ogLocale: 'fr_FR' };
+  return { htmlLang: 'en', language: 'English', ogLocale: 'en_US' };
 }
 
 const SEOHead: React.FC<SEOHeadProps> = ({
-  title = 'Rendasua - Your Trusted Business Platform',
-  description = 'Rendasua is a comprehensive business platform connecting agents, businesses, and clients. Streamline your operations, manage inventory, and grow your business with our innovative solutions.',
-  keywords = 'business platform, inventory management, agent dashboard, business dashboard, client management, order management, Rendasua',
+  title = 'Rendasua — Local Marketplace to Buy or Rent with Tracked Delivery',
+  description = 'Buy or rent from verified local shops and restaurants on Rendasua. Track your order on a live map and pay with Mobile Money, card, or Cash at Pickup.',
+  keywords = 'local marketplace, buy locally, rent locally, tracked delivery, mobile money shopping, Rendasua',
   image = 'https://rendasua.com/og-image.jpg',
   url = 'https://rendasua.com',
   type = 'website',
@@ -36,12 +39,15 @@ const SEOHead: React.FC<SEOHeadProps> = ({
   canonical,
 }) => {
   const { i18n } = useTranslation();
-  const fullUrl = canonical || `${url}${window.location.pathname}`;
+  const normalizedPathname =
+    typeof window !== 'undefined' ? window.location.pathname : '/';
+  const fullUrl = canonical || `${url}${normalizedPathname}`;
   const fullImageUrl = image.startsWith('http') ? image : `${url}${image}`;
-  const { language, ogLocale } = seoLocaleFromLanguage(i18n.language);
+  const { htmlLang, language, ogLocale } = seoLocaleFromLanguage(i18n.language);
 
   useEffect(() => {
     document.title = title;
+    document.documentElement.lang = htmlLang;
 
     const updateMetaTag = (name: string, content: string, property = false) => {
       const selector = property
@@ -92,20 +98,17 @@ const SEOHead: React.FC<SEOHeadProps> = ({
     }
     canonicalLink.setAttribute('href', fullUrl);
 
+    const existingDynamic = document.getElementById(SEO_HEAD_STRUCTURED_DATA_ID);
     if (structuredData) {
-      const existingScripts = document.querySelectorAll(
-        'script[type="application/ld+json"]'
-      );
-      existingScripts.forEach((script) => {
-        if (script.textContent?.includes('@context')) {
-          script.remove();
-        }
-      });
-
-      const script = document.createElement('script');
+      const script = existingDynamic || document.createElement('script');
+      script.id = SEO_HEAD_STRUCTURED_DATA_ID;
       script.setAttribute('type', 'application/ld+json');
       script.textContent = JSON.stringify(structuredData);
-      document.head.appendChild(script);
+      if (!existingDynamic) {
+        document.head.appendChild(script);
+      }
+    } else if (existingDynamic) {
+      existingDynamic.remove();
     }
 
     return () => {
@@ -120,6 +123,7 @@ const SEOHead: React.FC<SEOHeadProps> = ({
     type,
     structuredData,
     noindex,
+    htmlLang,
     language,
     ogLocale,
   ]);

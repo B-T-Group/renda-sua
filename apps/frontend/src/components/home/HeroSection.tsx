@@ -9,7 +9,7 @@ import AppStoreBadges from '../common/AppStoreBadges';
 import { brandTokens } from '../../theme/brandTokens';
 import { HOME_ACCENTS } from './homeTheme';
 
-const PhoneMockupIllustration: React.FC = () => {
+const PhoneMockupIllustration: React.FC<{ ariaLabel: string }> = ({ ariaLabel }) => {
   const shouldReduce = useReducedMotion();
   return (
     <motion.div
@@ -20,7 +20,8 @@ const PhoneMockupIllustration: React.FC = () => {
       <svg
         viewBox="0 0 320 580"
         style={{ width: '100%', maxWidth: 280, height: 'auto', filter: 'drop-shadow(0 32px 80px rgba(0,0,0,0.35))' }}
-        aria-hidden="true"
+        role="img"
+        aria-label={ariaLabel}
       >
         {/* Phone frame */}
         <rect x="10" y="0" width="300" height="580" rx="38" fill="#0f172a" />
@@ -144,9 +145,9 @@ const HeroSection: React.FC = () => {
                     mb: 3,
                   }}
                 >
-                  {t('home.hero.headline', 'Own it or rent it,')}
+                  {t('home.hero.headline', 'Own it or rent it —')}
                   <Box component="span" sx={{ display: 'block', color: 'rgba(255,255,255,0.85)' }}>
-                    {t('home.hero.headlineLine2', "we've got you.")}
+                    {t('home.hero.headlineLine2', 'the local marketplace with tracked delivery.')}
                   </Box>
                 </Typography>
               </motion.div>
@@ -167,15 +168,30 @@ const HeroSection: React.FC = () => {
                 >
                   {t(
                     'home.hero.subheadline',
-                    "Want to own something? Rendasua's got your back. Just want to rent it? We've still got your back. Browse local businesses, order or book in minutes, and track every delivery in real time."
+                    'Buy or rent from real local shops and restaurants. Track your order on a live map until you confirm receipt in the app. Sellers: get discovered beyond your WhatsApp contacts.'
                   )}
                 </Typography>
               </motion.div>
 
               <motion.div {...fadeProps(0.3)}>
-                <Box sx={{ mb: 3 }}>
+                <Box sx={{ mb: 2 }}>
                   <AppStoreBadges variant="default" sourceSection="hero" />
                 </Box>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: 'rgba(255,255,255,0.88)',
+                    mb: 3,
+                    maxWidth: 520,
+                    mx: { xs: 'auto', md: 0 },
+                    fontSize: '0.88rem',
+                  }}
+                >
+                  {t(
+                    'home.hero.trustCallout',
+                    "Every business is verified before it sells. Something wrong? Request a refund within 3 days of delivery. Your delivery isn't done until you say so."
+                  )}
+                </Typography>
               </motion.div>
 
               <motion.div {...fadeProps(0.4)}>
@@ -231,11 +247,11 @@ const HeroSection: React.FC = () => {
           {/* Right — phone mockup */}
           <Grid size={{ xs: 12, md: 6 }}>
             <motion.div
-              initial={{ opacity: 0, scale: shouldReduce ? 1 : 0.9 }}
+              initial={false}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
             >
-              <PhoneMockupIllustration />
+              <PhoneMockupIllustration ariaLabel={t('home.hero.mockupAriaLabel', 'Live delivery tracking map in the Rendasua app showing an order out for delivery with ETA')} />
               <Typography
                 variant="caption"
                 sx={{

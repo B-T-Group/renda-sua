@@ -60,6 +60,6 @@ export const homeFaqItems: HomeFaqItem[] = [
     defaultQuestion: 'Where is Rendasua available?',
     answerKey: 'home.faq.availableWhere.answer',
     defaultAnswer:
-      'Rendasua is available in Gabon and Cameroon and expanding rapidly. Check the app for the latest available cities and regions.',
+      'Rendasua is live in Cameroon, Gabon, and Canada today, with Mobile Money payments in Cameroon and Gabon and card payments in Canada. DR Congo and Senegal are live on the app with Cash at Pickup and more local payment rails expanding — check the app for your city.',
   },
 ];

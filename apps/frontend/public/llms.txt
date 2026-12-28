@@ -1,0 +1,39 @@
+# Rendasua
+
+> Local marketplace to buy or rent from verified shops and restaurants, with live map delivery tracking across Cameroon, Gabon, Canada, DR Congo, and Senegal.
+
+Rendasua is built by Groupe BT (founded 2023) to connect shoppers, local merchants, rental hosts, and independent delivery agents in one bilingual (English and French) web and mobile marketplace.
+
+## Active Markets & Payments
+- **Cameroon & Gabon:** Mobile Money (MTN Mobile Money, Airtel Money, Moov Money) and Cash at Pickup.
+- **Canada:** Card payments and merchant payouts via Stripe, plus Cash at Pickup.
+- **DR Congo & Senegal:** Live on the app with Cash at Pickup and local payment rails expanding.
+
+## Pricing Model (Commission-Only, No Paid Tiers)
+- **Free to join:** $0 / 0 FCFA monthly subscription and $0 setup fee. No selectable paid tiers.
+- **Net pricing:** Merchants keep 100% of their listed price; Rendasua adds a flat commission on top for the buyer.
+- **Default commission rates:**
+  - Shops & Retail Items: 7% in Africa markets, 12% in Canada.
+  - Restaurants & Food: 5% in all markets.
+  - Cash at Pickup: 0% commission.
+- **Referring agents:** Earn 10% of Rendasua's net profit (item commission) on completed orders from businesses they refer.
+
+## Trust & Delivery Confirmation
+- Businesses are verified before selling.
+- Buyers track every delivery on a live map with ETA.
+- When an order arrives, buyers confirm receipt directly in the app ("Your delivery isn't done until you say so").
+- Buyers can request a refund within 3 days of delivery if something is wrong.
+
+## Key Pages
+- [Home](https://rendasua.com/): Local buy-and-rent marketplace overview.
+- [Pricing](https://rendasua.com/pricing): Commission rates by market and why Rendasua charges per completed sale instead of paid ad boosts.
+- [For Business](https://rendasua.com/for-business): Storefront tools, AI product listings, and merchant signup.
+- [Browse Items](https://rendasua.com/items): Live local product catalog.
+- [Browse Rentals](https://rendasua.com/rentals): Tools, equipment, and items available to rent locally.
+- [Become a Delivery Agent](https://rendasua.com/become-a-delivery-agent): Deliver on your own schedule and refer businesses.
+- [Rendasua vs Facebook Marketplace](https://rendasua.com/vs/facebook-marketplace): Comparison of verified storefronts, payments, and tracked delivery.
+- [Rendasua vs CoinAfrique](https://rendasua.com/vs/coinafrique): Comparison of commission-only sales vs free classifieds and paid boosts.
+- [Rent Instead of Buying](https://rendasua.com/vs/rent-vs-buy): How local rentals work on Rendasua.
+- [FAQ](https://rendasua.com/faq): Answers on orders, payments, refunds, and availability.
+- [About Us](https://rendasua.com/about): Company background, Groupe BT ownership, and office locations.
+- [Support](https://rendasua.com/support): Contact channels and help center.

@@ -195,11 +195,18 @@ const RentalsLegacyCatalog: React.FC = () => {
   return (
     <>
       <SEOHead
-        title={t('rentals.title', 'Available rentals')}
+        title={t('rentals.seo.title', 'Local Rentals — Rent Tools, Gear & Equipment on Rendasua')}
         description={t(
           'rentals.metaDescription',
-          'Browse business-operated rentals on Rendasua'
+          'Rent tools, event gear, and everyday equipment from verified local hosts on Rendasua. Browse availability and book in minutes.'
         )}
+        canonical="https://rendasua.com/rentals"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: t('rentals.seo.title', 'Local Rentals — Rent Tools, Gear & Equipment on Rendasua'),
+          url: 'https://rendasua.com/rentals',
+        }}
       />
       <Box
         sx={{

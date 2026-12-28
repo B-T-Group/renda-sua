@@ -1,5 +1,5 @@
 import { Box, Container, Stack, Typography, alpha } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_ACCENTS } from './homeTheme';
@@ -29,7 +29,6 @@ const storyBeats: StoryBeat[] = [
 
 const HowItWorksStorySection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
 
   return (
     <Box
@@ -40,7 +39,7 @@ const HowItWorksStorySection: React.FC = () => {
       <Container maxWidth="lg">
         <Box sx={{ textAlign: 'center', mb: 8 }}>
           <motion.div
-            initial={{ opacity: 0, y: shouldReduce ? 0 : 20 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
@@ -97,7 +96,7 @@ const HowItWorksStorySection: React.FC = () => {
               return (
                 <motion.div
                   key={beat.stepKey}
-                  initial={{ opacity: 0, x: shouldReduce ? 0 : (isLeft ? -24 : 24) }}
+                  initial={false}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true, margin: '-60px' }}
                   transition={{ duration: 0.5, delay: 0.05 }}

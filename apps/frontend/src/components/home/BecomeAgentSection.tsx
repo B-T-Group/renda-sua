@@ -43,7 +43,7 @@ const BecomeAgentSection: React.FC = () => {
           {/* Agent illustration */}
           <Grid size={{ xs: 12, md: 5 }}>
             <motion.div
-              initial={{ opacity: 0, scale: shouldReduce ? 1 : 0.92 }}
+              initial={false}
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}
               transition={{ duration: 0.55 }}
@@ -79,7 +79,7 @@ const BecomeAgentSection: React.FC = () => {
           {/* Content */}
           <Grid size={{ xs: 12, md: 7 }}>
             <motion.div
-              initial={{ opacity: 0, x: shouldReduce ? 0 : 24 }}
+              initial={false}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.55 }}

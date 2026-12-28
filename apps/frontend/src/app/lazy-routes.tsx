@@ -499,3 +499,13 @@ export const SupportPage = lazy(() =>
 export const SupportTicketsPage = lazy(() =>
   import('../components/pages/SupportTicketsPage')
 );
+
+export const PricingPage = lazy(() =>
+  import('../components/pages/PricingPage')
+);
+export const ComparisonPage = lazy(() =>
+  import('../components/pages/ComparisonPage')
+);
+export const NotFoundPage = lazy(() =>
+  import('../components/pages/NotFoundPage')
+);

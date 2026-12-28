@@ -1,6 +1,6 @@
 import { ArrowForward, AutoAwesome, BarChart, Inventory, LocalShipping, People } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Typography, alpha } from '@mui/material';
-import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
@@ -16,7 +16,6 @@ const businessFeatures = [
 
 const BusinessGrowthSection: React.FC = () => {
   const { t } = useTranslation();
-  const shouldReduce = useReducedMotion();
 
   return (
     <Box
@@ -29,7 +28,7 @@ const BusinessGrowthSection: React.FC = () => {
           {/* Illustration */}
           <Grid size={{ xs: 12, md: 5 }}>
             <motion.div
-              initial={{ opacity: 0, x: shouldReduce ? 0 : -24 }}
+              initial={false}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.55 }}
@@ -59,7 +58,7 @@ const BusinessGrowthSection: React.FC = () => {
           {/* Content */}
           <Grid size={{ xs: 12, md: 7 }}>
             <motion.div
-              initial={{ opacity: 0, x: shouldReduce ? 0 : 24 }}
+              initial={false}
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.55 }}
@@ -81,12 +80,12 @@ const BusinessGrowthSection: React.FC = () => {
                   mb: 2,
                 }}
               >
-                {t('home.businessGrowth.title', 'Your storefront, online in minutes.')}
+                {t('home.businessGrowth.title', 'Get discovered beyond your WhatsApp contacts.')}
               </Typography>
               <Typography variant="body1" sx={{ color: 'text.secondary', mb: 4, lineHeight: 1.7 }}>
                 {t(
                   'home.businessGrowth.subtitle',
-                  'Join hundreds of local businesses already selling on Rendasua. Set up your storefront, manage inventory, and start receiving orders from customers in your city — all from one dashboard.'
+                  'Look established with a professional storefront — no website build needed. List products or rentals for free, keep 100% of your price, and receive Mobile Money or card orders with tracked delivery.'
                 )}
               </Typography>
 
@@ -124,6 +123,15 @@ const BusinessGrowthSection: React.FC = () => {
                   sx={{ borderColor: HOME_ACCENTS.business, color: HOME_ACCENTS.business, fontWeight: 600, borderWidth: 2, '&:hover': { borderWidth: 2 } }}
                 >
                   {t('home.businessGrowth.secondaryCta', 'Learn more')}
+                </Button>
+                <Button
+                  component={RouterLink}
+                  to="/pricing"
+                  variant="text"
+                  size="large"
+                  sx={{ color: HOME_ACCENTS.business, fontWeight: 600 }}
+                >
+                  {t('nav.pricing', 'Pricing')}
                 </Button>
               </Stack>
             </motion.div>

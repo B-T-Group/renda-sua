@@ -282,6 +282,10 @@ function App() {
             {/* Legacy marketing page — redirect to homepage */}
             <Route path="/who-we-are" element={<Navigate to="/" replace />} />
             <Route path="/for-business" element={<LazyPages.ForBusinessPage />} />
+            <Route path="/pricing" element={<LazyPages.PricingPage />} />
+            <Route path="/vs/facebook-marketplace" element={<LazyPages.ComparisonPage variant="facebook-marketplace" />} />
+            <Route path="/vs/coinafrique" element={<LazyPages.ComparisonPage variant="coinafrique" />} />
+            <Route path="/vs/rent-vs-buy" element={<LazyPages.ComparisonPage variant="rent-vs-buy" />} />
             <Route path="/become-a-delivery-agent" element={<LazyPages.AgentLandingPage />} />
             <Route
               path="/auth/login"
@@ -1348,7 +1352,7 @@ function App() {
             />
 
             {/* Unknown paths: same persona rules as home */}
-            <Route path="*" element={<SmartHome />} />
+            <Route path="*" element={<LazyPages.NotFoundPage />} />
               </Routes>
               </AgentContractLock>
             </Suspense>

@@ -31,13 +31,20 @@ const CollectionsIndexPage: React.FC = () => {
   return (
     <Container maxWidth="lg" sx={{ mt: 3, mb: 4, px: { xs: 1, sm: 2 } }}>
       <SEOHead
-        title={t('collections.indexTitle', 'Collections')}
+        title={t('collections.seo.title', 'Curated Local Product Collections — Rendasua')}
         description={t(
           'collections.indexDescription',
-          'Browse curated product collections'
+          'Explore curated local product collections from verified shops and restaurants on Rendasua, with fast tracked delivery to your door.'
         )}
+        canonical="https://rendasua.com/collections"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: t('collections.seo.title', 'Curated Local Product Collections — Rendasua'),
+          url: 'https://rendasua.com/collections',
+        }}
       />
-      <Typography variant="h4" fontWeight={800} gutterBottom>
+      <Typography variant="h4" component="h1" fontWeight={800} gutterBottom>
         {t('collections.indexTitle', 'Collections')}
       </Typography>
       <Box sx={{ mb: 2 }}>

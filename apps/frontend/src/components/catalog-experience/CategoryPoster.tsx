@@ -42,7 +42,7 @@ function CategoryCaption({ name, countLabel }: { name: string; countLabel?: stri
 
 function CategoryArt({ name, imageUrl }: { name: string; imageUrl: string | null }) {
   if (imageUrl) {
-    return <Box component="img" src={imageUrl} alt="" sx={imageSx} />;
+    return <Box component="img" src={imageUrl} alt={name} sx={imageSx} />;
   }
   return (
     <Box sx={fallbackArtSx}>

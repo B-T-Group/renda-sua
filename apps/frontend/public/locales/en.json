@@ -141,24 +141,26 @@
   },
   "home": {
     "seo": {
-      "title": "Rendasua — Own It or Rent It, Locally",
-      "description": "Want to own something? Rendasua's got your back. Just want to rent it? We've still got your back. Shop or rent from local businesses and track every delivery in real time.",
+      "title": "Rendasua — Local Marketplace to Buy or Rent with Tracked Delivery",
+      "description": "Buy or rent from verified local shops and restaurants on Rendasua. Track your order on a live map and pay with Mobile Money, card, or Cash at Pickup.",
       "keywords": "local delivery app, marketplace, online shopping, rentals, rent locally, delivery agent, business storefront, Rendasua app, download Rendasua"
     },
     "hero": {
       "eyebrow": "Now available on iOS & Android",
-      "headline": "Own it or rent it,",
-      "headlineLine2": "we've got you.",
-      "subheadline": "Want to own something? Rendasua's got your back. Just want to rent it? We've still got your back. Browse local businesses, order or book in minutes, and track every delivery in real time.",
+      "headline": "Own it or rent it —",
+      "headlineLine2": "the local marketplace with tracked delivery.",
+      "subheadline": "Buy or rent from real local shops and restaurants. Track your order on a live map until you confirm receipt in the app. Sellers: get discovered beyond your WhatsApp contacts.",
       "browseItems": "Browse Items",
       "browseRentals": "Browse Rentals",
       "sellOnRendasua": "Sell on Rendasua",
-      "mockupCaption": "Example while out for delivery"
+      "mockupCaption": "Example while out for delivery",
+      "trustCallout": "Every business is verified before it sells. Something wrong? Request a refund within 3 days of delivery. Your delivery isn't done until you say so.",
+      "mockupAriaLabel": "Live delivery tracking map in the Rendasua app showing an order out for delivery with ETA"
     },
     "trust": {
-      "fastDelivery": "Fast local delivery",
-      "securePayments": "Secure payments",
-      "verifiedBusinesses": "Verified businesses",
+      "fastDelivery": "Track your order on a live map",
+      "securePayments": "Mobile Money, card & pay when it arrives",
+      "verifiedBusinesses": "Verified businesses · 3-day refund window",
       "availableIos": "Available on iOS",
       "availableAndroid": "Available on Android"
     },
@@ -173,7 +175,8 @@
       "clients": "Clients",
       "agents": "Agents",
       "businesses": "Businesses",
-      "products": "Products"
+      "products": "Products",
+      "liveCountsSubtitle": "{{merchants}} local businesses and {{products}} live listings in your city — updated every few minutes."
     },
     "overview": {
       "eyebrow": "One platform. Three roles. One great experience.",
@@ -320,8 +323,8 @@
     },
     "businessGrowth": {
       "eyebrow": "For businesses",
-      "title": "Your storefront, online in minutes.",
-      "subtitle": "Join hundreds of local businesses already selling on Rendasua. Set up your storefront, manage inventory, and start receiving orders from customers in your city — all from one dashboard.",
+      "title": "Get discovered beyond your WhatsApp contacts.",
+      "subtitle": "Look established with a professional storefront — no website build needed. List products or rentals for free, keep 100% of your price, and receive Mobile Money or card orders with tracked delivery.",
       "cta": "Create Business Account",
       "secondaryCta": "Learn more",
       "features": {
@@ -392,9 +395,10 @@
       },
       "availableWhere": {
         "question": "Where is Rendasua available?",
-        "answer": "Rendasua is available in Gabon and Cameroon and expanding rapidly. Check the app for the latest available cities and regions."
+        "answer": "Rendasua is live in Cameroon, Gabon, and Canada today, with Mobile Money payments in Cameroon and Gabon and card payments in Canada. DR Congo and Senegal are live on the app with Cash at Pickup and more local payment rails expanding — check the app for your city."
       }
-    }
+    },
+    "scopeHonesty": "Built for physical products, local rentals, and restaurant food in Cameroon, Gabon, Canada, DR Congo, and Senegal — not digital downloads."
   },
   "aboutUs": {
     "accessibility": "Accessibility",
@@ -450,13 +454,17 @@
     "ourTeam": "Our Team",
     "ourValues": "Our Values",
     "parentCompanyText": "Groupe B&T is a project and facilities management company focused on real estate and socioeconomic innovation.",
-    "teamText": "Our team consists of passionate individuals who are committed to revolutionizing the way local businesses operate and serve their communities. We combine expertise in technology, business operations, and customer service to deliver exceptional results.",
+    "teamText": "Rendasua is built by Groupe BT across Canada, Cameroon, and Gabon, with technology and engineering led by IT Director Samuel Besong. Our teams work directly with local shops, restaurants, and delivery agents.",
     "title": "About Us",
     "transparency": "Transparency",
     "transparencyText": "We maintain transparency in all our operations, from pricing to delivery tracking, ensuring trust and reliability for all our users.",
     "whatWeDo": "What We Do",
     "whatWeDoText": "Rendasua is a comprehensive platform that enables local businesses to showcase their products, manage inventory across multiple locations, and reach customers in their community. Our platform facilitates seamless order management, real-time delivery tracking, and efficient payment processing.",
-    "whoWeAre": "Who we are"
+    "whoWeAre": "Who we are",
+    "seo": {
+      "title": "About Rendasua — Local Buy-and-Rent Marketplace by Groupe BT",
+      "description": "Learn about Rendasua, the local buy-and-rent marketplace by Groupe BT serving Cameroon, Gabon, Canada, DR Congo, and Senegal."
+    }
   },
   "accounts": {
     "account": "Account",
@@ -7163,11 +7171,14 @@
     "viewAll": "View all",
     "filter": "Collection",
     "indexTitle": "Collections",
-    "indexDescription": "Browse curated product collections for every need",
+    "indexDescription": "Explore curated local product collections from verified shops and restaurants on Rendasua, with fast tracked delivery to your door.",
     "searchPlaceholder": "Search collections",
     "productCount": "{{count}} products",
     "landing": "Collection",
-    "landingDescription": "Browse products in this collection"
+    "landingDescription": "Browse products in this collection",
+    "seo": {
+      "title": "Curated Local Product Collections — Rendasua"
+    }
   },
   "stores": {
     "rowTitle": "Browse by store locations",
@@ -7523,7 +7534,11 @@
     "noResults": "No questions match your search. Try different keywords.",
     "needMoreHelp": "Still need help?",
     "visitSupport": "Visit support center",
-    "jumpToSection": "Jump to section"
+    "jumpToSection": "Jump to section",
+    "seo": {
+      "title": "Rendasua FAQ — Orders, Payments, Delivery & Refunds",
+      "description": "Answers to common Rendasua questions on local orders, rentals, Mobile Money, Stripe payouts, 3-day refunds, and live markets."
+    }
   },
   "footer": {
     "about": "About Us",
@@ -7543,7 +7558,9 @@
     "support": "Support",
     "terms": "Terms of Service",
     "deleteAccount": "Delete account",
-    "whoWeAre": "Who we are"
+    "whoWeAre": "Who we are",
+    "deals": "Deals",
+    "exports": "Exports"
   },
   "landing": {
     "benefits": {
@@ -7687,7 +7704,9 @@
     "tabs": {
       "businesses": "Businesses",
       "account": "Account"
-    }
+    },
+    "pricing": "Pricing",
+    "home": "Home"
   },
   "orderActions": {
     "cancelShort": "Cancel",
@@ -9402,7 +9421,11 @@
     "use4": "To improve our platform and services",
     "use5": "To comply with legal obligations",
     "use6": "To prevent fraud and ensure platform security",
-    "yourRights": "Your Rights"
+    "yourRights": "Your Rights",
+    "seo": {
+      "title": "Privacy Policy — Rendasua",
+      "description": "Read how Rendasua collects, uses, and safeguards your personal information across our local marketplace web and mobile apps."
+    }
   },
   "market": {
     "selector": {
@@ -9503,7 +9526,7 @@
     "title": "Rentals",
     "loading": "Loading rentals",
     "loadingSubtitle": "Please wait",
-    "metaDescription": "Browse take-home and operator rentals on Rendasua",
+    "metaDescription": "Rent tools, event gear, and everyday equipment from verified local hosts on Rendasua. Browse availability and book in minutes.",
     "businessOperatedNotice": "With an operator: you rent the item and an operator who runs it for you, like a car with a driver.",
     "takeHomeNotice": "Take-home rental: pick up this item, use it off-site, and return it by the booked end time.",
     "catalogModeNotice": "Each listing says whether it is take-home or with an operator.",
@@ -10221,6 +10244,9 @@
     },
     "searchFirst": {
       "currentlyOut": "Currently rented out · see dates"
+    },
+    "seo": {
+      "title": "Local Rentals — Rent Tools, Gear & Equipment on Rendasua"
     }
   },
   "profile": {
@@ -10624,14 +10650,14 @@
       "title": "Dashboard - Rendasua"
     },
     "default": {
-      "description": "Rendasua is a comprehensive business platform connecting agents, businesses, and clients.",
+      "description": "Buy or rent from verified local shops and restaurants on Rendasua. Track your order on a live map until you confirm receipt in the app.",
       "keywords": "business platform, Rendasua",
-      "title": "Rendasua - Your Trusted Business Platform"
+      "title": "Rendasua — Local Marketplace to Buy or Rent with Tracked Delivery"
     },
     "home": {
-      "description": "Discover amazing products from local businesses. Order online, track deliveries, and support your community.",
+      "description": "Buy or rent from verified local shops and restaurants on Rendasua. Track your order on a live map and pay with Mobile Money, card, or Cash at Pickup.",
       "keywords": "local marketplace, local business, online shopping, community marketplace, delivery service",
-      "title": "Rendasua - Local Business Marketplace"
+      "title": "Rendasua — Local Marketplace to Buy or Rent with Tracked Delivery"
     },
     "item": {
       "description": "View detailed product information, specifications, and pricing.",
@@ -10649,9 +10675,29 @@
       "title": "Delete your account - Rendasua"
     },
     "public-items": {
-      "description": "Browse and discover amazing products from local businesses in your area",
+      "description": "Shop live products from verified local businesses on Rendasua. Pay with Mobile Money, card, or Cash at Pickup and track delivery live.",
       "keywords": "local products, browse items, shop local, marketplace, discover products",
-      "title": "Browse Items - Discover Local Products"
+      "title": "Browse Local Products Near You — Rendasua"
+    },
+    "deals": {
+      "title": "Local Deals & Discounts Near You — Rendasua",
+      "description": "Shop discounted products and limited-time deals from verified local businesses on Rendasua with live tracked delivery."
+    },
+    "pricing": {
+      "title": "Rendasua Pricing — Free Storefront, Commission Only on Sales",
+      "description": "Free to join with no monthly subscription. Shops pay 7% in Africa or 12% in Canada, restaurants pay 5%, and Cash at Pickup is 0%."
+    },
+    "relatedPages": {
+      "heading": "Explore more on Rendasua",
+      "pricingDesc": "Free to join, no subscription. See commission rates across Africa and Canada.",
+      "forBusinessDesc": "Open a verified storefront and get discovered beyond your WhatsApp contacts.",
+      "vsFbDesc": "Compare verified storefronts, payments, and live map delivery.",
+      "vsCaDesc": "Compare commission-only sales against free classifieds and paid boosts.",
+      "faqDesc": "Read answers on orders, payouts, 3-day refunds, and live markets.",
+      "supportDesc": "Contact our support team by phone, email, or WhatsApp.",
+      "aboutDesc": "Meet the Groupe BT team and find our regional offices.",
+      "itemsDesc": "Shop live products from verified local businesses near you.",
+      "rentalsDesc": "Rent tools, gear, and equipment from verified local hosts."
     }
   },
   "support": {
@@ -10776,9 +10822,9 @@
       }
     },
     "seo": {
-      "description": "Get help with orders, deliveries, payments, and account issues. Contact our support team 24/7.",
+      "description": "Contact Rendasua support for help with orders, live deliveries, Mobile Money or Stripe payments, and 3-day refund requests.",
       "keywords": "support, help, customer service, contact, FAQ, delivery help",
-      "title": "Support & Help Center - Rendasua"
+      "title": "Support & Contact — Rendasua Help Center"
     },
     "title": "Support & Help Center",
     "bookingContext": "This is about booking {{booking}}."
@@ -10820,7 +10866,11 @@
     "terminationText": "We may terminate or suspend your account at any time for violation of these Terms or for any other reason at our discretion. You may also terminate your account at any time by contacting us.",
     "title": "Terms of Service",
     "userAccounts": "User Accounts",
-    "userTypes": "User Types and Responsibilities"
+    "userTypes": "User Types and Responsibilities",
+    "seo": {
+      "title": "Terms of Service — Rendasua",
+      "description": "Review the Rendasua Terms of Service covering orders, local rentals, verified merchant accounts, payouts, and 3-day refund requests."
+    }
   },
   "validation": {
     "phoneRequired": "Phone number is required"
@@ -12047,7 +12097,8 @@
     "pageTitle": "Available for export",
     "pageSubtitle": "Browse goods available for export into this market. Submit interest and the seller will contact you.",
     "empty": "No export items for this market yet.",
-    "illustrationLabel": "Products available for export into your market"
+    "illustrationLabel": "Products available for export into your market",
+    "seoDescription": "Browse verified goods available for cross-border export on Rendasua. Submit product interest and connect directly with export sellers."
   },
   "incomingOrder": {
     "awaitingAction": "Awaiting action",
@@ -13314,5 +13365,59 @@
       "hoursSkipped": "Set later (Mon–Fri · 08:00–20:00 until changed)",
       "createLocation": "Create location"
     }
+  },
+  "pricingPage": {
+    "seo": {
+      "title": "Rendasua Pricing — Free Storefront, Commission Only on Sales",
+      "description": "Free to join with no monthly subscription. Shops pay 7% in Africa or 12% in Canada, restaurants pay 5%, and Cash at Pickup is 0%."
+    },
+    "hero": {
+      "eyebrow": "Transparent pricing",
+      "title": "Free to list. Commission only when you sell.",
+      "subtitle": "You keep 100% of the price you enter. Rendasua adds a flat commission on top for the buyer. No subscriptions and no paid tiers.",
+      "secondaryCta": "Explore merchant tools"
+    },
+    "table": {
+      "heading": "Commission rates across all markets",
+      "subheading": "One simple rule everywhere: free to join, zero monthly fee, and you keep 100% of your listed price.",
+      "colMarket": "Market",
+      "colRetail": "Shops & Retail",
+      "colRestaurant": "Restaurants & Food",
+      "colCashPickup": "Cash at Pickup",
+      "colSubscription": "Monthly Fee",
+      "africa": "Africa (Cameroon, Gabon, DR Congo, Senegal)",
+      "canada": "Canada",
+      "free": "Free (0 FCFA)",
+      "freeCad": "Free (CA$0)"
+    },
+    "whyCommission": {
+      "title": "Why a per-sale commission instead of paid ad boosts?",
+      "body1": "Free classified sites let you post for free, then charge upfront for visibility boosts whether you sell or not. They leave you handling messages, payment risk, and delivery on your own.",
+      "body2": "On Rendasua, listing is free and commission applies only when a real order completes. You get a verified storefront, Mobile Money or card checkout, AI product listings, and live tracked delivery.",
+      "point1": "No upfront boost fees or monthly subscriptions.",
+      "point2": "You keep 100% of your listed price on every order.",
+      "point3": "Cash at Pickup orders carry 0% commission."
+    }
+  },
+  "vs": {
+    "eyebrow": "Marketplace comparison",
+    "tableHeading": "Side-by-side comparison",
+    "colFeature": "Feature",
+    "fb": {
+      "shortTitle": "Rendasua vs Facebook Marketplace"
+    },
+    "coinafrique": {
+      "shortTitle": "Rendasua vs CoinAfrique"
+    },
+    "rent": {
+      "shortTitle": "Rent instead of buying"
+    }
+  },
+  "notFound": {
+    "seoTitle": "Page not found — Rendasua",
+    "seoDescription": "The page you requested could not be found on Rendasua. Browse local items, rentals, pricing, or contact support.",
+    "title": "Page not found",
+    "description": "That link does not match a page on Rendasua. Use the links below to browse local items, rentals, or pricing.",
+    "goHome": "Go to homepage"
   }
 }
