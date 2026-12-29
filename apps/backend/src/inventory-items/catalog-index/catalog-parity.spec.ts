@@ -214,8 +214,11 @@ describe('service wiring', () => {
     svc.shadowCompareCatalog(query, served, 10);
     expect(run).not.toHaveBeenCalled();
     (index as any).markets = new Set();
+    const log = jest.spyOn((index as any).shadow.logger, 'log');
     svc.shadowCompareCatalog(query, served, 10);
+    (served.items[0] as any).client_price = 120; // what the price interceptor does next
     await run.mock.results[0].value;
+    expect(log.mock.calls[0][0]).toContain('verdict=match');
     expect(pages.map((p) => p.sort)).toEqual(['recommended_legacy', 'recommended']);
     jest.spyOn(index, 'wantsShadow').mockImplementation(() => { throw new Error('x'); });
     expect(() => svc.shadowCompareCatalog(query, served, 10)).not.toThrow();

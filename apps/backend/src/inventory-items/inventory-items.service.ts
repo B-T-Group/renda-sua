@@ -5514,7 +5514,9 @@ export class InventoryItemsService {
   shadowCompareCatalog(query: GetInventoryItemsQuery, served: PaginatedInventoryItems, servedMs: number): void {
     try {
       if (!this.catalogIndex?.wantsShadow({ query, country: query.country_code, state: query.state, page: served.page, limit: served.limit, discovery: query.discovery })) return;
-      void this.catalogIndex.runShadow(() => this.catalogCompareTarget(query), served, servedMs);
+      // ClientPriceInterceptor mutates the response in place right after this returns.
+      const snapshot: PaginatedInventoryItems = JSON.parse(JSON.stringify(served));
+      void this.catalogIndex.runShadow(() => this.catalogCompareTarget(query), snapshot, servedMs);
     } catch {
       // Shadow comparison must never affect a served response.
     }
