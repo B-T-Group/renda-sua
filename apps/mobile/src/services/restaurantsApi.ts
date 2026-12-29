@@ -145,7 +145,11 @@ export async function fetchRestaurantMenu(
     opts.force === true,
     Date.now()
   );
-  rows.set(id, menu.restaurant);
+  // Presence goes stale; only the fresh menu payload carries it.
+  const row = { ...menu.restaurant };
+  delete row.presence;
+  delete row.may_delay_confirmation;
+  rows.set(id, row);
   return menu;
 }
 

@@ -1,3 +1,4 @@
+import { CheckoutDelayNotes } from '../../components/store/MerchantPresenceLine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { payAfterCopyVariantForPreflight, resolveCreatedPayAfter } from '../../utils/payAfterConfirm';
 import { resolveDeliveryCoverage } from '../../utils/checkoutPresentation';
@@ -1930,6 +1931,8 @@ export default observer(function CartCheckoutScreen() {
                 ) : null}
               </>
             ) : null}
+
+            <CheckoutDelayNotes groups={preflightConfig?.groups} style={{ marginBottom: spacing.sm }} />
 
             {preflightConfig?.requires_age_confirmation ? (
               <AlcoholAgeConfirmRow
