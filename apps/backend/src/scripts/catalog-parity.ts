@@ -129,6 +129,10 @@ async function main() {
       for (const k of ['top20', 'top50'] as const) {
         const x = rep[k];
         console.log(`  ${market} retune ${c.name} ${k}: overlap ${x.overlap}/${x.size}, moved ${x.moved}, stores ${x.before.stores}->${x.after.stores}, largest store ${x.before.largestStore}->${x.after.largestStore}`);
+        for (const s of ['legacy', 'retuned'] as const) {
+          const d = rep.diversity?.[s][k];
+          if (d) console.log(`  ${market} cap ${c.name} ${s} ${k}: businesses ${d.before.businesses}->${d.after.businesses}, largest ${d.before.largestBusiness}->${d.after.largestBusiness}`);
+        }
       }
     }
     region = undefined;

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { listingRankSignals } from '../../catalog-experience/catalog-listing-rank';
 import { scoreCatalogCandidate } from '../../catalog-experience/catalog-ranking.weights';
 import { firstListedByItem, marketMeanRating, sortDiscovery, type DiscoveryNewSort } from '../discovery/discovery-sort.util';
+import { diversifyByStore } from '../discovery/store-diversity';
 import { InventoryItemsService } from '../inventory-items.service';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-compare';
 import { catalogShadowConfig } from './catalog-index.rollout';
@@ -83,6 +84,16 @@ describe('explaining differences', () => {
     const l = legacy([a], 'newest', { candidates: [a, a2] });
     expect(explain(l, 'newest', inputs([a, a2]), [a2])).toEqual(['representative_tie']);
     expect(explain({ ...l, repScore: (i) => (i.id === 'i-a' ? 2 : 1) }, 'newest', inputs([a, a2]), [a2])).toBeNull();
+  });
+
+  it('explains differences through the store diversity re-rank', () => {
+    const mk = (n: string, b: string, o: any) => item(n, { business_location: { business_id: b }, ...o });
+    const items = [mk('a', 'x', { viewsCount: 9 }), mk('b', 'x', { viewsCount: 8 }),
+      mk('c', 'y', { created_at: iso(NOW - 10 * DAY + 60_000) }), mk('d', 'z', { created_at: iso(NOW - 10 * DAY) })];
+    const base = legacy(items, 'recommended');
+    const l = { ...base, scored: base.ranked, ranked: diversifyByStore(base.ranked) };
+    expect(l.ranked.map((i) => i.id)).toEqual(['i-a', 'i-b', 'i-c', 'i-d']);
+    expect(explain(l, 'recommended', inputs(items, 0, { 'i-d': { 10: NOW - 3600_000 } }), [items[0], items[1], items[3], items[2]])).toContain('freshness_lag');
   });
 
   it('accepts lagging signals only with recent source activity', () => {

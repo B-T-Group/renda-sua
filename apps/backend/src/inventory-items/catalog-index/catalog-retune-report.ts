@@ -1,8 +1,9 @@
+import { diversityKey } from '../discovery/store-diversity';
 import type { InventoryItem } from '../inventory-items.service';
 import type { CompareIndex, CompareTarget } from './catalog-compare';
 
 type Row = [string, string];
-export interface Variety { stores: number; largestStore: number }
+export interface Variety { stores: number; largestStore: number; businesses?: number; largestBusiness?: number }
 export interface RetuneWindow {
   size: number;
   /** Items present in both the previous and the retuned window. */
@@ -18,6 +19,8 @@ export interface RetuneReport {
   top50: RetuneWindow;
   /** Retuned top 20 with each item's previous position (1-based). */
   top: Array<{ rank: number; was: number | null; id: string; name?: string; store?: string }>;
+  /** Variety without and with the per-business cap, for each scoring. */
+  diversity?: Record<'legacy' | 'retuned', Record<'top20' | 'top50', { before: Variety; after: Variety }>>;
 }
 
 function variety(rows: Row[], store: (id: string) => string): Variety {
@@ -51,9 +54,17 @@ export function buildRetuneReport(total: number, before: Row[], after: Row[], ca
   };
 }
 
-/** Offline harness: how the retune changes one request's Recommended list. */
+export function diversityOf(rows: Row[], n: number, candidates: Map<string, InventoryItem>): Variety {
+  const head = rows.slice(0, n);
+  const s = variety(head, (id) => String(candidates.get(id)?.business_location_id ?? id));
+  const b = variety(head, (id) => { const c = candidates.get(id); return c ? diversityKey(c) : id; });
+  return { ...s, businesses: b.stores, largestBusiness: b.largestStore };
+}
+
+/** Offline harness: how the retune (without the cap) and the cap change one request's Recommended list. */
 export async function retuneReport(target: CompareTarget, index: CompareIndex, candidates: InventoryItem[], max = 5000): Promise<RetuneReport> {
-  const { args } = await target.indexed('recommended');
+  const served = (await target.indexed('recommended')).args;
+  const args = { ...served, diversify: false };
   const after = await index.comparePage({ ...args, sort: 'recommended', offset: 0, limit: 50 });
   const wanted = new Set(after.rows.slice(0, 20).map(([, item]) => item));
   const before: Row[] = [];
@@ -63,5 +74,13 @@ export async function retuneReport(target: CompareTarget, index: CompareIndex, c
     for (const [, item] of p.rows) wanted.delete(item);
     if (!wanted.size || p.rows.length < 100) break;
   }
-  return buildRetuneReport(after.total, before, after.rows, candidates);
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const effect = (raw: Row[], capped: Row[]) => ({
+    top20: { before: diversityOf(raw, 20, byId), after: diversityOf(capped, 20, byId) },
+    top50: { before: diversityOf(raw, 50, byId), after: diversityOf(capped, 50, byId) },
+  });
+  const capped = (sort: string) => index.comparePage({ ...served, sort, offset: 0, limit: 50, total: after.total });
+  const [legacyCapped, retunedCapped] = [await capped('recommended_legacy'), await capped('recommended')];
+  return { ...buildRetuneReport(after.total, before, after.rows, candidates),
+    diversity: { legacy: effect(before, legacyCapped.rows), retuned: effect(after.rows, retunedCapped.rows) } };
 }

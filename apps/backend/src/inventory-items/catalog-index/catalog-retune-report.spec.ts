@@ -15,9 +15,10 @@ it('summarizes overlap and variety', () => {
 it('reads the previous order only until every top item is found', async () => {
   const all = rows(400);
   const index: any = { comparePage: jest.fn(async (a) => ({ total: 400,
-    rows: a.sort === 'recommended' ? rows(50, 120) : all.slice(a.offset, a.offset + a.limit) })) };
+    rows: a.sort === 'recommended' ? (a.diversify === false ? rows(50, 120) : rows(50)) : all.slice(a.offset, a.offset + a.limit) })) };
   const target: any = { indexed: async () => ({ args: { country: 'CM' } }) };
   const r = await retuneReport(target, index, cands);
   expect(r.top[0].was).toBe(121);
-  expect(index.comparePage).toHaveBeenCalledTimes(3);
+  expect(index.comparePage).toHaveBeenCalledTimes(5);
+  expect(r.diversity!.retuned.top20).toEqual({ before: { stores: 5, largestStore: 4, businesses: 5, largestBusiness: 4 }, after: { stores: 1, largestStore: 20, businesses: 1, largestBusiness: 20 } });
 });
