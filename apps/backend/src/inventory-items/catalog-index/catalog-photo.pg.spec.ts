@@ -54,7 +54,8 @@ import { buildPhotoReport, orderByKey } from './catalog-photo-report';
   });
 
   it('leases queued images, retries failures and lists only unscored ones for backfill', async () => {
-    const img = await f.insert('item_images', {});
+    const l = await f.listing(loc, sub, {}, old);
+    const img = await f.insert('item_images', { item_id: l.item });
     const claimed = (await queue({ op: 'claim', limit: 10 })).rows;
     expect(claimed).toEqual([{ id: img.id, url: img.image_url }]);
     expect((await queue({ op: 'claim' })).rows).toEqual([]);
@@ -68,13 +69,40 @@ import { buildPhotoReport, orderByKey } from './catalog-photo-report';
     }
     expect(await state()).toEqual({ status: 'failed', attempts: 3 });
 
-    const pre = await f.insert('item_images', {});
+    const pre = await f.insert('item_images', { item_id: l.item });
     await f.rows('DELETE FROM catalog_photo_scores WHERE image_id = $1', [pre.id]);
     expect((await queue({ op: 'backfill' })).rows).toEqual([{ id: pre.id, url: pre.image_url }]);
     expect((await queue({ op: 'backfill', after: pre.id })).rows).toEqual([]);
     expect((await queue({ op: 'backfill', retry_failed: true })).rows).toHaveLength(2);
     await record(pre, null, 'skipped');
     expect((await queue({ op: 'backfill' })).rows).toEqual([]);
+  });
+
+  it('backfills only active listings at active, unpaused locations', async () => {
+    const mk = async () => {
+      const s = await f.store();
+      const l = await f.listing(s.location, sub, {}, old);
+      const img = await f.insert('item_images', { item_id: l.item });
+      await f.rows('DELETE FROM catalog_photo_scores WHERE image_id = $1', [img.id]);
+      return { ...s, ...l, img: img.id as string };
+    };
+    const listed = async () => (await queue({ op: 'backfill' })).rows.map((r: any) => r.id);
+    const ok = await mk();
+    const resumed = await mk();
+    await f.rows(`UPDATE business_locations SET accepting_orders = false, paused_until = now() - interval '1 hour' WHERE id = $1`, [resumed.location]);
+    const off: Array<[string, (x: any) => string]> = [
+      ['UPDATE business_inventory SET is_active = false WHERE id = $1', (x) => x.id],
+      ['UPDATE items SET is_active = false WHERE id = $1', (x) => x.item],
+      [`UPDATE items SET status = 'deleted' WHERE id = $1`, (x) => x.item],
+      ['UPDATE business_locations SET is_active = false WHERE id = $1', (x) => x.location],
+      ['UPDATE business_locations SET accepting_orders = false WHERE id = $1', (x) => x.location],
+      [`UPDATE businesses SET accepting_orders = false, paused_until = now() + interval '1 day' WHERE id = $1`, (x) => x.business],
+    ];
+    for (const [q, id] of off) await f.rows(q, [id(await mk())]);
+    const loose = await f.insert('item_images', {});
+    expect((await queue({ op: 'claim' })).rows).toEqual([{ id: loose.id, url: loose.image_url }]); // new uploads are unfiltered
+    await f.rows('DELETE FROM catalog_photo_scores WHERE image_id = $1', [loose.id]);
+    expect((await listed()).sort()).toEqual([ok.img, resumed.img].sort());
   });
 
   it('reports movement caused by photo quality', async () => {

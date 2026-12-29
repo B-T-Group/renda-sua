@@ -97,7 +97,8 @@ $$;
 
 -- Worker and backfill operations.
 --   claim {limit}: lease due images for 5 minutes.
---   backfill {after, limit, retry_failed}: next images by id that have no result yet.
+--   backfill {after, limit, retry_failed}: next images by id that have no result yet, limited to
+--     active items with an active listing at an active, unpaused location.
 --   record {rows: [{id, url, status, score}]}: store results; ignored if the file changed.
 CREATE OR REPLACE FUNCTION public.catalog_photo_queue(p_args jsonb)
 RETURNS SETOF public.catalog_rpc_result LANGUAGE plpgsql AS $$
@@ -124,6 +125,15 @@ BEGIN
     FROM (SELECT im.id, im.image_url FROM public.item_images im
           LEFT JOIN public.catalog_photo_scores ps ON ps.image_id = im.id
           WHERE im.id > COALESCE((p_args ->> 'after')::uuid, '00000000-0000-0000-0000-000000000000')
+            AND im.item_id IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM public.items i
+              JOIN public.business_inventory bi ON bi.item_id = i.id
+              JOIN public.business_locations l ON l.id = bi.business_location_id
+              JOIN public.businesses b ON b.id = l.business_id
+              WHERE i.id = im.item_id AND i.is_active = true AND i.status::text = 'active'
+                AND bi.is_active = true AND l.is_active = true
+                AND (l.accepting_orders OR l.paused_until <= now()) AND (b.accepting_orders OR b.paused_until <= now()))
             AND (ps.image_id IS NULL OR ps.image_url <> im.image_url
                  OR (ps.status = 'failed' AND COALESCE((p_args ->> 'retry_failed')::boolean, false)))
           ORDER BY im.id LIMIT v_limit) t;

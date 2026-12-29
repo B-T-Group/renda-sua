@@ -1,6 +1,7 @@
 /**
  * Scores existing item photos for the Recommended ranking. Throttled, resumable and idempotent:
  * rerunning skips everything already recorded. Writes only catalog_photo_scores.
+ * Covers only active items with an active listing at an active, unpaused location.
  *
  *   npm run catalog:photo-backfill -- [--dry-run] [--max 1000] [--batch 50] [--concurrency 4]
  *                                     [--delay-ms 1000] [--after <image id>] [--retry-failed]
