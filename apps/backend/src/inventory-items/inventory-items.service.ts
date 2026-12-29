@@ -1,5 +1,6 @@
 import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
+import { retuneReport } from './catalog-index/catalog-retune-report';
 import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
 import {
   HttpException,
@@ -5527,6 +5528,12 @@ export class InventoryItemsService {
     const target = await this.catalogCompareTarget(query);
     if (!target || !this.catalogIndex) return null;
     return options.walk ? compareWalk(target, this.catalogIndex) : comparePage(target, this.catalogIndex);
+  }
+
+  /** Offline parity harness: effect of the retuned Recommended score on one request. */
+  async catalogRetuneReport(query: GetInventoryItemsQuery, candidates: InventoryItem[]) {
+    const target = await this.catalogCompareTarget({ ...query, discovery: { sort: 'recommended' } });
+    return target && this.catalogIndex ? retuneReport(target, this.catalogIndex, candidates) : null;
   }
 
   /** Offline parity harness: every listing the original path considers for a request. */
