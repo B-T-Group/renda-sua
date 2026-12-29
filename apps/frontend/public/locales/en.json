@@ -13394,16 +13394,16 @@
   },
   "storePoster": {
     "pageTitle": "Store poster",
-    "printHint": "Prints on one A4 or Letter page. You can also save it as a PDF.",
+    "printHint": "Prints on one 4×6 inch page. Choose 4×6 inch paper in the print dialog, or save it as a PDF.",
     "print": "Print or save as PDF",
     "notFound": "We couldn’t find this store.",
     "scanTo": "Scan to order from",
     "how": "Open your phone’s camera and point it at the code.",
-    "step1": "Scan the code",
-    "step2": "Pick what you want",
-    "step3": "Get it delivered or collect it",
     "getApp": "Get the Rendasua app",
-    "noApp": "No app yet? The code takes you to our store page."
+    "noApp": "No app yet? The code takes you to our store page.",
+    "labelInput": "Custom label (optional)",
+    "labelPlaceholder": "e.g. Table 4",
+    "labelCount": "{{count}}/{{max}} characters"
   },
   "restaurants": {
     "searchPlaceholder": "Search a dish or a restaurant",

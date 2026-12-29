@@ -59,3 +59,27 @@ export function storeQrFileName(name: string): string {
     .slice(0, 40);
   return `rendasua-${slug || 'store'}-qr.png`;
 }
+
+/** Optional text printed on the store poster, chosen at print time. */
+export const STORE_POSTER_LABEL_MAX = 15;
+
+/** Keeps at most 15 characters without cutting an emoji or other surrogate pair in half. */
+export function limitStorePosterLabel(value: string): string {
+  const cleaned = Array.from(value)
+    .map((ch) => {
+      const code = ch.codePointAt(0) ?? 0;
+      return code < 32 || (code >= 127 && code <= 159) || code === 0x2028 || code === 0x2029 ? ' ' : ch;
+    })
+    .join('');
+  if (cleaned.length <= STORE_POSTER_LABEL_MAX) return cleaned;
+  let out = cleaned.slice(0, STORE_POSTER_LABEL_MAX);
+  const last = out.charCodeAt(out.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) out = out.slice(0, -1);
+  return out;
+}
+
+export function normalizeStorePosterLabel(value?: string | null): string {
+  if (!value) return '';
+  // Trim first so surrounding whitespace does not use up the 15 characters.
+  return limitStorePosterLabel(value.trim()).trim();
+}
