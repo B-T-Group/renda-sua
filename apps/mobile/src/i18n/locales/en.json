@@ -8198,6 +8198,7 @@
       "unreadBadge": "{{count}} unread",
       "noNavTarget": "This update can't be opened here.",
       "navLabel": {
+        "referralBonus": "View referral bonus",
         "orderDetail": "View order",
         "itemDetail": "View item",
         "reviewAiProposal": "Review AI suggestions",
