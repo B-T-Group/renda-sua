@@ -19,6 +19,13 @@ function build(rows: Array<Record<string, unknown>>) {
       if (query.includes('GetFavoriteItemIds') || query.includes('business_item_favorites')) {
         return Promise.resolve({ business_item_favorites: [{ item_id: 'a' }] });
       }
+      if (query.includes('GetItemRatingAggregatesById')) {
+        return Promise.resolve({
+          items: rows
+            .filter((r) => r.ratings_received_aggregate)
+            .map((r) => ({ id: r.id, ratings_received_aggregate: r.ratings_received_aggregate })),
+        });
+      }
       if (query.includes('GetItemRejectionMessages')) {
         return Promise.resolve({
           user_messages: [{ entity_id: 'r1', message: 'Photo is blurry' }],
@@ -67,7 +74,9 @@ describe('BusinessItemsService.getItems', () => {
   it('does not look up reasons unless asked', async () => {
     const { service, hasuraSystemService } = build(rows);
     const items = await service.getItems('biz-1');
-    expect(items).toEqual(rows);
+    expect(items).toEqual(
+      rows.map((r) => ({ ...r, likes_count: 0, avg_rating: null, rating_count: 0 }))
+    );
     expect(hasuraSystemService.executeQuery).toHaveBeenCalledTimes(1);
   });
 
@@ -159,5 +168,90 @@ describe('parsePageDataInclude', () => {
       expect(e).toBeInstanceOf(HttpException);
       expect((e as HttpException).getStatus()).toBe(400);
     }
+  });
+});
+
+describe('BusinessItemsService likes and ratings for merchants', () => {
+  it('selects likes_count and the item rating aggregate in the list and single-item queries', async () => {
+    const { service, hasuraSystemService } = build(rows);
+    await service.getItems('biz-1');
+    const listQuery = hasuraSystemService.executeQuery.mock.calls[0][0] as string;
+    expect(listQuery).toContain('likes_count');
+    expect(listQuery).toContain('ratings_received_aggregate');
+    expect(listQuery).toContain('rating_type: { _eq: client_to_item }');
+  });
+
+  it('maps likes and ratings, and hides the rating when there is none', async () => {
+    const { service } = build([
+      {
+        id: 'a',
+        likes_count: 12,
+        ratings_received_aggregate: { aggregate: { count: 3, avg: { rating: 4.666666 } } },
+      },
+      {
+        id: 'b',
+        likes_count: 0,
+        ratings_received_aggregate: { aggregate: { count: 0, avg: { rating: null } } },
+      },
+    ]);
+    const items = await service.getItems('biz-1');
+    expect(items[0]).toMatchObject({ likes_count: 12, avg_rating: 4.67, rating_count: 3 });
+    expect(items[0]).not.toHaveProperty('ratings_received_aggregate');
+    expect(items[1]).toMatchObject({ likes_count: 0, avg_rating: null, rating_count: 0 });
+  });
+
+  it('adds likes and ratings to page-data items', async () => {
+    const { service } = build([
+      {
+        id: 'a',
+        moderation_status: 'approved',
+        likes_count: 4,
+        ratings_received_aggregate: { aggregate: { count: 1, avg: { rating: 5 } } },
+      },
+    ]);
+    const data: any = await service.getPageData('biz-1');
+    expect(data.items[0]).toMatchObject({
+      likes_count: 4,
+      avg_rating: 5,
+      rating_count: 1,
+      is_favorite: true,
+    });
+  });
+});
+
+describe('BusinessItemsService.getSingleItem likes and ratings', () => {
+  function buildSingle(row: Record<string, unknown>) {
+    const built = build([row]);
+    built.hasuraUserService.executeQuery.mockResolvedValue({ items_by_pk: row });
+    return built;
+  }
+
+  it('returns likes and ratings without asking the caller role for ratings', async () => {
+    const { service, hasuraUserService } = buildSingle({
+      id: 'a',
+      business_id: 'biz-1',
+      moderation_status: 'approved',
+      likes_count: 7,
+      item_images: [],
+      ratings_received_aggregate: { aggregate: { count: 2, avg: { rating: 4.5 } } },
+    });
+    const item: any = await service.getSingleItem('biz-1', 'a');
+    expect(item).toMatchObject({ likes_count: 7, avg_rating: 4.5, rating_count: 2 });
+    expect(item).not.toHaveProperty('ratings_received_aggregate');
+    expect(hasuraUserService.executeQuery.mock.calls[0][0]).not.toContain(
+      'ratings_received_aggregate'
+    );
+  });
+
+  it('returns a null rating when the item has no ratings', async () => {
+    const { service } = buildSingle({
+      id: 'a',
+      business_id: 'biz-1',
+      moderation_status: 'approved',
+      likes_count: 0,
+      item_images: [],
+    });
+    const item: any = await service.getSingleItem('biz-1', 'a');
+    expect(item).toMatchObject({ likes_count: 0, avg_rating: null, rating_count: 0 });
   });
 });
