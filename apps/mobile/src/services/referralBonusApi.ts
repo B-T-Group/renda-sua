@@ -1,5 +1,5 @@
 import { api } from './apiClient';
-import type { ActiveBonus, BonusDetail } from '../utils/referralBonus';
+import type { ActiveBonus, BonusDetail, BonusHistory } from '../utils/referralBonus';
 
 const TTL_MS = 5 * 60 * 1000;
 let cache: { userId: string; at: number; value: Promise<ActiveBonus | null> } | null = null;
@@ -27,3 +27,5 @@ export function clearActiveBonusCache(): void {
 }
 
 export const loadBonusDetail = (id: string) => api.get<BonusDetail>('/referral-bounties/' + encodeURIComponent(id));
+
+export const loadBonusHistory = (offset = 0) => api.get<BonusHistory>('/referral-bounties/history?offset=' + offset);

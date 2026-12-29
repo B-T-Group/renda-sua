@@ -112,3 +112,57 @@ export const bonusReasonKey = (reason: string | null) =>
   'referralBonus.r_' + (reason && REASONS.includes(reason) ? reason : 'rejected');
 export const bonusCountryKey = (code: string) =>
   'referralBonus.country' + (['CM', 'GA', 'TG'].includes(code) ? code : 'Other');
+
+export const MY_REFERRALS_ROUTE = 'MyReferrals';
+
+export interface BonusHistoryReferral {
+  businessId: string;
+  businessName: string;
+  signedUpAt: string;
+  outcome: 'approved' | 'rejected' | 'ineligible' | 'missed';
+  reason: string | null;
+  rejectionReason: string | null;
+  contractSigned: boolean;
+  itemsDone: boolean;
+  approvedItems: number | null;
+  amount: number;
+  /** 'failed': the Mobile Money transfer failed and the bonus stayed in the wallet. */
+  payoutStatus: 'paid' | 'wallet' | 'processing' | 'failed' | null;
+  payoutPhone: string | null;
+  settledAt: string | null;
+}
+
+export interface BonusHistoryCampaign {
+  campaign: BonusTerms;
+  earnedCount: number;
+  earnedAmount: number;
+  hasMoreReferrals: boolean;
+  referrals: BonusHistoryReferral[];
+}
+
+export interface BonusHistory {
+  referralCode: string | null;
+  persona: BonusPersona | null;
+  live: ActiveBonus | null;
+  campaigns: BonusHistoryCampaign[];
+  nextOffset: number | null;
+}
+
+/** Appends an older page, keeping the header data of the first one. */
+export function appendHistory(prev: BonusHistory, next: BonusHistory): BonusHistory {
+  const seen = new Set(prev.campaigns.map((c) => c.campaign.id));
+  return {
+    ...prev,
+    campaigns: [...prev.campaigns, ...next.campaigns.filter((c) => !seen.has(c.campaign.id))],
+    nextOffset: next.nextOffset,
+  };
+}
+
+/** Referrals not already shown under a past offer. */
+export function otherReferrals<T extends { businessId: string }>(list: T[], campaigns: BonusHistoryCampaign[]): T[] {
+  const shown = new Set(campaigns.flatMap((c) => c.referrals.map((r) => r.businessId)));
+  return list.filter((b) => !shown.has(b.businessId));
+}
+
+export const historyPayout = (s: string | null): BonusHistoryReferral['payoutStatus'] =>
+  !s ? null : s === 'paid' || s === 'wallet' || s === 'failed' ? s : 'processing';

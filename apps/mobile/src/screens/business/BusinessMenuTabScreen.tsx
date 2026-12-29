@@ -185,6 +185,12 @@ function BusinessMenuTabScreenBase() {
             subtitle={t('business.menu.insightsSubtitle', 'Views, visitors, and store reach')}
             onPress={() => goTo('BusinessInsights')}
           />
+          <UserMenuRow
+            icon="account-heart-outline"
+            label={t('myReferrals.title', 'My referrals')}
+            subtitle={t('myReferrals.menuSubtitle', 'Your code, referrals and bonuses')}
+            onPress={() => goTo('BusinessReferredBusinesses')}
+          />
           {flags.reels_enabled ? (
             <UserMenuRow
               icon="play-box-multiple-outline"
@@ -230,15 +236,6 @@ function BusinessMenuTabScreenBase() {
               'Ask about your store — orders, catalog, and rentals.'
             )}
             onPress={() => goTo('AssistantChat')}
-          />
-          <UserMenuRow
-            icon="storefront-outline"
-            label={t('referrals.followUp.listTitle', 'Referred businesses')}
-            subtitle={t(
-              'business.referrals.menuSubtitle',
-              'Your code and businesses you referred'
-            )}
-            onPress={() => goTo('BusinessReferredBusinesses')}
           />
           <AccountSettingsSection />
           <UserMenuRow

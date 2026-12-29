@@ -17,6 +17,7 @@ import AgentOrderDetailScreen from '../screens/agent/AgentOrderDetailScreen';
 import UserOrderMessagesScreen from '../screens/shared/UserOrderMessagesScreen';
 import EarningsScreen from '../screens/agent/EarningsScreen';
 import ReferralBonusScreen from '../screens/shared/ReferralBonusScreen';
+import MyReferralsScreen from '../screens/shared/MyReferralsScreen';
 import AgentBusinessReferralScreen from '../screens/agent/AgentBusinessReferralScreen';
 import AgentBusinessesHubScreen from '../screens/agent/AgentBusinessesHubScreen';
 import DedicatedHubScreen from '../screens/agent/DedicatedHubScreen';
@@ -113,6 +114,7 @@ export type AgentRootStackParamList = {
   CashAdvanceDrawSuccess: CashAdvanceDrawSuccessParams;
   AgentBusinessReferral: undefined;
   ReferralBonus: { campaignId: string };
+  MyReferrals: undefined;
   AgentBusinessesHub: { tab?: 'dedicated' | 'referred' } | undefined;
   Profile: undefined;
   MyRatings: undefined;
@@ -437,6 +439,11 @@ function AgentNavigatorChrome() {
             name="ReferralBonus"
             component={ReferralBonusScreen}
             options={{ title: t('referralBonus.title') }}
+          />
+          <RootStack.Screen
+            name="MyReferrals"
+            component={MyReferralsScreen}
+            options={{ title: t('myReferrals.title', 'My referrals') }}
           />
           <RootStack.Screen
             name="AgentBusinessReferral"

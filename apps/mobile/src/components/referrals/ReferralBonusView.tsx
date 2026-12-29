@@ -55,7 +55,7 @@ function useCopy(detail: BonusDetail, now: number) {
 }
 type Copy = ReturnType<typeof useCopy>;
 
-function Card({ children, tint, testID }: { children: React.ReactNode; tint?: string; testID?: string }) {
+export function Card({ children, tint, testID }: { children: React.ReactNode; tint?: string; testID?: string }) {
   const { colors, borderRadius } = useTheme();
   return (
     <View
@@ -67,7 +67,7 @@ function Card({ children, tint, testID }: { children: React.ReactNode; tint?: st
   );
 }
 
-function Heading({ children }: { children: React.ReactNode }) {
+export function Heading({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <Text accessibilityRole="header" style={[styles.heading, { color: colors.text.primary }]}>
@@ -76,17 +76,17 @@ function Heading({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Title({ children, color }: { children: React.ReactNode; color?: string }) {
+export function Title({ children, color }: { children: React.ReactNode; color?: string }) {
   const { colors } = useTheme();
   return <Text style={[styles.title, { color: color ?? colors.text.primary }]}>{children}</Text>;
 }
 
-function Body({ children, color }: { children: React.ReactNode; color?: string }) {
+export function Body({ children, color }: { children: React.ReactNode; color?: string }) {
   const { colors } = useTheme();
   return <Text style={[styles.body, { color: color ?? colors.text.secondary }]}>{children}</Text>;
 }
 
-function Action({ label, icon, onPress, kind = 'primary', testID, grow }: {
+export function Action({ label, icon, onPress, kind = 'primary', testID, grow }: {
   label: string; icon?: IconName; onPress: () => void; kind?: 'primary' | 'soft' | 'plain' | 'link'; testID?: string; grow?: boolean;
 }) {
   const { colors, borderRadius } = useTheme();
@@ -392,7 +392,7 @@ export function ReferralBonusView(p: ReferralBonusViewProps) {
   );
 }
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   card: { borderWidth: 1, padding: 16, gap: 12 },
   heading: { fontFamily: fontFamily.display, fontSize: 18, lineHeight: 24 },
   title: { fontFamily: fontFamily.semibold, fontSize: 15, lineHeight: 21 },

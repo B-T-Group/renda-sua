@@ -6,7 +6,11 @@ import { ReferralBountyNotifier, type ReferrerProfile } from './referral-bounty.
 import {
   DEFAULT_PUSH_COPY,
   PAYOUT_MARKETS,
+  HISTORY_REFERRALS_PER_CAMPAIGN,
   evaluateReferral,
+  historyOutcome,
+  historyPage,
+  historyPayoutStatus,
   isCampaignOpen,
   maskPhone,
   validateCampaignInput,
@@ -15,7 +19,21 @@ import {
   type CampaignRow,
   type ReferralFacts,
 } from './referral-bounty.policy';
-import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRER_PROFILE } from './referral-bounty.sql';
+import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, HISTORY_BOUNTIES, HISTORY_CAMPAIGNS, HISTORY_FACTS, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRER_PROFILE } from './referral-bounty.sql';
+
+type HistoryCampaign = CampaignRow & { closed_at: Date | string };
+type HistoryBounty = Pick<BountyRow, 'id' | 'campaign_id' | 'business_id' | 'referrer_user_id' | 'referrer_persona' | 'amount' | 'currency' | 'status' | 'payout_note' | 'payout_phone_e164' | 'attempts' | 'settled_at'> & {
+  business_name: string;
+  business_created_at: Date | string;
+};
+
+const LIVE_CAMPAIGNS = `SELECT ${CAMPAIGN_COLUMNS} FROM public.referral_bounty_campaigns
+       WHERE status = 'launched' AND starts_at <= now() AND ends_at >= now()`;
+
+function liveFor(live: CampaignRow[], p: ReferrerProfile | null) {
+  const c = p?.code ? live.find((x) => x.country_code === p.country_code && x.personas.includes(p.persona)) : undefined;
+  return c && p ? { ...terms(c), persona: p.persona, referralCode: p.code } : null;
+}
 
 const iso = (t: Date | string | null) => (t ? new Date(t).toISOString() : null);
 
@@ -325,14 +343,95 @@ export class ReferralBountyService {
 
   /** Lightweight lookup for the Home entry card. */
   async active(userId: string) {
-    const live = await this.db.query<CampaignRow>(
-      `SELECT ${CAMPAIGN_COLUMNS} FROM public.referral_bounty_campaigns
-       WHERE status = 'launched' AND starts_at <= now() AND ends_at >= now()`
-    );
+    const live = await this.db.query<CampaignRow>(LIVE_CAMPAIGNS);
     if (!live.length) return { campaign: null };
-    const p = await this.profile(userId);
-    const c = p?.code ? live.find((x) => x.country_code === p.country_code && x.personas.includes(p.persona)) : undefined;
-    return { campaign: c && p ? { ...terms(c), persona: p.persona, referralCode: p.code } : null };
+    return { campaign: liveFor(live, await this.profile(userId)) };
+  }
+
+  /**
+   * The caller's code, live campaign and ended campaigns they took part in.
+   * A fixed number of queries per page, whatever the number of campaigns.
+   */
+  async history(userId: string, rawLimit?: unknown, rawOffset?: unknown) {
+    const { limit, offset } = historyPage(rawLimit, rawOffset);
+    const first = offset === 0;
+    const [p, live] = await Promise.all([
+      this.profile(userId),
+      first ? this.db.query<CampaignRow>(LIVE_CAMPAIGNS) : Promise.resolve([] as CampaignRow[]),
+    ]);
+    const scope = [userId, p?.country_code ?? null, p?.persona ?? null];
+    const rows = await this.db.query<HistoryCampaign>(HISTORY_CAMPAIGNS, [...scope, limit + 1, offset]);
+    const page = rows.slice(0, limit);
+    const ids = page.map((c) => c.id);
+    const [bounties, facts] = ids.length
+      ? await Promise.all([
+          this.db.query<HistoryBounty>(HISTORY_BOUNTIES, [userId, ids]),
+          this.db.query<ReferralFacts & { campaign_id: string }>(HISTORY_FACTS, [...scope, ids, HISTORY_REFERRALS_PER_CAMPAIGN + 1]),
+        ])
+      : [[] as HistoryBounty[], [] as Array<ReferralFacts & { campaign_id: string }>];
+
+    const campaigns = page.map((c) => {
+      const earned = bounties.filter((b) => b.campaign_id === c.id && b.referrer_user_id === userId);
+      const unpaid = facts.filter((f) => f.campaign_id === c.id && f.referrer_user_id === userId);
+      const referrals = [
+        // Read from the bonus itself, so it stays visible even if attribution changes later.
+        ...earned.map((b) => {
+          const payoutStatus = historyPayoutStatus(b.status, b.payout_note);
+          return {
+            businessId: b.business_id,
+            businessName: b.business_name,
+            signedUpAt: iso(b.business_created_at),
+            outcome: historyOutcome(true, 'approved', null),
+            reason: null as string | null,
+            rejectionReason: null as string | null,
+            contractSigned: true,
+            itemsDone: true,
+            approvedItems: null as number | null,
+            amount: Number(b.amount),
+            payoutStatus: payoutStatus as string | null,
+            payoutPhone: payoutStatus === 'paid' ? maskPhone(b.payout_phone_e164) : null,
+            settledAt: iso(b.settled_at),
+          };
+        }),
+        ...unpaid.slice(0, HISTORY_REFERRALS_PER_CAMPAIGN).map((f) => {
+          const view = this.referralView(c, f, undefined, earned.length);
+          const outcome = historyOutcome(false, f.review_status, view.reason);
+          return {
+            businessId: view.businessId,
+            businessName: view.businessName,
+            signedUpAt: view.signedUpAt,
+            outcome,
+            reason: outcome === 'rejected' ? 'rejected' : view.reason,
+            rejectionReason: outcome === 'rejected' ? f.review_reason : null,
+            contractSigned: view.contractSigned,
+            itemsDone: Number(f.approved_items) >= c.min_items,
+            approvedItems: Number(f.approved_items) as number | null,
+            amount: Number(c.bounty_amount),
+            payoutStatus: null as string | null,
+            payoutPhone: null as string | null,
+            settledAt: null as string | null,
+          };
+        }),
+      ];
+      return {
+        campaign: {
+          ...terms(c),
+          endsAt: iso(c.closed_at),
+          persona: earned[0]?.referrer_persona ?? unpaid[0]?.referrer_persona ?? p?.persona ?? 'business',
+        },
+        earnedCount: earned.length,
+        earnedAmount: earned.reduce((s, b) => s + Number(b.amount), 0),
+        hasMoreReferrals: unpaid.length > HISTORY_REFERRALS_PER_CAMPAIGN,
+        referrals,
+      };
+    });
+    return {
+      referralCode: p?.code ?? null,
+      persona: p?.persona ?? null,
+      live: liveFor(live, p),
+      campaigns,
+      nextOffset: rows.length > limit ? offset + limit : null,
+    };
   }
 
   async forUser(id: string, userId: string) {
