@@ -166,7 +166,9 @@ export class CatalogIndexService {
   private countKey(args: CatalogPageArgs): string | null {
     const filters = FILTER_KEYS.map((k) => args[k] ?? null);
     if (filters.every((v) => v === null)) return null;
-    const raw = JSON.stringify([args.country, args.lane, args.include_unavailable, filters]);
+    // deals and top_rated count a narrower set than the other sorts.
+    const scope = args.sort === 'deals' ? ['deals'] : args.sort === 'top_rated' ? ['accepting'] : [];
+    const raw = JSON.stringify([args.country, args.lane, args.include_unavailable, filters, ...scope]);
     return `index-count:${createHash('sha1').update(raw).digest('hex')}`;
   }
 }
