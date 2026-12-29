@@ -1,0 +1,93 @@
+import 'reflect-metadata';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { AdminAuthGuard } from '../admin/admin-auth.guard';
+import { AuthGuard } from '../auth/auth.guard';
+import { WhatsAppTemplateService } from '../notifications/orchestration/whatsapp-template.service';
+import { PERMISSIONS_KEY } from '../rbac/permissions.decorator';
+import { PlatformPermissions } from '../rbac/platform-permissions';
+import { ReferralBountyAdminController, ReferralBountyController } from './referral-bounty.controller';
+import {
+  DEFAULT_PUSH_COPY, WHATSAPP_TEMPLATE_KEYS, evaluateReferral, formatBountyAmount, formatBountyDeadline,
+  renderPushCopy, unknownPlaceholders, validateCampaignInput, whatsappParam, whatsappVariables,
+  type CampaignRow, type ReferralFacts,
+} from './referral-bounty.policy';
+
+const c = {
+  id: '550e8400-e29b-41d4-a716-446655440000', country_code: 'CM', timezone: 'Africa/Douala', personas: ['agent', 'business'],
+  currency: 'XAF', bounty_amount: '5000.00', min_items: 5, requires_admin_review: false,
+  starts_at: '2027-01-04T08:00:00Z', ends_at: '2027-01-31T22:59:00Z', status: 'launched',
+  push_title_en: DEFAULT_PUSH_COPY.pushTitleEn, push_body_en: DEFAULT_PUSH_COPY.pushBodyEn,
+  push_title_fr: DEFAULT_PUSH_COPY.pushTitleFr, push_body_fr: DEFAULT_PUSH_COPY.pushBodyFr,
+  business_push_title_en: DEFAULT_PUSH_COPY.businessPushTitleEn, business_push_body_en: DEFAULT_PUSH_COPY.businessPushBodyEn,
+  business_push_title_fr: DEFAULT_PUSH_COPY.businessPushTitleFr, business_push_body_fr: DEFAULT_PUSH_COPY.businessPushBodyFr,
+} as CampaignRow;
+
+const f: ReferralFacts = {
+  business_id: 'b', business_name: 'Shop', owner_user_id: 'o', created_at: '2027-01-10T00:00:00Z', referral_applied_at: null,
+  referrer_persona: 'agent', agent_id: 'a', referrer_business_id: null, referrer_user_id: 'r', owner_phone: null,
+  owner_active: true, referrer_active: true, country_code: 'CM', referrer_country_code: 'CM', lifecycle_status: 'active',
+  is_verified: true, contract_signed: true, id_uploaded: true, id_approved: true, approved_items: 5, review_status: null,
+  review_reason: null, owner_phones: ['11111111'], referrer_phones: ['22222222'], linked_accounts: false, duplicate_identity: false,
+};
+
+describe('referral bounty policy', () => {
+  it.each<[Partial<ReferralFacts>, string, string | null]>([
+    [{}, 'qualified', null],
+    [{ contract_signed: false }, 'contract_id', null],
+    [{ id_uploaded: false }, 'contract_id', null],
+    [{ approved_items: 4 }, 'items', null],
+    [{ id_approved: false }, 'review', null],
+    [{ created_at: '2027-01-01T00:00:00Z' }, 'ineligible', 'outside_window'],
+    [{ referral_applied_at: '2027-02-01T00:00:00Z' }, 'ineligible', 'outside_window'],
+    [{ owner_user_id: 'r' }, 'ineligible', 'self_referral'],
+    [{ owner_phones: ['22222222'] }, 'ineligible', 'self_referral'],
+    [{ linked_accounts: true }, 'ineligible', 'self_referral'],
+    [{ country_code: 'GA' }, 'ineligible', 'wrong_market'],
+    [{ lifecycle_status: 'suspended' }, 'ineligible', 'suspended'],
+    [{ review_status: 'rejected' }, 'ineligible', 'rejected'],
+    [{ duplicate_identity: true }, 'ineligible', 'duplicate_identity'],
+  ])('evaluates %j', (patch, stage, reason) => {
+    expect(evaluateReferral(c, { ...f, ...patch })).toMatchObject({ stage, reason });
+  });
+
+  it('honours review and persona targeting', () => {
+    expect(evaluateReferral({ ...c, requires_admin_review: true }, f).stage).toBe('review');
+    expect(evaluateReferral({ ...c, requires_admin_review: true }, { ...f, review_status: 'approved' }).stage).toBe('qualified');
+    expect(evaluateReferral({ ...c, personas: ['business'] }, f).reason).toBe('persona_not_targeted');
+  });
+
+  it('formats copy', () => {
+    expect(formatBountyAmount(5000, 'XAF', 'en')).toBe('5,000\u00a0FCFA');
+    expect(formatBountyAmount(5000, 'XAF', 'fr')).toBe('5\u00a0000\u00a0FCFA');
+    expect(formatBountyDeadline(c.ends_at, c.timezone, 'fr')).toBe('31 janvier 2027');
+    expect(renderPushCopy(c, 'en', 'business').body).toContain('another business owner');
+    expect(whatsappParam(' A\nB ', 'x')).toBe('A B');
+    expect(unknownPlaceholders('{{amount}} {{nope}}')).toEqual(['nope']);
+    for (const t of Object.values(DEFAULT_PUSH_COPY)) expect(unknownPlaceholders(t)).toEqual([]);
+  });
+
+  it('validates input', () => {
+    const i: any = { name: 'n', countryCode: 'CM', personas: ['agent'], bountyAmount: 100, budgetAmount: 100, startsAt: c.starts_at, endsAt: c.ends_at, ...DEFAULT_PUSH_COPY };
+    const now = new Date('2027-01-01');
+    expect(validateCampaignInput(i, now)).toBeNull();
+    expect(validateCampaignInput({ ...i, personas: ['client'] }, now)).toBeTruthy();
+    expect(validateCampaignInput({ ...i, budgetAmount: 50 }, now)).toBeTruthy();
+    expect(validateCampaignInput({ ...i, bountyAmount: 10.5 }, now)).toBeTruthy();
+  });
+
+  it.each(['agent', 'business'] as const)('builds the %s WhatsApp template', (p) => {
+    const t = new WhatsAppTemplateService();
+    const key = WHATSAPP_TEMPLATE_KEYS[p];
+    const variables = whatsappVariables(c, 'fr', null, 'K7M4QX');
+    expect(t.category(key)).toBe('MARKETING');
+    expect(t.requiredBodyVariables(key)).toEqual(Object.keys(variables));
+    const parts: any[] = t.buildComponents({ templateKey: key, variables, ctaUrl: `https://rendasua.com/app/x/${c.id}` });
+    expect(parts[1].parameters[0].text).toBe(c.id);
+  });
+
+  it('guards admin and user routes', () => {
+    expect(Reflect.getMetadata(GUARDS_METADATA, ReferralBountyAdminController)).toContain(AdminAuthGuard);
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, ReferralBountyAdminController)).toEqual([PlatformPermissions.PAYMENT_PROGRAMS]);
+    expect(Reflect.getMetadata(GUARDS_METADATA, ReferralBountyController)).toContain(AuthGuard);
+  });
+});

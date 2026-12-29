@@ -95,6 +95,16 @@ jobs:
           PGDATABASE: postgres
         run: npx nx test backend --testPathPattern='catalog-index/.*\.pg\.spec' --skip-nx-cache
 
+      - name: Referral bounty specs
+        env:
+          REFERRAL_BOUNTY_PG: '1'
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
+        run: npx nx test backend --testPathPattern=referral-bounties/ --skip-nx-cache
+
   unit:
     runs-on: ubuntu-latest
     steps:

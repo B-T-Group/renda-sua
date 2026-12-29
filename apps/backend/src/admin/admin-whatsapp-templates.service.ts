@@ -125,6 +125,12 @@ export class AdminWhatsAppTemplatesService {
     if (templateKey === 'admin_order_risk') {
       return this.deepLinks.adminOrder(entityId).universal;
     }
+    if (templateKey === 'referral_bounty_launch') {
+      return this.deepLinks.custom(`referral-bonus/${entityId}`, `/app/referral-bonus/${entityId}`).universal;
+    }
+    if (templateKey === 'referral_bounty_launch_business') {
+      return this.deepLinks.custom(`business-referral-bonus/${entityId}`, `/app/business-referral-bonus/${entityId}`).universal;
+    }
     if (templateKey === 'order_offer_agent') {
       return this.deepLinks.delivery(entityId).universal;
     }

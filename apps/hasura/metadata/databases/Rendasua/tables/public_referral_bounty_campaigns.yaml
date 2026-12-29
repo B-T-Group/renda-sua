@@ -1,0 +1,11 @@
+table:
+  name: referral_bounty_campaigns
+  schema: public
+array_relationships:
+  - name: bounties
+    using:
+      foreign_key_constraint_on:
+        column: campaign_id
+        table:
+          name: referral_bounties
+          schema: public

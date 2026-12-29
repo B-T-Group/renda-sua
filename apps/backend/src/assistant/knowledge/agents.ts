@@ -24,6 +24,7 @@ Delivery earnings:
 Network / referral earn (bringing stores onto Rendasua):
 - Agents earn not only by delivering, but by referring new businesses with their referral code.
 - When a referred merchant completes qualifying sales, the referring agent can earn referral compensation tracked in the app (Money → Commissions), including an ongoing commission on referred sales under the documented plan for their market.
+- Rendasua sometimes runs limited-time referral bonus campaigns: a fixed bonus per new business referred and approved before the deadline, sent to Mobile Money (or the wallet if that is not possible). It is on top of the usual commission, the budget is limited, and the exact amount and rules are in the app while a campaign is live.
 - Agents can enter a forgotten referral code in Profile within 30 days of signup; then it locks. Rewards apply only to activity after the code is applied.
 - Newer portfolio-style commission grids may apply in some environments when enabled; if the customer asks which plan they are on, tell them to check Money in the app or escalate rather than guessing.
 
@@ -51,6 +52,7 @@ Gains de livraison :
 Gains réseau / parrainage (faire entrer des magasins) :
 - Les agents gagnent aussi en parrainant de nouveaux commerces avec leur code de parrainage.
 - Quand un commerce parrainé réalise des ventes éligibles, l'agent référent peut recevoir une compensation de parrainage suivie dans l'app (Argent → Commissions), y compris une commission continue sur les ventes parrainées selon le plan documenté de son marché.
+- Rendasua organise parfois des campagnes de bonus de parrainage à durée limitée : un bonus fixe par nouveau commerce parrainé et validé avant l'échéance, envoyé sur Mobile Money (ou sur le portefeuille si ce n'est pas possible). Il s'ajoute à la commission habituelle, le budget est limité, et le montant et les règles exacts sont dans l'app pendant la campagne.
 - Les agents peuvent saisir un code oublié dans Profil dans les 30 jours suivant l'inscription ; ensuite il est verrouillé. Les récompenses ne portent que sur l'activité après l'application du code.
 - Des grilles portfolio plus récentes peuvent s'appliquer dans certains environnements lorsqu'elles sont activées ; si le client demande quel plan s'applique, orientez-le vers Argent dans l'app ou escaladez plutôt que de deviner.
 
