@@ -1993,10 +1993,6 @@
         "localDelivery": "Livraison locale",
         "securePayment": "Paiement sécurisé",
         "verifiedStores": "Boutiques vérifiées"
-      },
-      "shelves": {
-        "seeAll": "Voir tout",
-        "moreItems": "Plus d’articles"
       }
     }
   },

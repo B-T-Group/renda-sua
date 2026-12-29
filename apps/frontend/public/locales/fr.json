@@ -10441,11 +10441,7 @@
       "topLocationsHint": "Touchez un lieu pour filtrer le catalogue.",
       "topLocationsItemCount_one": "{{count}} article",
       "topLocationsItemCount_other": "{{count}} articles",
-      "unnamedLocation": "Magasin",
-      "shelves": {
-        "seeAll": "Voir tout",
-        "moreItems": "Plus d’articles"
-      }
+      "unnamedLocation": "Magasin"
     },
     "deals": {
       "title": "Offres en cours",

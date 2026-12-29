@@ -3,6 +3,11 @@ import { FOOD_CATEGORY_NAME } from '../utils/foodAvailability';
 import { buildInventoryItemsQuery, catalogStoresPath } from './inventoryItemsApi';
 
 describe('buildInventoryItemsQuery', () => {
+  it('asks for similar items together only when requested', () => {
+    expect(buildInventoryItemsQuery({ cluster_similar: true }).get('cluster_similar')).toBe('true');
+    expect(buildInventoryItemsQuery({ page: 1 }).get('cluster_similar')).toBeNull();
+  });
+
   it('pins the cooked-food category when food_only is set', () => {
     const query = buildInventoryItemsQuery({ food_only: true, page: 1, limit: 25 });
     expect(query.get('food_only')).toBe('true');
