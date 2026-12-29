@@ -26,7 +26,8 @@ CREATE TABLE agents (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid
   agent_code text, mobile_payment_phone_id uuid);
 CREATE TABLE businesses (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid UNIQUE, name text DEFAULT 'Shop',
   created_at timestamptz DEFAULT now(), referred_by_agent_id uuid, referred_by_business_id uuid, referral_applied_at timestamptz,
-  lifecycle_status text DEFAULT 'active', is_verified bool DEFAULT true, is_admin bool DEFAULT false, business_code text);
+  lifecycle_status text DEFAULT 'active', -- No ID on file: is_verified stays false and there is no uploads table.
+  is_verified bool DEFAULT false, is_admin bool DEFAULT false, business_code text);
 CREATE TABLE addresses (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), country varchar, status text DEFAULT 'active', is_primary bool DEFAULT true);
 CREATE TABLE business_addresses (business_id uuid, address_id uuid);
 CREATE TABLE agent_addresses (agent_id uuid, address_id uuid);
@@ -35,14 +36,9 @@ CREATE TABLE business_locations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), 
 CREATE TABLE location_delegations (user_id uuid, business_location_id uuid, status text DEFAULT 'active');
 CREATE TABLE user_mobile_payment_phones (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, phone_e164 text,
   is_verified bool DEFAULT true, is_default bool DEFAULT false, verified_at timestamptz DEFAULT now());
-CREATE TABLE document_types (id int PRIMARY KEY, name varchar);
-INSERT INTO document_types VALUES (2, 'id_card');
-CREATE TABLE user_uploads (user_id uuid, document_type_id int DEFAULT 2, is_approved bool DEFAULT true, note text);
 CREATE TABLE items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_id uuid, status text DEFAULT 'active',
   is_active bool DEFAULT true, moderation_status text DEFAULT 'approved');
 CREATE TABLE item_images (item_id uuid, image_url text DEFAULT 'https://img', is_active bool DEFAULT true, status text DEFAULT 'assigned');
-CREATE TABLE business_referral_reviews (business_id uuid UNIQUE, agent_id uuid, referrer_business_id uuid, status text,
-  rejection_reason text, reviewed_by_user_id uuid, reviewed_at timestamptz, updated_at timestamptz);
 CREATE TABLE accounts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, currency currency_enum,
   available_balance numeric DEFAULT 0, withheld_balance numeric DEFAULT 0, is_active bool DEFAULT true,
   business_location_id uuid, created_at timestamptz DEFAULT now());
@@ -104,7 +100,10 @@ suite('referral bounties (real Postgres)', () => {
       'INSERT INTO businesses (user_id, referred_by_agent_id, referred_by_business_id) VALUES ($1, $2, $3) RETURNING id',
       [userId, ref.agent ?? null, ref.business ?? null]
     );
-    await q('INSERT INTO user_uploads (user_id) VALUES ($1)', [userId]);
+    if (ref.agent || ref.business) {
+      await q(`INSERT INTO referral_bounty_reviews (campaign_id, business_id, status)
+        SELECT id, $1, 'approved' FROM referral_bounty_campaigns WHERE status = 'launched'`, [id]);
+    }
     await q(
       `WITH i AS (INSERT INTO items (business_id) SELECT $1 FROM generate_series(1, $2::int) RETURNING id)
        INSERT INTO item_images (item_id) SELECT id FROM i`,
@@ -114,7 +113,7 @@ suite('referral bounties (real Postgres)', () => {
   };
   const input = (o: Partial<CampaignInput> = {}): CampaignInput => ({
     name: 'Push', countryCode: 'CM', personas: ['agent', 'business'], bountyAmount: 5000, budgetAmount: 50000,
-    minItems: 5, maxBountiesPerReferrer: null, requiresAdminReview: false, whatsappEnabled: true,
+    minItems: 5, maxBountiesPerReferrer: null, whatsappEnabled: true,
     startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString(),
     ...DEFAULT_PUSH_COPY, ...o,
   });
@@ -128,8 +127,8 @@ suite('referral bounties (real Postgres)', () => {
 
   beforeEach(async () => {
     await q(`TRUNCATE referral_bounty_notifications, referral_bounties, referral_bounty_campaigns, users, agents, businesses,
-      business_locations, location_delegations, user_mobile_payment_phones, user_uploads, items, item_images,
-      business_referral_reviews, accounts, mobile_payment_transactions, user_messages CASCADE`);
+      business_locations, location_delegations, user_mobile_payment_phones, items, item_images,
+      accounts, mobile_payment_transactions, user_messages CASCADE`);
     actor = await user();
     const hq = await one(`INSERT INTO users (email) VALUES ('hq@rendasua.com') RETURNING id`);
     await q(`INSERT INTO accounts (user_id, currency) VALUES ($1, 'XAF')`, [hq.id]);
@@ -225,9 +224,9 @@ suite('referral bounties (real Postgres)', () => {
     const early = await business({ agent: a.id });
     await q(`UPDATE businesses SET created_at = now() - interval '2 hours' WHERE id = $1`, [early.id]);
     expect(await engine.reserve(id, early.id)).toBe('not_qualified');
-    const unverified = await business({ agent: a.id });
-    await q('UPDATE businesses SET is_verified = false WHERE id = $1', [unverified.id]);
-    expect(await engine.reserve(id, unverified.id)).toBe('not_qualified');
+    const unsigned = await business({ agent: a.id });
+    await q(`UPDATE businesses SET lifecycle_status = 'created' WHERE id = $1`, [unsigned.id]);
+    expect(await engine.reserve(id, unsigned.id)).toBe('not_qualified');
     const shared = phone();
     const ok = await business({ agent: a.id }, shared);
     expect(await engine.reserve(id, ok.id)).toBe('reserved');
@@ -242,7 +241,7 @@ suite('referral bounties (real Postgres)', () => {
   });
 
   it('supports business referrers, blocks linked accounts and requires review', async () => {
-    const id = await launch({ personas: ['business'], requiresAdminReview: true });
+    const id = await launch({ personas: ['business'] });
     const a = await agent();
     expect(await engine.reserve(id, (await business({ agent: a.id })).id)).toBe('not_qualified');
     const ref = await business();
@@ -252,7 +251,13 @@ suite('referral bounties (real Postgres)', () => {
     await q('INSERT INTO location_delegations (user_id, business_location_id) VALUES ($1, $2)', [linked.userId, loc.id]);
     await expect(service.review(id, linked.id, true, undefined, actor)).rejects.toThrow('self_referral');
     const b = await business({ business: ref.id });
+    await q('DELETE FROM referral_bounty_reviews WHERE business_id = $1', [b.id]);
     expect(await engine.reserve(id, b.id)).toBe('not_qualified');
+    expect(await engine.qualifyCampaign(await one('SELECT * FROM referral_bounty_campaigns'))).toBe(0);
+    await expect(service.review(id, b.id, true, undefined, ref.userId)).rejects.toThrow('own referral');
+    expect(await service.review(id, b.id, false, 'Unclear photos', actor)).toEqual({ outcome: 'rejected' });
+    expect((await service.forUser(id, ref.userId)).referrals.find((r) => r.businessId === b.id))
+      .toMatchObject({ stage: 'ineligible', reason: 'rejected', rejectionReason: 'Unclear photos' });
     expect(await service.review(id, b.id, true, undefined, actor)).toEqual({ outcome: 'reserved' });
     await new Promise((r) => setTimeout(r, 300));
     await engine.settleOpen();

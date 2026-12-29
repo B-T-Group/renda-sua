@@ -42,7 +42,7 @@ const userActive = (u: string) => `(${u}.account_status::text = 'active' AND ${u
 
 export const CAMPAIGN_COLUMNS = `id, name, country_code, timezone, personas, currency::text AS currency,
   bounty_amount, budget_amount, committed_amount, min_items, max_bounties_per_referrer,
-  requires_admin_review, whatsapp_enabled, starts_at, ends_at, status, end_reason,
+  whatsapp_enabled, starts_at, ends_at, status, end_reason,
   push_title_en, push_body_en, push_title_fr, push_body_fr,
   business_push_title_en, business_push_body_en, business_push_title_fr, business_push_body_fr,
   launched_at, announced_at, ended_at, created_at`;
@@ -94,8 +94,8 @@ const delegateOf = (user: string, owner: string) => `EXISTS (
   WHERE ld.user_id = ${user} AND db.user_id = ${owner} AND ld.status::text = 'active')`;
 
 /**
- * $1 window start, $2 window end, $3 id document names, $4 referrer user or null,
- * $5 business or null, $6 only platform-approved candidates, $7 limit.
+ * $1 window start, $2 window end, $3 referrer user or null, $4 business or null,
+ * $5 only approved, unpaid candidates, $6 limit, $7 campaign.
  */
 export const REFERRAL_FACTS = `
   SELECT f.*, EXISTS (
@@ -113,14 +113,10 @@ export const REFERRAL_FACTS = `
         ELSE rb.lifecycle_status::text <> 'suspended' AND NOT rb.is_admin END) AS referrer_active,
       ${isoCountry(userCountry('o'))} AS country_code,
       ${isoCountry(userCountry('r'))} AS referrer_country_code,
-      b.lifecycle_status::text AS lifecycle_status, b.is_verified,
+      -- businesses.is_verified is deliberately not read: on Mobile Money it means an approved ID.
+      b.lifecycle_status::text AS lifecycle_status,
       -- Lifecycle only leaves 'created' once a valid contract is signed.
       (b.lifecycle_status::text IN ('contract_signed', 'active')) AS contract_signed,
-      EXISTS (SELECT 1 FROM public.user_uploads up JOIN public.document_types dt ON dt.id = up.document_type_id
-              WHERE up.user_id = o.id AND dt.name = ANY ($3::text[])
-                AND (up.is_approved OR COALESCE(trim(up.note), '') = '')) AS id_uploaded,
-      EXISTS (SELECT 1 FROM public.user_uploads up JOIN public.document_types dt ON dt.id = up.document_type_id
-              WHERE up.user_id = o.id AND dt.name = ANY ($3::text[]) AND up.is_approved) AS id_approved,
       (SELECT count(*)::int FROM public.items i
         WHERE i.business_id = b.id AND i.status::text = 'active' AND i.is_active
           AND i.moderation_status::text = 'approved'
@@ -137,17 +133,17 @@ export const REFERRAL_FACTS = `
     LEFT JOIN public.agents a ON a.id = b.referred_by_agent_id
     LEFT JOIN public.businesses rb ON rb.id = b.referred_by_business_id AND b.referred_by_agent_id IS NULL
     JOIN public.users r ON r.id = COALESCE(a.user_id, rb.user_id)
-    LEFT JOIN public.business_referral_reviews rv ON rv.business_id = b.id
+    LEFT JOIN public.referral_bounty_reviews rv ON rv.campaign_id = $7::uuid AND rv.business_id = b.id
     WHERE (b.referred_by_agent_id IS NOT NULL OR b.referred_by_business_id IS NOT NULL)
       AND b.created_at >= $1 AND b.created_at <= $2
-      AND ($4::uuid IS NULL
-           OR b.referred_by_agent_id = (SELECT fa.id FROM public.agents fa WHERE fa.user_id = $4::uuid)
-           OR b.referred_by_business_id = (SELECT fb.id FROM public.businesses fb WHERE fb.user_id = $4::uuid))
-      AND ($5::uuid IS NULL OR b.id = $5::uuid)
-      AND (NOT $6::boolean OR (b.lifecycle_status::text = 'active' AND b.is_verified
+      AND ($3::uuid IS NULL
+           OR b.referred_by_agent_id = (SELECT fa.id FROM public.agents fa WHERE fa.user_id = $3::uuid)
+           OR b.referred_by_business_id = (SELECT fb.id FROM public.businesses fb WHERE fb.user_id = $3::uuid))
+      AND ($4::uuid IS NULL OR b.id = $4::uuid)
+      AND (NOT $5::boolean OR (b.lifecycle_status::text = 'active' AND rv.status = 'approved'
            AND NOT EXISTS (SELECT 1 FROM public.referral_bounties x WHERE x.business_id = b.id)))
     ORDER BY b.created_at, b.id
-    LIMIT $7
+    LIMIT $6
   ) f
   ORDER BY f.created_at, f.business_id`;
 

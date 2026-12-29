@@ -527,7 +527,7 @@ Vous recevrez d'autres mises à jour ici si quelque chose change.`,
 
 Know a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.
 
-They sign up, sign their contract, upload their ID and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.
 
 ⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
 
@@ -538,7 +538,7 @@ Terms apply. Reply STOP to opt out.`,
 
 Vous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne\u00a0? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.
 
-Le commerçant s’inscrit, signe son contrat, fournit sa pièce d’identité et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+Le commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
 
 ⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
 
@@ -562,7 +562,7 @@ Conditions applicables. Répondez STOP pour vous désabonner.`,
 
 Know a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.
 
-They sign up, sign their contract, upload their ID and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.
 
 ⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
 
@@ -573,7 +573,7 @@ Terms apply. Reply STOP to opt out.`,
 
 Vous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne\u00a0? Recommandez-lui Rendasua et partagez votre code *{{3}}*.
 
-Il s’inscrit, signe son contrat, fournit sa pièce d’identité et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+Il s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
 
 ⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
 

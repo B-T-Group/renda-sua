@@ -6,7 +6,6 @@ import { GiveChangePayoutService, type GiveChangeProvider } from '../mobile-paym
 import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
 import { ReferralBountyNotifier } from './referral-bounty.notifier';
 import {
-  ID_DOCUMENT_NAMES,
   bountyIdempotencyKey,
   evaluateReferral,
   hasBudgetLeft,
@@ -52,11 +51,11 @@ export function loadFacts(
   return query<ReferralFacts>(REFERRAL_FACTS, [
     c.starts_at,
     c.ends_at,
-    ID_DOCUMENT_NAMES,
     f.referrerUserId ?? null,
     f.businessId ?? null,
     f.candidatesOnly ?? false,
     f.limit ?? 500,
+    c.id,
   ]);
 }
 

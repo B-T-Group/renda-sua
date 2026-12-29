@@ -186,6 +186,7 @@
 - "!include public_referral_bounties.yaml"
 - "!include public_referral_bounty_campaigns.yaml"
 - "!include public_referral_bounty_notifications.yaml"
+- "!include public_referral_bounty_reviews.yaml"
 - "!include public_business_ai_reel_token_usage.yaml"
 - "!include public_business_reel_credit_usage.yaml"
 - "!include public_reel_ai_generations.yaml"

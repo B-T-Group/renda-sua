@@ -14,7 +14,7 @@ import {
 
 const c = {
   id: '550e8400-e29b-41d4-a716-446655440000', country_code: 'CM', timezone: 'Africa/Douala', personas: ['agent', 'business'],
-  currency: 'XAF', bounty_amount: '5000.00', min_items: 5, requires_admin_review: false,
+  currency: 'XAF', bounty_amount: '5000.00', min_items: 5, 
   starts_at: '2027-01-04T08:00:00Z', ends_at: '2027-01-31T22:59:00Z', status: 'launched',
   push_title_en: DEFAULT_PUSH_COPY.pushTitleEn, push_body_en: DEFAULT_PUSH_COPY.pushBodyEn,
   push_title_fr: DEFAULT_PUSH_COPY.pushTitleFr, push_body_fr: DEFAULT_PUSH_COPY.pushBodyFr,
@@ -26,17 +26,18 @@ const f: ReferralFacts = {
   business_id: 'b', business_name: 'Shop', owner_user_id: 'o', created_at: '2027-01-10T00:00:00Z', referral_applied_at: null,
   referrer_persona: 'agent', agent_id: 'a', referrer_business_id: null, referrer_user_id: 'r', owner_phone: null,
   owner_active: true, referrer_active: true, country_code: 'CM', referrer_country_code: 'CM', lifecycle_status: 'active',
-  is_verified: true, contract_signed: true, id_uploaded: true, id_approved: true, approved_items: 5, review_status: null,
+  contract_signed: true, approved_items: 5, review_status: 'approved',
   review_reason: null, owner_phones: ['11111111'], referrer_phones: ['22222222'], linked_accounts: false, duplicate_identity: false,
 };
 
 describe('referral bounty policy', () => {
   it.each<[Partial<ReferralFacts>, string, string | null]>([
     [{}, 'qualified', null],
-    [{ contract_signed: false }, 'contract_id', null],
-    [{ id_uploaded: false }, 'contract_id', null],
+    [{ contract_signed: false, lifecycle_status: 'created' }, 'contract', null],
     [{ approved_items: 4 }, 'items', null],
-    [{ id_approved: false }, 'review', null],
+    [{ review_status: null }, 'review', null],
+    [{ review_status: 'pending' }, 'review', null],
+    [{ lifecycle_status: 'contract_signed' }, 'review', null],
     [{ created_at: '2027-01-01T00:00:00Z' }, 'ineligible', 'outside_window'],
     [{ referral_applied_at: '2027-02-01T00:00:00Z' }, 'ineligible', 'outside_window'],
     [{ owner_user_id: 'r' }, 'ineligible', 'self_referral'],
@@ -50,9 +51,9 @@ describe('referral bounty policy', () => {
     expect(evaluateReferral(c, { ...f, ...patch })).toMatchObject({ stage, reason });
   });
 
-  it('honours review and persona targeting', () => {
-    expect(evaluateReferral({ ...c, requires_admin_review: true }, f).stage).toBe('review');
-    expect(evaluateReferral({ ...c, requires_admin_review: true }, { ...f, review_status: 'approved' }).stage).toBe('qualified');
+  it('ignores ID status and honours persona targeting', () => {
+    const noId = { ...f, is_verified: false, id_uploaded: false, id_approved: false };
+    expect(evaluateReferral(c, noId).stage).toBe('qualified');
     expect(evaluateReferral({ ...c, personas: ['business'] }, f).reason).toBe('persona_not_targeted');
   });
 

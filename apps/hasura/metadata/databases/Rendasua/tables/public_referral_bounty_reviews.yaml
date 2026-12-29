@@ -1,0 +1,10 @@
+table:
+  name: referral_bounty_reviews
+  schema: public
+object_relationships:
+  - name: campaign
+    using:
+      foreign_key_constraint_on: campaign_id
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
