@@ -1,5 +1,4 @@
 import { Box, Stack } from '@mui/material';
-import React from 'react';
 import { useParams } from 'react-router-dom';
 import { AssignmentProgressSection } from './admin-payment-programs/AssignmentProgressSection';
 import { ProgramHub } from './admin-payment-programs/ProgramHub';
