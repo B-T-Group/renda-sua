@@ -56,6 +56,7 @@ export const GET_USER_BY_ID_WITH_RELATIONS = gql`
         lifecycle_status
         can_accept_orders
         ai_tokens
+        website_url
         merchant_agreement_version
         merchant_agreement_accepted_at
         account_type

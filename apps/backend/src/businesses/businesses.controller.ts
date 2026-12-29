@@ -30,6 +30,8 @@ import { isBusinessMainInterest } from './business-focus.util';
 import { checkBusinessName } from './business-name.util';
 import { UpdateBusinessFocusDto } from './dto/update-business-focus.dto';
 import { UpdateBusinessNameDto } from './dto/update-business-name.dto';
+import { UpdateBusinessWebsiteDto } from './dto/update-business-website.dto';
+import { normalizeBusinessWebsite } from './business-website.util';
 import { UpdateBusinessTaxProfileDto } from './dto/update-business-tax-profile.dto';
 import { checkTaxProfilePatch } from './business-tax-profile.util';
 
@@ -192,6 +194,58 @@ export class BusinessesController {
       );
     }
     return businessId;
+  }
+
+  @Get('me/website')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get the current business website',
+    description: 'Owner only. Returns website_url (absolute http(s) URL) or null when not set.',
+  })
+  @ApiResponse({ status: 200, description: 'Business website' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async getMyWebsite(@ReqContext() ctx: RequestContext) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const result = await this.hasuraSystemService.executeQuery<{
+      businesses_by_pk: { website_url: string | null } | null;
+    }>(
+      'query BusinessWebsite($id: uuid!) { businesses_by_pk(id: $id) { website_url } }',
+      { id: businessId }
+    );
+    if (!result.businesses_by_pk) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    return { success: true, website: result.businesses_by_pk.website_url ?? null };
+  }
+
+  @Patch('me/website')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Set or clear the current business website',
+    description:
+      'Owner only. Optional. Accepts a bare domain ("myremih.com" is stored as https://myremih.com/) or an http(s) URL; other schemes are rejected. Null or blank clears it. Shown to shoppers only in the store info sheet.',
+  })
+  @ApiBody({ type: UpdateBusinessWebsiteDto })
+  @ApiResponse({ status: 200, description: 'Website saved' })
+  @ApiResponse({ status: 400, description: 'Invalid website' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyWebsite(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessWebsiteDto
+  ) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const website = normalizeBusinessWebsite(dto?.website);
+    const result = await this.hasuraSystemService.executeMutation<{
+      update_businesses_by_pk: { id: string; website_url: string | null } | null;
+    }>(
+      'mutation UpdateBusinessWebsite($id: uuid!, $website: String) { update_businesses_by_pk(pk_columns: { id: $id }, _set: { website_url: $website }) { id website_url } }',
+      { id: businessId, website }
+    );
+    if (!result.update_businesses_by_pk) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    await this.refreshCatalogCache();
+    return { success: true, website: result.update_businesses_by_pk.website_url ?? null };
   }
 
   @Get('me/tax-profile')
