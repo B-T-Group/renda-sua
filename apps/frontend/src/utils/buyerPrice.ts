@@ -2,7 +2,7 @@
  * Price math for business-facing previews and order breakdowns under Rendasua's
  * per-location commission pricing modes:
  *
- * - 'added_to_price' (default): business enters its net price; buyer pays
+ * - 'added_to_price': business enters its net price; buyer pays
  *   listed + round(listed * r), merchant receives listed.
  * - 'included_in_price': business enters the buyer-facing price; Rendasua deducts
  *   commission = round(listed * r), merchant receives listed - commission.
@@ -16,6 +16,26 @@ export type CommissionPricingMode = 'added_to_price' | 'included_in_price';
 
 export const COMMISSION_PRICING_MODE_ADDED: CommissionPricingMode = 'added_to_price';
 export const COMMISSION_PRICING_MODE_INCLUDED: CommissionPricingMode = 'included_in_price';
+
+/**
+ * Default commission pricing mode for NEW business locations (Samuel, 2026-12-28).
+ * Reading an existing location whose mode is missing still falls back to
+ * added_to_price via normalizeCommissionPricingMode.
+ */
+export const NEW_LOCATION_COMMISSION_PRICING_MODE: CommissionPricingMode =
+  COMMISSION_PRICING_MODE_INCLUDED;
+
+/**
+ * Mode for a new location being set up (signup, add business persona, drafts).
+ * Keeps an explicit choice; anything missing or unknown becomes the new default.
+ */
+export function resolveNewLocationCommissionPricingMode(
+  mode: string | null | undefined
+): CommissionPricingMode {
+  return mode === COMMISSION_PRICING_MODE_ADDED
+    ? COMMISSION_PRICING_MODE_ADDED
+    : NEW_LOCATION_COMMISSION_PRICING_MODE;
+}
 
 export function normalizeCommissionPricingMode(
   mode: string | null | undefined

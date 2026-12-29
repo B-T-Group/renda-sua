@@ -1,5 +1,5 @@
 import type { SignupStartPayload } from '../../../services/publicAuthApi';
-import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
+import { resolveNewLocationCommissionPricingMode } from '../../../utils/buyerPrice';
 import { resolveWorkingHoursPayload } from '../../../utils/locationSetupHelpers';
 import {
   legacyUserTypeFromPersonas,
@@ -57,7 +57,7 @@ export function buildSignupPayload({
       ...(values.isRestaurant !== null
         ? { is_restaurant: values.isRestaurant }
         : {}),
-      commission_pricing_mode: normalizeCommissionPricingMode(
+      commission_pricing_mode: resolveNewLocationCommissionPricingMode(
         values.commissionPricingMode
       ),
       ...(operatingHours ? { operating_hours: operatingHours } : {}),

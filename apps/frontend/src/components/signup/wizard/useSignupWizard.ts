@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
+import {
+  useForm,
+  useWatch,
+  type Resolver,
+  type UseFormReturn,
+} from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   createDefaultCustomHoursValue,
   validateWorkingHoursSelection,
 } from '../../business/location-setup/locationSetupPresets';
-import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
+import { resolveNewLocationCommissionPricingMode } from '../../../utils/buyerPrice';
 import { buildSignupSchema } from '../schemas/signupSchema';
 import { buildWizardSteps, type WizardStepDefinition } from './stepRegistry';
 import {
@@ -109,7 +114,7 @@ export function useSignupWizard({
           draft.values.isRestaurant,
           signupIntent
         ),
-        commissionPricingMode: normalizeCommissionPricingMode(
+        commissionPricingMode: resolveNewLocationCommissionPricingMode(
           draft.values.commissionPricingMode
         ),
         workingHoursChoice:
@@ -149,7 +154,7 @@ export function useSignupWizard({
     () =>
       zodResolver(
         buildSignupSchema({ postalCodeRequired })
-      ) as ReturnType<typeof zodResolver>,
+      ) as Resolver<SignupFormValues>,
     [postalCodeRequired]
   );
 
