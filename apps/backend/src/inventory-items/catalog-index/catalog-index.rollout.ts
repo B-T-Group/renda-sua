@@ -10,6 +10,8 @@ export const CATALOG_INDEX_MARKETS: ReadonlySet<string> = new Set<string>([]);
 
 /** Rows per page beyond which offset paging stays on the original path. */
 const MAX_OFFSET = 5000;
+/** The distance merge reads offset + limit rows per nearby store. */
+const MAX_LOCATED_OFFSET = 1000;
 
 const STRING_FILTERS = [
   'category', 'subcategory', 'location_name', 'business_name', 'brand', 'currency',
@@ -29,6 +31,7 @@ export function catalogIndexSort(
   if (q.owner_preview || q.is_active === false) return null;
   if (q.sort && q.sort !== 'relevance') return null;
   if (!Number.isInteger(page) || page < 1 || (page - 1) * limit > MAX_OFFSET) return null;
+  if (q.origin_lat !== undefined && (page - 1) * limit > MAX_LOCATED_OFFSET) return null;
   // Express can hand over arrays or objects for oddly shaped query strings.
   const values = [...STRING_FILTERS.map((k) => q[k]), p.state, country];
   if (values.some((v) => v != null && (typeof v !== 'string' || v.includes('\u0000')))) return null;
