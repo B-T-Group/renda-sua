@@ -166,7 +166,7 @@ suite('referral bounties (real Postgres)', () => {
     notify = jest.fn(async (r: any) => ({ attempts: Object.keys(r.channels).map((channel) => ({ channel, status: 'sent' })) }));
     const links: any = { custom: (a: string, w: string) => ({ universal: `https://rendasua.com/app/${a}`, path: w }) };
     notifier = new ReferralBountyNotifier(db, { notify } as any, links);
-    engine = new ReferralBountyEngine(db, accounts, { executeGiveChangePayout: payout } as any, notifier);
+    engine = new ReferralBountyEngine(db, accounts, { executeGiveChangePayout: payout } as any, notifier, { resolveProviderFromRequest: async () => 'freemopay' } as any);
     service = new ReferralBountyService(db, engine, notifier, { getProviderForCountry: async () => 'freemopay' } as any);
   });
 
@@ -190,6 +190,7 @@ suite('referral bounties (real Postgres)', () => {
     const [row] = await bounties();
     await Promise.all([engine.settle(row.id), engine.settle(row.id), engine.settle(row.id)]);
     expect(payout).toHaveBeenCalledTimes(1);
+    expect(payout.mock.calls[0][0].provider).toBe('freemopay');
     expect(ledger.size).toBe(2);
     await q(`UPDATE mobile_payment_transactions SET status = 'success'`);
     await engine.settle(row.id);
