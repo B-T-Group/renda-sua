@@ -159,6 +159,9 @@ export const RESTAURANT_MENU_GQL = `
   ) {
     business_locations_by_pk(id: $id) {
       ${LOCATION_FIELDS}
+      business {
+        website_url
+      }
     }
     business_inventory(where: $w, limit: $limit, order_by: [{ created_at: asc }, { id: asc }]) {
       ${DISH_FIELDS}
@@ -193,6 +196,7 @@ interface LocationRecord {
     paused_until?: string | null;
     is_storefront_visible?: boolean | null;
     reliability_tier?: string | null;
+    website_url?: string | null;
   } | null;
   address?: {
     city?: string | null;
@@ -461,6 +465,7 @@ export class RestaurantsService {
       next_change: hoursBlocked ? null : opening.next_change,
       timezone: opening.timezone,
       operating_hours: loc.operating_hours ?? null,
+      website_url: loc.business?.website_url?.trim() || null,
       order_modes: { delivery: false, pickup: false, eat_in: false },
       dish_count: 0,
       preview_dishes: [],

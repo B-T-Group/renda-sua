@@ -65,6 +65,8 @@ export interface RestaurantRow {
   next_change: StoreNextChange | null;
   timezone: string | null;
   operating_hours: unknown;
+  /** Business website (menu payload only; null when not set). */
+  website_url?: string | null;
   order_modes: StoreFulfillmentSummary;
   dish_count: number;
   preview_dishes: RestaurantDish[];

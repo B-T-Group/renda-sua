@@ -1,4 +1,5 @@
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
+import { normalizeBusinessWebsite } from '../businesses/business-website.util';
 import {
   HttpException,
   HttpStatus,
@@ -108,6 +109,8 @@ interface SignupStartPayload {
     longitude?: number;
   };
   referral_agent_code?: string;
+  /** Optional business website (business persona). Normalized to an absolute http(s) URL. */
+  website?: string | null;
   verification_channel?: SignupOtpChannel;
   fbc?: string | null;
   fbp?: string | null;
@@ -314,6 +317,7 @@ export class SignupService {
     await this.assertContactsAvailable(email, phoneNumber);
     const personas = this.normalizeSignupPersonas(payload);
     this.assertStoreLocationCountry(payload);
+    payload = this.withNormalizedWebsite(payload);
     const channel = this.resolveChannel(payload, email, phoneNumber);
     const destination = this.signupDestination(channel, email, phoneNumber);
     const identifier = buildOtpIdentifier({ email, phone: phoneNumber });
@@ -1163,6 +1167,37 @@ export class SignupService {
         },
         HttpStatus.GONE
       );
+    }
+  }
+
+  /** Validates and normalizes the optional business website before the attempt is stored. */
+  private withNormalizedWebsite(payload: SignupStartPayload): SignupStartPayload {
+    if (payload.website === undefined) return payload;
+    return { ...payload, website: normalizeBusinessWebsite(payload.website) };
+  }
+
+  /** Saves the optional website from signup on the new business. Never blocks account creation. */
+  private async saveSignupWebsite(
+    payload: SignupStartPayload,
+    entities: Array<{ id: string; type: PersonaId }>
+  ): Promise<void> {
+    const business = entities.find((e) => e.type === 'business');
+    if (!business || !payload.website) return;
+    try {
+      const website = normalizeBusinessWebsite(payload.website);
+      if (!website) return;
+      await this.hasuraSystemService.executeMutation(
+        `
+        mutation SaveSignupBusinessWebsite($id: uuid!, $website: String!) {
+          update_businesses_by_pk(pk_columns: { id: $id }, _set: { website_url: $website }) {
+            id
+          }
+        }
+      `,
+        { id: business.id, website }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(`Signup website not saved: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -2083,6 +2118,7 @@ export class SignupService {
       ownerName: `${payload.first_name} ${payload.last_name}`.trim(),
     });
     await this.publishSignupCampaign(user.id, personas, normalizedAddress?.country, signupReferral);
+    await this.saveSignupWebsite(payload, entities);
     await this.businessProvisioning.scheduleEnsureContractForUser(user.id);
     this.agentContracts?.scheduleForUser(user.id);
     this.emitCompleteRegistration(user, payload);
