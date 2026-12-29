@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { photoQualitySignal, scoreRecommended } from '../catalog-experience/photo-quality';
 import { DiscoverySignalsService } from '../inventory-items/discovery/discovery-signals.service';
-import { backfillPhotos, measurePhoto, ownPhotoUrl, rankPhotoScore, scorePhoto, type PhotoJob } from './photo-quality-scorer';
+import { PHOTO_SCORER_VERSION, photoQueue, backfillPhotos, measurePhoto, ownPhotoUrl, rankPhotoScore, scorePhoto, type PhotoJob } from './photo-quality-scorer';
 import { PhotoQualityWorkerService } from './photo-quality-worker.service';
 
 const flat = (v: number, n = 900) => sharp({ create: { width: n, height: n, channels: 3, background: { r: v, g: v, b: v } } }).png().toBuffer();
@@ -24,8 +24,12 @@ it('deducts for blur, darkness and low resolution only', () => {
   expect(rankPhotoScore({ ...m, brightness: 250 })).toBe(100);
   expect(rankPhotoScore({ ...m, blurVariance: 20 })).toBe(60);
   expect(rankPhotoScore({ ...m, brightness: 20 })).toBe(60);
-  expect(rankPhotoScore({ ...m, width: 550 })).toBe(80);
-  expect(rankPhotoScore({ ...m, height: 200 })).toBe(60);
+  expect(rankPhotoScore({ ...m, width: 550 })).toBe(100);
+  expect(rankPhotoScore({ ...m, width: 400 })).toBe(100);
+  expect(rankPhotoScore({ ...m, width: 312 })).toBe(90);
+  expect(rankPhotoScore({ ...m, height: 224 })).toBe(80);
+  expect(rankPhotoScore({ ...m, height: 100 })).toBe(80);
+  expect(rankPhotoScore({ ...m, height: 100, blurVariance: 20 })).toBe(40);
 });
 
 it('measures real pixels', async () => {
@@ -59,6 +63,12 @@ it('backfills in throttled batches and resumes', async () => {
   expect(sleep).toHaveBeenCalledTimes(1);
   expect(await backfillPhotos(queue, score, o)).toMatchObject({ seen: 2, recorded: 2 });
   expect(await backfillPhotos(queue, score, o)).toMatchObject({ seen: 0 });
+});
+
+it('sends the scorer version with every queue call', async () => {
+  const mutate = jest.fn(async () => ({ catalog_photo_queue: [{ result: { rows: [] } }] }));
+  await photoQueue(mutate)({ op: 'backfill' });
+  expect(mutate).toHaveBeenCalledWith(expect.any(String), { args: { version: PHOTO_SCORER_VERSION, op: 'backfill' } });
 });
 
 it('stops the backfill when a whole batch fails', async () => {
