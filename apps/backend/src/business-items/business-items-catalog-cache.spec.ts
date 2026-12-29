@@ -23,9 +23,13 @@ describe('BusinessItemsService catalog cache invalidation', () => {
     const catalogCacheService = {
       incrementGeneration: jest.fn().mockResolvedValue(9),
     };
+    const hasuraSystemService = {
+      executeQuery: jest.fn(),
+      executeMutation: jest.fn(),
+    };
     const service = new BusinessItemsService(
       hasuraUserService as any,
-      {} as any,
+      hasuraSystemService as any,
       {} as any,
       {} as any,
       {} as any,
@@ -39,15 +43,16 @@ describe('BusinessItemsService catalog cache invalidation', () => {
       catalogCacheService as any,
       { assertResubmitAllowed: jest.fn(), noteResubmitted: jest.fn(), noteDeleted: jest.fn().mockResolvedValue(undefined) } as any
     );
-    return { service, hasuraUserService, catalogCacheService };
+    return { service, hasuraUserService, hasuraSystemService, catalogCacheService };
   };
 
   it('bumps the global catalog generation after a promotion write', async () => {
-    const { service, hasuraUserService, catalogCacheService } = createService();
+    const { service, hasuraUserService, hasuraSystemService, catalogCacheService } =
+      createService();
     hasuraUserService.executeQuery.mockResolvedValue({
       items_by_pk: { id: itemId, business_id: businessId },
     });
-    hasuraUserService.executeMutation.mockResolvedValue({
+    hasuraSystemService.executeMutation.mockResolvedValue({
       update_business_inventory: { affected_rows: 2 },
     });
 
@@ -58,6 +63,9 @@ describe('BusinessItemsService catalog cache invalidation', () => {
     expect(catalogCacheService.incrementGeneration).toHaveBeenCalledWith(
       'global'
     );
+    // Admin-only write runs with admin privileges: the business role cannot update promotion.
+    expect(hasuraSystemService.executeMutation).toHaveBeenCalledTimes(1);
+    expect(hasuraUserService.executeMutation).not.toHaveBeenCalled();
   });
 
   it('does not bust the catalog cache when the item is not owned', async () => {

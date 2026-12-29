@@ -83,6 +83,10 @@ import {
 } from './export-stores.util';
 import { listingRankSignals } from '../catalog-experience/catalog-listing-rank';
 import { scoreCatalogCandidate } from '../catalog-experience/catalog-ranking.weights';
+import {
+  isPromotionActiveAt,
+  type InventoryListingPromotion,
+} from './listing-promotion.util';
 
 export type InventorySortMode =
   | 'relevance'
@@ -91,30 +95,7 @@ export type InventorySortMode =
   | 'top_rated'
   | 'deals';
 
-/** Stored JSON on `business_inventory.promotion` */
-export interface InventoryListingPromotion {
-  promoted?: boolean;
-  start?: string;
-  end?: string;
-  sponsored?: boolean;
-}
-
-function isPromotionActiveAt(
-  promotion: InventoryListingPromotion | null | undefined,
-  nowMs: number
-): boolean {
-  if (!promotion || promotion.promoted !== true) return false;
-  if (promotion.start) {
-    const s = Date.parse(String(promotion.start));
-    if (Number.isFinite(s) && nowMs < s) return false;
-  }
-  if (promotion.end) {
-    const e = Date.parse(String(promotion.end));
-    if (Number.isFinite(e) && nowMs > e) return false;
-  }
-  return true;
-}
-
+export type { InventoryListingPromotion } from './listing-promotion.util';
 export interface InventoryItem {
   id: string;
   business_location_id: string;
@@ -2606,7 +2587,7 @@ export class InventoryItemsService {
       semanticScores,
     } = params;
     const countWhere = storeWhere ? { _or: [where, storeWhere] } : where;
-    const total = await this.countDistinctCatalogItemIds(countWhere);
+    let total = await this.countDistinctCatalogItemIds(countWhere);
     if (total === 0) {
       return { items: [], total: 0, page, limit, totalPages: 0 };
     }
@@ -2635,6 +2616,10 @@ export class InventoryItemsService {
     });
     if (includeStoreMatches && storeRaw.length > 0) {
       sorted = this.preferProductMatchesFirst(sorted, productItemIds);
+    }
+    // `deals` lists only items with an active deal, so count those, not the whole catalog.
+    if (sort === 'deals') {
+      total = new Set(sorted.map((item) => item.item_id)).size;
     }
     const totalPages = Math.ceil(total / limit);
     const listOffset = (page - 1) * limit;

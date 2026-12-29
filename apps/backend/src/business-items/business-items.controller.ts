@@ -618,11 +618,6 @@ export class BusinessItemsController {
         unit_cost: { type: 'number' },
         selling_price: { type: 'number' },
         is_active: { type: 'boolean' },
-        promotion: {
-          type: 'object',
-          nullable: true,
-          description: 'JSON promotion payload or null to clear',
-        },
       },
     },
   })
@@ -638,6 +633,7 @@ export class BusinessItemsController {
       unit_cost?: number;
       selling_price?: number;
       is_active?: boolean;
+      /** Ignored: listing promotions are admin-only (`PATCH items/:itemId/promotion`). */
       promotion?: Record<string, unknown> | null;
     }
   ) {
