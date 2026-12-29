@@ -59,6 +59,7 @@ import { composeStoreFeed } from '../../utils/composeStoreFeed';
 import CatalogVariantPickerDialog from '../common/CatalogVariantPickerDialog';
 import DashboardItemCard from '../common/DashboardItemCard';
 import StoreFeedStop from '../store/StoreFeedStop';
+import { StoreWebsiteRow } from '../store/StoreWebsiteRow';
 import SEOHead from '../seo/SEOHead';
 import { StoreDefaultAvatar } from '../illustrations/StoreDefaultAvatar';
 import { storeAvatarPalette } from '../../utils/storeAvatarPalette';
@@ -680,6 +681,19 @@ const StorePage: React.FC = () => {
           </Box>
         </Paper>
       )}
+
+      {store?.website_url ? (
+        <Paper
+          elevation={0}
+          data-testid="store-info-section"
+          sx={{ p: 2, mb: 3, border: 1, borderColor: 'divider', borderRadius: 3 }}
+        >
+          <Typography variant="subtitle1" fontWeight={800} sx={{ mb: 1 }}>
+            {t('stores.infoSheet.title', 'Store info')}
+          </Typography>
+          <StoreWebsiteRow websiteUrl={store.website_url} />
+        </Paper>
+      ) : null}
 
       <Typography variant="h6" fontWeight={800} sx={{ mb: 2 }}>
         {t('stores.catalogTitle', 'Products')}

@@ -3161,7 +3161,10 @@
     "phoneHelperShort": "Used for verification and order updates.",
     "haveReferralCode": "Have a referral code?",
     "searchStoreAddress": "Search your store address",
-    "enterAddressManually": "Enter address manually"
+    "enterAddressManually": "Enter address manually",
+    "businessWebsite": "Website (optional)",
+    "businessWebsiteHint": "Optional. Shoppers can see it in your store info. You can add it later.",
+    "businessWebsiteInvalid": "Enter a valid website, for example myremih.com"
   },
   "signup": {
     "benefits": {
@@ -4069,6 +4072,10 @@
         "proposal": "Review the improvements AI proposed.",
         "transfer": "Accept or decline the transfer.",
         "photos": "Review and keep the cleaned-up photos."
+      },
+      "website": {
+        "title": "Add your website",
+        "body": "Optional. Shoppers can find it in your store info."
       }
     },
     "focus": {
@@ -6793,6 +6800,9 @@
         "confirmTitle": "Switch commission pricing model?",
         "confirmBody": "Your existing item prices will stay exactly as entered. Buyer-facing prices and your payouts for new orders at this location will update immediately.",
         "confirmCta": "Confirm switch"
+      },
+      "website": {
+        "link": "Business website (optional)"
       }
     },
     "orders": {
@@ -7380,7 +7390,10 @@
     "completenessHidden": "Your storefront is not visible to customers yet",
     "seoTitle": "{{name}} | Rendasua",
     "seoDescription": "Shop products from {{name}} on Rendasua.",
-    "pausedNow": "This store is temporarily not accepting orders. You can still browse."
+    "pausedNow": "This store is temporarily not accepting orders. You can still browse.",
+    "infoSheet": {
+      "website": "Website"
+    }
   },
   "common": {
     "downloadOnAppStore": "Download on the App Store",
@@ -10591,6 +10604,14 @@
         "title": "Open a business profile?",
         "body": "You can run a store: catalog, orders, locations, and rentals depending on your focus. On the next step you will enter your business name and whether you mainly sell products or rent items."
       }
+    },
+    "businessWebsite": {
+      "label": "Website",
+      "hint": "Optional. Shoppers see it in your store info.",
+      "none": "No website yet",
+      "remove": "Remove",
+      "invalid": "Enter a valid website, for example myremih.com",
+      "saveFailed": "Could not save the website. Check it and try again."
     }
   },
   "public": {

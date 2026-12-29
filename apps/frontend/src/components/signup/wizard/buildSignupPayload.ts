@@ -33,6 +33,8 @@ export interface SignupStartPayload {
     operating_hours?: OperatingHours;
   };
   referral_agent_code?: string;
+  /** Optional business website; the backend normalizes it. */
+  website?: string;
 }
 
 /** Maps RHF values to API DTO; strips inactive sections. */
@@ -85,6 +87,10 @@ export function buildSignupPayload(
 
   if (trimmedReferral) {
     payload.referral_agent_code = trimmedReferral.toUpperCase();
+  }
+  const trimmedWebsite = (values.business.website ?? '').trim();
+  if (hasBusiness && trimmedWebsite) {
+    payload.website = trimmedWebsite;
   }
 
   return payload;

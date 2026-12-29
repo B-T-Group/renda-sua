@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { fontFamily } from '../../theme/fonts';
 import { BottomSheet } from '../common/BottomSheet';
 import type { CatalogStore } from '../../types/stores';
+import { safeWebsiteHref, websiteDisplayDomain } from '../../utils/businessWebsite';
 import { openPickupDirections } from '../../utils/rentals/openPickupDirections';
 import {
   formatStoreTime,
@@ -77,6 +78,8 @@ export function StoreInfoSheet({
   const lang = i18n.language ?? 'en';
   const addressText = storeAddressText(store?.address);
   const directionsTarget = storeDirectionsTarget(store?.address);
+  const websiteHref = safeWebsiteHref(store?.website_url);
+  const websiteDomain = websiteHref ? websiteDisplayDomain(websiteHref) : null;
   const tel = storeTelUrl(store?.phone);
   const wa = storeWhatsAppUrl(store?.phone);
   const hours = store ? storeHoursRows(store.operating_hours, storeTodayDay(store)) : [];
@@ -105,6 +108,22 @@ export function StoreInfoSheet({
                 />
               </View>
             ) : null}
+          </Section>
+        ) : null}
+
+        {websiteHref ? (
+          <Section title={t('stores.infoSheet.website', 'Website')}>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={websiteDomain ?? undefined}
+              onPress={() => void Linking.openURL(websiteHref).catch(() => undefined)}
+              style={styles.row}
+              testID="store-info-website"
+            >
+              <MaterialCommunityIcons name="web" size={18} color={colors.primary.main} />
+              <Text style={[styles.body, styles.websiteLink, { color: colors.primary.main, flex: 1 }]}>{websiteDomain}</Text>
+              <MaterialCommunityIcons name="open-in-new" size={16} color={colors.primary.main} />
+            </Pressable>
           </Section>
         ) : null}
 
@@ -172,5 +191,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillLabel: { fontFamily: fontFamily.semibold, fontSize: 13 },
+  websiteLink: { textDecorationLine: 'underline' },
   hoursRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
 });

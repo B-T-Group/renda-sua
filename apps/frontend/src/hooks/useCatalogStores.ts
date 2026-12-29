@@ -18,6 +18,8 @@ export interface CatalogStore {
   orders_paused?: boolean;
   is_storefront_visible: boolean;
   distance_meters?: number | null;
+  /** Business website (store detail only); null when not set. */
+  website_url?: string | null;
 }
 
 export function useCatalogStores(options: {

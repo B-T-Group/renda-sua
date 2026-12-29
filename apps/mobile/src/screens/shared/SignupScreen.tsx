@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { looksLikeWebsite } from '../../utils/businessWebsite';
 import { observer } from 'mobx-react-lite';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -319,8 +320,9 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const canAdvanceFromPersonas = useMemo(() => {
     if (values.personas.length === 0) return false;
     if (values.personas.includes('business') && !values.business.name.trim()) return false;
+    if (values.personas.includes('business') && !looksLikeWebsite(values.business.website ?? '')) return false;
     return true;
-  }, [values.personas, values.business.name]);
+  }, [values.personas, values.business.name, values.business.website]);
 
   const canAdvanceFromAgentFocus = Boolean(values.agentFocus);
 
@@ -717,6 +719,15 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                   onTogglePersona={togglePersona}
                   onChangeBusinessName={(name) =>
                     setValues((prev) => ({ ...prev, business: { ...prev.business, name } }))
+                  }
+                  businessWebsite={values.business.website ?? ''}
+                  businessWebsiteError={
+                    looksLikeWebsite(values.business.website ?? '')
+                      ? null
+                      : t('auth.signupFlow.businessWebsiteInvalid', 'Enter a valid website, for example myremih.com')
+                  }
+                  onChangeBusinessWebsite={(website) =>
+                    setValues((prev) => ({ ...prev, business: { ...prev.business, website } }))
                   }
                   onChangeReferralAgentCode={(referralAgentCode) =>
                     setValues((prev) => ({

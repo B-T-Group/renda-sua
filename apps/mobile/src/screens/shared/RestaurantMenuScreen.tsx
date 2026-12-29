@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Linking,
   ActivityIndicator,
   FlatList,
   Image,
@@ -43,6 +44,7 @@ import { formatNextOpening } from '../../utils/foodAvailability';
 import { formatMoney } from '../../utils/money';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { formatStoreTime, storeHoursRows, storeTodayDay } from '../../utils/storeHeader';
+import { safeWebsiteHref, websiteDisplayDomain } from '../../utils/businessWebsite';
 import {
   defaultMode,
   dishPrice,
@@ -738,10 +740,16 @@ function HoursDialog({
   const { colors } = useTheme();
   const lang = i18n.language ?? 'en';
   const rows = storeHoursRows(restaurant.operating_hours, storeTodayDay(restaurant));
+  const websiteHref = safeWebsiteHref(restaurant.website_url);
+  const websiteDomain = websiteHref ? websiteDisplayDomain(websiteHref) : null;
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onClose}>
-        <Dialog.Title>{t('restaurants.menu.hoursTitle', 'Opening hours')}</Dialog.Title>
+        <Dialog.Title>
+          {websiteHref
+            ? t('stores.infoSheet.title', 'Store info')
+            : t('restaurants.menu.hoursTitle', 'Opening hours')}
+        </Dialog.Title>
         <Dialog.Content>
           {rows.map((r) => (
             <View key={r.day} style={styles.hoursRow}>
@@ -755,6 +763,20 @@ function HoursDialog({
               </Text>
             </View>
           ))}
+          {websiteHref ? (
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(websiteHref).catch(() => undefined)}
+              style={styles.websiteRow}
+              testID="restaurant-info-website"
+            >
+              <MaterialCommunityIcons name="web" size={18} color={colors.primary.main} />
+              <Text style={{ color: colors.primary.main, textDecorationLine: 'underline', flex: 1 }}>
+                {websiteDomain}
+              </Text>
+              <MaterialCommunityIcons name="open-in-new" size={16} color={colors.primary.main} />
+            </Pressable>
+          ) : null}
         </Dialog.Content>
         <Dialog.Actions>
           <Button onPress={onClose}>{t('common.close', 'Close')}</Button>
@@ -892,6 +914,7 @@ const styles = StyleSheet.create({
   stepBtn: { width: 30, height: 32, alignItems: 'center', justifyContent: 'center' },
   stepQty: { minWidth: 18, textAlign: 'center' },
   errorBox: { padding: 24, alignItems: 'center' },
+  websiteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   hoursRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   cartBar: {
     position: 'absolute',

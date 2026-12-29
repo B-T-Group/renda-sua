@@ -145,6 +145,17 @@ export const businessApi = {
     }> => api.patch('/businesses/me/name', { name }),
   },
 
+  website: {
+    /** Owner only. Absolute http(s) URL, or null when not set. */
+    get: (): Promise<{ success: boolean; website: string | null }> =>
+      api.get('/businesses/me/website'),
+    /** Owner only. Bare domains get https://; null or blank clears it. */
+    update: (
+      website: string | null
+    ): Promise<{ success: boolean; website: string | null }> =>
+      api.patch('/businesses/me/website', { website }),
+  },
+
   taxProfile: {
     get: (): Promise<{ success: boolean; taxProfile?: BusinessTaxProfile }> =>
       api.get('/businesses/me/tax-profile'),

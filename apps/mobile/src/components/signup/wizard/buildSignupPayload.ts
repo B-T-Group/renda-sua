@@ -68,5 +68,10 @@ export function buildSignupPayload({
     payload.referral_agent_code = trimmedReferral.toUpperCase();
   }
 
+  const trimmedWebsite = (values.business.website ?? '').trim();
+  if (hasBusiness && trimmedWebsite) {
+    payload.website = trimmedWebsite;
+  }
+
   return payload;
 }

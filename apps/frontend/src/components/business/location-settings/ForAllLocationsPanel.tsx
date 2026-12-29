@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   useBusinessAvailability,
   type PauseDuration,
@@ -34,6 +35,16 @@ const ForAllLocationsPanel: React.FC<{ withPause?: boolean }> = ({ withPause = t
               'These settings apply to all your locations.'
             )}
           </Typography>
+          <Button
+            component={RouterLink}
+            to="/profile?editWebsite=1"
+            variant="outlined"
+            size="small"
+            sx={{ alignSelf: 'flex-start', textTransform: 'none' }}
+            data-testid="all-locations-website"
+          >
+            {t('business.locations.website.link', 'Business website (optional)')}
+          </Button>
           <BusinessOrderTimingCard />
           {withPause ? <PauseOrders /> : null}
         </Stack>

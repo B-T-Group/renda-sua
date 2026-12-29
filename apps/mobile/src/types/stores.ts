@@ -15,6 +15,8 @@ export interface CatalogStore {
   address?: StoreHeaderAddress | null;
   phone?: string | null;
   email?: string | null;
+  /** Business website (store detail only); null when not set. */
+  website_url?: string | null;
   operating_hours?: Record<string, { open?: string; close?: string; closed?: boolean }> | null;
   is_open_now?: boolean | null;
   next_change?: StoreNextChange | null;

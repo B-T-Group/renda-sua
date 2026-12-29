@@ -14,6 +14,8 @@ import { operatingHoursToEditorValue } from '../../utils/operatingHours';
 import type { RestaurantOrderMode, RestaurantRow } from '../../types/restaurants';
 import { formatMoney } from '../../utils/money';
 import { weekdayLong } from '../../utils/restaurantLabels';
+import { StoreWebsiteRow } from '../store/StoreWebsiteRow';
+import { safeWebsiteHref } from '../../utils/businessWebsite';
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
@@ -30,7 +32,8 @@ export function RestaurantAboutCard({ restaurant }: { restaurant: RestaurantRow 
     : [];
   const hasHours = rows.some((r) => r.value?.enabled);
   const place = [restaurant.city, restaurant.state].filter((v) => v && v.trim()).join(', ');
-  if (!hasHours && !place) return null;
+  const hasWebsite = Boolean(safeWebsiteHref(restaurant.website_url));
+  if (!hasHours && !place && !hasWebsite) return null;
   return (
     <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', borderRadius: 3 }}>
       {hasHours ? (
@@ -56,6 +59,11 @@ export function RestaurantAboutCard({ restaurant }: { restaurant: RestaurantRow 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: hasHours ? 1.5 : 0 }}>
           <PlaceOutlinedIcon sx={{ fontSize: 18, color: '#0A4FB5' }} />
           <Typography variant="body2" color="text.secondary">{place}</Typography>
+        </Box>
+      ) : null}
+      {hasWebsite ? (
+        <Box sx={{ mt: hasHours || place ? 1.5 : 0 }}>
+          <StoreWebsiteRow websiteUrl={restaurant.website_url} />
         </Box>
       ) : null}
     </Paper>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { useApiClient } from './useApiClient';
 import type { BusinessVerificationStatus } from './useBusinessVerification';
 import type { DashboardAggregates } from './useDashboardAggregates';
 import {
@@ -34,7 +35,8 @@ export type TodoIconKey =
   | 'restock'
   | 'share'
   | 'rentals'
-  | 'sale';
+  | 'sale'
+  | 'website';
 
 export type TodoRowModel = {
   kind: string;
@@ -138,6 +140,21 @@ const ROW_BY_KIND: Record<
 export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): BusinessTodoChecklist {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const apiClient = useApiClient();
+  const [websiteMissing, setWebsiteMissing] = useState<boolean | null>(null);
+  const businessId = input.businessId;
+  const setupModeForWebsite = input.setupMode;
+  useEffect(() => {
+    if (!apiClient || !businessId || setupModeForWebsite) return;
+    let live = true;
+    apiClient
+      .get<{ website?: string | null }>('/businesses/me/website')
+      .then(({ data }) => live && setWebsiteMissing(!data.website))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [apiClient, businessId, setupModeForWebsite]);
   const [tipState, setTipState] = useState<TipState>(() => loadTipState(input.userId));
   useEffect(() => setTipState(loadTipState(input.userId)), [input.userId]);
 
@@ -252,14 +269,28 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
     ];
   });
 
+  // Optional, low priority: disappears once the business has a website.
+  const websiteRow: TodoRowModel | null =
+    setupMode || websiteMissing !== true
+      ? null
+      : {
+          kind: 'todo_add_website',
+          icon: 'website',
+          priority: 'normal',
+          title: t('business.todo.website.title', 'Add your website'),
+          subtitle: t('business.todo.website.body', 'Optional. Shoppers can find it in your store info.'),
+          onClick: () => navigate('/profile?editWebsite=1'),
+        };
+
   const rows: TodoRowModel[] = [
     ...(verificationRow ? [verificationRow] : []),
     ...(firstListingRow ? [firstListingRow] : []),
     ...workRows,
+    ...(websiteRow ? [websiteRow] : []),
   ];
   const progress = todoProgress(
     [verificationRow == null, setupMode || hasAnyItem],
-    workRows.length + (aiReadyOpen ? 1 : 0)
+    workRows.length + (aiReadyOpen ? 1 : 0) + (websiteRow ? 1 : 0)
   );
 
   const resolved = setupMode
