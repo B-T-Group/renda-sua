@@ -8,6 +8,7 @@ import { StatusPill } from '../common/StatusPill';
 import { StoreDefaultAvatar } from '../illustrations/StoreDefaultAvatar';
 import type { CatalogStore } from '../../types/stores';
 import { formatStoreTime } from '../../utils/storeHeader';
+import { MerchantDelayNote, MerchantPresenceLine } from './MerchantPresenceLine';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -211,6 +212,9 @@ export function StoreHeaderCard({
           ) : null}
         </View>
       ) : null}
+
+      <MerchantPresenceLine presence={store?.presence} style={{ marginTop: spacing.xs }} />
+      <MerchantDelayNote source={store} style={{ marginTop: spacing.xs }} />
 
       {favorite || onShare || onInfo || trailingAction ? (
         <View style={[styles.actions, { marginTop: spacing.md }]}>
