@@ -14,6 +14,8 @@ import { filterFoodCatalogItems } from '../utils/foodAvailability';
 import { useRefreshOnPricingChange } from './useRefreshOnPricingChange';
 
 const PAGE_SIZE = 25;
+/** Page size of the Shop browse feed and search results. */
+export const BROWSE_PAGE_SIZE = 50;
 
 export interface UseInventoryCatalogOptions {
   search: string;
@@ -52,6 +54,10 @@ export interface UseInventoryCatalogOptions {
   pending?: boolean;
   /** When true (discovery flag on), send include_unavailable=true so sold-out items appear after in-stock ones. */
   includeUnavailable?: boolean;
+  /** Items per request. Defaults to 25. */
+  pageSize?: number;
+  /** Ask the API to keep similar items together within each page (default unfiltered browse only). */
+  clusterSimilar?: boolean;
 }
 
 export function useInventoryCatalog({
@@ -75,6 +81,8 @@ export function useInventoryCatalog({
   enabled = true,
   pending = false,
   includeUnavailable = false,
+  pageSize = PAGE_SIZE,
+  clusterSimilar = false,
 }: UseInventoryCatalogOptions) {
   const [items, setItems] = useState<CatalogInventoryItem[]>([]);
   const [matchedStores, setMatchedStores] = useState<CatalogStore[]>([]);
@@ -123,7 +131,7 @@ export function useInventoryCatalog({
         const envelope = await fetchList(
           {
             page: nextPage,
-            limit: PAGE_SIZE,
+            limit: pageSize,
             search: search.trim() || undefined,
             sort,
             ...(countryCode && { country_code: countryCode }),
@@ -144,6 +152,7 @@ export function useInventoryCatalog({
             ...(export_only === true &&
               origin_country?.trim() && { origin_country: origin_country.trim().toUpperCase() }),
             ...(includeUnavailable && { include_unavailable: true }),
+            ...(clusterSimilar && { cluster_similar: true }),
           },
           { signal: controller.signal }
         );
@@ -210,6 +219,8 @@ export function useInventoryCatalog({
       withAuth,
       enabled,
       includeUnavailable,
+      pageSize,
+      clusterSimilar,
     ]
   );
 

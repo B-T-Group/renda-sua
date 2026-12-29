@@ -72,8 +72,6 @@ import InGridAppPromoTile from '../common/InGridAppPromoTile';
 import DashboardItemCard from '../common/DashboardItemCard';
 import ItemCardSkeleton from '../common/ItemCardSkeleton';
 import { FeaturedCollectionsRow } from '../common/FeaturedCollectionsRow';
-import { CategoryShelves } from '../catalog/CategoryShelves';
-import { buildCategoryShelves } from '../../utils/categoryShelves';
 import BrowseStoresStrip from '../common/BrowseStoresStrip';
 import { useCollections } from '../../hooks/useCollections';
 import { useCatalogStores } from '../../hooks/useCatalogStores';
@@ -110,8 +108,8 @@ const ITEMS_CATALOG_GRID_SX = {
 /** Placeholder cards shown while the first catalog page loads. */
 const ITEMS_CATALOG_SKELETON_COUNT = 8;
 
-/** Server page size for the main catalog grid (reduces payload and DOM). */
-const ITEMS_CATALOG_PAGE_SIZE = 25;
+/** Server page size for the main catalog grid. */
+const ITEMS_CATALOG_PAGE_SIZE = 50;
 /** Sample used only for filter dropdown options and top category chips (not the grid). */
 const INVENTORY_FACET_SAMPLE_LIMIT = 250;
 
@@ -446,6 +444,8 @@ const ItemsPage: React.FC = () => {
   } = useInventoryItems({
     page: currentPage,
     limit: ITEMS_CATALOG_PAGE_SIZE,
+    // The API ignores this for search, filters and other sorts.
+    cluster_similar: true,
     is_active: true,
     sort: requestSort,
     business_location_id: businessLocationId ?? undefined,
@@ -579,7 +579,9 @@ const ItemsPage: React.FC = () => {
     flags.catalog_experience_v1 && !hasActiveFilters && !experienceUnavailable;
 
   const theme = useTheme();
-  const showCuratedSections = useMediaQuery(theme.breakpoints.up('md'));
+  // Curated sections move items out of the grid, so only use them where they are rendered.
+  const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
+  const showCuratedSections = isDesktop && !showExperience;
 
   // Defer curated rail fetches until after main grid starts (reduces initial stampede)
   const [curatedEnabled, setCuratedEnabled] = useState(false);
@@ -909,52 +911,6 @@ const ItemsPage: React.FC = () => {
     inventoryItems,
     popularDuplicatesMain,
   ]);
-
-  // Category shelves (Option B): default unfiltered browse only, default sort only.
-  const defaultSortActive = discoveryEnabled
-    ? sort === 'relevance' &&
-      (urlDiscoverySort === null || urlDiscoverySort === discoveryDefaultSort)
-    : sort === 'relevance';
-  const shelvesEligible = !hasActiveFilters && defaultSortActive;
-
-  // Shelves are created from the first loaded page only. Later pages top up
-  // those shelves horizontally up to 8 cards; the rest go to "More items".
-  const shelfScopeKey = JSON.stringify([
-    selectedMarket?.id ?? null,
-    businessLocationId,
-    requestSort,
-  ]);
-  const shelfSnapshotRef = useRef<{ scope: string; items: InventoryItem[] } | null>(null);
-  if (!shelvesEligible) {
-    shelfSnapshotRef.current = null;
-  } else if (
-    !loading &&
-    currentPage === 1 &&
-    inventoryItems.length > 0 &&
-    (shelfSnapshotRef.current === null ||
-      shelfSnapshotRef.current.scope !== shelfScopeKey ||
-      shelfSnapshotRef.current.items !== inventoryItems)
-  ) {
-    shelfSnapshotRef.current = { scope: shelfScopeKey, items: inventoryItems };
-  }
-  const shelfLayout = useMemo(() => {
-    if (!shelvesEligible) return null;
-    const source =
-      shelfSnapshotRef.current && shelfSnapshotRef.current.scope === shelfScopeKey
-        ? shelfSnapshotRef.current.items
-        : inventoryItems;
-    return buildCategoryShelves(source, inventoryItems);
-    // shelfSnapshotRef is read on purpose; inventoryItems/loading changes drive recomputation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shelvesEligible, shelfScopeKey, inventoryItems, loading, currentPage]);
-  const showShelves = Boolean(shelfLayout && shelfLayout.shelves.length > 0 && !loading);
-
-  const handleShelfSeeAll = useCallback((categoryName: string) => {
-    setFilters((f) => ({ ...f, category: categoryName, subcategory: '' }));
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, []);
 
   const handleClearAllFilters = () => {
     setSearchTerm('');
@@ -1455,8 +1411,8 @@ const ItemsPage: React.FC = () => {
           </Box>
         ) : null}
 
-        {/* Curated discovery sections (desktop only; hidden when filters/search active or shelves show) */}
-        {!hasActiveFilters && !showShelves && (
+        {/* Curated discovery sections (desktop only; hidden when filters/search active) */}
+        {!hasActiveFilters && (
           <Box sx={{ display: { xs: 'none', md: 'block' } }}>
           {!showExperience ? (
           <>
@@ -1531,7 +1487,7 @@ const ItemsPage: React.FC = () => {
           aria-labelledby="items-catalog-grid-heading"
           sx={{ mt: 3 }}
         >
-          <Box sx={{ mb: 1.5, display: showShelves ? 'none' : undefined }}>
+          <Box sx={{ mb: 1.5 }}>
             <Typography
               id="items-catalog-grid-heading"
               variant="subtitle1"
@@ -1658,57 +1614,6 @@ const ItemsPage: React.FC = () => {
             </Box>
           )
         ) : (
-          showShelves && shelfLayout ? (
-            <>
-              <CategoryShelves
-                shelves={shelfLayout.shelves}
-                moreItems={shelfLayout.moreItems}
-                onSeeAll={handleShelfSeeAll}
-                formatCurrency={formatCurrency}
-                onOrderClick={handleOrderClick}
-                onAddToCart={handleAddToCart}
-                isPublicView={!isAuthenticated}
-                canOrder={!isAuthenticated || isClientUser}
-                showCartButtons={isAuthenticated && isClientUser}
-                loginButtonText={t('public.items.login', 'Sign In to Order')}
-                orderButtonText={t('common.orderNow', 'Order Now')}
-                addToCartButtonText={t('cart.addToCart', 'Add to Cart')}
-                buyNowButtonText={t('cart.buyNow', 'Buy Now')}
-                renderMoreGrid={(moreItems) => (
-                  <Box sx={ITEMS_CATALOG_GRID_SX}>
-                    {moreItems.map((inventoryItem, index) => (
-                      <React.Fragment key={inventoryItem.id}>
-                        {!isAuthenticated && index === 12 && <InGridAppPromoTile />}
-                        <DashboardItemCard
-                          item={inventoryItem}
-                          viewsCount={inventoryItem.viewsCount}
-                          formatCurrency={formatCurrency}
-                          onOrderClick={handleOrderClick}
-                          onAddToCart={handleAddToCart}
-                          estimatedDistance={inventoryItem.distance_text}
-                          isPublicView={!isAuthenticated}
-                          canOrder={!isAuthenticated || isClientUser}
-                          showCartButtons={isAuthenticated && isClientUser}
-                          loginButtonText={t('public.items.login', 'Sign In to Order')}
-                          orderButtonText={t('common.orderNow', 'Order Now')}
-                          addToCartButtonText={t('cart.addToCart', 'Add to Cart')}
-                          buyNowButtonText={t('cart.buyNow', 'Buy Now')}
-                        />
-                      </React.Fragment>
-                    ))}
-                  </Box>
-                )}
-              />
-              {currentPage < totalPages ? (
-                <Box ref={loadMoreSentinelRef} sx={{ height: 1, width: '100%' }} />
-              ) : null}
-              {loadingMore ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                  <CircularProgress size={28} />
-                </Box>
-              ) : null}
-            </>
-          ) : (
           <>
             {catalogDisplay.length > 0 ? (
               <Box sx={ITEMS_CATALOG_GRID_SX}>
@@ -1754,7 +1659,6 @@ const ItemsPage: React.FC = () => {
               </Box>
             ) : null}
           </>
-          )
         )}
         </Box>
       </Paper>

@@ -2028,10 +2028,6 @@
         "trustBodyEmail": "We’ll send a one-time code to your email. You can pay with mobile money and track your order updates.",
         "trustBodyPhone": "We’ll send a one-time code to your phone. You can pay with mobile money and track your order updates.",
         "noPasswordHelper": "No password needed, we will send you a one time code."
-      },
-      "shelves": {
-        "seeAll": "See all",
-        "moreItems": "More items"
       }
     }
   },

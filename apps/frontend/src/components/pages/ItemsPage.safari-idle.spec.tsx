@@ -30,8 +30,12 @@ const loadedItem = {
   item: { id: 'item-1', name: 'Safari Test Item', item_images: [] },
 };
 
+const mockRequests: Array<{ enabled?: boolean; limit?: number; sort?: string; cluster_similar?: boolean }> = [];
+let mockExperience = false;
 jest.mock('../../hooks/useInventoryItems', () => ({
-  useInventoryItems: (opts?: { enabled?: boolean; limit?: number }) => ({
+  useInventoryItems: (opts?: { enabled?: boolean; limit?: number }) => {
+    mockRequests.push(opts ?? {});
+    return {
     inventoryItems: opts?.enabled === false ? [] : [loadedItem],
     matchedStores: [],
     loading: false,
@@ -40,7 +44,8 @@ jest.mock('../../hooks/useInventoryItems', () => ({
     pagination: { page: 1, limit: 25, total: 1, totalPages: 1 },
     refetch: jest.fn(),
     loadMore: jest.fn(),
-  }),
+    };
+  },
 }));
 jest.mock('../../contexts/SessionAuthContext', () => ({
   useSessionAuth: () => ({ isAuthenticated: false, user: null }),
@@ -65,7 +70,7 @@ jest.mock('../../hooks/usePublicBrowserGeo', () => ({
 jest.mock('../../hooks/useTrackItemView', () => ({ useTrackItemView: () => ({ trackView: jest.fn() }) }));
 jest.mock('../../hooks/useMetaAddToCartTrack', () => ({ useMetaAddToCartTrack: () => jest.fn() }));
 jest.mock('../../hooks/useClientFlags', () => ({
-  useClientFlags: () => ({ flags: { catalog_experience_v1: false, discovery_sort_v1: false } }),
+  useClientFlags: () => ({ flags: { catalog_experience_v1: mockExperience, discovery_sort_v1: false } }),
 }));
 jest.mock('../../hooks/useCatalogGeoParams', () => ({
   useCatalogGeoParams: () => ({}),
@@ -204,5 +209,30 @@ describe('ItemsPage on Safari (no requestIdleCallback)', () => {
     );
     await waitFor(() => expect(ric).toHaveBeenCalled());
     expect(screen.getByText('Safari Test Item')).toBeInTheDocument();
+  });
+});
+
+describe('ItemsPage flat feed', () => {
+  const originalMatchMedia = window.matchMedia;
+  afterEach(() => {
+    mockExperience = false;
+    mockRequests.length = 0;
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it('loads 50 clustered items and keeps them in the grid when curated rails are hidden', async () => {
+    mockExperience = true;
+    setMobileViewport();
+    const base = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...base(query), matches: true })) as typeof window.matchMedia;
+    render(
+      <MemoryRouter initialEntries={['/items']}>
+        <ItemsPage />
+      </MemoryRouter>
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => expect(screen.getAllByTestId('item-card')).toHaveLength(1));
+    expect(mockRequests).toContainEqual(expect.objectContaining({ limit: 50, cluster_similar: true }));
+    expect(mockRequests.filter((r) => r.enabled && (r.sort === 'deals' || r.sort === 'top_rated'))).toEqual([]);
   });
 });

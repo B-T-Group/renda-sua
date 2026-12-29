@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { useInventoryCatalog } from './useInventoryCatalog';
+import { BROWSE_PAGE_SIZE, useInventoryCatalog } from './useInventoryCatalog';
 
 jest.mock('../services/inventoryItemsApi', () => ({
   fetchPublicInventoryItems: jest.fn(),
@@ -230,6 +230,32 @@ describe('useInventoryCatalog export_only clearing', () => {
       expect.objectContaining({ food_only: true, page: 2, limit: 25 }),
       expect.anything()
     );
+  });
+});
+
+describe('useInventoryCatalog browse feed', () => {
+  it('requests 50 clustered items per page and appends them in server order', async () => {
+    fetchPublic.mockReset();
+    fetchPublic
+      .mockResolvedValueOnce(pageEnvelope([{ id: 'b' }, { id: 'a' }], 100) as never)
+      .mockResolvedValueOnce(pageEnvelope([{ id: 'c' }], 100) as never);
+    const { result } = await renderHook(() =>
+      useInventoryCatalog({ search: '', sort: 'recommended', pageSize: BROWSE_PAGE_SIZE, clusterSimilar: true })
+    );
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(fetchPublic).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 50, cluster_similar: true }),
+      expect.anything()
+    );
+    await act(async () => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.items.map((i) => i.id)).toEqual(['b', 'a', 'c']));
+    expect(fetchPublic).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, limit: 50, cluster_similar: true }),
+      expect.anything()
+    );
+    expect(fetchPublic).toHaveBeenCalledTimes(2);
   });
 });
 
