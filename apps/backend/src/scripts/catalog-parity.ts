@@ -119,6 +119,24 @@ async function main() {
     }
     entry.top50 = gate;
 
+    entry.retune = {};
+    for (const c of cases.filter((c) => c.sort === 'recommended' && ['all', 'located'].includes(c.name))) {
+      region = c.region;
+      // Informational only: a failure here must not lose the parity report.
+      const rep = await service.catalogRetuneReport(c.query, candidates).catch((e) => { console.log(`  ${market} retune ${c.name}: unavailable (${String(e?.message ?? e).slice(0, 120)})`); return null; });
+      if (!rep) continue;
+      entry.retune[c.name] = rep;
+      for (const k of ['top20', 'top50'] as const) {
+        const x = rep[k];
+        console.log(`  ${market} retune ${c.name} ${k}: overlap ${x.overlap}/${x.size}, moved ${x.moved}, stores ${x.before.stores}->${x.after.stores}, largest store ${x.before.largestStore}->${x.after.largestStore}`);
+        for (const s of ['legacy', 'retuned'] as const) {
+          const d = rep.diversity?.[s][k];
+          if (d) console.log(`  ${market} cap ${c.name} ${s} ${k}: businesses ${d.before.businesses}->${d.after.businesses}, largest ${d.before.largestBusiness}->${d.after.largestBusiness}`);
+        }
+      }
+    }
+    region = undefined;
+
     const runs = Number(opt.timings);
     if (runs > 0) {
       const located = cases.find((c) => c.name === 'located');

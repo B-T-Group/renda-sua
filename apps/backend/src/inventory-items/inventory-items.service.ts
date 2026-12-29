@@ -1,11 +1,14 @@
 import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
+import { retuneReport } from './catalog-index/catalog-retune-report';
+import { appliesStoreDiversity, diversifyByStore } from './discovery/store-diversity';
 import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
 import {
   HttpException,
   HttpStatus,
   Injectable,
   Logger,
+  OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -741,8 +744,16 @@ export interface CatalogCandidateSnapshot {
   semanticScores?: Array<[string, number]>;
 }
 
+/** Cached candidate snapshot with freshness bounds for stale-while-revalidate. */
+interface CatalogCandidateEnvelope {
+  envelope: 'candidates-v2';
+  freshUntil: number;
+  staleUntil: number;
+  snapshot: CatalogCandidateSnapshot;
+}
+
 @Injectable()
-export class InventoryItemsService {
+export class InventoryItemsService implements OnModuleInit {
   private readonly logger = new Logger(InventoryItemsService.name);
 
   constructor(
@@ -767,12 +778,43 @@ export class InventoryItemsService {
   ) {}
 
   /** In-process copy of shared candidate sets, keyed like Redis, valid until the Redis TTL. */
-  private readonly catalogCandidatesMemory = new Map<
-    string,
-    { expiresAt: number; snapshot: CatalogCandidateSnapshot }
-  >();
+  private readonly catalogCandidatesMemory = new Map<string, CatalogCandidateEnvelope>();
+
+  /**
+   * Warm the default CM and CA candidate snapshots shortly after startup so the first
+   * shopper after a deploy does not wait for a full-market build. Background only.
+   */
+  onModuleInit(): void {
+    if (!this.catalogCacheService) return;
+    if (process.env.NODE_ENV === 'test') return;
+    const timer = setTimeout(() => {
+      void this.warmDefaultCatalogCandidateSnapshots();
+    }, 8_000);
+    timer.unref?.();
+  }
+
+  private async warmDefaultCatalogCandidateSnapshots(): Promise<void> {
+    for (const country_code of ['CM', 'CA']) {
+      try {
+        await this.getInventoryItemsSharedCatalog({
+          country_code,
+          page: 1,
+          limit: 25,
+          sort: 'relevance',
+        });
+      } catch (error: any) {
+        this.logger.warn(
+          `Catalog candidate warmup skipped for ${country_code}: ${error?.message ?? error}`
+        );
+      }
+    }
+  }
+
+  private readonly catalogCandidateRefreshes = new Map<string, Promise<void>>();
+  private readonly catalogCandidateBuilds = new Map<string, Promise<CatalogCandidateEnvelope>>();
   private static readonly CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES = 12;
-  private static readonly CATALOG_CANDIDATES_MEMORY_TTL_SECONDS = 15;
+  /** How long past its fresh TTL a snapshot is still served while a background refresh rebuilds it. */
+  private static readonly CATALOG_CANDIDATES_STALE_GRACE_SECONDS = 10 * 60;
 
   private async resolveInventoryListGeo(
     query: GetInventoryItemsQuery
@@ -2645,25 +2687,144 @@ export class InventoryItemsService {
   ): Promise<CatalogCandidateSnapshot> {
     const now = Date.now();
     const local = this.catalogCandidatesMemory.get(key);
-    if (local && local.expiresAt > now) {
+    if (local && local.staleUntil > now) {
+      if (this.catalogCandidateNeedsRefresh(local, ttlSeconds, now)) this.refreshCatalogCandidateSnapshot(key, ttlSeconds, compute);
       return local.snapshot;
     }
-    const snapshot = await this.catalogCacheService!.getOrCompute(key, compute, {
-      ttlSeconds,
+    const cache = this.catalogCacheService!;
+    const raw = await cache.get(key);
+    const stored = raw ? this.parseCatalogCandidateEnvelope(raw) : null;
+    if (stored && stored.staleUntil > now) {
+      this.rememberCatalogCandidateSnapshot(key, stored);
+      // Stale-while-revalidate: hand back the stale snapshot and rebuild once in the background.
+      if (this.catalogCandidateNeedsRefresh(stored, ttlSeconds, now)) this.refreshCatalogCandidateSnapshot(key, ttlSeconds, compute);
+      return stored.snapshot;
+    }
+    // Truly empty (or past the stale window): this request waits for the build. Concurrent
+    // misses share one build through the existing getOrCompute pending map.
+    // getOrCompute returns any stored value, including one past staleUntil, so drop it first.
+    if (stored) await cache.del(key);
+    const envelope = await this.buildCatalogCandidateEnvelopeOnce(key, ttlSeconds, compute);
+    this.rememberCatalogCandidateSnapshot(key, envelope);
+    return envelope.snapshot;
+  }
+
+  /**
+   * Cold build, single-flight per key in this process. The snapshot is returned as soon as it
+   * is built; the large Redis write continues in the background so the shopper does not wait
+   * for it. Other processes may rebuild until that write lands.
+   */
+  private buildCatalogCandidateEnvelopeOnce(
+    key: string,
+    ttlSeconds: number,
+    compute: () => Promise<CatalogCandidateSnapshot>
+  ): Promise<CatalogCandidateEnvelope> {
+    const pending = this.catalogCandidateBuilds.get(key);
+    if (pending) return pending;
+    const build = (async () => {
+      const envelope = this.wrapCatalogCandidateSnapshot(await compute(), ttlSeconds);
+      void this.catalogCacheService!
+        .set(key, JSON.stringify(envelope), {
+          ttlSeconds: this.catalogCandidateRedisTtlSeconds(ttlSeconds),
+        })
+        .catch((error: any) => {
+          this.logger.warn(
+            `Catalog candidate cache write failed for ${key}: ${error?.message ?? error}`
+          );
+        });
+      return envelope;
+    })().finally(() => {
+      this.catalogCandidateBuilds.delete(key);
     });
-    if (this.catalogCandidatesMemory.size >= InventoryItemsService.CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES) {
+    this.catalogCandidateBuilds.set(key, build);
+    return build;
+  }
+
+  private wrapCatalogCandidateSnapshot(
+    snapshot: CatalogCandidateSnapshot,
+    ttlSeconds: number
+  ): CatalogCandidateEnvelope {
+    const now = Date.now();
+    return {
+      envelope: 'candidates-v2',
+      freshUntil: now + ttlSeconds * 1000,
+      staleUntil:
+        now + (ttlSeconds + InventoryItemsService.CATALOG_CANDIDATES_STALE_GRACE_SECONDS) * 1000,
+      snapshot,
+    };
+  }
+
+  private catalogCandidateRedisTtlSeconds(ttlSeconds: number): number {
+    return ttlSeconds + InventoryItemsService.CATALOG_CANDIDATES_STALE_GRACE_SECONDS;
+  }
+
+  private isCatalogCandidateEnvelope(value: unknown): value is CatalogCandidateEnvelope {
+    return (
+      !!value &&
+      typeof value === 'object' &&
+      (value as CatalogCandidateEnvelope).envelope === 'candidates-v2' &&
+      !!(value as CatalogCandidateEnvelope).snapshot
+    );
+  }
+
+  private parseCatalogCandidateEnvelope(raw: string): CatalogCandidateEnvelope | null {
+    try {
+      const parsed = JSON.parse(raw);
+      return this.isCatalogCandidateEnvelope(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private rememberCatalogCandidateSnapshot(key: string, envelope: CatalogCandidateEnvelope): void {
+    const now = Date.now();
+    for (const [cachedKey, cached] of this.catalogCandidatesMemory) {
+      if (cached.staleUntil <= now) this.catalogCandidatesMemory.delete(cachedKey);
+    }
+    this.catalogCandidatesMemory.delete(key);
+    if (
+      this.catalogCandidatesMemory.size >=
+      InventoryItemsService.CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES
+    ) {
       const oldest = this.catalogCandidatesMemory.keys().next().value;
       if (oldest !== undefined) this.catalogCandidatesMemory.delete(oldest);
     }
-    this.catalogCandidatesMemory.set(key, {
-      // Short local TTL: bounds staleness if the Redis generation bump was missed here.
-      expiresAt:
-        now +
-        Math.min(ttlSeconds, InventoryItemsService.CATALOG_CANDIDATES_MEMORY_TTL_SECONDS) *
-          1000,
-      snapshot,
-    });
-    return snapshot;
+    this.catalogCandidatesMemory.set(key, envelope);
+  }
+
+  /** Refresh in the background shortly before freshness ends, and whenever the snapshot is stale. */
+  private catalogCandidateNeedsRefresh(
+    envelope: CatalogCandidateEnvelope,
+    ttlSeconds: number,
+    now: number
+  ): boolean {
+    const leadMs = Math.min(15_000, Math.max(5_000, ttlSeconds * 250));
+    return envelope.freshUntil - now <= leadMs;
+  }
+
+  /** One background rebuild per key per process; other instances coalesce through getOrCompute only on a miss. */
+  private refreshCatalogCandidateSnapshot(
+    key: string,
+    ttlSeconds: number,
+    compute: () => Promise<CatalogCandidateSnapshot>
+  ): void {
+    if (this.catalogCandidateRefreshes.has(key)) return;
+    const refresh = (async () => {
+      try {
+        const envelope = this.wrapCatalogCandidateSnapshot(await compute(), ttlSeconds);
+        await this.catalogCacheService!.set(key, JSON.stringify(envelope), {
+          ttlSeconds: this.catalogCandidateRedisTtlSeconds(ttlSeconds),
+        });
+        this.rememberCatalogCandidateSnapshot(key, envelope);
+      } catch (error: any) {
+        this.logger.warn(
+          `Catalog candidate refresh failed for ${key}: ${error?.message ?? error}`
+        );
+      } finally {
+        this.catalogCandidateRefreshes.delete(key);
+      }
+    })();
+    this.catalogCandidateRefreshes.set(key, refresh);
   }
 
   private async prepareInventoryListQuery(
@@ -3275,16 +3436,22 @@ export class InventoryItemsService {
     const items: InventoryItem[] = rawItems.map((inv: any) =>
       this.mapItemTagsToTags(inv)
     );
-    const itemsWithPayments = await this.attachPaymentsEnabledToItemsAsync(
-      items
-    );
-    const inventoryIds = itemsWithPayments.map((i) => i.id);
-    const viewsMap = await this.getViewCountsByInventoryIds(inventoryIds);
-    const dealsMap = await this.getActiveDealsByInventoryIds(inventoryIds);
-    const itemsWithViewsAndDeals = itemsWithPayments.map((item) =>
-      this.attachDealAndViews(item, viewsMap, dealsMap)
-    );
-    return this.attachRatingAggregates(itemsWithViewsAndDeals);
+    const inventoryIds = items.map((i) => i.id);
+    // Independent lookups: run them together instead of back to back.
+    const [itemsWithPayments, viewsMap, dealsMap, rated] = await Promise.all([
+      this.attachPaymentsEnabledToItemsAsync(items),
+      this.getViewCountsByInventoryIds(inventoryIds),
+      this.getActiveDealsByInventoryIds(inventoryIds),
+      this.attachRatingAggregates(items),
+    ]);
+    const ratedById = new Map(rated.map((item) => [item.id, item]));
+    return itemsWithPayments.map((item) => {
+      const withDeal = this.attachDealAndViews(item, viewsMap, dealsMap);
+      const r = ratedById.get(item.id);
+      return r && 'avg_rating' in r
+        ? { ...withDeal, avg_rating: r.avg_rating, rating_count: r.rating_count }
+        : withDeal;
+    });
   }
 
   /**
@@ -3324,6 +3491,7 @@ export class InventoryItemsService {
         relevanceSignals,
         semanticScores,
         country: country_code,
+        diversify: !food_only && appliesStoreDiversity(query),
       });
     } else {
       const winners = await this.pickBestListingPerItem(
@@ -3402,6 +3570,8 @@ export class InventoryItemsService {
     >;
     semanticScores?: Map<string, number>;
     country?: string;
+    /** Recommended only: spread items of one business across the list. */
+    diversify?: boolean;
   }): Promise<InventoryItem[]> {
     const { items, mode, clientId, relevanceSignals, semanticScores, country } =
       input;
@@ -3438,12 +3608,13 @@ export class InventoryItemsService {
             ])
           )
         : undefined;
-    return sortDiscovery(winners, mode, {
+    const sorted = sortDiscovery(winners, mode, {
       popularity,
       firstListed,
       ratingMean,
       blendScore,
     });
+    return mode === 'recommended' && input.diversify ? diversifyByStore(sorted) : sorted;
   }
 
   // ------------------------------------------------------------ #342 recovery helpers
@@ -5529,6 +5700,12 @@ export class InventoryItemsService {
     return options.walk ? compareWalk(target, this.catalogIndex) : comparePage(target, this.catalogIndex);
   }
 
+  /** Offline parity harness: effect of the retuned Recommended score on one request. */
+  async catalogRetuneReport(query: GetInventoryItemsQuery, candidates: InventoryItem[]) {
+    const target = await this.catalogCompareTarget({ ...query, discovery: { sort: 'recommended' } });
+    return target && this.catalogIndex ? retuneReport(target, this.catalogIndex, candidates) : null;
+  }
+
   /** Offline parity harness: every listing the original path considers for a request. */
   async catalogCompareCandidates(query: GetInventoryItemsQuery): Promise<InventoryItem[]> {
     const target = await this.catalogCompareTarget(query);
@@ -5610,9 +5787,11 @@ export class InventoryItemsService {
         const candidates = await this.attachRatingAggregates(
           this.applyHaversineDistanceForRanking(mapped.map((i) => this.attachDealAndViews(i, views, deals)), origin, region)
         );
-        const ranked = this.attachFoodAvailability(
+        const diversify = sort === 'recommended' && appliesStoreDiversity(query);
+        const scored = this.attachFoodAvailability(
           await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code })
         );
+        const ranked = diversify ? diversifyByStore(scored) : scored;
         const nowMs = Date.now();
         const slice = await this.attachLikeState(ranked.slice((page - 1) * limit, page * limit));
         const response: PaginatedInventoryItems = total === 0
@@ -5626,7 +5805,7 @@ export class InventoryItemsService {
         return {
           response,
           ranking: {
-            total, candidates, ranked, popularity,
+            total, candidates, ranked, popularity, scored: diversify ? scored : undefined,
             repScore: (i) => this.computeRelevanceScore(i, signals.orderedInventoryIds, signals.orderedItemIds, signals.orderedBrandIds, signals.orderedCategoryIds, nowMs),
           },
         };

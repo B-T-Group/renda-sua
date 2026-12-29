@@ -32,6 +32,8 @@ export interface CatalogPageArgs {
   origin?: { lat: number; lng: number; country: string; state: string; city: string };
   history?: { inv: string[]; item: string[]; brand: string[]; cat: number[] };
   total?: number;
+  /** false turns the store diversity re-rank off, for measurement only. */
+  diversify?: boolean;
 }
 
 export interface CatalogPage {

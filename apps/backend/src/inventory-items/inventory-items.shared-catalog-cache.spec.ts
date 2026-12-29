@@ -53,6 +53,13 @@ function fakeCache() {
       generation += 1;
     },
     getGeneration: jest.fn(async () => generation),
+    get: jest.fn(async (key: string) => store.get(key) ?? null),
+    set: jest.fn(async (key: string, value: string) => {
+      store.set(key, value);
+    }),
+    del: jest.fn(async (key: string) => {
+      store.delete(key);
+    }),
     getOrCompute: jest.fn(async (key: string, compute: () => Promise<unknown>) => {
       const hit = store.get(key);
       if (hit !== undefined) return JSON.parse(hit);
@@ -270,7 +277,7 @@ describe('InventoryItemsService shared catalog candidates cache', () => {
     await a.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
     expect(a.calls.filter((c) => c === 'list')).toHaveLength(4);
     const keys = [...cache.store.keys()];
-    expect(keys.every((k) => k.startsWith('items-candidates:v1:'))).toBe(true);
+    expect(keys.every((k) => k.startsWith('items-candidates:v2:'))).toBe(true);
     expect(keys.some((k) => k.includes(':CM'))).toBe(true);
   });
 
@@ -404,5 +411,113 @@ describe('InventoryItemsService shared catalog candidates cache', () => {
       expect(b.calls.filter((c) => c === 'list')).toHaveLength(0);
       expect(rb.items.every((i) => i.liked === false)).toBe(true);
     });
+  });
+
+  it('shares one candidate snapshot across sorts that fetch the same rows', async () => {
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'relevance' });
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(1);
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'fastest' });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'cheapest' });
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(1);
+    const keys = [...cache.store.keys()];
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toContain(':all:');
+  });
+
+  it('keeps deals and top_rated on a separate candidate set because they require businesses that can accept orders', async () => {
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'relevance' });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'deals' });
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(2);
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'top_rated' });
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(2);
+    const keys = [...cache.store.keys()];
+    expect(keys.some((k) => k.includes(':all:'))).toBe(true);
+    expect(keys.some((k) => k.includes(':accepting:'))).toBe(true);
+  });
+
+  it('serves a stale snapshot immediately and rebuilds it once in the background', async () => {
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(1);
+    const key = [...cache.store.keys()][0];
+    const envelope = JSON.parse(cache.store.get(key)!);
+    envelope.freshUntil = Date.now() - 1000;
+    envelope.staleUntil = Date.now() + 60_000;
+    cache.store.set(key, JSON.stringify(envelope));
+    (s.service as any).catalogCandidatesMemory.clear();
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = (s.service as any).buildCatalogCandidateSnapshot.bind(s.service);
+    const build = jest
+      .spyOn(s.service as any, 'buildCatalogCandidateSnapshot')
+      .mockImplementation(async (params: unknown) => {
+        await gate;
+        return original(params);
+      });
+
+    const started = Date.now();
+    const stale = await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(stale.items.length).toBeGreaterThan(0);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    const second = await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, sort: 'cheapest' });
+    expect(second.items.length).toBeGreaterThan(0);
+    expect(build).toHaveBeenCalledTimes(1);
+
+    release();
+    await (s.service as any).catalogCandidateRefreshes.get(key);
+    const refreshed = JSON.parse(cache.store.get(key)!);
+    expect(refreshed.freshUntil).toBeGreaterThan(Date.now());
+  });
+
+  it('waits for a rebuild only when the candidate cache is empty', async () => {
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    const key = [...cache.store.keys()][0];
+    const envelope = JSON.parse(cache.store.get(key)!);
+    envelope.freshUntil = Date.now() - 10_000;
+    envelope.staleUntil = Date.now() - 1;
+    cache.store.set(key, JSON.stringify(envelope));
+    (s.service as any).catalogCandidatesMemory.clear();
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(2);
+  });
+});
+
+describe('store diversity on Recommended', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => {
+    const r = listing(i + 1, { createdDay: 20 - i });
+    r.business_location.business.id = i < 8 ? 'big' : `b${i}`;
+    return r;
+  });
+  const q: any = { country_code: 'CM', limit: 6, page: 1, discovery: { sort: 'recommended' } };
+  const ids = (r: any) => r.items.map((i: any) => i.id);
+
+  it('applies on the direct and shared paths, consistently across pages', async () => {
+    const { service, calls } = createService({ rows, cache: fakeCache() });
+    const p1 = await service.getInventoryItemsSharedCatalog(q);
+    const p2 = await service.getInventoryItemsSharedCatalog({ ...q, page: 2 });
+    expect(calls.filter((c) => c === 'list')).toHaveLength(1);
+    expect(ids(p1).slice(0, 3)).toEqual(['inv-1', 'inv-2', 'inv-9']);
+    expect(p1.total).toBe(12);
+    expect([...ids(p1), ...ids(p2)]).toEqual(ids(await service.getInventoryItems({ ...q, limit: 12 })));
+    expect(new Set([...ids(p1), ...ids(p2)]).size).toBe(12);
+  });
+
+  it('leaves store-scoped lists and other sorts in plain order', async () => {
+    const { service } = createService({ rows, cache: fakeCache() });
+    const plain = ['inv-1', 'inv-2', 'inv-3'];
+    expect(ids(await service.getInventoryItemsSharedCatalog({ ...q, business_name: 'biz' })).slice(0, 3)).toEqual(plain);
+    expect(ids(await service.getInventoryItemsSharedCatalog({ ...q, discovery: { sort: 'newest' } })).slice(0, 3)).toEqual(plain);
   });
 });

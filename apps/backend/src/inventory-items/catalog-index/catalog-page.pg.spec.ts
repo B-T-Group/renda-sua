@@ -20,7 +20,7 @@ function hav(a: number, b: number, c: number, d: number) {
   const rnd = (n: number) => ((seed = (seed * 48271) % 2147483647) % n);
 
   const page = async (args: object) =>
-    (await f.rows('SELECT result FROM catalog_page($1)', [{ country: 'CM', limit: 100, include_unavailable: true, ...args }]))[0].result;
+    (await f.rows('SELECT result FROM catalog_page($1)', [{ country: 'CM', limit: 100, include_unavailable: true, diversify: false, ...args }]))[0].result;
   const ids = (r: any) => r.rows.map((x: string[]) => x[0]);
 
   /** The original in-memory algorithm over the same inputs. */

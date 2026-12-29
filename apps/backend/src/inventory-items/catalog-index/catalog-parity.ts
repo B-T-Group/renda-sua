@@ -9,6 +9,7 @@ import {
   bayesianRating, firstListedByItem, inStock, marketMeanRating, preferInStockListings, sortDiscovery,
   buildComparator, type DiscoveryNewSort, type PopularityMap,
 } from '../discovery/discovery-sort.util';
+import { diversifyByStore } from '../discovery/store-diversity';
 import type { InventoryItem, PaginatedInventoryItems } from '../inventory-items.service';
 import type { CatalogPage } from './catalog-index.service';
 
@@ -35,6 +36,8 @@ export interface LegacyRanking {
   candidates: InventoryItem[];
   /** One listing per item, in the served order. */
   ranked: InventoryItem[];
+  /** Score order before the store diversity re-rank, when that applies. */
+  scored?: InventoryItem[];
   popularity?: PopularityMap;
   /** Score the original path uses to pick a representative listing. */
   repScore: (item: InventoryItem) => number;
@@ -158,7 +161,7 @@ const STEPS: ParityCause[] = ['rounding', 'freshness_lag', 'market_mean', 'first
 /** Re-ranks the original candidates with acknowledged differences applied the way the index applies them. */
 function rerank(legacy: LegacyRanking, sort: DiscoveryNewSort, inputs: ParityInputs, next: CatalogPage, on: Set<ParityCause>, nowMs: number): InventoryItem[] {
   const stored = (i: InventoryItem): StoredRow | undefined => inputs.rows[i.id];
-  let winners = legacy.ranked;
+  let winners = legacy.scored ?? legacy.ranked;
   if (on.has('representative_tie') || on.has('signal_lag')) {
     const chosen = new Map(next.rows.map(([id, item]) => [item, id]));
     const candidates = new Map(preferInStockListings(legacy.candidates).map((c) => [c.id, c]));
@@ -171,7 +174,7 @@ function rerank(legacy: LegacyRanking, sort: DiscoveryNewSort, inputs: ParityInp
       return lagging && on.has('signal_lag') ? alt : w;
     });
   }
-  const mean = on.has('market_mean') ? inputs.mean : marketMeanRating(legacy.ranked);
+  const mean = on.has('market_mean') ? inputs.mean : marketMeanRating(legacy.scored ?? legacy.ranked);
   const firstListed = firstListedByItem(legacy.candidates);
   if (on.has('first_listed')) {
     for (const w of winners) {
@@ -253,7 +256,10 @@ export function explainOrder(legacy: LegacyRanking, sort: DiscoveryNewSort, inpu
   const window = (items: InventoryItem[]) => pairs(items.slice(offset, offset + limit));
   if (legacy.total !== next.total) return null;
   if (same(window(legacy.ranked), next.rows)) return ['stale_page'];
-  const fits = (on: Set<ParityCause>) => same(window(rerank(legacy, sort, inputs, next, on, nowMs)), next.rows);
+  const fits = (on: Set<ParityCause>) => {
+    const order = rerank(legacy, sort, inputs, next, on, nowMs);
+    return same(window(legacy.scored ? diversifyByStore(order) : order), next.rows);
+  };
   const on = new Set<ParityCause>();
   for (const step of STEPS) {
     on.add(step);

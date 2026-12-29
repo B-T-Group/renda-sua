@@ -202,6 +202,11 @@ export function buildInventoryItemsCacheKey(
  * cached candidate set. `scope` separates legacy and discovery ranking inputs only when they
  * change which rows are fetched (they do not today), so it is normally omitted.
  */
+/** Candidate filter scope: sorts that share a scope fetch identical rows. */
+export function catalogCandidateFilterScope(sort?: string): 'accepting' | 'all' {
+  return sort === 'deals' || sort === 'top_rated' ? 'accepting' : 'all';
+}
+
 export function buildInventoryCatalogCandidatesCacheKey(
   input: Omit<InventoryItemsCacheKeyInput, 'page' | 'limit'> & {
     similarItemIds?: string[];
@@ -209,9 +214,12 @@ export function buildInventoryCatalogCandidatesCacheKey(
 ): string {
   return [
     'items-candidates',
-    'v1',
+    'v2',
     input.generation,
-    input.sort || 'relevance',
+    // Sorts share one candidate set unless the sort changes which rows are fetched:
+    // `deals` and `top_rated` also require business.can_accept_orders. Every other sort
+    // (relevance, fastest, cheapest, discovery modes) ranks the same rows per request.
+    catalogCandidateFilterScope(input.sort),
     ...inventoryItemsFilterKeyParts({
       ...input,
       limit: 0,

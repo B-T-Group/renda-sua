@@ -120,4 +120,92 @@ describe('PaymentMethodFeeConfigService', () => {
       })
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('caps MERCHANT collection fees at the charged amount and leaves PLATFORM uncapped', async () => {
+    db.query.mockResolvedValueOnce([
+      {
+        ...sampleRow,
+        collection_fee_bearer: 'MERCHANT',
+        collection_fee_rate_bps: 250,
+        collection_min_fee: '2',
+        currency: 'USD',
+      },
+    ]);
+    const merchant = await service.computeCollectionFee({
+      countryCode: 'CD',
+      provider: 'pawapay',
+      currency: 'USD',
+      amount: 0.5,
+    });
+    expect(merchant).toMatchObject({
+      bearer: 'MERCHANT',
+      feeAmount: 0.5,
+      netAmount: 0,
+    });
+
+    db.query.mockResolvedValueOnce([
+      {
+        ...sampleRow,
+        collection_fee_bearer: 'PLATFORM',
+        collection_fee_rate_bps: 250,
+        collection_min_fee: '2',
+        currency: 'USD',
+      },
+    ]);
+    const platform = await service.computeCollectionFee({
+      countryCode: 'CD',
+      provider: 'pawapay',
+      currency: 'USD',
+      amount: 0.5,
+    });
+    expect(platform).toMatchObject({
+      bearer: 'PLATFORM',
+      feeAmount: 2,
+      netAmount: 0,
+    });
+  });
+
+  it('fails open when fee lookup throws so checkout stays backward compatible', async () => {
+    db.query.mockRejectedValueOnce(new Error('relation does not exist'));
+    await expect(
+      service.computeCollectionFee({
+        countryCode: 'CM',
+        provider: 'freemopay',
+        currency: 'XAF',
+        amount: 10000,
+      })
+    ).resolves.toBeNull();
+  });
+
+  it('rejects invalid bearers, out-of-range rates, and inverted disbursement caps', async () => {
+    await expect(
+      service.upsertFeeConfig({
+        countryCode: 'CD',
+        provider: 'pawapay',
+        currency: 'USD',
+        collectionFeeBearer: 'AGENT' as any,
+      })
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.upsertFeeConfig({
+        countryCode: 'CD',
+        provider: 'pawapay',
+        currency: 'USD',
+        collectionFeeRateBps: 10001,
+      })
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.upsertFeeConfig({
+        countryCode: 'CD',
+        provider: 'pawapay',
+        currency: 'USD',
+        disbursementMinFee: 8,
+        disbursementMaxFee: 3,
+      })
+    ).rejects.toThrow(BadRequestException);
+
+    expect(db.query).not.toHaveBeenCalled();
+  });
 });
