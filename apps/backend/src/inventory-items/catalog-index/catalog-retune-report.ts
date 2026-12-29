@@ -1,0 +1,67 @@
+import type { InventoryItem } from '../inventory-items.service';
+import type { CompareIndex, CompareTarget } from './catalog-compare';
+
+type Row = [string, string];
+export interface Variety { stores: number; largestStore: number }
+export interface RetuneWindow {
+  size: number;
+  /** Items present in both the previous and the retuned window. */
+  overlap: number;
+  /** Positions holding a different item. */
+  moved: number;
+  before: Variety;
+  after: Variety;
+}
+export interface RetuneReport {
+  total: number;
+  top20: RetuneWindow;
+  top50: RetuneWindow;
+  /** Retuned top 20 with each item's previous position (1-based). */
+  top: Array<{ rank: number; was: number | null; id: string; name?: string; store?: string }>;
+}
+
+function variety(rows: Row[], store: (id: string) => string): Variety {
+  const n = new Map<string, number>();
+  for (const [id] of rows) n.set(store(id), (n.get(store(id)) ?? 0) + 1);
+  return { stores: n.size, largestStore: Math.max(0, ...n.values()) };
+}
+
+export function retuneWindow(before: Row[], after: Row[], n: number, store: (id: string) => string): RetuneWindow {
+  const a = before.slice(0, n);
+  const b = after.slice(0, n);
+  const seen = new Set(a.map(([, item]) => item));
+  const size = Math.max(a.length, b.length);
+  let moved = 0;
+  for (let i = 0; i < size; i++) if (a[i]?.[1] !== b[i]?.[1]) moved++;
+  return { size, overlap: b.filter(([, item]) => seen.has(item)).length, moved, before: variety(a, store), after: variety(b, store) };
+}
+
+export function buildRetuneReport(total: number, before: Row[], after: Row[], candidates: InventoryItem[]): RetuneReport {
+  const byId = new Map<string, any>(candidates.map((c) => [c.id, c]));
+  const store = (id: string) => String(byId.get(id)?.business_location_id ?? id);
+  const was = new Map(before.map(([, item], i) => [item, i + 1]));
+  return {
+    total,
+    top20: retuneWindow(before, after, 20, store),
+    top50: retuneWindow(before, after, 50, store),
+    top: after.slice(0, 20).map(([id, item], i) => ({
+      rank: i + 1, was: was.get(item) ?? null, id,
+      name: byId.get(id)?.item?.name, store: byId.get(id)?.business_location?.business?.name,
+    })),
+  };
+}
+
+/** Offline harness: how the retune changes one request's Recommended list. */
+export async function retuneReport(target: CompareTarget, index: CompareIndex, candidates: InventoryItem[], max = 5000): Promise<RetuneReport> {
+  const { args } = await target.indexed('recommended');
+  const after = await index.comparePage({ ...args, sort: 'recommended', offset: 0, limit: 50 });
+  const wanted = new Set(after.rows.slice(0, 20).map(([, item]) => item));
+  const before: Row[] = [];
+  for (let offset = 0; offset < Math.min(max, after.total); offset += 100) {
+    const p = await index.comparePage({ ...args, sort: 'recommended_legacy', offset, limit: 100, total: after.total });
+    before.push(...p.rows);
+    for (const [, item] of p.rows) wanted.delete(item);
+    if (!wanted.size || p.rows.length < 100) break;
+  }
+  return buildRetuneReport(after.total, before, after.rows, candidates);
+}

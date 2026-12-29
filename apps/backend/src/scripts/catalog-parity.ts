@@ -119,6 +119,19 @@ async function main() {
     }
     entry.top50 = gate;
 
+    entry.retune = {};
+    for (const c of cases.filter((c) => c.sort === 'recommended' && ['all', 'located'].includes(c.name))) {
+      region = c.region;
+      const rep = await service.catalogRetuneReport(c.query, candidates);
+      if (!rep) continue;
+      entry.retune[c.name] = rep;
+      for (const k of ['top20', 'top50'] as const) {
+        const x = rep[k];
+        console.log(`  ${market} retune ${c.name} ${k}: overlap ${x.overlap}/${x.size}, moved ${x.moved}, stores ${x.before.stores}->${x.after.stores}, largest store ${x.before.largestStore}->${x.after.largestStore}`);
+      }
+    }
+    region = undefined;
+
     const runs = Number(opt.timings);
     if (runs > 0) {
       const located = cases.find((c) => c.name === 'located');
