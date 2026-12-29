@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { listingRankSignals } from '../../catalog-experience/catalog-listing-rank';
-import { scoreCatalogCandidate } from '../../catalog-experience/catalog-ranking.weights';
+import { scoreRecommended } from '../../catalog-experience/photo-quality';
 import { firstListedByItem, marketMeanRating, sortDiscovery, type DiscoveryNewSort } from '../discovery/discovery-sort.util';
 import { diversifyByStore } from '../discovery/store-diversity';
 import { InventoryItemsService } from '../inventory-items.service';
@@ -22,7 +22,7 @@ function legacy(items: any[], sort: DiscoveryNewSort, extra: Partial<LegacyRanki
   const candidates = extra.candidates ?? items;
   const mean = marketMeanRating(items);
   const ranked = sortDiscovery(items, sort, { firstListed: firstListedByItem(candidates), ratingMean: mean, popularity: extra.popularity,
-    blendScore: new Map(items.map((i) => [i.item_id, scoreCatalogCandidate(listingRankSignals(i, 0, { ratingMean: mean }))])) });
+    blendScore: new Map(items.map((i) => [i.item_id, scoreRecommended(listingRankSignals(i, 0, { ratingMean: mean }), extra.photos?.get(i.item_id))])) });
   return { total: items.length, candidates, ranked, repScore: () => 1, ...extra };
 }
 const row = (i: any, o: Partial<Record<number, unknown>> = {}): StoredRow => {
@@ -94,6 +94,14 @@ describe('explaining differences', () => {
     const l = { ...base, scored: base.ranked, ranked: diversifyByStore(base.ranked) };
     expect(l.ranked.map((i) => i.id)).toEqual(['i-a', 'i-b', 'i-c', 'i-d']);
     expect(explain(l, 'recommended', inputs(items, 0, { 'i-d': { 10: NOW - 3600_000 } }), [items[0], items[1], items[3], items[2]])).toContain('freshness_lag');
+  });
+
+  it('uses photo quality and explains a stale photo score', () => {
+    const items = [item('a', { viewsCount: 1 }), item('b')];
+    const l = legacy(items, 'recommended', { photos: new Map([['t-a', 50]]) });
+    expect(l.ranked[0].id).toBe('i-b');
+    expect(explain(l, 'recommended', inputs(items, 0, { 'i-a': { 13: 100 } }), items)).toBeNull();
+    expect(explain(l, 'recommended', inputs(items, 0, { 'i-a': { 12: ['photo'], 13: 100 } }), items)).toEqual(['signal_lag']);
   });
 
   it('accepts lagging signals only with recent source activity', () => {

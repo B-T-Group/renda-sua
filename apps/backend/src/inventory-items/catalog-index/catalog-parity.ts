@@ -4,7 +4,8 @@
  * counts against parity; the retune's effect is reported on its own.
  */
 import { listingRankSignals } from '../../catalog-experience/catalog-listing-rank';
-import { CATALOG_RANKING_WEIGHTS, scoreCatalogCandidate } from '../../catalog-experience/catalog-ranking.weights';
+import { scoreRecommended, type PhotoQualityMap } from '../../catalog-experience/photo-quality';
+import { CATALOG_RANKING_WEIGHTS } from '../../catalog-experience/catalog-ranking.weights';
 import {
   bayesianRating, firstListedByItem, inStock, marketMeanRating, preferInStockListings, sortDiscovery,
   buildComparator, type DiscoveryNewSort, type PopularityMap,
@@ -15,12 +16,13 @@ import type { CatalogPage } from './catalog-index.service';
 
 export const paritySort = (sort: DiscoveryNewSort) => (sort === 'recommended' ? 'recommended_legacy' : sort);
 
-type LagSignal = 'views' | 'rating' | 'sales' | 'deal';
+type LagSignal = 'views' | 'rating' | 'sales' | 'deal' | 'photo';
 /** One stored listing, as returned by catalog_parity_inputs. */
 export type StoredRow = [
   stock: number, views: number, promoted: boolean, ratingCount: number, avg: number | null,
   d30: number, d90: number, listedMs: number, legacyKey: number, multi: boolean,
   refreshedMs: number, buyerPrice: number, lag: LagSignal[],
+  photo?: number | null, photoKeys?: [key: number, neutralKey: number, legacyGap: number] | null,
 ];
 export interface ParityInputs {
   mean: number;
@@ -39,6 +41,7 @@ export interface LegacyRanking {
   /** Score order before the store diversity re-rank, when that applies. */
   scored?: InventoryItem[];
   popularity?: PopularityMap;
+  photos?: PhotoQualityMap;
   /** Score the original path uses to pick a representative listing. */
   repScore: (item: InventoryItem) => number;
 }
@@ -195,6 +198,7 @@ function rerank(legacy: LegacyRanking, sort: DiscoveryNewSort, inputs: ParityInp
       avg: lag('rating') ? s![4] : w.avg_rating,
       count: lag('rating') ? s![3] : w.rating_count,
       pop: lag('sales') ? { d30: s![5], d90: s![6] } : pop,
+      photo: lag('photo') ? s![13] : legacy.photos?.get(w.item_id),
       local: sig.local ?? 0,
       fresh: sig.freshness ?? 0,
     };
@@ -226,12 +230,12 @@ function rerank(legacy: LegacyRanking, sort: DiscoveryNewSort, inputs: ParityInp
       rating: bayes === null ? 0 : Math.max(0, Math.min(1, bayes / 5)),
     };
     if (quant) {
-      let key = Math.round(scoreCatalogCandidate(parts) * 1e6);
+      let key = Math.round(scoreRecommended(parts, x.photo) * 1e6);
       // Float rounding at the last digit is noise, not a different score.
       if (x.s && Math.abs(x.s[8] - key) <= 1) key = x.s[8];
       score.set(w.id, key + Math.round(CATALOG_RANKING_WEIGHTS.local * x.local * 1e6));
     } else {
-      score.set(w.id, scoreCatalogCandidate({ ...parts, local: x.local }));
+      score.set(w.id, scoreRecommended({ ...parts, local: x.local }, x.photo));
     }
   }
   return [...winners].sort((a, b) => {
