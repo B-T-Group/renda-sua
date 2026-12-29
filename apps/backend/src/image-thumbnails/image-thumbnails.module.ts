@@ -8,6 +8,8 @@ import { ImageThumbnailsInternalController } from './image-thumbnails-internal.c
 import { ImageThumbnailsQueueService } from './image-thumbnails-queue.service';
 import { ImageThumbnailsService } from './image-thumbnails.service';
 
+import { PhotoQualityWorkerService } from './photo-quality-worker.service';
+
 @Module({
   imports: [HasuraModule, AwsModule, AdminAuthModule],
   controllers: [ImageThumbnailsController, ImageThumbnailsInternalController],
@@ -15,6 +17,7 @@ import { ImageThumbnailsService } from './image-thumbnails.service';
     ImageThumbnailsQueueService,
     ImageThumbnailsService,
     ImageThumbnailsCronService,
+    PhotoQualityWorkerService,
   ],
   exports: [ImageThumbnailsService],
 })

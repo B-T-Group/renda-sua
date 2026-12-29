@@ -136,6 +136,18 @@ async function main() {
       }
     }
     region = undefined;
+    const all = cases.find((c) => c.sort === 'recommended' && c.name === 'all');
+    if (all) {
+      const ph = await service.catalogPhotoReport(all.query, candidates).catch((e) => { console.log(`  ${market} photo: unavailable (${String(e?.message ?? e).slice(0, 120)})`); return null; });
+      if (ph) {
+        entry.photo = ph;
+        console.log(`  ${market} photo: scored ${ph.scored}/${ph.total}, below neutral ${ph.penalised}`);
+        for (const s of ['legacy', 'retuned'] as const) {
+          const e = ph[s];
+          console.log(`  ${market} photo ${s}: gained ${e.gained}, lost ${e.lost}, top20 overlap ${e.top20.overlap}, moved ${e.top20.moved}, businesses ${e.top20.before.businesses}->${e.top20.after.businesses}, largest ${e.top20.before.largestBusiness}->${e.top20.after.largestBusiness}`);
+        }
+      }
+    }
 
     const runs = Number(opt.timings);
     if (runs > 0) {

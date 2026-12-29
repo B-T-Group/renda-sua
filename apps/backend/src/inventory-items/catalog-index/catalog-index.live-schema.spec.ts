@@ -37,6 +37,17 @@ const url = process.env.HASURA_GRAPHQL_URL;
     expect((await call(documents.CATALOG_PARITY_INPUTS, { args }, 'user')).errors).toBeDefined();
   });
 
+  it('runs the photo quality functions for admins only', async () => {
+    const map = await call(documents.CATALOG_PHOTO_SCORES, { args: {} });
+    expect(map.errors).toBeUndefined();
+    expect(map.data.catalog_photo_scores_map[0].result).toEqual({ scores: {} });
+    const q = await call(documents.CATALOG_PHOTO_QUEUE, { args: { op: 'claim', limit: 1 } });
+    expect(q.errors).toBeUndefined();
+    expect(q.data.catalog_photo_queue[0].result).toEqual({ rows: [] });
+    expect((await call(documents.CATALOG_PHOTO_QUEUE, { args: { op: 'claim' } }, 'business')).errors).toBeDefined();
+    expect((await call(documents.CATALOG_PHOTO_SCORES, { args: {} }, 'user')).errors).toBeDefined();
+  });
+
   it('is hidden from client roles', async () => {
     for (const role of ['user', 'business', 'client']) {
       const body = await call(documents.CATALOG_SYNC_TICK, { batch: 10 }, role);

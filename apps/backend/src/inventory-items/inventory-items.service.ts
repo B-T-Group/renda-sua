@@ -1,5 +1,6 @@
 import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
+import { photoReport } from './catalog-index/catalog-photo-report';
 import { retuneReport } from './catalog-index/catalog-retune-report';
 import { appliesStoreDiversity, diversifyByStore } from './discovery/store-diversity';
 import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
@@ -93,7 +94,7 @@ import {
   type ExportStoresPage,
 } from './export-stores.util';
 import { listingRankSignals } from '../catalog-experience/catalog-listing-rank';
-import { scoreCatalogCandidate } from '../catalog-experience/catalog-ranking.weights';
+import { scoreRecommended, type PhotoQualityMap } from '../catalog-experience/photo-quality';
 import {
   isPromotionActiveAt,
   type InventoryListingPromotion,
@@ -3572,6 +3573,7 @@ export class InventoryItemsService implements OnModuleInit {
     country?: string;
     /** Recommended only: spread items of one business across the list. */
     diversify?: boolean;
+    photos?: PhotoQualityMap;
   }): Promise<InventoryItem[]> {
     const { items, mode, clientId, relevanceSignals, semanticScores, country } =
       input;
@@ -3599,12 +3601,13 @@ export class InventoryItemsService implements OnModuleInit {
       mode === 'popular'
         ? await this.discoverySignals?.getPopularity(country)
         : undefined;
+    const photos = mode === 'recommended' ? input.photos ?? (await this.discoverySignals?.getPhotoQuality()) : undefined;
     const blendScore =
       mode === 'recommended'
         ? new Map(
             winners.map((w) => [
               w.item_id,
-              scoreCatalogCandidate(listingRankSignals(w, 0, { ratingMean })),
+              scoreRecommended(listingRankSignals(w, 0, { ratingMean }), photos?.get(w.item_id)),
             ])
           )
         : undefined;
@@ -5706,6 +5709,12 @@ export class InventoryItemsService implements OnModuleInit {
     return target && this.catalogIndex ? retuneReport(target, this.catalogIndex, candidates) : null;
   }
 
+  /** Offline parity harness: effect of photo quality on one unlocated request. */
+  async catalogPhotoReport(query: GetInventoryItemsQuery, candidates: InventoryItem[]) {
+    const target = await this.catalogCompareTarget({ ...query, discovery: { sort: 'recommended' } });
+    return target && this.catalogIndex ? photoReport(target, this.catalogIndex, candidates) : null;
+  }
+
   /** Offline parity harness: every listing the original path considers for a request. */
   async catalogCompareCandidates(query: GetInventoryItemsQuery): Promise<InventoryItem[]> {
     const target = await this.catalogCompareTarget(query);
@@ -5788,8 +5797,9 @@ export class InventoryItemsService implements OnModuleInit {
           this.applyHaversineDistanceForRanking(mapped.map((i) => this.attachDealAndViews(i, views, deals)), origin, region)
         );
         const diversify = sort === 'recommended' && appliesStoreDiversity(query);
+        const photos = sort === 'recommended' ? await this.discoverySignals?.getPhotoQuality() : undefined;
         const scored = this.attachFoodAvailability(
-          await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code })
+          await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code, photos })
         );
         const ranked = diversify ? diversifyByStore(scored) : scored;
         const nowMs = Date.now();
@@ -5805,7 +5815,7 @@ export class InventoryItemsService implements OnModuleInit {
         return {
           response,
           ranking: {
-            total, candidates, ranked, popularity, scored: diversify ? scored : undefined,
+            total, candidates, ranked, popularity, photos, scored: diversify ? scored : undefined,
             repScore: (i) => this.computeRelevanceScore(i, signals.orderedInventoryIds, signals.orderedItemIds, signals.orderedBrandIds, signals.orderedCategoryIds, nowMs),
           },
         };

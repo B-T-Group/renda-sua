@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { PhotoQualityMap } from '../../catalog-experience/photo-quality';
+import { CATALOG_PHOTO_SCORES } from '../catalog-index/catalog-index.queries';
 import { HasuraSystemService } from '../../hasura/hasura-system.service';
 import type { PopularityMap } from './discovery-sort.util';
 
@@ -21,6 +23,8 @@ export const POPULARITY_SHORT_WINDOW_DAYS = 30;
 const CHUNK = 2000;
 const MAX_ROWS = 20_000;
 const TTL_MS = 10 * 60 * 1000;
+const PHOTO_TTL_MS = 5 * 60 * 1000;
+const PHOTO_RETRY_MS = 60 * 1000;
 const MS_PER_DAY = 86_400_000;
 
 const POPULARITY_GQL = `
@@ -43,7 +47,34 @@ export class DiscoverySignalsService {
   private readonly cache = new Map<string, { at: number; value: PopularityMap }>();
   private readonly inflight = new Map<string, Promise<PopularityMap>>();
 
+  private photos: PhotoQualityMap = new Map();
+  private photosUntil = 0;
+  private photosLoading: Promise<PhotoQualityMap> | null = null;
+  private photosLoaded = false;
+
   constructor(private readonly hasura: HasuraSystemService) {}
+
+  /** Primary-photo scores below neutral. Cached per process; stale values serve while refreshing. */
+  async getPhotoQuality(nowMs: number = Date.now()): Promise<PhotoQualityMap> {
+    if (nowMs < this.photosUntil) return this.photos;
+    this.photosLoading ??= this.hasura
+      .executeQuery<{ catalog_photo_scores_map: Array<{ result: { scores: Record<string, number> } }> }>(CATALOG_PHOTO_SCORES, { args: {} })
+      .then((res) => {
+        this.photos = new Map(Object.entries(res?.catalog_photo_scores_map?.[0]?.result?.scores ?? {}));
+        this.photosUntil = nowMs + PHOTO_TTL_MS;
+        return this.photos;
+      })
+      .catch((e: any) => {
+        this.logger.warn(`Photo quality signal skipped: ${e?.message ?? e}`);
+        this.photosUntil = nowMs + PHOTO_RETRY_MS;
+        return this.photos;
+      })
+      .finally(() => {
+        this.photosLoaded = true;
+        this.photosLoading = null;
+      });
+    return this.photosLoaded ? this.photos : this.photosLoading;
+  }
 
   async getPopularity(
     country: string | undefined,
