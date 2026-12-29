@@ -1,4 +1,5 @@
-import { CatalogIndexService } from './catalog-index/catalog-index.service';
+import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
+import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
 import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
 import {
   HttpException,
@@ -3097,7 +3098,9 @@ export class InventoryItemsService {
       state?: string;
       query: GetInventoryItemsQuery;
     },
-    sort: DiscoveryNewSort
+    sort: DiscoveryNewSort,
+    /** Parity comparisons only: picks with another index order and reports the arguments. */
+    compare?: { sort: string; args?: CatalogPageArgs }
   ): Promise<PaginatedInventoryItems> {
     const { where, page, limit, clientId, query: q, state } = params;
     const index = this.catalogIndex as CatalogIndexService;
@@ -3109,7 +3112,7 @@ export class InventoryItemsService {
       // History only decides which store represents a multi-store item.
       locationId || !clientId ? null : this.getRelevanceSignalsFromPastOrders(clientId),
     ]);
-    const picked = await index.page({
+    const args: CatalogPageArgs = {
       country: params.country_code as string,
       lane: 'shop',
       sort,
@@ -3137,7 +3140,9 @@ export class InventoryItemsService {
           cat: [...history.orderedCategoryIds],
         },
       }),
-    });
+    };
+    if (compare) compare.args = args;
+    const picked = compare ? await index.comparePage({ ...args, sort: compare.sort }) : await index.page(args);
     const { total } = picked;
     if (total === 0) return { items: [], total: 0, page, limit, totalPages: 0 };
 
@@ -5503,6 +5508,128 @@ export class InventoryItemsService {
       );
     });
     return sorted;
+  }
+
+  /** After a list response: maybe compare it with the index in the background. Never throws. */
+  shadowCompareCatalog(query: GetInventoryItemsQuery, served: PaginatedInventoryItems, servedMs: number): void {
+    try {
+      if (!this.catalogIndex?.wantsShadow({ query, country: query.country_code, state: query.state, page: served.page, limit: served.limit, discovery: query.discovery })) return;
+      void this.catalogIndex.runShadow(() => this.catalogCompareTarget(query), served, servedMs);
+    } catch {
+      // Shadow comparison must never affect a served response.
+    }
+  }
+
+  /** Offline parity harness: both paths for one request, on any market. Null when not covered. */
+  async compareCatalogPaths(query: GetInventoryItemsQuery, options: { walk?: boolean } = {}) {
+    const target = await this.catalogCompareTarget(query);
+    if (!target || !this.catalogIndex) return null;
+    return options.walk ? compareWalk(target, this.catalogIndex) : comparePage(target, this.catalogIndex);
+  }
+
+  /** Offline parity harness: every listing the original path considers for a request. */
+  async catalogCompareCandidates(query: GetInventoryItemsQuery): Promise<InventoryItem[]> {
+    const target = await this.catalogCompareTarget(query);
+    return target ? (await target.legacy()).ranking.candidates : [];
+  }
+
+  /** Offline parity harness: times each path directly, whichever serves traffic. */
+  async timeCatalogPaths(query: GetInventoryItemsQuery): Promise<{ oldMs: number; newMs: number } | null> {
+    const target = await this.catalogCompareTarget(query);
+    if (!target?.legacyPage) return null;
+    let t = Date.now();
+    await target.legacyPage();
+    const oldMs = Date.now() - t;
+    t = Date.now();
+    await target.indexed(target.sort);
+    return { oldMs, newMs: Date.now() - t };
+  }
+
+  private async catalogCompareTarget(query: GetInventoryItemsQuery): Promise<CompareTarget | null> {
+    const index = this.catalogIndex;
+    if (!index) return null;
+    const page = query.page ?? 1;
+    const limit = this.clampInventoryListLimit(query.limit);
+    const { country_code, state, clientId } = await this.resolveInventoryListGeo(query);
+    const sort = index.comparableSort({ query, country: country_code, state, page, limit, discovery: query.discovery });
+    if (!sort) return null;
+    // Mirrors the browse arguments of getInventoryItems.
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: query.include_unavailable ?? false,
+      category: query.category,
+      subcategory: query.subcategory,
+      location_name: query.location_name,
+      business_name: query.business_name,
+      brand: query.brand,
+      min_price: query.min_price,
+      max_price: query.max_price,
+      currency: query.currency,
+      business_location_id: query.business_location_id,
+      business_id: query.business_id,
+      country_code,
+      state,
+      collection: query.collection,
+      food_only: false,
+      requireCanAcceptOrders: false,
+      ownerPreview: false,
+      export_only: false,
+      includeExportListings: false,
+      includeExportInSearch: false,
+    });
+    if ('unsupported' in built) return null;
+    const params = {
+      where: built.where, storeWhere: null, includeStoreMatches: false, page, limit,
+      sort: 'relevance' as InventorySortMode, food_only: false, clientId, country_code, state, query,
+      discovery: { sort }, legacyOnly: true,
+    };
+    return {
+      country: country_code as string, sort, page, limit,
+      legacyPage: () => this.assembleInventoryListPage(params),
+      indexed: async (indexSort) => {
+        const compare: { sort: string; args?: CatalogPageArgs } = { sort: indexSort };
+        const response = await this.assembleIndexedListPage(params, sort, compare);
+        return { response, args: compare.args! };
+      },
+      // Keeps the full ranking, which the served path discards.
+      legacy: async () => {
+        const total = await this.countDistinctCatalogItemIds(params.where);
+        const raw = total ? await this.fetchAllCatalogInventoryRows(params.where) : [];
+        const mapped = await this.attachPaymentsEnabledToItemsAsync(raw.map((r) => this.mapItemTagsToTags(r)));
+        const ids = mapped.map((i) => i.id);
+        const [views, deals, signals, origin, popularity] = await Promise.all([
+          this.getViewCountsByInventoryIds(ids),
+          this.getActiveDealsByInventoryIds(ids),
+          this.getRelevanceSignalsFromPastOrders(clientId),
+          this.resolveTopLocationsOrigin(query),
+          sort === 'popular' ? this.discoverySignals?.getPopularity(country_code) : undefined,
+        ]);
+        const region = origin ? await this.resolveShopperRegion(query) : null;
+        const candidates = await this.attachRatingAggregates(
+          this.applyHaversineDistanceForRanking(mapped.map((i) => this.attachDealAndViews(i, views, deals)), origin, region)
+        );
+        const ranked = this.attachFoodAvailability(
+          await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code })
+        );
+        const nowMs = Date.now();
+        const slice = await this.attachLikeState(ranked.slice((page - 1) * limit, page * limit));
+        const response: PaginatedInventoryItems = total === 0
+          ? { items: [], total: 0, page, limit, totalPages: 0 }
+          : {
+              items: slice.map((i) => ({ ...i, ...trustSignals(i, nowMs) })),
+              total, page, limit, totalPages: Math.ceil(total / limit),
+              discovery: { sort, sort_control: sortControlState(total) },
+              matched_stores: undefined,
+            };
+        return {
+          response,
+          ranking: {
+            total, candidates, ranked, popularity,
+            repScore: (i) => this.computeRelevanceScore(i, signals.orderedInventoryIds, signals.orderedItemIds, signals.orderedBrandIds, signals.orderedCategoryIds, nowMs),
+          },
+        };
+      },
+    };
   }
 
   /** Public rentals catalog shares the same geo rules as inventory. */

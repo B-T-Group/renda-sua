@@ -49,3 +49,23 @@ export function catalogIndexCacheSuffix(
 ): string {
   return country && markets.has(country) ? '_idx' : '';
 }
+
+export interface ShadowConfig {
+  /** Share of eligible requests compared in the background. */
+  rate: number;
+  /** Minimum gap between two comparisons in one process. */
+  minIntervalMs: number;
+}
+
+/** Background shadow sampling for markets not switched yet. Changed only by deploy. */
+export function catalogShadowConfig(env: Record<string, string | undefined> = process.env): ShadowConfig {
+  // Only deployed backends sample; tests, CI and local runs stay off.
+  if (env.JEST_WORKER_ID || env.CI || env.NODE_ENV === 'test') return { rate: 0, minIntervalMs: 0 };
+  const deployed = (env.DEPLOYMENT_ENV ?? '').trim().toLowerCase();
+  if (deployed === 'development') return { rate: 0.25, minIntervalMs: 5_000 };
+  if (deployed === 'production') return { rate: 0.02, minIntervalMs: 60_000 };
+  return { rate: 0, minIntervalMs: 0 };
+}
+
+/** Every market is covered by shadow comparison. */
+export const ALL_MARKETS = { has: () => true } as unknown as ReadonlySet<string>;

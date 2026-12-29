@@ -27,3 +27,4 @@
 - "!include public_close_decline_refund.yaml"
 - "!include public_catalog_sync_tick.yaml"
 - "!include public_catalog_page.yaml"
+- "!include public_catalog_parity_inputs.yaml"

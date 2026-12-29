@@ -14,3 +14,11 @@ export const CATALOG_PAGE = `
     }
   }
 `;
+
+export const CATALOG_PARITY_INPUTS = `
+  query CatalogParityInputs($args: jsonb!) {
+    catalog_parity_inputs(args: { p_args: $args }) {
+      result
+    }
+  }
+`;
