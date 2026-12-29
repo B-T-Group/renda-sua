@@ -6,3 +6,11 @@ export const CATALOG_SYNC_TICK = `
     }
   }
 `;
+
+export const CATALOG_PAGE = `
+  query CatalogPage($args: jsonb!) {
+    catalog_page(args: { p_args: $args }) {
+      result
+    }
+  }
+`;

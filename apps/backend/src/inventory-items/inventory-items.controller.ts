@@ -1,3 +1,4 @@
+import { catalogIndexCacheSuffix } from './catalog-index/catalog-index.rollout';
 import {
   Controller,
   Get,
@@ -910,7 +911,9 @@ export class InventoryItemsController {
           page: processedQuery.page,
           limit: clampedLimit,
           // Flag-on responses carry extra fields and a different order: never share a cache entry.
-          sort: discoverySort ? `d_${discoverySort}` : sort,
+          sort: discoverySort
+            ? `d_${discoverySort}${catalogIndexCacheSuffix(processedQuery.country_code)}`
+            : sort,
           search: processedQuery.search,
           category: processedQuery.category,
           subcategory: processedQuery.subcategory,
