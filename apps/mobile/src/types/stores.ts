@@ -1,3 +1,4 @@
+import type { MerchantPresence } from '../utils/merchantPresence';
 export interface CatalogStore {
   business_location_id: string;
   business_id: string;
@@ -8,6 +9,9 @@ export interface CatalogStore {
   is_verified: boolean;
   can_accept_orders: boolean;
   orders_paused?: boolean;
+  /** Detail responses only. */
+  presence?: MerchantPresence | null;
+  may_delay_confirmation?: boolean;
   is_storefront_visible: boolean;
   is_partner?: boolean;
   distance_meters?: number | null;

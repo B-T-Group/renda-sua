@@ -1,3 +1,4 @@
+import type { MerchantPresence } from '../utils/merchantPresence';
 /** Public catalog row from GET /inventory-items (aligned with web `InventoryItem`). */
 import type {
   InventoryVariantPriceOverride,
@@ -31,6 +32,7 @@ export interface CatalogInventoryItem {
    * header). Sent only when the item offers pickup; absent means unknown.
    */
   store_fulfillment?: StoreFulfillmentSummary | null;
+  presence?: MerchantPresence | null;
   deal_end_at?: string;
   /** False when MoMo location phone is missing or unverified. */
   payments_enabled?: boolean;

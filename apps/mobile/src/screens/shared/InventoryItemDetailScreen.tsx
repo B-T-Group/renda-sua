@@ -1,3 +1,4 @@
+import { MerchantPresenceLine, useMerchantPresence } from '../../components/store/MerchantPresenceLine';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -259,6 +260,8 @@ function InventoryItemDetailScreen() {
   });
 
   const firstBlocker = preflightConfig?.blocking_errors?.[0]?.message ?? null;
+  const sellerPresence = item?.item?.export_available === true ? null : item?.presence;
+  const sellerPresenceNow = useMerchantPresence(sellerPresence, 'item');
 
   const isGuest = !auth.isAuthenticated;
   const defaultVariantLabel = t('orders.variant.defaultOption', 'Default');
@@ -1113,11 +1116,12 @@ function InventoryItemDetailScreen() {
                 ).navigate('StoreDetail', storeDetailParams(loc.id, isFood));
               }}
               accessibilityRole="button"
-              accessibilityLabel={t(
-                'stores.openStoreA11y',
-                'Open store {{name}}',
-                { name: shipLine }
-              )}
+              accessibilityLabel={[
+                t('stores.openStoreA11y', 'Open store {{name}}', { name: shipLine }),
+                sellerPresenceNow?.label,
+              ]
+                .filter(Boolean)
+                .join('. ')}
             >
               <MaterialCommunityIcons
                 name="storefront-outline"
@@ -1141,6 +1145,7 @@ function InventoryItemDetailScreen() {
                 >
                   {shipLine}
                 </Text>
+                <MerchantPresenceLine presence={sellerPresence} surface="item" style={{ marginTop: 4 }} />
               </View>
             </Pressable>
             {loc.id ? (
@@ -1385,6 +1390,7 @@ function InventoryItemDetailScreen() {
         resolvedVerificationMethod={preflightConfig?.verification_method ?? null}
         resolvingCheckout={preflightLoading}
         preflightBlocker={firstBlocker}
+        mayDelayConfirmation={preflightConfig?.groups?.[0]?.may_delay_confirmation === true}
       />
     </View>
   );

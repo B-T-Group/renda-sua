@@ -81,6 +81,7 @@ import PlacingOrderOverlay from '../common/PlacingOrderOverlay';
 import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
 import DiasporaCheckoutBanner from '../checkout/DiasporaCheckoutBanner';
 import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
+import { CheckoutDelayNotes } from '../store/MerchantPresenceLine';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import PayerChargeSummary from '../checkout/PayerChargeSummary';
 import RecipientDetailsSection from '../checkout/RecipientDetailsSection';
@@ -2084,6 +2085,8 @@ const CheckoutPage: React.FC = () => {
               />
             </Box>
           )}
+
+          <CheckoutDelayNotes groups={checkoutPreflight?.groups} sx={{ mb: 2 }} />
 
           {ageConfirmationRequired ? (
             <AlcoholAgeConfirm

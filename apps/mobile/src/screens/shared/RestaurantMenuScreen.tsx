@@ -40,6 +40,7 @@ import {
   fetchPublicInventoryItemById,
 } from '../../services/inventoryItemsApi';
 import { formatNextOpening } from '../../utils/foodAvailability';
+import { MerchantDelayNote, MerchantPresenceLine } from '../../components/store/MerchantPresenceLine';
 import { formatMoney } from '../../utils/money';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { formatStoreTime, storeHoursRows, storeTodayDay } from '../../utils/storeHeader';
@@ -468,6 +469,8 @@ function MenuHeader({
               </Pressable>
             ) : null}
         </View>
+          <MerchantPresenceLine presence={restaurant.presence} style={{ marginTop: 6 }} />
+          <MerchantDelayNote source={restaurant} style={{ marginTop: 6 }} />
         </View>
         {modes.length > 1 ? (
           <View

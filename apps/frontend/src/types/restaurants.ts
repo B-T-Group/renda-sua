@@ -1,3 +1,4 @@
+import type { MerchantPresence } from '../utils/merchantPresence';
 import type { FoodAvailability } from './food';
 import type { OperatingHours } from '../utils/operatingHours';
 
@@ -55,6 +56,9 @@ export interface RestaurantRow {
   is_verified: boolean;
   can_accept_orders: boolean;
   orders_paused?: boolean;
+  /** Detail responses only. */
+  presence?: MerchantPresence | null;
+  may_delay_confirmation?: boolean;
   is_open_now: boolean | null;
   next_change: RestaurantNextChange | null;
   timezone: string | null;
