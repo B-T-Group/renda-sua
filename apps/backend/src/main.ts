@@ -34,6 +34,7 @@ import {
   resolveTrustProxy,
 } from './common/utils/resolve-trust-proxy';
 import { initSentry } from './instrument';
+import { createResponseCompression } from './common/http/response-compression';
 
 /** Load apps/backend .env files before Secrets Manager so local overrides can win. */
 function loadLocalEnvFiles(): void {
@@ -173,6 +174,10 @@ async function bootstrap() {
   app.use(json({ limit: JSON_BODY_LIMIT }));
   app.use(urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
   app.use(cookieParser());
+  // gzip/brotli for JSON and other compressible responses over 1 KB. Lightsail's load
+  // balancer does not compress, so this is the only compression hop. Streams, already
+  // encoded responses and binary downloads are skipped (see response-compression.ts).
+  app.use(createResponseCompression());
 
   // Use Winston as the NestJS logger
   app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
