@@ -109,6 +109,18 @@ interface ExistingCountrySnapshot {
   hasOrdersOrWallets: boolean;
 }
 
+interface SupportedCountryStateUpsert {
+  countryCode: string;
+  countryName: string;
+  region: string;
+  currency: string;
+  serviceStatus: string;
+  deliveryEnabled: boolean;
+  isLive: boolean;
+  actorUserId: string | null;
+  overwrite: boolean;
+}
+
 @Injectable()
 export class CountryOnboardingWizardService {
   private readonly logger = new Logger(CountryOnboardingWizardService.name);
@@ -844,7 +856,7 @@ export class CountryOnboardingWizardService {
         [countryCode]
       ),
       query<Record<string, any>>(
-        `SELECT id, state_code, state_name, currency_code, service_status, delivery_enabled
+        `SELECT id, state_name, currency_code, service_status, delivery_enabled
          FROM public.supported_country_states WHERE TRIM(country_code) = $1 ORDER BY state_name ASC`,
         [countryCode]
       ),
@@ -1219,6 +1231,62 @@ export class CountryOnboardingWizardService {
     };
   }
 
+  private async upsertSupportedCountryState(
+    query: DatabaseQuery,
+    row: SupportedCountryStateUpsert
+  ): Promise<void> {
+    const values = [
+      row.countryCode,
+      row.countryName,
+      row.region,
+      row.currency,
+      row.serviceStatus,
+      row.deliveryEnabled,
+      row.isLive,
+      row.actorUserId,
+    ];
+    if (row.overwrite) {
+      await this.updateSupportedCountryState(query, values);
+    }
+    await this.insertSupportedCountryStateIfMissing(query, values);
+  }
+
+  private async updateSupportedCountryState(
+    query: DatabaseQuery,
+    values: unknown[]
+  ): Promise<void> {
+    await query(
+      `UPDATE public.supported_country_states SET
+         country_name = $2,
+         currency_code = $4,
+         service_status = $5,
+         delivery_enabled = $6,
+         launch_date = COALESCE(launch_date, CASE WHEN $7 THEN CURRENT_DATE ELSE NULL END),
+         updated_by = $8,
+         updated_at = NOW()
+       WHERE TRIM(country_code) = $1 AND state_name = $3`,
+      values
+    );
+  }
+
+  private async insertSupportedCountryStateIfMissing(
+    query: DatabaseQuery,
+    values: unknown[]
+  ): Promise<void> {
+    await query(
+      `INSERT INTO public.supported_country_states (
+         country_code, country_name, state_name, currency_code,
+         service_status, delivery_enabled, launch_date, created_by, updated_by
+       )
+       SELECT $1, $2, $3, $4, $5, $6, CASE WHEN $7 THEN CURRENT_DATE ELSE NULL END, $8, $8
+       WHERE NOT EXISTS (
+         SELECT 1 FROM public.supported_country_states
+         WHERE TRIM(country_code) = $1 AND state_name = $3
+       )`,
+      values
+    );
+  }
+
   private async applyUpserts(
     query: DatabaseQuery,
     input: ReturnType<CountryOnboardingWizardService['normalizeInput']>,
@@ -1302,41 +1370,20 @@ export class CountryOnboardingWizardService {
       );
     }
 
-    // 2. supported_country_states (non-destructive upsert)
+    // 2. supported_country_states (non-destructive upsert by state_name;
+    //    state_code was dropped in 1760277027624 and has no unique replacement)
     for (const region of input.regions) {
-      const stateCode = region.slice(0, 50);
-      await query(
-        overwrite
-          ? `INSERT INTO public.supported_country_states (
-              country_code, country_name, state_code, state_name, currency_code,
-              service_status, delivery_enabled, launch_date, created_by, updated_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8 THEN CURRENT_DATE ELSE NULL END, $9, $9)
-            ON CONFLICT (country_code, state_code) DO UPDATE SET
-              country_name = EXCLUDED.country_name,
-              state_name = EXCLUDED.state_name,
-              currency_code = EXCLUDED.currency_code,
-              service_status = EXCLUDED.service_status,
-              delivery_enabled = EXCLUDED.delivery_enabled,
-              launch_date = COALESCE(public.supported_country_states.launch_date, EXCLUDED.launch_date),
-              updated_by = EXCLUDED.updated_by,
-              updated_at = NOW()`
-          : `INSERT INTO public.supported_country_states (
-              country_code, country_name, state_code, state_name, currency_code,
-              service_status, delivery_enabled, launch_date, created_by, updated_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8 THEN CURRENT_DATE ELSE NULL END, $9, $9)
-            ON CONFLICT (country_code, state_code) DO NOTHING`,
-        [
-          input.countryCode,
-          input.countryName,
-          stateCode,
-          region,
-          input.currency,
-          isLive ? 'active' : 'inactive',
-          input.delivery.enabled,
-          isLive,
-          actorUserId || null,
-        ]
-      );
+      await this.upsertSupportedCountryState(query, {
+        countryCode: input.countryCode,
+        countryName: input.countryName,
+        region,
+        currency: input.currency,
+        serviceStatus: isLive ? 'active' : 'inactive',
+        deliveryEnabled: input.delivery.enabled,
+        isLive,
+        actorUserId: actorUserId || null,
+        overwrite,
+      });
     }
 
     // 3. application_configurations

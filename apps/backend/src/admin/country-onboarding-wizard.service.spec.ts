@@ -376,4 +376,68 @@ describe('CountryOnboardingWizardService', () => {
       ).rejects.toThrow(ConflictException);
     });
   });
+
+  describe('supported_country_states schema (no state_code)', () => {
+    const sqlFrom = (mockFn: jest.Mock): string[] =>
+      mockFn.mock.calls.map(([sql]) => String(sql));
+
+    it('loads regions without the dropped state_code column', async () => {
+      await service.onboardCountry(makeSenegalInput(), 'super-1');
+      const regionSelect = sqlFrom(dbQuery).find(
+        (sql) =>
+          sql.includes('FROM public.supported_country_states') &&
+          sql.includes('SELECT') &&
+          sql.includes('state_name')
+      );
+      expect(regionSelect).toBeDefined();
+      expect(regionSelect).not.toMatch(/state_code/);
+    });
+
+    it('inserts regions by state_name when committing a new country', async () => {
+      const preview = await service.onboardCountry(makeSenegalInput(), 'super-1');
+      await service.onboardCountry(
+        makeSenegalInput({ dryRun: false, previewToken: preview.previewToken }),
+        'super-1',
+        'idem-sn-regions'
+      );
+      const inserts = sqlFrom(txQuery).filter((sql) =>
+        sql.includes('INSERT INTO public.supported_country_states')
+      );
+      expect(inserts.length).toBe(3);
+      for (const sql of inserts) {
+        expect(sql).not.toMatch(/state_code/);
+        expect(sql).toMatch(/state_name/);
+        expect(sql).toMatch(/WHERE NOT EXISTS/);
+      }
+      expect(
+        sqlFrom(txQuery).some((sql) =>
+          sql.includes('ON CONFLICT (country_code, state_code)')
+        )
+      ).toBe(false);
+    });
+
+    it('updates existing regions by country_code and state_name on overwrite', async () => {
+      const preview = await service.onboardCountry(
+        makeSenegalInput({ existingPolicy: 'update' }),
+        'super-1'
+      );
+      await service.onboardCountry(
+        makeSenegalInput({
+          dryRun: false,
+          existingPolicy: 'update',
+          previewToken: preview.previewToken,
+        }),
+        'super-1',
+        'idem-sn-overwrite'
+      );
+      const updates = sqlFrom(txQuery).filter((sql) =>
+        sql.includes('UPDATE public.supported_country_states')
+      );
+      expect(updates.length).toBe(3);
+      for (const sql of updates) {
+        expect(sql).not.toMatch(/state_code/);
+        expect(sql).toMatch(/state_name = \$3/);
+      }
+    });
+  });
 });
