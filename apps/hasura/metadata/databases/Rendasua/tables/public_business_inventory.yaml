@@ -120,7 +120,6 @@ insert_permissions:
         - unit_cost
         - selling_price
         - is_active
-        - promotion
 select_permissions:
   - role: agent
     permission:
@@ -213,7 +212,6 @@ update_permissions:
         - is_active
         - last_restocked_at
         - updated_at
-        - promotion
       filter:
         business_location:
           business:
