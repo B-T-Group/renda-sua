@@ -3078,9 +3078,9 @@
       },
       "error": "Une erreur s’est produite. Veuillez réessayer.",
       "eligibility": {
-        "nudgeTitle": "Aucune vente ces 15 derniers jours",
+        "nudgeTitle": "Faites connaître votre boutique",
         "nudgeTitleNever": "Faites découvrir votre boutique aux acheteurs",
-        "nudgeBody": "Faites la promotion de votre activité pour donner plus de visibilité à votre boutique. Votre publicité présente vos produits à davantage d’acheteurs près de chez vous sur Facebook, ce qui peut attirer plus de visites et générer plus de commandes.",
+        "nudgeBody": "Avez-vous pensé à promouvoir votre entreprise ? Une promotion montre vos produits à plus d’acheteurs près de chez vous sur Facebook, pour plus de vues et une boutique qui se fait connaître.",
         "nudgeCta": "Promouvoir mon activité",
         "unavailableTitle": "Les boosts ne sont pas encore disponibles",
         "notEnoughItems": "Ajoutez au moins {{min}} articles pour promouvoir votre activité. Nombre d’articles actuel : {{count}}.",
