@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useApiClient } from './useApiClient';
 import type { BusinessVerificationStatus } from './useBusinessVerification';
 import type { DashboardAggregates } from './useDashboardAggregates';
 import {
@@ -74,6 +73,11 @@ type ActionItem = { kind?: string; title: string; count: number };
 export type BusinessTodoChecklistInput = {
   userId?: string;
   businessId?: string;
+  /**
+   * Business website from the already-loaded profile (`/users/me`).
+   * `undefined` = unknown (older backend): the optional website row stays hidden.
+   */
+  websiteUrl?: string | null;
   setupMode: boolean;
   aggregates: DashboardAggregates | null | undefined;
   mainInterest: string;
@@ -140,21 +144,6 @@ const ROW_BY_KIND: Record<
 export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): BusinessTodoChecklist {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const apiClient = useApiClient();
-  const [websiteMissing, setWebsiteMissing] = useState<boolean | null>(null);
-  const businessId = input.businessId;
-  const setupModeForWebsite = input.setupMode;
-  useEffect(() => {
-    if (!apiClient || !businessId || setupModeForWebsite) return;
-    let live = true;
-    apiClient
-      .get<{ website?: string | null }>('/businesses/me/website')
-      .then(({ data }) => live && setWebsiteMissing(!data.website))
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [apiClient, businessId, setupModeForWebsite]);
   const [tipState, setTipState] = useState<TipState>(() => loadTipState(input.userId));
   useEffect(() => setTipState(loadTipState(input.userId)), [input.userId]);
 
@@ -271,7 +260,7 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
 
   // Optional, low priority: disappears once the business has a website.
   const websiteRow: TodoRowModel | null =
-    setupMode || websiteMissing !== true
+    setupMode || !input.businessId || input.websiteUrl !== null
       ? null
       : {
           kind: 'todo_add_website',

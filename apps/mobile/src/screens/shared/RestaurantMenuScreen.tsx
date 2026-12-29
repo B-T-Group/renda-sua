@@ -389,6 +389,7 @@ function MenuHeader({
   ].filter(Boolean);
   const open = useRestaurantOpenLine(restaurant);
   const todayRow = storeHoursRows(restaurant.operating_hours, storeTodayDay(restaurant)).find((r) => r.isToday);
+  const websiteHref = safeWebsiteHref(restaurant.website_url);
   const lang = i18n.language ?? 'en';
   const todayHours = todayRow
     ? todayRow.closed
@@ -468,6 +469,13 @@ function MenuHeader({
             {todayHours ? (
               <Pressable onPress={onHours} accessibilityRole="button" hitSlop={8}>
                 <Text style={[styles.hoursLink, { color: colors.primary.main }]}>{todayHours} ›</Text>
+              </Pressable>
+            ) : websiteHref ? (
+              // No hours today, but the info dialog still carries the website.
+              <Pressable onPress={onHours} accessibilityRole="button" hitSlop={8} testID="restaurant-info-link">
+                <Text style={[styles.hoursLink, { color: colors.primary.main }]}>
+                  {t('stores.header.info', 'Info')} ›
+                </Text>
               </Pressable>
             ) : null}
         </View>
