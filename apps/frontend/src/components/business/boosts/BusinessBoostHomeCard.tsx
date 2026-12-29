@@ -45,14 +45,14 @@ export const BusinessBoostHomeCard: React.FC<{ eligibility?: BoostEligibility | 
         <Typography variant={suggest ? 'h5' : 'h6'} component="h2" sx={{ color: BOOST_ACCENT.text }}>
           {suggest
             ? eligibility.lastSaleAt
-              ? t('business.boosts.eligibility.nudgeTitle', 'No sales in the last 15 days')
+              ? t('business.boosts.eligibility.nudgeTitle', 'Get your store noticed')
               : t('business.boosts.eligibility.nudgeTitleNever', 'Help shoppers discover your store')
             : t('business.boosts.home.title', 'Boost your business')}
         </Typography>
       </Stack>
       <Typography variant="body2" sx={{ mt: suggest ? 1 : 0.5 }}>
         {suggest
-          ? t('business.boosts.eligibility.nudgeBody', 'Promote your business to get more eyeballs on your store. Your ad shows your products to more shoppers near you on Facebook, which can bring more visits and more orders.')
+          ? t('business.boosts.eligibility.nudgeBody', 'Have you thought about promoting your business? A boost shows your products to more shoppers near you on Facebook, so more people see your store and get to know you.')
           : t('business.boosts.home.body', 'Show your store to more people nearby on Facebook.')}
       </Typography>
       <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
