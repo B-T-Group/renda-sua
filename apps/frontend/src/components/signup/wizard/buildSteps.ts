@@ -38,6 +38,7 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
       'personas',
       'business.name',
       'business.referralAgentCode',
+      'business.website',
     ],
     isEnabled: () => true,
   },

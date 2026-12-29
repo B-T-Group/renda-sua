@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { AccountsService } from '../accounts/accounts.service';
 import { DatabaseService, type DatabaseQuery } from '../database/database.service';
-import { GiveChangePayoutService } from '../mobile-payments/give-change-payout.service';
+import { GiveChangePayoutService, type GiveChangeProvider } from '../mobile-payments/give-change-payout.service';
+import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
 import { ReferralBountyNotifier } from './referral-bounty.notifier';
 import {
   ID_DOCUMENT_NAMES,
@@ -68,7 +69,8 @@ export class ReferralBountyEngine {
     private readonly db: DatabaseService,
     private readonly accounts: AccountsService,
     private readonly payouts: GiveChangePayoutService,
-    private readonly notifier: ReferralBountyNotifier
+    private readonly notifier: ReferralBountyNotifier,
+    private readonly mobilePayments: MobilePaymentsService
   ) {}
 
   @Cron('*/2 * * * *')
@@ -304,6 +306,8 @@ export class ReferralBountyEngine {
     if (!phone) return this.finish(row, 'wallet', 'no_verified_phone');
     const pin = await this.accounts.getWithdrawalConfig(row.account_id as string);
     if (pin.requirePin) return this.finish(row, 'wallet', 'withdrawal_pin_required');
+    const provider = await this.mobilePayments.resolveProviderFromRequest({ customerPhone: phone.phone_e164 });
+    if ((provider === 'fedapay') !== (row.currency === 'XOF')) return this.finish(row, 'wallet', 'payout_provider_mismatch');
     const claimed = await this.move(row, 'paying_out', 'payout_started_at = now(), payout_phone_e164 = $4', [phone.phone_e164]);
     if (!claimed) return null;
     try {
@@ -313,6 +317,7 @@ export class ReferralBountyEngine {
           currency: row.currency,
           description: 'Referral bonus',
           customerPhone: phone.phone_e164,
+          provider: provider as GiveChangeProvider,
           accountId: row.account_id as string,
           mtnUserId: row.referrer_user_id,
           withdrawalMemoPrefix: 'Referral bonus',

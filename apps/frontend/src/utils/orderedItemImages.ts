@@ -24,6 +24,23 @@ export function itemImageDisplayUrl(
   return image.display_url ?? image.image_url ?? null;
 }
 
+/**
+ * Item detail photos: the large view and lightbox show the original image_url
+ * (display_url is the 400px thumbnail when ready); small strips and previews
+ * use thumbnail_url.
+ */
+export function detailGalleryImageUrls(img: {
+  image_url?: string | null;
+  display_url?: string | null;
+}): { image_url: string; thumbnail_url: string } {
+  const original = img.image_url?.trim() || '';
+  const thumb = img.display_url?.trim() || '';
+  return {
+    image_url: original || thumb,
+    thumbnail_url: thumb || original,
+  };
+}
+
 /** Treat both "main" and legacy/alternate "primary" as preferred hero image types. */
 export function isPrimaryItemImageType(
   imageType: OrderableItemImage['image_type']

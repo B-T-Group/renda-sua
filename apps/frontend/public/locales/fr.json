@@ -2902,7 +2902,10 @@
     "phoneHelperShort": "Utilisé pour la vérification et le suivi des commandes.",
     "haveReferralCode": "Vous avez un code de parrainage ?",
     "searchStoreAddress": "Rechercher l’adresse de votre boutique",
-    "enterAddressManually": "Saisir l’adresse manuellement"
+    "enterAddressManually": "Saisir l’adresse manuellement",
+    "businessWebsite": "Site web (facultatif)",
+    "businessWebsiteHint": "Facultatif. Les clients peuvent le voir dans les infos de votre boutique. Vous pourrez l’ajouter plus tard.",
+    "businessWebsiteInvalid": "Entrez un site web valide, par exemple myremih.com"
   },
   "signup": {
     "benefits": {
@@ -3078,9 +3081,9 @@
       },
       "error": "Une erreur s’est produite. Veuillez réessayer.",
       "eligibility": {
-        "nudgeTitle": "Aucune vente ces 15 derniers jours",
+        "nudgeTitle": "Faites connaître votre boutique",
         "nudgeTitleNever": "Faites découvrir votre boutique aux acheteurs",
-        "nudgeBody": "Faites la promotion de votre activité pour donner plus de visibilité à votre boutique. Votre publicité présente vos produits à davantage d’acheteurs près de chez vous sur Facebook, ce qui peut attirer plus de visites et générer plus de commandes.",
+        "nudgeBody": "Avez-vous pensé à promouvoir votre entreprise ? Une promotion montre vos produits à plus d’acheteurs près de chez vous sur Facebook, pour plus de vues et une boutique qui se fait connaître.",
         "nudgeCta": "Promouvoir mon activité",
         "unavailableTitle": "Les boosts ne sont pas encore disponibles",
         "notEnoughItems": "Ajoutez au moins {{min}} articles pour promouvoir votre activité. Nombre d’articles actuel : {{count}}.",
@@ -3755,6 +3758,10 @@
         "proposal": "Examinez les améliorations proposées par l’IA.",
         "transfer": "Acceptez ou refusez le transfert.",
         "photos": "Examinez et conservez les photos nettoyées."
+      },
+      "website": {
+        "title": "Ajoutez votre site web",
+        "body": "Facultatif. Les clients peuvent le trouver dans les infos de votre boutique."
       }
     },
     "focus": {
@@ -6450,6 +6457,9 @@
         "confirmTitle": "Changer le modèle de commission ?",
         "confirmBody": "Vos prix d’articles existants restent exactement tels que saisis. Les prix affichés aux clients et vos gains nets pour les nouvelles commandes de ce point de vente seront mis à jour immédiatement.",
         "confirmCta": "Confirmer le changement"
+      },
+      "website": {
+        "link": "Site web de l’entreprise (facultatif)"
       }
     },
     "orders": {
@@ -7065,7 +7075,10 @@
     "completenessHidden": "Votre vitrine n’est pas encore visible pour les clients",
     "seoTitle": "{{name}} | Rendasua",
     "seoDescription": "Achetez les produits de {{name}} sur Rendasua.",
-    "pausedNow": "Ce magasin n’accepte temporairement pas de commandes. Vous pouvez encore parcourir."
+    "pausedNow": "Ce magasin n’accepte temporairement pas de commandes. Vous pouvez encore parcourir.",
+    "infoSheet": {
+      "website": "Site web"
+    }
   },
   "common": {
     "downloadOnAppStore": "Télécharger sur l’App Store",
@@ -10277,6 +10290,14 @@
         "title": "Créer un profil entreprise ?",
         "body": "Vous pourrez gérer une boutique : catalogue, commandes, emplacements et locations selon votre activité. À l’étape suivante, vous indiquerez le nom de l’entreprise et si vous vendez surtout des produits ou louez des articles."
       }
+    },
+    "businessWebsite": {
+      "label": "Site web",
+      "hint": "Facultatif. Les clients le voient dans les infos de votre boutique.",
+      "none": "Aucun site web pour le moment",
+      "remove": "Retirer",
+      "invalid": "Entrez un site web valide, par exemple myremih.com",
+      "saveFailed": "Impossible d’enregistrer le site web. Vérifiez-le et réessayez."
     }
   },
   "public": {

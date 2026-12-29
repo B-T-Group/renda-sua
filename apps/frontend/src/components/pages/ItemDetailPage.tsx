@@ -106,7 +106,10 @@ import { RestockAlertPdpSection } from '../common/RestockAlertPdpSection';
 import { useRestockAlertsEnabled } from '../../hooks/useRestockAlerts';
 import SEOHead from '../seo/SEOHead';
 import { buildInventoryItemSeoShareUrl } from '../../utils/buildInventoryItemSeoShareUrl';
-import { orderedItemImages } from '../../utils/orderedItemImages';
+import {
+  detailGalleryImageUrls,
+  orderedItemImages,
+} from '../../utils/orderedItemImages';
 import {
   clearAssistantPageContext,
   setAssistantPageContext,
@@ -522,7 +525,11 @@ export default function ItemDetailPage() {
     inventoryItem?.id ?? null
   );
   const parentGalleryImages = React.useMemo(
-    () => orderedItemImages(inventoryItem?.item?.item_images ?? []),
+    () =>
+      orderedItemImages(inventoryItem?.item?.item_images ?? []).map((img) => ({
+        ...img,
+        ...detailGalleryImageUrls(img),
+      })),
     [inventoryItem?.item?.item_images]
   );
   const galleryImages = React.useMemo(() => {
@@ -530,10 +537,11 @@ export default function ItemDetailPage() {
     if (!selected) return parentGalleryImages;
     const variantOnly = orderedVariantImages(selected)
       .map((img) => {
-        const image_url = img.display_url?.trim() || img.image_url?.trim() || '';
+        const { image_url, thumbnail_url } = detailGalleryImageUrls(img);
         return {
           id: img.id,
           image_url,
+          thumbnail_url,
           image_type: 'gallery' as const,
           alt_text: img.alt_text ?? undefined,
           caption: img.caption ?? undefined,
@@ -1325,7 +1333,7 @@ export default function ItemDetailPage() {
                   >
                     <Box
                       component="img"
-                      src={img.image_url}
+                      src={img.thumbnail_url || img.image_url}
                       alt={img.alt_text || item.name}
                       sx={{
                         width: '100%',

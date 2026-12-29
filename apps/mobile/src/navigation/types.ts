@@ -290,7 +290,7 @@ export type ClientRootStackParamList = {
     highlightMessageId?: string;
     draftMessage?: string;
   };
-  Profile: undefined;
+  Profile: { editWebsite?: boolean } | undefined;
   MyRatings: undefined;
   ManageRecipients: undefined;
   UserLikes: { filter?: 'all' | 'back_in_stock' } | undefined;
@@ -527,7 +527,7 @@ export type BusinessRootStackParamList = {
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
   RestaurantMenu: RestaurantMenuParams;
-  Profile: undefined;
+  Profile: { editWebsite?: boolean } | undefined;
   MyRatings: undefined;
   NotificationPreferences: undefined;
   SavedAccounts: { mode?: 'continue' | 'switch' };
