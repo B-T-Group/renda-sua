@@ -1,11 +1,12 @@
 import { DISCOVERY_NEW_SORTS, type DiscoveryNewSort } from '../discovery/discovery-sort.util';
 import type { GetInventoryItemsQuery, InventoryItem } from '../inventory-items.service';
+import { CLASSIC_SORTS, isClassicSort, legacyModeOf, type CatalogIndexSort } from './catalog-index.rollout';
 
 export const PARITY_MIN_OVERLAP = 0.98;
 
 export interface ParityCase {
   name: string;
-  sort: DiscoveryNewSort;
+  sort: CatalogIndexSort;
   viewer: 'anonymous' | 'located' | 'history';
   query: GetInventoryItemsQuery;
   /** Compare the whole order instead of one page. */
@@ -26,14 +27,20 @@ function mostCommon<T>(rows: T[], key: (r: T) => string | null | undefined): T |
 }
 
 /** Builds the parity matrix for one market from the listings it actually has. */
-export function buildParityMatrix(country: string, candidates: InventoryItem[], opts: { history?: boolean } = {}): ParityCase[] {
+export function buildParityMatrix(country: string, candidates: InventoryItem[], opts: { history?: boolean; classic?: boolean; classicOnly?: boolean } = {}): ParityCase[] {
   const rows = candidates as any[];
   const cases: ParityCase[] = [];
-  const add = (name: string, sort: DiscoveryNewSort, f: Filters = {}, extra: Partial<ParityCase> = {}) =>
+  const classic = opts.classic || opts.classicOnly ? CLASSIC_SORTS : [];
+  const add = (name: string, sort: CatalogIndexSort, f: Filters = {}, extra: Partial<ParityCase> = {}) => {
+    if (opts.classicOnly && !isClassicSort(sort)) return;
+    const mode: Filters = !isClassicSort(sort) ? { discovery: { sort } }
+      : sort === 'relevance_stock' ? { sort: 'relevance', discovery: { sort: 'relevance' }, catalog_classic: true }
+      : { sort: legacyModeOf(sort), catalog_classic: true };
     cases.push({ name, sort, viewer: 'anonymous', walk: true, ...extra,
-      query: { country_code: country, page: 1, limit: 50, include_unavailable: true, ...f, discovery: { sort } } });
+      query: { country_code: country, page: 1, limit: 50, include_unavailable: true, ...f, ...mode } });
+  };
 
-  for (const sort of DISCOVERY_NEW_SORTS) {
+  for (const sort of [...DISCOVERY_NEW_SORTS, ...classic] as Array<DiscoveryNewSort | CatalogIndexSort>) {
     add('all', sort);
     add('in_stock', sort, { include_unavailable: false });
     add('page_2', sort, { page: 2, limit: 25 }, { walk: false });
@@ -67,7 +74,9 @@ export function buildParityMatrix(country: string, candidates: InventoryItem[], 
   // The representative choice is shared, so other sorts cover the filters that change their inputs.
   for (const [name, f] of usable.filter(([n]) => ['state', 'category', 'store'].includes(n))) {
     for (const sort of ['popular', 'rating', 'newest'] as const) add(name, sort, f);
+    for (const sort of classic) add(name, sort, f);
   }
+  for (const [name, f] of usable.filter(([n]) => n === 'price_max')) for (const sort of classic) if (sort === 'cheapest') add(name, sort, f);
 
   const geo = mostCommon(rows.filter((r) => addr(r).latitude != null && addr(r).longitude != null && addr(r).state && addr(r).city),
     (r) => `${addr(r).state}|${addr(r).city}`);
@@ -77,8 +86,12 @@ export function buildParityMatrix(country: string, candidates: InventoryItem[], 
     const who = { viewer: 'located' as const, region: { country_code: a.country, state: a.state, city: a.city } };
     for (const sort of ['recommended', 'newest'] as const) add('located', sort, at, who);
     add('located_in_stock', 'recommended', { ...at, include_unavailable: false }, who);
+    for (const sort of classic) add('located', sort, at, who);
+    for (const sort of classic) if (sort === 'cheapest' || sort === 'fastest') add('located_page_2', sort, { ...at, page: 2, limit: 25 }, { ...who, walk: false });
+    if (opts.history) for (const sort of classic) if (sort === 'relevance') add('located_history', sort, at, { ...who, viewer: 'history' });
     if (opts.history) add('located_history', 'recommended', at, { ...who, viewer: 'history' });
   }
   if (opts.history) for (const sort of ['recommended', 'popular'] as const) add('history', sort, {}, { viewer: 'history' });
+  if (opts.history) for (const sort of classic) if (sort.startsWith('relevance')) add('history', sort, {}, { viewer: 'history' });
   return cases;
 }

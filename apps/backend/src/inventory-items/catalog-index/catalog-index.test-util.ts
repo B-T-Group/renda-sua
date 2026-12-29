@@ -13,6 +13,7 @@ export const CATALOG_MIGRATIONS = [
   '20261229150000_catalog_photo_quality',
   '20261229160000_catalog_photo_scorer_version',
   '20261229170000_catalog_city_area',
+  '20261229190000_catalog_classic_sorts',
 ];
 export const migrationSql = (name: string, dir: 'up' | 'down' = 'up') =>
   readFileSync(join(MIGRATIONS, name, `${dir}.sql`), 'utf8');
@@ -49,7 +50,7 @@ CREATE TABLE item_variants (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), item_
 CREATE TABLE business_inventory (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_location_id uuid NOT NULL REFERENCES business_locations ON DELETE CASCADE, item_id uuid NOT NULL REFERENCES items,
   quantity int NOT NULL DEFAULT 5, reserved_quantity int NOT NULL DEFAULT 0, is_active boolean DEFAULT true,
-  created_at timestamptz NOT NULL DEFAULT now(), promotion jsonb, item_variant_id uuid, buyer_price numeric DEFAULT 1000, reorder_point int);
+  created_at timestamptz NOT NULL DEFAULT now(), promotion jsonb, item_variant_id uuid, buyer_price numeric DEFAULT 1000, selling_price numeric DEFAULT 1000, reorder_point int);
 CREATE TABLE item_collections (item_id uuid NOT NULL, collection_id uuid NOT NULL, PRIMARY KEY (item_id, collection_id));
 CREATE TABLE item_deals (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), inventory_item_id uuid NOT NULL,
   discount_type text NOT NULL DEFAULT 'percentage', discount_value numeric NOT NULL DEFAULT 10,

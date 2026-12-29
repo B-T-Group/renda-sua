@@ -46,6 +46,7 @@ export function scrubAll<E>(event: E): E | null {
 /** Drops expected-unavailable noise, then scrubs bodies, credentials and secrets. */
 export function sentryBeforeSend<E>(event: E, hint?: { originalException?: unknown }): E | null {
   if (isExpectedUnavailable(hint?.originalException)) return null;
+  if (isExpectedUnavailableSentryEvent(event)) return null;
   return scrubAll(event);
 }
 
@@ -67,4 +68,14 @@ export function isExpectedUnavailable(error: unknown): boolean {
         ? error
         : '';
   return EXPECTED_UNAVAILABLE_MESSAGES.some((text) => message.includes(text));
+}
+
+/** captureMessage does not set originalException; extras/message still carry the remap. */
+export function isExpectedUnavailableSentryEvent(event: unknown): boolean {
+  if (!event || typeof event !== 'object') return false;
+  const rec = event as { message?: unknown; extra?: unknown };
+  if (isExpectedUnavailable(rec.message)) return true;
+  if (!rec.extra || typeof rec.extra !== 'object') return false;
+  const extra = rec.extra as { error?: unknown; message?: unknown };
+  return isExpectedUnavailable(extra.error) || isExpectedUnavailable(extra.message);
 }

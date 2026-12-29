@@ -1,4 +1,4 @@
-import type { DiscoveryNewSort } from '../discovery/discovery-sort.util';
+import type { CatalogIndexSort } from './catalog-index.rollout';
 import type { InventoryItem, PaginatedInventoryItems } from '../inventory-items.service';
 import type { CatalogIndexService, CatalogPage, CatalogPageArgs } from './catalog-index.service';
 import { compareOrder, diffResponses, explainOrder, paritySort, retuneEffect, type LegacyRanking, type ParityResult } from './catalog-parity';
@@ -6,7 +6,7 @@ import { compareOrder, diffResponses, explainOrder, paritySort, retuneEffect, ty
 /** Access to both implementations for one resolved request. */
 export interface CompareTarget {
   country: string;
-  sort: DiscoveryNewSort;
+  sort: CatalogIndexSort;
   page: number;
   limit: number;
   /** The served original path itself, for timing. */

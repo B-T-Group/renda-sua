@@ -32,6 +32,7 @@ const HISTORY_CLIENT = `
 const { values: opt } = parseArgs({ options: {
   markets: { type: 'string' }, out: { type: 'string' }, timings: { type: 'string', default: '0' },
   only: { type: 'string' }, verbose: { type: 'boolean', default: false }, quick: { type: 'boolean', default: false },
+  'classic-only': { type: 'boolean', default: false },
 } });
 
 const endpoint = process.env.HASURA_GRAPHQL_ENDPOINT;
@@ -86,7 +87,7 @@ async function main() {
     if (!candidates.length) { console.log(`${market}: skipped (no listings or market not supported)`); continue; }
     const ids = new Set(candidates.map((c) => c.id));
     const hit = orders.find((o) => o.client?.user_id && o.order_items.some((i: any) => ids.has(i.business_inventory_id)));
-    const cases = buildParityMatrix(market, candidates, { history: Boolean(hit) }).filter((c) => !opt.only || c.name.includes(opt.only));
+    const cases = buildParityMatrix(market, candidates, { history: Boolean(hit), classic: true, classicOnly: opt['classic-only'] }).filter((c) => !opt.only || c.name.includes(opt.only));
     const entry: any = { market, listings: candidates.length, cases: [], timings: [] };
     report.push(entry);
     const gate: Record<string, number> = {};
@@ -103,7 +104,13 @@ async function main() {
         out = await run();
         // One retry after the sync interval absorbs changes that landed mid-comparison.
         if (out?.result.verdict === 'mismatch' && retryBudget-- > 0) { await sleep(12_000); memo = new Map(); out = await run(); }
-      } catch (e: any) { error = String(e?.message ?? e).slice(0, 300); }
+      } catch (e: any) {
+        error = String(e?.message ?? e).slice(0, 300);
+        // A network blip from outside the cluster is not a parity failure; a second timeout is.
+        if (/_timeout$/.test(error)) {
+          try { out = await run(); error = undefined; } catch (e2: any) { error = String(e2?.message ?? e2).slice(0, 300); }
+        }
+      }
       entry.cases.push({ name: c.name, sort: c.sort, viewer: c.viewer, ...out, error });
       const r = out?.result;
       console.log(`  ${market} ${c.sort.padEnd(11)} ${c.name.padEnd(17)} ${r ? `${r.verdict} total=${r.total.old}/${r.total.new}${r.moved ? ` moved=${r.moved}@${r.firstDiff}` : ''}${r.causes.length ? ' ' + r.causes : ''}${r.fields.length ? ' fields=' + r.fields : ''}${r.retune ? ` retune_moved=${r.retune.moved}` : ''}` : `error ${error ?? 'skipped'}`}`);
@@ -153,7 +160,12 @@ async function main() {
     if (runs > 0) {
       const located = cases.find((c) => c.name === 'located');
       for (const [name, query] of [['page_1', q(market, 'recommended', { limit: 25 })], ['page_3', q(market, 'recommended', { limit: 25, page: 3 })],
-        ...(located ? [['located', { ...located.query, limit: 25 }] as const] : [])] as Array<[string, GetInventoryItemsQuery]>) {
+        ...(located ? [['located', { ...located.query, limit: 25 }] as const] : []),
+        // The harness has no candidate cache, so every original-path run here is a cold build.
+        ...([['cheapest', 'all'], ['cheapest', 'located'], ['cheapest', 'category'], ['fastest', 'located'], ['deals', 'all'],
+          ['top_rated', 'all'], ['relevance', 'all'], ['relevance', 'located'], ['relevance', 'category'], ['relevance_stock', 'category']] as const)
+          .flatMap(([s, n]) => cases.filter((c) => c.sort === s && c.name === n).map((c) => [`${s}:${n}`, { ...c.query, limit: 25 }] as [string, GetInventoryItemsQuery])),
+      ] as Array<[string, GetInventoryItemsQuery]>) {
         region = located?.region;
         await service.timeCatalogPaths(query);
         const t: Array<{ oldMs: number; newMs: number }> = [];
@@ -165,6 +177,11 @@ async function main() {
     }
     const count = (v: string) => entry.cases.filter((x: any) => (x.result?.verdict ?? 'error') === v).length;
     entry.summary = { cases: entry.cases.length, match: count('match'), explained: count('explained'), mismatch: count('mismatch'), error: count('error') };
+    entry.bySort = {};
+    for (const x of entry.cases) {
+      const b = (entry.bySort[x.sort] ??= { match: 0, explained: 0, mismatch: 0, error: 0 });
+      b[x.result?.verdict ?? 'error']++;
+    }
     console.log(`${market}: ${JSON.stringify(entry.summary)} top50=${JSON.stringify(gate)}`);
   }
   if (opt.out) writeFileSync(opt.out, JSON.stringify({ at: new Date().toISOString(), passed: !failed, markets: report }, null, 2));
