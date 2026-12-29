@@ -29,6 +29,12 @@ const url = process.env.HASURA_GRAPHQL_URL;
     expect(hidden.errors).toBeDefined();
   });
 
+  it.each(['cheapest', 'fastest', 'top_rated', 'deals', 'relevance', 'relevance_stock'])('runs catalog_page for %s', async (sort) => {
+    const body = await call(documents.CATALOG_PAGE, { args: { country: 'CM', sort, limit: 5 } });
+    expect(body.errors).toBeUndefined();
+    expect(body.data.catalog_page[0].result).toEqual({ total: 0, rows: [] });
+  });
+
   it('runs catalog_parity_inputs for admins only', async () => {
     const args = { country: 'CM', ids: ['00000000-0000-0000-0000-000000000001'], markets: true };
     const body = await call(documents.CATALOG_PARITY_INPUTS, { args });
