@@ -1,3 +1,4 @@
+import { MerchantDelayNote } from '../store/MerchantPresenceLine';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -59,6 +60,8 @@ export interface PublicItemCheckoutSheetProps {
   resolvingCheckout?: boolean;
   /** A blocking error from the preflight result. Shown before the form. */
   preflightBlocker?: string | null;
+  /** Non-blocking heads-up from the preflight result. */
+  mayDelayConfirmation?: boolean;
 }
 
 type ContactMethod = 'phone' | 'email';
@@ -92,6 +95,7 @@ function PublicItemCheckoutSheetComponent({
   resolvedVerificationMethod,
   resolvingCheckout = false,
   preflightBlocker,
+  mayDelayConfirmation,
 }: PublicItemCheckoutSheetProps) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -601,6 +605,13 @@ function PublicItemCheckoutSheetComponent({
                       {preflightBlocker}
                     </Text>
                   </View>
+                ) : null}
+
+                {!resolvingCheckout && !preflightBlocker ? (
+                  <MerchantDelayNote
+                    source={{ may_delay_confirmation: mayDelayConfirmation }}
+                    style={{ marginBottom: 12 }}
+                  />
                 ) : null}
 
                 {/* Capability-driven contact method hint — no user choice */}

@@ -69,6 +69,7 @@ export interface CheckoutPreflightGroup {
   all_cooked_food?: boolean;
   /** Eat in / take out can be offered: pickup-eligible and all cooked food or all from a restaurant location. */
   eat_in_eligible?: boolean;
+  may_delay_confirmation?: boolean;
   pay_after_merchant_confirm_eligible?: boolean;
   cash_at_pickup_eligible?: boolean;
   cash_at_pickup_active?: boolean;

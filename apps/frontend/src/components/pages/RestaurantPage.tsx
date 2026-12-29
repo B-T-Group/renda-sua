@@ -1,3 +1,4 @@
+import { MerchantDelayNote, MerchantPresenceLine } from '../store/MerchantPresenceLine';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -270,6 +271,8 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
                 <RestaurantOpenBadge restaurant={restaurant} />
               </Box>
             ) : null}
+            <MerchantPresenceLine presence={restaurant.presence} sx={{ mt: 0.75 }} />
+            <MerchantDelayNote source={restaurant} sx={{ mt: 0.75, maxWidth: 560 }} />
           </Box>
           {modes.length > 1 ? (
             <ToggleButtonGroup

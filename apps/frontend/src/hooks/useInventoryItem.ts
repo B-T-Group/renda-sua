@@ -1,3 +1,4 @@
+import type { MerchantPresence } from '../utils/merchantPresence';
 import { useCallback, useEffect, useState } from 'react';
 import { ImageType } from '../types/image';
 import type { FoodAvailability } from '../types/food';
@@ -9,6 +10,7 @@ import { useApiClient } from './useApiClient';
 
 export interface InventoryItem {
   id: string;
+  presence?: MerchantPresence | null;
   business_location_id: string;
   item_id: string;
   computed_available_quantity: number;
@@ -17,6 +19,7 @@ export interface InventoryItem {
   created_at: string;
   updated_at: string;
   viewsCount?: number;
+  payments_enabled?: boolean;
   likes_count?: number;
   liked?: boolean;
   hasActiveDeal?: boolean;
@@ -31,6 +34,8 @@ export interface InventoryItem {
     id: string;
     name: string;
     export_available?: boolean;
+    is_cooked_food?: boolean;
+    preparation_minutes?: number | null;
     export_markets?: Array<{ country_code: string }> | null;
     description: string;
     pay_on_delivery_enabled?: boolean;
@@ -101,6 +106,7 @@ export interface InventoryItem {
       id: string;
       name: string;
       is_verified: boolean;
+      can_accept_orders?: boolean;
     };
     address: {
       id: string;
