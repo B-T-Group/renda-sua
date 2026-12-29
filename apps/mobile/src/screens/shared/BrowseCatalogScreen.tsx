@@ -95,6 +95,10 @@ type HomeFeedRow =
 import { CATALOG_SORT_OPTIONS } from '../../constants/catalogSortOptions';
 import { FOOD_CATEGORY_NAME } from '../../utils/foodAvailability';
 import { useCatalogOrigin } from '../../hooks/useCatalogOrigin';
+import {
+  CATALOG_ORIGIN_WAIT_TIMEOUT_MS,
+  isCatalogOriginWaitOver,
+} from '../../hooks/catalogOriginWait';
 import { useRestaurants } from '../../hooks/useRestaurants';
 import { useHeroCarouselActions } from '../../hooks/useHeroCarouselActions';
 import { BrowseFtueNudge } from '../../hooks/useBrowseFtueNudge';
@@ -409,6 +413,19 @@ function BrowseCatalogScreenInner({
   const catalogReady = marketHydrated;
 
   const { origin: catalogOrigin, resolved: catalogOriginResolved } = useCatalogOrigin(catalogReady);
+  // Hold the first Shop list request until the device location settles (or a short timeout),
+  // so the list loads once with the origin instead of once without it and again with it.
+  const [originWaitTimedOut, setOriginWaitTimedOut] = useState(false);
+  useEffect(() => {
+    if (!catalogReady || catalogOriginResolved) return;
+    const id = setTimeout(() => setOriginWaitTimedOut(true), CATALOG_ORIGIN_WAIT_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, [catalogReady, catalogOriginResolved]);
+  const catalogOriginWaitOver = isCatalogOriginWaitOver({
+    originResolved: catalogOriginResolved,
+    waitTimedOut: originWaitTimedOut,
+  });
+  const waitingForCatalogOrigin = catalogReady && !catalogOriginWaitOver;
 
   // Exports lane: Into [my market] (default, unchanged) / From [country].
   // The origin is browse-only state: it never touches the shopping market.
@@ -512,7 +529,8 @@ function BrowseCatalogScreenInner({
     export_only: exportOnly || undefined,
     origin_country: exportOriginCountry,
     withAuth: inventoryRequestsWithAuth,
-    enabled: catalogReady && !showAllRestaurants,
+    enabled: catalogReady && !showAllRestaurants && catalogOriginWaitOver,
+    pending: waitingForCatalogOrigin && !showAllRestaurants,
     includeUnavailable: discoveryOn,
   });
 

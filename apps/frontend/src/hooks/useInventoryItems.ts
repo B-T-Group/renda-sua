@@ -197,6 +197,11 @@ export interface GetInventoryItemsQuery {
   pageMode?: 'append' | 'replace';
   /** When false, skip fetching (e.g. wait for store header). */
   enabled?: boolean;
+  /**
+   * With `enabled: false`: prerequisites (e.g. the browser location check) are still
+   * settling. Keeps `loading` true so the page shows its skeleton, not the empty state.
+   */
+  pending?: boolean;
 }
 
 export interface MatchedCatalogStore {
@@ -246,7 +251,9 @@ export const useInventoryItems = (query: GetInventoryItemsQuery = {}) => {
   const catalogGeo = useCatalogGeoParams();
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
   // Start true so catalog pages can show skeletons on first paint (avoids empty-state flash).
-  const [loading, setLoading] = useState(() => query.enabled !== false);
+  const [loading, setLoading] = useState(
+    () => query.enabled !== false || query.pending === true
+  );
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pagination, setPagination] = useState<{
@@ -304,7 +311,7 @@ export const useInventoryItems = (query: GetInventoryItemsQuery = {}) => {
       setInventoryItems([]);
       setPagination(null);
       setMatchedStores([]);
-      setLoading(false);
+      setLoading(query.pending === true);
       setLoadingMore(false);
       setError(null);
       return;
@@ -478,6 +485,7 @@ export const useInventoryItems = (query: GetInventoryItemsQuery = {}) => {
     query.owner_preview,
     query.collection,
     query.enabled,
+    query.pending,
     query.anonymousOrigin?.lat,
     query.anonymousOrigin?.lng,
     query.country_code,
