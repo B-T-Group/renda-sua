@@ -201,6 +201,40 @@ function validate(page) {
   }
 }
 
+// Static 404 document served by the hosting catch-all with status 404.
+// Keeps the app scripts so React boots and renders the in-app NotFoundPage.
+function render404(indexHtml) {
+  let html = indexHtml;
+  html = html.replace(/<title>[^<]*<\/title>/, '<title>Page not found \u2014 Rendasua</title>');
+  html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, '');
+  const robots = '<meta name="robots" content="noindex, nofollow" />';
+  if (/<meta\s+name="robots"/.test(html)) {
+    html = html.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/, robots);
+  } else {
+    html = html.replace('</head>', '  ' + robots + '\n  </head>');
+  }
+  const body =
+    START +
+    '<div id="seo-fallback" style="max-width:640px;margin:0 auto;padding:64px 16px;text-align:center;font-family:Inter,system-ui,-apple-system,sans-serif;color:#0F172A;line-height:1.5">' +
+    '<p style="font-weight:700;letter-spacing:0.12em;margin:0">404</p>' +
+    '<h1>Page not found</h1>' +
+    '<p>That link does not match a page on Rendasua. Use the links below to browse local items, rentals, or pricing.</p>' +
+    '<p lang="fr"><strong>Page introuvable.</strong> Ce lien ne correspond \u00e0 aucune page sur Rendasua.</p>' +
+    '<nav aria-label="Helpful links"><a href="/">Go to homepage</a> \u00b7 <a href="/items">Browse Items</a> \u00b7 <a href="/pricing">Pricing</a> \u00b7 <a href="/support">Support</a></nav>' +
+    '</div>' +
+    END;
+  const s = html.indexOf(START);
+  const e = html.indexOf(END);
+  if (s !== -1 && e !== -1) {
+    html = html.slice(0, s) + body + html.slice(e + END.length);
+  } else if (html.includes('<div id="root"></div>')) {
+    html = html.replace('<div id="root"></div>', '<div id="root">\n' + body + '\n    </div>');
+  } else {
+    throw new Error('SEO 404: <div id="root"></div> not found in index.html');
+  }
+  return html;
+}
+
 class PrerenderSeoPlugin {
   apply(compiler) {
     const { Compilation, sources } = compiler.webpack;
@@ -221,10 +255,13 @@ class PrerenderSeoPlugin {
             if (compilation.getAsset(name)) compilation.updateAsset(name, new sources.RawSource(html));
             else compilation.emitAsset(name, new sources.RawSource(html));
           }
+          const notFound = new sources.RawSource(render404(indexHtml));
+          if (compilation.getAsset('404.html')) compilation.updateAsset('404.html', notFound);
+          else compilation.emitAsset('404.html', notFound);
         }
       );
     });
   }
 }
 
-module.exports = { PrerenderSeoPlugin, renderPage, pages, START, END };
+module.exports = { PrerenderSeoPlugin, renderPage, render404, pages, START, END };
