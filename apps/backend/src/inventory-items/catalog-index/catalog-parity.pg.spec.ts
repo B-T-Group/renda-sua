@@ -1,5 +1,5 @@
 import { listingRankSignals } from '../../catalog-experience/catalog-listing-rank';
-import { scoreCatalogCandidate } from '../../catalog-experience/catalog-ranking.weights';
+import { scoreRecommended } from '../../catalog-experience/photo-quality';
 import { DISCOVERY_NEW_SORTS, firstListedByItem, marketMeanRating, sortDiscovery, type DiscoveryNewSort } from '../discovery/discovery-sort.util';
 import { CATALOG_MIGRATIONS, CatalogFixture, catalogPgEnabled, migrationSql } from './catalog-index.test-util';
 import { compareOrder, explainOrder, paritySort, type LegacyRanking, type ParityInputs } from './catalog-parity';
@@ -9,13 +9,14 @@ import { compareOrder, explainOrder, paritySort, type LegacyRanking, type Parity
   const f = new CatalogFixture();
   const items: any[] = [];
   const rpc = async (fn: string, args: object) => (await f.rows(`SELECT result FROM ${fn}($1)`, [args]))[0].result;
+  const photos = new Map<string, number>();
   const popularity = new Map<string, { d30: number; d90: number }>();
 
   const legacy = (list: any[], sort: DiscoveryNewSort): LegacyRanking => {
     const mean = marketMeanRating(list);
-    return { total: list.length, candidates: list, popularity, repScore: () => 1, ranked: sortDiscovery(list, sort, {
+    return { total: list.length, candidates: list, popularity, photos, repScore: () => 1, ranked: sortDiscovery(list, sort, {
       ratingMean: mean, popularity, firstListed: firstListedByItem(list),
-      blendScore: new Map(list.map((i) => [i.item_id, scoreCatalogCandidate(listingRankSignals(i, 0, { ratingMean: mean }))])) }) };
+      blendScore: new Map(list.map((i) => [i.item_id, scoreRecommended(listingRankSignals(i, 0, { ratingMean: mean }), photos.get(i.item_id))])) }) };
   };
   const compare = async (list: any[], sort: DiscoveryNewSort, args: object = {}) => {
     const l = legacy(list, sort);
@@ -48,6 +49,12 @@ import { compareOrder, explainOrder, paritySort, type LegacyRanking, type Parity
         await f.insert('catalog_item_sales', { country: 'CM', item_id: l.item, d30: 1, d90: 2 });
         popularity.set(l.item, { d30: 1, d90: 2 });
       }
+      if (i % 3 === 1 && i !== 23) {
+        const q = 50 + ((i * 7) % 45);
+        const img = await f.insert('item_images', { item_id: l.item });
+        await rpc('catalog_photo_queue', { op: 'record', rows: [{ id: img.id, url: img.image_url, status: 'scored', score: q }] });
+        photos.set(l.item, q);
+      }
       items.push(it);
     }
     await f.sync();
@@ -56,7 +63,7 @@ import { compareOrder, explainOrder, paritySort, type LegacyRanking, type Parity
 
   it('gives unrated listings no legacy rating points', async () => {
     const l = items[23];
-    expect(-Number((await f.get(l.id)).k_score_legacy)).toBe((l.viewsCount + 1) * 1e6);
+    expect(-Number((await f.get(l.id)).k_score_legacy)).toBe(Math.round((l.viewsCount * (24 / 28) + 1 + 1.6) * 1e6));
   });
 
   it.each(DISCOVERY_NEW_SORTS)('%s matches the original comparators for the whole market', async (sort) => {
@@ -83,12 +90,12 @@ import { compareOrder, explainOrder, paritySort, type LegacyRanking, type Parity
 
   it('lists markets and re-applies cleanly', async () => {
     expect((await rpc('catalog_parity_inputs', { markets: true })).markets).toEqual({ CM: 24 });
-    const m = CATALOG_MIGRATIONS.find((n) => n.endsWith('_catalog_parity_inputs'))!;
-    await f.rows(migrationSql(m, 'down'));
+    const later = CATALOG_MIGRATIONS.slice(CATALOG_MIGRATIONS.findIndex((n) => n.endsWith('_catalog_parity_inputs')));
+    for (const m of [...later].reverse()) await f.rows(migrationSql(m, 'down'));
     await f.sync();
     expect(-Number((await f.get(items[23].id)).k_score_legacy)).toBe((items[23].viewsCount + 2) * 1e6);
-    await f.rows(migrationSql(m));
+    for (const m of later) await f.rows(migrationSql(m));
     await f.sync();
-    expect(-Number((await f.get(items[23].id)).k_score_legacy)).toBe((items[23].viewsCount + 1) * 1e6);
+    expect(-Number((await f.get(items[23].id)).k_score_legacy)).toBe(Math.round((items[23].viewsCount * (24 / 28) + 1 + 1.6) * 1e6));
   });
 });

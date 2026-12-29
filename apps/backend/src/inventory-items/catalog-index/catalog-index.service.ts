@@ -125,7 +125,7 @@ export class CatalogIndexService {
     return this.fetchPage(args);
   }
 
-  async parityInputs(args: { country?: string; location_id?: string; ids?: string[]; markets?: boolean }): Promise<ParityInputs> {
+  async parityInputs(args: { country?: string; location_id?: string; ids?: string[]; markets?: boolean; photo?: boolean }): Promise<ParityInputs> {
     const res = await withTimeout(
       this.hasura.executeQuery<{ catalog_parity_inputs: Array<{ result: ParityInputs }> }>(CATALOG_PARITY_INPUTS, { args }),
       CATALOG_INDEX_BUDGET_MS,

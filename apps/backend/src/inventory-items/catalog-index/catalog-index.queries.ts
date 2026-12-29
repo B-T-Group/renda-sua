@@ -22,3 +22,19 @@ export const CATALOG_PARITY_INPUTS = `
     }
   }
 `;
+
+export const CATALOG_PHOTO_SCORES = `
+  query CatalogPhotoScores($args: jsonb!) {
+    catalog_photo_scores_map(args: { p_args: $args }) {
+      result
+    }
+  }
+`;
+
+export const CATALOG_PHOTO_QUEUE = `
+  mutation CatalogPhotoQueue($args: jsonb!) {
+    catalog_photo_queue(args: { p_args: $args }) {
+      result
+    }
+  }
+`;

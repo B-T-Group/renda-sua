@@ -34,6 +34,7 @@ function row(item_id: string, over: Partial<InventoryItem> = {}): InventoryItem 
 describe('InventoryItemsService.rankForDiscovery', () => {
   function make(popularity: Record<string, { d30: number; d90: number }> = {}) {
     const signals = {
+      getPhotoQuality: jest.fn().mockResolvedValue(new Map()),
       getPopularity: jest.fn().mockResolvedValue(new Map(Object.entries(popularity))),
     } as unknown as DiscoverySignalsService;
     const service = new InventoryItemsService(

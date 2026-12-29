@@ -10,6 +10,7 @@ export const CATALOG_MIGRATIONS = [
   '20261229070000_catalog_page_function',
   '20261229080000_catalog_parity_inputs',
   '20261229140000_catalog_store_diversity',
+  '20261229150000_catalog_photo_quality',
 ];
 export const migrationSql = (name: string, dir: 'up' | 'down' = 'up') =>
   readFileSync(join(MIGRATIONS, name, `${dir}.sql`), 'utf8');
@@ -38,6 +39,9 @@ CREATE TABLE items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text DEF
   currency text NOT NULL DEFAULT 'XAF', max_delivery_distance int, brand_id uuid REFERENCES brands ON DELETE SET NULL,
   moderation_status item_moderation_status NOT NULL DEFAULT 'approved', export_available boolean NOT NULL DEFAULT false,
   is_cooked_food boolean NOT NULL DEFAULT false);
+CREATE TYPE image_type_enum AS ENUM ('main', 'detail', 'gallery', 'angle');
+CREATE TABLE item_images (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), item_id uuid, image_url text NOT NULL DEFAULT 'https://x/a.jpg',
+  image_type image_type_enum DEFAULT 'gallery', display_order int DEFAULT 0, alt_text text, updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE item_variants (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), item_id uuid NOT NULL, is_active boolean NOT NULL DEFAULT true, quantity int NOT NULL DEFAULT 1);
 CREATE TABLE business_inventory (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   business_location_id uuid NOT NULL REFERENCES business_locations ON DELETE CASCADE, item_id uuid NOT NULL REFERENCES items,
