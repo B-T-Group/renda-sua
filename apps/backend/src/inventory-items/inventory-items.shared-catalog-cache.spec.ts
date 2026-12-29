@@ -292,4 +292,116 @@ describe('InventoryItemsService shared catalog candidates cache', () => {
     ]);
     expect(s.calls.filter((c) => c === 'list')).toHaveLength(1);
   });
+
+  describe('per-request re-ranking on a cache filled by another viewer', () => {
+    // Distinct coordinates so distance actually changes the order.
+    const spread = Array.from({ length: 30 }, (_, i) =>
+      listing(i + 1, { views: (i * 7) % 11, lat: 3.8 + i * 0.004, lng: 11.45 + i * 0.004 })
+    );
+    const pastOrders = [
+      {
+        order_items: [
+          {
+            business_inventory_id: 'inv-5',
+            business_inventory: {
+              item_id: 'item-5',
+              item: { brand: { id: 'brand-2' }, item_sub_category: { item_category: { id: 1 } } },
+            },
+          },
+        ],
+      },
+    ];
+    const origin = { origin_lat: 3.848, origin_lng: 11.502 };
+    const user = { id: 'user-1', clientId: 'client-1' };
+
+    async function uncached(q: Record<string, unknown>, u: typeof user | null, po: Row[] = []) {
+      const s = createService({ rows: spread, user: u, pastOrders: po });
+      return ids(await s.service.getInventoryItems(q as any));
+    }
+
+    async function filledByAnonymous(sort = 'relevance') {
+      const cache = fakeCache();
+      await createService({ rows: spread, cache }).service.getInventoryItemsSharedCatalog({
+        country_code: 'CM',
+        limit: 30,
+        sort: sort as any,
+      });
+      return cache;
+    }
+
+    it('applies the origin distance boost to legacy relevance on a hit filled without an origin', async () => {
+      const plain = await uncached({ country_code: 'CM', limit: 30 }, null);
+      const expected = await uncached({ country_code: 'CM', limit: 30, ...origin }, null);
+      expect(expected).not.toEqual(plain);
+      const cache = await filledByAnonymous();
+      const s = createService({ rows: spread, cache });
+      const got = ids(await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30, ...origin }));
+      expect(s.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(got).toEqual(expected);
+      // A later request without an origin still gets the plain order (no distance left on cached rows).
+      const again = ids(await createService({ rows: spread, cache }).service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 }));
+      expect(again).toEqual(plain);
+    });
+
+    it('applies the signed-in client past-order boosts on a hit filled by an anonymous viewer', async () => {
+      const anon = await uncached({ country_code: 'CM', limit: 30 }, null);
+      const expected = await uncached({ country_code: 'CM', limit: 30 }, user, pastOrders);
+      expect(expected).not.toEqual(anon);
+      expect(expected[0]).toBe('inv-5');
+      const cache = await filledByAnonymous();
+      const s = createService({ rows: spread, cache, user, pastOrders });
+      const got = ids(await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 }));
+      expect(s.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(got).toEqual(expected);
+      // The next anonymous viewer is not affected by the signed-in viewer's past orders.
+      const after = ids(await createService({ rows: spread, cache }).service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 }));
+      expect(after).toEqual(anon);
+      // Nothing user-specific is stored in the shared snapshot.
+      for (const v of cache.store.values()) {
+        expect(v).not.toContain('"liked":true');
+        expect(v).not.toContain('distance_value');
+      }
+    });
+
+    it('sorts fastest by this request origin on a hit filled without an origin', async () => {
+      const plain = await uncached({ country_code: 'CM', limit: 30, sort: 'fastest' }, null);
+      const expected = await uncached({ country_code: 'CM', limit: 30, sort: 'fastest', ...origin }, null);
+      expect(expected).not.toEqual(plain);
+      const cache = await filledByAnonymous('fastest');
+      const s = createService({ rows: spread, cache });
+      const got = ids(await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30, sort: 'fastest', ...origin }));
+      expect(s.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(got).toEqual(expected);
+    });
+
+    it('uses this request origin as the cheapest tie-breaker on a cache hit', async () => {
+      const samePrice = spread.map((r) => ({ ...r, selling_price: 1000 }));
+      const run = async (q: Record<string, unknown>, cache?: ReturnType<typeof fakeCache>) => {
+        const s = createService({ rows: samePrice, cache });
+        const res = cache
+          ? await s.service.getInventoryItemsSharedCatalog(q as any)
+          : await s.service.getInventoryItems(q as any);
+        return { order: ids(res), listed: s.calls.filter((c) => c === 'list').length };
+      };
+      const plain = (await run({ country_code: 'CM', limit: 30, sort: 'cheapest' })).order;
+      const expected = (await run({ country_code: 'CM', limit: 30, sort: 'cheapest', ...origin })).order;
+      expect(expected).not.toEqual(plain);
+      const cache = fakeCache();
+      await run({ country_code: 'CM', limit: 30, sort: 'cheapest' }, cache);
+      const hit = await run({ country_code: 'CM', limit: 30, sort: 'cheapest', ...origin }, cache);
+      expect(hit.listed).toBe(0);
+      expect(hit.order).toEqual(expected);
+    });
+
+    it('does not leak liked state between two signed-in viewers sharing one cache entry', async () => {
+      const cache = fakeCache();
+      const a = createService({ rows: spread, cache, user, likedItemIds: ['item-3'] });
+      const ra = await a.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+      expect(ra.items.find((i) => i.item_id === 'item-3')?.liked).toBe(true);
+      const b = createService({ rows: spread, cache, user: { id: 'user-2', clientId: 'client-2' }, likedItemIds: [] });
+      const rb = await b.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+      expect(b.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(rb.items.every((i) => i.liked === false)).toBe(true);
+    });
+  });
 });
