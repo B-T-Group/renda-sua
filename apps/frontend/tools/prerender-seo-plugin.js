@@ -102,7 +102,9 @@ function link(p, text) {
 
 const FOOTER_LINKS = [
   '/', '/items', '/rentals', '/pricing', '/for-business', '/become-a-delivery-agent',
-  '/deals', '/collections', '/exports', '/blog', '/faq', '/about', '/support', '/contact',
+  '/deals', '/collections', '/exports', '/exports/ca', '/exports/ca/sellers',
+  '/vs/facebook-marketplace', '/vs/coinafrique', '/vs/rent-vs-buy',
+  '/blog', '/faq', '/about', '/support', '/contact',
   '/privacy', '/terms',
 ];
 
@@ -111,6 +113,13 @@ function fallbackHtml(page) {
   const related = (page.related || []).filter((p) => p !== page.path);
   const out = [];
   out.push(START);
+  // The root index.html is also the SPA fallback for other routes. Don't show
+  // visitors another page's content while the app loads; crawlers still read it.
+  out.push('<style>html[data-seo-other-page] #seo-fallback{display:none}</style>');
+  out.push(
+    '<script>(function(){var p=location.pathname;if(p.length>1&&p.charAt(p.length-1)==="/")p=p.slice(0,-1);' +
+      'if(p!==' + escapeJson(page.path) + ')document.documentElement.setAttribute("data-seo-other-page","");})();</script>'
+  );
   out.push('<div id="seo-fallback" style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,-apple-system,sans-serif;color:#0F172A;line-height:1.5">');
   if (crumbs.length) {
     out.push('<nav aria-label="Breadcrumb"><ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;flex-wrap:wrap">');
@@ -161,7 +170,7 @@ function renderPage(indexHtml, page) {
   html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, '<link rel="canonical" href="' + escapeHtml(url) + '" />');
 
   const ld = structuredDataFor(page)
-    .map((d) => '<script type="application/ld+json" data-seo-snapshot="true">' + escapeJson(d) + '</script>')
+    .map((d) => '<script type="application/ld+json" data-seo-snapshot="true" data-seo-path="' + escapeHtml(page.path) + '">' + escapeJson(d) + '</script>')
     .join('\n    ');
   html = html.replace('</head>', '  ' + ld + '\n  </head>');
 

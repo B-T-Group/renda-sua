@@ -14,10 +14,10 @@ customHeaders:
         value: DENY
       - key: Referrer-Policy
         value: strict-origin-when-cross-origin
-      # Broad policy: allows https:/wss: third parties the app uses (Auth0,
-      # Hasura, API, Stripe, Meta Pixel, fonts, analytics) and inline scripts
-      # (Meta Pixel snippet in index.html). Tighten later from reports.
-      - key: Content-Security-Policy
+      # Report-Only first, as the audit recommends. Allows https:/wss: third
+      # parties the app uses (Auth0, Hasura, API, Stripe, Meta Pixel, fonts,
+      # analytics) and inline scripts (Meta Pixel snippet in index.html).
+      - key: Content-Security-Policy-Report-Only
         value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss: blob:; frame-src 'self' https: blob:; worker-src 'self' blob:; media-src 'self' blob: https:; manifest-src 'self'"
   - pattern: '/.well-known/apple-app-site-association'
     headers:
