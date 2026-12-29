@@ -13369,16 +13369,16 @@
   },
   "storePoster": {
     "pageTitle": "Affiche de la boutique",
-    "printHint": "S’imprime sur une page A4 ou Letter. Vous pouvez aussi l’enregistrer en PDF.",
+    "printHint": "S’imprime sur une page de 4 × 6 pouces. Choisissez ce format de papier dans la fenêtre d’impression, ou enregistrez l’affiche en PDF.",
     "print": "Imprimer ou enregistrer en PDF",
     "notFound": "Nous n’avons pas trouvé cette boutique.",
     "scanTo": "Scannez pour commander chez",
     "how": "Ouvrez l’appareil photo de votre téléphone et pointez-le vers le code.",
-    "step1": "Scannez le code",
-    "step2": "Choisissez vos articles",
-    "step3": "Faites-vous livrer ou venez les récupérer",
     "getApp": "Téléchargez l’application Rendasua",
-    "noApp": "Pas encore l’application ? Le code vous mène à notre page boutique."
+    "noApp": "Pas encore l’application ? Le code vous mène à notre page boutique.",
+    "labelInput": "Libellé personnalisé (facultatif)",
+    "labelPlaceholder": "ex. Table 4",
+    "labelCount": "{{count}}/{{max}} caractères"
   },
   "restaurants": {
     "searchPlaceholder": "Rechercher un plat ou un restaurant",

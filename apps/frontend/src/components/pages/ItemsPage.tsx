@@ -580,17 +580,31 @@ const ItemsPage: React.FC = () => {
   const [curatedEnabled, setCuratedEnabled] = useState(false);
   useEffect(() => {
     if (!loading && inventoryItems.length > 0) {
-      const timer = requestIdleCallback
-        ? requestIdleCallback(() => setCuratedEnabled(true), { timeout: 100 })
-        : setTimeout(() => setCuratedEnabled(true), 0);
+      // Safari (iOS and macOS) has no requestIdleCallback: referencing the bare
+      // identifier throws a ReferenceError once items load and blanks the page.
+      const w = window as Window & {
+        requestIdleCallback?: (
+          cb: () => void,
+          opts?: { timeout?: number }
+        ) => number;
+        cancelIdleCallback?: (id: number) => void;
+      };
+      if (typeof w.requestIdleCallback === 'function') {
+        const idleId = w.requestIdleCallback(() => setCuratedEnabled(true), {
+          timeout: 100,
+        });
+        return () => {
+          if (typeof w.cancelIdleCallback === 'function') {
+            w.cancelIdleCallback(idleId);
+          }
+        };
+      }
+      const timeoutId = setTimeout(() => setCuratedEnabled(true), 0);
       return () => {
-        if (typeof timer === 'number') {
-          clearTimeout(timer);
-        } else {
-          cancelIdleCallback(timer);
-        }
+        clearTimeout(timeoutId);
       };
     }
+    return undefined;
   }, [loading, inventoryItems.length]);
 
   // Only fetch curated sections when they will be shown
