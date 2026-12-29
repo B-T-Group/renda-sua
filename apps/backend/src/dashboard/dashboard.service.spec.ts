@@ -539,6 +539,9 @@ describe('DashboardService', () => {
       });
       hasuraSystemService.executeQuery.mockImplementation(
         async (query: string) => {
+          if (query.includes('DashboardTotalItemLikes')) {
+            return { items_aggregate: { aggregate: { sum: { likes_count: 27 } } } };
+          }
           if (query.includes('DashboardProductViewStats')) {
             return {
               total: { aggregate: { count: 12 } },
@@ -658,6 +661,7 @@ describe('DashboardService', () => {
 
       expect(result.totalProductViews).toBe(12);
       expect(result.productViewsLast7d).toBe(3);
+      expect(result.totalItemLikes).toBe(27);
       expect(result.topViewedProducts).toEqual([
         {
           inventoryItemId: 'inv-1a',

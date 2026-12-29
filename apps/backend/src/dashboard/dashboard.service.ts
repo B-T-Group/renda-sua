@@ -45,6 +45,11 @@ export interface DashboardAggregatesDto {
   totalProductViews: number;
   /** Product view events with last_viewed_at in the last 7 days. */
   productViewsLast7d: number;
+  /**
+   * Shopper likes (user_item_likes) across the business's active sale items,
+   * all time. Sum of the cached items.likes_count.
+   */
+  totalItemLikes: number;
   /** Null while pickup decline is off, so the insights card stays hidden. */
   conditionDeclines90d?: number | null;
   pickupsReached90d?: number | null;
@@ -171,6 +176,7 @@ export class DashboardService {
       pendingFailedDeliveriesCount,
       uniqueClientCount,
       productViewStats,
+      totalItemLikes,
       topViewed,
       readiness,
       today,
@@ -187,6 +193,7 @@ export class DashboardService {
       this.getPendingFailedDeliveriesCount(businessId),
       this.getUniqueClientCount(businessId),
       this.getProductViewStats(businessId),
+      this.getTotalItemLikes(businessId),
       this.getTopViewedProducts(businessId),
       this.getStoreReadinessSignals(businessId),
       this.getTodayStats(businessId, user.timezone),
@@ -215,6 +222,7 @@ export class DashboardService {
       uniqueClientCount,
       totalProductViews: productViewStats.totalProductViews,
       productViewsLast7d: productViewStats.productViewsLast7d,
+      totalItemLikes,
       topViewedProducts: topViewed.products,
       ...readiness,
       ...today,
@@ -1105,6 +1113,42 @@ export class DashboardService {
       totalProductViews: Number(result?.total?.aggregate?.count ?? 0),
       productViewsLast7d: Number(result?.last7d?.aggregate?.count ?? 0),
     };
+  }
+
+  /**
+   * All-time shopper likes on the business's active sale items. One aggregate
+   * over items by business_id (idx_items_business_id), using the trigger-cached
+   * likes_count, so no scan of user_item_likes is needed.
+   */
+  private async getTotalItemLikes(businessId: string): Promise<number> {
+    const query = `
+      query DashboardTotalItemLikes($businessId: uuid!) {
+        items_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            status: { _eq: active }
+          }
+        ) {
+          aggregate {
+            sum {
+              likes_count
+            }
+          }
+        }
+      }
+    `;
+    try {
+      const result = await this.hasuraSystemService.executeQuery(query, {
+        businessId,
+      });
+      return Number(result?.items_aggregate?.aggregate?.sum?.likes_count ?? 0);
+    } catch (error) {
+      new Logger(DashboardService.name).warn(
+        'Could not load item likes: ' +
+          (error instanceof Error ? error.message : String(error))
+      );
+      return 0;
+    }
   }
 
   /** Candidate inventory rows by per-location views (before multi-location expand). */
