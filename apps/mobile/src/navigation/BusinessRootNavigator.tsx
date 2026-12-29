@@ -69,7 +69,7 @@ import AdminBusinessVerificationScreen from '../screens/business/AdminBusinessVe
 import AdminPerformanceScreen from '../screens/business/AdminPerformanceScreen';
 import BusinessReferralReviewScreen from '../screens/business/BusinessReferralReviewScreen';
 import ReferralBonusScreen from '../screens/shared/ReferralBonusScreen';
-import BusinessReferredBusinessesScreen from '../screens/business/BusinessReferredBusinessesScreen';
+import MyReferralsScreen from '../screens/shared/MyReferralsScreen';
 import AdminUsersScreen from '../screens/business/AdminUsersScreen';
 import AdminBroadcastsScreen from '../screens/business/AdminBroadcastsScreen';
 import AdminDedicatedAgentsScreen from '../screens/business/AdminDedicatedAgentsScreen';
@@ -830,10 +830,8 @@ export function BusinessRootNavigator() {
         />
         <RootStack.Screen
           name="BusinessReferredBusinesses"
-          component={BusinessReferredBusinessesScreen}
-          options={{
-            title: t('referrals.followUp.listTitle', 'Referred businesses'),
-          }}
+          component={MyReferralsScreen}
+          options={{ title: t('myReferrals.title', 'My referrals') }}
         />
         <RootStack.Screen
           name="AdminUsers"

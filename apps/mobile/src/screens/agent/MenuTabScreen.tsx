@@ -35,6 +35,7 @@ const ROOT_STACK_SCREENS: AppNavScreen[] = [
   'UserPaymentPrograms',
   'AgentBusinessReferral',
   'AgentBusinessesHub',
+  'MyReferrals',
   'Profile',
   'MyRatings',
   'NotificationPreferences',
@@ -208,6 +209,15 @@ function MenuTabScreen() {
                   showCommercial && !showDelivery ? { tab: 'referred' } : { tab: 'dedicated' }
                 )
               }
+            />
+          ) : null}
+          {/* Commercial agents reach this from their referred businesses. */}
+          {!showCommercial ? (
+            <UserMenuRow
+              icon="account-heart-outline"
+              label={t('myReferrals.title', 'My referrals')}
+              subtitle={t('myReferrals.menuSubtitle', 'Your code, referrals and bonuses')}
+              onPress={() => goTo('MyReferrals')}
             />
           ) : null}
           {isStripeRail ? (
