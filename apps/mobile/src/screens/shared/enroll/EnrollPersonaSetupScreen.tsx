@@ -77,7 +77,7 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
   const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
   const [commissionPricingMode, setCommissionPricingMode] =
     useState<CommissionPricingMode>(
-    NEW_LOCATION_COMMISSION_PRICING_MODE
+      NEW_LOCATION_COMMISSION_PRICING_MODE
   );
   const [workingHoursMode, setWorkingHoursMode] =
     useState<SignupWorkingHoursMode>('mon_sat');
