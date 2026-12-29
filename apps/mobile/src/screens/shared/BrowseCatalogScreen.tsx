@@ -1266,7 +1266,7 @@ function BrowseCatalogScreenInner({
     activeFilterCount === 0 &&
     mobileDefaultSortActive;
 
-  // Shelves come from the first loaded page only; later pages append to "More items".
+  // Shelves are created from the first loaded page only; later pages top up those shelves, then "More items".
   const shelfScopeKey = JSON.stringify([
     catalogCountryCode ?? null,
     catalogState ?? null,

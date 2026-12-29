@@ -914,8 +914,8 @@ const ItemsPage: React.FC = () => {
     : sort === 'relevance';
   const shelvesEligible = !hasActiveFilters && defaultSortActive;
 
-  // Shelves are built from the first loaded page only, so loading more pages
-  // appends to "More items" instead of reshuffling the shelves above.
+  // Shelves are created from the first loaded page only. Later pages top up
+  // those shelves horizontally up to 8 cards; the rest go to "More items".
   const shelfScopeKey = JSON.stringify([
     selectedMarket?.id ?? null,
     businessLocationId,
