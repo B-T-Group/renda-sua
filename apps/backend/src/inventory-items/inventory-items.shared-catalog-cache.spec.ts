@@ -144,6 +144,7 @@ function createService(opts: {
     undefined,
     undefined,
     undefined,
+    undefined,
     opts.cache as any
   );
   jest.spyOn(service as any, 'buildInventoryCatalogWhere').mockResolvedValue({ where: { _and: [] } });

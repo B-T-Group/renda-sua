@@ -1,3 +1,5 @@
+import { CatalogIndexService } from './catalog-index/catalog-index.service';
+import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
 import {
   HttpException,
   HttpStatus,
@@ -757,6 +759,8 @@ export class InventoryItemsService {
     private readonly paymentRoutingService?: PaymentRoutingService,
     @Optional()
     private readonly deliveryConfigService?: DeliveryConfigService,
+    @Optional()
+    private readonly catalogIndex?: CatalogIndexService,
     @Optional()
     private readonly catalogCacheService?: CatalogCacheService
   ) {}
@@ -2523,6 +2527,20 @@ export class InventoryItemsService {
     // Resolve the viewer first: a signed-in viewer without country_code browses the
     // country of their primary address, so the key must use the resolved market.
     const geo = await this.resolveInventoryListGeo(query);
+    // Markets served from the catalog_listings index (#1527) keep the original entry point,
+    // which picks the indexed page or falls back to the legacy path itself.
+    if (
+      this.catalogIndex?.sortFor({
+        query,
+        country: geo.country_code,
+        state: geo.state,
+        page,
+        limit,
+        discovery: query.discovery,
+      })
+    ) {
+      return this.getInventoryItems(query);
+    }
     const generation = await cache.getGeneration('global');
     const key = buildInventoryCatalogCandidatesCacheKey({
       generation,
@@ -2865,7 +2883,22 @@ export class InventoryItemsService {
     query: GetInventoryItemsQuery;
     semanticScores?: Map<string, number>;
     discovery?: { sort: DiscoverySort };
+    legacyOnly?: boolean;
   }): Promise<PaginatedInventoryItems> {
+    const indexSort = params.legacyOnly
+      ? null
+      : this.catalogIndex?.sortFor({ ...params, country: params.country_code });
+    if (indexSort && this.catalogIndex) {
+      const ctx = { country: params.country_code as string, sort: indexSort };
+      const served = await this.catalogIndex.attempt(ctx, () =>
+        this.assembleIndexedListPage(params, indexSort)
+      );
+      if (served) return served;
+      const started = Date.now();
+      const legacy = await this.assembleInventoryListPage({ ...params, legacyOnly: true });
+      this.catalogIndex.recordLegacy(ctx, Date.now() - started);
+      return legacy;
+    }
     if (params.query.export_only === true) {
       return this.assembleExportListPage(params);
     }
@@ -3047,6 +3080,105 @@ export class InventoryItemsService {
       limit,
       totalPages,
       matched_stores,
+    };
+  }
+
+  /**
+   * Database-ranked page: catalog_page picks the ids, then only those rows are loaded through the
+   * same filter and enrichment helpers as the original path, so each item looks identical.
+   */
+  private async assembleIndexedListPage(
+    params: {
+      where: Record<string, unknown>;
+      page: number;
+      limit: number;
+      clientId: string | null;
+      country_code?: string;
+      state?: string;
+      query: GetInventoryItemsQuery;
+    },
+    sort: DiscoveryNewSort
+  ): Promise<PaginatedInventoryItems> {
+    const { where, page, limit, clientId, query: q, state } = params;
+    const index = this.catalogIndex as CatalogIndexService;
+    const overFetch = 3;
+    const origin = await this.resolveTopLocationsOrigin(q);
+    const locationId = q.business_location_id?.trim() || undefined;
+    const [region, history] = await Promise.all([
+      origin ? this.resolveShopperRegion(q) : null,
+      // History only decides which store represents a multi-store item.
+      locationId || !clientId ? null : this.getRelevanceSignalsFromPastOrders(clientId),
+    ]);
+    const picked = await index.page({
+      country: params.country_code as string,
+      lane: 'shop',
+      sort,
+      limit: limit + overFetch,
+      offset: (page - 1) * limit,
+      include_unavailable: Boolean(q.include_unavailable),
+      state: locationId ? undefined : state || undefined,
+      category: q.category || undefined,
+      subcategory: q.subcategory?.trim() || undefined,
+      location_name: q.location_name?.trim() || undefined,
+      business_name: q.business_name?.trim() || undefined,
+      brand: q.brand || undefined,
+      min_price: q.min_price,
+      max_price: q.max_price,
+      currency: q.currency || undefined,
+      location_id: locationId,
+      business_id: q.business_id?.trim() || undefined,
+      collection: q.collection?.trim() || undefined,
+      ...(origin && region && { origin: { ...origin, ...region } }),
+      ...(history?.orderedInventoryIds.size && {
+        history: {
+          inv: [...history.orderedInventoryIds],
+          item: [...history.orderedItemIds],
+          brand: [...history.orderedBrandIds],
+          cat: [...history.orderedCategoryIds],
+        },
+      }),
+    });
+    const { total } = picked;
+    if (total === 0) return { items: [], total: 0, page, limit, totalPages: 0 };
+
+    const ids = picked.rows.map(([id]) => id);
+    const live = ids.length
+      ? await this.fetchCatalogInventoryPage({ _and: [where, { id: { _in: ids } }] }, ids.length, 0)
+      : [];
+    const byId = new Map<string, any>(live.map((row) => [row.id, row]));
+    const raws = ids.filter((id) => byId.has(id)).slice(0, limit).map((id) => byId.get(id));
+    if (raws.length < Math.min(limit, ids.length)) throw new Error('hydration_gap');
+
+    const items = raws.map((inv) => this.mapItemTagsToTags(inv)) as InventoryItem[];
+    let withLikes: InventoryItem[] = [];
+    if (items.length) {
+      const rawIds = items.map((i) => i.id);
+      const [withPayments, viewsMap, dealsMap, rated] = await Promise.all([
+        this.attachPaymentsEnabledToItemsAsync(items),
+        this.getViewCountsByInventoryIds(rawIds),
+        this.getActiveDealsByInventoryIds(rawIds),
+        this.attachRatingAggregates(items),
+      ]);
+      const enriched = this.applyHaversineDistanceForRanking(
+        withPayments.map((item) => this.attachDealAndViews(item, viewsMap, dealsMap)),
+        origin,
+        region
+      ).map((item, i) =>
+        'avg_rating' in rated[i]
+          ? { ...item, avg_rating: rated[i].avg_rating, rating_count: rated[i].rating_count }
+          : item
+      );
+      withLikes = await this.attachLikeState(this.attachFoodAvailability(enriched));
+    }
+    const nowMs = Date.now();
+    return {
+      items: withLikes.map((item) => ({ ...item, ...trustSignals(item, nowMs) })),
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      discovery: { sort, sort_control: sortControlState(total) },
+      matched_stores: undefined,
     };
   }
 

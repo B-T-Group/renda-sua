@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { CatalogIndexService } from './catalog-index/catalog-index.service';
 import { GoogleModule } from '../google/google.module';
 import { EmbeddingsModule } from '../embeddings/embeddings.module';
 import { HasuraModule } from '../hasura/hasura.module';
@@ -30,6 +31,7 @@ import { PaymentRoutingService } from '../stripe-payments/payment-routing.servic
   controllers: [InventoryItemsController, StockAvailabilityController],
   providers: [
     InventoryItemsService,
+    CatalogIndexService,
     StockAvailabilityService,
     DiscoverySignalsService,
     CatalogSyncService,
