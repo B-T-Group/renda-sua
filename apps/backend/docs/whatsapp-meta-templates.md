@@ -30,6 +30,8 @@ Internal keys are mapped in `WhatsAppTemplateService`.
 | `recipient_complete_pickup` | `rs_recipient_complete_pickup` | UTILITY (PENDING, submitted 2026-10-05) | orderNumber, storeName | QUICK_REPLY: Complete order (`complete_order`) |
 | `recipient_confirm_delivery` | `rs_recipient_confirm_delivery` | UTILITY (submit before send) | recipientName, payerName | QUICK_REPLY: Received (`received`) / Problem (`problem`) |
 | `recipient_order_update` | `rs_recipient_order_update` | UTILITY | orderNumber, statusLabel | none |
+| `referral_bounty_launch` | `rs_referral_bounty` | **MARKETING** (submitted 2026-12-29) | amount, name, code, minItems, payoutAmount, deadline | URL CTA → `/app/referral-bonus/{{1}}` |
+| `referral_bounty_launch_business` | `rs_referral_bounty_business` | **MARKETING** (submitted 2026-12-29) | amount, name, code, minItems, payoutAmount, deadline | URL CTA → `/app/business-referral-bonus/{{1}}` |
 
 ## Meta body rules (important)
 
@@ -533,6 +535,96 @@ Mise à jour de commande Rendasua.
 Statut de la commande {{1}} : {{2}}.
 
 Vous recevrez d'autres mises à jour ici si quelque chose change.
+```
+
+## 17. `rs_referral_bounty` (MARKETING)
+
+**Vars:** `{{1}}` amount · `{{2}}` name · `{{3}}` code · `{{4}}` minItems · `{{5}}` payoutAmount (same as amount) · `{{6}}` deadline  
+**Button:** Open in app / Ouvrir dans l’app → `https://rendasua.com/app/referral-bonus/{{1}}` (dynamic; the campaign id)
+
+Sent once per agent when an admin launches a referral bonus campaign with WhatsApp on. Until Meta approves it, these sends fail and are recorded as failed; the push still goes out.
+
+**How to submit:**
+1. In Meta WhatsApp Manager → Message templates → Create template, choose **Marketing → Custom** and name it `rs_referral_bounty`.
+2. Add the languages **English (`en`)** and **French (`fr`)**. Do not use `en_US`.
+3. Paste the bodies below and fill the sample values (5,000 FCFA · Amina · K7M4QX · 5 · 5,000 FCFA · 31 January 2027).
+4. Add one **Visit website** button with a **Dynamic** URL `https://rendasua.com/app/referral-bonus/{{1}}` and a sample UUID.
+5. Submit. Alternatively run `npm run create:whatsapp-templates -- --only rs_referral_bounty --access-token "$TOKEN"`.
+6. Once both languages are APPROVED, send a test with `POST /api/admin/whatsapp/templates/test` before launching a campaign.
+
+**en**
+```
+Earn {{1}} for every business you bring to Rendasua! Your network can pay off, {{2}}. 🚀
+
+Know a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.
+
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.
+
+⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
+
+Update Rendasua to the latest version, then tap below to see how it works.
+
+Terms apply. Reply STOP to opt out.
+```
+
+**fr**
+```
+Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua ! Votre réseau peut vous rapporter, {{2}}. 🚀
+
+Vous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne ? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.
+
+Le commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+
+⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
+
+Mettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.
+
+Conditions applicables. Répondez STOP pour vous désabonner.
+```
+
+## 18. `rs_referral_bounty_business` (MARKETING)
+
+**Vars:** `{{1}}` amount · `{{2}}` name · `{{3}}` code · `{{4}}` minItems · `{{5}}` payoutAmount (same as amount) · `{{6}}` deadline  
+**Button:** Open in app / Ouvrir dans l’app → `https://rendasua.com/app/business-referral-bonus/{{1}}` (dynamic; the campaign id)
+
+Sent once per business owner when an admin launches a referral bonus campaign with WhatsApp on. Until Meta approves it, these sends fail and are recorded as failed; the push still goes out.
+
+**How to submit:**
+1. In Meta WhatsApp Manager → Message templates → Create template, choose **Marketing → Custom** and name it `rs_referral_bounty_business`.
+2. Add the languages **English (`en`)** and **French (`fr`)**. Do not use `en_US`.
+3. Paste the bodies below and fill the sample values (5,000 FCFA · Amina · K7M4QX · 5 · 5,000 FCFA · 31 January 2027).
+4. Add one **Visit website** button with a **Dynamic** URL `https://rendasua.com/app/business-referral-bonus/{{1}}` and a sample UUID.
+5. Submit. Alternatively run `npm run create:whatsapp-templates -- --only rs_referral_bounty_business --access-token "$TOKEN"`.
+6. Once both languages are APPROVED, send a test with `POST /api/admin/whatsapp/templates/test` before launching a campaign.
+
+**en**
+```
+Your business can earn {{1}} for every other business you bring to Rendasua, {{2}}! 🚀
+
+Know a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.
+
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.
+
+⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
+
+Update Rendasua to the latest version, then tap below to see how it works.
+
+Terms apply. Reply STOP to opt out.
+```
+
+**fr**
+```
+Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur Rendasua, {{2}} ! 🚀
+
+Vous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne ? Recommandez-lui Rendasua et partagez votre code *{{3}}*.
+
+Il s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+
+⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
+
+Mettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.
+
+Conditions applicables. Répondez STOP pour vous désabonner.
 ```
 
 ---
