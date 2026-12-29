@@ -1,5 +1,6 @@
 import { isUuid } from '../../common/uuid.util';
 import { isDiscoveryNewSort, type DiscoveryNewSort } from '../discovery/discovery-sort.util';
+import type { InventorySortMode } from '../inventory-items.service';
 import type { GetInventoryItemsQuery } from '../inventory-items.service';
 
 /**
@@ -18,18 +19,40 @@ const STRING_FILTERS = [
   'business_location_id', 'business_id', 'collection', 'country_code', 'state',
 ] as const;
 
+/** Classic sorts. relevance_stock is discovery `relevance` on browse: in-stock items first. */
+export const CLASSIC_SORTS = ['cheapest', 'fastest', 'top_rated', 'deals', 'relevance', 'relevance_stock'] as const;
+export type ClassicSort = (typeof CLASSIC_SORTS)[number];
+export type CatalogIndexSort = DiscoveryNewSort | ClassicSort;
+export const isClassicSort = (s: unknown): s is ClassicSort => (CLASSIC_SORTS as readonly unknown[]).includes(s);
+/** The original sort mode behind a classic index sort. */
+export const legacyModeOf = (s: ClassicSort): InventorySortMode => (s === 'relevance_stock' ? 'relevance' : s);
+export const isRelevanceSort = (s: string) => s === 'relevance' || s === 'relevance_stock';
+
 /** The sort to serve from the index, or null when this request belongs on the original path. */
 export function catalogIndexSort(
   p: { query: GetInventoryItemsQuery; country?: string; state?: string; page: number; limit: number; discovery?: { sort: string } },
   markets: ReadonlySet<string> = CATALOG_INDEX_MARKETS
-): DiscoveryNewSort | null {
+): CatalogIndexSort | null {
   const { query: q, country, page, limit } = p;
   if (!country || !markets.has(country)) return null;
-  const sort = p.discovery?.sort;
-  if (!isDiscoveryNewSort(sort)) return null;
+  const mode = p.discovery?.sort;
+  let sort: CatalogIndexSort;
+  if (isDiscoveryNewSort(mode)) {
+    if (q.sort && q.sort !== 'relevance') return null;
+    sort = mode;
+  } else if (q.catalog_classic !== true) {
+    // Internal callers of getInventoryItems keep the original path.
+    return null;
+  } else if (p.discovery) {
+    if (mode !== 'relevance' || (q.sort && q.sort !== 'relevance')) return null;
+    sort = 'relevance_stock';
+  } else {
+    const classic: string = q.sort ?? 'relevance';
+    if (classic === 'relevance_stock' || !isClassicSort(classic)) return null;
+    sort = classic;
+  }
   if (q.search?.trim() || q.similar_item_ids || q.food_only || q.export_only) return null;
   if (q.owner_preview || q.is_active === false) return null;
-  if (q.sort && q.sort !== 'relevance') return null;
   if (!Number.isInteger(page) || page < 1 || (page - 1) * limit > MAX_OFFSET) return null;
   if (q.origin_lat !== undefined && (page - 1) * limit > MAX_LOCATED_OFFSET) return null;
   // Express can hand over arrays or objects for oddly shaped query strings.

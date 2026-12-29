@@ -1,4 +1,6 @@
 import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
+import { isClassicSort, isRelevanceSort, legacyModeOf, type CatalogIndexSort } from './catalog-index/catalog-index.rollout';
+import { classicComparator, rerankClassic } from './catalog-index/catalog-classic-parity';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
 import { photoReport } from './catalog-index/catalog-photo-report';
 import { retuneReport } from './catalog-index/catalog-retune-report';
@@ -14,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
-import { buyerSortPrice } from './client-price.interceptor';
+import { attachClientPrices, buyerSortPrice } from './client-price.interceptor';
 import { GoogleDistanceService } from '../google/google-distance.service';
 import {
   ItemEmbeddingService,
@@ -336,6 +338,8 @@ export interface GetInventoryItemsQuery {
    * the pre-existing code path runs untouched.
    */
   discovery?: { sort: DiscoverySort };
+  /** Set by the controller only (never read from the HTTP query): lets classic sorts use the catalog index. */
+  catalog_classic?: boolean;
   /** #342 recovery (internal, never read from the HTTP query): restrict to these catalog items. */
   similar_item_ids?: string[];
 }
@@ -3266,7 +3270,7 @@ export class InventoryItemsService implements OnModuleInit {
       state?: string;
       query: GetInventoryItemsQuery;
     },
-    sort: DiscoveryNewSort,
+    sort: CatalogIndexSort,
     /** Parity comparisons only: picks with another index order and reports the arguments. */
     compare?: { sort: string; args?: CatalogPageArgs }
   ): Promise<PaginatedInventoryItems> {
@@ -3277,8 +3281,11 @@ export class InventoryItemsService implements OnModuleInit {
     const locationId = q.business_location_id?.trim() || undefined;
     const [region, history] = await Promise.all([
       origin ? this.resolveShopperRegion(q) : null,
-      // History only decides which store represents a multi-store item.
-      locationId || !clientId ? null : this.getRelevanceSignalsFromPastOrders(clientId),
+      // History only decides which store represents a multi-store item, except on relevance.
+      // The other classic sorts ignore it.
+      !clientId || (isClassicSort(sort) ? !isRelevanceSort(sort) : locationId)
+        ? null
+        : this.getRelevanceSignalsFromPastOrders(clientId),
     ]);
     const args: CatalogPageArgs = {
       country: params.country_code as string,
@@ -3341,7 +3348,14 @@ export class InventoryItemsService implements OnModuleInit {
           ? { ...item, avg_rating: rated[i].avg_rating, rating_count: rated[i].rating_count }
           : item
       );
+      // A deal that ended since the last sync: let the original path answer.
+      if (sort === 'deals' && enriched.some((item) => item.hasActiveDeal !== true)) throw new Error('pending');
+      // The original cheapest sort attaches buyer prices as a side effect.
+      if (sort === 'cheapest') enriched.forEach((item) => attachClientPrices(item));
       withLikes = await this.attachLikeState(this.attachFoodAvailability(enriched));
+    }
+    if (isClassicSort(sort) && sort !== 'relevance_stock') {
+      return { items: withLikes, total, page, limit, totalPages: Math.ceil(total / limit), matched_stores: undefined };
     }
     const nowMs = Date.now();
     return {
@@ -3350,7 +3364,7 @@ export class InventoryItemsService implements OnModuleInit {
       page,
       limit,
       totalPages: Math.ceil(total / limit),
-      discovery: { sort, sort_control: sortControlState(total) },
+      discovery: { sort: sort === 'relevance_stock' ? 'relevance' : sort, sort_control: sortControlState(total) },
       matched_stores: undefined,
     };
   }
@@ -5768,17 +5782,21 @@ export class InventoryItemsService implements OnModuleInit {
       state,
       collection: query.collection,
       food_only: false,
-      requireCanAcceptOrders: false,
+      requireCanAcceptOrders: sort === 'deals' || sort === 'top_rated',
       ownerPreview: false,
       export_only: false,
       includeExportListings: false,
       includeExportInSearch: false,
     });
     if ('unsupported' in built) return null;
+    const classic = isClassicSort(sort) ? sort : null;
+    const mode: InventorySortMode = classic ? legacyModeOf(classic) : 'relevance';
+    const discovery: { sort: DiscoverySort } | undefined = !classic ? { sort: sort as DiscoverySort }
+      : classic === 'relevance_stock' ? { sort: 'relevance' } : undefined;
     const params = {
       where: built.where, storeWhere: null, includeStoreMatches: false, page, limit,
-      sort: 'relevance' as InventorySortMode, food_only: false, clientId, country_code, state, query,
-      discovery: { sort }, legacyOnly: true,
+      sort: mode, food_only: false, clientId, country_code, state, query,
+      discovery, legacyOnly: true,
     };
     return {
       country: country_code as string, sort, page, limit,
@@ -5805,10 +5823,35 @@ export class InventoryItemsService implements OnModuleInit {
         const candidates = await this.attachRatingAggregates(
           this.applyHaversineDistanceForRanking(mapped.map((i) => this.attachDealAndViews(i, views, deals)), origin, region)
         );
+        if (classic) {
+          const at = Date.now();
+          const rel = (i: InventoryItem) => this.computeRelevanceScore(i, signals.orderedInventoryIds, signals.orderedItemIds, signals.orderedBrandIds, signals.orderedCategoryIds, at);
+          const ordered = this.attachFoodAvailability(discovery
+            ? await this.rankForDiscovery({ items: candidates, mode: 'relevance', clientId, relevanceSignals: signals, country: country_code })
+            : await this.applySortByMode(await this.pickBestListingPerItem(candidates, mode, clientId, signals), mode, clientId, signals));
+          const count = classic === 'deals' ? new Set(ordered.map((i) => i.item_id)).size : total;
+          const part = await this.attachLikeState(ordered.slice((page - 1) * limit, page * limit));
+          const shape: PaginatedInventoryItems = total === 0
+            ? { items: [], total: 0, page, limit, totalPages: 0 }
+            : {
+                items: discovery ? part.map((i) => ({ ...i, ...trustSignals(i, at) })) : part,
+                total: count, page, limit, totalPages: Math.ceil(count / limit),
+                ...(discovery && { discovery: { sort: discovery.sort, sort_control: sortControlState(count) } }),
+                matched_stores: undefined,
+              };
+          return {
+            response: shape,
+            ranking: {
+              total: count, candidates, ranked: ordered, repScore: rel,
+              classic: (list: InventoryItem[], tie: (a: InventoryItem, b: InventoryItem) => number) =>
+                rerankClassic(list, classic, classicComparator(classic, rel), tie),
+            },
+          };
+        }
         const diversify = sort === 'recommended' && appliesStoreDiversity(query);
         const photos = sort === 'recommended' ? await this.discoverySignals?.getPhotoQuality() : undefined;
         const scored = this.attachFoodAvailability(
-          await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code, photos })
+          await this.rankForDiscovery({ items: candidates, mode: sort as DiscoveryNewSort, clientId, relevanceSignals: signals, country: country_code, photos })
         );
         const ranked = diversify ? diversifyByStore(scored) : scored;
         const nowMs = Date.now();
@@ -5818,7 +5861,7 @@ export class InventoryItemsService implements OnModuleInit {
           : {
               items: slice.map((i) => ({ ...i, ...trustSignals(i, nowMs) })),
               total, page, limit, totalPages: Math.ceil(total / limit),
-              discovery: { sort, sort_control: sortControlState(total) },
+              discovery: { sort: sort as DiscoveryNewSort, sort_control: sortControlState(total) },
               matched_stores: undefined,
             };
         return {
