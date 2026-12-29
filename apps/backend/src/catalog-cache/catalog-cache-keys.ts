@@ -195,3 +195,29 @@ export function buildInventoryItemsCacheKey(
     ...inventoryItemsFilterKeyParts(input),
   ].join(':');
 }
+
+/**
+ * Shared ranked-catalog candidates for GET /inventory-items (all viewers, with or without
+ * origin or sign-in). Page and limit are deliberately absent: every page is sliced from one
+ * cached candidate set. `scope` separates legacy and discovery ranking inputs only when they
+ * change which rows are fetched (they do not today), so it is normally omitted.
+ */
+export function buildInventoryCatalogCandidatesCacheKey(
+  input: Omit<InventoryItemsCacheKeyInput, 'page' | 'limit'> & {
+    similarItemIds?: string[];
+  }
+): string {
+  return [
+    'items-candidates',
+    'v1',
+    input.generation,
+    input.sort || 'relevance',
+    ...inventoryItemsFilterKeyParts({
+      ...input,
+      limit: 0,
+    }),
+    ...(input.similarItemIds?.length
+      ? [`similar_${[...input.similarItemIds].sort().join(',')}`]
+      : []),
+  ].join(':');
+}
