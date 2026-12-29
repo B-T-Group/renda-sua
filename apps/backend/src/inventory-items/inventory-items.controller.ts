@@ -1,3 +1,8 @@
+import { MerchantPresenceService } from '../merchant-presence/merchant-presence.service';
+import type {
+  MerchantPresence,
+  StorePresenceFields,
+} from '../merchant-presence/merchant-presence.util';
 import { catalogIndexCacheSuffix } from './catalog-index/catalog-index.rollout';
 import {
   Controller,
@@ -103,7 +108,9 @@ export class InventoryItemsController {
     private readonly hasuraUserService: HasuraUserService,
     private readonly storeBrowseContextService: StoreBrowseContextService,
     @Optional()
-    private readonly discoveryRecovery?: DiscoveryRecoveryService
+    private readonly discoveryRecovery?: DiscoveryRecoveryService,
+    @Optional()
+    private readonly presence?: MerchantPresenceService
   ) {}
 
   /**
@@ -520,7 +527,7 @@ export class InventoryItemsController {
     @Query('origin_lng') origin_lng?: string
   ): Promise<{
     success: boolean;
-    data: { store: TopInventoryStoreRow };
+    data: { store: TopInventoryStoreRow & Partial<StorePresenceFields> };
     message: string;
   }> {
     const lat =
@@ -556,7 +563,18 @@ export class InventoryItemsController {
     }
     return {
       success: true,
-      data: { store },
+      data: {
+        store: this.presence
+          ? {
+              ...store,
+              ...(await this.presence.forStore({
+                businessId: store.business_id,
+                locationId: store.business_location_id,
+                timezone: store.timezone,
+              })),
+            }
+          : store,
+      },
       message: 'Store retrieved successfully',
     };
   }
@@ -1320,7 +1338,7 @@ export class InventoryItemsController {
     @Query('owner_preview') owner_preview?: string
   ): Promise<{
     success: boolean;
-    data: InventoryItem;
+    data: InventoryItem & { presence?: MerchantPresence | null };
     message: string;
   }> {
     try {
@@ -1328,9 +1346,19 @@ export class InventoryItemsController {
         owner_preview: owner_preview === 'true',
       });
 
+      const withPresence = this.presence
+        ? {
+            ...data,
+            presence: await this.presence.forItem({
+              businessId: data.business_location?.business_id,
+              locationId: data.business_location_id,
+            }),
+          }
+        : data;
+
       return {
         success: true,
-        data,
+        data: withPresence,
         message: 'Inventory item retrieved successfully',
       };
     } catch (error: any) {

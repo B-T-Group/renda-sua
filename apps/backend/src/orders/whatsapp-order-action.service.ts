@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Inject, Injectable, Logger, forwardRef } from '@nestjs/common';
+import { recordMerchantActivity } from '../merchant-presence/merchant-activity';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { DELEGATION_PERMISSIONS } from '../delegations/delegation.constants';
 import { phonesEqual } from '../notifications/merchant-order-notify.util';
@@ -432,6 +433,14 @@ export class WhatsAppOrderActionService {
     lang?: string | null,
     notificationType?: string | null
   ): Promise<string> {
+    if (actor.kind === 'owner') {
+      recordMerchantActivity({ businessId: actor.businessId });
+    } else if (order.business_location_id && this.actorOwnsOrder(actor, order)) {
+      recordMerchantActivity({
+        businessId: actor.businessId,
+        locationId: order.business_location_id,
+      });
+    }
     try {
       if (action === 'CONFIRM') return await this.doConfirm(order, actor, lang);
       if (action === 'BUSY') return await this.doBusy(order, actor, lang);

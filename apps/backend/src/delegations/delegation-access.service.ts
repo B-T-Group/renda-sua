@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { recordMerchantActivity } from '../merchant-presence/merchant-activity';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import type {
   DelegationAccessContext,
@@ -53,6 +54,12 @@ export class DelegationAccessService {
     const row = await this.loadActiveGrant(userId, delegationId);
     this.assertLocationStillOwned(row);
     const grant = this.toGrant(row);
+    if (grant.locationId) {
+      recordMerchantActivity({
+        businessId: grant.businessId,
+        locationId: grant.locationId,
+      });
+    }
     return {
       userId,
       delegationId: grant.id,
