@@ -90,7 +90,7 @@ describe('buildSignupPayload', () => {
       postal_code: 'M5V1A1',
       latitude: 43.6,
       longitude: -79.4,
-      commission_pricing_mode: 'added_to_price',
+      commission_pricing_mode: 'included_in_price',
     });
     expect(payload.store_location?.operating_hours).toBeDefined();
     expect(payload.referral_agent_code).toBe('ABC123');

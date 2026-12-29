@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buyerPriceFromMerchant,
   computePriceEntryBreakdown,
+  NEW_LOCATION_COMMISSION_PRICING_MODE,
   normalizeCommissionPricingMode,
   resolveLocationPricingMode,
+  resolveNewLocationCommissionPricingMode,
 } from './buyerPrice';
 
 describe('buyerPriceFromMerchant (flat markup, same as checkout)', () => {
@@ -106,5 +108,19 @@ describe('normalizeCommissionPricingMode & resolveLocationPricingMode', () => {
     expect(resolveLocationPricingMode(locs, 'l2')).toBe('included_in_price');
     expect(resolveLocationPricingMode(locs, null)).toBe('included_in_price');
     expect(resolveLocationPricingMode([], 'l1')).toBe('added_to_price');
+  });
+});
+
+describe('new location commission pricing default', () => {
+  it('defaults new locations to included_in_price', () => {
+    expect(NEW_LOCATION_COMMISSION_PRICING_MODE).toBe('included_in_price');
+    expect(resolveNewLocationCommissionPricingMode(undefined)).toBe('included_in_price');
+    expect(resolveNewLocationCommissionPricingMode(null)).toBe('included_in_price');
+    expect(resolveNewLocationCommissionPricingMode('unknown')).toBe('included_in_price');
+  });
+
+  it('keeps an explicit choice', () => {
+    expect(resolveNewLocationCommissionPricingMode('added_to_price')).toBe('added_to_price');
+    expect(resolveNewLocationCommissionPricingMode('included_in_price')).toBe('included_in_price');
   });
 });

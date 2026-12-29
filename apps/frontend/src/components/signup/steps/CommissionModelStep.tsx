@@ -18,7 +18,7 @@ export const CommissionModelStep: React.FC = () => {
 
   return (
     <CommissionModelSetupStep
-      value={mode ?? 'added_to_price'}
+      value={mode ?? 'included_in_price'}
       onChange={(next) =>
         setValue('commissionPricingMode', next, { shouldDirty: true })
       }

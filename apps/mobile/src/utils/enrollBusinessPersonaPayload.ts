@@ -1,6 +1,6 @@
 import type { AddPersonaBody } from '../services/agentApi';
 import {
-  normalizeCommissionPricingMode,
+  resolveNewLocationCommissionPricingMode,
   type CommissionPricingMode,
 } from './buyerPrice';
 import type { OperatingHours } from './operatingHours';
@@ -42,7 +42,7 @@ export function buildEnrollBusinessPersonaPayload({
       ? { referral_agent_code: trimmedReferral.toUpperCase() }
       : {}),
     is_restaurant: isRestaurant,
-    commission_pricing_mode: normalizeCommissionPricingMode(
+    commission_pricing_mode: resolveNewLocationCommissionPricingMode(
       commissionPricingMode
     ),
     ...(operatingHours ? { operating_hours: operatingHours } : {}),

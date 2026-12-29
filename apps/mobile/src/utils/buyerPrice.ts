@@ -2,7 +2,7 @@
  * Pricing helpers for business price entry and live buyer-price previews.
  *
  * Mirrors apps/backend/src/order-pricing/order-pricing.util.ts (COMMISSION_FORMULA = 'flat'):
- * - 'added_to_price' (default): business enters its net price; commission = round(price * r),
+ * - 'added_to_price': business enters its net price; commission = round(price * r),
  *   buyer_price = price + commission, merchant_net = price.
  * - 'included_in_price': business enters the buyer price; commission = round(price * r),
  *   buyer_price = price, merchant_net = price - commission.
@@ -13,7 +13,21 @@ const ZERO_DECIMAL = new Set(['XAF', 'XOF']);
 
 export type CommissionPricingMode = 'added_to_price' | 'included_in_price';
 
+/** Fallback when READING an existing location whose mode is missing (legacy rows were added_to_price). */
 export const DEFAULT_COMMISSION_PRICING_MODE: CommissionPricingMode = 'added_to_price';
+
+/** Default commission pricing mode for NEW business locations (Samuel, 2026-12-28). */
+export const NEW_LOCATION_COMMISSION_PRICING_MODE: CommissionPricingMode = 'included_in_price';
+
+/**
+ * Mode for a new location being set up (signup, add business persona, drafts).
+ * Keeps an explicit choice; anything missing or unknown becomes the new default.
+ */
+export function resolveNewLocationCommissionPricingMode(
+  mode: unknown
+): CommissionPricingMode {
+  return mode === 'added_to_price' ? 'added_to_price' : NEW_LOCATION_COMMISSION_PRICING_MODE;
+}
 
 export function normalizeCommissionPricingMode(mode: unknown): CommissionPricingMode {
   return mode === 'included_in_price' ? 'included_in_price' : 'added_to_price';

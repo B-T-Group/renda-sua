@@ -3,7 +3,7 @@ import type { SignupMainInterest, SignupStartPersona } from '../../../services/p
 import type { DeliveryAddressFormValue } from '../../forms/DeliveryAddressForm';
 import type { AgentFocus } from '../../../types/agentFocus';
 import {
-  normalizeCommissionPricingMode,
+  resolveNewLocationCommissionPricingMode,
   type CommissionPricingMode,
 } from '../../../utils/buyerPrice';
 import type { OperatingHours } from '../../../utils/operatingHours';
@@ -98,7 +98,7 @@ export function createDefaultSignupValues(
     country: iso,
     storeLocation: emptyStoreLocation(iso),
     isRestaurant: null,
-    commissionPricingMode: 'added_to_price',
+    commissionPricingMode: 'included_in_price',
     workingHoursMode: 'mon_sat',
     operatingHours: PRESET_MON_SAT_HOURS,
   };
@@ -126,7 +126,7 @@ export function normalizeSignupWizardValues(
     storeLocation: { ...defaults.storeLocation, ...(raw.storeLocation ?? {}) },
     isRestaurant:
       typeof raw.isRestaurant === 'boolean' ? raw.isRestaurant : null,
-    commissionPricingMode: normalizeCommissionPricingMode(
+    commissionPricingMode: resolveNewLocationCommissionPricingMode(
       raw.commissionPricingMode
     ),
     workingHoursMode:

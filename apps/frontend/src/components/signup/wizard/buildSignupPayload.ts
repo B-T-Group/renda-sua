@@ -1,7 +1,7 @@
 import { resolveOperatingHoursFromChoice } from '../../business/location-setup/locationSetupPresets';
 import {
   type CommissionPricingMode,
-  normalizeCommissionPricingMode,
+  resolveNewLocationCommissionPricingMode,
 } from '../../../utils/buyerPrice';
 import type { OperatingHours } from '../../../utils/operatingHours';
 import type { SignupFormValues } from './types';
@@ -76,7 +76,7 @@ export function buildSignupPayload(
       ...(typeof values.isRestaurant === 'boolean'
         ? { is_restaurant: values.isRestaurant }
         : {}),
-      commission_pricing_mode: normalizeCommissionPricingMode(
+      commission_pricing_mode: resolveNewLocationCommissionPricingMode(
         values.commissionPricingMode
       ),
       ...(operatingHours ? { operating_hours: operatingHours } : {}),

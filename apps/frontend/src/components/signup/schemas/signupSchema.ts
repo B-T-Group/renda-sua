@@ -70,7 +70,7 @@ export function buildSignupSchema(opts: {
       commissionPricingMode: z
         .enum(['added_to_price', 'included_in_price'])
         .optional()
-        .default('added_to_price'),
+        .default('included_in_price'),
       workingHoursChoice: z
         .enum(['mon_sat', 'every_day', 'custom', 'skip'])
         .optional()

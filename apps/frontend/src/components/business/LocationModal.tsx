@@ -33,7 +33,7 @@ import {
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
 import { usePublicBusinessPricing } from '../../hooks/usePublicBusinessPricing';
 import {
-  COMMISSION_PRICING_MODE_ADDED,
+  NEW_LOCATION_COMMISSION_PRICING_MODE,
   type CommissionPricingMode,
   priceBreakdownForMode,
 } from '../../utils/buyerPrice';
@@ -150,7 +150,7 @@ const LocationModal: React.FC<LocationModalProps> = ({
   const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
   const [restaurantError, setRestaurantError] = useState<string | null>(null);
   const [commissionPricingMode, setCommissionPricingMode] =
-    useState<CommissionPricingMode>(COMMISSION_PRICING_MODE_ADDED);
+    useState<CommissionPricingMode>(NEW_LOCATION_COMMISSION_PRICING_MODE);
   const [workingHoursChoice, setWorkingHoursChoice] =
     useState<WorkingHoursChoice>('mon_sat');
   const [customHours, setCustomHours] = useState<ServiceHoursValue>(() =>
