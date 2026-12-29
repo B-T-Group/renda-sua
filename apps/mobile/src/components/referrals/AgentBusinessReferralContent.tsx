@@ -1,6 +1,9 @@
 import React, { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useNavigation } from '@react-navigation/native';
+import { MY_REFERRALS_ROUTE } from '../../utils/referralBonus';
+import { MyReferralsLink } from './MyReferralsLink';
 import { Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { AgentReferralCodeCard } from '../profile/AgentReferralCodeCard';
@@ -53,6 +56,7 @@ function BenefitCard({
 export function AgentBusinessReferralContent() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
+  const navigation = useNavigation<{ navigate: (name: string) => void }>();
   const {
     count,
     agentCode: summaryCode,
@@ -108,6 +112,10 @@ export function AgentBusinessReferralContent() {
         >
           {loading ? '…' : referredCount.toLocaleString()}
         </Text>
+      </View>
+
+      <View style={{ marginBottom: spacing.md }}>
+        <MyReferralsLink onOpen={() => navigation.navigate(MY_REFERRALS_ROUTE)} />
       </View>
 
       <BenefitCard
