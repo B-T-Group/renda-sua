@@ -521,3 +521,25 @@ describe('store diversity on Recommended', () => {
     expect(ids(await service.getInventoryItemsSharedCatalog({ ...q, discovery: { sort: 'newest' } })).slice(0, 3)).toEqual(plain);
   });
 });
+
+it('ranks a poor primary photo lower on Recommended', async () => {
+  const rows = [listing(1, { createdDay: 20 }), listing(2, { createdDay: 19 })];
+  const { service } = createService({ rows, cache: fakeCache() });
+  (service as any).discoverySignals = { getPhotoQuality: async () => new Map([['item-1', 50]]) };
+  const r: any = await service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 5, page: 1, discovery: { sort: 'recommended' } } as any);
+  expect(r.items.map((i: any) => i.id)).toEqual(['inv-2', 'inv-1']);
+});
+
+describe('catalog fetch page size', () => {
+  it('loads a cold catalog in 4000-row pages', async () => {
+    const rows = Array.from({ length: 30 }, (_, i) => listing(i + 1));
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    const limits = s.hasura.executeQuery.mock.calls
+      .filter((call: any[]) => String(call[0]).includes('CatalogInventoryList'))
+      .map((call: any[]) => call[1]?.limit);
+    expect(limits.length).toBeGreaterThan(0);
+    expect(limits.every((limit: number) => limit === 4000)).toBe(true);
+  });
+});

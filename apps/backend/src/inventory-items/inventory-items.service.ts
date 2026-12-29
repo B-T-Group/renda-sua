@@ -1,5 +1,6 @@
 import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
+import { photoReport } from './catalog-index/catalog-photo-report';
 import { retuneReport } from './catalog-index/catalog-retune-report';
 import { appliesStoreDiversity, diversifyByStore } from './discovery/store-diversity';
 import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
@@ -19,7 +20,7 @@ import {
   ItemEmbeddingService,
   type ItemSimilarityMatch,
 } from '../embeddings/item-embedding.service';
-import { sameCityStateAndCountry } from '../common/same-region.util';
+import { sameCatalogCity } from '../common/same-region.util';
 import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -93,7 +94,7 @@ import {
   type ExportStoresPage,
 } from './export-stores.util';
 import { listingRankSignals } from '../catalog-experience/catalog-listing-rank';
-import { scoreCatalogCandidate } from '../catalog-experience/catalog-ranking.weights';
+import { scoreRecommended, type PhotoQualityMap } from '../catalog-experience/photo-quality';
 import {
   isPromotionActiveAt,
   type InventoryListingPromotion,
@@ -794,18 +795,22 @@ export class InventoryItemsService implements OnModuleInit {
   }
 
   private async warmDefaultCatalogCandidateSnapshots(): Promise<void> {
-    for (const country_code of ['CM', 'CA']) {
-      try {
-        await this.getInventoryItemsSharedCatalog({
-          country_code,
-          page: 1,
-          limit: 25,
-          sort: 'relevance',
-        });
-      } catch (error: any) {
-        this.logger.warn(
-          `Catalog candidate warmup skipped for ${country_code}: ${error?.message ?? error}`
-        );
+    // Sequential: finish the shared `all` snapshots before the `accepting` ones
+    // used by deals and top_rated, so startup does not run two full-market builds at once.
+    for (const sort of ['relevance', 'deals'] as const) {
+      for (const country_code of ['CM', 'CA']) {
+        try {
+          await this.getInventoryItemsSharedCatalog({
+            country_code,
+            page: 1,
+            limit: 25,
+            sort,
+          });
+        } catch (error: any) {
+          this.logger.warn(
+            `Catalog candidate warmup skipped for ${country_code} ${sort}: ${error?.message ?? error}`
+          );
+        }
       }
     }
   }
@@ -813,6 +818,8 @@ export class InventoryItemsService implements OnModuleInit {
   private readonly catalogCandidateRefreshes = new Map<string, Promise<void>>();
   private readonly catalogCandidateBuilds = new Map<string, Promise<CatalogCandidateEnvelope>>();
   private static readonly CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES = 12;
+  /** Larger pages cut sequential Hasura round trips on a cold full-market fetch. */
+  private static readonly CATALOG_FETCH_CHUNK = 4000;
   /** How long past its fresh TTL a snapshot is still served while a background refresh rebuilds it. */
   private static readonly CATALOG_CANDIDATES_STALE_GRACE_SECONDS = 10 * 60;
 
@@ -1403,7 +1410,7 @@ export class InventoryItemsService implements OnModuleInit {
     region: CatalogShopperRegion | null,
     place?: CatalogPlace | null
   ): number | null {
-    if (!origin || !region || !sameCityStateAndCountry(region, place ?? {})) {
+    if (!origin || !region || !sameCatalogCity(region, origin, place ?? {})) {
       return null;
     }
     const lat = place?.latitude;
@@ -3572,6 +3579,7 @@ export class InventoryItemsService implements OnModuleInit {
     country?: string;
     /** Recommended only: spread items of one business across the list. */
     diversify?: boolean;
+    photos?: PhotoQualityMap;
   }): Promise<InventoryItem[]> {
     const { items, mode, clientId, relevanceSignals, semanticScores, country } =
       input;
@@ -3599,12 +3607,13 @@ export class InventoryItemsService implements OnModuleInit {
       mode === 'popular'
         ? await this.discoverySignals?.getPopularity(country)
         : undefined;
+    const photos = mode === 'recommended' ? input.photos ?? (await this.discoverySignals?.getPhotoQuality()) : undefined;
     const blendScore =
       mode === 'recommended'
         ? new Map(
             winners.map((w) => [
               w.item_id,
-              scoreCatalogCandidate(listingRankSignals(w, 0, { ratingMean })),
+              scoreRecommended(listingRankSignals(w, 0, { ratingMean }), photos?.get(w.item_id)),
             ])
           )
         : undefined;
@@ -3736,7 +3745,7 @@ export class InventoryItemsService implements OnModuleInit {
   private async fetchAllCatalogInventoryRows(
     where: Record<string, unknown>
   ): Promise<any[]> {
-    const chunk = 500;
+    const chunk = InventoryItemsService.CATALOG_FETCH_CHUNK;
     const all: any[] = [];
     let offset = 0;
     for (;;) {
@@ -5594,9 +5603,12 @@ export class InventoryItemsService implements OnModuleInit {
       }
       case 'cheapest': {
         const sorted = [...items];
+        // buyerSortPrice walks and prices the whole row. Do it once per row, not on every comparison.
+        const prices = new Map<InventoryItem, number>();
+        for (const item of sorted) prices.set(item, buyerSortPrice(item));
         sorted.sort((a, b) => {
-          const aPrice = buyerSortPrice(a);
-          const bPrice = buyerSortPrice(b);
+          const aPrice = prices.get(a) ?? Number.POSITIVE_INFINITY;
+          const bPrice = prices.get(b) ?? Number.POSITIVE_INFINITY;
           if (aPrice !== bPrice) return aPrice - bPrice;
           const aDist = a.distance_value ?? Infinity;
           const bDist = b.distance_value ?? Infinity;
@@ -5706,6 +5718,12 @@ export class InventoryItemsService implements OnModuleInit {
     return target && this.catalogIndex ? retuneReport(target, this.catalogIndex, candidates) : null;
   }
 
+  /** Offline parity harness: effect of photo quality on one unlocated request. */
+  async catalogPhotoReport(query: GetInventoryItemsQuery, candidates: InventoryItem[]) {
+    const target = await this.catalogCompareTarget({ ...query, discovery: { sort: 'recommended' } });
+    return target && this.catalogIndex ? photoReport(target, this.catalogIndex, candidates) : null;
+  }
+
   /** Offline parity harness: every listing the original path considers for a request. */
   async catalogCompareCandidates(query: GetInventoryItemsQuery): Promise<InventoryItem[]> {
     const target = await this.catalogCompareTarget(query);
@@ -5788,8 +5806,9 @@ export class InventoryItemsService implements OnModuleInit {
           this.applyHaversineDistanceForRanking(mapped.map((i) => this.attachDealAndViews(i, views, deals)), origin, region)
         );
         const diversify = sort === 'recommended' && appliesStoreDiversity(query);
+        const photos = sort === 'recommended' ? await this.discoverySignals?.getPhotoQuality() : undefined;
         const scored = this.attachFoodAvailability(
-          await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code })
+          await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code, photos })
         );
         const ranked = diversify ? diversifyByStore(scored) : scored;
         const nowMs = Date.now();
@@ -5805,7 +5824,7 @@ export class InventoryItemsService implements OnModuleInit {
         return {
           response,
           ranking: {
-            total, candidates, ranked, popularity, scored: diversify ? scored : undefined,
+            total, candidates, ranked, popularity, photos, scored: diversify ? scored : undefined,
             repScore: (i) => this.computeRelevanceScore(i, signals.orderedInventoryIds, signals.orderedItemIds, signals.orderedBrandIds, signals.orderedCategoryIds, nowMs),
           },
         };

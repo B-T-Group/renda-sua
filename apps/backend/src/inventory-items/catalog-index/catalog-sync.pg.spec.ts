@@ -110,12 +110,12 @@ import { CATALOG_MIGRATIONS, CatalogFixture, catalogPgEnabled, migrationSql } fr
     await f.insert('rating_aggregates', { entity_id: l.item, total_ratings: 5, average_rating: 5 });
     await f.rows('UPDATE catalog_sync_state SET sales_at = NULL');
     await f.sync();
-    const expected = 35 / 3 + (28 * Math.log(5)) / Math.log(31) + 7.5;
+    const expected = 35 / 3 + (24 * Math.log(5)) / Math.log(31) + 7.5 + 8;
     const row = await f.get(l.id);
     expect(row).toMatchObject({ views: 56, views_30: 2, views_90: 6, orders_30: 1, k_orders30: -1, k_rcount: -5 });
     expect(row.score).toBeCloseTo(expected, 6);
     expect(Number(row.k_score)).toBe(-Math.round(expected * 1e6));
-    expect(Number(row.k_score_legacy)).toBe(-58e6);
+    expect(Number(row.k_score_legacy)).toBe(-Math.round((56 * (24 / 28) + 1 + 1.6 + 1) * 1e6));
     expect(Number(row.k_bayes)).toBe(-5e9);
     await f.rows(`UPDATE businesses SET reliability_tier = 'demote' WHERE id = $1`, [s.business]);
     await f.sync();

@@ -11,7 +11,7 @@ export const CATALOG_RANKING_WEIGHTS = {
   personalization: 6,
 } as const;
 
-export type CatalogRankingWeights = typeof CATALOG_RANKING_WEIGHTS;
+export type CatalogRankingWeights = { readonly [K in keyof typeof CATALOG_RANKING_WEIGHTS]: number };
 
 export interface CatalogRankSignals {
   search?: number;
