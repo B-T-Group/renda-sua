@@ -811,6 +811,7 @@ export class InventoryItemsService implements OnModuleInit {
   }
 
   private readonly catalogCandidateRefreshes = new Map<string, Promise<void>>();
+  private readonly catalogCandidateBuilds = new Map<string, Promise<CatalogCandidateEnvelope>>();
   private static readonly CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES = 12;
   /** How long past its fresh TTL a snapshot is still served while a background refresh rebuilds it. */
   private static readonly CATALOG_CANDIDATES_STALE_GRACE_SECONDS = 10 * 60;
@@ -2703,16 +2704,40 @@ export class InventoryItemsService implements OnModuleInit {
     // misses share one build through the existing getOrCompute pending map.
     // getOrCompute returns any stored value, including one past staleUntil, so drop it first.
     if (stored) await cache.del(key);
-    const built = await cache.getOrCompute(
-      key,
-      async () => this.wrapCatalogCandidateSnapshot(await compute(), ttlSeconds),
-      { ttlSeconds: this.catalogCandidateRedisTtlSeconds(ttlSeconds) }
-    );
-    const envelope = this.isCatalogCandidateEnvelope(built)
-      ? built
-      : this.wrapCatalogCandidateSnapshot(built as unknown as CatalogCandidateSnapshot, ttlSeconds);
+    const envelope = await this.buildCatalogCandidateEnvelopeOnce(key, ttlSeconds, compute);
     this.rememberCatalogCandidateSnapshot(key, envelope);
     return envelope.snapshot;
+  }
+
+  /**
+   * Cold build, single-flight per key in this process. The snapshot is returned as soon as it
+   * is built; the large Redis write continues in the background so the shopper does not wait
+   * for it. Other processes may rebuild until that write lands.
+   */
+  private buildCatalogCandidateEnvelopeOnce(
+    key: string,
+    ttlSeconds: number,
+    compute: () => Promise<CatalogCandidateSnapshot>
+  ): Promise<CatalogCandidateEnvelope> {
+    const pending = this.catalogCandidateBuilds.get(key);
+    if (pending) return pending;
+    const build = (async () => {
+      const envelope = this.wrapCatalogCandidateSnapshot(await compute(), ttlSeconds);
+      void this.catalogCacheService!
+        .set(key, JSON.stringify(envelope), {
+          ttlSeconds: this.catalogCandidateRedisTtlSeconds(ttlSeconds),
+        })
+        .catch((error: any) => {
+          this.logger.warn(
+            `Catalog candidate cache write failed for ${key}: ${error?.message ?? error}`
+          );
+        });
+      return envelope;
+    })().finally(() => {
+      this.catalogCandidateBuilds.delete(key);
+    });
+    this.catalogCandidateBuilds.set(key, build);
+    return build;
   }
 
   private wrapCatalogCandidateSnapshot(
