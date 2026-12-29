@@ -1,5 +1,6 @@
 import type { InventoryItem } from '../inventory-items/inventory-items.service';
 import { bayesianRating } from '../inventory-items/discovery/discovery-sort.util';
+import { isPromotionActiveAt } from '../inventory-items/listing-promotion.util';
 import {
   rankBySignals,
   type CatalogRankSignals,
@@ -20,7 +21,8 @@ export function listingRankSignals(
       rating: ratingSignal(item, options.ratingMean),
     }),
     popularity: item.viewsCount ?? 0,
-    promotion: item.hasActiveDeal || item.promotion ? 1 : 0,
+    promotion:
+      item.hasActiveDeal || isPromotionActiveAt(item.promotion, Date.now()) ? 1 : 0,
     inventory: item.computed_available_quantity > 0 ? 1 : 0,
     local: localSignal(item.distance_value),
     freshness: freshnessSignal(item.created_at),

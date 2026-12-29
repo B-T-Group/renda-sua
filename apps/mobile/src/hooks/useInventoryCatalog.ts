@@ -44,6 +44,12 @@ export interface UseInventoryCatalogOptions {
    * supported-country list) are ready.
    */
   enabled?: boolean;
+  /**
+   * Prerequisites (e.g. the device location check) are still settling and the first
+   * fetch is deferred via `enabled: false`. Keeps `loading` true so the screen shows
+   * its skeleton instead of the empty state.
+   */
+  pending?: boolean;
   /** When true (discovery flag on), send include_unavailable=true so sold-out items appear after in-stock ones. */
   includeUnavailable?: boolean;
 }
@@ -67,6 +73,7 @@ export function useInventoryCatalog({
   origin_country,
   withAuth = false,
   enabled = true,
+  pending = false,
   includeUnavailable = false,
 }: UseInventoryCatalogOptions) {
   const [items, setItems] = useState<CatalogInventoryItem[]>([]);
@@ -212,7 +219,7 @@ export function useInventoryCatalog({
       abortRef.current = null;
       setItems([]);
       setMatchedStores([]);
-      setLoading(false);
+      setLoading(pending);
       setLoadingMore(false);
       setPage(1);
       setTotalPages(0);
@@ -224,7 +231,7 @@ export function useInventoryCatalog({
     return () => {
       abortRef.current?.abort();
     };
-  }, [runFetch, enabled]);
+  }, [runFetch, enabled, pending]);
 
   const loadMore = useCallback(() => {
     if (loading || loadingMore || page >= totalPages) return;
