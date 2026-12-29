@@ -67,7 +67,7 @@ import { CatalogFixture, catalogPgEnabled } from './catalog-index.test-util';
     expect(-Number((await f.get(live.id)).k_score_legacy)).toBe(6e6);
   });
 
-  it.each([['demote', 0.5], ['restrict', 0.5], ['suspend', 0.5], ['ok', 1], ['watch', 1]])('reliability tier %s multiplies by %d', async (tier, m) => {
+  it.each([['demote', 0.5], ['restrict', 0.5], ['suspend', 0.5], ['ok', 1], ['warn', 1]])('reliability tier %s multiplies by %d', async (tier, m) => {
     const s = await f.store({ tier: tier as string });
     const l = await f.listing(s.location, sub, {}, { created_at: ago(100), promotion: JSON.stringify({ promoted: true }) });
     await f.sync();

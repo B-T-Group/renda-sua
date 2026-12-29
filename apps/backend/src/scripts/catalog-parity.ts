@@ -122,7 +122,8 @@ async function main() {
     entry.retune = {};
     for (const c of cases.filter((c) => c.sort === 'recommended' && ['all', 'located'].includes(c.name))) {
       region = c.region;
-      const rep = await service.catalogRetuneReport(c.query, candidates);
+      // Informational only: a failure here must not lose the parity report.
+      const rep = await service.catalogRetuneReport(c.query, candidates).catch((e) => { console.log(`  ${market} retune ${c.name}: unavailable (${String(e?.message ?? e).slice(0, 120)})`); return null; });
       if (!rep) continue;
       entry.retune[c.name] = rep;
       for (const k of ['top20', 'top50'] as const) {
