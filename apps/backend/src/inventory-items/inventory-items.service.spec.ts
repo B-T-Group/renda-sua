@@ -1323,7 +1323,7 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
           partner_businesses: partnerIds.map((id) => ({ business_id: id })),
         };
       }
-      if (query.includes('DistinctCatalogItemCount')) {
+      if (query.includes('DistinctCatalogItemCount') || query.includes('CatalogInventoryRowCount')) {
         return {
           business_inventory_aggregate: { aggregate: { count: 2 } },
         };
@@ -1412,7 +1412,7 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
         return { business_locations: [{ ...loc, address: { city: 'Douala', country: 'CM' } }] };
       }
       if (query.includes('ActivePartnerBusinessIds')) return { partner_businesses: [] };
-      if (query.includes('DistinctCatalogItemCount')) {
+      if (query.includes('DistinctCatalogItemCount') || query.includes('CatalogInventoryRowCount')) {
         return { business_inventory_aggregate: { aggregate: { count: 3 } } };
       }
       if (query.includes('StoreHeaderDetails')) {
@@ -1483,7 +1483,7 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
     hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
       if (query.includes('StoreLocationDetails')) return { business_locations: [storeLocation('biz')] };
       if (query.includes('ActivePartnerBusinessIds')) return { partner_businesses: [] };
-      if (query.includes('DistinctCatalogItemCount')) {
+      if (query.includes('DistinctCatalogItemCount') || query.includes('CatalogInventoryRowCount')) {
         return { business_inventory_aggregate: { aggregate: { count: 1 } } };
       }
       if (query.includes('StoreHeaderDetails')) throw new Error('boom');

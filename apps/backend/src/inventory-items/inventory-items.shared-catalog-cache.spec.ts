@@ -531,15 +531,37 @@ it('ranks a poor primary photo lower on Recommended', async () => {
 });
 
 describe('catalog fetch page size', () => {
-  it('loads a cold catalog in 4000-row pages', async () => {
+  const listCalls = (hasura: { executeQuery: jest.Mock }) =>
+    hasura.executeQuery.mock.calls.filter((call: any[]) =>
+      String(call[0]).includes('CatalogInventoryList')
+    );
+
+  it('loads a cold catalog in 800-row pages and bounds list images', async () => {
     const rows = Array.from({ length: 30 }, (_, i) => listing(i + 1));
     const cache = fakeCache();
     const s = createService({ rows, cache });
     await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
-    const limits = s.hasura.executeQuery.mock.calls
-      .filter((call: any[]) => String(call[0]).includes('CatalogInventoryList'))
-      .map((call: any[]) => call[1]?.limit);
-    expect(limits.length).toBeGreaterThan(0);
-    expect(limits.every((limit: number) => limit === 4000)).toBe(true);
+    const calls = listCalls(s.hasura);
+    expect(calls.length).toBe(1);
+    expect(calls.every((call: any[]) => call[1]?.limit === 800)).toBe(true);
+    expect(String(calls[0][0])).toMatch(/item_images\([^)]*limit:\s*5/);
+    expect(String(calls[0][0])).toMatch(/item_variant_images\([^)]*limit:\s*1/);
+  });
+
+  it('fills a multi-page catalog with parallel 800-row Hasura pages', async () => {
+    const rows = Array.from({ length: 1700 }, (_, i) => listing(i + 1));
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    const res = await s.service.getInventoryItemsSharedCatalog({
+      country_code: 'CM',
+      limit: 10,
+    });
+    const calls = listCalls(s.hasura);
+    expect(calls.map((call: any[]) => call[1]?.offset).sort((a: number, b: number) => a - b)).toEqual([
+      0, 800, 1600,
+    ]);
+    expect(calls.every((call: any[]) => call[1]?.limit === 800)).toBe(true);
+    expect(res.total).toBe(1700);
+    expect(res.items).toHaveLength(10);
   });
 });

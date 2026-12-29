@@ -105,7 +105,9 @@ function setup(opts: { client?: boolean; picked?: number[]; total?: number } = {
         return { catalog_page: [{ result: { total, rows: picked.slice(v.args.offset, v.args.offset + v.args.limit).map((n) => [`inv-${n}`, `item-${n}`]) } }] };
       }
       if (q.includes('ValidateLocationSupport')) return { supported_country_states: [{ id: 1 }] };
-      if (q.includes('DistinctCatalogItemCount')) return { business_inventory_aggregate: { aggregate: { count: 4 } } };
+      if (q.includes('DistinctCatalogItemCount') || q.includes('CatalogInventoryRowCount')) {
+        return { business_inventory_aggregate: { aggregate: { count: 4 } } };
+      }
       if (q.includes('CatalogInventoryList')) {
         const ids: string[] | undefined = v.where?._and?.[1]?.id?._in;
         return { business_inventory: structuredClone(rows.filter((r) => !ids || ids.includes(r.id))) };

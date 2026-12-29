@@ -195,6 +195,7 @@ describe('service wiring', () => {
       if (q.includes('ParityInputs')) return { catalog_parity_inputs: [{ result: { mean: 0, pending: false, rows: {} } }] };
       if (q.includes('ValidateLocationSupport')) return { supported_country_states: [{ id: 1 }] };
       if (q.includes('DistinctCatalogItemCount')) { wheres.push(JSON.stringify(v.where)); return { business_inventory_aggregate: { aggregate: { count: 3 } } }; }
+      if (q.includes('CatalogInventoryRowCount')) return { business_inventory_aggregate: { aggregate: { count: 3 } } };
       if (q.includes('CatalogInventoryList')) return { business_inventory: structuredClone(rows) };
       return {};
     }) };

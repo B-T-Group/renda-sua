@@ -457,6 +457,17 @@ const INVENTORY_LIST_MAX_LIMIT = 50;
 const TOP_LOCATIONS_INVENTORY_SCAN_LIMIT = 20000;
 /** Max listing rows to load when de-duplicating by catalog `item_id` (safety cap). */
 const INVENTORY_CATALOG_FETCH_MAX = 20000;
+/**
+ * Rows per Hasura page on a cold full-market fetch. A 4000-row page of this
+ * selection was ~1.26MB on CM (~3218 listings) and tripped Sentry's 500KB
+ * large-HTTP-payload detector. ~800 rows stays near 300KB at that density.
+ */
+const INVENTORY_CATALOG_FETCH_CHUNK = 800;
+/** Max Hasura list pages in flight while filling a cold candidate snapshot. */
+const INVENTORY_CATALOG_FETCH_PARALLEL = 6;
+/** Browse cards show one image; keep a few extras without shipping every photo. */
+const CATALOG_LIST_IMAGE_LIMIT = 5;
+const CATALOG_LIST_VARIANT_IMAGE_LIMIT = 1;
 
 const CATALOG_INVENTORY_ROW_FIELDS = `
       id
@@ -545,7 +556,7 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
             name
           }
         }
-        item_images(order_by: { display_order: asc }) {
+        item_images(order_by: { display_order: asc }, limit: ${CATALOG_LIST_IMAGE_LIMIT}) {
           id
           image_url
           image_type
@@ -586,7 +597,7 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
           attributes
           is_default
           sort_order
-          item_variant_images(order_by: { display_order: asc }) {
+          item_variant_images(order_by: { display_order: asc }, limit: ${CATALOG_LIST_VARIANT_IMAGE_LIMIT}) {
             id
             display_url
             thumbnail
@@ -824,8 +835,6 @@ export class InventoryItemsService implements OnModuleInit {
   private readonly catalogCandidateRefreshes = new Map<string, Promise<void>>();
   private readonly catalogCandidateBuilds = new Map<string, Promise<CatalogCandidateEnvelope>>();
   private static readonly CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES = 12;
-  /** Larger pages cut sequential Hasura round trips on a cold full-market fetch. */
-  private static readonly CATALOG_FETCH_CHUNK = 4000;
   /** How long past its fresh TTL a snapshot is still served while a background refresh rebuilds it. */
   private static readonly CATALOG_CANDIDATES_STALE_GRACE_SECONDS = 10 * 60;
 
@@ -3762,21 +3771,54 @@ export class InventoryItemsService implements OnModuleInit {
   private async fetchAllCatalogInventoryRows(
     where: Record<string, unknown>
   ): Promise<any[]> {
-    const chunk = InventoryItemsService.CATALOG_FETCH_CHUNK;
-    const all: any[] = [];
-    let offset = 0;
-    for (;;) {
-      const batch = await this.fetchCatalogInventoryPage(where, chunk, offset);
-      all.push(...batch);
-      if (batch.length < chunk) {
-        break;
-      }
-      offset += chunk;
-      if (all.length >= INVENTORY_CATALOG_FETCH_MAX) {
-        break;
-      }
+    const chunk = INVENTORY_CATALOG_FETCH_CHUNK;
+    const rowCount = Math.min(
+      await this.countCatalogInventoryRows(where),
+      INVENTORY_CATALOG_FETCH_MAX
+    );
+    if (rowCount === 0) return [];
+    const offsets = this.catalogFetchOffsets(rowCount, chunk);
+    return this.fetchCatalogInventoryPages(where, offsets, chunk);
+  }
+
+  private catalogFetchOffsets(rowCount: number, chunk: number): number[] {
+    const offsets: number[] = [];
+    for (let offset = 0; offset < rowCount; offset += chunk) {
+      offsets.push(offset);
     }
-    return all;
+    return offsets;
+  }
+
+  private async fetchCatalogInventoryPages(
+    where: Record<string, unknown>,
+    offsets: number[],
+    chunk: number
+  ): Promise<any[]> {
+    const rows: any[] = [];
+    const parallel = INVENTORY_CATALOG_FETCH_PARALLEL;
+    for (let i = 0; i < offsets.length; i += parallel) {
+      const wave = await Promise.all(
+        offsets
+          .slice(i, i + parallel)
+          .map((offset) => this.fetchCatalogInventoryPage(where, chunk, offset))
+      );
+      for (const page of wave) rows.push(...page);
+    }
+    return rows;
+  }
+
+  private async countCatalogInventoryRows(
+    where: Record<string, unknown>
+  ): Promise<number> {
+    const q = `
+      query CatalogInventoryRowCount($where: business_inventory_bool_exp!) {
+        business_inventory_aggregate(where: $where) {
+          aggregate { count }
+        }
+      }
+    `;
+    const res = await this.hasuraSystemService.executeQuery(q, { where });
+    return res.business_inventory_aggregate?.aggregate?.count ?? 0;
   }
 
   private async fetchCatalogInventoryPage(
