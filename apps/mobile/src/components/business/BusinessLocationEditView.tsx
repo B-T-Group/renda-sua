@@ -62,6 +62,14 @@ export function BusinessLocationEditView({ form, navigation }: { form: Form; nav
       <BasicsOption form={form} />
       <MoreOption form={form} />
       {form.saveError ? <NoticeBanner tone="warning" message={form.saveError} /> : null}
+      <Button
+        mode="text"
+        icon="web"
+        onPress={() => navigation.navigate('Profile', { editWebsite: true })}
+        testID="location-edit-website"
+      >
+        {t('business.locations.website.link', 'Business website (optional)')}
+      </Button>
       <Button mode="text" onPress={() => navigation.navigate('BusinessInsights')}>
         {t('business.locations.allLocations.link', 'For all your locations')}
       </Button>

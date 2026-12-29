@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { ActivityIndicator, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, HelperText, Text, TextInput } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { PERSONA_ACCENT } from '../../../constants/personaTheme';
 import type { SignupStartPersona } from '../../../services/publicAuthApi';
@@ -48,10 +48,14 @@ const TAGLINE_DEFAULTS: Record<PersonaOption, string> = {
 export interface PersonasStepProps {
   personas: SignupStartPersona[];
   businessName: string;
+  /** Optional business website (business persona). */
+  businessWebsite?: string;
+  businessWebsiteError?: string | null;
   referralAgentCode: string;
   disabled?: boolean;
   onTogglePersona: (p: SignupStartPersona) => void;
   onChangeBusinessName: (v: string) => void;
+  onChangeBusinessWebsite?: (v: string) => void;
   onChangeReferralAgentCode: (v: string) => void;
   onVerifiedReferralLookup?: (result: AgentReferralLookupResult | null) => void;
 }
@@ -69,10 +73,13 @@ function personaTaglineKey(p: PersonaOption): string {
 export function PersonasStep({
   personas,
   businessName,
+  businessWebsite = '',
+  businessWebsiteError,
   referralAgentCode,
   disabled,
   onTogglePersona,
   onChangeBusinessName,
+  onChangeBusinessWebsite,
   onChangeReferralAgentCode,
   onVerifiedReferralLookup,
 }: PersonasStepProps) {
@@ -86,6 +93,7 @@ export function PersonasStep({
 
   const keyboard = useKeyboardFieldNavigation([
     { name: 'businessName', available: hasBusiness },
+    { name: 'businessWebsite', available: hasBusiness },
     { name: 'referralCode', available: referralExpanded },
   ]);
 
@@ -200,6 +208,36 @@ export function PersonasStep({
           left={<TextInput.Icon icon="store-outline" />}
           style={styles.businessField}
         />
+      ) : null}
+
+      {hasBusiness && onChangeBusinessWebsite ? (
+        <View>
+          <TextInput
+            {...keyboard('businessWebsite')}
+            mode="outlined"
+            dense
+            label={t('auth.signupFlow.businessWebsite', 'Website (optional)')}
+            placeholder="myremih.com"
+            value={businessWebsite}
+            onChangeText={onChangeBusinessWebsite}
+            disabled={disabled}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            maxLength={500}
+            error={Boolean(businessWebsiteError)}
+            left={<TextInput.Icon icon="web" />}
+            style={styles.businessField}
+            testID="signup-business-website"
+          />
+          <HelperText type={businessWebsiteError ? 'error' : 'info'} visible>
+            {businessWebsiteError ??
+              t(
+                'auth.signupFlow.businessWebsiteHint',
+                'Optional. Shoppers can see it in your store info. You can add it later.'
+              )}
+          </HelperText>
+        </View>
       ) : null}
 
       {!referralExpanded ? (

@@ -244,6 +244,17 @@ export class SignupStartDto {
   referral_agent_code?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Optional business website (business persona). A bare domain such as "myremih.com" is stored as https://myremih.com/. Only http(s) URLs are accepted.',
+    maxLength: 500,
+    example: 'myremih.com',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  website?: string | null;
+
+  @ApiPropertyOptional({
     description: 'Meta _fbc cookie (Click ID); do not hash',
   })
   @IsOptional()

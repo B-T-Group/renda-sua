@@ -15,7 +15,7 @@ import { AppModal } from '../../components/common/AppModal';
 import { KeyboardAwareScrollView } from '../../components/layout/KeyboardAwareScrollView';
 import { keyboardAwareScrollProps } from '../../hooks/useKeyboardVerticalOffset';
 import * as ImagePicker from 'expo-image-picker';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import {
   Banner,
@@ -47,6 +47,7 @@ import { ProfileMobileMoneySection } from '../../components/profile/ProfileMobil
 import { CustomerActivationChecklist } from '../../components/client/CustomerActivationChecklist';
 import { ProfileRolesSection } from '../../components/enroll/ProfileRolesSection';
 import { BusinessNameCard } from '../../components/profile/BusinessNameCard';
+import { BusinessWebsiteCard } from '../../components/profile/BusinessWebsiteCard';
 import { BusinessTaxProfileCard } from '../../components/profile/BusinessTaxProfileCard';
 import { AgentReferralCodeCard } from '../../components/profile/AgentReferralCodeCard';
 import { LateReferralCodeCard } from '../../components/profile/LateReferralCodeCard';
@@ -160,6 +161,8 @@ function ProfileVerificationBadge({
 function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
+  const editWebsite =
+    (useRoute().params as { editWebsite?: boolean } | undefined)?.editWebsite === true;
   const { colors, typography, borderRadius, shadows } = useTheme();
   const { auth, persona } = useStore();
   const { me, auth0User, loading: meLoading, error: meError, refetch: refetchMe } = useProfileMe(true);
@@ -516,6 +519,15 @@ function ProfileScreen() {
       ) : null}
 
       {persona.activePersona === 'business' && me?.business?.id ? <BusinessTaxProfileCard /> : null}
+
+      {persona.activePersona === 'business' && me?.business?.id ? (
+        <BusinessWebsiteCard
+          startEditing={editWebsite}
+          onSaved={async () => {
+            await refetchMe();
+          }}
+        />
+      ) : null}
 
       <ProfileRolesSection />
 

@@ -481,6 +481,7 @@ const BusinessDashboard: React.FC = () => {
       input={{
         userId: profile?.id,
         businessId,
+        websiteUrl: profile?.business?.website_url,
         setupMode,
         aggregates,
         mainInterest,

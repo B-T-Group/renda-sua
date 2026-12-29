@@ -17,6 +17,8 @@ import {
   Typography,
 } from '@mui/material';
 import React, { useState } from 'react';
+import LanguageIcon from '@mui/icons-material/Language';
+import { looksLikeWebsite } from '../../../utils/businessWebsite';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { PERSONA_HEADER_COLORS } from '../../../constants/personaTheme';
@@ -157,6 +159,45 @@ export const PersonasStep: React.FC = () => {
                 startAdornment: (
                   <InputAdornment position="start">
                     <BusinessIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              }}
+            />
+          )}
+        />
+      )}
+
+      {hasBusiness && (
+        <Controller
+          name="business.website"
+          control={control}
+          rules={{
+            validate: (value: string) =>
+              looksLikeWebsite(value ?? '') ||
+              t('signupPage.businessWebsiteInvalid', 'Enter a valid website, for example myremih.com'),
+          }}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              value={field.value ?? ''}
+              fullWidth
+              size="small"
+              label={t('signupPage.businessWebsite', 'Website (optional)')}
+              placeholder="myremih.com"
+              autoComplete="url"
+              inputProps={{ maxLength: 500, inputMode: 'url' }}
+              error={Boolean(errors.business?.website)}
+              helperText={
+                errors.business?.website?.message ||
+                t(
+                  'signupPage.businessWebsiteHint',
+                  'Optional. Shoppers can see it in your store info. You can add it later.'
+                )
+              }
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <LanguageIcon fontSize="small" color="action" />
                   </InputAdornment>
                 ),
               }}

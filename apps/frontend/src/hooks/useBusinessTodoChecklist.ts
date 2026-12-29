@@ -34,7 +34,8 @@ export type TodoIconKey =
   | 'restock'
   | 'share'
   | 'rentals'
-  | 'sale';
+  | 'sale'
+  | 'website';
 
 export type TodoRowModel = {
   kind: string;
@@ -72,6 +73,11 @@ type ActionItem = { kind?: string; title: string; count: number };
 export type BusinessTodoChecklistInput = {
   userId?: string;
   businessId?: string;
+  /**
+   * Business website from the already-loaded profile (`/users/me`).
+   * `undefined` = unknown (older backend): the optional website row stays hidden.
+   */
+  websiteUrl?: string | null;
   setupMode: boolean;
   aggregates: DashboardAggregates | null | undefined;
   mainInterest: string;
@@ -252,14 +258,28 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
     ];
   });
 
+  // Optional, low priority: disappears once the business has a website.
+  const websiteRow: TodoRowModel | null =
+    setupMode || !input.businessId || input.websiteUrl !== null
+      ? null
+      : {
+          kind: 'todo_add_website',
+          icon: 'website',
+          priority: 'normal',
+          title: t('business.todo.website.title', 'Add your website'),
+          subtitle: t('business.todo.website.body', 'Optional. Shoppers can find it in your store info.'),
+          onClick: () => navigate('/profile?editWebsite=1'),
+        };
+
   const rows: TodoRowModel[] = [
     ...(verificationRow ? [verificationRow] : []),
     ...(firstListingRow ? [firstListingRow] : []),
     ...workRows,
+    ...(websiteRow ? [websiteRow] : []),
   ];
   const progress = todoProgress(
     [verificationRow == null, setupMode || hasAnyItem],
-    workRows.length + (aiReadyOpen ? 1 : 0)
+    workRows.length + (aiReadyOpen ? 1 : 0) + (websiteRow ? 1 : 0)
   );
 
   const resolved = setupMode
