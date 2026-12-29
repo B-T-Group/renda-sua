@@ -64,6 +64,8 @@ export interface FetchInventoryItemsParams {
   sort?: InventorySortMode | DiscoverySortMode;
   is_active?: boolean;
   include_unavailable?: boolean;
+  /** Ask the API to keep similar items together within each page (default unfiltered browse only). */
+  cluster_similar?: boolean;
   owner_preview?: boolean;
   country_code?: string;
   state?: string;
@@ -123,6 +125,7 @@ export function buildInventoryItemsQuery(
   }
   if (params.sort) search.set('sort', params.sort);
   if (params.include_unavailable === true) search.set('include_unavailable', 'true');
+  if (params.cluster_similar === true) search.set('cluster_similar', 'true');
   if (params.owner_preview === true) search.set('owner_preview', 'true');
   if (params.country_code) search.set('country_code', params.country_code);
   if (params.state) search.set('state', params.state);

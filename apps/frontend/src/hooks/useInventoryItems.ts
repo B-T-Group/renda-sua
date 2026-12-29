@@ -175,6 +175,8 @@ export interface GetInventoryItemsQuery {
   state?: string;
   sort?: InventorySortMode;
   include_unavailable?: boolean;
+  /** Ask the API to keep similar items together within each page (default unfiltered browse only). */
+  cluster_similar?: boolean;
   business_location_id?: string;
   business_id?: string;
   /** Explicit merchant preview (requires verified owner JWT). */
@@ -282,6 +284,7 @@ export const useInventoryItems = (query: GetInventoryItemsQuery = {}) => {
     query.currency ?? '',
     query.sort ?? '',
     query.include_unavailable ?? '',
+    query.cluster_similar ?? '',
     query.business_location_id ?? '',
     query.business_id ?? '',
     query.owner_preview ?? '',
@@ -372,6 +375,7 @@ export const useInventoryItems = (query: GetInventoryItemsQuery = {}) => {
           ...(country_code ? { country_code } : {}),
           ...(state ? { state } : {}),
           ...(query.sort && { sort: query.sort }),
+          ...(query.cluster_similar === true && { cluster_similar: true }),
           ...(query.include_unavailable !== undefined && {
             include_unavailable: query.include_unavailable,
           }),
@@ -480,6 +484,7 @@ export const useInventoryItems = (query: GetInventoryItemsQuery = {}) => {
     query.currency,
     query.sort,
     query.include_unavailable,
+    query.cluster_similar,
     query.business_location_id,
     query.business_id,
     query.owner_preview,
