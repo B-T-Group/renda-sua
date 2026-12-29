@@ -1,0 +1,3 @@
+table:
+  name: catalog_rpc_result
+  schema: public

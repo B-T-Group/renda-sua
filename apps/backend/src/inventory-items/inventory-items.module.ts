@@ -6,6 +6,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { InventoryItemsController } from './inventory-items.controller';
 import { ItemVariantsModule } from '../item-variants/item-variants.module';
+import { CatalogSyncService } from './catalog-index/catalog-sync.service';
 import { DiscoveryRecoveryService } from './discovery/discovery-recovery.service';
 import { DiscoverySignalsService } from './discovery/discovery-signals.service';
 import { InventoryItemsService } from './inventory-items.service';
@@ -31,6 +32,7 @@ import { PaymentRoutingService } from '../stripe-payments/payment-routing.servic
     InventoryItemsService,
     StockAvailabilityService,
     DiscoverySignalsService,
+    CatalogSyncService,
     DiscoveryRecoveryService,
     StoreBrowseContextService,
     // Stateless (Hasura + config); provided here to avoid importing the Stripe module graph.

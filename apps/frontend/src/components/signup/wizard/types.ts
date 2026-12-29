@@ -93,7 +93,7 @@ export const DEFAULT_SIGNUP_VALUES: SignupFormValues = {
   },
   country: '',
   isRestaurant: null,
-  commissionPricingMode: 'added_to_price',
+  commissionPricingMode: 'included_in_price',
   workingHoursChoice: 'mon_sat',
   customOperatingHours: createDefaultCustomHoursValue(),
   otpChannel: 'email',

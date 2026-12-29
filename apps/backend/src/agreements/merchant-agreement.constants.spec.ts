@@ -6,8 +6,8 @@ import {
 } from './merchant-agreement.constants';
 
 describe('merchant agreement version and EN/FR templates', () => {
-  it('is bumped to 2026-12-2 for per-location commission pricing models', () => {
-    expect(MERCHANT_AGREEMENT_VERSION).toBe('2026-12-2');
+  it('is bumped to 2026-12-3 for commission included by default on new locations', () => {
+    expect(MERCHANT_AGREEMENT_VERSION).toBe('2026-12-3');
   });
 
   it.each(['en', 'fr'])(
@@ -36,10 +36,12 @@ describe('merchant agreement commission pricing models', () => {
 
   const cases = {
     en: [
-      "Commission added on top of the Merchant's price (default).",
+      "Commission added on top of the Merchant's price.",
+      "Commission included in the Merchant's listed price (default).",
+      "By default, for new business locations, commission is included in the Merchant's listed price.",
       "The client sees the listed price plus Rendasua's commission as the item price",
       "the Merchant receives 100% of the Merchant's listed price",
-      "Commission included in the Merchant's listed price.",
+      "Commission included in the Merchant's listed price (default).",
       'Rendasua deducts its applicable commission directly from the listed price',
       'The Merchant receives the listed price minus that commission.',
       'configured separately for each business location',
@@ -53,10 +55,12 @@ describe('merchant agreement commission pricing models', () => {
       'do not apply to vehicle or equipment rentals',
     ],
     fr: [
-      'Commission ajoutée au prix du Marchand (par défaut).',
+      'Commission ajoutée au prix du Marchand.',
+      'Commission incluse dans le prix fixé par le Marchand (par défaut).',
+      'Par défaut, pour les nouveaux points de vente, la commission est incluse dans le prix fixé par le Marchand.',
       'le prix fixé par le Marchand auquel s’ajoute la commission de Rendasua',
       'le Marchand reçoit 100 % du prix qu’il a fixé',
-      'Commission incluse dans le prix fixé par le Marchand.',
+      'Commission incluse dans le prix fixé par le Marchand (par défaut).',
       'Rendasua déduit directement sa commission applicable du prix fixé par le Marchand',
       'Le Marchand reçoit le prix qu’il a fixé, moins cette commission.',
       'configuré séparément pour chaque point de vente',
