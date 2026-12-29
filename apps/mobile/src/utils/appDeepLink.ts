@@ -74,6 +74,8 @@ export function targetPersonaForDeepLinkPath(path: string): PersonaSlug | null {
   if (head === 'rentals' && segments[1] === 'listings' && segments[2]) return 'client';
   if (head === 'rentals' && segments[1] === 'requests') return 'business';
   if (head === 'deliveries') return 'agent';
+  if (head === 'referral-bonus') return 'agent';
+  if (head === 'business-referral-bonus') return 'business';
   // Delivery-confirm links always open in the shopper (client) shell.
   if (head === 'orders' && segments[2] === 'confirm') return 'client';
   if (head === 'restock') return 'client';
@@ -99,6 +101,7 @@ export type DeepLinkTarget =
   | { type: 'dedicatedAgents'; locationId: string }
   | { type: 'dedicatedApplicants'; locationId: string; postingId: string }
   | { type: 'businessBoost'; id: string }
+  | { type: 'referralBonus'; id: string }
   | { type: 'dashboard' };
 
 export function resolveDeepLinkTarget(path: string): DeepLinkTarget {
@@ -139,6 +142,9 @@ function matchDeepLinkRest(
   segments: string[]
 ): DeepLinkTarget | null {
   if (head === 'wallet') return { type: 'wallet' };
+  if ((head === 'referral-bonus' || head === 'business-referral-bonus') && id) {
+    return { type: 'referralBonus', id };
+  }
   if (head === 'verification') return { type: 'verification' };
   if (head === 'rentals' && segments[1] === 'requests') {
     return { type: 'rentalRequests' };

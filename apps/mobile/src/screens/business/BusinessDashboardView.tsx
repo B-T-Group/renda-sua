@@ -88,6 +88,7 @@ type Props = ReturnType<typeof useBusinessDashboardScreen> & {
   onOpenNotifications?: () => void;
   notificationsUnreadCount?: number;
   onDismissAllActions?: () => void;
+  referralBonusCard?: ReactNode;
 };
 
 type Nav = { navigate: (screen: string, params?: Record<string, unknown>) => void };
@@ -769,6 +770,8 @@ export function BusinessDashboardView(props: Props) {
         ) : null}
 
         {!wide && !firstLoad && boostNudge ? boostNode : null}
+
+        {!firstLoad ? props.referralBonusCard : null}
 
         {body}
 

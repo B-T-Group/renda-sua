@@ -1,5 +1,4 @@
 import { Box, Stack } from '@mui/material';
-import React from 'react';
 import { useParams } from 'react-router-dom';
 import { AssignmentProgressSection } from './admin-payment-programs/AssignmentProgressSection';
 import { ProgramHub } from './admin-payment-programs/ProgramHub';
@@ -10,6 +9,7 @@ import {
   CampaignSection,
   CreditSection,
   PartnerSection,
+  ReferralBonusSection,
   ScheduleSection,
 } from './admin-payment-programs/ProgramSections';
 
@@ -21,6 +21,7 @@ const SECTIONS = [
   'progress',
   'partners',
   'campaigns',
+  'referral-bonuses',
 ] as const;
 
 export default function AdminPaymentProgramsPage() {
@@ -37,6 +38,7 @@ export default function AdminPaymentProgramsPage() {
         {section === 'progress' && <AssignmentProgressSection />}
         {section === 'partners' && <PartnerSection />}
         {section === 'campaigns' && <CampaignSection />}
+        {section === 'referral-bonuses' && <ReferralBonusSection />}
       </Box>
     </Stack>
   );

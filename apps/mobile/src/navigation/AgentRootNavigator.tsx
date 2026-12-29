@@ -16,6 +16,7 @@ import OrdersScreen from '../screens/agent/OrdersScreen';
 import AgentOrderDetailScreen from '../screens/agent/AgentOrderDetailScreen';
 import UserOrderMessagesScreen from '../screens/shared/UserOrderMessagesScreen';
 import EarningsScreen from '../screens/agent/EarningsScreen';
+import ReferralBonusScreen from '../screens/shared/ReferralBonusScreen';
 import AgentBusinessReferralScreen from '../screens/agent/AgentBusinessReferralScreen';
 import AgentBusinessesHubScreen from '../screens/agent/AgentBusinessesHubScreen';
 import DedicatedHubScreen from '../screens/agent/DedicatedHubScreen';
@@ -111,6 +112,7 @@ export type AgentRootStackParamList = {
   PaymentScheduleDetail: { assignmentId: string };
   CashAdvanceDrawSuccess: CashAdvanceDrawSuccessParams;
   AgentBusinessReferral: undefined;
+  ReferralBonus: { campaignId: string };
   AgentBusinessesHub: { tab?: 'dedicated' | 'referred' } | undefined;
   Profile: undefined;
   MyRatings: undefined;
@@ -430,6 +432,11 @@ function AgentNavigatorChrome() {
             name="RestaurantMenu"
             component={RestaurantMenuScreen}
             options={{ headerShown: false }}
+          />
+          <RootStack.Screen
+            name="ReferralBonus"
+            component={ReferralBonusScreen}
+            options={{ title: t('referralBonus.title') }}
           />
           <RootStack.Screen
             name="AgentBusinessReferral"

@@ -194,6 +194,9 @@ function dispatchDeepLinkRest(
   if (target.type === 'store') {
     return navigateNamedRoute('StoreDetail', { businessId: target.id });
   }
+  if (target.type === 'referralBonus') {
+    return navigateNamedRoute('ReferralBonus', { campaignId: target.id });
+  }
   if (target.type === 'businessBoost') {
     return navigateNamedRoute('BusinessBoostDetail', { boostId: target.id });
   }

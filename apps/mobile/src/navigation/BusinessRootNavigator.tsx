@@ -68,6 +68,7 @@ import AdminBoostBusinessPickerScreen from '../screens/business/AdminBoostBusine
 import AdminBusinessVerificationScreen from '../screens/business/AdminBusinessVerificationScreen';
 import AdminPerformanceScreen from '../screens/business/AdminPerformanceScreen';
 import BusinessReferralReviewScreen from '../screens/business/BusinessReferralReviewScreen';
+import ReferralBonusScreen from '../screens/shared/ReferralBonusScreen';
 import BusinessReferredBusinessesScreen from '../screens/business/BusinessReferredBusinessesScreen';
 import AdminUsersScreen from '../screens/business/AdminUsersScreen';
 import AdminBroadcastsScreen from '../screens/business/AdminBroadcastsScreen';
@@ -821,6 +822,11 @@ export function BusinessRootNavigator() {
           options={{
             title: t('admin.referralReview.title', 'Referral payout review'),
           }}
+        />
+        <RootStack.Screen
+          name="ReferralBonus"
+          component={ReferralBonusScreen}
+          options={{ title: t('referralBonus.title') }}
         />
         <RootStack.Screen
           name="BusinessReferredBusinesses"
