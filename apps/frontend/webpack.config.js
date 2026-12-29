@@ -3,6 +3,7 @@ const { NxReactWebpackPlugin } = require('@nx/react/webpack-plugin');
 const { dirname, join } = require('path');
 const zlib = require('zlib');
 const { InjectManifest } = require('workbox-webpack-plugin');
+const { PrerenderSeoPlugin } = require('./tools/prerender-seo-plugin');
 
 function pkgDir(name) {
   return dirname(require.resolve(`${name}/package.json`, { paths: [__dirname] }));
@@ -187,6 +188,8 @@ module.exports = {
       optimization: process.env['NODE_ENV'] === 'production',
     }),
     new NxReactWebpackPlugin({}),
+    // Per-route static HTML snapshots for crawlers (before compression).
+    new PrerenderSeoPlugin(),
     ...(isProd && !isServe
       ? [
           new InjectManifest({

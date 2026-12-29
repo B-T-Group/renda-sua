@@ -403,6 +403,7 @@ function App() {
             <Route path="/deals" element={<LazyPages.DealsPage />} />
             <Route path="/assistant" element={<LazyPages.AssistantPage />} />
             <Route path="/support" element={<LazyPages.SupportPage />} />
+            <Route path="/contact" element={<LazyPages.SupportPage />} />
             <Route path="/about" element={<LazyPages.AboutUsPage />} />
             <Route path="/blog" element={<LazyPages.BlogIndexPage />} />
             <Route path="/blog/:slug" element={<LazyPages.BlogArticlePage />} />

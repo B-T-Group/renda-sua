@@ -171,8 +171,8 @@ const Footer: React.FC = () => {
                   <Typography
                     variant="body2"
                     color="grey.400"
-                    component="a"
-                    href="mailto:contact@rendasua.com"
+                    component={RouterLink}
+                    to="/contact"
                     style={{ textDecoration: 'none', color: 'inherit' }}
                   >
                     {t('footer.contact', 'Contact us')}
