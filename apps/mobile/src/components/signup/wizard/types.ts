@@ -33,6 +33,8 @@ export interface SignupBusinessState {
   name: string;
   mainInterest: SignupMainInterest;
   referralAgentCode: string;
+  /** Optional business website. */
+  website?: string;
 }
 
 export interface SignupWizardValues {
@@ -94,6 +96,7 @@ export function createDefaultSignupValues(
       name: '',
       mainInterest: 'sell_items',
       referralAgentCode: '',
+      website: '',
     },
     country: iso,
     storeLocation: emptyStoreLocation(iso),

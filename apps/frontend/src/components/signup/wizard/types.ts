@@ -30,6 +30,7 @@ export interface SignupBusinessValues {
   name: string;
   mainInterest: MainInterest;
   referralAgentCode: string;
+  website: string;
 }
 
 export interface SignupStoreLocationValues {
@@ -90,6 +91,7 @@ export const DEFAULT_SIGNUP_VALUES: SignupFormValues = {
     name: '',
     mainInterest: 'sell_items',
     referralAgentCode: '',
+    website: '',
   },
   country: '',
   isRestaurant: null,
