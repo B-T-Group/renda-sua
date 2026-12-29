@@ -19,6 +19,7 @@ import { SegmentedButtons, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../contexts/ThemeContext';
+import { ReferralBonusEntryCard } from '../../components/referrals/ReferralBonusEntryCard';
 import { AgentContractBanner } from '../../components/agent/AgentContractBanner';
 import { useStore } from '../../stores/RootStore';
 import { useAgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
@@ -914,6 +915,7 @@ export default function HomeScreen() {
         ) : null}
         <View style={{ paddingHorizontal: spacing.md }}>
           <AgentContractBanner />
+          <ReferralBonusEntryCard style={{ marginBottom: spacing.sm }} />
           {showDeliveriesView && deliveriesSettled ? (
             <AgentNowSection
               readiness={claimReadiness}

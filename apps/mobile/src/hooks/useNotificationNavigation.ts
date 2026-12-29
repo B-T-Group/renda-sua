@@ -10,6 +10,8 @@ import { useNavigation } from '@react-navigation/native';
 import type { UserMessage } from '../types/messages';
 import { useStore } from '../stores/RootStore';
 import type { BroadcastActionType } from '../types/adminBroadcast';
+import { referralBonusUrl } from '../utils/referralBonus';
+import { enqueueAppDeepLink } from './useAppDeepLinkNavigation';
 import type { PersonaSlug } from '../types/persona';
 import { boostIdFromNotificationPayload } from '../utils/boostNotification';
 
@@ -307,6 +309,8 @@ export function useNotificationNavigation(): (msg: UserMessage) => NotificationN
         }
 
         case 'admin_broadcast': {
+          const bonusUrl = referralBonusUrl(msg.message_payload?.referral_bounty_path);
+          if (bonusUrl) return { label: 'referralBonus', navigate: () => enqueueAppDeepLink(bonusUrl) };
           return {
             label: 'adminBroadcast',
             navigate: () => {

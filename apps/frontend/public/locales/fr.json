@@ -1,4 +1,7 @@
 {
+  "referralBonusAdmin": {
+    "title": "Bonus de parrainage"
+  },
   "merchantPresence": {
     "online": "Vendeur en ligne",
     "minutes": "Vendeur actif il y a {{count}} min",

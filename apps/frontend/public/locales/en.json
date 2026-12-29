@@ -1,4 +1,7 @@
 {
+  "referralBonusAdmin": {
+    "title": "Referral bonuses"
+  },
   "merchantPresence": {
     "online": "Seller online",
     "minutes": "Seller active {{count}} min ago",

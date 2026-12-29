@@ -8,6 +8,7 @@ import { CampaignPanel } from './CampaignPanel';
 import { CreditTables } from './CreditTables';
 import { PartnerTables } from './PartnerTables';
 import { AdvanceForm, AssignmentForm, CreditForm, PartnerForm, ScheduleForm } from './ProgramForms';
+import { ReferralBonusAdmin } from './referral-bonus/ReferralBonusAdmin';
 import { ScheduleTables } from './ScheduleTables';
 
 export function ScheduleSection() {
@@ -81,6 +82,14 @@ export function CampaignSection() {
   return (
     <SectionShell titleKey="admin.paymentPrograms.campaigns" title="Campaigns" notice={notice}>
       <CampaignPanel onNotice={setNotice} />
+    </SectionShell>
+  );
+}
+
+export function ReferralBonusSection() {
+  return (
+    <SectionShell titleKey="referralBonusAdmin.title" title="Referral bonuses" notice={null}>
+      <ReferralBonusAdmin />
     </SectionShell>
   );
 }

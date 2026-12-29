@@ -43,6 +43,11 @@ const SUPPORTING = [
     key: 'admin.paymentPrograms.campaigns',
     fallback: 'Campaigns',
   },
+  {
+    id: 'referral-bonuses',
+    key: 'referralBonusAdmin.title',
+    fallback: 'Referral bonuses',
+  },
 ] as const;
 
 const ALL_TABS = [...PRIMARY, ...SUPPORTING] as const;
