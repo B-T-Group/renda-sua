@@ -60,6 +60,7 @@ import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
 import { BusinessNameCard } from '../profile/BusinessNameCard';
 import { BusinessTaxProfileCard } from '../profile/BusinessTaxProfileCard';
+import { BusinessWebsiteCard } from '../profile/BusinessWebsiteCard';
 import AddressManager from '../common/AddressManager';
 import AgentReferralCodeCard from '../common/AgentReferralCodeCard';
 import LateReferralCodeCard from '../common/LateReferralCodeCard';
@@ -889,6 +890,9 @@ const Profile: React.FC = () => {
             ) : null}
             {activePersona === 'business' && profile?.business?.id ? (
               <BusinessTaxProfileCard />
+            ) : null}
+            {activePersona === 'business' && profile?.business?.id ? (
+              <BusinessWebsiteCard />
             ) : null}
             {profile && (
               <Card variant="outlined" sx={{ p: 2 }}>

@@ -15,6 +15,8 @@ import { operatingHoursToEditorValue } from '../../utils/operatingHours';
 import type { RestaurantOrderMode, RestaurantRow } from '../../types/restaurants';
 import { formatMoney } from '../../utils/money';
 import { weekdayLong } from '../../utils/restaurantLabels';
+import { StoreWebsiteRow } from '../store/StoreWebsiteRow';
+import { safeWebsiteHref } from '../../utils/businessWebsite';
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 
@@ -31,8 +33,9 @@ export function RestaurantAboutCard({ restaurant }: { restaurant: RestaurantRow 
     : [];
   const hasHours = rows.some((r) => r.value?.enabled);
   const place = [restaurant.city, restaurant.state].filter((v) => v && v.trim()).join(', ');
+  const hasWebsite = Boolean(safeWebsiteHref(restaurant.website_url));
   const presence = useMerchantPresence(restaurant.presence);
-  if (!hasHours && !place && !presence) return null;
+  if (!hasHours && !place && !presence && !hasWebsite) return null;
   return (
     <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', borderRadius: 3 }}>
       {hasHours ? (
@@ -61,6 +64,11 @@ export function RestaurantAboutCard({ restaurant }: { restaurant: RestaurantRow 
         </Box>
       ) : null}
       <MerchantPresenceLine presence={restaurant.presence} sx={{ mt: hasHours || place ? 1 : 0 }} />
+      {hasWebsite ? (
+        <Box sx={{ mt: hasHours || place || presence ? 1.5 : 0 }}>
+          <StoreWebsiteRow websiteUrl={restaurant.website_url} />
+        </Box>
+      ) : null}
     </Paper>
   );
 }

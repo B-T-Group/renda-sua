@@ -32,6 +32,8 @@ export interface DashboardAggregates {
   uniqueClientCount: number;
   totalProductViews: number;
   productViewsLast7d: number;
+  /** All-time shopper likes on the business's active sale items. */
+  totalItemLikes?: number;
   topViewedProducts: TopViewedProduct[];
   clientCount?: number;
   agentsVerified?: number;

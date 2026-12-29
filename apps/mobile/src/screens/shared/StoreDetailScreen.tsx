@@ -39,6 +39,7 @@ import { SaveFavoritesSheet } from '../../components/dialogs/SaveFavoritesSheet'
 import { FulfillmentChips, StoreHeaderCard } from '../../components/store/StoreHeaderCard';
 import { pickupCatalogItem } from '../../utils/pickupPrices';
 import { StoreInfoSheet } from '../../components/store/StoreInfoSheet';
+import { safeWebsiteHref } from '../../utils/businessWebsite';
 import { useBusinessFollow } from '../../hooks/useBusinessFollow';
 import { storeAddressText, storeCategoryKey, storeHoursRows, storeTelUrl } from '../../utils/storeHeader';
 import { CatalogFeedStop } from '../../components/browse/CatalogFeedStop';
@@ -141,7 +142,8 @@ function StoreDetailScreen({ route, navigation }: Props) {
         storeHoursRows(store.operating_hours, null).length > 0 ||
         store.fulfillment?.delivery ||
         store.fulfillment?.pickup ||
-        store.fulfillment?.eat_in)
+        store.fulfillment?.eat_in ||
+        safeWebsiteHref(store.website_url))
   );
   const storeMatchesRoute =
     Boolean(store) &&

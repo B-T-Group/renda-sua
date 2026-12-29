@@ -1,3 +1,4 @@
+import LanguageOutlined from '@mui/icons-material/LanguageOutlined';
 import {
   AddBoxOutlined,
   AutoAwesome,
@@ -40,6 +41,7 @@ const ICONS: Record<TodoIconKey, React.ReactElement> = {
   share: <ShareOutlined />,
   rentals: <CalendarMonthOutlined />,
   sale: <StorefrontOutlined />,
+  website: <LanguageOutlined />,
 };
 
 const TINT = {

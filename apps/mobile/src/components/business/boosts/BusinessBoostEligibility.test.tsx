@@ -197,8 +197,9 @@ describe('mobile boost eligibility', () => {
   it('suggests promoting when there were no sales in 15 days', async () => {
     await mount(<BusinessBoostHomeCard eligibility={stale} />);
     expect(byId('home-boost-nudge')).toBeDefined();
-    expect(text()).toContain('No sales in the last 15 days');
-    expect(text()).toContain('more eyeballs');
+    expect(text()).toContain('Get your store noticed');
+    expect(text()).not.toContain('No sales in the last');
+    expect(text()).toContain('Have you thought about promoting your business?');
     expect(text()).toContain('Promote my business');
     await tr.act(async () => byId('home-boost-start')?.props.onPress?.());
     expect(state.navigate).toHaveBeenCalledWith('BusinessBoostCreate', undefined);

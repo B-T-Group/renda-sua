@@ -275,6 +275,7 @@ const BusinessDashboard: React.FC = () => {
       salesToday={aggregates?.salesToday}
       ordersToday={aggregates?.ordersToday}
       views7d={aggregates?.totalProductViews}
+      likes={aggregates?.totalItemLikes}
       currency={currency}
       loading={aggregatesLoading && !aggregates}
       onClick={() => navigate('/business/analytics')}
@@ -480,6 +481,7 @@ const BusinessDashboard: React.FC = () => {
       input={{
         userId: profile?.id,
         businessId,
+        websiteUrl: profile?.business?.website_url,
         setupMode,
         aggregates,
         mainInterest,

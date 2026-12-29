@@ -80,6 +80,7 @@ const BusinessDashboardTodoPage: React.FC = () => {
   const checklist = useBusinessTodoChecklist({
     userId: profile?.id,
     businessId: profile?.business?.id,
+    websiteUrl: profile?.business?.website_url,
     setupMode,
     aggregates,
     mainInterest,

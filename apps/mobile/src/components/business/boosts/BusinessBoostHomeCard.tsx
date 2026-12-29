@@ -56,14 +56,14 @@ export function BusinessBoostHomeCard({ eligibility }: { eligibility?: BoostElig
         <Text style={[styles.title, suggest ? styles.nudgeTitle : null, { color: colors.accent.text, flexShrink: 1 }]}>
           {suggest
             ? eligibility.lastSaleAt
-              ? t('business.boosts.eligibility.nudgeTitle', 'No sales in the last 15 days')
+              ? t('business.boosts.eligibility.nudgeTitle', 'Get your store noticed')
               : t('business.boosts.eligibility.nudgeTitleNever', 'Help shoppers discover your store')
             : t('business.boosts.home.title', 'Boost your business')}
         </Text>
       </View>
       <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: suggest ? 8 : 4 }}>
         {suggest
-          ? t('business.boosts.eligibility.nudgeBody', 'Promote your business to get more eyeballs on your store. Your ad shows your products to more shoppers near you on Facebook, which can bring more visits and more orders.')
+          ? t('business.boosts.eligibility.nudgeBody', 'Have you thought about promoting your business? A boost shows your products to more shoppers near you on Facebook, so more people see your store and get to know you.')
           : t('business.boosts.home.body', 'Show your store to more people nearby on Facebook.')}
       </Text>
       <View style={[styles.row, { marginTop: spacing.sm, gap: spacing.sm, flexWrap: 'wrap' }]}>

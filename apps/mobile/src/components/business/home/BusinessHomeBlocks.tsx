@@ -704,11 +704,12 @@ export function BusinessFirstListingHero({ track, onPress }: { track: BusinessHo
   );
 }
 
-/** Block 3 (sell): today's sales and orders (rentals excluded), and views over 7 days. */
+/** Block 3 (sell): today's sales and orders (rentals excluded), and all-time views and likes, in a 2x2 grid. */
 export function BusinessTodayBlock({
   salesToday,
   ordersToday,
   views7d,
+  likes,
   currency,
   loading,
   onPress,
@@ -718,6 +719,8 @@ export function BusinessTodayBlock({
   salesToday: number | null | undefined;
   ordersToday: number | null | undefined;
   views7d: number | null | undefined;
+  /** All-time shopper likes on the business's items. Hidden when the API does not send it. */
+  likes?: number | null;
   currency: string | null;
   loading: boolean;
   onPress: () => void;
@@ -735,13 +738,25 @@ export function BusinessTodayBlock({
     flex: number,
     last = false,
     onCellPress?: () => void,
-    testID?: string
+    testID?: string,
+    bottomBorder = false
   ) => (
     <Pressable
       testID={testID}
       accessibilityRole="button"
       onPress={onCellPress ?? onPress}
-      style={[styles.cell, { flex, borderRightWidth: last ? 0 : StyleSheet.hairlineWidth, borderRightColor: colors.divider }]}
+      style={[
+        styles.cell,
+        {
+          flex,
+          borderRightWidth: last ? 0 : StyleSheet.hairlineWidth,
+          borderRightColor: colors.divider,
+          borderBottomWidth: bottomBorder ? StyleSheet.hairlineWidth : 0,
+          borderBottomColor: colors.divider,
+          paddingBottom: bottomBorder ? 8 : 0,
+          paddingTop: bottomBorder || likes == null ? 0 : 8,
+        },
+      ]}
     >
       <Text variant="labelMedium" style={{ color: colors.text.secondary }}>
         {label}
@@ -760,11 +775,24 @@ export function BusinessTodayBlock({
       <Text variant="labelLarge" style={{ color: colors.text.secondary, fontWeight: '600', marginBottom: 8 }}>
         {t('business.home.today.title', 'Today')}
       </Text>
-      <View style={{ flexDirection: 'row' }}>
-        {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1.5, false, onPressSales, 'home-today-sales')}
-        {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1, false, onPressOrders, 'home-today-orders')}
-        {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1.2, true, undefined, 'home-today-views')}
-      </View>
+      {likes == null ? (
+        <View style={{ flexDirection: 'row' }}>
+          {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1.5, false, onPressSales, 'home-today-sales')}
+          {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1, false, onPressOrders, 'home-today-orders')}
+          {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1.2, true, undefined, 'home-today-views')}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row' }}>
+            {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1, false, onPressSales, 'home-today-sales', true)}
+            {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1, true, onPressOrders, 'home-today-orders', true)}
+          </View>
+          <View style={{ flexDirection: 'row' }}>
+            {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1, false, undefined, 'home-today-views')}
+            {cell(t('business.home.today.likes', 'Likes'), String(likes), colors.text.primary, 1, true, undefined, 'home-today-likes')}
+          </View>
+        </>
+      )}
     </Pressable>
   );
 }

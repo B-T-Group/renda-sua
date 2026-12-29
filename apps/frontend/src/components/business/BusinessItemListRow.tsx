@@ -11,6 +11,7 @@ import { isMarkedUnavailableToday } from '../../utils/foodAvailability';
 import { getPrimaryOrFirstItemImage, itemImageDisplayUrl } from '../../utils/orderedItemImages';
 import { isCookedFood, itemListPrice, itemListStatus, itemListStock, type ItemListStatus, type ListItemLike } from '../../utils/items/itemListRow';
 import FoodSoldOutToggle from './food/FoodSoldOutToggle';
+import { ItemEngagementLine } from './ItemEngagementLine';
 import { swiftRadius } from '../../theme/themeUtils';
 
 type Props = {
@@ -129,6 +130,13 @@ export function BusinessItemListRow({ item, onOpen, onToggleVisible, toggling = 
                 ) : null}
               </Stack>
             ) : null}
+            <ItemEngagementLine
+              likesCount={item.likes_count}
+              avgRating={item.avg_rating}
+              ratingCount={item.rating_count}
+              sx={{ mt: 0.5 }}
+              testId={`business-item-engagement-${item.id}`}
+            />
             {declinedReason ? (
               <Typography
                 variant="caption"
