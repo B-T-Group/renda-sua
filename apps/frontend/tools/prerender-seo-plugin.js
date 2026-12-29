@@ -1,0 +1,218 @@
+/**
+ * Writes a static HTML snapshot per public route after the SPA build, so
+ * crawlers that do not execute JavaScript get each page's own title, H1,
+ * opening definition, breadcrumbs, related links and JSON-LD.
+ *
+ * Output: <route>/index.html (for example dist/apps/frontend/about/index.html);
+ * the homepage snapshot replaces index.html.
+ *
+ * NOTE: Amplify currently rewrites every extensionless path to /index.html
+ * with a 200 rule, which runs even when a matching file exists. The snapshots
+ * are only served once hosting serves existing files first (see PR notes).
+ */
+const { SITE, LABELS, pages } = require('./seo-pages');
+
+const START = '<!--seo-fallback:start-->';
+const END = '<!--seo-fallback:end-->';
+
+const escapeHtml = (s) =>
+  String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const escapeJson = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');
+
+function urlFor(p) {
+  return p === '/' ? SITE + '/' : SITE + p;
+}
+
+function breadcrumbsFor(page) {
+  if (page.path === '/') return [];
+  return page.breadcrumbs || ['/', page.path];
+}
+
+function structuredDataFor(page) {
+  const url = urlFor(page.path);
+  const base = { '@context': 'https://schema.org' };
+  const publisher = {
+    '@type': 'Organization',
+    name: 'Rendasua',
+    url: SITE,
+    logo: SITE + '/apple-touch-icon.png',
+  };
+  let main;
+  if (page.schema === 'Article') {
+    main = {
+      ...base,
+      '@type': 'Article',
+      headline: page.h1,
+      description: page.description,
+      url,
+      mainEntityOfPage: url,
+      author: publisher,
+      publisher,
+      inLanguage: 'en',
+    };
+  } else if (page.schema === 'WebSite') {
+    main = {
+      ...base,
+      '@type': 'WebSite',
+      name: 'Rendasua',
+      url,
+      description: page.definition,
+      publisher,
+      inLanguage: 'en',
+    };
+  } else {
+    main = {
+      ...base,
+      '@type': page.schema || 'WebPage',
+      name: page.title,
+      description: page.description,
+      url,
+      isPartOf: { '@type': 'WebSite', name: 'Rendasua', url: SITE + '/' },
+      inLanguage: 'en',
+    };
+  }
+  const crumbs = breadcrumbsFor(page);
+  if (crumbs.length === 0) return [main];
+  return [
+    main,
+    {
+      ...base,
+      '@type': 'BreadcrumbList',
+      itemListElement: crumbs.map((p, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: LABELS[p] || p,
+        item: urlFor(p),
+      })),
+    },
+  ];
+}
+
+function link(p, text) {
+  return '<a href="' + escapeHtml(p) + '">' + escapeHtml(text) + '</a>';
+}
+
+const FOOTER_LINKS = [
+  '/', '/items', '/rentals', '/pricing', '/for-business', '/become-a-delivery-agent',
+  '/deals', '/collections', '/exports', '/blog', '/faq', '/about', '/support', '/contact',
+  '/privacy', '/terms',
+];
+
+function fallbackHtml(page) {
+  const crumbs = breadcrumbsFor(page);
+  const related = (page.related || []).filter((p) => p !== page.path);
+  const out = [];
+  out.push(START);
+  out.push('<div id="seo-fallback" style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:Inter,system-ui,-apple-system,sans-serif;color:#0F172A;line-height:1.5">');
+  if (crumbs.length) {
+    out.push('<nav aria-label="Breadcrumb"><ol style="list-style:none;padding:0;margin:0;display:flex;gap:8px;flex-wrap:wrap">');
+    crumbs.forEach((p, i) => {
+      const last = i === crumbs.length - 1;
+      const label = escapeHtml(LABELS[p] || p);
+      out.push('<li>' + (last ? '<span aria-current="page">' + label + '</span>' : link(p, LABELS[p] || p)) + (last ? '' : ' /') + '</li>');
+    });
+    out.push('</ol></nav>');
+  }
+  out.push('<h1>' + escapeHtml(page.h1) + '</h1>');
+  out.push('<p>' + escapeHtml(page.definition) + '</p>');
+  for (const para of page.paragraphs || []) out.push('<p>' + escapeHtml(para) + '</p>');
+  if (related.length) {
+    out.push('<nav aria-label="Related pages"><h2>Related pages</h2><ul>');
+    for (const p of related) out.push('<li>' + link(p, LABELS[p] || p) + '</li>');
+    out.push('</ul></nav>');
+  }
+  out.push('<footer><nav aria-label="Site links"><ul style="list-style:none;padding:0;display:flex;gap:12px;flex-wrap:wrap">');
+  for (const p of FOOTER_LINKS) {
+    if (p === page.path) continue;
+    out.push('<li>' + link(p, LABELS[p] || p) + '</li>');
+  }
+  out.push('<li><a href="mailto:support@rendasua.com">Email Rendasua support</a></li>');
+  out.push('</ul></nav></footer>');
+  out.push('</div>');
+  out.push(END);
+  return out.join('\n');
+}
+
+function setMeta(html, attr, name, content) {
+  const re = new RegExp('<meta\\s+' + attr + '="' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"\\s+content="[^"]*"\\s*/?>');
+  if (!re.test(html)) throw new Error('SEO snapshot: meta ' + name + ' not found in index.html');
+  return html.replace(re, '<meta ' + attr + '="' + name + '" content="' + escapeHtml(content) + '" />');
+}
+
+function renderPage(indexHtml, page) {
+  let html = indexHtml;
+  const url = urlFor(page.path);
+  html = html.replace(/<title>[^<]*<\/title>/, '<title>' + escapeHtml(page.title) + '</title>');
+  html = setMeta(html, 'name', 'description', page.description);
+  html = setMeta(html, 'property', 'og:title', page.title);
+  html = setMeta(html, 'property', 'og:description', page.description);
+  html = setMeta(html, 'property', 'og:url', url);
+  html = setMeta(html, 'property', 'twitter:title', page.title);
+  html = setMeta(html, 'property', 'twitter:description', page.description);
+  html = setMeta(html, 'property', 'twitter:url', url);
+  html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, '<link rel="canonical" href="' + escapeHtml(url) + '" />');
+
+  const ld = structuredDataFor(page)
+    .map((d) => '<script type="application/ld+json" data-seo-snapshot="true">' + escapeJson(d) + '</script>')
+    .join('\n    ');
+  html = html.replace('</head>', '  ' + ld + '\n  </head>');
+
+  const block = fallbackHtml(page);
+  const s = html.indexOf(START);
+  const e = html.indexOf(END);
+  if (s !== -1 && e !== -1) {
+    html = html.slice(0, s) + block + html.slice(e + END.length);
+  } else if (html.includes('<div id="root"></div>')) {
+    html = html.replace('<div id="root"></div>', '<div id="root">\n' + block + '\n    </div>');
+  } else {
+    throw new Error('SEO snapshot: <div id="root"></div> not found in index.html');
+  }
+  return html;
+}
+
+function outputName(p) {
+  return p === '/' ? 'index.html' : p.replace(/^\//, '') + '/index.html';
+}
+
+function validate(page) {
+  const len = page.title.length;
+  if (len < 30 || len > 60) {
+    throw new Error('SEO snapshot title for ' + page.path + ' is ' + len + ' chars (want 30-60): ' + page.title);
+  }
+  if (!/\bis\b/.test(page.definition)) {
+    throw new Error('SEO snapshot definition for ' + page.path + ' must contain "is"');
+  }
+}
+
+class PrerenderSeoPlugin {
+  apply(compiler) {
+    const { Compilation, sources } = compiler.webpack;
+    compiler.hooks.thisCompilation.tap('PrerenderSeoPlugin', (compilation) => {
+      compilation.hooks.processAssets.tap(
+        { name: 'PrerenderSeoPlugin', stage: Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE },
+        () => {
+          const asset = compilation.getAsset('index.html');
+          if (!asset) return;
+          const indexHtml = asset.source.source().toString();
+          const titles = new Set();
+          for (const page of pages) {
+            validate(page);
+            if (titles.has(page.title)) throw new Error('Duplicate SEO snapshot title: ' + page.title);
+            titles.add(page.title);
+            const html = renderPage(indexHtml, page);
+            const name = outputName(page.path);
+            if (compilation.getAsset(name)) compilation.updateAsset(name, new sources.RawSource(html));
+            else compilation.emitAsset(name, new sources.RawSource(html));
+          }
+        }
+      );
+    });
+  }
+}
+
+module.exports = { PrerenderSeoPlugin, renderPage, pages, START, END };

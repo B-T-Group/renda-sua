@@ -1,0 +1,33 @@
+# Amplify Hosting custom response headers for the Rendasua web app.
+# Amplify reads this file from the repository root on each deploy.
+# If the Amplify console also defines custom headers, check after deploy that
+# both sets are present (the .well-known content-type rules from the console
+# are repeated here in case this file replaces them).
+customHeaders:
+  - pattern: '**'
+    headers:
+      - key: Strict-Transport-Security
+        value: 'max-age=31536000; includeSubDomains'
+      - key: X-Content-Type-Options
+        value: nosniff
+      - key: X-Frame-Options
+        value: DENY
+      - key: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      # Broad policy: allows https:/wss: third parties the app uses (Auth0,
+      # Hasura, API, Stripe, Meta Pixel, fonts, analytics) and inline scripts
+      # (Meta Pixel snippet in index.html). Tighten later from reports.
+      - key: Content-Security-Policy
+        value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https: wss: blob:; frame-src 'self' https: blob:; worker-src 'self' blob:; media-src 'self' blob: https:; manifest-src 'self'"
+  - pattern: '/.well-known/apple-app-site-association'
+    headers:
+      - key: Content-Type
+        value: application/json
+  - pattern: '/apple-app-site-association'
+    headers:
+      - key: Content-Type
+        value: application/json
+  - pattern: '/.well-known/assetlinks.json'
+    headers:
+      - key: Content-Type
+        value: application/json
