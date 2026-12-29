@@ -795,18 +795,22 @@ export class InventoryItemsService implements OnModuleInit {
   }
 
   private async warmDefaultCatalogCandidateSnapshots(): Promise<void> {
-    for (const country_code of ['CM', 'CA']) {
-      try {
-        await this.getInventoryItemsSharedCatalog({
-          country_code,
-          page: 1,
-          limit: 25,
-          sort: 'relevance',
-        });
-      } catch (error: any) {
-        this.logger.warn(
-          `Catalog candidate warmup skipped for ${country_code}: ${error?.message ?? error}`
-        );
+    // Sequential: finish the shared `all` snapshots before the `accepting` ones
+    // used by deals and top_rated, so startup does not run two full-market builds at once.
+    for (const sort of ['relevance', 'deals'] as const) {
+      for (const country_code of ['CM', 'CA']) {
+        try {
+          await this.getInventoryItemsSharedCatalog({
+            country_code,
+            page: 1,
+            limit: 25,
+            sort,
+          });
+        } catch (error: any) {
+          this.logger.warn(
+            `Catalog candidate warmup skipped for ${country_code} ${sort}: ${error?.message ?? error}`
+          );
+        }
       }
     }
   }
@@ -814,6 +818,8 @@ export class InventoryItemsService implements OnModuleInit {
   private readonly catalogCandidateRefreshes = new Map<string, Promise<void>>();
   private readonly catalogCandidateBuilds = new Map<string, Promise<CatalogCandidateEnvelope>>();
   private static readonly CATALOG_CANDIDATES_MEMORY_MAX_ENTRIES = 12;
+  /** Larger pages cut sequential Hasura round trips on a cold full-market fetch. */
+  private static readonly CATALOG_FETCH_CHUNK = 4000;
   /** How long past its fresh TTL a snapshot is still served while a background refresh rebuilds it. */
   private static readonly CATALOG_CANDIDATES_STALE_GRACE_SECONDS = 10 * 60;
 
@@ -3739,7 +3745,7 @@ export class InventoryItemsService implements OnModuleInit {
   private async fetchAllCatalogInventoryRows(
     where: Record<string, unknown>
   ): Promise<any[]> {
-    const chunk = 500;
+    const chunk = InventoryItemsService.CATALOG_FETCH_CHUNK;
     const all: any[] = [];
     let offset = 0;
     for (;;) {
@@ -5597,9 +5603,12 @@ export class InventoryItemsService implements OnModuleInit {
       }
       case 'cheapest': {
         const sorted = [...items];
+        // buyerSortPrice walks and prices the whole row. Do it once per row, not on every comparison.
+        const prices = new Map<InventoryItem, number>();
+        for (const item of sorted) prices.set(item, buyerSortPrice(item));
         sorted.sort((a, b) => {
-          const aPrice = buyerSortPrice(a);
-          const bPrice = buyerSortPrice(b);
+          const aPrice = prices.get(a) ?? Number.POSITIVE_INFINITY;
+          const bPrice = prices.get(b) ?? Number.POSITIVE_INFINITY;
           if (aPrice !== bPrice) return aPrice - bPrice;
           const aDist = a.distance_value ?? Infinity;
           const bDist = b.distance_value ?? Infinity;
