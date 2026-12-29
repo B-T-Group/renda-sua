@@ -1959,13 +1959,29 @@ describe('InventoryItemsService store distance region', () => {
     expect(meters).toBeGreaterThan(0);
   });
 
-  it('returns no distance for a different city, state, or country', () => {
+  it('gives distance to Douala stores saved under a neighbourhood, and to Yaoundé origins labelled with one', () => {
     const api = service() as any;
     expect(
-      api.metersWithinRegion(origin, { ...region, city: 'Nkongsamba' }, store)
+      api.metersWithinRegion(origin, region, { ...store, city: 'Akwa II' })
+    ).toEqual(expect.any(Number));
+    expect(
+      api.metersWithinRegion(
+        { lat: 3.8481, lng: 11.5021 },
+        { country: 'CM', state: 'Centre Region', city: 'Elig Belibi' },
+        { country: 'CM', state: 'Centre', city: 'Centre ville', latitude: 3.8651, longitude: 11.5227 }
+      )
+    ).toEqual(expect.any(Number));
+  });
+
+  it('returns no distance for a different city, state, or country', () => {
+    const api = service() as any;
+    // Origin outside Douala and Yaoundé: inside them the coordinates decide the city.
+    const kribi = { lat: 2.94, lng: 9.91 };
+    expect(
+      api.metersWithinRegion(kribi, { ...region, state: 'South', city: 'Nkongsamba' }, { ...store, state: 'South', city: 'Kribi' })
     ).toBeNull();
     expect(
-      api.metersWithinRegion(origin, { ...region, state: 'Centre' }, store)
+      api.metersWithinRegion(kribi, { ...region, state: 'South', city: 'Kribi' }, { ...store, state: 'Centre', city: 'Kribi' })
     ).toBeNull();
     expect(
       api.metersWithinRegion(

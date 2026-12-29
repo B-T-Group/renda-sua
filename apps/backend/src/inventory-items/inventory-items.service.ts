@@ -20,7 +20,7 @@ import {
   ItemEmbeddingService,
   type ItemSimilarityMatch,
 } from '../embeddings/item-embedding.service';
-import { sameCityStateAndCountry } from '../common/same-region.util';
+import { sameCatalogCity } from '../common/same-region.util';
 import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -1410,7 +1410,7 @@ export class InventoryItemsService implements OnModuleInit {
     region: CatalogShopperRegion | null,
     place?: CatalogPlace | null
   ): number | null {
-    if (!origin || !region || !sameCityStateAndCountry(region, place ?? {})) {
+    if (!origin || !region || !sameCatalogCity(region, origin, place ?? {})) {
       return null;
     }
     const lat = place?.latitude;
