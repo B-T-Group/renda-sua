@@ -53,6 +53,9 @@ function structuredDataFor(page) {
       mainEntityOfPage: url,
       author: publisher,
       publisher,
+      // Same dates as the Article JSON-LD the comparison pages set in React.
+      datePublished: page.datePublished || '2026-12-27',
+      dateModified: page.dateModified || '2026-12-27',
       inLanguage: 'en',
     };
   } else if (page.schema === 'WebSite') {
