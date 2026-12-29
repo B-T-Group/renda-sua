@@ -4280,7 +4280,8 @@
         "title": "Today",
         "sales": "Sales",
         "orders": "Orders",
-        "views7d": "Views, 7 days"
+        "views7d": "Views, 7 days",
+        "likes": "Likes"
       },
       "handovers": {
         "title": "Hand-overs and returns today",
@@ -7239,6 +7240,12 @@
         "CREATE_FAILED": "Could not create this product draft. Please try again.",
         "generic": "Something went wrong while scanning this page. Please try again."
       }
+    },
+    "itemEngagement": {
+      "likes_one": "{{count}} like",
+      "likes_other": "{{count}} likes",
+      "likes": "{{count}} likes",
+      "ratingA11y": "Rated {{rating}} out of 5, {{count}} reviews"
     }
   },
   "client": {

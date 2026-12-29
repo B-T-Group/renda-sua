@@ -61,3 +61,34 @@ describe('BusinessTodayBlock tap-through', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('BusinessTodayBlock likes', () => {
+  const base = {
+    salesToday: 0,
+    ordersToday: 0,
+    views7d: 85,
+    currency: 'CAD',
+    loading: false,
+    onClick: jest.fn(),
+  };
+
+  it('shows likes next to views when the API sends them', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <BusinessTodayBlock {...base} likes={12} onSalesClick={jest.fn()} onOrdersClick={jest.fn()} />
+      </I18nextProvider>
+    );
+    expect(screen.getByTestId('home-today-likes').textContent).toContain('Likes');
+    expect(screen.getByTestId('home-today-likes').textContent).toContain('12');
+  });
+
+  it('keeps the three-cell row when likes are not sent', () => {
+    render(
+      <I18nextProvider i18n={i18n}>
+        <BusinessTodayBlock {...base} onSalesClick={jest.fn()} onOrdersClick={jest.fn()} />
+      </I18nextProvider>
+    );
+    expect(screen.queryByTestId('home-today-likes')).toBeNull();
+    expect(screen.getByTestId('home-today-views')).toBeTruthy();
+  });
+});

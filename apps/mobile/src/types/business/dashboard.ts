@@ -21,6 +21,8 @@ export interface DashboardAggregates {
   pickupsReached90d?: number | null;
   totalProductViews: number;
   productViewsLast7d: number;
+  /** All-time shopper likes on the business's active sale items. */
+  totalItemLikes?: number;
   topViewedProducts: TopViewedProduct[];
   approvedItemCount?: number;
   approvedRentalCount?: number;
