@@ -17,6 +17,21 @@ describe('catalog index rollout', () => {
     expect(CATALOG_INDEX_MARKETS).toBeInstanceOf(Set);
   });
 
+  it('ships with only GA and TG switched', () => {
+    expect([...CATALOG_INDEX_MARKETS].sort()).toEqual(['GA', 'TG']);
+    const index = new CatalogIndexService({} as any);
+    for (const country of ['GA', 'TG']) {
+      for (const sort of ['recommended', 'popular', 'rating', 'newest']) {
+        expect(index.sortFor({ ...base, country, discovery: { sort } })).toBe(sort);
+      }
+      expect(catalogIndexCacheSuffix(country)).toBe('_idx');
+    }
+    for (const country of ['CM', 'CA', 'BJ', 'CD']) {
+      expect(index.sortFor({ ...base, country })).toBeNull();
+      expect(catalogIndexCacheSuffix(country)).toBe('');
+    }
+  });
+
   it.each([
     { search: 'phone' }, { food_only: true }, { export_only: true }, { owner_preview: true }, { is_active: false },
     { similar_item_ids: ['a'] }, { sort: 'deals' }, { category: ['a', 'b'] }, { business_id: 'nope' },

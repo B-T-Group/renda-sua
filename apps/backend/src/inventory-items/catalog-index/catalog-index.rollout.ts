@@ -6,7 +6,7 @@ import type { GetInventoryItemsQuery } from '../inventory-items.service';
  * Markets (ISO country codes) served from catalog_listings. Changed only by deploy; there is no
  * runtime flag. Empty means every request uses the original path.
  */
-export const CATALOG_INDEX_MARKETS: ReadonlySet<string> = new Set<string>([]);
+export const CATALOG_INDEX_MARKETS: ReadonlySet<string> = new Set<string>(['GA', 'TG']);
 
 /** Rows per page beyond which offset paging stays on the original path. */
 const MAX_OFFSET = 5000;
