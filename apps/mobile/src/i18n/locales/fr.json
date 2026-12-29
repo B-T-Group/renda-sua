@@ -1,4 +1,18 @@
 {
+  "merchantPresence": {
+    "online": "Vendeur en ligne",
+    "minutes": "Vendeur actif il y a {{count}} min",
+    "offlineMinutes": "Dernière activité il y a {{count}} min",
+    "offlineHour": "Dernière activité il y a 1 heure",
+    "offlineHours": "Dernière activité il y a {{count}} heures",
+    "yesterday": "Dernière activité hier",
+    "days": "Dernière activité il y a {{count}} jours",
+    "section": "Activité du vendeur",
+    "delayNote": "Cette boutique n’a pas été active récemment. La confirmation de votre commande pourrait prendre plus de temps.",
+    "settingTitle": "Montrer mon activité aux clients",
+    "settingHelp": "Les clients peuvent voir à peu près quand vous avez été actif. Bon à savoir : cela ne change pas l’acceptation de vos commandes.",
+    "settingError": "Impossible d’enregistrer ce réglage. Veuillez réessayer."
+  },
   "confirmPhone": {
     "title": "Confirmez votre numéro de téléphone",
     "enterBody": "Nous vous enverrons un code par SMS pour confirmer ce numéro. Une fois confirmé, vous pourrez l’utiliser pour vous connecter.",

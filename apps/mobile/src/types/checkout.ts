@@ -192,6 +192,7 @@ export interface CheckoutGroup {
   max_cash_order_amount?: number | null;
   /** Eat in / take out can be offered: pickup-eligible and all cooked food or all from a restaurant location. */
   eat_in_eligible?: boolean;
+  may_delay_confirmation?: boolean;
   /** MoMo deposit configuration (when available). */
   deposit_required?: boolean | null;
   deposit_amount?: number | null;
