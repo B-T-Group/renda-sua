@@ -316,3 +316,40 @@ export function validateCampaignInput(input: CampaignInput, now: Date): string |
   }
   return null;
 }
+
+export type HistoryPayoutStatus = 'paid' | 'wallet' | 'processing' | 'failed';
+
+/**
+ * 'failed' means the single Mobile Money transfer failed or never started; the
+ * bonus itself is still the referrer's, in their wallet. Anything unsettled is
+ * retried by the sweep, so it stays 'processing'.
+ */
+export function historyPayoutStatus(status: BountyStatus, note: string | null): HistoryPayoutStatus {
+  if (status === 'paid') return 'paid';
+  if (status === 'wallet') return note === 'payout_failed' || note === 'payout_not_started' ? 'failed' : 'wallet';
+  return 'processing';
+}
+
+export type HistoryOutcome = 'approved' | 'rejected' | 'ineligible' | 'missed';
+
+/** Reviews close with the campaign, so a referral without a bonus can no longer earn one. */
+export function historyOutcome(earned: boolean, reviewStatus: string | null, reason: string | null): HistoryOutcome {
+  if (earned) return 'approved';
+  if (reviewStatus === 'rejected') return 'rejected';
+  return reason ? 'ineligible' : 'missed';
+}
+
+export const HISTORY_DEFAULT_LIMIT = 5;
+export const HISTORY_MAX_LIMIT = 10;
+export const HISTORY_REFERRALS_PER_CAMPAIGN = 50;
+
+export function historyPage(limit?: unknown, offset?: unknown): { limit: number; offset: number } {
+  const int = (v: unknown, fallback: number) => {
+    const n = typeof v === 'string' && /^\d{1,6}$/.test(v) ? Number(v) : typeof v === 'number' && Number.isInteger(v) ? v : fallback;
+    return n;
+  };
+  return {
+    limit: Math.min(HISTORY_MAX_LIMIT, Math.max(1, int(limit, HISTORY_DEFAULT_LIMIT))),
+    offset: Math.min(10000, Math.max(0, int(offset, 0))),
+  };
+}
