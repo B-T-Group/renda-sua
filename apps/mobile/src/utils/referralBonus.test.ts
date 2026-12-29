@@ -37,10 +37,15 @@ describe('referral bonus helpers', () => {
     expect(effectiveState(c, Date.parse('2027-01-02T00:00:00Z'))).toEqual({ state: 'ended', endReason: 'expired' });
   });
   it('maps progress and reminders', () => {
+    expect(bonusStepIndex({ stage: 'contract' } as BonusReferral)).toBe(1);
     expect(bonusStepIndex({ stage: 'items' } as BonusReferral)).toBe(2);
     expect(bonusStepIndex({ stage: 'qualified', payoutStatus: 'wallet' } as BonusReferral)).toBe(4);
     expect(bonusWhatsappUrl('a b', '+237 670 000 000')).toBe('https://wa.me/237670000000?text=a%20b');
     expect(bonusReasonKey('nope')).toBe('referralBonus.r_rejected');
+  });
+  it('does not ask for an ID document', () => {
+    expect(Object.values(en.referralBonus).join(' ')).not.toMatch(/\bID\b|identity/);
+    expect(Object.values(fr.referralBonus).join(' ')).not.toMatch(/identité/i);
   });
   it('never mentions the agent commission in business copy', () => {
     for (const copy of [en.referralBonus, fr.referralBonus] as Record<string, string>[]) {

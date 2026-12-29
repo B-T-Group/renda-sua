@@ -51,7 +51,7 @@ export function DetailView({ id, notice, onBack }: { id: string; notice?: string
     }
     if (c.state === 'ended') return <Chip size="small" label={tr('st_missed')} />;
     if (canApprove(c, r)) return <Chip size="small" color="warning" label={tr('st_review')} />;
-    return <Chip size="small" label={tr(r.stage === 'review' ? 'st_reviewPlatform' : (('st_' + r.stage) as 'st_items'))} />;
+    return <Chip size="small" label={tr(('st_' + r.stage) as 'st_items')} />;
   };
 
   return (
@@ -70,7 +70,7 @@ export function DetailView({ id, notice, onBack }: { id: string; notice?: string
           [tr('budget'), money(c.budget, c.currency, lang)],
           [tr('cap'), c.maxPerReferrer ?? tr('noLimit')],
           [tr('minItems'), c.minItems],
-          [tr('review'), tr(c.requiresAdminReview ? 'yes' : 'no')],
+          [tr('review'), tr('always')],
         ]} />
         <BudgetBar budget={c.budget} committed={c.committed} amount={c.amount} currency={c.currency} />
         {n ? <Typography variant="body2" color="text.secondary">{tr('sent', { push: n.pushSent, wa: n.whatsappSent, failed: n.whatsappFailed, total: n.total })}</Typography> : null}
@@ -82,7 +82,7 @@ export function DetailView({ id, notice, onBack }: { id: string; notice?: string
             <TableCell><b>{r.businessName}</b><Typography variant="caption" display="block">{dateTime(r.signedUpAt, c.timezone, lang)}</Typography></TableCell>
             <TableCell>{r.referrerName || '—'}<Typography variant="caption" display="block">{tr(r.referrerPersona)}</Typography></TableCell>
             <TableCell>
-              {tr('contract')} {r.contractSigned ? '✓' : '—'} · {tr('idDoc')} {r.idApproved ? '✓' : r.idUploaded ? '…' : '—'}
+              {tr('contract')} {r.contractSigned ? '✓' : '—'}
               <Typography variant="caption" display="block">{tr('itemsCount', { done: r.approvedItems, n: c.minItems })}</Typography>
             </TableCell>
             <TableCell>{status(r)}{r.payoutNote ? <Typography variant="caption" display="block" color="text.secondary">{r.payoutNote}</Typography> : null}</TableCell>

@@ -254,24 +254,24 @@ const COPY = {
     "Protection contre la fraude"
   ],
   "rule1": [
-    "The business must sign its contract, upload an ID that we approve, be verified and have the required approved items before the campaign ends.",
-    "Le commerce doit signer son contrat, fournir une pièce d’identité que nous validons, être vérifié et avoir le nombre requis d’articles validés avant la fin de la campagne."
+    "The business must sign its contract and have the required approved items before the campaign ends.",
+    "Le commerce doit signer son contrat et avoir le nombre requis d’articles validés avant la fin de la campagne."
   ],
   "rule2": [
     "One bonus per business, phone number and Mobile Money number. Self-referrals and linked accounts are blocked.",
     "Un seul bonus par commerce, numéro de téléphone et numéro Mobile Money. L’auto-parrainage et les comptes liés sont bloqués."
   ],
   "review": [
-    "Require admin approval for each bonus",
-    "Exiger l’approbation d’un admin pour chaque bonus"
+    "Admin approval for each bonus",
+    "Approbation d’un admin pour chaque bonus"
+  ],
+  "always": [
+    "Always required",
+    "Toujours requise"
   ],
   "reviewHelp": [
-    "You approve each referral on this page before it’s paid. Approvals must happen before the campaign ends.",
-    "Vous approuvez chaque parrainage sur cette page avant le paiement. Les approbations doivent avoir lieu avant la fin de la campagne."
-  ],
-  "reviewOff": [
-    "Bonuses will be paid automatically as soon as a business meets every requirement.",
-    "Les bonus seront versés automatiquement dès qu’un commerce remplit toutes les conditions."
+    "Always required. You approve each referral on the campaign page before it’s paid. Approvals must happen before the campaign ends.",
+    "Toujours requise. Vous approuvez chaque parrainage sur la page de la campagne avant le paiement. Les approbations doivent avoir lieu avant la fin de la campagne."
   ],
   "yes": [
     "Yes",
@@ -405,17 +405,13 @@ const COPY = {
     "Contract",
     "Contrat"
   ],
-  "idDoc": [
-    "ID",
-    "Identité"
-  ],
   "itemsCount": [
     "{{done}}/{{n}} items",
     "{{done}}/{{n}} articles"
   ],
-  "st_contract_id": [
-    "Contract or ID missing",
-    "Contrat ou identité manquant"
+  "st_contract": [
+    "Contract missing",
+    "Contrat manquant"
   ],
   "st_items": [
     "Adding items",
@@ -424,10 +420,6 @@ const COPY = {
   "st_review": [
     "Waiting for approval",
     "En attente d’approbation"
-  ],
-  "st_reviewPlatform": [
-    "Waiting for business verification",
-    "En attente de vérification du commerce"
   ],
   "st_qualified": [
     "Qualified",
@@ -603,11 +595,11 @@ export function useBonusCopy(): { tr: Tr; lang: Lang } {
 /** Mirrors the Meta templates rs_referral_bounty and rs_referral_bounty_business. */
 export const WHATSAPP_PREVIEW = {
   "agent": {
-    "en": "Earn {{1}} for every business you bring to Rendasua! Your network can pay off, {{2}}. 🚀\n\nKnow a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.\n\nThey sign up, sign their contract, upload their ID and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.\n\n⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.\n\nUpdate Rendasua to the latest version, then tap below to see how it works.\n\nTerms apply. Reply STOP to opt out.",
-    "fr": "Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua ! Votre réseau peut vous rapporter, {{2}}. 🚀\n\nVous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne ? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.\n\nLe commerçant s’inscrit, signe son contrat, fournit sa pièce d’identité et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
+    "en": "Earn {{1}} for every business you bring to Rendasua! Your network can pay off, {{2}}. 🚀\n\nKnow a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.\n\nThey sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.\n\n⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.\n\nUpdate Rendasua to the latest version, then tap below to see how it works.\n\nTerms apply. Reply STOP to opt out.",
+    "fr": "Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua ! Votre réseau peut vous rapporter, {{2}}. 🚀\n\nVous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne ? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.\n\nLe commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
   },
   "business": {
-    "en": "Your business can earn {{1}} for every other business you bring to Rendasua, {{2}}! 🚀\n\nKnow a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.\n\nThey sign up, sign their contract, upload their ID and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.\n\n⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.\n\nUpdate Rendasua to the latest version, then tap below to see how it works.\n\nTerms apply. Reply STOP to opt out.",
-    "fr": "Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur Rendasua, {{2}} ! 🚀\n\nVous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne ? Recommandez-lui Rendasua et partagez votre code *{{3}}*.\n\nIl s’inscrit, signe son contrat, fournit sa pièce d’identité et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
+    "en": "Your business can earn {{1}} for every other business you bring to Rendasua, {{2}}! 🚀\n\nKnow a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.\n\nThey sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.\n\n⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.\n\nUpdate Rendasua to the latest version, then tap below to see how it works.\n\nTerms apply. Reply STOP to opt out.",
+    "fr": "Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur Rendasua, {{2}} ! 🚀\n\nVous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne ? Recommandez-lui Rendasua et partagez votre code *{{3}}*.\n\nIl s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
   }
 };

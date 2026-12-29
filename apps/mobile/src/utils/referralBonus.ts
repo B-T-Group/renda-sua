@@ -9,7 +9,6 @@ export interface BonusTerms {
   amount: number;
   minItems: number;
   maxPerReferrer: number | null;
-  requiresAdminReview: boolean;
   startsAt: string;
   endsAt: string;
   state: 'draft' | 'scheduled' | 'live' | 'ended';
@@ -23,12 +22,10 @@ export interface BonusReferral {
   businessId: string;
   businessName: string;
   signedUpAt: string;
-  stage: 'contract_id' | 'items' | 'review' | 'qualified' | 'ineligible';
+  stage: 'contract' | 'items' | 'review' | 'qualified' | 'ineligible';
   reason: string | null;
   rejectionReason: string | null;
   contractSigned: boolean;
-  idUploaded: boolean;
-  idApproved: boolean;
   approvedItems: number;
   payoutStatus: 'processing' | 'paid' | 'wallet' | null;
   settledAt: string | null;
@@ -93,7 +90,7 @@ export function effectiveState(c: BonusTerms, now: number): Pick<BonusTerms, 'st
 
 /** Index of the step in progress (0–3); 4 when the bonus is paid. */
 export function bonusStepIndex(r: BonusReferral): number {
-  if (r.stage === 'contract_id') return 1;
+  if (r.stage === 'contract') return 1;
   if (r.stage === 'items') return 2;
   return r.payoutStatus === 'paid' || r.payoutStatus === 'wallet' ? 4 : 3;
 }

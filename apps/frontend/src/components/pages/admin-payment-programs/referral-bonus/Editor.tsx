@@ -68,7 +68,7 @@ export function Editor({ setup, draft, onClose, onLaunched }: { setup: Setup; dr
     [tr('runs'), start && end ? dateTime(start, market.timezone, lang) + ' – ' + dateTime(end, market.timezone, lang) : '—'],
     [tr('cap'), cap ? cap + ' (' + cash(cap * amount) + ')' : tr('noLimit')],
     [tr('minItems'), form.minItems],
-    [tr('review'), tr(form.requiresAdminReview ? 'yes' : 'no')],
+    [tr('review'), tr('always')],
     [tr('waTitle'), tr(form.whatsappEnabled ? 'yes' : 'no')],
     [tr('budget'), cash(budget)],
   ];
@@ -136,11 +136,7 @@ export function Editor({ setup, draft, onClose, onLaunched }: { setup: Setup; dr
               <Section title={tr('rulesTitle')}>
                 <Typography variant="body2">{tr('rule1')}</Typography>
                 <Typography variant="body2">{tr('rule2')}</Typography>
-                <FormControlLabel
-                  control={<Switch checked={form.requiresAdminReview} onChange={(e) => set('requiresAdminReview', e.target.checked)} />}
-                  label={<Box><Typography fontWeight={600}>{tr('review')}</Typography><Typography variant="body2" color="text.secondary">{tr('reviewHelp')}</Typography></Box>}
-                />
-                {!form.requiresAdminReview ? <Alert severity="warning">{tr('reviewOff')}</Alert> : null}
+                <Box><Typography fontWeight={600}>{tr('review')}</Typography><Typography variant="body2" color="text.secondary">{tr('reviewHelp')}</Typography></Box>
               </Section>
             </>
           ) : null}
@@ -194,7 +190,6 @@ export function Editor({ setup, draft, onClose, onLaunched }: { setup: Setup; dr
           {step === 2 ? (
             <Section title={tr('reviewTitle')} help={form.name}>
               <Facts rows={facts} />
-              {!form.requiresAdminReview ? <Alert severity="warning">{tr('reviewOff')}</Alert> : null}
               <Alert severity="info">{tr('frozen')}</Alert>
             </Section>
           ) : null}

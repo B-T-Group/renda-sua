@@ -259,9 +259,8 @@ function statusOf(r: BonusReferral, copy: Copy): { title: string; body: string; 
     return { title: tr('ineligibleTitle'), body: r.rejectionReason || String(t(bonusReasonKey(r.reason))), tone: 'bad' };
   }
   if (copy.state === 'ended') return { title: tr('missedTitle'), body: tr('missedBody'), tone: 'plain' };
-  if (r.stage === 'contract_id') {
-    const key = r.contractSigned ? 'needId' : r.idUploaded ? 'needContract' : 'needContractAndId';
-    return { title: tr(key), body: tr('needBody'), tone: 'plain' };
+  if (r.stage === 'contract') {
+    return { title: tr('needContract'), body: tr('needBody'), tone: 'plain' };
   }
   if (r.stage === 'items') {
     const left = Math.max(0, c.minItems - r.approvedItems);

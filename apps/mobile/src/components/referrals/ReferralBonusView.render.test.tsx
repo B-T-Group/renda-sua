@@ -11,8 +11,8 @@ import type { ActiveBonus, BonusDetail, BonusReferral } from '@/utils/referralBo
 import { ReferralBonusEntry } from './ReferralBonusEntryCard';
 import { ReferralBonusView } from './ReferralBonusView';
 
-const base = {"campaign":{"id":"11111111-2222-4333-8444-555555555555","countryCode":"CM","timezone":"Africa/Douala","currency":"XAF","amount":5000,"minItems":5,"maxPerReferrer":5,"requiresAdminReview":true,"startsAt":"2027-01-04T08:00:00Z","endsAt":"2027-01-31T22:59:00Z","state":"live","endReason":null,"persona":"agent"},"referralCode":"K7M4QX","earnedCount":0,"earnedAmount":0,"payoutPhone":null,"referrals":[]} as BonusDetail;
-const referrals = [{"businessId":"b1","businessName":"Boutique Étoile","signedUpAt":"2027-01-06T10:00:00Z","stage":"items","reason":null,"rejectionReason":null,"contractSigned":true,"idUploaded":true,"idApproved":true,"approvedItems":3,"payoutStatus":null,"settledAt":null,"reminderPhone":"+237670000000"},{"businessId":"b2","businessName":"Chez Mama Rose","signedUpAt":"2027-01-06T10:00:00Z","stage":"contract_id","reason":null,"rejectionReason":null,"contractSigned":true,"idUploaded":false,"idApproved":false,"approvedItems":0,"payoutStatus":null,"settledAt":null,"reminderPhone":"+237670000000"},{"businessId":"b3","businessName":"Marché Akwa","signedUpAt":"2027-01-06T10:00:00Z","stage":"qualified","reason":null,"rejectionReason":null,"contractSigned":true,"idUploaded":true,"idApproved":true,"approvedItems":6,"payoutStatus":"paid","settledAt":null,"reminderPhone":null}] as BonusReferral[];
+const base = {"campaign":{"id":"11111111-2222-4333-8444-555555555555","countryCode":"CM","timezone":"Africa/Douala","currency":"XAF","amount":5000,"minItems":5,"maxPerReferrer":5,"startsAt":"2027-01-04T08:00:00Z","endsAt":"2027-01-31T22:59:00Z","state":"live","endReason":null,"persona":"agent"},"referralCode":"K7M4QX","earnedCount":0,"earnedAmount":0,"payoutPhone":null,"referrals":[]} as BonusDetail;
+const referrals = [{"businessId":"b1","businessName":"Boutique Étoile","signedUpAt":"2027-01-06T10:00:00Z","stage":"items","reason":null,"rejectionReason":null,"contractSigned":true,"approvedItems":3,"payoutStatus":null,"settledAt":null,"reminderPhone":"+237670000000"},{"businessId":"b2","businessName":"Chez Mama Rose","signedUpAt":"2027-01-06T10:00:00Z","stage":"contract","reason":null,"rejectionReason":null,"contractSigned":false,"approvedItems":0,"payoutStatus":null,"settledAt":null,"reminderPhone":"+237670000000"},{"businessId":"b3","businessName":"Marché Akwa","signedUpAt":"2027-01-06T10:00:00Z","stage":"qualified","reason":null,"rejectionReason":null,"contractSigned":true,"approvedItems":6,"payoutStatus":"paid","settledAt":null,"reminderPhone":null}] as BonusReferral[];
 const now = Date.parse('2027-01-12T08:00:00Z');
 
 async function show(detail: BonusDetail) {
@@ -49,7 +49,7 @@ describe('ReferralBonusView', () => {
   it('tracks referrals', async () => {
     const { view, fns } = await show({ ...base, referrals, earnedCount: 1, earnedAmount: 5000, payoutPhone: '•••• 4821' });
     expect(view.getByText('3 of 5 items approved')).toBeTruthy();
-    expect(view.getByText('Contract signed, ID missing')).toBeTruthy();
+    expect(view.getByText('Contract still needed')).toBeTruthy();
     expect(view.getByText('1 of 5 bonuses')).toBeTruthy();
     await fireEvent.press(view.getAllByText('Send a reminder')[0]);
     expect(fns.onRemind).toHaveBeenCalledWith(referrals[0]);

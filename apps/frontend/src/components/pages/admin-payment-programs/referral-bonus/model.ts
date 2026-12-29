@@ -28,7 +28,6 @@ export interface Campaign extends PushCopy {
   committed: number;
   minItems: number;
   maxPerReferrer: number | null;
-  requiresAdminReview: boolean;
   whatsappEnabled: boolean;
   startsAt: string;
   endsAt: string;
@@ -41,12 +40,10 @@ export interface Referral {
   businessId: string;
   businessName: string;
   signedUpAt: string;
-  stage: 'contract_id' | 'items' | 'review' | 'qualified' | 'ineligible';
+  stage: 'contract' | 'items' | 'review' | 'qualified' | 'ineligible';
   reason: string | null;
   rejectionReason: string | null;
   contractSigned: boolean;
-  idUploaded: boolean;
-  idApproved: boolean;
   approvedItems: number;
   payoutStatus: 'processing' | 'paid' | 'wallet' | null;
   referrerName: string;
@@ -69,7 +66,6 @@ export interface Form extends PushCopy {
   budget: string;
   minItems: string;
   cap: string;
-  requiresAdminReview: boolean;
   whatsappEnabled: boolean;
   startsAt: string;
   endsAt: string;
@@ -111,7 +107,7 @@ export function newForm(setup: Setup, now = Date.now()): Form {
     ...pickCopy(setup.defaults),
     name: '', countryCode: m.code, personas: ['agent', 'business'],
     amount: '5000', budget: '500000', minItems: '5', cap: '5',
-    requiresAdminReview: true, whatsappEnabled: true,
+    whatsappEnabled: true,
     startsAt: toZoned(now, m.timezone),
     endsAt: toZoned(now + 30 * 86400000, m.timezone).slice(0, 10) + 'T23:59',
   };
@@ -123,7 +119,7 @@ export function formFrom(c: Campaign): Form {
     name: c.name, countryCode: c.countryCode, personas: c.personas,
     amount: String(c.amount), budget: String(c.budget), minItems: String(c.minItems),
     cap: c.maxPerReferrer ? String(c.maxPerReferrer) : '',
-    requiresAdminReview: c.requiresAdminReview, whatsappEnabled: c.whatsappEnabled,
+    whatsappEnabled: c.whatsappEnabled,
     startsAt: toZoned(c.startsAt, c.timezone), endsAt: toZoned(c.endsAt, c.timezone),
   };
 }
@@ -163,7 +159,7 @@ export function toInput(f: Form, tz: string, defaults: PushCopy) {
     name: f.name.trim(), countryCode: f.countryCode, personas: f.personas,
     bountyAmount: Number(f.amount), budgetAmount: Number(f.budget), minItems: Number(f.minItems),
     maxBountiesPerReferrer: f.cap.trim() ? Number(f.cap) : null,
-    requiresAdminReview: f.requiresAdminReview, whatsappEnabled: f.whatsappEnabled,
+    whatsappEnabled: f.whatsappEnabled,
     startsAt: fromZoned(f.startsAt, tz), endsAt: fromZoned(f.endsAt, tz),
   };
 }
@@ -177,7 +173,7 @@ export const reachOf = (a: Audience | null, personas: Persona[]) =>
   a ? (personas.includes('agent') ? a.agents : 0) + (personas.includes('business') ? a.businesses : 0) : null;
 
 export const canApprove = (c: Campaign, r: Referral) =>
-  c.state === 'live' && c.requiresAdminReview && r.stage === 'review' && r.idApproved && r.reviewStatus !== 'approved';
+  c.state === 'live' && r.stage === 'review' && r.reviewStatus !== 'approved';
 
 export const canReject = (c: Campaign, r: Referral) =>
   c.state === 'live' && !r.payoutStatus && r.stage !== 'ineligible';
