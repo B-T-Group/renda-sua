@@ -9800,7 +9800,19 @@
         "forceReject": "Forcer le refus",
         "requeue": "Remettre en file",
         "feedbackSaved": "Retour enregistré",
-        "overrideSaved": "Correction appliquée"
+        "overrideSaved": "Correction appliquée",
+        "statusApproved": "Approuvée",
+        "statusRejected": "Refusée",
+        "statusProposal": "Proposition",
+        "statusFailed": "Échouée",
+        "statusRequeued": "Remise en file",
+        "overriddenApproved": "Approuvée par l’admin",
+        "overriddenRejected": "Refusée par l’admin",
+        "overriddenRequeued": "Remise en file par l’admin",
+        "overridden": "Correction admin",
+        "aiDecision": "IA",
+        "noImage": "Aucune image",
+        "itemImage": "Image de l’article"
       }
     },
     "businesses": {

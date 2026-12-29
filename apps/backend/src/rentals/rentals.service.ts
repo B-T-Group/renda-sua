@@ -1,4 +1,11 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
+import { MerchantAnalyticsService } from '../posthog/merchant-analytics.service';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { AccountsService } from '../accounts/accounts.service';
@@ -603,7 +610,8 @@ export class RentalsService {
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly cardWindow: RentalCardWindowService,
     private readonly commission: RentalCommissionService,
-    private readonly buffersConfig: RentalBuffersConfigService
+    private readonly buffersConfig: RentalBuffersConfigService,
+    @Optional() private readonly merchantAnalytics?: MerchantAnalyticsService
   ) {}
 
   async listPublicRentalListings(
@@ -2944,6 +2952,14 @@ export class RentalsService {
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
+    this.merchantAnalytics?.listingCreated({
+      businessId,
+      listingId: id,
+      listingType: 'rental',
+      currency,
+      categoryId: dto.rental_category_id,
+      source: 'catalog',
+    });
     return id;
   }
 

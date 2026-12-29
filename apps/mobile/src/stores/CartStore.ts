@@ -5,6 +5,7 @@ import type { CatalogInventoryItem } from '../types/inventoryCatalog';
 import { lineQuantityCap, packQuantityOf } from '../types/business/itemVariant';
 import { buildCartLineFromCatalog } from '../utils/buildCartLineFromCatalog';
 import { cartLineKey } from '../utils/cartLineKey';
+import { trackAddToCart } from '../utils/cartAnalytics';
 
 const CART_STORAGE_KEY = '@RendasuaAgent:shoppingCart';
 
@@ -171,15 +172,21 @@ export class CartStore {
   }
 
   /** Replace entire cart silently (no per-line snackbars). */
-  replaceLines(lines: CartLine[]): void {
+  replaceLines(lines: CartLine[], trackSource?: 'reorder' | 'assistant'): void {
     runInAction(() => {
       this.items = lines;
     });
     this.schedulePersist();
+    if (trackSource) {
+      for (const line of lines) {
+        trackAddToCart(line, line.quantity, this.items, trackSource);
+      }
+    }
   }
 
   /** Merge lines into cart by inventory+variant key; bump qty on match. */
-  addLines(lines: CartLine[]): void {
+  addLines(lines: CartLine[], options?: { skipAnalytics?: boolean }): void {
+    const added: Array<{ line: CartLine; quantity: number }> = [];
     runInAction(() => {
       const next = [...this.items];
       for (const incoming of lines) {
@@ -194,14 +201,23 @@ export class CartStore {
             ...existing,
             quantity: clampQty(existing, merged, next),
           };
+          added.push({ line: next[idx], quantity: next[idx].quantity - existing.quantity });
         } else {
           const quantity = clampQty(incoming, incoming.quantity, next);
-          if (quantity > 0) next.push({ ...incoming, quantity });
+          if (quantity > 0) {
+            next.push({ ...incoming, quantity });
+            added.push({ line: { ...incoming, quantity }, quantity });
+          }
         }
       }
       this.items = next;
     });
     this.schedulePersist();
+    if (!options?.skipAnalytics) {
+      for (const entry of added) {
+        trackAddToCart(entry.line, entry.quantity, this.items, 'bulk');
+      }
+    }
   }
 
   schedulePersist(): void {
@@ -252,6 +268,7 @@ export class CartStore {
         this.items = next;
       });
       this.schedulePersist();
+      trackAddToCart(this.items[idx], finalQty - existing.quantity, this.items);
       return 'updated';
     }
 
@@ -262,6 +279,7 @@ export class CartStore {
       this.items = [...this.items, { ...incoming, quantity: clampedQty }];
     });
     this.schedulePersist();
+    trackAddToCart(this.items[this.items.length - 1], clampedQty, this.items);
     return 'added';
   }
 
@@ -281,6 +299,9 @@ export class CartStore {
       this.items = next;
     });
     this.schedulePersist();
+    if (q > line.quantity) {
+      trackAddToCart(line, q - line.quantity, this.items, 'cart_quantity');
+    }
   }
 
   /** Drop every line of these listings (export-only purge). Returns the number of lines removed. */

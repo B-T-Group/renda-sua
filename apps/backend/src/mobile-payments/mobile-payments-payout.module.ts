@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MobilePaymentsCoreModule } from './mobile-payments-core.module';
+import { PaymentMethodFeesModule } from '../payment-method-fees/payment-method-fees.module';
 import { GiveChangePayoutService } from './give-change-payout.service';
 
 /**
@@ -7,7 +8,7 @@ import { GiveChangePayoutService } from './give-change-payout.service';
  * into the AuthModule → AgentsModule → CommissionsModule import chain.
  */
 @Module({
-  imports: [MobilePaymentsCoreModule],
+  imports: [MobilePaymentsCoreModule, PaymentMethodFeesModule],
   providers: [GiveChangePayoutService],
   exports: [GiveChangePayoutService],
 })

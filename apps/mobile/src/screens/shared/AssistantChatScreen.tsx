@@ -593,7 +593,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
 
   const applyLines = useCallback((payload: ReorderOrderResponse, action: 'replace' | 'add') => {
     const lines = payload.lines.map((line) => mapReorderLineToCartLine(line, payload.business_id));
-    if (action === 'replace') cart.replaceLines(lines);
+    if (action === 'replace') cart.replaceLines(lines, 'assistant');
     else cart.addLines(lines);
     navigateAfterApply(payload, action);
   }, [cart, navigateAfterApply]);

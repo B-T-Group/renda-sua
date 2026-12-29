@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { trackReferralShared } from '../../utils/referralAnalytics';
 
 interface AgentReferralCodeCardProps {
   agentCode: string;
@@ -23,6 +24,7 @@ const AgentReferralCodeCard: React.FC<AgentReferralCodeCardProps> = ({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(agentCode);
+      trackReferralShared('agent', 'copy', 'agent_referral_card');
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {

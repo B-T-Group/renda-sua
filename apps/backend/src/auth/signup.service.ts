@@ -10,6 +10,7 @@ import * as jwt from 'jsonwebtoken';
 import { AddressesService } from '../addresses/addresses.service';
 import { AgentContractsService } from '../agent-contracts/agent-contracts.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { PostHogService } from '../posthog/posthog.service';
 import {
   metaRegistrationEventId,
   metaUserTypeFromPersona,
@@ -44,6 +45,7 @@ import {
   authSendFailReason,
   emitAuthSiteEvent,
   serverAuthViewer,
+  signupAnalyticsId,
 } from './auth-site-events.helper';
 import { LockoutService } from './lockout.service';
 import { buildIdentifierLockoutKey } from './auth-lockout.util';
@@ -200,7 +202,8 @@ export class SignupService {
     private readonly lockout: LockoutService,
     @Optional() private readonly campaigns?: CreditCampaignPublisher,
     @Optional() private readonly siteEvents?: SiteEventsService,
-    @Optional() private readonly agentContracts?: AgentContractsService
+    @Optional() private readonly agentContracts?: AgentContractsService,
+    @Optional() private readonly posthog?: PostHogService
   ) {}
 
   normalizeEmail(email?: string | null): string {
@@ -250,7 +253,8 @@ export class SignupService {
   async startIdentifierOnlyOtp(
     email: string,
     phoneNumber: string,
-    ip?: string
+    ip?: string,
+    platform: ClientPlatform = 'web'
   ): Promise<SignupAttemptStartResult> {
     void this.cleanupExpiredAttempts();
     this.assertHasContact(email, phoneNumber);
@@ -278,7 +282,10 @@ export class SignupService {
       payload: this.emptyIdentifierPayload(),
       expires_at: expiresAt,
     });
-    await this.sendOtpForAttempt(attempt);
+    await this.sendSignupOtpWithTracking(attempt, platform, {
+      is_resend: false,
+      is_channel_switch: false,
+    });
     const timing = await this.otpSendLimiter.recordSend({
       destination,
       identifier,
@@ -394,7 +401,8 @@ export class SignupService {
               is_resend: true,
               is_channel_switch: false,
             },
-            serverAuthViewer()
+            serverAuthViewer(),
+            attempt.id
           );
           throw error;
         }
@@ -463,7 +471,8 @@ export class SignupService {
 
   async verifyOtpForAuthFlowV2(
     flowId: string,
-    otp: string
+    otp: string,
+    platform: ClientPlatform = 'web'
   ): Promise<{ flowId: string }> {
     const code = String(otp || '').trim();
     if (!code) {
@@ -488,11 +497,35 @@ export class SignupService {
     } catch (error: any) {
       await this.incrementVerifyAttempts(attempt);
       if (lockoutKey) await this.lockout.recordFailure(lockoutKey);
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_code_failed',
+        platform,
+        {
+          channel: attempt.channel,
+          context: 'signup',
+          attempt_n: attempt.verify_attempts + 1,
+        },
+        serverAuthViewer(),
+        attempt.id
+      );
       throw error;
     }
     this.assertTokenMatchesAttempt(tokens, attempt);
     if (lockoutKey) await this.lockout.recordSuccess(lockoutKey);
     await this.markOtpVerified(attempt.id, tokens);
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_code_verified',
+      platform,
+      {
+        channel: attempt.channel,
+        is_new_account: true,
+        context: 'signup',
+      },
+      serverAuthViewer(),
+      attempt.id
+    );
     return { flowId };
   }
 
@@ -539,6 +572,10 @@ export class SignupService {
       status: 'otp_verified',
     };
     const result = await this.provisionFromVerifiedAttempt(verified);
+    const anonymousId = signupAnalyticsId(attempt.id);
+    if (anonymousId) {
+      this.posthog?.alias(result.user.id, anonymousId);
+    }
     await this.stripInterimTokens(attempt.id);
     return this.issueFinishSession(
       input.flowId,
@@ -691,7 +728,8 @@ export class SignupService {
           context: 'signup',
           attempt_n: attempt.verify_attempts + 1,
         },
-        serverAuthViewer()
+        serverAuthViewer(),
+        attempt.id
       );
       throw error;
     }
@@ -725,7 +763,8 @@ export class SignupService {
         is_new_account: true,
         context: 'signup',
       },
-      serverAuthViewer(result.user.id)
+      serverAuthViewer(result.user.id),
+      attempt.id
     );
 
     if (platform === 'web') {
@@ -1046,7 +1085,8 @@ export class SignupService {
         'auth_locked',
         platform,
         { context: 'signup', attempts: MAX_VERIFY_ATTEMPTS },
-        serverAuthViewer()
+        serverAuthViewer(),
+        attempt.id
       );
 
       throw new HttpException(
@@ -1333,7 +1373,8 @@ export class SignupService {
           context: 'signup',
           ...flags,
         },
-        serverAuthViewer()
+        serverAuthViewer(),
+        attempt.id
       );
     } catch (error: any) {
       emitAuthSiteEvent(
@@ -1346,7 +1387,8 @@ export class SignupService {
           fail_reason: authSendFailReason(error),
           ...flags,
         },
-        serverAuthViewer()
+        serverAuthViewer(),
+        attempt.id
       );
       throw error;
     }
@@ -2044,6 +2086,38 @@ export class SignupService {
     await this.businessProvisioning.scheduleEnsureContractForUser(user.id);
     this.agentContracts?.scheduleForUser(user.id);
     this.emitCompleteRegistration(user, payload);
+    try {
+      const createdBusiness = entities.find((e) => e.type === 'business');
+      if (createdBusiness) {
+        this.posthog?.capture({
+          distinctId: user.id,
+          event: 'business_created',
+          properties: {
+            business_id: createdBusiness.id,
+            country_code: normalizedAddress?.country ?? null,
+            main_interest: payload.profile?.main_interest ?? 'sell_items',
+            creation_source: 'signup',
+            has_referral: Boolean(signupReferral),
+          },
+        });
+      }
+      if (signupReferral) {
+        this.posthog?.capture({
+          distinctId: user.id,
+          event: 'referral_signup',
+          properties: {
+            referrer_user_id: signupReferral.userId,
+            referrer_type: signupReferral.kind,
+            personas,
+            business_id: createdBusiness?.id ?? null,
+            country_code: normalizedAddress?.country ?? null,
+            attribution_source: 'signup',
+          },
+        });
+      }
+    } catch {
+      this.logger.warn('PostHog signup analytics failed');
+    }
     return {
       user: {
         ...user,

@@ -43,6 +43,13 @@ export interface MobilePaymentTransaction {
   superseded_by_id?: string | null;
   superseded_reason?: string | null;
   superseded_at?: string | null;
+  payment_fee_config_id?: string | null;
+  fee_direction?: 'COLLECTION' | 'DISBURSEMENT' | null;
+  fee_bearer?: 'PLATFORM' | 'MERCHANT' | 'CUSTOMER' | null;
+  fee_rate_bps?: number | null;
+  fee_amount?: number | null;
+  gross_amount?: number | null;
+  net_amount?: number | null;
 }
 
 export interface CreateTransactionData {
@@ -72,6 +79,13 @@ export interface CreateTransactionData {
   entity_id?: string;
   /** Client Idempotency-Key for order payment retries (#545). Unique per entity_id. */
   idempotency_key?: string;
+  payment_fee_config_id?: string | null;
+  fee_direction?: 'COLLECTION' | 'DISBURSEMENT' | null;
+  fee_bearer?: 'PLATFORM' | 'MERCHANT' | 'CUSTOMER' | null;
+  fee_rate_bps?: number | null;
+  fee_amount?: number | null;
+  gross_amount?: number | null;
+  net_amount?: number | null;
 }
 
 export interface UpdateTransactionData {

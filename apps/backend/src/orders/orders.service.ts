@@ -201,6 +201,7 @@ import {
   isLocationPurchaseEnabled,
 } from '../inventory-items/inventory-catalog-eligibility.util';
 import { ORDER_PAID_EVENT } from '../meta-conversions/meta-conversions.constants';
+import { PostHogService } from '../posthog/posthog.service';
 import { buildOrderMetaCapiContext } from '../meta-conversions/order-meta-capi.util';
 import {
   packQuantityOf,
@@ -330,6 +331,8 @@ import {
 import { remainderTimingLabel } from './remainder-timing-label.util';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { ServiceFeeService } from './service-fee.service';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
+import { mapCountryToMobileMoneyProvider } from '../mobile-payments/item-country.util';
 import { DepositLedgerService } from './deposit-ledger.service';
 import {
   DepositForfeitReason,
@@ -928,11 +931,36 @@ export class OrdersService {
     @Optional()
     private readonly orderTaxLifecycle?: OrderTaxLifecycleService,
     @Optional()
-    private readonly cashAtPickupService?: CashAtPickupService
+    private readonly cashAtPickupService?: CashAtPickupService,
+    @Optional()
+    private readonly posthog?: PostHogService,
+    @Optional()
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
     this.eventEmitter.emit(ORDER_PAID_EVENT, { orderId });
+  }
+
+  private capturePaymentInitiationFailure(
+    userId: string,
+    orderId: string,
+    properties: Record<string, unknown>
+  ): void {
+    try {
+      this.posthog?.capture({
+        distinctId: userId,
+        event: 'payment_failed',
+        properties: {
+          orderId,
+          ...properties,
+          failure_stage: 'initiation',
+          failure_reason: 'payment_initiation_failed',
+        },
+      });
+    } catch {
+      this.logger.warn('PostHog payment failure tracking failed');
+    }
   }
 
   /** System cancel for cooked-food MoMo still unpaid after confirm timeout. */
@@ -17536,9 +17564,30 @@ export class OrdersService {
       }
     }
 
-    const serviceFee = isCashAtPickup
+    const baseServiceFee = isCashAtPickup
       ? 0
       : await this.serviceFeeService.resolve(sellerCountry, currency);
+    const collectionFeeProvider =
+      railResolution.rail === 'stripe'
+        ? 'stripe'
+        : mapCountryToMobileMoneyProvider(sellerCountry);
+    const orderCollectionFee =
+      !isCashAtPickup && this.paymentMethodFeeConfigService
+        ? await this.paymentMethodFeeConfigService.computeCollectionFee({
+            countryCode: sellerCountry,
+            provider: collectionFeeProvider,
+            currency,
+            amount: Number((total_amount + baseServiceFee).toFixed(2)),
+          })
+        : null;
+    // CUSTOMER bearer folds into the client's service fee (hidden from business-facing screens).
+    // PLATFORM bearer leaves client & business totals unchanged (snapshot recorded for net-profit tracking).
+    // MERCHANT bearer deducts from business_net_total at settlement.
+    const customerCollectionFee =
+      orderCollectionFee?.bearer === 'CUSTOMER' ? orderCollectionFee.feeAmount : 0;
+    const merchantCollectionFee =
+      orderCollectionFee?.bearer === 'MERCHANT' ? orderCollectionFee.feeAmount : 0;
+    const serviceFee = Number((baseServiceFee + customerCollectionFee).toFixed(2));
     total_amount = Number((total_amount + serviceFee).toFixed(2));
     if (isCashAtPickup) {
       const cashCap = checkMaxCashOrderAmount(
@@ -17978,7 +18027,10 @@ export class OrdersService {
         $commissionPromoApplied: Boolean!,
         $itemsTaxExempt: Boolean!,
         $clientChargedTotal: numeric!,
-        $businessNetTotal: numeric!
+        $businessNetTotal: numeric!,
+        $paymentCollectionFeeAmount: numeric,
+        $paymentCollectionFeeBearer: String,
+        $paymentCollectionFeeRateBps: Int
       ) {
         insert_orders_one(object: {
           client_id: $clientId,
@@ -18007,6 +18059,9 @@ export class OrdersService {
           items_tax_exempt: $itemsTaxExempt,
           client_charged_total: $clientChargedTotal,
           business_net_total: $businessNetTotal,
+          payment_collection_fee_amount: $paymentCollectionFeeAmount,
+          payment_collection_fee_bearer: $paymentCollectionFeeBearer,
+          payment_collection_fee_rate_bps: $paymentCollectionFeeRateBps,
           tax_status: $taxStatus,
           pre_tax_total: $preTaxTotal,
           total_amount: $totalAmount,
@@ -18200,7 +18255,18 @@ export class OrdersService {
         itemsTaxExempt,
         // Tax (Canada) is added when the PaymentIntent's Stripe Tax calculation runs.
         clientChargedTotal: total_amount,
-        businessNetTotal: businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency),
+        businessNetTotal: Math.max(
+          0,
+          Number(
+            (
+              businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency) -
+              merchantCollectionFee
+            ).toFixed(2)
+          )
+        ),
+        paymentCollectionFeeAmount: orderCollectionFee?.feeAmount ?? null,
+        paymentCollectionFeeBearer: orderCollectionFee?.bearer ?? null,
+        paymentCollectionFeeRateBps: orderCollectionFee?.rateBps ?? null,
         taxStatus: tax_status,
         preTaxTotal: pre_tax_total,
         baseDeliveryFee: deliveryFeeInfo.baseDeliveryFee,
@@ -18343,6 +18409,43 @@ export class OrdersService {
       if (coverageSlotKey && deliveryWindow) {
         void this.remindBusinessToConfirmCoveredOrder(order.id);
       }
+    }
+
+    // Analytics: every payment rail, after the order and inventory are persisted
+    // and before payment starts, so this precedes order_paid / payment_failed.
+    try {
+      if (this.posthog?.isEnabled()) {
+        this.posthog.capture({
+          distinctId: user.id,
+          event: 'order_created',
+          properties: {
+            orderId: order.id,
+            business_id,
+            value: Number(total_amount) || 0,
+            currency,
+            country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+            fulfillment_country: fulfillmentCountry ?? null,
+            num_items: orderItemsData.reduce(
+              (sum: number, item: { quantity: number }) =>
+                sum + (Number(item.quantity) || 0),
+              0
+            ),
+            payment_rail: isCashAtPickup
+              ? 'cash_at_pickup'
+              : payer_payment_rail,
+            payment_method,
+            payment_source,
+            payment_timing: paymentTiming,
+            payment_status,
+            fulfillment_method: fulfillmentMethod,
+            order_status: current_status,
+            is_cooked_food_pickup: Boolean(isCookedFoodPickup),
+            action_source: orderData.metaActionSource ?? null,
+          },
+        });
+      }
+    } catch {
+      this.logger.warn('PostHog order creation tracking failed');
     }
 
     // Send order.created message to SQS queue for all creates EXCEPT MoMo deposit-required
@@ -18508,6 +18611,14 @@ export class OrdersService {
             `Deposit collection failed for order ${order.order_number}:`,
             safeErrorMessage(error)
           );
+          this.capturePaymentInitiationFailure(user.id, order.id, {
+            business_id,
+            value: Number(total_amount) || 0,
+            currency,
+            country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+            payment_rail: 'mobile_money',
+            payment_kind: 'deposit',
+          });
           await this.compensateUnpaidCreate(
             order.id,
             'Create failed: deposit collection error',
@@ -18737,6 +18848,14 @@ export class OrdersService {
           database_transaction: null,
         };
       } catch (error: any) {
+        this.capturePaymentInitiationFailure(user.id, order.id, {
+          business_id,
+          value: Number(total_amount) || 0,
+          currency,
+          country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+          payment_rail: 'stripe',
+          payment_kind: 'order',
+        });
         await this.compensateUnpaidCreate(
           order.id,
           'Create failed: Stripe payment initiation error'
@@ -18806,6 +18925,14 @@ export class OrdersService {
           },
         };
       } catch (error: any) {
+        this.capturePaymentInitiationFailure(user.id, order.id, {
+          business_id,
+          value: Number(total_amount) || 0,
+          currency,
+          country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+          payment_rail: 'mobile_money',
+          payment_kind: 'order',
+        });
         await this.compensateUnpaidCreate(
           order.id,
           'Create failed: mobile money payment initiation error'
@@ -18853,6 +18980,14 @@ export class OrdersService {
         database_transaction: null,
       };
     } catch (error: any) {
+      this.capturePaymentInitiationFailure(user.id, order.id, {
+        business_id,
+        value: Number(total_amount) || 0,
+        currency,
+        country_code: payer.payer_country ?? fulfillmentCountry ?? null,
+        payment_rail: 'wallet',
+        payment_kind: 'order',
+      });
       await this.compensateUnpaidCreate(
         order.id,
         'Create failed: wallet payment finalization error'

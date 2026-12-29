@@ -4,6 +4,7 @@ import { Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { trackReferralShared } from '../../../utils/referralAnalytics';
 import { SkeletonBone } from '../../common/SkeletonBone';
 
 /** Blue card with the agent's referral code and a Share button. */
@@ -20,12 +21,15 @@ export function AgentReferralCodeHero({
   const share = useCallback(async () => {
     if (!code) return;
     try {
-      await Share.share({
+      const result = await Share.share({
         message: t('referrals.shareText', {
           defaultValue: 'Join Rendasua with my referral code {{code}}!',
           code,
         }),
       });
+      if (result?.action === Share.sharedAction) {
+        trackReferralShared('agent', 'native_share', 'agent_home');
+      }
     } catch {
       // Share sheet dismissed or unavailable.
     }

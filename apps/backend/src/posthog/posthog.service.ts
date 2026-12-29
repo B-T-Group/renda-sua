@@ -86,6 +86,19 @@ export class PostHogService implements OnModuleDestroy {
     }
   }
 
+  /** Merge a pre-authentication anonymous id into the verified user's person. */
+  alias(distinctId: string, anonymousId: string): void {
+    if (!this.client) return;
+    try {
+      const id = safeAnalyticsId(distinctId);
+      const alias = safeAnalyticsId(anonymousId);
+      if (!id || !alias || id === alias) return;
+      this.client.alias({ distinctId: id, alias });
+    } catch {
+      this.logger.warn('PostHog alias failed');
+    }
+  }
+
   identify(
     distinctId: string,
     traits?: {

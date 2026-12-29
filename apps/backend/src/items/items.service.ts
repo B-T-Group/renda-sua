@@ -1,4 +1,11 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
+import { MerchantAnalyticsService } from '../posthog/merchant-analytics.service';
 import { normalizeWeightUnit } from '../common/weight-units';
 import { ItemEmbeddingService } from '../embeddings/item-embedding.service';
 import { resolveCookedFoodMinOrderQuantity, cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
@@ -163,7 +170,8 @@ export class ItemsService {
     private readonly hasuraUserService: HasuraUserService,
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly itemEmbeddingService: ItemEmbeddingService,
-    private readonly activationValidation: ItemActivationValidationService
+    private readonly activationValidation: ItemActivationValidationService,
+    @Optional() private readonly merchantAnalytics?: MerchantAnalyticsService
   ) {}
 
   async createItem(
@@ -221,6 +229,23 @@ export class ItemsService {
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
+    const createdFields = itemData as Record<string, unknown>;
+    this.merchantAnalytics?.listingCreated({
+      businessId,
+      listingId: row.id,
+      listingType: 'product',
+      currency:
+        typeof createdFields.currency === 'string'
+          ? createdFields.currency
+          : null,
+      categoryId:
+        typeof createdFields.item_sub_category_id === 'number' ||
+        typeof createdFields.item_sub_category_id === 'string'
+          ? createdFields.item_sub_category_id
+          : null,
+      isCookedFood,
+      source: 'catalog',
+    });
     await this.syncEmbeddings(row.id, row.name, row.description ?? '');
     if (marketCodes !== undefined || isExport) {
       await this.syncExportMarkets(row.id, marketCodes ?? [], isExport);

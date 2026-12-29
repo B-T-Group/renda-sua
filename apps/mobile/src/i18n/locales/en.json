@@ -9792,7 +9792,19 @@
         "forceReject": "Force reject",
         "requeue": "Requeue",
         "feedbackSaved": "Feedback saved",
-        "overrideSaved": "Override applied"
+        "overrideSaved": "Override applied",
+        "statusApproved": "Approved",
+        "statusRejected": "Rejected",
+        "statusProposal": "Proposal",
+        "statusFailed": "Failed",
+        "statusRequeued": "Requeued",
+        "overriddenApproved": "Admin approved",
+        "overriddenRejected": "Admin rejected",
+        "overriddenRequeued": "Admin requeued",
+        "overridden": "Admin override",
+        "aiDecision": "AI",
+        "noImage": "No image",
+        "itemImage": "Item image"
       }
     },
     "businesses": {

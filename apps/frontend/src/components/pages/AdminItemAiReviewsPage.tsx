@@ -1,8 +1,10 @@
 import { Refresh as RefreshIcon } from '@mui/icons-material';
+import ImageNotSupportedOutlinedIcon from '@mui/icons-material/ImageNotSupportedOutlined';
 import {
   Box,
   Button,
   Card,
+  Chip,
   CardContent,
   CircularProgress,
   Container,
@@ -31,7 +33,12 @@ import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import {
   useItemAiReviews,
+  effectiveItemAiReviewStatus,
+  isItemAiReviewOverridden,
+  itemAiReviewImageUrl,
   type AdminItemAiReviewDetail,
+  type AdminItemAiReviewImage,
+  type AdminItemAiReviewRow,
   type ItemAiReviewAuditStatus,
 } from '../../hooks/useItemAiReviews';
 import type { RejectionCategory } from '../../types/itemRejectionRecovery';
@@ -50,6 +57,109 @@ function apiErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
+
+const ItemThumb: React.FC<{
+  images?: AdminItemAiReviewImage[];
+  alt: string;
+  size?: number;
+}> = ({ images, alt, size = 56 }) => {
+  const url = itemAiReviewImageUrl(images?.[0]);
+  const [failed, setFailed] = React.useState(false);
+  React.useEffect(() => setFailed(false), [url]);
+  const sx = {
+    width: size,
+    height: size,
+    borderRadius: 1.5,
+    flexShrink: 0,
+    bgcolor: 'action.hover',
+    border: '1px solid',
+    borderColor: 'divider',
+  } as const;
+  if (url && !failed) {
+    return (
+      <Box
+        component="img"
+        src={url}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        sx={{ ...sx, objectFit: 'cover' }}
+      />
+    );
+  }
+  return (
+    <Box
+      role="img"
+      aria-label={alt}
+      sx={{ ...sx, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <ImageNotSupportedOutlinedIcon color="disabled" fontSize="small" />
+    </Box>
+  );
+};
+
+const DECISION_COLORS: Record<string, 'success' | 'error' | 'warning' | 'default'> = {
+  approved: 'success',
+  rejected: 'error',
+  proposal: 'warning',
+};
+
+function useDecisionLabels() {
+  const { t } = useTranslation();
+  const decisionLabel = (value: string): string => {
+    switch (value) {
+      case 'approved':
+        return t('admin.itemAiReviews.statusApproved', 'Approved');
+      case 'rejected':
+        return t('admin.itemAiReviews.statusRejected', 'Rejected');
+      case 'proposal':
+        return t('admin.itemAiReviews.statusProposal', 'Proposal');
+      case 'failed':
+        return t('admin.itemAiReviews.statusFailed', 'Failed');
+      case 'requeued':
+        return t('admin.itemAiReviews.statusRequeued', 'Requeued');
+      default:
+        return value;
+    }
+  };
+  const overrideLabel = (action: string | null): string => {
+    switch (action) {
+      case 'force_approve':
+        return t('admin.itemAiReviews.overriddenApproved', 'Admin approved');
+      case 'force_reject':
+        return t('admin.itemAiReviews.overriddenRejected', 'Admin rejected');
+      case 'force_requeue':
+        return t('admin.itemAiReviews.overriddenRequeued', 'Admin requeued');
+      default:
+        return t('admin.itemAiReviews.overridden', 'Admin override');
+    }
+  };
+  return { decisionLabel, overrideLabel };
+}
+
+const DecisionChips: React.FC<{
+  review: Pick<AdminItemAiReviewRow, 'status' | 'admin_override_action'>;
+}> = ({ review }) => {
+  const { decisionLabel, overrideLabel } = useDecisionLabels();
+  const effective = effectiveItemAiReviewStatus(review);
+  return (
+    <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
+      <Chip
+        size="small"
+        color={DECISION_COLORS[effective] ?? 'default'}
+        variant="outlined"
+        label={decisionLabel(effective)}
+      />
+      {isItemAiReviewOverridden(review) ? (
+        <Chip
+          size="small"
+          variant="outlined"
+          label={overrideLabel(review.admin_override_action)}
+        />
+      ) : null}
+    </Stack>
+  );
+};
 
 const AdminItemAiReviewsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -296,9 +406,30 @@ const AdminItemAiReviewsPage: React.FC = () => {
               <TableBody>
                 {reviews.map((row) => (
                   <TableRow key={row.id}>
-                    <TableCell>{row.item?.name ?? row.item_id}</TableCell>
+                    <TableCell>
+                      <Stack direction="row" spacing={1.5} alignItems="center">
+                        <ItemThumb
+                          images={row.item?.item_images}
+                          alt={row.item?.name ?? row.item_id}
+                        />
+                        <Box>
+                          <Typography variant="body2">
+                            {row.item?.name ?? row.item_id}
+                          </Typography>
+                          {isItemAiReviewOverridden(row) ? (
+                            <Typography variant="caption" color="text.secondary">
+                              {t('admin.itemAiReviews.aiDecision', 'AI decision')}
+                              {': '}
+                              {row.status}
+                            </Typography>
+                          ) : null}
+                        </Box>
+                      </Stack>
+                    </TableCell>
                     <TableCell>{row.item?.business?.name ?? '—'}</TableCell>
-                    <TableCell>{row.status}</TableCell>
+                    <TableCell>
+                      <DecisionChips review={row} />
+                    </TableCell>
                     <TableCell>
                       <ItemModerationStatusChip
                         status={row.item?.moderation_status}
@@ -353,12 +484,44 @@ const AdminItemAiReviewsPage: React.FC = () => {
         <DialogContent>
           {detail ? (
             <Stack spacing={1.5} sx={{ pt: 1 }}>
-              <Typography variant="body2">
-                <strong>
-                  {t('admin.itemAiReviews.decision', 'AI decision')}:
-                </strong>{' '}
-                {detail.status}
+              <Stack direction="row" spacing={1.5} alignItems="flex-start">
+                {detail.item?.item_images && detail.item.item_images.length > 0 ? (
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ overflowX: 'auto', maxWidth: '100%', pb: 0.5 }}
+                  >
+                    {detail.item.item_images.map((img, idx) => (
+                      <ItemThumb
+                        key={img.id ?? idx}
+                        images={[img]}
+                        alt={detail.item?.name ?? detail.item_id}
+                        size={idx === 0 ? 112 : 88}
+                      />
+                    ))}
+                  </Stack>
+                ) : (
+                  <ItemThumb
+                    images={[]}
+                    alt={detail.item?.name ?? detail.item_id}
+                    size={112}
+                  />
+                )}
+              </Stack>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                {detail.item?.name ?? detail.item_id}
               </Typography>
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap' }}>
+                <Typography variant="body2">
+                  <strong>
+                    {t('admin.itemAiReviews.decision', 'AI decision')}:
+                  </strong>{' '}
+                  {detail.status}
+                </Typography>
+                {isItemAiReviewOverridden(detail) ? (
+                  <DecisionChips review={detail} />
+                ) : null}
+              </Stack>
               <Typography variant="body2" color="text.secondary">
                 {detail.decision_reason || '—'}
               </Typography>

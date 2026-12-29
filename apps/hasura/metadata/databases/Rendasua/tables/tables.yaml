@@ -268,3 +268,4 @@
 - "!include public_vehicle_types.yaml"
 - "!include public_whatsapp_conversations.yaml"
 - "!include public_whatsapp_messages.yaml"
+- "!include public_payment_method_fee_configs.yaml"

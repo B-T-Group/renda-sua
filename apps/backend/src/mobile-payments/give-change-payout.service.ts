@@ -1,4 +1,6 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
+import { inferCountryCodeFromProvider } from '../payment-method-fees/payment-method-fee.util';
 import { AccountsService } from '../accounts/accounts.service';
 import {
   MobilePaymentsDatabaseService,
@@ -33,6 +35,8 @@ export interface GiveChangePayoutParams {
   /** Links this payout back to another transaction (e.g. verification PAYMENT id). */
   entityId?: string;
   paymentEntity?: CreateTransactionData['payment_entity'];
+  countryCode?: string | null;
+  network?: string | null;
 }
 
 export interface GiveChangePayoutResult {
@@ -64,6 +68,8 @@ export class GiveChangePayoutService {
     private readonly mobilePaymentsService: MobilePaymentsService,
     private readonly accountsService: AccountsService,
     private readonly fedaPayService: FedaPayService,
+    @Optional()
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
   ) {}
 
   buildDefaultCallbackUrl(): string {
@@ -171,6 +177,43 @@ export class GiveChangePayoutService {
     const reference = this.generateReference();
     const provider = params.provider || 'mypvit';
 
+    // Resolve disbursement fee at payout/withdrawal time so batched withdrawals pay one fee.
+    const resolvedCountry =
+      params.countryCode || inferCountryCodeFromProvider(provider, params.currency);
+    const disbursementFee = this.paymentMethodFeeConfigService
+      ? await this.paymentMethodFeeConfigService.computeDisbursementFee({
+          countryCode: resolvedCountry,
+          provider,
+          network: params.network,
+          currency: params.currency,
+          amount: params.amount,
+        })
+      : null;
+
+    const providerPayoutAmount =
+      disbursementFee && disbursementFee.bearer === 'MERCHANT'
+        ? disbursementFee.netAmount
+        : params.amount;
+
+    if (disbursementFee && disbursementFee.bearer === 'MERCHANT' && providerPayoutAmount <= 0) {
+      return this.handlePrecheckError(
+        {
+          status: HttpStatus.BAD_REQUEST,
+          body: {
+            success: false,
+            message: 'Withdrawal amount must be greater than the disbursement fee',
+            error: 'WITHDRAWAL_BELOW_DISBURSEMENT_FEE',
+            data: {
+              amount: params.amount,
+              feeAmount: disbursementFee.feeAmount,
+              currency: params.currency,
+            },
+          },
+        },
+        options
+      );
+    }
+
     const transaction = await this.databaseService.createTransaction({
       reference,
       amount: params.amount,
@@ -186,6 +229,17 @@ export class GiveChangePayoutService {
       transaction_type: 'GIVE_CHANGE',
       ...(params.entityId ? { entity_id: params.entityId } : {}),
       ...(params.paymentEntity ? { payment_entity: params.paymentEntity } : {}),
+      ...(disbursementFee
+        ? {
+            payment_fee_config_id: disbursementFee.configId,
+            fee_direction: 'DISBURSEMENT' as const,
+            fee_bearer: disbursementFee.bearer,
+            fee_rate_bps: disbursementFee.rateBps,
+            fee_amount: disbursementFee.feeAmount,
+            gross_amount: params.amount,
+            net_amount: providerPayoutAmount,
+          }
+        : {}),
     });
 
     // F-L5: Idempotency key prevents duplicate holds on retry/race
@@ -220,7 +274,7 @@ export class GiveChangePayoutService {
     let paymentResponse: MobilePaymentResponse;
     try {
       paymentResponse = await this.callProviderInitiate(
-        params,
+        { ...params, amount: providerPayoutAmount },
         callbackUrl,
         reference,
         options.initiatorUserId ?? params.mtnUserId

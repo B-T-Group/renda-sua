@@ -3,6 +3,7 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
+import { trackReferralShared } from '../../../utils/referralAnalytics';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useAgentReferredBusinesses } from '../../../hooks/useAgentReferredBusinesses';
 import { useAgentCode } from '../../../hooks/useAgentCode';
@@ -418,12 +419,15 @@ function ShareCodeButton({ code }: { code: string | null }) {
   const onPress = async () => {
     if (!code) return;
     try {
-      await Share.share({
+      const result = await Share.share({
         message: t('referrals.shareText', {
           defaultValue: 'Join Rendasua with my referral code {{code}}!',
           code,
         }),
       });
+      if (result?.action === Share.sharedAction) {
+        trackReferralShared('agent', 'native_share', 'agent_home');
+      }
     } catch {
       // dismissed
     }

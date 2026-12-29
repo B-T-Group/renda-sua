@@ -4,7 +4,9 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { PostHogService } from '../posthog/posthog.service';
 import { maskPersonName } from '../common/utils/mask-name.util';
 import { hasExistingReferrer } from '../admin/admin-referral.util';
 import {
@@ -32,7 +34,8 @@ export class LateReferralService {
   constructor(
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly businessReferralsService: BusinessReferralsService,
-    private readonly notificationsService: NotificationsService
+    private readonly notificationsService: NotificationsService,
+    @Optional() private readonly posthog?: PostHogService
   ) {}
 
   async getStatus(userId: string): Promise<LateReferralStatus> {
@@ -121,6 +124,23 @@ export class LateReferralService {
       resolved.userFirstName,
       await this.lastNameForResolved(resolved)
     );
+    try {
+      this.posthog?.capture({
+        distinctId: userId,
+        event: 'referral_signup',
+        properties: {
+          referrer_user_id: resolved.userId,
+          referrer_type: resolved.kind,
+          personas: [
+            ...(personas.business ? ['business'] : []),
+            ...(personas.agent ? ['agent'] : []),
+          ],
+          attribution_source: 'late_referral',
+        },
+      });
+    } catch {
+      this.logger.warn('PostHog referral tracking failed');
+    }
     await this.notifyReferrer(userId, resolved);
     return { maskedName };
   }
