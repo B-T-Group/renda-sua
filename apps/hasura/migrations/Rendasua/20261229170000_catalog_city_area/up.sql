@@ -1,7 +1,7 @@
 -- Same-city distance bonus for Douala and Yaoundé stores whose city is saved as a
 -- neighbourhood (Akwa, Deido, "Centre ville"...) or whose shopper origin Google labels with a
 -- neighbourhood. Mirrors cityAreaOf / sameCatalogCity in apps/backend/src/common/same-region.util.ts
--- (kept in parity by catalog-page.pg.spec).
+-- (kept in parity by catalog-city-area.pg.spec).
 
 CREATE OR REPLACE FUNCTION public.catalog_has_phrase(p_text text, p_phrase text) RETURNS boolean
 LANGUAGE sql IMMUTABLE AS $$

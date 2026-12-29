@@ -138,6 +138,7 @@ const YAOUNDE_NEIGHBOURHOODS = [
   'ahala',
   'olezoa',
   'nkol eton',
+  'centre administratif',
 ];
 
 /** Names used in both cities (or too generic): only the state tells them apart. */

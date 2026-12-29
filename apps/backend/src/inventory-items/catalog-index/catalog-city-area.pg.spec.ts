@@ -72,6 +72,13 @@ const places: Place[] = [
   { country: 'CM', state: 'Centre', city: 'Mfoundi', lat: null, lng: null },
   {
     country: 'CM',
+    state: 'Centre',
+    city: 'Centre Administratif',
+    lat: null,
+    lng: null,
+  },
+  {
+    country: 'CM',
     state: 'Région du Centre',
     city: 'Elig Belibi',
     lat: 3.8481,
