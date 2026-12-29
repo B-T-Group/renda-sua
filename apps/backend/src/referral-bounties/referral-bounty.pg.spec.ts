@@ -298,4 +298,87 @@ suite('referral bounties (real Postgres)', () => {
     await service.remove(second.id);
     await expect(service.create(input({ countryCode: 'CA' }), actor)).rejects.toThrow('Mobile Money');
   });
+it('returns only the caller’s history, with outcomes and payout status', async () => {
+    const a = await agent();
+    const other = await agent();
+    const biz = await business();
+    const idle = await agent();
+    const id = await launch();
+    await notifier.announce(id);
+
+    const paid = await business({ agent: a.id });
+    const failed = await business({ agent: a.id });
+    const pending = await business({ agent: a.id });
+    const rejected = await business({ agent: a.id });
+    const missed = await business({ agent: a.id }, phone(), 2);
+    const theirs = await business({ agent: other.id });
+    const viaBiz = await business({ business: biz.id });
+    await service.review(id, rejected.id, false, 'Fake shop', actor);
+    for (const b of [paid, failed, theirs, viaBiz]) await engine.reserve(id, b.id);
+    await engine.settleOpen();
+    await q(`UPDATE mobile_payment_transactions t SET status = CASE WHEN x.business_id = $1 THEN 'failed' ELSE 'success' END
+      FROM referral_bounties x WHERE x.id::text = t.entity_id`, [failed.id]);
+    await engine.settleOpen();
+    await engine.reserve(id, pending.id);
+
+    const during = await service.history(a.userId);
+    expect(during.live).toMatchObject({ id, persona: 'agent' });
+    expect(during.campaigns).toEqual([]);
+
+    await service.stop(id);
+    await business({ agent: a.id }); // after the early stop
+    await service.create(input(), actor); // drafts never show
+
+    const h = await service.history(a.userId);
+    expect(h.referralCode).toBeTruthy();
+    expect(h.live).toBeNull();
+    expect(h.campaigns).toHaveLength(1);
+    const [c] = h.campaigns;
+    expect(c).toMatchObject({ earnedCount: 3, earnedAmount: 15000, hasMoreReferrals: false, campaign: { id, state: 'ended', endReason: 'stopped' } });
+    expect(c.campaign).not.toHaveProperty('budget');
+    const by = Object.fromEntries(c.referrals.map((r) => [r.businessId, r]));
+    expect(Object.keys(by).sort()).toEqual([paid, failed, pending, rejected, missed].map((b) => b.id).sort());
+    expect(by[paid.id]).toMatchObject({ outcome: 'approved', payoutStatus: 'paid' });
+    expect(by[paid.id].payoutPhone).toMatch(/^•••• \d{4}$/);
+    expect(by[failed.id]).toMatchObject({ outcome: 'approved', payoutStatus: 'failed', payoutPhone: null });
+    expect(by[pending.id]).toMatchObject({ outcome: 'approved', payoutStatus: 'processing' });
+    expect(by[rejected.id]).toMatchObject({ outcome: 'rejected', rejectionReason: 'Fake shop', payoutStatus: null });
+    expect(by[missed.id]).toMatchObject({ outcome: 'missed', contractSigned: true, itemsDone: false, approvedItems: 2 });
+
+    const o = await service.history(other.userId);
+    expect(o.campaigns[0].referrals.map((r) => r.businessId)).toEqual([theirs.id]);
+    const hb = await service.history(biz.userId);
+    expect(hb.campaigns[0].campaign.persona).toBe('business');
+    expect(hb.campaigns[0].referrals).toMatchObject([{ businessId: viaBiz.id, payoutStatus: 'wallet' }]);
+    expect((await service.history(idle.userId)).campaigns).toEqual([]);
+    expect(await service.history(await user())).toMatchObject({ referralCode: null, persona: null, campaigns: [] });
+
+    // An earned bonus survives deactivation and reattribution.
+    await q(`UPDATE agents SET status = 'inactive' WHERE id = $1`, [other.id]);
+    await q('UPDATE businesses SET referred_by_agent_id = NULL WHERE id = $1', [theirs.id]);
+    expect((await service.history(other.userId)).campaigns[0].referrals).toMatchObject([{ businessId: theirs.id, payoutStatus: 'paid' }]);
+  });
+
+  it('pages through ended campaigns and skips ones that did not target the caller', async () => {
+    const a = await agent();
+    const biz = await business();
+    const ids: string[] = [];
+    for (const days of [30, 20, 10]) {
+      const id = await launch({ personas: ['agent'] });
+      const b = await business({ agent: a.id }, phone(), 0);
+      const bb = await business({ business: biz.id }, phone(), 0);
+      await q(`UPDATE businesses SET created_at = now() - make_interval(days => $2::int) WHERE id = ANY ($1::uuid[])`, [[b.id, bb.id], days]);
+      await q(`UPDATE referral_bounty_campaigns SET starts_at = now() - make_interval(days => $2::int + 1),
+        ends_at = now() - make_interval(days => $2::int - 1), status = $3 WHERE id = $1`, [id, days, days === 10 ? 'launched' : 'ended']);
+      ids.unshift(id);
+    }
+    const first = await service.history(a.userId, '2');
+    expect(first.campaigns.map((c) => c.campaign.id)).toEqual(ids.slice(0, 2));
+    expect(first.campaigns[0].campaign).toMatchObject({ state: 'ended', endReason: 'expired' });
+    expect(first.nextOffset).toBe(2);
+    const second = await service.history(a.userId, '2', '2');
+    expect(second.campaigns.map((c) => c.campaign.id)).toEqual(ids.slice(2));
+    expect(second.nextOffset).toBeNull();
+    expect((await service.history(biz.userId)).campaigns).toEqual([]);
+  });
 });

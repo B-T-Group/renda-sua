@@ -93,17 +93,7 @@ const delegateOf = (user: string, owner: string) => `EXISTS (
   JOIN public.businesses db ON db.id = dl.business_id
   WHERE ld.user_id = ${user} AND db.user_id = ${owner} AND ld.status::text = 'active')`;
 
-/**
- * $1 window start, $2 window end, $3 referrer user or null, $4 business or null,
- * $5 only approved, unpaid candidates, $6 limit, $7 campaign.
- */
-export const REFERRAL_FACTS = `
-  SELECT f.*, EXISTS (
-    SELECT 1 FROM public.referral_bounties d
-    WHERE d.identity_phones && f.owner_phones AND d.business_id <> f.business_id
-  ) AS duplicate_identity
-  FROM (
-    SELECT b.id AS business_id, b.name AS business_name, b.user_id AS owner_user_id,
+const FACT_COLUMNS = `SELECT b.id AS business_id, b.name AS business_name, b.user_id AS owner_user_id,
       b.created_at, b.referral_applied_at,
       CASE WHEN a.id IS NOT NULL THEN 'agent' ELSE 'business' END AS referrer_persona,
       a.id AS agent_id, rb.id AS referrer_business_id, r.id AS referrer_user_id,
@@ -127,12 +117,26 @@ export const REFERRAL_FACTS = `
       rv.status AS review_status, rv.rejection_reason AS review_reason,
       ${userPhones('o')} AS owner_phones,
       ${userPhones('r')} AS referrer_phones,
-      (${delegateOf('r.id', 'o.id')} OR ${delegateOf('o.id', 'r.id')}) AS linked_accounts
-    FROM public.businesses b
+      (${delegateOf('r.id', 'o.id')} OR ${delegateOf('o.id', 'r.id')}) AS linked_accounts`;
+
+const FACT_JOINS = `FROM public.businesses b
     JOIN public.users o ON o.id = b.user_id
     LEFT JOIN public.agents a ON a.id = b.referred_by_agent_id
     LEFT JOIN public.businesses rb ON rb.id = b.referred_by_business_id AND b.referred_by_agent_id IS NULL
-    JOIN public.users r ON r.id = COALESCE(a.user_id, rb.user_id)
+    JOIN public.users r ON r.id = COALESCE(a.user_id, rb.user_id)`;
+
+/**
+ * $1 window start, $2 window end, $3 referrer user or null, $4 business or null,
+ * $5 only approved, unpaid candidates, $6 limit, $7 campaign.
+ */
+export const REFERRAL_FACTS = `
+  SELECT f.*, EXISTS (
+    SELECT 1 FROM public.referral_bounties d
+    WHERE d.identity_phones && f.owner_phones AND d.business_id <> f.business_id
+  ) AS duplicate_identity
+  FROM (
+    ${FACT_COLUMNS}
+    ${FACT_JOINS}
     LEFT JOIN public.referral_bounty_reviews rv ON rv.campaign_id = $7::uuid AND rv.business_id = b.id
     WHERE (b.referred_by_agent_id IS NOT NULL OR b.referred_by_business_id IS NOT NULL)
       AND b.created_at >= $1 AND b.created_at <= $2
@@ -150,3 +154,86 @@ export const REFERRAL_FACTS = `
 export const BOUNTY_COLUMNS = `id, campaign_id, business_id, referrer_user_id, referrer_persona, referrer_business_id,
   amount, currency::text AS currency, status, idempotency_key, account_id, payout_phone_e164,
   mobile_payment_transaction_id, payout_note, attempts, qualified_at, payout_started_at, settled_at`;
+
+/** Businesses attributed to user $1, through either persona. */
+const MY_REFERRALS = `
+  SELECT mb.id, mb.created_at, mb.referral_applied_at, 'agent'::text AS persona
+  FROM public.agents ma JOIN public.businesses mb ON mb.referred_by_agent_id = ma.id
+  WHERE ma.user_id = $1::uuid
+  UNION ALL
+  SELECT mb.id, mb.created_at, mb.referral_applied_at, 'business'::text
+  FROM public.businesses mr JOIN public.businesses mb ON mb.referred_by_business_id = mr.id
+  WHERE mr.user_id = $1::uuid AND mb.referred_by_agent_id IS NULL`;
+
+/** An early stop or an exhausted budget closes the window before ends_at. */
+const EFFECTIVE_END = 'LEAST(c.ends_at, COALESCE(c.ended_at, c.ends_at))';
+const IS_OVER = `(c.status = 'ended' OR (c.status = 'launched' AND c.ends_at < now()))`;
+
+/**
+ * Each unpaid referral of the caller, matched to at most one ended campaign.
+ * $1 user, $2 current country or null, $3 current persona or null.
+ * A campaign counts when the user was notified of it or is eligible for it today.
+ */
+const HISTORY_PAIRS = `
+  WITH mine AS (${MY_REFERRALS}),
+  past AS (
+    SELECT c.id, c.personas, c.starts_at, ${EFFECTIVE_END} AS closed_at, (n.user_id IS NOT NULL) AS notified
+    FROM public.referral_bounty_campaigns c
+    LEFT JOIN public.referral_bounty_notifications n ON n.campaign_id = c.id AND n.user_id = $1::uuid
+    WHERE ${IS_OVER} AND ${EFFECTIVE_END} > c.starts_at
+      AND (n.user_id IS NOT NULL OR (c.country_code = $2::text AND $3::text = ANY (c.personas)))
+  ),
+  pairs AS (
+    SELECT DISTINCT ON (m.id) p.id AS campaign_id, m.id AS business_id, m.created_at
+    FROM mine m
+    JOIN past p ON m.created_at >= p.starts_at AND m.created_at <= p.closed_at
+      AND (m.referral_applied_at IS NULL OR (m.referral_applied_at >= p.starts_at AND m.referral_applied_at <= p.closed_at))
+      AND m.persona = ANY (p.personas)
+    WHERE NOT EXISTS (SELECT 1 FROM public.referral_bounties x WHERE x.business_id = m.id)
+    ORDER BY m.id,
+      EXISTS (SELECT 1 FROM public.referral_bounty_reviews y WHERE y.campaign_id = p.id AND y.business_id = m.id) DESC,
+      p.notified DESC, p.starts_at DESC, p.id
+  )`;
+
+const PREFIXED_CAMPAIGN_COLUMNS = CAMPAIGN_COLUMNS.replace(/(^|,\s*)(\w+)/g, '$1c.$2');
+
+/** $1–$3 as HISTORY_PAIRS, $4 limit, $5 offset. */
+export const HISTORY_CAMPAIGNS = `${HISTORY_PAIRS}
+  SELECT ${PREFIXED_CAMPAIGN_COLUMNS}, ${EFFECTIVE_END} AS closed_at
+  FROM public.referral_bounty_campaigns c
+  WHERE c.id IN (
+    SELECT x.campaign_id FROM public.referral_bounties x WHERE x.referrer_user_id = $1::uuid
+    UNION SELECT campaign_id FROM pairs)
+    AND ${IS_OVER}
+  ORDER BY c.starts_at DESC, c.id DESC
+  LIMIT $4 OFFSET $5`;
+
+/** $1 user, $2 campaign ids. */
+export const HISTORY_BOUNTIES = `
+  SELECT x.id, x.campaign_id, x.business_id, x.referrer_user_id, x.referrer_persona, x.amount,
+    x.currency::text AS currency, x.status, x.payout_note, x.payout_phone_e164, x.attempts, x.settled_at,
+    b.name AS business_name, b.created_at AS business_created_at
+  FROM public.referral_bounties x JOIN public.businesses b ON b.id = x.business_id
+  WHERE x.referrer_user_id = $1::uuid AND x.campaign_id = ANY ($2::uuid[])
+  ORDER BY b.created_at DESC, x.id`;
+
+/** Unpaid referrals across campaigns in one statement. $1–$3 as HISTORY_PAIRS, $4 campaign ids, $5 cap per campaign. */
+export const HISTORY_FACTS = `${HISTORY_PAIRS},
+  ranked AS (
+    SELECT campaign_id, business_id,
+      row_number() OVER (PARTITION BY campaign_id ORDER BY created_at DESC, business_id) AS rn
+    FROM pairs WHERE campaign_id = ANY ($4::uuid[])
+  )
+  SELECT f.*, EXISTS (
+    SELECT 1 FROM public.referral_bounties d
+    WHERE d.identity_phones && f.owner_phones AND d.business_id <> f.business_id
+  ) AS duplicate_identity
+  FROM (
+    ${FACT_COLUMNS},
+      hp.campaign_id
+    ${FACT_JOINS}
+    JOIN ranked hp ON hp.business_id = b.id AND hp.rn <= $5
+    LEFT JOIN public.referral_bounty_reviews rv ON rv.campaign_id = hp.campaign_id AND rv.business_id = b.id
+    WHERE r.id = $1::uuid
+  ) f
+  ORDER BY f.created_at DESC, f.business_id`;

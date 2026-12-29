@@ -7,7 +7,7 @@ import { PERMISSIONS_KEY } from '../rbac/permissions.decorator';
 import { PlatformPermissions } from '../rbac/platform-permissions';
 import { ReferralBountyAdminController, ReferralBountyController } from './referral-bounty.controller';
 import {
-  DEFAULT_PUSH_COPY, WHATSAPP_TEMPLATE_KEYS, evaluateReferral, formatBountyAmount, formatBountyDeadline,
+  DEFAULT_PUSH_COPY, WHATSAPP_TEMPLATE_KEYS, evaluateReferral, historyOutcome, historyPage, historyPayoutStatus, formatBountyAmount, formatBountyDeadline,
   renderPushCopy, unknownPlaceholders, validateCampaignInput, whatsappParam, whatsappVariables,
   type CampaignRow, type ReferralFacts,
 } from './referral-bounty.policy';
@@ -90,5 +90,34 @@ describe('referral bounty policy', () => {
     expect(Reflect.getMetadata(GUARDS_METADATA, ReferralBountyAdminController)).toContain(AdminAuthGuard);
     expect(Reflect.getMetadata(PERMISSIONS_KEY, ReferralBountyAdminController)).toEqual([PlatformPermissions.PAYMENT_PROGRAMS]);
     expect(Reflect.getMetadata(GUARDS_METADATA, ReferralBountyController)).toContain(AuthGuard);
+  });
+});
+
+describe('referral history', () => {
+  it('maps payout states', () => {
+    expect(historyPayoutStatus('paid', null)).toBe('paid');
+    expect(historyPayoutStatus('wallet', 'no_verified_phone')).toBe('wallet');
+    expect(historyPayoutStatus('wallet', 'withdrawal_pin_required')).toBe('wallet');
+    expect(historyPayoutStatus('wallet', 'payout_failed')).toBe('failed');
+    expect(historyPayoutStatus('wallet', 'payout_not_started')).toBe('failed');
+    for (const s of ['reserved', 'credited', 'paying_out', 'payout_pending'] as const) {
+      expect(historyPayoutStatus(s, 'funding_failed')).toBe('processing');
+    }
+  });
+  it('maps outcomes', () => {
+    expect(historyOutcome(true, null, null)).toBe('approved');
+    expect(historyOutcome(false, 'rejected', 'suspended')).toBe('rejected');
+    expect(historyOutcome(false, null, 'referrer_cap')).toBe('ineligible');
+    expect(historyOutcome(false, 'approved', null)).toBe('missed');
+  });
+  it('clamps paging', () => {
+    expect(historyPage()).toEqual({ limit: 5, offset: 0 });
+    expect(historyPage('999', '3')).toEqual({ limit: 10, offset: 3 });
+    expect(historyPage('0', '-4')).toEqual({ limit: 1, offset: 0 });
+    expect(historyPage(['1'], 'x')).toEqual({ limit: 5, offset: 0 });
+  });
+  it('declares history before the :id route', () => {
+    const names = Object.getOwnPropertyNames(ReferralBountyController.prototype);
+    expect(names.indexOf('history')).toBeLessThan(names.indexOf('get'));
   });
 });

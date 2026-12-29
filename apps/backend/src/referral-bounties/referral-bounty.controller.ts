@@ -76,6 +76,12 @@ export class ReferralBountyController {
   @ApiOperation({ summary: 'Live referral bonus campaign for the current user' })
   async active() { return this.service.active((await this.users.getUser()).id); }
 
+  @Get('history')
+  @ApiOperation({ summary: 'The current user’s referral code, live campaign and past campaigns' })
+  async history(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.service.history((await this.users.getUser()).id, limit, offset);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Campaign terms and the current user’s referrals' })
   async get(@Param('id', ParseUUIDPipe) id: string) {
