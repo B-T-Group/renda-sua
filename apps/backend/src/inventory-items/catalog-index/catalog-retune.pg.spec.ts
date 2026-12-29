@@ -86,7 +86,7 @@ import { CatalogFixture, catalogPgEnabled } from './catalog-index.test-util';
       await f.sync();
       await f.rows(`UPDATE catalog_listings SET k_score = 0 WHERE country = 'GA'`);
       const bonus = Math.round(15 * Math.max(0, 1 - km / 50) * 1e6);
-      const first = async () => (await f.rows('SELECT result FROM catalog_page($1)', [{ country: 'GA', origin, limit: 1 }]))[0].result.rows[0][0];
+      const first = async () => (await f.rows('SELECT result FROM catalog_page($1)', [{ country: 'GA', origin, limit: 1, diversify: false }]))[0].result.rows[0][0];
       const base = 20e6;
       await set(l.id, base);
       await set(rival.id, base + bonus - 10);

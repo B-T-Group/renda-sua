@@ -1,6 +1,7 @@
 import { CatalogIndexService, type CatalogPageArgs } from './catalog-index/catalog-index.service';
 import { comparePage, compareWalk, type CompareTarget } from './catalog-index/catalog-compare';
 import { retuneReport } from './catalog-index/catalog-retune-report';
+import { appliesStoreDiversity, diversifyByStore } from './discovery/store-diversity';
 import type { DiscoveryNewSort } from './discovery/discovery-sort.util';
 import {
   HttpException,
@@ -3325,6 +3326,7 @@ export class InventoryItemsService {
         relevanceSignals,
         semanticScores,
         country: country_code,
+        diversify: !food_only && appliesStoreDiversity(query),
       });
     } else {
       const winners = await this.pickBestListingPerItem(
@@ -3403,6 +3405,8 @@ export class InventoryItemsService {
     >;
     semanticScores?: Map<string, number>;
     country?: string;
+    /** Recommended only: spread items of one business across the list. */
+    diversify?: boolean;
   }): Promise<InventoryItem[]> {
     const { items, mode, clientId, relevanceSignals, semanticScores, country } =
       input;
@@ -3439,12 +3443,13 @@ export class InventoryItemsService {
             ])
           )
         : undefined;
-    return sortDiscovery(winners, mode, {
+    const sorted = sortDiscovery(winners, mode, {
       popularity,
       firstListed,
       ratingMean,
       blendScore,
     });
+    return mode === 'recommended' && input.diversify ? diversifyByStore(sorted) : sorted;
   }
 
   // ------------------------------------------------------------ #342 recovery helpers
@@ -5617,9 +5622,11 @@ export class InventoryItemsService {
         const candidates = await this.attachRatingAggregates(
           this.applyHaversineDistanceForRanking(mapped.map((i) => this.attachDealAndViews(i, views, deals)), origin, region)
         );
-        const ranked = this.attachFoodAvailability(
+        const diversify = sort === 'recommended' && appliesStoreDiversity(query);
+        const scored = this.attachFoodAvailability(
           await this.rankForDiscovery({ items: candidates, mode: sort, clientId, relevanceSignals: signals, country: country_code })
         );
+        const ranked = diversify ? diversifyByStore(scored) : scored;
         const nowMs = Date.now();
         const slice = await this.attachLikeState(ranked.slice((page - 1) * limit, page * limit));
         const response: PaginatedInventoryItems = total === 0
@@ -5633,7 +5640,7 @@ export class InventoryItemsService {
         return {
           response,
           ranking: {
-            total, candidates, ranked, popularity,
+            total, candidates, ranked, popularity, scored: diversify ? scored : undefined,
             repScore: (i) => this.computeRelevanceScore(i, signals.orderedInventoryIds, signals.orderedItemIds, signals.orderedBrandIds, signals.orderedCategoryIds, nowMs),
           },
         };

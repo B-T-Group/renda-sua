@@ -19,7 +19,7 @@ import { compareOrder, explainOrder, paritySort, type LegacyRanking, type Parity
   };
   const compare = async (list: any[], sort: DiscoveryNewSort, args: object = {}) => {
     const l = legacy(list, sort);
-    const next = await rpc('catalog_page', { country: 'CM', sort: paritySort(sort), limit: 100, ...args });
+    const next = await rpc('catalog_page', { country: 'CM', sort: paritySort(sort), limit: 100, diversify: false, ...args });
     const r = compareOrder(l.total, l.ranked, next);
     const inputs: ParityInputs = await rpc('catalog_parity_inputs', { country: 'CM', ids: list.map((i) => i.id) });
     return { r, causes: r.verdict === 'match' ? [] : explainOrder(l, sort, inputs, next, 0, 100), inputs };

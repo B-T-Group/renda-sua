@@ -406,3 +406,31 @@ describe('InventoryItemsService shared catalog candidates cache', () => {
     });
   });
 });
+
+describe('store diversity on Recommended', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => {
+    const r = listing(i + 1, { createdDay: 20 - i });
+    r.business_location.business.id = i < 8 ? 'big' : `b${i}`;
+    return r;
+  });
+  const q: any = { country_code: 'CM', limit: 6, page: 1, discovery: { sort: 'recommended' } };
+  const ids = (r: any) => r.items.map((i: any) => i.id);
+
+  it('applies on the direct and shared paths, consistently across pages', async () => {
+    const { service, calls } = createService({ rows, cache: fakeCache() });
+    const p1 = await service.getInventoryItemsSharedCatalog(q);
+    const p2 = await service.getInventoryItemsSharedCatalog({ ...q, page: 2 });
+    expect(calls.filter((c) => c === 'list')).toHaveLength(1);
+    expect(ids(p1).slice(0, 3)).toEqual(['inv-1', 'inv-2', 'inv-9']);
+    expect(p1.total).toBe(12);
+    expect([...ids(p1), ...ids(p2)]).toEqual(ids(await service.getInventoryItems({ ...q, limit: 12 })));
+    expect(new Set([...ids(p1), ...ids(p2)]).size).toBe(12);
+  });
+
+  it('leaves store-scoped lists and other sorts in plain order', async () => {
+    const { service } = createService({ rows, cache: fakeCache() });
+    const plain = ['inv-1', 'inv-2', 'inv-3'];
+    expect(ids(await service.getInventoryItemsSharedCatalog({ ...q, business_name: 'biz' })).slice(0, 3)).toEqual(plain);
+    expect(ids(await service.getInventoryItemsSharedCatalog({ ...q, discovery: { sort: 'newest' } })).slice(0, 3)).toEqual(plain);
+  });
+});
