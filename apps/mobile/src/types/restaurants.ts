@@ -1,3 +1,4 @@
+import type { MerchantPresence } from '../utils/merchantPresence';
 import type { StoreFulfillmentSummary, StoreNextChange } from './stores';
 
 /** A dish as GET /restaurants and GET /restaurants/:locationId/menu return it. Buyer prices only. */
@@ -47,6 +48,9 @@ export interface RestaurantRow {
   is_verified: boolean;
   can_accept_orders: boolean;
   orders_paused?: boolean;
+  /** Detail responses only. */
+  presence?: MerchantPresence | null;
+  may_delay_confirmation?: boolean;
   is_open_now: boolean | null;
   next_change: StoreNextChange | null;
   timezone: string | null;

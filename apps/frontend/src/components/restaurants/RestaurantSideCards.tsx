@@ -1,3 +1,4 @@
+import { MerchantPresenceLine, useMerchantPresence } from '../store/MerchantPresenceLine';
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -33,7 +34,8 @@ export function RestaurantAboutCard({ restaurant }: { restaurant: RestaurantRow 
   const hasHours = rows.some((r) => r.value?.enabled);
   const place = [restaurant.city, restaurant.state].filter((v) => v && v.trim()).join(', ');
   const hasWebsite = Boolean(safeWebsiteHref(restaurant.website_url));
-  if (!hasHours && !place && !hasWebsite) return null;
+  const presence = useMerchantPresence(restaurant.presence);
+  if (!hasHours && !place && !presence && !hasWebsite) return null;
   return (
     <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', borderRadius: 3 }}>
       {hasHours ? (
@@ -61,8 +63,9 @@ export function RestaurantAboutCard({ restaurant }: { restaurant: RestaurantRow 
           <Typography variant="body2" color="text.secondary">{place}</Typography>
         </Box>
       ) : null}
+      <MerchantPresenceLine presence={restaurant.presence} sx={{ mt: hasHours || place ? 1 : 0 }} />
       {hasWebsite ? (
-        <Box sx={{ mt: hasHours || place ? 1.5 : 0 }}>
+        <Box sx={{ mt: hasHours || place || presence ? 1.5 : 0 }}>
           <StoreWebsiteRow websiteUrl={restaurant.website_url} />
         </Box>
       ) : null}

@@ -246,6 +246,7 @@ export default observer(function GuestBrowseScreen({
           resolvedVerificationMethod={preflightConfig?.verification_method ?? null}
           resolvingCheckout={preflightLoading}
           preflightBlocker={firstBlocker}
+          mayDelayConfirmation={preflightConfig?.groups?.[0]?.may_delay_confirmation === true}
         />
       ) : null}
     </View>

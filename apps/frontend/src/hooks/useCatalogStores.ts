@@ -1,3 +1,4 @@
+import type { MerchantPresence } from '../utils/merchantPresence';
 import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
 import {
@@ -16,6 +17,9 @@ export interface CatalogStore {
   is_verified: boolean;
   can_accept_orders: boolean;
   orders_paused?: boolean;
+  /** Detail responses only. */
+  presence?: MerchantPresence | null;
+  may_delay_confirmation?: boolean;
   is_storefront_visible: boolean;
   distance_meters?: number | null;
   /** Business website (store detail only); null when not set. */

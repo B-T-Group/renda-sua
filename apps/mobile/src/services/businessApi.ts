@@ -225,7 +225,11 @@ export const businessApi = {
       orders_accepted_count: number;
       orders_auto_declined_count: number;
       orders_merchant_cancelled_count: number;
+      presence_visible?: boolean;
     }> => api.get('/business/reliability'),
+
+    setPresenceVisible: (visible: boolean): Promise<{ success: boolean; presence_visible: boolean }> =>
+      api.patch('/business/presence', { visible }),
 
     getLocationAvailability: (locationId: string) =>
       api.get<{

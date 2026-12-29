@@ -17,6 +17,7 @@ import {
   storeTodayDay,
   storeWhatsAppUrl,
 } from '../../utils/storeHeader';
+import { MerchantPresenceLine, useMerchantPresence } from './MerchantPresenceLine';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -76,6 +77,7 @@ export function StoreInfoSheet({
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const lang = i18n.language ?? 'en';
+  const presence = useMerchantPresence(store?.presence);
   const addressText = storeAddressText(store?.address);
   const directionsTarget = storeDirectionsTarget(store?.address);
   const websiteHref = safeWebsiteHref(store?.website_url);
@@ -157,6 +159,12 @@ export function StoreInfoSheet({
                 </View>
               );
             })}
+          </Section>
+        ) : null}
+
+        {presence ? (
+          <Section title={t('merchantPresence.section', 'Seller activity')}>
+            <MerchantPresenceLine presence={store?.presence} />
           </Section>
         ) : null}
 

@@ -47,7 +47,6 @@ import {
   Step,
   StepButton,
   Stepper,
-  Switch,
   TextField,
   Typography,
   useMediaQuery,
@@ -109,8 +108,6 @@ import {
 import VariantSelector from '../common/VariantSelector';
 import { CmAcceptedPaymentLogos } from '../common/CmAcceptedPaymentLogos';
 import { ClientMobileMoneyPhoneSection } from '../common/ClientMobileMoneyPhoneSection';
-import PhoneInput from '../common/PhoneInput';
-import { pickMobileMoneyDefaultCountry } from '../../utils/mobileMoneyCountry';
 import { buildMomoAwaitingPaymentTo } from '../../utils/momoAwaitingPaymentNav';
 import CoveredDeliverySlotPicker from '../common/CoveredDeliverySlotPicker';
 import DeliveryTimeWindowSelector, {
@@ -129,6 +126,7 @@ import {
 } from '../common/CheckoutTaxSummaryLines';
 import { ReservationDepositNote } from '../checkout/ReservationDepositNote';
 import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
+import { CheckoutDelayNotes } from '../store/MerchantPresenceLine';
 import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
@@ -1291,9 +1289,9 @@ const PlaceOrderPage: React.FC = () => {
       return {
         items: [line],
         fulfillment_method: 'pickup' as const,
-        payment_timing: (itemCountrySupportsStripe
-          ? 'pay_now'
-          : 'pay_at_pickup') as const,
+        payment_timing: itemCountrySupportsStripe
+          ? ('pay_now' as const)
+          : ('pay_at_pickup' as const),
         ...address,
       };
     }
@@ -1687,9 +1685,9 @@ const PlaceOrderPage: React.FC = () => {
           ? {
               fulfillment_method: 'pickup' as const,
               ...(eatIn && eatInAvailable ? { eat_in: true } : {}),
-              payment_timing: (itemCountrySupportsStripe
-                ? 'pay_now'
-                : 'pay_at_pickup') as const,
+              payment_timing: itemCountrySupportsStripe
+                ? ('pay_now' as const)
+                : ('pay_at_pickup' as const),
               requires_fast_delivery: false,
               ...(asapOnlyCheckout
                 ? {}
@@ -2862,6 +2860,8 @@ const PlaceOrderPage: React.FC = () => {
                       </Typography>
                     </Paper>
                   )}
+
+                  <CheckoutDelayNotes groups={checkoutPreflight?.groups} sx={{ mb: 2 }} />
 
                   {ageConfirmationRequired ? (
                     <AlcoholAgeConfirm

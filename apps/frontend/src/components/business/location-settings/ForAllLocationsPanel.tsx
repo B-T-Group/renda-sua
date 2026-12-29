@@ -15,6 +15,7 @@ import {
   type PauseDuration,
 } from '../../../hooks/useBusinessAvailability';
 import BusinessOrderTimingCard from '../BusinessOrderTimingCard';
+import SettingToggleRow from './SettingToggleRow';
 
 const PAUSES: PauseDuration[] = ['15m', '1h', 'until_tomorrow', 'indefinite'];
 
@@ -57,6 +58,13 @@ function PauseOrders() {
   const { t } = useTranslation();
   const availability = useBusinessAvailability(true);
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
+  const [savingPresence, setSavingPresence] = useState(false);
+  const [presenceFailed, setPresenceFailed] = useState(false);
+  const savePresence = async (next: boolean) => {
+    setSavingPresence(true);
+    setPresenceFailed(!(await availability.savePresenceVisible(next)));
+    setSavingPresence(false);
+  };
   return (
     <Paper variant="outlined" sx={{ p: 2.5 }}>
       <Stack spacing={1}>
@@ -91,6 +99,25 @@ function PauseOrders() {
             </MenuItem>
           ))}
         </Menu>
+        {typeof availability.presenceVisible === 'boolean' ? (
+          <Stack spacing={0.5} sx={{ pt: 1.5, borderTop: 1, borderColor: 'divider' }}>
+            <SettingToggleRow
+              label={t('merchantPresence.settingTitle', 'Show my activity to customers')}
+              consequence={t(
+                'merchantPresence.settingHelp',
+                'Customers may see roughly when you were last active. This doesn’t change whether you accept orders.'
+              )}
+              checked={availability.presenceVisible}
+              disabled={savingPresence}
+              onCommit={(next) => void savePresence(next)}
+            />
+            {presenceFailed ? (
+              <Typography variant="body2" color="error" role="alert">
+                {t('merchantPresence.settingError', 'Couldn’t save this setting. Please try again.')}
+              </Typography>
+            ) : null}
+          </Stack>
+        ) : null}
       </Stack>
     </Paper>
   );
