@@ -39,6 +39,19 @@ describe('catalog index rollout', () => {
     expect(catalogIndexSort({ ...base, query: query as any }, ON)).toBeNull();
   });
 
+  it('routes classic sorts only for controller requests', () => {
+    const c = (query: object, discovery?: { sort: string }) => catalogIndexSort({ ...base, query: { catalog_classic: true, ...query } as any, discovery }, ON);
+    for (const sort of ['cheapest', 'fastest', 'top_rated', 'deals', 'relevance']) expect(c({ sort })).toBe(sort);
+    expect(c({})).toBe('relevance');
+    expect(c({ sort: 'relevance' }, { sort: 'relevance' })).toBe('relevance_stock');
+    expect(c({ sort: 'relevance_stock' })).toBeNull();
+    expect(c({ sort: 'bogus' })).toBeNull();
+    expect(c({ sort: 'cheapest', search: 'x' })).toBeNull();
+    expect(c({ sort: 'cheapest', food_only: true })).toBeNull();
+    expect(catalogIndexSort({ ...base, query: { sort: 'cheapest' }, discovery: undefined }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...base, country: 'CA', query: { sort: 'cheapest', catalog_classic: true }, discovery: undefined }, ON)).toBeNull();
+  });
+
   it('leaves other sorts and odd pages alone', () => {
     expect(catalogIndexSort({ ...base, discovery: { sort: 'relevance' } }, ON)).toBeNull();
     expect(catalogIndexSort({ ...base, discovery: undefined }, ON)).toBeNull();
@@ -145,6 +158,36 @@ describe('indexed catalog pages', () => {
     expect(t.args()[0].origin).toMatchObject({ city: 'Douala' });
     expect(Boolean(t.args()[0].history)).toBe(client);
     expect(now).toStrictEqual(old);
+  });
+
+  it.each([
+    [{ sort: 'cheapest' }, [1, 2, 3, 4]], [{ sort: 'fastest' }, [1, 2, 3, 4]], [{ sort: 'top_rated' }, [3, 1, 2, 4]],
+    [{ sort: 'deals' }, [1]], [{ sort: 'relevance' }, [1, 2, 3, 4]], [{ sort: 'relevance', discovery: { sort: 'relevance' } }, [1, 2, 3, 4]],
+  ])('returns exactly the original response for %j', async (mode: any, order) => {
+    const t = setup({ client: true, picked: order });
+    const q = { country_code: 'CM', limit: 4, include_unavailable: true, origin_lat: 4.01, origin_lng: 9.71, catalog_classic: true, ...mode };
+    const old = await t.legacy.getInventoryItems(q);
+    expect(old.items.map((i) => i.id)).toEqual(order.map((n) => `inv-${n}`));
+    expect(await t.svc.getInventoryItems(q)).toStrictEqual(old);
+    expect(t.args()).toHaveLength(1);
+    expect(Boolean(t.args()[0].history)).toBe(mode.sort === 'relevance');
+    expect((await t.svc.compareCatalogPaths(q, { walk: true }))!.result).toMatchObject({ verdict: 'match', fields: [] });
+  });
+
+  it('falls back when an indexed deal has ended', async () => {
+    const t = setup({ picked: [2] });
+    const q = { country_code: 'CM', limit: 4, sort: 'deals' as const, catalog_classic: true };
+    expect(await t.svc.getInventoryItems(q)).toStrictEqual(await t.legacy.getInventoryItems(q));
+  });
+
+  it('keeps deals and top_rated counts apart from other counts', async () => {
+    const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) };
+    const h = { executeQuery: jest.fn().mockResolvedValue({ catalog_page: [{ result: { total: 3, rows: [] } }] }) };
+    const s = new CatalogIndexService(h as any, cache as any);
+    for (const sort of ['newest', 'cheapest', 'top_rated', 'deals']) await s.page({ country: 'CM', category: 'a', sort } as any);
+    const keys = cache.get.mock.calls.map((c) => c[0]);
+    expect(keys[0]).toBe(keys[1]);
+    expect(new Set(keys).size).toBe(3);
   });
 
   it('maps filters', async () => {

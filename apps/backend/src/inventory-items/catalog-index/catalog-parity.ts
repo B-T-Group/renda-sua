@@ -13,8 +13,9 @@ import {
 import { diversifyByStore } from '../discovery/store-diversity';
 import type { InventoryItem, PaginatedInventoryItems } from '../inventory-items.service';
 import type { CatalogPage } from './catalog-index.service';
+import { isClassicSort, isRelevanceSort, type CatalogIndexSort } from './catalog-index.rollout';
 
-export const paritySort = (sort: DiscoveryNewSort) => (sort === 'recommended' ? 'recommended_legacy' : sort);
+export const paritySort = (sort: CatalogIndexSort) => (sort === 'recommended' ? 'recommended_legacy' : sort);
 
 type LagSignal = 'views' | 'rating' | 'sales' | 'deal' | 'photo';
 /** One stored listing, as returned by catalog_parity_inputs. */
@@ -44,12 +45,14 @@ export interface LegacyRanking {
   photos?: PhotoQualityMap;
   /** Score the original path uses to pick a representative listing. */
   repScore: (item: InventoryItem) => number;
+  /** Classic sorts: re-ranks candidates, settling full ties with `tie`. */
+  classic?: (candidates: InventoryItem[], tie: (a: InventoryItem, b: InventoryItem) => number) => InventoryItem[];
 }
 
 export type ParityVerdict = 'match' | 'explained' | 'mismatch';
 export type ParityCause =
   | 'rounding' | 'freshness_lag' | 'market_mean' | 'first_listed' | 'representative_tie'
-  | 'signal_lag' | 'stale_page';
+  | 'signal_lag' | 'stale_page' | 'tie_order';
 
 export interface RetuneEffect { identical: boolean; overlap: number; moved: number }
 
@@ -253,13 +256,35 @@ function rerank(legacy: LegacyRanking, sort: DiscoveryNewSort, inputs: ParityInp
 }
 
 /**
+ * Classic sorts accept two differences: full ties, which the original path leaves in fetch order
+ * and the index settles by listing id, and views or ratings the sync has not picked up yet.
+ */
+function explainClassic(legacy: LegacyRanking, sort: CatalogIndexSort, inputs: ParityInputs, next: CatalogPage, offset: number, limit: number): ParityCause[] | null {
+  const rank = legacy.classic;
+  if (!rank) return null;
+  const byId = (a: InventoryItem, b: InventoryItem) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const fits = (list: InventoryItem[], tie: typeof byId) => same(pairs(rank(list, tie).slice(offset, offset + limit)), next.rows);
+  if (fits(legacy.candidates, byId)) return ['tie_order'];
+  const lagged = legacy.candidates.map((c) => {
+    const s = inputs.rows[c.id];
+    if (!s) return c;
+    if (isRelevanceSort(sort) && s[12].includes('views') && s[1] !== (c.viewsCount ?? 0)) return { ...c, viewsCount: s[1] };
+    if (sort === 'top_rated' && s[12].includes('rating')) return { ...c, avg_rating: s[4], rating_count: s[3] } as InventoryItem;
+    return c;
+  });
+  if (fits(lagged, () => 0)) return ['signal_lag'];
+  return fits(lagged, byId) ? ['tie_order', 'signal_lag'] : null;
+}
+
+/**
  * Decides whether an ordering difference comes only from differences the design accepts.
  * A cause is listed only when removing it alone brings the difference back.
  */
-export function explainOrder(legacy: LegacyRanking, sort: DiscoveryNewSort, inputs: ParityInputs, next: CatalogPage, offset: number, limit: number, nowMs = Date.now()): ParityCause[] | null {
+export function explainOrder(legacy: LegacyRanking, sort: CatalogIndexSort, inputs: ParityInputs, next: CatalogPage, offset: number, limit: number, nowMs = Date.now()): ParityCause[] | null {
   const window = (items: InventoryItem[]) => pairs(items.slice(offset, offset + limit));
   if (legacy.total !== next.total) return null;
   if (same(window(legacy.ranked), next.rows)) return ['stale_page'];
+  if (isClassicSort(sort)) return explainClassic(legacy, sort, inputs, next, offset, limit);
   const fits = (on: Set<ParityCause>) => {
     const order = rerank(legacy, sort, inputs, next, on, nowMs);
     return same(window(legacy.scored ? diversifyByStore(order) : order), next.rows);
