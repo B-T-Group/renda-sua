@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-29 (branch `feat/catalog-listings-schema`, backend + Hasura migration `20261229060000_catalog_listings_read_model`, no feature flag). **Catalog read model for database-side ranking (stage 1, not read by any API yet).** A `catalog_listings` table holds publicly eligible listings with precomputed sort keys, kept current by append-only triggers and `CatalogSyncService`. `GET /api/inventory-items` behaves exactly as before. | §2.11
+
 > **Last verified:** 2026-12-28 (branch `feat/default-commission-included`, backend + web + mobile + Hasura migration `20261229041500_default_new_locations_commission_included`, no feature flag). **New business locations default to `included_in_price` (commission included in the listed price).** The `business_locations.commission_pricing_mode` column default changes from `added_to_price` to `included_in_price` (default only; existing locations are not updated by this migration, and `orders.commission_pricing_mode` snapshot default is unchanged). Backend signup, add-location and add-business-persona inserts omit the mode when the client does not send one, so they pick up the new DB default. Web and mobile signup, add-business-persona and add-location screens preselect “Included in your price” (add-location still prefills from the business’s primary location when one exists); the “Recommended” / “Default” badge moves to the included option on the setup step and the location settings editor. Reading an existing location whose mode is missing still falls back to `added_to_price`. Under `included_in_price`, price-entry helpers say the listed price is what buyers see and show what the business receives after commission. Merchant Partnership Agreement EN/FR bumped to `2026-12-3`: included in the listed price is the default for new locations, with the option to switch. | §2.2 Business
 
 > **Last verified:** 2026-12-28 (branch `feat/seo-404-page`, web build only, no migration, no feature flag). **Static 404.html:** the production web build writes `404.html` (same app scripts as `index.html`, title "Page not found — Rendasua", `noindex, nofollow`, no canonical, EN/FR "Page not found" text and links home, items, pricing and support). React boots and renders the in-app NotFoundPage. It lets the Amplify catch-all `/<*>` return the app's not-found page with HTTP 404 instead of 200.
@@ -378,6 +380,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| Catalog index schema | – | **Catalog read model for database-side ranking (stage 1, not read by any API yet).** A `catalog_listings` table holds publicly eligible listings with precomputed sort keys, kept current by append-only triggers and `CatalogSyncService`. `GET /api/inventory-items` behaves exactly as before. | §2.11 |
 | Mux stale webhook guard | – | **Mux `video.asset.ready` / `video.asset.errored` apply only to the reel's current asset.** A late event from a replaced ingest can no longer overwrite playback, delete the current asset, or mark a ready reel failed. | §2.7 |
 | Mobile reel buffering | – | **Mobile mounts a video player only for the active focused reel** and limits forward buffering to 6 seconds; inactive reels show posters and no separate preloader is used. Supports MP4 and HLS. | §2.7 |
 | Web HLS reel player | – | **Web product and admin reel players support HLS via lazy-loaded hls.js**, with native Safari fallback; legacy MP4 reels remain native. | §2.7 |
@@ -927,6 +930,14 @@ Web (landing pages and the web app on rendasua.com) and mobile send product anal
 - **Identity and privacy:** signed-in users are identified by the same internal Rendasua user id as PostHog, with only `user_type`, `country_code`, and `preferred_language` (plus web `signup_date` set once). Sign-out resets the identity. No email, name, phone number, or address is sent. URLs keep only safe campaign parameters, and captured element text is removed. The React Native SDK does not support its own `beforeSend` hook, so `apps/mobile/src/services/heycatchTransport.ts` filters HeyCatch events in the shared transport; if that filter is unavailable, mobile HeyCatch does not start.
 - **Business events:** this client integration does not send server-side business events (sign-ups, payments, orders). Those would require a separate backend change.
 
+### 2.11 Catalog read model (database-side ranking)
+Infrastructure for moving `GET /api/inventory-items` filtering, ranking and paging into Postgres. In this stage no API reads it, so shoppers and merchants see no change.
+
+- **Tables** (admin-only, derived data): `catalog_listings` (one row per publicly eligible listing, with `shop` or `food` lane), `catalog_locations`, `catalog_market_stats`, `catalog_item_sales`, `catalog_dirty`, `catalog_sync_state`. Only the admin-only function `catalog_sync_tick` is exposed through Hasura.
+- **Sync:** statement-level triggers on inventory, items, variants, collections, deals, stores, addresses, businesses and categories append to `catalog_dirty`. `CatalogSyncService` drains it every 5 seconds. Views and ratings refresh every 5 minutes, sales every 10, aging scores hourly, deal and promotion windows on timers, and a full reconcile runs nightly. The first backfill runs in batches of 300 items.
+- **Retuned Recommended score** (`catalog_rank_score`, 0–100, stored but not served yet): sales 35, capped views in the last 90 days 28, active promotion or deal 15, freshness over 60 days 12, rating 10; halved for reliability tier demote, restrict or suspend. No per-store cap. The previous formula is kept in `k_score_legacy` for parity checks only.
+- **Monitoring:** `catalog_index event=…` log lines; sync failures, queue lag over 60 s and reconcile drift over 20 rows go to Sentry.
+
 ## 3. Money movements — who is paid when
 
 - **Boost ads (held PR).** Business pays ad budget + 20% fee, tax included (wallet debit or MoMo/Stripe with no wallet movement); refunds to the wallet only (rejected: full; unspent: budget share, fee kept). Rendasua then pays Meta in CAD from its own ad account. See 2.8.
@@ -1459,6 +1470,7 @@ HeyCatch blog: `HEYCATCH_API_KEY` is a publishable read-only key stored in backe
 ## Appendix D — Key file index
 | Topic | Files |
 |---|---|
+| Catalog read model | `apps/backend/src/inventory-items/catalog-index/`, `apps/hasura/migrations/Rendasua/20261229060000_catalog_listings_read_model` |
 | PostHog product analytics | `apps/backend/src/posthog/`, `apps/backend/src/site-events/site-events.service.ts`, `apps/backend/src/meta-conversions/meta-conversions.service.ts`, web `apps/frontend/src/utils/posthog.ts`, mobile `apps/mobile/src/services/posthog.ts` |
 | HeyCatch product analytics | web `apps/frontend/src/utils/heycatch.ts`, `apps/frontend/src/utils/heycatchPrivacy.ts`, `apps/frontend/src/components/analytics/HeyCatchIdentityTracker.tsx`; mobile `apps/mobile/src/services/heycatch.ts`, `apps/mobile/src/services/heycatchPrivacy.ts`, `apps/mobile/src/services/heycatchTransport.ts` |
 | HeyCatch blog | `apps/backend/src/blog/*`; web `BlogIndexPage.tsx`, `BlogArticlePage.tsx`, `hooks/useBlog.ts`, `utils/blogContent.ts`; `public/sitemap.xml`, `public/robots.txt` |
