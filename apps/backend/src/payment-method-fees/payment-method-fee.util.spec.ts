@@ -93,6 +93,38 @@ describe('computePaymentMethodFee', () => {
     expect(res.feeAmount).toBe(0);
     expect(res.netAmount).toBe(0);
   });
+
+  it('clamps rates above 10000 bps and treats non-finite rates as zero', () => {
+    const over = computePaymentMethodFee({
+      amount: 100,
+      currency: 'USD',
+      rateBps: 15000,
+    });
+    expect(over.rateBps).toBe(10000);
+    expect(over.feeAmount).toBe(100);
+    expect(over.netAmount).toBe(0);
+
+    const invalid = computePaymentMethodFee({
+      amount: 100,
+      currency: 'USD',
+      rateBps: Number.NaN,
+      fixedFee: 1.5,
+    });
+    expect(invalid.rateBps).toBe(0);
+    expect(invalid.feeAmount).toBe(1.5);
+    expect(invalid.netAmount).toBe(98.5);
+  });
+
+  it('lets a PLATFORM min fee exceed the charge unless capAtAmount is set', () => {
+    const uncapped = computePaymentMethodFee({
+      amount: 0.5,
+      currency: 'USD',
+      rateBps: 250,
+      minFee: 2,
+    });
+    expect(uncapped.feeAmount).toBe(2);
+    expect(uncapped.netAmount).toBe(0);
+  });
 });
 
 describe('computeNetMarginPreview', () => {
@@ -125,7 +157,9 @@ describe('inferCountryCodeFromProvider', () => {
     expect(inferCountryCodeFromProvider('mypvit', 'XAF')).toBe('GA');
     expect(inferCountryCodeFromProvider('fedapay', 'XOF')).toBe('TG');
     expect(inferCountryCodeFromProvider('pawapay', 'CDF')).toBe('CD');
+    expect(inferCountryCodeFromProvider('pawapay', 'USD')).toBe('CD');
     expect(inferCountryCodeFromProvider('stripe', 'CAD')).toBe('CA');
+    expect(inferCountryCodeFromProvider('stripe', 'USD')).toBeNull();
     expect(inferCountryCodeFromProvider('unknown', 'EUR')).toBeNull();
   });
 });

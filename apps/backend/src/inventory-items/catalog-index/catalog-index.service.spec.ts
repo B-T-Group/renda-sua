@@ -29,6 +29,32 @@ describe('catalog index rollout', () => {
     expect(catalogIndexSort({ ...base, discovery: undefined }, ON)).toBeNull();
     for (const page of [0, -1, 1.5, NaN, 1000]) expect(catalogIndexSort({ ...base, page }, ON)).toBeNull();
   });
+
+  it('keeps unlocated pages on the index through offset 5000 and falls back after', () => {
+    expect(catalogIndexSort({ ...base, page: 201, limit: 25 }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...base, page: 202, limit: 25 }, ON)).toBeNull();
+  });
+
+  it('caps located requests at offset 1000 so the distance merge stays bounded', () => {
+    const located = { ...base, query: { origin_lat: 4.05 } };
+    expect(catalogIndexSort({ ...located, page: 41, limit: 25 }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...located, page: 42, limit: 25 }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...base, query: { origin_lat: 0 }, page: 42, limit: 25 }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...base, query: { origin_lng: 9.7 }, page: 42, limit: 25 }, ON)).toBe('recommended');
+  });
+
+  it('keeps blank search on the index and rejects null bytes or non-finite prices', () => {
+    expect(catalogIndexSort({ ...base, query: { search: '   ' } }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...base, query: { category: 'Hair\u0000care' } }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...base, query: { min_price: Number.NaN } }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...base, query: { max_price: Number.POSITIVE_INFINITY } }, ON)).toBeNull();
+    expect(
+      catalogIndexSort(
+        { ...base, query: { business_id: '11111111-1111-4111-8111-111111111111' } },
+        ON
+      )
+    ).toBe('recommended');
+  });
 });
 
 const LOC = '11111111-1111-4111-8111-111111111111';
