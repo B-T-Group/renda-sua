@@ -3,6 +3,12 @@ import React from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { BoostEligibility } from '../../../utils/boostEligibility';
 
+import { clearDashboardDataCache, dashboardCacheKeys, writeDashboardCache } from '../../../utils/dashboardDataCache';
+import { rememberOwnBoostBusiness } from '../../../hooks/useBusinessBoosts';
+import BusinessBoostsPage from '../../pages/BusinessBoostsPage';
+import { BusinessBoostHomeCard } from './BusinessBoostHomeCard';
+import { BoostStoreButton } from './BoostUnavailable';
+
 const mockGet = jest.fn();
 const mockClient = { get: (...args: unknown[]) => mockGet(...args) };
 
@@ -24,12 +30,6 @@ jest.mock('react-i18next', () => ({
     },
   }),
 }));
-
-import { clearDashboardDataCache, dashboardCacheKeys, writeDashboardCache } from '../../../utils/dashboardDataCache';
-import { rememberOwnBoostBusiness } from '../../../hooks/useBusinessBoosts';
-import BusinessBoostsPage from '../../pages/BusinessBoostsPage';
-import { BusinessBoostHomeCard } from './BusinessBoostHomeCard';
-import { BoostStoreButton } from './BoostUnavailable';
 
 const few: BoostEligibility = {
   eligible: false, reason: 'not_enough_items', reasons: ['not_enough_items'],
@@ -122,10 +122,23 @@ describe('web boost eligibility', () => {
     show(<BusinessBoostHomeCard eligibility={stale} />);
     expect(screen.getByTestId('home-boost-nudge')).toBeTruthy();
     expect(screen.getByText(/Have you thought about promoting your business\?/)).toBeTruthy();
-    expect(screen.getByText('Get your store noticed')).toBeTruthy();
+    // Never sold: keeps its own title, shares the new body.
+    expect(screen.getByText('Help shoppers discover your store')).toBeTruthy();
     expect(mockGet).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Promote my business'));
     expect(await screen.findByText('Create boost page')).toBeTruthy();
+  });
+
+  it('uses the new promote copy when the last sale is older than 15 days', () => {
+    show(
+      <BusinessBoostHomeCard
+        eligibility={{ ...stale, lastSaleAt: '2026-12-01T10:00:00.000Z', daysSinceLastSale: 26 }}
+      />
+    );
+    expect(screen.getByTestId('home-boost-nudge')).toBeTruthy();
+    expect(screen.getByText('Get your store noticed')).toBeTruthy();
+    expect(screen.queryByText(/No sales in the last/)).toBeNull();
+    expect(screen.getByText(/Have you thought about promoting your business\?/)).toBeTruthy();
   });
 
   it('hides the card when eligibility is unknown', () => {
