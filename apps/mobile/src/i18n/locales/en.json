@@ -3120,7 +3120,8 @@
         "title": "Today",
         "sales": "Sales",
         "orders": "Orders",
-        "views7d": "Views, 7 days"
+        "views7d": "Views, 7 days",
+        "likes": "Likes"
       },
       "handovers": {
         "title": "Hand-overs and returns today",
@@ -6410,6 +6411,13 @@
         "CREATE_FAILED": "We couldn’t create the draft for this product. Please try again.",
         "generic": "We couldn’t scan this page. Try another link or add from photos instead."
       }
+    },
+    "itemEngagement": {
+      "likes_one": "{{count}} like",
+      "likes_other": "{{count}} likes",
+      "likes": "{{count}} like",
+      "likes_plural": "{{count}} likes",
+      "ratingA11y": "Rated {{rating}} out of 5, {{count}} reviews"
     }
   },
   "client": {

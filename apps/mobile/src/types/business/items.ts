@@ -97,6 +97,12 @@ export interface BusinessCatalogItem {
   wear_note?: string | null;
   translation_available?: boolean | null;
   is_favorite?: boolean;
+  /** Shopper likes on this item (all time). Absent on older backends. */
+  likes_count?: number | null;
+  /** Average client rating, null when the item has no ratings. */
+  avg_rating?: number | null;
+  /** Number of client ratings. */
+  rating_count?: number | null;
   pay_on_delivery_enabled?: boolean;
   pay_at_pickup_enabled?: boolean;
   shipping_enabled?: boolean;

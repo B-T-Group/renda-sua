@@ -18,7 +18,6 @@ export interface CampaignRow {
   committed_amount: string | number;
   min_items: number;
   max_bounties_per_referrer: number | null;
-  requires_admin_review: boolean;
   whatsapp_enabled: boolean;
   starts_at: Ts;
   ends_at: Ts;
@@ -55,10 +54,7 @@ export interface ReferralFacts {
   country_code: string | null;
   referrer_country_code: string | null;
   lifecycle_status: string;
-  is_verified: boolean;
   contract_signed: boolean;
-  id_uploaded: boolean;
-  id_approved: boolean;
   approved_items: number;
   review_status: string | null;
   review_reason: string | null;
@@ -79,12 +75,12 @@ export type IneligibleReason =
   | 'rejected'
   | 'referrer_cap';
 
-export type ReferralStage = 'contract_id' | 'items' | 'review' | 'qualified' | 'ineligible';
+export type ReferralStage = 'contract' | 'items' | 'review' | 'qualified' | 'ineligible';
 
 export interface ReferralEvaluation {
   stage: ReferralStage;
   reason: IneligibleReason | null;
-  contractAndId: boolean;
+  contractDone: boolean;
   itemsDone: boolean;
   approved: boolean;
 }
@@ -93,7 +89,6 @@ export const WHATSAPP_TEMPLATE_KEYS: Record<BountyPersona, string> = {
   agent: 'referral_bounty_launch',
   business: 'referral_bounty_launch_business',
 };
-export const ID_DOCUMENT_NAMES = ['id_card', 'passport', 'driver_license'];
 /** Markets with a Mobile Money payout integration, and the currency it pays in. */
 export const PAYOUT_MARKETS: Record<string, string> = { CM: 'XAF', GA: 'XAF', TG: 'XOF' };
 
@@ -264,14 +259,14 @@ function ineligibleReason(c: CampaignRow, f: ReferralFacts): IneligibleReason | 
 }
 
 export function evaluateReferral(c: CampaignRow, f: ReferralFacts): ReferralEvaluation {
-  const contractAndId = f.contract_signed && f.id_uploaded;
+  // No ID document is required. Admin approval is the only human check, so it is always required.
+  const contractDone = f.contract_signed;
   const itemsDone = Number(f.approved_items) >= c.min_items;
-  const platformApproved = f.lifecycle_status === 'active' && f.is_verified && f.id_approved;
-  const approved = platformApproved && (!c.requires_admin_review || f.review_status === 'approved');
-  const base = { contractAndId, itemsDone, approved, reason: null };
+  const approved = f.lifecycle_status === 'active' && f.review_status === 'approved';
+  const base = { contractDone, itemsDone, approved, reason: null };
   const reason = ineligibleReason(c, f);
   if (reason) return { ...base, stage: 'ineligible', reason };
-  if (!contractAndId) return { ...base, stage: 'contract_id' };
+  if (!contractDone) return { ...base, stage: 'contract' };
   if (!itemsDone) return { ...base, stage: 'items' };
   if (!approved) return { ...base, stage: 'review' };
   return { ...base, stage: 'qualified' };
@@ -285,7 +280,6 @@ export interface CampaignInput {
   budgetAmount: number;
   minItems: number;
   maxBountiesPerReferrer?: number | null;
-  requiresAdminReview: boolean;
   whatsappEnabled: boolean;
   startsAt: string;
   endsAt: string;

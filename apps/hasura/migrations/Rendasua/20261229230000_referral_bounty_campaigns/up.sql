@@ -13,7 +13,6 @@ CREATE TABLE public.referral_bounty_campaigns (
   committed_amount NUMERIC(18,2) NOT NULL DEFAULT 0,
   min_items INTEGER NOT NULL DEFAULT 5,
   max_bounties_per_referrer INTEGER,
-  requires_admin_review BOOLEAN NOT NULL DEFAULT TRUE,
   whatsapp_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   starts_at TIMESTAMPTZ NOT NULL,
   ends_at TIMESTAMPTZ NOT NULL,
@@ -106,6 +105,27 @@ CREATE INDEX idx_referral_bounties_open
   ON public.referral_bounties (qualified_at) WHERE status NOT IN ('paid', 'wallet');
 CREATE INDEX idx_referral_bounties_identity_phones
   ON public.referral_bounties USING GIN (identity_phones);
+
+-- Decisions are kept apart from the older business_referral_reviews queue, which
+-- support staff can use and which does not block reviewing one's own referral.
+CREATE TABLE public.referral_bounty_reviews (
+  campaign_id UUID NOT NULL REFERENCES public.referral_bounty_campaigns(id) ON DELETE CASCADE,
+  business_id UUID NOT NULL REFERENCES public.businesses(id) ON DELETE CASCADE,
+  status TEXT NOT NULL,
+  rejection_reason TEXT,
+  reviewed_by_user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+  reviewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (campaign_id, business_id),
+  CONSTRAINT referral_bounty_reviews_status CHECK (status IN ('approved', 'rejected')),
+  CONSTRAINT referral_bounty_reviews_reason CHECK (
+    status <> 'rejected' OR length(trim(COALESCE(rejection_reason, ''))) > 0
+  )
+);
+
+COMMENT ON TABLE public.referral_bounty_reviews IS
+  'Admin decision per referred business in a campaign. Every bonus needs an approval here.';
+
+CREATE INDEX idx_referral_bounty_reviews_business ON public.referral_bounty_reviews (business_id);
 
 CREATE TABLE public.referral_bounty_notifications (
   campaign_id UUID NOT NULL REFERENCES public.referral_bounty_campaigns(id) ON DELETE CASCADE,

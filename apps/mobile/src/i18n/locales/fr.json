@@ -3085,7 +3085,8 @@
         "title": "Aujourd’hui",
         "sales": "Ventes",
         "orders": "Commandes",
-        "views7d": "Vues, 7 jours"
+        "views7d": "Vues, 7 jours",
+        "likes": "J’aime"
       },
       "handovers": {
         "title": "Remises et retours aujourd’hui",
@@ -6375,6 +6376,13 @@
         "CREATE_FAILED": "Impossible de créer le brouillon pour ce produit. Veuillez réessayer.",
         "generic": "Impossible d’analyser cette page. Essayez un autre lien ou ajoutez depuis des photos."
       }
+    },
+    "itemEngagement": {
+      "likes_one": "{{count}} j’aime",
+      "likes_other": "{{count}} j’aime",
+      "likes": "{{count}} j’aime",
+      "likes_plural": "{{count}} j’aime",
+      "ratingA11y": "Note de {{rating}} sur 5, {{count}} avis"
     }
   },
   "client": {

@@ -30,8 +30,8 @@ Internal keys are mapped in `WhatsAppTemplateService`.
 | `recipient_complete_pickup` | `rs_recipient_complete_pickup` | UTILITY (PENDING, submitted 2026-10-05) | orderNumber, storeName | QUICK_REPLY: Complete order (`complete_order`) |
 | `recipient_confirm_delivery` | `rs_recipient_confirm_delivery` | UTILITY (submit before send) | recipientName, payerName | QUICK_REPLY: Received (`received`) / Problem (`problem`) |
 | `recipient_order_update` | `rs_recipient_order_update` | UTILITY | orderNumber, statusLabel | none |
-| `referral_bounty_launch` | `rs_referral_bounty` | **MARKETING** (submit before send) | amount, name, code, minItems, payoutAmount, deadline | URL CTA → `/app/referral-bonus/{{1}}` |
-| `referral_bounty_launch_business` | `rs_referral_bounty_business` | **MARKETING** (submit before send) | amount, name, code, minItems, payoutAmount, deadline | URL CTA → `/app/business-referral-bonus/{{1}}` |
+| `referral_bounty_launch` | `rs_referral_bounty` | **MARKETING** (submitted 2026-12-29) | amount, name, code, minItems, payoutAmount, deadline | URL CTA → `/app/referral-bonus/{{1}}` |
+| `referral_bounty_launch_business` | `rs_referral_bounty_business` | **MARKETING** (submitted 2026-12-29) | amount, name, code, minItems, payoutAmount, deadline | URL CTA → `/app/business-referral-bonus/{{1}}` |
 
 ## Meta body rules (important)
 
@@ -558,7 +558,7 @@ Earn {{1}} for every business you bring to Rendasua! Your network can pay off, {
 
 Know a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.
 
-They sign up, sign their contract, upload their ID and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.
 
 ⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
 
@@ -573,7 +573,7 @@ Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua ! Votre réseau 
 
 Vous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne ? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.
 
-Le commerçant s’inscrit, signe son contrat, fournit sa pièce d’identité et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+Le commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
 
 ⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
 
@@ -603,7 +603,7 @@ Your business can earn {{1}} for every other business you bring to Rendasua, {{2
 
 Know a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.
 
-They sign up, sign their contract, upload their ID and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.
 
 ⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
 
@@ -618,7 +618,7 @@ Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur 
 
 Vous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne ? Recommandez-lui Rendasua et partagez votre code *{{3}}*.
 
-Il s’inscrit, signe son contrat, fournit sa pièce d’identité et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+Il s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
 
 ⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
 

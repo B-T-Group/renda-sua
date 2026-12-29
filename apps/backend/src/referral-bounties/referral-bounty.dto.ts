@@ -9,7 +9,6 @@ export class CampaignDto implements CampaignInput {
   @IsInt() @Min(1) @Max(100_000_000) budgetAmount!: number;
   @IsInt() @Min(1) @Max(100) minItems!: number;
   @IsOptional() @IsInt() @Min(1) @Max(1000) maxBountiesPerReferrer?: number | null;
-  @IsBoolean() requiresAdminReview!: boolean;
   @IsBoolean() whatsappEnabled!: boolean;
   @IsISO8601() startsAt!: string;
   @IsISO8601() endsAt!: string;

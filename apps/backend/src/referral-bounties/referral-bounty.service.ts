@@ -35,7 +35,6 @@ function terms(c: CampaignRow) {
     amount: Number(c.bounty_amount),
     minItems: c.min_items,
     maxPerReferrer: c.max_bounties_per_referrer,
-    requiresAdminReview: c.requires_admin_review,
     startsAt: iso(c.starts_at),
     endsAt: iso(c.ends_at),
     ...publicState(c),
@@ -66,7 +65,7 @@ function adminView(c: CampaignRow) {
 }
 
 const WRITABLE = `name, country_code, timezone, personas, currency, bounty_amount, budget_amount, min_items,
-  max_bounties_per_referrer, requires_admin_review, whatsapp_enabled, starts_at, ends_at,
+  max_bounties_per_referrer, whatsapp_enabled, starts_at, ends_at,
   push_title_en, push_body_en, push_title_fr, push_body_fr,
   business_push_title_en, business_push_body_en, business_push_title_fr, business_push_body_fr`;
 
@@ -89,7 +88,7 @@ export class ReferralBountyService {
     const rows = await this.db.query<{ code: string; name: string; currency: string; timezone: string | null }>(
       `SELECT trim(country_code::text) AS code, country_name AS name, default_currency AS currency, timezone
        FROM public.country_onboarding_configs
-       WHERE payment_rail = 'mobile_money' AND launch_status = 'live' AND verification_flow::text = 'national_id'
+       WHERE payment_rail = 'mobile_money' AND launch_status = 'live'
        ORDER BY country_name`
     );
     const out: Array<{ code: string; name: string; currency: string; timezone: string }> = [];
@@ -133,7 +132,7 @@ export class ReferralBountyService {
     return [
       i.name.trim(), market.code, market.timezone, [...new Set(i.personas)], market.currency,
       i.bountyAmount, i.budgetAmount, i.minItems, i.maxBountiesPerReferrer ?? null,
-      i.requiresAdminReview, i.whatsappEnabled, i.startsAt, i.endsAt,
+      i.whatsappEnabled, i.startsAt, i.endsAt,
       ...[i.pushTitleEn, i.pushBodyEn, i.pushTitleFr, i.pushBodyFr,
         i.businessPushTitleEn, i.businessPushBodyEn, i.businessPushTitleFr, i.businessPushBodyFr].map((t) => t.trim()),
     ];
@@ -263,7 +262,7 @@ export class ReferralBountyService {
     };
   }
 
-  /** Records the decision in business_referral_reviews and pays right away on approval. */
+  /** Records the decision and pays right away on approval. */
   async review(id: string, businessId: string, approve: boolean, reason: string | undefined, actorId: string) {
     const why = reason?.trim() || null;
     if (!approve && !why) throw new BadRequestException('A reason is required to reject');
@@ -285,14 +284,13 @@ export class ReferralBountyService {
         }
       }
       await q(
-        `INSERT INTO public.business_referral_reviews
-           (business_id, agent_id, referrer_business_id, status, rejection_reason, reviewed_by_user_id, reviewed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, now())
-         ON CONFLICT (business_id) DO UPDATE SET agent_id = EXCLUDED.agent_id,
-           referrer_business_id = EXCLUDED.referrer_business_id, status = EXCLUDED.status,
+        `INSERT INTO public.referral_bounty_reviews
+           (campaign_id, business_id, status, rejection_reason, reviewed_by_user_id)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (campaign_id, business_id) DO UPDATE SET status = EXCLUDED.status,
            rejection_reason = EXCLUDED.rejection_reason, reviewed_by_user_id = EXCLUDED.reviewed_by_user_id,
-           reviewed_at = now(), updated_at = now()`,
-        [businessId, f.agent_id, f.referrer_business_id, approve ? 'approved' : 'rejected', approve ? null : why, actorId]
+           reviewed_at = now()`,
+        [c.id, businessId, approve ? 'approved' : 'rejected', approve ? null : why, actorId]
       );
     });
     if (!approve) return { outcome: 'rejected' };
@@ -314,8 +312,6 @@ export class ReferralBountyService {
       reason: b ? null : capped ? 'referrer_cap' : e.reason,
       rejectionReason: !b && e.reason === 'rejected' ? f.review_reason : null,
       contractSigned: !!b || f.contract_signed,
-      idUploaded: !!b || f.id_uploaded,
-      idApproved: !!b || f.id_approved,
       approvedItems: f.approved_items,
       payoutStatus: !b ? null : b.status === 'paid' || b.status === 'wallet' ? b.status : 'processing',
       settledAt: iso(b?.settled_at ?? null),
@@ -364,7 +360,7 @@ export class ReferralBountyService {
       payoutPhone: maskPhone(phone?.phone_e164 ?? null),
       referrals: facts.reverse().map((f) => {
         const view = this.referralView(c, f, byBusiness.get(f.business_id), bounties.length);
-        const open = view.stage === 'contract_id' || view.stage === 'items';
+        const open = view.stage === 'contract' || view.stage === 'items';
         // Same contact the referrer already sees in their referred-businesses list.
         return { ...view, reminderPhone: open ? f.owner_phone : null };
       }),
