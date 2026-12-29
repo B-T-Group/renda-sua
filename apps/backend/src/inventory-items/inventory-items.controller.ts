@@ -937,10 +937,12 @@ export class InventoryItemsController {
         return await this.catalogCacheService.getOrCompute(
           cacheKey,
           async () => {
+            const startedAt = Date.now();
             const data =
               await this.inventoryItemsService.getInventoryItemsSharedCatalog(
                 processedQuery
               );
+            this.inventoryItemsService.shadowCompareCatalog?.(processedQuery, data, Date.now() - startedAt);
             return {
               success: true,
               data,
@@ -958,10 +960,12 @@ export class InventoryItemsController {
 
       // Signed-in viewers and requests with origin_lat/lng skip the per-page response
       // cache (liked state, distance), but share the cached candidate set per market.
+      const startedAt = Date.now();
       const data =
         await this.inventoryItemsService.getInventoryItemsSharedCatalog(
           processedQuery
         );
+      this.inventoryItemsService.shadowCompareCatalog?.(processedQuery, data, Date.now() - startedAt);
 
       return {
         success: true,

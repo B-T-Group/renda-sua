@@ -3,8 +3,12 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CatalogCacheService } from '../../catalog-cache/catalog-cache.service';
 import { HasuraSystemService } from '../../hasura/hasura-system.service';
 import { catalogAlert, catalogMetric } from './catalog-index.metrics';
-import { CATALOG_PAGE } from './catalog-index.queries';
-import { CATALOG_INDEX_MARKETS, catalogIndexSort } from './catalog-index.rollout';
+import { CATALOG_PAGE, CATALOG_PARITY_INPUTS } from './catalog-index.queries';
+import type { ParityInputs } from './catalog-parity';
+import { ALL_MARKETS, CATALOG_INDEX_MARKETS, catalogIndexSort, catalogShadowConfig } from './catalog-index.rollout';
+import { CatalogShadow } from './catalog-shadow';
+import type { CompareTarget } from './catalog-compare';
+import type { PaginatedInventoryItems } from '../inventory-items.service';
 
 export interface CatalogPageArgs {
   country: string;
@@ -59,6 +63,7 @@ export class CatalogIndexService {
   private failures = 0;
   private openUntil = 0;
   protected markets: ReadonlySet<string> = CATALOG_INDEX_MARKETS;
+  protected shadow = new CatalogShadow(catalogShadowConfig());
 
   constructor(
     private readonly hasura: HasuraSystemService,
@@ -98,14 +103,54 @@ export class CatalogIndexService {
     this.logger.log(catalogMetric('served', { path: 'legacy', ...ctx, ms }));
   }
 
+  /** The sort a comparison would use for any market. */
+  comparableSort(p: Parameters<typeof catalogIndexSort>[0]) {
+    return catalogIndexSort(p, ALL_MARKETS);
+  }
+
+  /** Whether to compare this served request in the background. */
+  wantsShadow(p: Parameters<typeof catalogIndexSort>[0]): boolean {
+    if (p.country && this.markets.has(p.country)) return false;
+    return Boolean(this.comparableSort({ ...p, country: p.country || 'UNKNOWN' })) && this.shadow.wants();
+  }
+
+  runShadow(resolve: () => Promise<CompareTarget | null>, served: PaginatedInventoryItems, servedMs?: number) {
+    return this.shadow.run(resolve, this, served, servedMs);
+  }
+
+  /** Uncached page read for comparisons, so cached totals are neither used nor written. */
+  async comparePage(args: CatalogPageArgs): Promise<CatalogPage> {
+    return this.fetchPage(args);
+  }
+
+  async parityInputs(args: { country?: string; location_id?: string; ids?: string[]; markets?: boolean }): Promise<ParityInputs> {
+    const res = await withTimeout(
+      this.hasura.executeQuery<{ catalog_parity_inputs: Array<{ result: ParityInputs }> }>(CATALOG_PARITY_INPUTS, { args }),
+      CATALOG_INDEX_BUDGET_MS,
+      'inputs'
+    );
+    const out = res?.catalog_parity_inputs?.[0]?.result;
+    if (!out?.rows) throw new Error('bad_inputs');
+    return out;
+  }
+
   async page(args: CatalogPageArgs): Promise<CatalogPage> {
     const countKey = this.countKey(args);
     const cached = countKey ? await this.cache?.get(countKey) : null;
     const known = cached ? Number(cached) : undefined;
+    const out = await this.fetchPage({ ...args, total: known });
+    // Empty filtered results are not cached, so a newly stocked store shows up at once.
+    if (countKey && known === undefined && out.total > 0) {
+      void this.cache?.set(countKey, String(out.total), { ttlSeconds: COUNT_TTL_S }).catch(() => undefined);
+    }
+    return out;
+  }
+
+  private async fetchPage(args: CatalogPageArgs): Promise<CatalogPage> {
     const res = await withTimeout(
       this.hasura.executeQuery<{ catalog_page: Array<{ result: CatalogPage & { error?: string } }> }>(
         CATALOG_PAGE,
-        { args: { ...args, total: known } }
+        { args }
       ),
       CATALOG_PAGE_TIMEOUT_MS,
       'page'
@@ -113,10 +158,6 @@ export class CatalogIndexService {
     const out = res?.catalog_page?.[0]?.result;
     if (out?.error) throw new Error(out.error);
     if (!out || !Number.isInteger(out.total) || !Array.isArray(out.rows)) throw new Error('bad_page');
-    // Empty filtered results are not cached, so a newly stocked store shows up at once.
-    if (countKey && known === undefined && out.total > 0) {
-      void this.cache?.set(countKey, String(out.total), { ttlSeconds: COUNT_TTL_S }).catch(() => undefined);
-    }
     return out;
   }
 
