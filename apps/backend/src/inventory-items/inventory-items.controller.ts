@@ -59,6 +59,7 @@ import {
 } from './export-stores.util';
 import { DiscoveryRecoveryService } from './discovery/discovery-recovery.service';
 import { resolveDiscoverySort } from './discovery/discovery-sort.util';
+import { clusterPage } from './discovery/similar-clustering';
 import {
   StoreBrowseContextService,
   type StoreBrowseContext,
@@ -91,6 +92,7 @@ interface GetInventoryItemsQueryParams {
   food_only?: string;
   export_only?: string;
   origin_country?: string;
+  cluster_similar?: string;
 }
 
 interface GetInventorySearchSuggestionsQueryParams
@@ -844,6 +846,13 @@ export class InventoryItemsController {
     description:
       'With export_only=true: return export items (with at least one export market) whose home business location is in this ISO-2 country, whatever the viewer market. Public; used by the Exports "From" view and /exports/{cc}. Ignored without export_only.',
   })
+  @ApiQuery({
+    name: 'cluster_similar',
+    required: false,
+    type: Boolean,
+    description:
+      'When true, items of the same category and subcategory are placed next to each other within each page. Applies only to the default sort (recommended, or relevance without discovery_sort_v1) with no search or filters; ignored otherwise.',
+  })
   async getInventoryItems(
     @Query() query: GetInventoryItemsQueryParams
   ): Promise<{
@@ -913,6 +922,7 @@ export class InventoryItemsController {
         catalog_classic: true,
       };
 
+      const cluster = query.cluster_similar === 'true';
       const requestedLimit = processedQuery.limit || 20;
       const clampedLimit = Math.min(Math.max(requestedLimit, 1), 50);
       const hasOrigin = Number.isFinite(oLat) && Number.isFinite(oLng);
@@ -955,7 +965,7 @@ export class InventoryItemsController {
           originCountry: processedQuery.origin_country,
         });
 
-        return await this.catalogCacheService.getOrCompute(
+        const cached = await this.catalogCacheService.getOrCompute(
           cacheKey,
           async () => {
             const startedAt = Date.now();
@@ -977,6 +987,8 @@ export class InventoryItemsController {
             ),
           }
         );
+        // After the cache, so both orders share one entry and comparisons see the ranked order.
+        return cluster && cached?.data ? { ...cached, data: clusterPage(cached.data, processedQuery) } : cached;
       }
 
       // Signed-in viewers and requests with origin_lat/lng skip the per-page response
@@ -990,7 +1002,7 @@ export class InventoryItemsController {
 
       return {
         success: true,
-        data,
+        data: cluster ? clusterPage(data, processedQuery) : data,
         message: 'Inventory items retrieved successfully',
       };
     } catch (error: any) {
