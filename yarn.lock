@@ -8840,6 +8840,14 @@
   dependencies:
     "@types/node" "*"
 
+"@types/compression@^1.8.1":
+  version "1.8.1"
+  resolved "https://registry.yarnpkg.com/@types/compression/-/compression-1.8.1.tgz#57cd1a5c0c585aca56124ab4daef1d254d6f5a7d"
+  integrity sha512-kCFuWS0ebDbmxs0AXYn6e2r2nrGAb5KwQhknjSPSPgJcGd8+HVSILlUyFhGqML2gk39HcG7D1ydW9/qpYkN00Q==
+  dependencies:
+    "@types/express" "*"
+    "@types/node" "*"
+
 "@types/connect-history-api-fallback@^1.5.4":
   version "1.5.4"
   resolved "https://registry.npmjs.org/@types/connect-history-api-fallback/-/connect-history-api-fallback-1.5.4.tgz"
@@ -12051,6 +12059,20 @@ compression@^1.7.4:
     debug "2.6.9"
     negotiator "~0.6.4"
     on-headers "~1.0.2"
+    safe-buffer "5.2.1"
+    vary "~1.1.2"
+
+compression@^1.8.0:
+  version "1.8.2"
+  resolved "https://registry.yarnpkg.com/compression/-/compression-1.8.2.tgz#781397127ae2da00c0c5f7c76bda5b2a9b32a49f"
+  integrity sha512-o8vI5RE5A6EVVOd9o41jKp41aJom+QTEO/Bx8MYNjexMo/Bv2WOjUfZr+aL0WnYSgymUy6zeguqLTsIhV0gMvQ==
+  dependencies:
+    bytes "3.1.2"
+    compressible "~2.0.18"
+    debug "2.6.9"
+    destroy "1.2.0"
+    negotiator "~0.6.4"
+    on-headers "~1.1.0"
     safe-buffer "5.2.1"
     vary "~1.1.2"
 
@@ -19953,6 +19975,11 @@ on-headers@~1.0.2:
   resolved "https://registry.npmjs.org/on-headers/-/on-headers-1.0.2.tgz"
   integrity sha512-pZAE+FJLoyITytdqK0U5s+FIpjN0JP3OzFi/u8Rx+EV5/W+JTWGXG8xFzevE7AjBfDqHv/8vL8qQsIhHnqRkrA==
 
+on-headers@~1.1.0:
+  version "1.1.0"
+  resolved "https://registry.yarnpkg.com/on-headers/-/on-headers-1.1.0.tgz#59da4f91c45f5f989c6e4bcedc5a3b0aed70ff65"
+  integrity sha512-737ZY3yNnXy37FHkQxPzt4UZ2UWPWiCZWLvFZ4fu5cueciegX0zGPnrlY6bwRg4FdQOe9YU8MkmJwGhoMybl8A==
+
 once@^1.3.0, once@^1.4.0:
   version "1.4.0"
   resolved "https://registry.npmjs.org/once/-/once-1.4.0.tgz"
@@ -20863,13 +20890,6 @@ postgres-interval@^1.1.0:
   dependencies:
     xtend "^4.0.0"
 
-posthog-node@6.4.0:
-  version "6.4.0"
-  resolved "https://registry.yarnpkg.com/posthog-node/-/posthog-node-6.4.0.tgz#0bfb279ed7d072003f21d77d477e925270173eb2"
-  integrity sha512-X0GuRBHoUW6RNY+6yYFXUj+oX0iyy5VZN3a+ZwJScHOqzgmYcG0uq4ja5fcwyvdGINuiTGa0CJu+qW1bV8CLLQ==
-  dependencies:
-    "@posthog/core" "^1.70.0"
-
 posthog-js@^1.467.13:
   version "1.467.13"
   resolved "https://registry.yarnpkg.com/posthog-js/-/posthog-js-1.467.13.tgz#243bb812d5a65363162c5fee60afa49f6c035827"
@@ -20884,6 +20904,13 @@ posthog-js@^1.467.13:
     preact "^10.29.3"
     web-vitals "^6.2.1"
     web-vitals-soft-navs "npm:web-vitals@6.2.1"
+
+posthog-node@6.4.0:
+  version "6.4.0"
+  resolved "https://registry.yarnpkg.com/posthog-node/-/posthog-node-6.4.0.tgz#0bfb279ed7d072003f21d77d477e925270173eb2"
+  integrity sha512-X0GuRBHoUW6RNY+6yYFXUj+oX0iyy5VZN3a+ZwJScHOqzgmYcG0uq4ja5fcwyvdGINuiTGa0CJu+qW1bV8CLLQ==
+  dependencies:
+    "@posthog/core" "^1.70.0"
 
 posthog-react-native@^4.61.1:
   version "4.90.1"
