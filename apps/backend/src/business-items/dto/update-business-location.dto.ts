@@ -150,7 +150,7 @@ export class UpdateBusinessLocationDto extends RentalDefaultBufferHoursDto {
   @ApiPropertyOptional({
     enum: COMMISSION_PRICING_MODES,
     description:
-      'Owner-only. How Rendasua item commission is priced for this location: added_to_price (default) or included_in_price.',
+      'Owner-only. How Rendasua item commission is priced for this location: included_in_price (default for new locations) or added_to_price.',
   })
   @IsOptional()
   @IsIn(COMMISSION_PRICING_MODES)

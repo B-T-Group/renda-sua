@@ -157,7 +157,7 @@ describe('Profile add business persona', () => {
         name: 'Chez Samuel',
         main_interest: 'sell_items',
         is_restaurant: false,
-        commission_pricing_mode: 'added_to_price',
+        commission_pricing_mode: 'included_in_price',
       })
     );
     // Regression: the success path called an undefined setBusinessName.

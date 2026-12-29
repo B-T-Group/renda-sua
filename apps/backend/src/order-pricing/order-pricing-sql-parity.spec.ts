@@ -69,4 +69,20 @@ describe('net pricing SQL parity', () => {
     expect(modeDown).toContain('DROP TRIGGER IF EXISTS trg_business_locations_refresh_buyer_prices_mode');
     expect(modeDown).toContain('DROP COLUMN IF EXISTS commission_pricing_mode');
   });
+
+  it('new migration defaults NEW business locations to included_in_price without updating existing rows', () => {
+    const dir = join(MIGRATIONS, '20261229041500_default_new_locations_commission_included');
+    const up = readFileSync(join(dir, 'up.sql'), 'utf8');
+    const down = readFileSync(join(dir, 'down.sql'), 'utf8');
+    expect(up).toContain(
+      `ALTER COLUMN commission_pricing_mode SET DEFAULT '${COMMISSION_PRICING_MODE_INCLUDED}'`
+    );
+    expect(up).toContain('ALTER TABLE public.business_locations');
+    expect(up).not.toMatch(/UPDATE\s+public\.business_locations/i);
+    expect(up).not.toContain('ALTER TABLE public.orders');
+    expect(down).toContain(
+      `ALTER COLUMN commission_pricing_mode SET DEFAULT '${COMMISSION_PRICING_MODE_ADDED}'`
+    );
+    expect(down).not.toMatch(/UPDATE\s+public\.business_locations/i);
+  });
 });

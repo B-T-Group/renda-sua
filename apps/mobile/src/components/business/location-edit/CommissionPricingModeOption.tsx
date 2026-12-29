@@ -221,11 +221,6 @@ export function CommissionPricingModeOption({
           <Text variant="titleSmall" style={[styles.bold, styles.flex, { color: colors.text.primary }]}>
             {t('business.locations.commissionMode.addedTitle', 'Added to buyer price')}
           </Text>
-          <View style={[styles.defaultBadge, { backgroundColor: colors.primarySubtle }]}>
-            <Text variant="labelSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
-              {t('business.locations.commissionMode.defaultBadge', 'Default')}
-            </Text>
-          </View>
         </View>
         <Text variant="bodySmall" style={[styles.optionDesc, { color: colors.text.secondary }]}>
           {t(
@@ -270,6 +265,11 @@ export function CommissionPricingModeOption({
           <Text variant="titleSmall" style={[styles.bold, styles.flex, { color: colors.text.primary }]}>
             {t('business.locations.commissionMode.includedTitle', 'Included in your price')}
           </Text>
+          <View style={[styles.defaultBadge, { backgroundColor: colors.primarySubtle }]}>
+            <Text variant="labelSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
+              {t('business.locations.commissionMode.defaultBadge', 'Default')}
+            </Text>
+          </View>
         </View>
         <Text variant="bodySmall" style={[styles.optionDesc, { color: colors.text.secondary }]}>
           {t(

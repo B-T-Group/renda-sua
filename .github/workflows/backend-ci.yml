@@ -85,6 +85,16 @@ jobs:
           PGDATABASE: postgres
         run: npx nx test backend --testPathPattern=money.qa.pg --skip-nx-cache --verbose
 
+      - name: Catalog index Postgres specs
+        env:
+          CATALOG_INDEX_PG: '1'
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          PGDATABASE: postgres
+        run: npx nx test backend --testPathPattern='catalog-index/.*\.pg\.spec' --skip-nx-cache
+
   unit:
     runs-on: ubuntu-latest
     steps:
@@ -101,7 +111,7 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Decline refund and ranking unit specs
-        run: npx nx test backend --testPathPattern='rentals/(pickup-decline|decline-ranking)|notifications/rental-push.messages.spec' --testPathIgnorePatterns=money.qa.pg --testPathIgnorePatterns=pickup-decline.live-schema --skip-nx-cache
+        run: npx nx test backend --testPathPattern='rentals/(pickup-decline|decline-ranking)|notifications/rental-push.messages.spec|inventory-items/catalog-index/' --testPathIgnorePatterns=money.qa.pg --testPathIgnorePatterns=pickup-decline.live-schema --skip-nx-cache
 
   backend-build:
     runs-on: ubuntu-latest
@@ -208,7 +218,7 @@ jobs:
         env:
           HASURA_GRAPHQL_URL: http://127.0.0.1:8080/v1/graphql
           HASURA_GRAPHQL_ADMIN_SECRET: myadminsecretkey
-        run: npx nx test backend --testPathPattern=pickup-decline.live-schema --skip-nx-cache
+        run: npx nx test backend --testPathPattern='pickup-decline.live-schema|catalog-index.live-schema' --skip-nx-cache
 
   rentals:
     runs-on: ubuntu-latest
