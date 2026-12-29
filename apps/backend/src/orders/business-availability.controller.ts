@@ -4,13 +4,16 @@ import {
   Get,
   HttpException,
   HttpStatus,
+  Optional,
   Param,
+  Patch,
   Post,
   Put,
   Query,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { MerchantPresenceService } from '../merchant-presence/merchant-presence.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { GeoScopeService } from '../rbac/geo-scope.service';
 import { PlatformPermissions } from '../rbac/platform-permissions';
@@ -24,7 +27,8 @@ export class BusinessAvailabilityController {
   constructor(
     private readonly orderAcceptanceService: OrderAcceptanceService,
     private readonly hasuraUserService: HasuraUserService,
-    private readonly geo: GeoScopeService
+    private readonly geo: GeoScopeService,
+    @Optional() private readonly presence?: MerchantPresenceService
   ) {}
 
   private async requireBusinessId(): Promise<string> {
@@ -46,7 +50,45 @@ export class BusinessAvailabilityController {
   @ApiOperation({ summary: 'Get reliability KPIs for the current business' })
   async getMyReliability() {
     const businessId = await this.requireBusinessId();
-    return this.orderAcceptanceService.getReliability(businessId);
+    if (!this.presence) {
+      return this.orderAcceptanceService.getReliability(businessId);
+    }
+    const [reliability, visible] = await Promise.all([
+      this.orderAcceptanceService.getReliability(businessId),
+      this.presence.isVisible(businessId),
+    ]);
+    return visible === null
+      ? reliability
+      : { ...reliability, presence_visible: visible };
+  }
+
+  @Patch('business/presence')
+  @ApiOperation({
+    summary: 'Show or hide the current business activity to customers (owner only)',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['visible'],
+      properties: { visible: { type: 'boolean' } },
+    },
+  })
+  async updatePresence(@Body() body: { visible?: boolean }) {
+    const businessId = await this.requireBusinessId();
+    if (this.hasuraUserService.resolveContext().activeDelegation) {
+      throw new HttpException(
+        'Only the business owner can change activity visibility',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    if (typeof body?.visible !== 'boolean') {
+      throw new HttpException('visible must be a boolean', HttpStatus.BAD_REQUEST);
+    }
+    if (!this.presence) {
+      throw new HttpException('Unavailable', HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    const visible = await this.presence.setVisible(businessId, body.visible);
+    return { success: true, presence_visible: visible };
   }
 
   @Get('admin/businesses/reliability')

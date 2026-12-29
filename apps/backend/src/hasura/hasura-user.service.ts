@@ -28,6 +28,7 @@ import { isPersonaId, type PersonaId } from '../users/persona.types';
 import { normalizeAgentLocationTrackingConsent } from '../agents/agent-location-consent.util';
 import type { AgentLocationTrackingConsent } from '../agents/dto/update-location-tracking-consent.dto';
 import { requireAuthUserUuid } from '../common/uuid.util';
+import { recordMerchantActivity } from '../merchant-presence/merchant-activity';
 import { HasuraSystemService } from './hasura-system.service';
 import {
   formatHasuraNetworkError,
@@ -955,6 +956,17 @@ export class HasuraUserService {
         activePersona
       );
       user.addresses = addresses as Addresses[];
+
+      // Only the caller's own business, and only while acting as its owner.
+      if (
+        activePersona === 'business' &&
+        user.business?.id &&
+        !resolved.activeDelegation &&
+        !resolved.skipPresence &&
+        !this.resolveContext().skipPresence
+      ) {
+        recordMerchantActivity({ businessId: user.business.id });
+      }
 
       return user;
     } catch (error: any) {

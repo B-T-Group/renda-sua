@@ -15,6 +15,8 @@ export interface RequestContext {
   jwtDefaultRole?: PersonaId;
   jwtAllowedRoles?: PersonaId[];
   requestId?: string;
+  /** Background, timer-driven or staff request: not merchant activity. */
+  skipPresence?: boolean;
 }
 
 export function emptyRequestContext(

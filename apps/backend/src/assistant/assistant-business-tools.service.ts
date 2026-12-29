@@ -1,4 +1,5 @@
 import type { Tool } from '@aws-sdk/client-bedrock-runtime';
+import { recordMerchantActivity } from '../merchant-presence/merchant-activity';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { firstImage, formatPrice } from './assistant-cards';
 import type {
@@ -47,6 +48,9 @@ export class AssistantBusinessToolsService {
       return Promise.resolve({ content: 'No business profile is linked to this account.' });
     }
     const businessId = identity.businessId;
+    if (identity.isVerified && BUSINESS_TOOLS.has(name)) {
+      recordMerchantActivity({ businessId });
+    }
     if (name === 'get_my_business_summary') return this.summary(businessId);
     if (name === 'get_my_business_orders') return this.orders(businessId);
     if (name === 'get_my_catalog_summary') return this.catalog(businessId);
