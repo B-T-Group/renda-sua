@@ -260,6 +260,107 @@ describe('CountryOnboardingWizardService', () => {
     });
   });
 
+  describe('supported_country_states schema regression', () => {
+    // Columns in the production table. state_code was dropped by migration
+    // 1760277027624, together with UNIQUE (country_code, state_code).
+    const columns = new Set([
+      'id', 'country_code', 'country_name', 'state_name', 'currency_code',
+      'service_status', 'delivery_enabled', 'launch_date', 'created_at',
+      'updated_at', 'created_by', 'updated_by', 'state_key',
+    ]);
+    const existingRegion = {
+      id: 'region-1',
+      state_name: 'Dakar',
+      currency_code: 'XOF',
+      service_status: 'inactive',
+      delivery_enabled: false,
+    };
+
+    const installSchemaMock = (mockFn: jest.Mock) => {
+      const fallback = mockFn.getMockImplementation()!;
+      mockFn.mockImplementation(async (sql: string, params?: unknown[]) => {
+        if (sql.includes('public.supported_country_states')) {
+          if (/\bstate_code\b/.test(sql)) {
+            throw new Error('column "state_code" does not exist');
+          }
+          if (/ON CONFLICT/i.test(sql)) {
+            throw new Error('no unique or exclusion constraint matching the ON CONFLICT specification');
+          }
+          const referenced = Array.from(sql.matchAll(/\$(\d+)/g), (m) => Number(m[1]));
+          expect(Array.from(new Set(referenced)).sort((x, y) => x - y)).toEqual(
+            (params ?? []).map((_, i) => i + 1)
+          );
+          if (sql.trim().startsWith('SELECT')) {
+            const selected = sql.match(/SELECT([\s\S]*?)FROM/)![1].split(',').map((c) => c.trim());
+            for (const c of selected) expect(columns.has(c)).toBe(true);
+            return [existingRegion];
+          }
+          if (sql.includes('UPDATE public.supported_country_states')) {
+            return params?.[2] === existingRegion.state_name ? [{ region_id: existingRegion.id }] : [];
+          }
+          const inserted = sql.match(/INSERT INTO public\.supported_country_states\s*\(([\s\S]*?)\)/)![1]
+            .split(',').map((c) => c.trim());
+          for (const c of inserted) {
+            expect(columns.has(c)).toBe(true);
+            expect(c).not.toBe('state_key');
+          }
+          return [];
+        }
+        return fallback(sql, params);
+      });
+    };
+
+    it('previews an existing country using state_name without writing', async () => {
+      installSchemaMock(dbQuery);
+      const res = await service.onboardCountry(
+        makeSenegalInput({ regions: ['Dakar'] }),
+        'super-1'
+      );
+      expect(res.dryRun).toBe(true);
+      expect(res.diffRows.find((r) => r.id === 'regions')).toMatchObject({
+        action: 'Keep existing',
+        before: '1 existing regions',
+      });
+      expect(db.transaction).not.toHaveBeenCalled();
+    });
+
+    it.each(['preserve', 'update'] as const)(
+      'commits regions by state_name with the %s policy',
+      async (existingPolicy) => {
+        installSchemaMock(dbQuery);
+        installSchemaMock(txQuery);
+        const region = 'A'.repeat(75);
+        const input = makeSenegalInput({
+          existingPolicy,
+          launchStatus: 'live',
+          regions: ['Dakar', region],
+        });
+        const preview = await service.onboardCountry(input, '');
+        const commit = await service.onboardCountry(
+          { ...input, dryRun: false, previewToken: preview.previewToken },
+          '',
+          'schema-' + existingPolicy
+        );
+        expect(commit.dryRun).toBe(false);
+
+        const regionCalls = txQuery.mock.calls.filter(([sql]) =>
+          String(sql).includes('public.supported_country_states')
+        );
+        const updates = regionCalls.filter(([sql]) => String(sql).includes('UPDATE public.'));
+        const inserts = regionCalls.filter(([sql]) => String(sql).includes('INSERT INTO public.'));
+        expect(updates).toHaveLength(existingPolicy === 'update' ? 2 : 0);
+        expect(inserts.map(([, params]) => params[2])).toEqual(
+          existingPolicy === 'update' ? [region] : ['Dakar', region]
+        );
+        for (const [sql, params] of inserts) {
+          expect(sql).toContain('WHERE NOT EXISTS');
+          expect(sql).toContain('LOWER(TRIM(state_name)) = LOWER(TRIM($3::text))');
+          expect(params).toEqual(['SN', 'Senegal', params[2], 'XOF', 'active', false, true, null]);
+        }
+      }
+    );
+  });
+
   describe('commit, idempotency, and cache invalidation', () => {
     it('requires Idempotency-Key and previewToken when dryRun is false', async () => {
       await expect(
