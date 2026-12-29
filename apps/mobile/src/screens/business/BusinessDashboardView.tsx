@@ -406,6 +406,7 @@ export function BusinessDashboardView(props: Props) {
       salesToday={aggregates?.salesToday}
       ordersToday={aggregates?.ordersToday}
       views7d={aggregates?.totalProductViews}
+      likes={aggregates?.totalItemLikes}
       currency={currency}
       loading={aggregatesLoading && !aggregates}
       onPress={onOpenInsights}

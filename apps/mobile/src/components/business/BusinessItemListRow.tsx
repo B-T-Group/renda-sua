@@ -16,6 +16,7 @@ import {
   type ItemListStatus,
 } from '../../utils/items/itemListRow';
 import { FoodSoldOutToggle } from './food/FoodSoldOutToggle';
+import { ItemEngagementLine } from './ItemEngagementLine';
 
 const THUMB = 60;
 
@@ -213,6 +214,13 @@ export function BusinessItemListRow({
                 ) : null}
               </View>
             ) : null}
+            <ItemEngagementLine
+              likesCount={item.likes_count}
+              avgRating={item.avg_rating}
+              ratingCount={item.rating_count}
+              style={{ marginTop: spacing.xs }}
+              testID={`item-list-engagement-${item.id}`}
+            />
             {declinedReason ? (
               <Text
                 variant="bodySmall"

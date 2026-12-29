@@ -6,6 +6,7 @@ import { StatusPill } from '@/components/common/StatusPill';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { BusinessCatalogItem } from '@/types/business/items';
 import { itemThumbUrl } from '@/utils/businessItemUtils';
+import { ItemEngagementLine } from '@/components/business/ItemEngagementLine';
 import {
   canToggleItemActive,
   itemModerationColors,
@@ -73,6 +74,13 @@ export function ItemHubHeader({ item, visible, toggling = false, onToggleVisible
               <StatusPill compact label={`${t('business.items.sku', 'SKU')} ${item.sku}`} backgroundColor={colors.divider} textColor={colors.text.secondary} />
             ) : null}
           </View>
+          <ItemEngagementLine
+            likesCount={item.likes_count}
+            avgRating={item.avg_rating}
+            ratingCount={item.rating_count}
+            style={{ marginTop: spacing.xs }}
+            testID="item-hub-engagement"
+          />
         </View>
       </View>
       <View
