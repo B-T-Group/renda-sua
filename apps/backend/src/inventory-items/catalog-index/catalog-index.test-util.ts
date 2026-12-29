@@ -5,7 +5,10 @@ import { Client } from 'pg';
 
 /** Test-only: minimal source schema plus the committed catalog migrations. */
 const MIGRATIONS = join(__dirname, '../../../../hasura/migrations/Rendasua');
-export const CATALOG_MIGRATIONS = ['20261229060000_catalog_listings_read_model'];
+export const CATALOG_MIGRATIONS = [
+  '20261229060000_catalog_listings_read_model',
+  '20261229070000_catalog_page_function',
+];
 export const migrationSql = (name: string, dir: 'up' | 'down' = 'up') =>
   readFileSync(join(MIGRATIONS, name, `${dir}.sql`), 'utf8');
 

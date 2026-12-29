@@ -21,6 +21,14 @@ const url = process.env.HASURA_GRAPHQL_URL;
     expect(body.data.catalog_sync_tick[0].result.locked).toBe(false);
   });
 
+  it('runs catalog_page', async () => {
+    const body = await call(documents.CATALOG_PAGE, { args: { country: 'CM', sort: 'recommended', limit: 5, category: 'a' } });
+    expect(body.errors).toBeUndefined();
+    expect(body.data.catalog_page[0].result).toEqual({ total: 0, rows: [] });
+    const hidden = await call(documents.CATALOG_PAGE, { args: { country: 'CM' } }, 'user');
+    expect(hidden.errors).toBeDefined();
+  });
+
   it('is hidden from client roles', async () => {
     for (const role of ['user', 'business', 'client']) {
       const body = await call(documents.CATALOG_SYNC_TICK, { batch: 10 }, role);
