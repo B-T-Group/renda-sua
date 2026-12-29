@@ -77,7 +77,9 @@ export type NotificationType =
   | 'reel.followed_store'
   | 'reel.comment.reply'
   | 'restock.alert'
-  | 'restock.digest';
+  | 'restock.digest'
+  | 'referral_bounty.launched'
+  | 'referral_bounty.settled';
 
 export type NotificationPreferenceCategory =
   | 'order_updates'

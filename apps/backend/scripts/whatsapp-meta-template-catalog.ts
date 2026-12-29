@@ -512,6 +512,76 @@ Statut de la commande {{1}} : {{2}}.
 Vous recevrez d'autres mises à jour ici si quelque chose change.`,
     },
   },
+  {
+    kind: 'content',
+    name: 'rs_referral_bounty',
+    category: 'MARKETING',
+    exampleValues: ['5,000 FCFA', 'Amina', 'K7M4QX', '5', '5,000 FCFA', '31 January 2027'],
+    button: {
+      text: { en: 'Open in app', fr: 'Ouvrir dans l’app' },
+      url: `${APP}/app/referral-bonus/{{1}}`,
+      dynamic: true,
+    },
+    body: {
+      en: `Earn {{1}} for every business you bring to Rendasua! Your network can pay off, {{2}}. 🚀
+
+Know a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.
+
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.
+
+⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
+
+Update Rendasua to the latest version, then tap below to see how it works.
+
+Terms apply. Reply STOP to opt out.`,
+      fr: `Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua\u00a0! Votre réseau peut vous rapporter, {{2}}. 🚀
+
+Vous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne\u00a0? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.
+
+Le commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+
+⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
+
+Mettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.
+
+Conditions applicables. Répondez STOP pour vous désabonner.`,
+    },
+  },
+  {
+    kind: 'content',
+    name: 'rs_referral_bounty_business',
+    category: 'MARKETING',
+    exampleValues: ['5,000 FCFA', 'Amina', 'K7M4QX', '5', '5,000 FCFA', '31 January 2027'],
+    button: {
+      text: { en: 'Open in app', fr: 'Ouvrir dans l’app' },
+      url: `${APP}/app/business-referral-bonus/{{1}}`,
+      dynamic: true,
+    },
+    body: {
+      en: `Your business can earn {{1}} for every other business you bring to Rendasua, {{2}}! 🚀
+
+Know a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.
+
+They sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.
+
+⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.
+
+Update Rendasua to the latest version, then tap below to see how it works.
+
+Terms apply. Reply STOP to opt out.`,
+      fr: `Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur Rendasua, {{2}}\u00a0! 🚀
+
+Vous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne\u00a0? Recommandez-lui Rendasua et partagez votre code *{{3}}*.
+
+Il s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.
+
+⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.
+
+Mettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.
+
+Conditions applicables. Répondez STOP pour vous désabonner.`,
+    },
+  },
 ];
 
 function authTemplate(name: string): AuthTemplate {

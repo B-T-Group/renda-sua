@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 import { loadExpoNotifications } from '../services/expoNotificationsLoader';
 import { useStore } from '../stores/RootStore';
 import { parseAdminBroadcastFromNotification } from '../utils/parseAdminBroadcastPayload';
+import { referralBonusUrl } from '../utils/referralBonus';
+import { enqueueAppDeepLink } from './useAppDeepLinkNavigation';
 
 /**
  * Opens AdminBroadcastOverlay when the user taps an admin broadcast push.
@@ -41,6 +43,12 @@ export function useAdminBroadcastNotifications(navReady: boolean): void {
       }) => {
         const parsed = parseAdminBroadcastFromNotification(content);
         if (!parsed) return;
+        // The broadcast copy is the update prompt for older apps.
+        const bonusUrl = referralBonusUrl(content.data?.referralBountyPath);
+        if (bonusUrl) {
+          enqueueAppDeepLink(bonusUrl);
+          return;
+        }
         if (!canShowRef.current) {
           adminBroadcast.queuePending(parsed);
           return;

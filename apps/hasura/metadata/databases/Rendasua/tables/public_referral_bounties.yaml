@@ -1,0 +1,16 @@
+table:
+  name: referral_bounties
+  schema: public
+object_relationships:
+  - name: campaign
+    using:
+      foreign_key_constraint_on: campaign_id
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
+  - name: referrer
+    using:
+      foreign_key_constraint_on: referrer_user_id
+  - name: agent
+    using:
+      foreign_key_constraint_on: agent_id

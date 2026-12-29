@@ -94,6 +94,7 @@ import { UsersModule } from '../users/users.module';
 import { ThreadsModule } from '../threads/threads.module';
 import { BusinessReferralPayoutsModule } from '../business-referral-payouts/business-referral-payouts.module';
 import { PaymentProgramsModule } from '../payment-programs/payment-programs.module';
+import { ReferralBountiesModule } from '../referral-bounties/referral-bounties.module';
 import { RepresentativeCompensationModule } from '../representative-compensation/representative-compensation.module';
 import { RepresentativeCommissionModule } from '../representative-commission/representative-commission.module';
 import { CreditsModule } from '../credits/credits.module';
@@ -253,6 +254,7 @@ import { AppService } from './app.service';
     ThreadsModule,
     BusinessReferralPayoutsModule,
     PaymentProgramsModule,
+    ReferralBountiesModule,
     RepresentativeCompensationModule,
     RepresentativeCommissionModule,
     CreditsModule,

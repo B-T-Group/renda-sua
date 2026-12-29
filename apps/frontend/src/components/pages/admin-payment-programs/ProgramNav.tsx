@@ -1,5 +1,4 @@
 import { Box, Tab, Tabs } from '@mui/material';
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -42,6 +41,11 @@ const SUPPORTING = [
     id: 'campaigns',
     key: 'admin.paymentPrograms.campaigns',
     fallback: 'Campaigns',
+  },
+  {
+    id: 'referral-bonuses',
+    key: 'referralBonusAdmin.title',
+    fallback: 'Referral bonuses',
   },
 ] as const;
 

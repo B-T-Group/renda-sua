@@ -478,6 +478,7 @@ export type BusinessRootStackParamList = {
   AdminPerformance: undefined;
   BusinessReferralReview: { businessId: string };
   BusinessReferredBusinesses: undefined;
+  ReferralBonus: { campaignId: string };
   AdminUsers: undefined;
   AdminBroadcasts: undefined;
   AdminDedicatedAgents: undefined;

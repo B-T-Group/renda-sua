@@ -52,6 +52,8 @@ const TEMPLATE_NAMES: Record<string, { en: string; fr: string }> = {
     fr: 'rs_recipient_order_update',
   },
   restock_alert: { en: 'rs_restock_alert', fr: 'rs_restock_alert' },
+  referral_bounty_launch: { en: 'rs_referral_bounty', fr: 'rs_referral_bounty' },
+  referral_bounty_launch_business: { en: 'rs_referral_bounty_business', fr: 'rs_referral_bounty_business' },
 };
 
 /** Ordered body variables per template (Meta positional params). */
@@ -77,6 +79,8 @@ const BODY_VARS: Record<string, string[]> = {
   recipient_confirm_delivery: ['recipientName', 'payerName'],
   recipient_order_update: ['orderNumber', 'statusLabel'],
   restock_alert: ['itemName', 'storeName'],
+  referral_bounty_launch: ['amount', 'name', 'code', 'minItems', 'payoutAmount', 'deadline'],
+  referral_bounty_launch_business: ['amount', 'name', 'code', 'minItems', 'payoutAmount', 'deadline'],
 };
 
 /**
@@ -99,6 +103,8 @@ const TEMPLATE_CATEGORIES: Record<string, WhatsAppTemplateCategory> = {
   delivery_pin: 'AUTHENTICATION',
   order_offer_agent: 'MARKETING',
   restock_alert: 'MARKETING',
+  referral_bounty_launch: 'MARKETING',
+  referral_bounty_launch_business: 'MARKETING',
 };
 
 /** Static URL buttons (no send-time {{1}}). Auth / no-CTA templates skip URL params. */

@@ -1,0 +1,369 @@
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { DatabaseService } from '../database/database.service';
+import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
+import { ReferralBountyEngine, loadFacts, type BountyRow } from './referral-bounty.engine';
+import { ReferralBountyNotifier, type ReferrerProfile } from './referral-bounty.notifier';
+import {
+  DEFAULT_PUSH_COPY,
+  PAYOUT_MARKETS,
+  evaluateReferral,
+  isCampaignOpen,
+  maskPhone,
+  validateCampaignInput,
+  type BountyPersona,
+  type CampaignInput,
+  type CampaignRow,
+  type ReferralFacts,
+} from './referral-bounty.policy';
+import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRER_PROFILE } from './referral-bounty.sql';
+
+const iso = (t: Date | string | null) => (t ? new Date(t).toISOString() : null);
+
+function publicState(c: CampaignRow, now = new Date()) {
+  if (c.status === 'ended') return { state: 'ended', endReason: c.end_reason };
+  if (c.status === 'draft') return { state: 'draft', endReason: null };
+  if (now.getTime() > new Date(c.ends_at).getTime()) return { state: 'ended', endReason: 'expired' };
+  return { state: isCampaignOpen(c, now) ? 'live' : 'scheduled', endReason: null };
+}
+
+function terms(c: CampaignRow) {
+  return {
+    id: c.id,
+    countryCode: c.country_code,
+    timezone: c.timezone,
+    currency: c.currency,
+    amount: Number(c.bounty_amount),
+    minItems: c.min_items,
+    maxPerReferrer: c.max_bounties_per_referrer,
+    startsAt: iso(c.starts_at),
+    endsAt: iso(c.ends_at),
+    ...publicState(c),
+  };
+}
+
+function adminView(c: CampaignRow) {
+  return {
+    ...terms(c),
+    name: c.name,
+    status: c.status,
+    personas: c.personas,
+    budget: Number(c.budget_amount),
+    committed: Number(c.committed_amount),
+    whatsappEnabled: c.whatsapp_enabled,
+    pushTitleEn: c.push_title_en,
+    pushBodyEn: c.push_body_en,
+    pushTitleFr: c.push_title_fr,
+    pushBodyFr: c.push_body_fr,
+    businessPushTitleEn: c.business_push_title_en,
+    businessPushBodyEn: c.business_push_body_en,
+    businessPushTitleFr: c.business_push_title_fr,
+    businessPushBodyFr: c.business_push_body_fr,
+    launchedAt: iso(c.launched_at),
+    announcedAt: iso(c.announced_at),
+    endedAt: iso(c.ended_at),
+  };
+}
+
+const WRITABLE = `name, country_code, timezone, personas, currency, bounty_amount, budget_amount, min_items,
+  max_bounties_per_referrer, whatsapp_enabled, starts_at, ends_at,
+  push_title_en, push_body_en, push_title_fr, push_body_fr,
+  business_push_title_en, business_push_body_en, business_push_title_fr, business_push_body_fr`;
+
+@Injectable()
+export class ReferralBountyService {
+  private readonly logger = new Logger(ReferralBountyService.name);
+
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly engine: ReferralBountyEngine,
+    private readonly notifier: ReferralBountyNotifier,
+    private readonly mobilePayments: MobilePaymentsService
+  ) {}
+
+  private query = <T extends Record<string, any>>(t: string, p?: unknown[]) => this.db.query<T>(t, p);
+
+  // ---------- admin ----------
+
+  private async markets() {
+    const rows = await this.db.query<{ code: string; name: string; currency: string; timezone: string | null }>(
+      `SELECT trim(country_code::text) AS code, country_name AS name, default_currency AS currency, timezone
+       FROM public.country_onboarding_configs
+       WHERE payment_rail = 'mobile_money' AND launch_status = 'live'
+       ORDER BY country_name`
+    );
+    const out: Array<{ code: string; name: string; currency: string; timezone: string }> = [];
+    for (const m of rows) {
+      if (PAYOUT_MARKETS[m.code] !== m.currency) continue;
+      const provider = await this.mobilePayments.getProviderForCountry(m.code);
+      if ((provider === 'fedapay') !== (m.currency === 'XOF')) continue;
+      out.push({ ...m, timezone: m.timezone || 'UTC' });
+    }
+    return out;
+  }
+
+  async setup() {
+    return { markets: await this.markets(), defaults: DEFAULT_PUSH_COPY };
+  }
+
+  async audience(countryCode: string, personas: BountyPersona[]) {
+    const rows = await this.db.query<{ persona: BountyPersona; n: number }>(COUNT_AUDIENCE, [countryCode, personas]);
+    const count = (p: BountyPersona) => rows.find((r) => r.persona === p)?.n ?? 0;
+    return { agents: count('agent'), businesses: count('business'), total: count('agent') + count('business') };
+  }
+
+  async list() {
+    const rows = await this.db.query<CampaignRow>(
+      `SELECT ${CAMPAIGN_COLUMNS} FROM public.referral_bounty_campaigns ORDER BY created_at DESC LIMIT 100`
+    );
+    return rows.map(adminView);
+  }
+
+  private async get(id: string): Promise<CampaignRow> {
+    const [c] = await this.db.query<CampaignRow>(GET_CAMPAIGN, [id]);
+    if (!c) throw new NotFoundException('Campaign not found');
+    return c;
+  }
+
+  private async values(i: CampaignInput): Promise<unknown[]> {
+    const error = validateCampaignInput(i, new Date());
+    if (error) throw new BadRequestException(error);
+    const market = (await this.markets()).find((m) => m.code === i.countryCode);
+    if (!market) throw new BadRequestException('This market has no Mobile Money payouts');
+    return [
+      i.name.trim(), market.code, market.timezone, [...new Set(i.personas)], market.currency,
+      i.bountyAmount, i.budgetAmount, i.minItems, i.maxBountiesPerReferrer ?? null,
+      i.whatsappEnabled, i.startsAt, i.endsAt,
+      ...[i.pushTitleEn, i.pushBodyEn, i.pushTitleFr, i.pushBodyFr,
+        i.businessPushTitleEn, i.businessPushBodyEn, i.businessPushTitleFr, i.businessPushBodyFr].map((t) => t.trim()),
+    ];
+  }
+
+  async create(input: CampaignInput, actorId: string) {
+    const v = await this.values(input);
+    const [c] = await this.db.query<CampaignRow>(
+      `INSERT INTO public.referral_bounty_campaigns (${WRITABLE}, created_by)
+       VALUES (${[...v, actorId].map((_, k) => `$${k + 1}`).join(', ')}) RETURNING ${CAMPAIGN_COLUMNS}`,
+      [...v, actorId]
+    );
+    return adminView(c);
+  }
+
+  /** Terms are frozen once launched. */
+  async update(id: string, input: CampaignInput) {
+    const v = await this.values(input);
+    const set = WRITABLE.split(',').map((col, k) => `${col.trim()} = $${k + 1}`).join(', ');
+    const [c] = await this.db.query<CampaignRow>(
+      `UPDATE public.referral_bounty_campaigns SET ${set}, updated_at = now()
+       WHERE id = $${v.length + 1} AND status = 'draft' RETURNING ${CAMPAIGN_COLUMNS}`,
+      [...v, id]
+    );
+    if (!c) throw new ConflictException('Only draft campaigns can be edited');
+    return adminView(c);
+  }
+
+  async remove(id: string) {
+    const rows = await this.db.query(
+      `DELETE FROM public.referral_bounty_campaigns WHERE id = $1 AND status = 'draft' RETURNING id`,
+      [id]
+    );
+    if (!rows.length) throw new ConflictException('Only draft campaigns can be deleted');
+    return { deleted: true };
+  }
+
+  async launch(id: string, actorId: string) {
+    const draft = await this.get(id);
+    if (draft.status !== 'draft') throw new ConflictException('Campaign was already launched');
+    if (new Date(draft.ends_at).getTime() <= Date.now()) throw new BadRequestException('End must be in the future');
+    if (!(await this.markets()).some((m) => m.code === draft.country_code)) {
+      throw new BadRequestException('This market has no Mobile Money payouts');
+    }
+    const hq = await this.db.query(
+      `SELECT 1 FROM public.accounts a JOIN public.users u ON u.id = a.user_id
+       WHERE u.email = 'hq@rendasua.com' AND a.currency::text = $1 AND a.business_location_id IS NULL`,
+      [draft.currency]
+    );
+    if (!hq.length) throw new BadRequestException(`No Rendasua HQ wallet exists in ${draft.currency}`);
+    let c: CampaignRow | undefined;
+    try {
+      // Never retroactive: referrals made before launch do not count.
+      [c] = await this.db.query<CampaignRow>(
+        `UPDATE public.referral_bounty_campaigns
+         SET status = 'launched', launched_at = now(), launched_by = $2,
+             starts_at = GREATEST(starts_at, now()), updated_at = now()
+         WHERE id = $1 AND status = 'draft' AND ends_at > now() RETURNING ${CAMPAIGN_COLUMNS}`,
+        [id, actorId]
+      );
+    } catch (error: any) {
+      if (error?.code === '23505') throw new ConflictException('Another referral bonus campaign is already launched in this market');
+      throw error;
+    }
+    if (!c) throw new ConflictException('Campaign can no longer be launched');
+    this.background(this.notifier.announce(c.id));
+    return adminView(c);
+  }
+
+  /** Stops new bounties. Bounties already reserved are still paid. */
+  async stop(id: string) {
+    const [c] = await this.db.query<CampaignRow>(
+      `UPDATE public.referral_bounty_campaigns
+       SET status = 'ended', end_reason = 'stopped', ended_at = now(), updated_at = now()
+       WHERE id = $1 AND status = 'launched' RETURNING ${CAMPAIGN_COLUMNS}`,
+      [id]
+    );
+    if (!c) throw new ConflictException('Campaign is not running');
+    return adminView(c);
+  }
+
+  private background(work: Promise<unknown>) {
+    work.catch((e) => this.logger.error(`Referral bounty background task failed: ${e?.message ?? e}`));
+  }
+
+  async detail(id: string) {
+    const c = await this.get(id);
+    if (c.status === 'draft') return { campaign: adminView(c), referrals: [], notifications: null };
+    const [facts, bounties, [notifications]] = await Promise.all([
+      loadFacts(this.query, c),
+      this.db.query<BountyRow>(`SELECT ${BOUNTY_COLUMNS} FROM public.referral_bounties WHERE campaign_id = $1`, [id]),
+      this.db.query(
+        `SELECT count(*)::int AS total,
+           count(*) FILTER (WHERE push_status = 'sent')::int AS "pushSent",
+           count(*) FILTER (WHERE whatsapp_status = 'sent')::int AS "whatsappSent",
+           count(*) FILTER (WHERE whatsapp_status = 'failed')::int AS "whatsappFailed"
+         FROM public.referral_bounty_notifications WHERE campaign_id = $1`,
+        [id]
+      ),
+    ]);
+    const byBusiness = new Map(bounties.map((b) => [b.business_id, b]));
+    const shown = facts.filter((f) => byBusiness.has(f.business_id) || c.personas.includes(f.referrer_persona));
+    const ids = [...new Set(shown.map((f) => f.referrer_user_id))];
+    const people = await this.db.query<{ id: string; name: string }>(
+      `SELECT u.id, COALESCE(NULLIF(trim(concat_ws(' ', u.first_name, u.last_name)), ''), b.name, '') AS name
+       FROM public.users u LEFT JOIN public.businesses b ON b.user_id = u.id WHERE u.id = ANY ($1::uuid[])`,
+      [ids]
+    );
+    const names = new Map(people.map((p) => [p.id, p.name]));
+    const counts = new Map<string, number>();
+    for (const b of bounties) counts.set(b.referrer_user_id, (counts.get(b.referrer_user_id) ?? 0) + 1);
+    return {
+      campaign: adminView(c),
+      notifications,
+      referrals: shown.map((f) => {
+        const b = byBusiness.get(f.business_id);
+        return {
+          ...this.referralView(c, f, b, counts.get(f.referrer_user_id) ?? 0),
+          referrerUserId: f.referrer_user_id,
+          referrerName: names.get(f.referrer_user_id) ?? '',
+          referrerPersona: f.referrer_persona,
+          reviewStatus: f.review_status,
+          payoutNote: b?.payout_note ?? null,
+          qualifiedAt: iso(b?.qualified_at ?? null),
+        };
+      }),
+    };
+  }
+
+  /** Records the decision and pays right away on approval. */
+  async review(id: string, businessId: string, approve: boolean, reason: string | undefined, actorId: string) {
+    const why = reason?.trim() || null;
+    if (!approve && !why) throw new BadRequestException('A reason is required to reject');
+    await this.db.transaction(async (q) => {
+      const [c] = await q<CampaignRow>(LOCK_CAMPAIGN, [id]);
+      if (!c) throw new NotFoundException('Campaign not found');
+      if (!isCampaignOpen(c, new Date())) throw new ConflictException('Campaign is not running');
+      const [f] = await loadFacts(q, c, { businessId });
+      if (!f) throw new NotFoundException('Referral not found');
+      if (f.referrer_user_id === actorId || f.owner_user_id === actorId) {
+        throw new BadRequestException('You cannot review your own referral');
+      }
+      const paid = await q('SELECT 1 FROM public.referral_bounties WHERE business_id = $1', [businessId]);
+      if (paid.length) throw new ConflictException('This referral already earned a bonus');
+      if (approve) {
+        const e = evaluateReferral(c, { ...f, review_status: 'approved' });
+        if (e.stage !== 'qualified') {
+          throw new BadRequestException(e.reason ? `Referral is not eligible (${e.reason})` : 'The business has not completed every step');
+        }
+      }
+      await q(
+        `INSERT INTO public.referral_bounty_reviews
+           (campaign_id, business_id, status, rejection_reason, reviewed_by_user_id)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (campaign_id, business_id) DO UPDATE SET status = EXCLUDED.status,
+           rejection_reason = EXCLUDED.rejection_reason, reviewed_by_user_id = EXCLUDED.reviewed_by_user_id,
+           reviewed_at = now()`,
+        [c.id, businessId, approve ? 'approved' : 'rejected', approve ? null : why, actorId]
+      );
+    });
+    if (!approve) return { outcome: 'rejected' };
+    const outcome = await this.engine.reserve(id, businessId);
+    if (outcome === 'reserved') this.background(this.engine.settleBusiness(businessId));
+    return { outcome };
+  }
+
+  // ---------- referrer ----------
+
+  private referralView(c: CampaignRow, f: ReferralFacts, b: BountyRow | undefined, earned: number) {
+    const e = evaluateReferral(c, f);
+    const capped = !b && e.stage !== 'ineligible' && !!c.max_bounties_per_referrer && earned >= c.max_bounties_per_referrer;
+    return {
+      businessId: f.business_id,
+      businessName: f.business_name,
+      signedUpAt: iso(f.created_at),
+      stage: b ? 'qualified' : capped ? 'ineligible' : e.stage,
+      reason: b ? null : capped ? 'referrer_cap' : e.reason,
+      rejectionReason: !b && e.reason === 'rejected' ? f.review_reason : null,
+      contractSigned: !!b || f.contract_signed,
+      approvedItems: f.approved_items,
+      payoutStatus: !b ? null : b.status === 'paid' || b.status === 'wallet' ? b.status : 'processing',
+      settledAt: iso(b?.settled_at ?? null),
+    };
+  }
+
+  private async profile(userId: string): Promise<ReferrerProfile | null> {
+    const [p] = await this.db.query<ReferrerProfile>(REFERRER_PROFILE, [userId]);
+    return p ?? null;
+  }
+
+  /** Lightweight lookup for the Home entry card. */
+  async active(userId: string) {
+    const live = await this.db.query<CampaignRow>(
+      `SELECT ${CAMPAIGN_COLUMNS} FROM public.referral_bounty_campaigns
+       WHERE status = 'launched' AND starts_at <= now() AND ends_at >= now()`
+    );
+    if (!live.length) return { campaign: null };
+    const p = await this.profile(userId);
+    const c = p?.code ? live.find((x) => x.country_code === p.country_code && x.personas.includes(p.persona)) : undefined;
+    return { campaign: c && p ? { ...terms(c), persona: p.persona, referralCode: p.code } : null };
+  }
+
+  async forUser(id: string, userId: string) {
+    const [c] = await this.db.query<CampaignRow>(GET_CAMPAIGN, [id]);
+    if (!c || c.status === 'draft') throw new NotFoundException('Campaign not found');
+    const [p, bounties] = await Promise.all([
+      this.profile(userId),
+      this.db.query<BountyRow>(
+        `SELECT ${BOUNTY_COLUMNS} FROM public.referral_bounties WHERE campaign_id = $1 AND referrer_user_id = $2`,
+        [id, userId]
+      ),
+    ]);
+    const eligible = !!p && p.country_code === c.country_code && c.personas.includes(p.persona);
+    if (!eligible && !bounties.length) throw new NotFoundException('Campaign not found');
+    const [facts, [phone]] = await Promise.all([
+      loadFacts(this.query, c, { referrerUserId: userId, limit: 100 }),
+      this.db.query<{ phone_e164: string }>(PAYOUT_PHONE, [userId]),
+    ]);
+    const byBusiness = new Map(bounties.map((b) => [b.business_id, b]));
+    return {
+      campaign: { ...terms(c), persona: p?.persona ?? bounties[0].referrer_persona },
+      referralCode: p?.code ?? null,
+      earnedCount: bounties.length,
+      earnedAmount: bounties.reduce((s, b) => s + Number(b.amount), 0),
+      payoutPhone: maskPhone(phone?.phone_e164 ?? null),
+      referrals: facts.reverse().map((f) => {
+        const view = this.referralView(c, f, byBusiness.get(f.business_id), bounties.length);
+        const open = view.stage === 'contract' || view.stage === 'items';
+        // Same contact the referrer already sees in their referred-businesses list.
+        return { ...view, reminderPhone: open ? f.owner_phone : null };
+      }),
+    };
+  }
+}

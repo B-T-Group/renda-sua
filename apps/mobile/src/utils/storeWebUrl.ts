@@ -9,6 +9,11 @@ export function storeWebUrl(storeId: string, apiUrl: string): string {
   return `${webOrigin(apiUrl)}/store/${storeId}`;
 }
 
+/** Public page for businesses thinking about joining. */
+export function forBusinessWebUrl(apiUrl: string): string {
+  return `${webOrigin(apiUrl)}/for-business`;
+}
+
 /** Public web URL for a catalog item page, matching the API environment. */
 export function itemWebUrl(inventoryItemId: string, apiUrl: string): string {
   return `${webOrigin(apiUrl)}/items/${inventoryItemId}/seo`;
