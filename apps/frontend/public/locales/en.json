@@ -3406,9 +3406,9 @@
       },
       "error": "Something went wrong. Please try again.",
       "eligibility": {
-        "nudgeTitle": "No sales in the last 15 days",
+        "nudgeTitle": "Get your store noticed",
         "nudgeTitleNever": "Help shoppers discover your store",
-        "nudgeBody": "Promote your business to get more eyeballs on your store. Your ad shows your products to more shoppers near you on Facebook, which can bring more visits and more orders.",
+        "nudgeBody": "Have you thought about promoting your business? A boost shows your products to more shoppers near you on Facebook, so more people see your store and get to know you.",
         "nudgeCta": "Promote my business",
         "unavailableTitle": "Boosts are not available yet",
         "notEnoughItems": "Add at least {{min}} items to promote your business. You currently have {{count}}.",

@@ -121,7 +121,8 @@ describe('web boost eligibility', () => {
   it('suggests promoting when there were no sales in 15 days', async () => {
     show(<BusinessBoostHomeCard eligibility={stale} />);
     expect(screen.getByTestId('home-boost-nudge')).toBeTruthy();
-    expect(screen.getByText(/more eyeballs/)).toBeTruthy();
+    expect(screen.getByText(/Have you thought about promoting your business\?/)).toBeTruthy();
+    expect(screen.getByText('Get your store noticed')).toBeTruthy();
     expect(mockGet).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Promote my business'));
     expect(await screen.findByText('Create boost page')).toBeTruthy();
