@@ -7,6 +7,7 @@ import {
   HttpException,
   HttpStatus,
   Logger,
+  Optional,
   Param,
   Patch,
   Post,
@@ -70,6 +71,7 @@ import type { RequestContext } from '../auth/request-context';
 import { isActivePersona } from '../users/persona.util';
 import { requireUuid } from '../common/uuid.util';
 import { parseOrdersListLimit } from './orders-list-limit.util';
+import { MerchantPresenceService } from '../merchant-presence/merchant-presence.service';
 import { parseOrdersPage } from './orders-list-page.util';
 
 export interface UpdateOrderStatusRequest {
@@ -97,7 +99,8 @@ export class OrdersController {
     private readonly deliveryPinShareService: DeliveryPinShareService,
     private readonly quickMessageService: QuickMessageService,
     private readonly clientConfirmDelivery: ClientConfirmDeliveryService,
-    private readonly businessOrderSalesService: BusinessOrderSalesService
+    private readonly businessOrderSalesService: BusinessOrderSalesService,
+    @Optional() private readonly presence?: MerchantPresenceService
   ) {}
 
   // -------------------------------------------------------------------------
@@ -124,13 +127,15 @@ export class OrdersController {
     const ua = req.headers?.['user-agent'];
     const jwtUserId =
       ctx.userId && ctx.userId !== 'anonymous' ? ctx.userId : undefined;
-    return this.checkoutPreflightService.resolve(dto, isAuthenticated, {
+    const pending = this.checkoutPreflightService.resolve(dto, isAuthenticated, {
       externalId: jwtUserId,
       clientIpAddress: req.ip,
       clientUserAgent: typeof ua === 'string' ? ua : undefined,
       actionSource: resolveMetaActionSource(platform),
       allowUserEnrichment: isAuthenticated && !!jwtUserId,
     });
+    if (!this.presence) return pending;
+    return this.presence.withCheckoutDelayNotes(await pending);
   }
 
   @Get('discount-codes/validate')

@@ -1,5 +1,7 @@
-import { Controller, Get, HttpException, HttpStatus, Param, Query } from '@nestjs/common';
+import { Controller, Get, HttpException, HttpStatus, Optional, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { MerchantPresenceService } from '../merchant-presence/merchant-presence.service';
+import type { StorePresenceFields } from '../merchant-presence/merchant-presence.util';
 import { Public } from '../auth/public.decorator';
 import { RestaurantMenu, RestaurantsPage, RestaurantsService } from './restaurants.service';
 
@@ -16,7 +18,10 @@ function parseCoordinate(value?: string): number | undefined {
 @ApiTags('Restaurants')
 @Controller('restaurants')
 export class RestaurantsController {
-  constructor(private readonly restaurantsService: RestaurantsService) {}
+  constructor(
+    private readonly restaurantsService: RestaurantsService,
+    @Optional() private readonly presence?: MerchantPresenceService
+  ) {}
 
   @Public()
   @Get()
@@ -66,7 +71,12 @@ export class RestaurantsController {
     @Param('locationId') locationId: string,
     @Query('origin_lat') origin_lat?: string,
     @Query('origin_lng') origin_lng?: string
-  ): Promise<{ success: true; data: RestaurantMenu }> {
+  ): Promise<{
+    success: true;
+    data: Omit<RestaurantMenu, 'restaurant'> & {
+      restaurant: RestaurantMenu['restaurant'] & Partial<StorePresenceFields>;
+    };
+  }> {
     const data = await this.restaurantsService.getMenu(locationId, {
       origin_lat: parseCoordinate(origin_lat),
       origin_lng: parseCoordinate(origin_lng),
@@ -77,6 +87,15 @@ export class RestaurantsController {
         HttpStatus.NOT_FOUND
       );
     }
-    return { success: true, data };
+    if (!this.presence) return { success: true, data };
+    const fields = await this.presence.forStore({
+      businessId: data.restaurant.business_id,
+      locationId: data.restaurant.business_location_id,
+      timezone: data.restaurant.timezone,
+    });
+    return {
+      success: true,
+      data: { ...data, restaurant: { ...data.restaurant, ...fields } },
+    };
   }
 }
