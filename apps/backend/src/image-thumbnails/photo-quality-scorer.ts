@@ -3,14 +3,18 @@
  * (Laplacian variance, mean brightness, dimensions) and calls no AI or paid service.
  */
 import sharp from 'sharp';
-import { BLUR_VARIANCE_THRESHOLD, BRIGHTNESS_DARK, MIN_WIDTH } from '../image-validation/services/image-quality-analyzer.service';
+import { BLUR_VARIANCE_THRESHOLD, BRIGHTNESS_DARK } from '../image-validation/services/image-quality-analyzer.service';
 import { computeLaplacianVariance } from '../image-validation/utils/blur-variance.util';
 import { CATALOG_PHOTO_QUEUE } from '../inventory-items/catalog-index/catalog-index.queries';
 import { THUMBNAIL_MAX_SOURCE_BYTES, THUMBNAIL_MAX_SOURCE_PIXELS } from './image-thumbnails.types';
 
 export const PHOTO_DEFECT_DEDUCTION = 40;
-/** At or below this shorter side the full resolution deduction applies. */
-export const PHOTO_MIN_SIDE = 300;
+/** Bump whenever rankPhotoScore changes, so the backfill rescores older results. */
+export const PHOTO_SCORER_VERSION = 2;
+export const PHOTO_RESOLUTION_DEDUCTION = 20;
+/** Shorter side, in pixels: no deduction from FULL_SIDE up, the full one from MIN_SIDE down. */
+export const PHOTO_FULL_SIDE = 400;
+export const PHOTO_MIN_SIDE = 224;
 const FETCH_TIMEOUT_MS = 15_000;
 
 export interface PhotoMetrics { width: number; height: number; blurVariance: number; brightness: number }
@@ -20,13 +24,13 @@ export type PhotoQueue = (args: object) => Promise<any>;
 
 /**
  * 100 minus deductions. Blur and darkness cost 40 each, which puts either below 70.
- * Resolution ramps from 0 at 800 px to 40 at 300 px. Bright images are not penalised,
+ * Resolution ramps from 0 at 400 px to 20 at 224 px. Bright images are not penalised,
  * because white studio backgrounds read as overexposed.
  */
 export function rankPhotoScore(m: PhotoMetrics): number {
   const side = Math.min(m.width, m.height);
-  const low = Math.max(0, Math.min(1, (MIN_WIDTH - side) / (MIN_WIDTH - PHOTO_MIN_SIDE)));
-  const score = 100 - PHOTO_DEFECT_DEDUCTION * low
+  const low = Math.max(0, Math.min(1, (PHOTO_FULL_SIDE - side) / (PHOTO_FULL_SIDE - PHOTO_MIN_SIDE)));
+  const score = 100 - PHOTO_RESOLUTION_DEDUCTION * low
     - (m.blurVariance < BLUR_VARIANCE_THRESHOLD ? PHOTO_DEFECT_DEDUCTION : 0)
     - (m.brightness < BRIGHTNESS_DARK ? PHOTO_DEFECT_DEDUCTION : 0);
   return Math.max(0, Math.round(score));
@@ -88,7 +92,7 @@ export async function scorePhoto(job: PhotoJob, bucket: string, get: typeof fetc
 }
 
 export const photoQueue = (mutate: (q: string, v: any) => Promise<any>): PhotoQueue => async (args) => {
-  const out = (await mutate(CATALOG_PHOTO_QUEUE, { args }))?.catalog_photo_queue?.[0]?.result;
+  const out = (await mutate(CATALOG_PHOTO_QUEUE, { args: { version: PHOTO_SCORER_VERSION, ...args } }))?.catalog_photo_queue?.[0]?.result;
   if (!out) throw new Error('catalog_photo_queue returned nothing');
   return out;
 };
