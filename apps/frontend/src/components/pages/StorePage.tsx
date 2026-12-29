@@ -1,3 +1,4 @@
+import { MerchantDelayNote, MerchantPresenceLine } from '../store/MerchantPresenceLine';
 import SearchIcon from '@mui/icons-material/Search';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
@@ -361,7 +362,7 @@ const StorePage: React.FC = () => {
     const { shareStorefront } = await import('../../utils/shareStorefront');
     try {
       await shareStorefront({
-        businessId: shareId,
+        businessId: shareId as string,
         name,
         shareMessage: t(
           'stores.shareMessage',
@@ -586,6 +587,8 @@ const StorePage: React.FC = () => {
                     />
                   ) : null}
                 </Box>
+                <MerchantPresenceLine presence={store?.presence} sx={{ mb: 1 }} />
+                <MerchantDelayNote source={store} sx={{ mb: 1.5 }} />
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                   <Button
                     size="small"

@@ -5,6 +5,7 @@ import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { businessApi } from '../../services/businessApi';
+import { MerchantPresenceSetting } from './MerchantPresenceSetting';
 
 type PauseDuration = '15m' | '1h' | 'until_tomorrow' | 'indefinite';
 
@@ -13,6 +14,7 @@ export function BusinessAvailabilityCard() {
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const [loading, setLoading] = useState(false);
   const [accepting, setAccepting] = useState(true);
+  const [presenceVisible, setPresenceVisible] = useState<boolean | null>(null);
   const [reliability, setReliability] = useState<{
     acceptanceRatePct: number;
     averageAcceptanceSeconds: number | null;
@@ -25,6 +27,7 @@ export function BusinessAvailabilityCard() {
     try {
       const data = await businessApi.orders.getReliability();
       setAccepting(data.accepting_orders !== false);
+      setPresenceVisible(typeof data.presence_visible === 'boolean' ? data.presence_visible : null);
       setReliability({
         acceptanceRatePct: data.acceptanceRatePct,
         averageAcceptanceSeconds: data.averageAcceptanceSeconds,
@@ -140,6 +143,9 @@ export function BusinessAvailabilityCard() {
           </Button>
         )}
       </View>
+      {presenceVisible !== null ? (
+        <MerchantPresenceSetting visible={presenceVisible} onChange={setPresenceVisible} />
+      ) : null}
     </View>
   );
 }

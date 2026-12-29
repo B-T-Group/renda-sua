@@ -1,4 +1,18 @@
 {
+  "merchantPresence": {
+    "online": "Seller online",
+    "minutes": "Seller active {{count}} min ago",
+    "offlineMinutes": "Last active {{count}} min ago",
+    "offlineHour": "Last active 1 hour ago",
+    "offlineHours": "Last active {{count}} hours ago",
+    "yesterday": "Last active yesterday",
+    "days": "Last active {{count}} days ago",
+    "section": "Seller activity",
+    "delayNote": "This store hasn’t been active recently. Confirming your order may take longer.",
+    "settingTitle": "Show my activity to customers",
+    "settingHelp": "Customers may see roughly when you were last active. This doesn’t change whether you accept orders.",
+    "settingError": "Couldn’t save this setting. Please try again."
+  },
   "roleIntro": {
     "skip": "Skip",
     "next": "Next",

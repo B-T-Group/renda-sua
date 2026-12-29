@@ -1,3 +1,4 @@
+import { MerchantPresenceLine } from '../store/MerchantPresenceLine';
 import {
   ArrowBack as ArrowBackIcon,
   Business as BusinessIcon,
@@ -688,7 +689,7 @@ export default function ItemDetailPage() {
     if (!id) return '';
     const variantId = variantSel.selectedVariantId;
     const params = new URLSearchParams();
-    if (variantId) params.set('variantId', toCartVariantId(variantId));
+    if (variantId) params.set('variantId', toCartVariantId(variantId) as string);
     const qs = params.toString();
     return `/items/${id}/place_order${qs ? `?${qs}` : ''}`;
   }, [id, variantSel.selectedVariantId]);
@@ -783,7 +784,7 @@ export default function ItemDetailPage() {
                 item.computed_available_quantity,
                 variantSel.selectedVariant,
                 isBase
-              ),
+              ) as number | undefined,
             }),
         originalPrice: hasMetaDeal ? lp.strikeOriginal : undefined,
         discountedPrice: hasMetaDeal ? lp.unit : undefined,
@@ -1566,6 +1567,9 @@ export default function ItemDetailPage() {
                     </Button>
                   ) : null}
                 </Box>
+                {exportAvailable ? null : (
+                  <MerchantPresenceLine presence={inventoryItem.presence} surface="item" sx={{ mt: 0.5 }} />
+                )}
               </Box>
             )}
 
