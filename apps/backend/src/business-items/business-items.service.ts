@@ -69,6 +69,24 @@ import {
   type PageDataPart,
 } from './page-data-include.util';
 
+const GET_ITEM_RATING_AGGREGATES_BY_ID = `
+  query GetItemRatingAggregatesById($ids: [uuid!]!) {
+    items(where: { id: { _in: $ids } }) {
+      id
+      ratings_received_aggregate(
+        where: { rating_type: { _eq: client_to_item } }
+      ) {
+        aggregate {
+          count
+          avg {
+            rating
+          }
+        }
+      }
+    }
+  }
+`;
+
 const GET_ITEMS = `
   query GetItems($businessId: uuid!) {
     items(
@@ -76,6 +94,17 @@ const GET_ITEMS = `
       order_by: { name: asc }
     ) {
       id
+      likes_count
+      ratings_received_aggregate(
+        where: { rating_type: { _eq: client_to_item } }
+      ) {
+        aggregate {
+          count
+          avg {
+            rating
+          }
+        }
+      }
       name
       description
       item_sub_category_id
@@ -273,6 +302,17 @@ const GET_ITEMS_BY_MODERATION_STATUS = `
       order_by: { updated_at: desc }
     ) {
       id
+      likes_count
+      ratings_received_aggregate(
+        where: { rating_type: { _eq: client_to_item } }
+      ) {
+        aggregate {
+          count
+          avg {
+            rating
+          }
+        }
+      }
       name
       description
       price
@@ -348,6 +388,7 @@ const GET_SINGLE_ITEM = `
   query GetSingleItem($id: uuid!) {
     items_by_pk(id: $id) {
       id
+      likes_count
       name
       description
       item_sub_category_id
@@ -1146,9 +1187,30 @@ export class BusinessItemsService {
     businessId: string,
     options?: { moderationStatus?: string; withRejectionReasons?: boolean }
   ) {
-    const items = await this.loadCatalogItems(businessId, options);
+    const items = (await this.loadCatalogItems(businessId, options)).map((it) =>
+      this.withItemEngagement(it)
+    );
     if (!options?.withRejectionReasons) return items;
     return this.attachRejectionReasons(items);
+  }
+
+  /**
+   * Maps the nested `ratings_received_aggregate` (client_to_item ratings, the same
+   * rows the rating_aggregates trigger counts) to `avg_rating` / `rating_count`,
+   * and normalises `likes_count`. No extra query: the aggregate rides on the
+   * existing items query and uses idx_ratings_rated_entity.
+   */
+  private withItemEngagement(item: any): any {
+    const { ratings_received_aggregate: agg, ...rest } = item ?? {};
+    const count = Number(agg?.aggregate?.count ?? 0);
+    const avg = Number(agg?.aggregate?.avg?.rating ?? 0);
+    const rated = count > 0 && Number.isFinite(avg);
+    return {
+      ...rest,
+      likes_count: Number(item?.likes_count ?? 0),
+      avg_rating: rated ? Math.round(avg * 100) / 100 : null,
+      rating_count: rated ? count : 0,
+    };
   }
 
   private async loadCatalogItems(
@@ -1902,7 +1964,35 @@ export class BusinessItemsService {
       item.moderation_status === 'rejected'
         ? await resolveSaleItemRejectionReason(this.hasuraSystemService, itemId)
         : null;
-    return this.withOpenCleanupKinds(item, rejection_reason);
+    // Ratings are read with admin rights: the caller's Hasura role may not see the
+    // ratings_received relationship. One indexed aggregate for this item.
+    const [engaged] = await this.attachItemRatingsWithSystemRead([item]);
+    return this.withOpenCleanupKinds(engaged, rejection_reason);
+  }
+
+  private async attachItemRatingsWithSystemRead(items: any[]): Promise<any[]> {
+    const ids = items.map((it) => it?.id).filter(Boolean) as string[];
+    if (ids.length === 0) return items;
+    const byId = new Map<string, unknown>();
+    try {
+      const result = await this.hasuraSystemService.executeQuery<{
+        items: { id: string; ratings_received_aggregate: unknown }[];
+      }>(GET_ITEM_RATING_AGGREGATES_BY_ID, { ids });
+      for (const row of result.items ?? []) {
+        byId.set(row.id, row.ratings_received_aggregate);
+      }
+    } catch (error) {
+      new Logger(BusinessItemsService.name).warn(
+        'Could not load item ratings: ' +
+          (error instanceof Error ? error.message : String(error))
+      );
+    }
+    return items.map((it) =>
+      this.withItemEngagement({
+        ...it,
+        ratings_received_aggregate: byId.get(it?.id) ?? null,
+      })
+    );
   }
 
   private async withOpenCleanupKinds(item: any, rejection_reason: string | null) {
