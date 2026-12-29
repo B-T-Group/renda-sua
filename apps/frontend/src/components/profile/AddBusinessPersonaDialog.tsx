@@ -88,7 +88,7 @@ export const AddBusinessPersonaDialog: React.FC<
   const [commissionPricingMode, setCommissionPricingMode] =
     useState<CommissionPricingMode>(
       NEW_LOCATION_COMMISSION_PRICING_MODE
-  );
+    );
   const [workingHoursChoice, setWorkingHoursChoice] =
     useState<Exclude<WorkingHoursChoice, 'same_as_primary'>>('mon_sat');
   const [customHours, setCustomHours] = useState<ServiceHoursValue>(() =>

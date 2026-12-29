@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
+import {
+  useForm,
+  useWatch,
+  type Resolver,
+  type UseFormReturn,
+} from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   createDefaultCustomHoursValue,
@@ -149,7 +154,7 @@ export function useSignupWizard({
     () =>
       zodResolver(
         buildSignupSchema({ postalCodeRequired })
-      ) as ReturnType<typeof zodResolver>,
+      ) as Resolver<SignupFormValues>,
     [postalCodeRequired]
   );
 

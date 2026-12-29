@@ -78,7 +78,7 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
   const [commissionPricingMode, setCommissionPricingMode] =
     useState<CommissionPricingMode>(
       NEW_LOCATION_COMMISSION_PRICING_MODE
-  );
+    );
   const [workingHoursMode, setWorkingHoursMode] =
     useState<SignupWorkingHoursMode>('mon_sat');
   const [customHours, setCustomHours] = useState<OperatingHours>(PRESET_MON_SAT_HOURS);
