@@ -70,4 +70,48 @@ describe('listing rank signals', () => {
     });
     expect(rankListings([distant, nearby], 1).map((row) => row.id)).toEqual(['near']);
   });
+
+  describe('promotion signal', () => {
+    it('boosts a live promotion and an active deal', () => {
+      expect(listingRankSignals(listing({ promotion: { promoted: true } })).promotion).toBe(1);
+      expect(
+        listingRankSignals(
+          listing({
+            promotion: {
+              promoted: true,
+              start: '2026-09-01T00:00:00.000Z',
+              end: '2026-10-01T00:00:00.000Z',
+            },
+          })
+        ).promotion
+      ).toBe(1);
+      expect(listingRankSignals(listing({ hasActiveDeal: true })).promotion).toBe(1);
+    });
+
+    it('does not boost an expired, not-yet-started, or promoted:false promotion', () => {
+      expect(
+        listingRankSignals(
+          listing({ promotion: { promoted: true, end: '2026-09-20T00:00:00.000Z' } })
+        ).promotion
+      ).toBe(0);
+      expect(
+        listingRankSignals(
+          listing({ promotion: { promoted: true, start: '2026-10-05T00:00:00.000Z' } })
+        ).promotion
+      ).toBe(0);
+      expect(listingRankSignals(listing({ promotion: { promoted: false } })).promotion).toBe(0);
+      expect(listingRankSignals(listing({ promotion: null })).promotion).toBe(0);
+    });
+
+    it('still boosts an expired promotion while the listing has an active deal', () => {
+      expect(
+        listingRankSignals(
+          listing({
+            hasActiveDeal: true,
+            promotion: { promoted: true, end: '2026-09-20T00:00:00.000Z' },
+          })
+        ).promotion
+      ).toBe(1);
+    });
+  });
 });

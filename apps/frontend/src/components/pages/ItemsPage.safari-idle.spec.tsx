@@ -58,7 +58,10 @@ jest.mock('../../hooks/useLoginMethodDialog', () => ({
   useLoginMethodDialog: () => ({ openLoginDialog: jest.fn(), loginMethodDialog: null }),
 }));
 jest.mock('../../hooks/useNearbyAgents', () => ({ useNearbyAgents: () => ({ agents: [] }) }));
-jest.mock('../../hooks/usePublicBrowserGeo', () => ({ usePublicBrowserGeo: () => null }));
+jest.mock('../../hooks/usePublicBrowserGeo', () => ({
+  usePublicBrowserGeo: () => null,
+  usePublicBrowserGeoSettled: () => ({ coords: null, settled: true }),
+}));
 jest.mock('../../hooks/useTrackItemView', () => ({ useTrackItemView: () => ({ trackView: jest.fn() }) }));
 jest.mock('../../hooks/useMetaAddToCartTrack', () => ({ useMetaAddToCartTrack: () => jest.fn() }));
 jest.mock('../../hooks/useClientFlags', () => ({

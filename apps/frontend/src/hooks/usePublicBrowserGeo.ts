@@ -46,11 +46,16 @@ type BrowserGeoReader = {
 /** Requests a fresh catalog fix and keeps the last saved one if the browser refuses. */
 export function subscribeBrowserCatalogGeo(
   geolocation: BrowserGeoReader | null | undefined,
-  onCoords: (coords: PublicBrowserGeo) => void
+  onCoords: (coords: PublicBrowserGeo) => void,
+  /** Called once the location check settles: a fix, a denial/error, or no geolocation API. */
+  onSettled?: () => void
 ): () => void {
   const stored = readStored();
   if (stored) onCoords(stored);
-  if (!geolocation) return () => undefined;
+  if (!geolocation) {
+    onSettled?.();
+    return () => undefined;
+  }
   let cancelled = false;
   geolocation.getCurrentPosition(
     (pos) => {
@@ -58,9 +63,12 @@ export function subscribeBrowserCatalogGeo(
       const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       persist(next);
       onCoords(next);
+      onSettled?.();
     },
     () => {
       /* denied or timeout — keep a previously saved fix */
+      if (cancelled) return;
+      onSettled?.();
     },
     { enableHighAccuracy: false, timeout: 12_000, maximumAge: 600_000 }
   );
@@ -87,4 +95,48 @@ export function usePublicBrowserGeo(enabled: boolean): PublicBrowserGeo | null {
   }, [enabled]);
 
   return enabled ? coords : null;
+}
+
+/**
+ * How long /items waits for the first browser location check before loading the list
+ * without an origin. Keeps a slow fix or an open permission prompt from holding the page.
+ */
+export const PUBLIC_BROWSER_GEO_WAIT_MS = 1500;
+
+/**
+ * Browser coordinates plus whether the first location check settled (or the short wait
+ * ran out). A saved fix counts as settled right away, so returning visitors do not wait.
+ * Lets /items send one list request with the origin instead of one without and one with.
+ */
+export function usePublicBrowserGeoSettled(enabled: boolean): {
+  coords: PublicBrowserGeo | null;
+  settled: boolean;
+} {
+  const [coords, setCoords] = useState<PublicBrowserGeo | null>(() =>
+    enabled ? readStored() : null
+  );
+  const [settled, setSettled] = useState<boolean>(
+    () => !enabled || readStored() !== null
+  );
+
+  useEffect(() => {
+    if (!enabled) {
+      setCoords(null);
+      setSettled(true);
+      return;
+    }
+    if (readStored() !== null) setSettled(true);
+    const timer = setTimeout(() => setSettled(true), PUBLIC_BROWSER_GEO_WAIT_MS);
+    const cancel = subscribeBrowserCatalogGeo(
+      navigator?.geolocation,
+      setCoords,
+      () => setSettled(true)
+    );
+    return () => {
+      clearTimeout(timer);
+      cancel();
+    };
+  }, [enabled]);
+
+  return { coords: enabled ? coords : null, settled: enabled ? settled : true };
 }
