@@ -15,7 +15,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ListRowSkeleton } from '@/components/common/skeletons';
 import { InventoryCatalogGridTile } from '@/components/browse/InventoryCatalogGridTile';
 import { useTheme } from '@/contexts/ThemeContext';
-import { BROWSE_PAGE_SIZE, useInventoryCatalog } from '@/hooks/useInventoryCatalog';
+import { useInventoryCatalog } from '@/hooks/useInventoryCatalog';
 import { useSearchSuggestions, type SearchSuggestion } from '@/hooks/useSearchSuggestions';
 import type { ClientRootStackParamList } from '@/navigation/types';
 import type { CatalogStore } from '@/types/stores';
@@ -44,7 +44,6 @@ export function SearchScreen({
     search: submitted,
     sort: 'relevance',
     food_only: foodOnly || undefined,
-    pageSize: foodOnly ? undefined : BROWSE_PAGE_SIZE,
     enabled: submitted.length >= 2,
   });
 
