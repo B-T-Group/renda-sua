@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { HasuraSystemService } from '../../hasura/hasura-system.service';
+import { isExpectedUnavailable } from '../../instrument';
 import { catalogAlert, catalogMetric } from './catalog-index.metrics';
 import { CATALOG_SYNC_TICK } from './catalog-index.queries';
 
@@ -47,32 +48,54 @@ export class CatalogSyncService {
     if (this.running || start < this.retryAt) return;
     this.running = true;
     try {
-      let res: CatalogSyncResult | undefined;
-      for (let call = 0; call < MAX_CALLS_PER_TICK; call++) {
-        const out = await this.hasura.executeMutation<{
-          catalog_sync_tick: Array<{ result: CatalogSyncResult }>;
-        }>(CATALOG_SYNC_TICK, { batch: BATCH });
-        res = out?.catalog_sync_tick?.[0]?.result;
-        if (!res) throw new Error('catalog_sync_tick returned nothing');
-        if (res.locked) return;
-        this.changed += res.changed ?? 0;
-        if (res.drift != null) this.reportDrift(res.drift);
-        const more = res.sweeping || (res.queue ?? 0) >= BATCH;
-        if (!more || clock() - start > TICK_BUDGET_MS) break;
-      }
-      this.failures = 0;
-      this.report(res, clock());
+      await this.runTick(clock, start);
     } catch (error: any) {
-      // Also covers the window where the backend is deployed before the migration.
-      this.failures += 1;
-      this.retryAt = start + Math.min(60_000, 5_000 * 2 ** Math.min(this.failures, 4));
-      catalogAlert(this.logger, 'sync_failed', {
-        failures: this.failures,
-        error: String(error?.message ?? error),
-      });
+      this.scheduleRetry(start);
+      this.reportSyncFailure(error);
     } finally {
       this.running = false;
     }
+  }
+
+  private async runTick(clock: () => number, start: number): Promise<void> {
+    let res: CatalogSyncResult | undefined;
+    for (let call = 0; call < MAX_CALLS_PER_TICK; call++) {
+      res = await this.oneCall();
+      if (res.locked) return;
+      this.changed += res.changed ?? 0;
+      if (res.drift != null) this.reportDrift(res.drift);
+      const more = res.sweeping || (res.queue ?? 0) >= BATCH;
+      if (!more || clock() - start > TICK_BUDGET_MS) break;
+    }
+    this.failures = 0;
+    this.report(res, clock());
+  }
+
+  private async oneCall(): Promise<CatalogSyncResult> {
+    const out = await this.hasura.executeMutation<{
+      catalog_sync_tick: Array<{ result: CatalogSyncResult }>;
+    }>(CATALOG_SYNC_TICK, { batch: BATCH });
+    const res = out?.catalog_sync_tick?.[0]?.result;
+    if (!res) throw new Error('catalog_sync_tick returned nothing');
+    return res;
+  }
+
+  private scheduleRetry(start: number): void {
+    this.failures += 1;
+    this.retryAt = start + Math.min(60_000, 5_000 * 2 ** Math.min(this.failures, 4));
+  }
+
+  private reportSyncFailure(error: unknown): void {
+    const fields = {
+      failures: this.failures,
+      error: error instanceof Error ? error.message : String(error),
+    };
+    if (isExpectedUnavailable(error) || isExpectedUnavailable(fields.error)) {
+      this.logger.warn(catalogMetric('sync_unavailable', fields));
+      return;
+    }
+    // Also covers the window where the backend is deployed before the migration.
+    catalogAlert(this.logger, 'sync_failed', fields);
   }
 
   private reportDrift(rows: number): void {
