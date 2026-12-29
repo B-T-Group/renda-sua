@@ -607,6 +607,12 @@ export class CheckoutGroupDto {
       'True when the group can be ordered to eat in: every line allows pickup and the lines are all cooked food or all sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
   })
   eat_in_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the merchant has been inactive longer than merchant_presence_delay_note_days. Display only; never blocks checkout.',
+  })
+  may_delay_confirmation?: boolean;
 }
 
 export class PayerChargeEstimateDto {
