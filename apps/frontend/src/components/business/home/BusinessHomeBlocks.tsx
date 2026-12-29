@@ -573,11 +573,12 @@ function Cell({
   );
 }
 
-/** Block 3 (sell): today's sales and orders (rentals excluded), and views over 7 days. */
+/** Block 3 (sell): today's sales and orders (rentals excluded), and all-time views and likes (2x2 when likes are known). */
 export function BusinessTodayBlock({
   salesToday,
   ordersToday,
   views7d,
+  likes,
   currency,
   loading,
   onClick,
@@ -587,6 +588,8 @@ export function BusinessTodayBlock({
   salesToday: number | null | undefined;
   ordersToday: number | null | undefined;
   views7d: number | null | undefined;
+  /** All-time shopper likes on the business's items. Hidden when the API does not send it. */
+  likes?: number | null;
   currency: string;
   loading: boolean;
   onClick: () => void;
@@ -601,7 +604,27 @@ export function BusinessTodayBlock({
       {t('business.home.today.title')}
     </Typography>
   );
-  const cells = (
+  const grid = likes != null;
+  const rowDivider = { borderBottom: 1, borderColor: 'divider', pb: 1 } as const;
+  const rowGap = { pt: 1 } as const;
+  const cells = grid ? (
+    <>
+      <Stack direction="row" sx={rowDivider}>
+        <Cell
+          label={t('business.home.today.sales')}
+          value={earnMoney(salesToday ?? 0, currency, i18n.language)}
+          loading={loading}
+          color="success.dark"
+          flex={1}
+        />
+        <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} flex={1} last />
+      </Stack>
+      <Stack direction="row" sx={rowGap}>
+        <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} flex={1} />
+        <Cell label={t('business.home.today.likes')} value={String(likes)} loading={loading} flex={1} last />
+      </Stack>
+    </>
+  ) : (
     <Stack direction="row">
       <Cell
         label={t('business.home.today.sales')}
@@ -635,6 +658,44 @@ export function BusinessTodayBlock({
     <Card variant="outlined" sx={cardSx} data-testid="home-today-block">
       <Box sx={{ p: 2 }}>
         {title}
+        {grid ? (
+          <>
+            <Stack direction="row" sx={rowDivider}>
+          <ButtonBase
+            data-testid="home-today-sales"
+            onClick={onSalesClick ?? onClick}
+            sx={{ ...cellButtonSx, flex: 1, borderRight: 1, borderColor: 'divider' }}
+          >
+            <Cell
+              label={t('business.home.today.sales')}
+              value={earnMoney(salesToday ?? 0, currency, i18n.language)}
+              loading={loading}
+              color="success.dark"
+              bare
+            />
+          </ButtonBase>
+          <ButtonBase
+            data-testid="home-today-orders"
+            onClick={onOrdersClick ?? onClick}
+            sx={{ ...cellButtonSx, flex: 1, borderRight: 0, borderColor: 'divider' }}
+          >
+            <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} bare />
+          </ButtonBase>
+            </Stack>
+            <Stack direction="row" sx={rowGap}>
+              <ButtonBase
+                data-testid="home-today-views"
+                onClick={onClick}
+                sx={{ ...cellButtonSx, flex: 1, borderRight: 1, borderColor: 'divider' }}
+              >
+                <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} bare />
+              </ButtonBase>
+              <ButtonBase data-testid="home-today-likes" onClick={onClick} sx={{ ...cellButtonSx, flex: 1 }}>
+                <Cell label={t('business.home.today.likes')} value={String(likes)} loading={loading} last bare />
+              </ButtonBase>
+            </Stack>
+          </>
+        ) : (
         <Stack direction="row">
           <ButtonBase
             data-testid="home-today-sales"
@@ -660,6 +721,7 @@ export function BusinessTodayBlock({
             <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} last bare />
           </ButtonBase>
         </Stack>
+        )}
       </Box>
     </Card>
   );

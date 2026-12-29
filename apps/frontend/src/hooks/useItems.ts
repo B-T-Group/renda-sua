@@ -46,6 +46,12 @@ export interface Item {
   moderation_status?: string | null;
   /** Set by API when moderation_status is rejected */
   rejection_reason?: string | null;
+  /** Shopper likes on this item (all time). Absent on older backends. */
+  likes_count?: number | null;
+  /** Average client rating, null when the item has no ratings. */
+  avg_rating?: number | null;
+  /** Number of client ratings. */
+  rating_count?: number | null;
   rejection_category?: RejectionCategory | null;
   condition?: ItemCondition | null;
   wear_note?: string | null;

@@ -39,6 +39,7 @@ import {
   type ReadinessKey,
 } from '../../../utils/items/itemEditModel';
 import ItemModerationStatusChip from '../ItemModerationStatusChip';
+import { ItemEngagementLine } from '../ItemEngagementLine';
 import { ItemHubSectionCard } from './ItemHubSectionCard';
 import { ItemReadinessPanel } from './ItemReadinessPanel';
 import { sectionSummary, sectionTitle, type ItemSection } from './itemEditCopy';
@@ -163,6 +164,13 @@ export function ItemHub(props: Props) {
                 {statusChip}
                 {item.sku ? <Chip size="small" label={`SKU ${item.sku}`} sx={{ fontWeight: 600 }} /> : null}
               </Stack>
+              <ItemEngagementLine
+                likesCount={item.likes_count}
+                avgRating={item.avg_rating}
+                ratingCount={item.rating_count}
+                sx={{ mt: 0.75 }}
+                testId="item-hub-engagement"
+              />
             </Box>
             <Stack direction="row" spacing={1} sx={{ alignSelf: 'flex-start' }}>
               {approved ? (
