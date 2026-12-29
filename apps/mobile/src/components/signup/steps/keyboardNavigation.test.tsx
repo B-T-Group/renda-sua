@@ -57,6 +57,7 @@ vi.mock('react-native-paper', async () => {
   );
   return {
     ActivityIndicator: 'ActivityIndicator',
+    HelperText: 'HelperText',
     Button: 'Button',
     Text: 'Text',
     TextInput,
@@ -221,26 +222,35 @@ describe('signup keyboard navigation', () => {
     }
   });
 
-  it('shows Done on the business name until the referral field is opened', async () => {
+  it('moves from the business name to the website, then Done until the referral field is opened', async () => {
     const props = {
       personas: ['business' as const],
       businessName: '',
       referralAgentCode: '',
       onTogglePersona: noop,
       onChangeBusinessName: noop,
+      onChangeBusinessWebsite: noop,
       onChangeReferralAgentCode: noop,
     };
     await mount(<PersonasStep {...props} />);
-    expect(input('Business name').props.returnKeyType).toBe('done');
+    // The optional website field follows the business name.
+    expect(input('Business name').props.returnKeyType).toBe('next');
     await submit('Business name');
+    expect(state.focused).toEqual(['Website (optional)']);
+    expect(input('Website (optional)').props.returnKeyType).toBe('done');
+    await submit('Website (optional)');
     expect(state.dismiss).toHaveBeenCalledTimes(1);
 
     await tr.act(async () => current?.unmount());
     current = null;
+    state.focused = [];
     await mount(<PersonasStep {...props} referralAgentCode="ABC" />);
     expect(input('Business name').props.returnKeyType).toBe('next');
     await submit('Business name');
-    expect(state.focused).toEqual(['Referral code (optional)']);
+    expect(state.focused).toEqual(['Website (optional)']);
+    expect(input('Website (optional)').props.returnKeyType).toBe('next');
+    await submit('Website (optional)');
+    expect(state.focused).toEqual(['Website (optional)', 'Referral code (optional)']);
     expect(input('Referral code (optional)').props.returnKeyType).toBe('done');
   });
 
