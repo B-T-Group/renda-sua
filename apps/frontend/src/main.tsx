@@ -83,6 +83,15 @@ const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({
 
 async function bootstrap() {
   await i18nInitPromise;
+  // The root index.html is also served for other routes through a hosting fallback.
+  // Drop its snapshot markup there; SEOHead removes any remaining snapshot markup.
+  document
+    .querySelectorAll('script[data-seo-snapshot="true"]')
+    .forEach((el) => {
+      if (document.documentElement.hasAttribute('data-seo-other-page')) {
+        el.remove();
+      }
+    });
   const root = ReactDOM.createRoot(
     document.getElementById('root') as HTMLElement
   );
