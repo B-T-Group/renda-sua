@@ -98,6 +98,17 @@ const SEOHead: React.FC<SEOHeadProps> = ({
     }
     canonicalLink.setAttribute('href', fullUrl);
 
+    // Replace build-time snapshot markup when the app supplies its own, or
+    // when the visitor navigates to a different page.
+    document
+      .querySelectorAll('script[data-seo-snapshot="true"]')
+      .forEach((el) => {
+        const current =
+          window.location.pathname.replace(/\/+$/, '') || '/';
+        if (structuredData || el.getAttribute('data-seo-path') !== current) {
+          el.remove();
+        }
+      });
     const existingDynamic = document.getElementById(SEO_HEAD_STRUCTURED_DATA_ID);
     if (structuredData) {
       const script = existingDynamic || document.createElement('script');

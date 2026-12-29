@@ -24,6 +24,7 @@ import { useIsStripeRail } from '../useIsStripeRail';
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useMobilePaymentPhones } from '../useMobilePaymentPhones';
 import {
+  NEW_LOCATION_COMMISSION_PRICING_MODE,
   normalizeCommissionPricingMode,
   type CommissionPricingMode,
 } from '../../utils/buyerPrice';
@@ -124,7 +125,9 @@ export function useBusinessLocationForm(
   const [autoWithdraw, setAutoWithdraw] = useState(!isStripeRail);
   const [payAtConfirm, setPayAtConfirm] = useState(false);
   const [allowCashAtPickup, setAllowCashAtPickup] = useState(true);
-  const [commissionPricingMode, setCommissionPricingMode] = useState<CommissionPricingMode>('added_to_price');
+  const [commissionPricingMode, setCommissionPricingMode] = useState<CommissionPricingMode>(
+    NEW_LOCATION_COMMISSION_PRICING_MODE
+  );
   const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
   const [workingHoursMode, setWorkingHoursMode] = useState<WorkingHoursSelectionMode>('mon_sat');
   const [customOperatingHours, setCustomOperatingHours] = useState<OperatingHours>(PRESET_MON_SAT_HOURS);

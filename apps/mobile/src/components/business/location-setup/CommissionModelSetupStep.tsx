@@ -246,16 +246,9 @@ export function CommissionModelSetupStep({
         ]}
       >
         <View style={styles.optionHeader}>
-          <View style={styles.titleBadgeRow}>
-            <Text variant="titleSmall" style={[styles.bold, { color: colors.text.primary }]}>
-              {t('locationSetup.commission.addedTitle', 'Added to buyer price')}
-            </Text>
-            <View style={[styles.badge, { backgroundColor: colors.primarySubtle }]}>
-              <Text variant="labelSmall" style={[styles.bold, { color: colors.primary.main }]}>
-                {t('locationSetup.commission.recommended', 'Recommended')}
-              </Text>
-            </View>
-          </View>
+          <Text variant="titleSmall" style={[styles.bold, styles.flex, { color: colors.text.primary }]}>
+            {t('locationSetup.commission.addedTitle', 'Added to buyer price')}
+          </Text>
           <View pointerEvents="none">
             <RadioButton.Android
               value="added_to_price"
@@ -294,12 +287,16 @@ export function CommissionModelSetupStep({
         ]}
       >
         <View style={styles.optionHeader}>
-          <Text
-            variant="titleSmall"
-            style={[styles.bold, styles.flex, { color: colors.text.primary }]}
-          >
-            {t('locationSetup.commission.includedTitle', 'Included in your price')}
-          </Text>
+          <View style={styles.titleBadgeRow}>
+            <Text variant="titleSmall" style={[styles.bold, { color: colors.text.primary }]}>
+              {t('locationSetup.commission.includedTitle', 'Included in your price')}
+            </Text>
+            <View style={[styles.badge, { backgroundColor: colors.primarySubtle }]}>
+              <Text variant="labelSmall" style={[styles.bold, { color: colors.primary.main }]}>
+                {t('locationSetup.commission.recommended', 'Recommended')}
+              </Text>
+            </View>
+          </View>
           <View pointerEvents="none">
             <RadioButton.Android
               value="included_in_price"
