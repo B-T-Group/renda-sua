@@ -844,7 +844,7 @@ export class CountryOnboardingWizardService {
         [countryCode]
       ),
       query<Record<string, any>>(
-        `SELECT id, state_code, state_name, currency_code, service_status, delivery_enabled
+        `SELECT id, state_name, currency_code, service_status, delivery_enabled
          FROM public.supported_country_states WHERE TRIM(country_code) = $1 ORDER BY state_name ASC`,
         [countryCode]
       ),
@@ -1302,40 +1302,53 @@ export class CountryOnboardingWizardService {
       );
     }
 
-    // 2. supported_country_states (non-destructive upsert)
+    // 2. supported_country_states (non-destructive upsert by state_name).
+    //    Migration 1760277027624 dropped state_code and its unique constraint.
+    //    Match the same way as the preview; the per-country advisory lock
+    //    serializes concurrent onboarding writes.
     for (const region of input.regions) {
-      const stateCode = region.slice(0, 50);
+      const stateValues = [
+        input.countryCode,
+        input.countryName,
+        region,
+        input.currency,
+        isLive ? 'active' : 'inactive',
+        input.delivery.enabled,
+        isLive,
+        actorUserId || null,
+      ];
+      if (overwrite) {
+        const updated = await query<{ id: string }>(
+          `UPDATE public.supported_country_states SET
+             country_name = $2,
+             state_name = $3,
+             currency_code = $4,
+             service_status = $5,
+             delivery_enabled = $6,
+             launch_date = COALESCE(launch_date, CASE WHEN $7::boolean THEN CURRENT_DATE ELSE NULL END),
+             updated_by = $8,
+             updated_at = NOW()
+           WHERE country_code = $1
+             AND LOWER(TRIM(state_name)) = LOWER(TRIM($3))
+           RETURNING id AS region_id`,
+          stateValues
+        );
+        if (updated.length > 0) continue;
+      }
       await query(
-        overwrite
-          ? `INSERT INTO public.supported_country_states (
-              country_code, country_name, state_code, state_name, currency_code,
-              service_status, delivery_enabled, launch_date, created_by, updated_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8 THEN CURRENT_DATE ELSE NULL END, $9, $9)
-            ON CONFLICT (country_code, state_code) DO UPDATE SET
-              country_name = EXCLUDED.country_name,
-              state_name = EXCLUDED.state_name,
-              currency_code = EXCLUDED.currency_code,
-              service_status = EXCLUDED.service_status,
-              delivery_enabled = EXCLUDED.delivery_enabled,
-              launch_date = COALESCE(public.supported_country_states.launch_date, EXCLUDED.launch_date),
-              updated_by = EXCLUDED.updated_by,
-              updated_at = NOW()`
-          : `INSERT INTO public.supported_country_states (
-              country_code, country_name, state_code, state_name, currency_code,
-              service_status, delivery_enabled, launch_date, created_by, updated_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8 THEN CURRENT_DATE ELSE NULL END, $9, $9)
-            ON CONFLICT (country_code, state_code) DO NOTHING`,
-        [
-          input.countryCode,
-          input.countryName,
-          stateCode,
-          region,
-          input.currency,
-          isLive ? 'active' : 'inactive',
-          input.delivery.enabled,
-          isLive,
-          actorUserId || null,
-        ]
+        `INSERT INTO public.supported_country_states (
+           country_code, country_name, state_name, currency_code,
+           service_status, delivery_enabled, launch_date, created_by, updated_by
+         )
+         SELECT $1::text, $2::text, $3::text, $4::text, $5::text, $6::boolean,
+                CASE WHEN $7::boolean THEN CURRENT_DATE ELSE NULL END,
+                $8::uuid, $8::uuid
+         WHERE NOT EXISTS (
+           SELECT 1 FROM public.supported_country_states
+           WHERE country_code = $1::text
+             AND LOWER(TRIM(state_name)) = LOWER(TRIM($3::text))
+         )`,
+        stateValues
       );
     }
 

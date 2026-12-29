@@ -82,9 +82,13 @@ import { ExportSellersCarousel } from '../../components/exports/ExportSellersCar
 import { EXPORT_SELLERS_CAROUSEL_MAX, type ExportSellersContext } from '../../utils/exportSellers';
 import { trackExportSellerEvent } from '../../utils/exportSellersAnalytics';
 import { CatalogFeedStop } from '../../components/browse/CatalogFeedStop';
+import { CategoryShelfRail } from '../../components/browse/CategoryShelfRail';
+import { buildCategoryShelves } from '../../utils/categoryShelves';
 import { CatalogPromoBanner } from '../../components/browse/CatalogPromoBanner';
 type HomeFeedRow =
   | CatalogFeedRow
+  | { type: 'category-shelf'; id: string; categoryName: string; items: CatalogInventoryItem[] }
+  | { type: 'more-heading'; id: string }
   | { type: 'promo'; id: string }
   | { type: 'extra'; id: string };
 
@@ -1250,7 +1254,107 @@ function BrowseCatalogScreenInner({
     [homeOrderCtaBusyId, homeOrders, homeOrdersTotalActive, exportSellers, exportSellersTotal]
   );
 
+  // Category shelves (Option B): default unfiltered shop browse, default sort only.
+  const mobileDefaultSortActive = discoveryOn
+    ? sort !== 'deals' &&
+      (discoverySort === null || discoverySort === discoveryDefaultSort)
+    : sort === defaultSort;
+  const shelvesEligible =
+    !foodOnly &&
+    !exportOnly &&
+    debouncedSearch.length === 0 &&
+    activeFilterCount === 0 &&
+    mobileDefaultSortActive;
+
+  // Shelves are created from the first loaded page only; later pages top up those shelves, then "More items".
+  const shelfScopeKey = JSON.stringify([
+    catalogCountryCode ?? null,
+    catalogState ?? null,
+    requestSort,
+  ]);
+  const shelfSnapshotRef = useRef<{
+    scope: string;
+    first: CatalogInventoryItem[];
+    last: CatalogInventoryItem[];
+  } | null>(null);
+  if (!shelvesEligible) {
+    shelfSnapshotRef.current = null;
+  } else if (!loading && items.length > 0) {
+    const snap = shelfSnapshotRef.current;
+    const isAppend =
+      snap !== null &&
+      snap.scope === shelfScopeKey &&
+      items.length >= snap.last.length &&
+      snap.last.every((it, i) => items[i] === it);
+    if (!isAppend && (!snap || snap.last !== items || snap.scope !== shelfScopeKey)) {
+      shelfSnapshotRef.current = { scope: shelfScopeKey, first: items, last: items };
+    } else if (snap && isAppend && snap.last !== items) {
+      snap.last = items;
+    }
+  }
+  const shelfLayout = useMemo(() => {
+    if (!shelvesEligible) return null;
+    const snap = shelfSnapshotRef.current;
+    const source = snap && snap.scope === shelfScopeKey ? snap.first : items;
+    return buildCategoryShelves(source, items);
+    // shelfSnapshotRef is read on purpose; items/loading changes drive recomputation.
+  }, [shelvesEligible, shelfScopeKey, items, loading]);
+  const showShelves = Boolean(shelfLayout && shelfLayout.shelves.length > 0 && !loading);
+
+  const handleShelfSeeAll = useCallback((categoryName: string) => {
+    setCatalogFilters((prev) => ({ ...prev, category: categoryName, subcategory: '' }));
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, []);
+
+  const shelfRows = useMemo<HomeFeedRow[] | null>(() => {
+    if (!showShelves || !shelfLayout) return null;
+    const rows: HomeFeedRow[] = shelfLayout.shelves.map((shelf) => ({
+      type: 'category-shelf',
+      id: 'shelf-' + shelf.key,
+      categoryName: shelf.name,
+      items: shelf.items,
+    }));
+    // Keep the existing discovery stops (deals, collections, stores...) between shelves and the rest.
+    for (const row of feedRows) {
+      if (row.type === 'stop') rows.push(row);
+    }
+    if (shelfLayout.moreItems.length > 0) {
+      rows.push({ type: 'more-heading', id: 'shelf-more-heading' });
+      for (let i = 0; i < shelfLayout.moreItems.length; i += 2) {
+        rows.push({
+          type: 'product-pair',
+          id: 'more-row-' + i,
+          left: shelfLayout.moreItems[i],
+          right: shelfLayout.moreItems[i + 1] || null,
+        });
+      }
+    }
+    return rows;
+  }, [showShelves, shelfLayout, feedRows]);
+
   const displayRows = useMemo<HomeFeedRow[]>(() => {
+    if (shelfRows) {
+      if (!compact) return shelfRows;
+      const extra =
+        typeof discoveryExtra === 'function'
+          ? discoveryExtra({ foodOnly, exportOnly })
+          : discoveryExtra;
+      const rows: HomeFeedRow[] = [];
+      let inserted = false;
+      for (const row of shelfRows) {
+        rows.push(row);
+        if (!inserted && row.type === 'category-shelf') {
+          rows.push({ type: 'promo', id: 'home-promo' });
+          if (extra) rows.push({ type: 'extra', id: 'home-extra' });
+          inserted = true;
+        }
+      }
+      if (!inserted) {
+        rows.push({ type: 'promo', id: 'home-promo' });
+        if (extra) rows.push({ type: 'extra', id: 'home-extra' });
+      }
+      return rows;
+    }
     if (!compact) return feedRows;
     const extra =
       typeof discoveryExtra === 'function'
@@ -1273,7 +1377,7 @@ function BrowseCatalogScreenInner({
     }
     if (!inserted && !(loading && items.length === 0)) insertAfterFirstRow();
     return rows;
-  }, [compact, feedRows, discoveryExtra, foodOnly, exportOnly, loading, items.length]);
+  }, [shelfRows, compact, feedRows, discoveryExtra, foodOnly, exportOnly, loading, items.length]);
 
   const feedRowCount = showAllRestaurants ? 0 : displayRows.length;
   useEffect(() => {
@@ -1288,6 +1392,27 @@ function BrowseCatalogScreenInner({
 
   const renderFeedRow = useCallback(
     ({ item: row }: { item: HomeFeedRow }) => {
+      if (row.type === 'category-shelf') {
+        return (
+          <View style={{ width: '100%', marginBottom: spacing.md }}>
+            <CategoryShelfRail
+              categoryName={row.categoryName}
+              items={row.items}
+              onSeeAll={handleShelfSeeAll}
+              onItemPress={onItemPress ? handleItemPress : undefined}
+            />
+          </View>
+        );
+      }
+      if (row.type === 'more-heading') {
+        return (
+          <View style={{ width: '100%', paddingHorizontal: spacing.md, marginTop: spacing.sm, marginBottom: spacing.xs }}>
+            <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '800' }}>
+              {t('public.items.shelves.moreItems', 'More items')}
+            </Text>
+          </View>
+        );
+      }
       if (row.type === 'promo') {
         return (
           <View style={{ width: '100%', paddingHorizontal: spacing.md }}>
@@ -1359,11 +1484,17 @@ function BrowseCatalogScreenInner({
       onStorePress,
       onSeeAllDeals,
       onSeeAllStores,
+      handleShelfSeeAll,
+      colors.text.primary,
+      t,
     ]
   );
 
   const keyExtractorRow = useCallback((row: HomeFeedRow, index: number) => {
     if (row.type === 'promo' || row.type === 'extra') {
+      return row.id;
+    }
+    if (row.type === 'category-shelf' || row.type === 'more-heading') {
       return row.id;
     }
     if (row.type === 'stop') {

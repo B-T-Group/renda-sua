@@ -10727,7 +10727,11 @@
       "topLocationsHint": "Tap a location to filter the catalog.",
       "topLocationsItemCount_one": "{{count}} item",
       "topLocationsItemCount_other": "{{count}} items",
-      "unnamedLocation": "Store"
+      "unnamedLocation": "Store",
+      "shelves": {
+        "seeAll": "See all",
+        "moreItems": "More items"
+      }
     },
     "deals": {
       "title": "Current Deals",
