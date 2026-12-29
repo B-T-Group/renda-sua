@@ -490,7 +490,7 @@ export class BusinessItemsController {
           type: 'string',
           enum: [...COMMISSION_PRICING_MODES],
           description:
-            'Owner-only. Commission pricing mode (defaults to added_to_price when omitted).',
+            'Owner-only. Commission pricing mode (defaults to included_in_price for new locations when omitted).',
         },
         operating_hours: {
           type: 'object',

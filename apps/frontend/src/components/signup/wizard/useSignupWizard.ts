@@ -5,7 +5,7 @@ import {
   createDefaultCustomHoursValue,
   validateWorkingHoursSelection,
 } from '../../business/location-setup/locationSetupPresets';
-import { normalizeCommissionPricingMode } from '../../../utils/buyerPrice';
+import { resolveNewLocationCommissionPricingMode } from '../../../utils/buyerPrice';
 import { buildSignupSchema } from '../schemas/signupSchema';
 import { buildWizardSteps, type WizardStepDefinition } from './stepRegistry';
 import {
@@ -109,7 +109,7 @@ export function useSignupWizard({
           draft.values.isRestaurant,
           signupIntent
         ),
-        commissionPricingMode: normalizeCommissionPricingMode(
+        commissionPricingMode: resolveNewLocationCommissionPricingMode(
           draft.values.commissionPricingMode
         ),
         workingHoursChoice:

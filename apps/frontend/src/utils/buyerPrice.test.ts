@@ -1,7 +1,9 @@
 import {
   buyerPriceFromMerchant,
+  NEW_LOCATION_COMMISSION_PRICING_MODE,
   normalizeCommissionPricingMode,
   priceBreakdownForMode,
+  resolveNewLocationCommissionPricingMode,
 } from './buyerPrice';
 
 describe('buyerPriceFromMerchant (flat markup, same as checkout)', () => {
@@ -85,5 +87,23 @@ describe('priceBreakdownForMode (dual commission pricing models)', () => {
       commissionAmount: 0,
       merchantNet: 10000,
     });
+  });
+});
+
+describe('new location commission pricing default', () => {
+  it('defaults new locations to included_in_price', () => {
+    expect(NEW_LOCATION_COMMISSION_PRICING_MODE).toBe('included_in_price');
+    expect(resolveNewLocationCommissionPricingMode(undefined)).toBe('included_in_price');
+    expect(resolveNewLocationCommissionPricingMode(null)).toBe('included_in_price');
+    expect(resolveNewLocationCommissionPricingMode('unknown')).toBe('included_in_price');
+  });
+
+  it('keeps an explicit choice', () => {
+    expect(resolveNewLocationCommissionPricingMode('added_to_price')).toBe('added_to_price');
+    expect(resolveNewLocationCommissionPricingMode('included_in_price')).toBe('included_in_price');
+  });
+
+  it('still reads an existing location with a missing mode as added_to_price', () => {
+    expect(normalizeCommissionPricingMode(null)).toBe('added_to_price');
   });
 });

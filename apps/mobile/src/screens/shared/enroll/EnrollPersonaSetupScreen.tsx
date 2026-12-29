@@ -22,7 +22,10 @@ import {
   pickPrimaryOrFirstAddress,
 } from '@/utils/addressCompleteness';
 import { getDeviceDefaultCountryCode } from '@/utils/deviceDefaultCountry';
-import type { CommissionPricingMode } from '@/utils/buyerPrice';
+import {
+  NEW_LOCATION_COMMISSION_PRICING_MODE,
+  type CommissionPricingMode,
+} from '@/utils/buyerPrice';
 import type { OperatingHours } from '@/utils/operatingHours';
 import {
   canSubmitWorkingHours,
@@ -73,7 +76,9 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
   const [mainInterest, setMainInterest] = useState<'sell_items' | 'rent_items' | 'both'>('sell_items');
   const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
   const [commissionPricingMode, setCommissionPricingMode] =
-    useState<CommissionPricingMode>('added_to_price');
+    useState<CommissionPricingMode>(
+    NEW_LOCATION_COMMISSION_PRICING_MODE
+  );
   const [workingHoursMode, setWorkingHoursMode] =
     useState<SignupWorkingHoursMode>('mon_sat');
   const [customHours, setCustomHours] = useState<OperatingHours>(PRESET_MON_SAT_HOURS);

@@ -112,7 +112,7 @@ export function getPrimaryLocationSetupPrefill(
   if (!primary) {
     return {
       primaryLocationName: null,
-      commissionPricingMode: 'added_to_price',
+      commissionPricingMode: 'included_in_price',
       hasPrimaryLocation: false,
       primaryConfirmedHours: null,
     };

@@ -151,7 +151,7 @@ class SignupStoreLocationDto {
   @ApiPropertyOptional({
     enum: COMMISSION_PRICING_MODES,
     description:
-      'Commission pricing mode for the first business location (defaults to added_to_price when omitted)',
+      'Commission pricing mode for the first business location (defaults to included_in_price when omitted)',
   })
   @IsOptional()
   @IsIn(COMMISSION_PRICING_MODES)

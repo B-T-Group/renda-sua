@@ -131,7 +131,6 @@ export const CommissionPricingModeCard: React.FC<Props> = ({
     {
       mode: COMMISSION_PRICING_MODE_ADDED,
       title: t('business.locations.commissionMode.addedTitle', 'Added to buyer price'),
-      badge: t('business.locations.commissionMode.defaultBadge', 'Default'),
       description: t(
         'business.locations.commissionMode.addedDescription',
         'Buyers pay the commission on top. Example: you enter {{entered}} → buyers pay {{buyer}}, you receive {{net}}.',
@@ -148,6 +147,7 @@ export const CommissionPricingModeCard: React.FC<Props> = ({
     {
       mode: COMMISSION_PRICING_MODE_INCLUDED,
       title: t('business.locations.commissionMode.includedTitle', 'Included in your price'),
+      badge: t('business.locations.commissionMode.defaultBadge', 'Default'),
       description: t(
         'business.locations.commissionMode.includedDescription',
         'Buyers pay your exact listed price. Example: you enter {{entered}} → buyers pay {{buyer}}, you receive {{net}}.',

@@ -16,7 +16,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  COMMISSION_PRICING_MODE_ADDED,
+  NEW_LOCATION_COMMISSION_PRICING_MODE,
   type CommissionPricingMode,
 } from '../../utils/buyerPrice';
 import type { OperatingHours } from '../../utils/operatingHours';
@@ -86,7 +86,9 @@ export const AddBusinessPersonaDialog: React.FC<
   const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
   const [restaurantError, setRestaurantError] = useState<string | null>(null);
   const [commissionPricingMode, setCommissionPricingMode] =
-    useState<CommissionPricingMode>(COMMISSION_PRICING_MODE_ADDED);
+    useState<CommissionPricingMode>(
+    NEW_LOCATION_COMMISSION_PRICING_MODE
+  );
   const [workingHoursChoice, setWorkingHoursChoice] =
     useState<Exclude<WorkingHoursChoice, 'same_as_primary'>>('mon_sat');
   const [customHours, setCustomHours] = useState<ServiceHoursValue>(() =>
@@ -102,7 +104,7 @@ export const AddBusinessPersonaDialog: React.FC<
     setReferralCode(initialReferralCode);
     setIsRestaurant(null);
     setRestaurantError(null);
-    setCommissionPricingMode(COMMISSION_PRICING_MODE_ADDED);
+    setCommissionPricingMode(NEW_LOCATION_COMMISSION_PRICING_MODE);
     setWorkingHoursChoice('mon_sat');
     setCustomHours(createDefaultCustomHoursValue());
     setHoursError(null);

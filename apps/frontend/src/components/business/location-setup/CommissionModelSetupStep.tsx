@@ -120,7 +120,6 @@ export const CommissionModelSetupStep: React.FC<
         'business.locations.commissionMode.addedTitle',
         'Added to buyer price'
       ),
-      badge: t('locationSetup.commissionModel.recommended', 'Recommended'),
       subtitle: t(
         'locationSetup.commissionModel.addedSubtitle',
         'We add our commission on top of your price.'
@@ -136,6 +135,7 @@ export const CommissionModelSetupStep: React.FC<
         'business.locations.commissionMode.includedTitle',
         'Included in your price'
       ),
+      badge: t('locationSetup.commissionModel.recommended', 'Recommended'),
       subtitle: t(
         'locationSetup.commissionModel.includedSubtitle',
         'Buyers pay your price. We deduct our commission from it.'
