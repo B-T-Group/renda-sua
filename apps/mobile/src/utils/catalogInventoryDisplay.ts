@@ -17,6 +17,34 @@ export type CatalogGalleryImage = {
   display_url?: string | null;
 };
 
+/** One photo on the item detail page: full-size original plus the small thumbnail. */
+export type DetailGalleryImage = {
+  id: string;
+  /** Original upload, shown in the main gallery and the full-screen viewer. */
+  image_url: string;
+  /** 400px thumbnail when ready (display_url), else the original. For small strips and previews. */
+  thumbnail_url: string;
+};
+
+/**
+ * Item detail photos. item_images.display_url is the 400px thumbnail when one
+ * exists, so the large views must use the original image_url; only the small
+ * thumbnail strip (and small previews such as checkout) use thumbnail_url.
+ */
+export function toDetailGalleryImage(img: {
+  id: string;
+  image_url?: string | null;
+  display_url?: string | null;
+}): DetailGalleryImage {
+  const original = img.image_url?.trim() || '';
+  const thumb = img.display_url?.trim() || '';
+  return {
+    id: img.id,
+    image_url: original || thumb,
+    thumbnail_url: thumb || original,
+  };
+}
+
 export function formatCatalogMoney(amount: number, currency: string): string {
   if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   try {

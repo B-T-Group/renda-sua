@@ -249,7 +249,8 @@
       "waysTitle": "Comment recevoir votre commande",
       "waysDelivery": "Livraison à votre adresse",
       "waysPickup": "À récupérer au magasin",
-      "waysEatIn": "Sur place : choisissez une table à la commande"
+      "waysEatIn": "Sur place : choisissez une table à la commande",
+      "website": "Site web"
     },
     "days": {
       "monday": "lundi",
@@ -1660,6 +1661,14 @@
       "confirmButton": "Supprimer mon compte",
       "success": "Votre compte a été supprimé.",
       "failed": "Impossible de supprimer votre compte. Veuillez réessayer."
+    },
+    "businessWebsite": {
+      "label": "Site web",
+      "hint": "Facultatif. Les clients le voient dans les infos de votre boutique.",
+      "none": "Aucun site web pour le moment",
+      "remove": "Retirer",
+      "invalid": "Entrez un site web valide, par exemple myremih.com",
+      "saveFailed": "Impossible d’enregistrer le site web. Vérifiez-le et réessayez."
     }
   },
   "nav": {
@@ -2175,9 +2184,9 @@
       },
       "error": "Une erreur s’est produite. Veuillez réessayer.",
       "eligibility": {
-        "nudgeTitle": "Aucune vente ces 15 derniers jours",
+        "nudgeTitle": "Faites connaître votre boutique",
         "nudgeTitleNever": "Faites découvrir votre boutique aux acheteurs",
-        "nudgeBody": "Faites la promotion de votre activité pour donner plus de visibilité à votre boutique. Votre publicité présente vos produits à davantage d’acheteurs près de chez vous sur Facebook, ce qui peut attirer plus de visites et générer plus de commandes.",
+        "nudgeBody": "Avez-vous pensé à promouvoir votre entreprise ? Une promotion montre vos produits à plus d’acheteurs près de chez vous sur Facebook, pour plus de vues et une boutique qui se fait connaître.",
         "nudgeCta": "Promouvoir mon activité",
         "unavailableTitle": "Les boosts ne sont pas encore disponibles",
         "notEnoughItems": "Ajoutez au moins {{min}} articles pour promouvoir votre activité. Nombre d’articles actuel : {{count}}.",
@@ -3187,6 +3196,10 @@
           "body_plural": "Vos crédits expirent dans {{count}} jours.",
           "cta": "Acheter avec vos crédits"
         }
+      },
+      "website": {
+        "title": "Ajoutez votre site web",
+        "body": "Facultatif. Les clients peuvent le trouver dans les infos de votre boutique."
       }
     },
     "follows": {
@@ -5199,7 +5212,10 @@
         "saved": "Modèle de commission mis à jour pour ce point de vente."
       },
       "addLocationTitle": "Ajouter un nouveau point de vente",
-      "addLocationSubtitle": "Saisissez le nom, le téléphone et l’adresse de ce point de vente."
+      "addLocationSubtitle": "Saisissez le nom, le téléphone et l’adresse de ce point de vente.",
+      "website": {
+        "link": "Site web de l’entreprise (facultatif)"
+      }
     },
     "inventory": {
       "restock": "Réapprovisionner"
@@ -7000,7 +7016,10 @@
       "phonePaymentsShort": "Utilisé pour les paiements et versements.",
       "haveReferralCode": "Vous avez un code de parrainage ?",
       "referralCodeShort": "Code de parrainage (facultatif)",
-      "searchStoreAddress": "Rechercher l’adresse de votre boutique"
+      "searchStoreAddress": "Rechercher l’adresse de votre boutique",
+      "businessWebsite": "Site web (facultatif)",
+      "businessWebsiteHint": "Facultatif. Les clients peuvent le voir dans les infos de votre boutique. Vous pourrez l’ajouter plus tard.",
+      "businessWebsiteInvalid": "Entrez un site web valide, par exemple myremih.com"
     },
     "signupWelcome": {
       "title": "C’est parti !",

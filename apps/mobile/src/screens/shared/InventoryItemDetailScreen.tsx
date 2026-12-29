@@ -54,6 +54,7 @@ import { stripHtml } from '../../utils/stripHtml';
 import {
   catalogItemToCheckoutSummary,
   catalogOrderedImages,
+  toDetailGalleryImage,
   catalogSalePrice,
   formatCatalogMoney,
 } from '../../utils/catalogInventoryDisplay';
@@ -586,15 +587,11 @@ function InventoryItemDetailScreen() {
 
   const currency = item.item.currency || 'XAF';
   const selectedVariant = selectedDbVariant;
-  const parentImgs = catalogOrderedImages(item).map((img) => ({
-    id: img.id,
-    image_url: img.display_url?.trim() || img.image_url,
-  }));
+  const parentImgs = catalogOrderedImages(item)
+    .map(toDetailGalleryImage)
+    .filter((img) => img.image_url.length > 0);
   const variantImgs = orderedVariantImages(selectedVariant)
-    .map((img) => ({
-      id: img.id,
-      image_url: img.display_url?.trim() || img.image_url?.trim() || '',
-    }))
+    .map(toDetailGalleryImage)
     .filter((img) => img.image_url.length > 0);
   // Selected option: show only that variant's photos (fallback to parent if none).
   const imgs =
@@ -666,7 +663,7 @@ function InventoryItemDetailScreen() {
   const checkoutSheetItem = {
     ...checkoutBase,
     priceText: formatCatalogMoney(price, currency),
-    imageUrl: imgs[0]?.image_url ?? checkoutBase.imageUrl,
+    imageUrl: imgs[0]?.thumbnail_url ?? checkoutBase.imageUrl,
   };
 
   const isFood = isFoodCatalogItem(item);

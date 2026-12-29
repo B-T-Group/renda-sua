@@ -403,6 +403,8 @@ export interface TopInventoryStoreRow {
   address?: StoreHeaderAddress | null;
   phone?: string | null;
   email?: string | null;
+  /** Business website (store detail only; null when not set). */
+  website_url?: string | null;
   operating_hours?: unknown;
   is_open_now?: boolean | null;
   next_change?: StoreNextChange | null;
@@ -2313,7 +2315,7 @@ export class InventoryItemsService implements OnModuleInit {
           is_restaurant
           accepting_orders
           paused_until
-          business { accepting_orders paused_until }
+          business { accepting_orders paused_until website_url }
           address {
             address_line_1
             city
@@ -2420,6 +2422,7 @@ export class InventoryItemsService implements OnModuleInit {
           : null,
         phone: loc.phone?.trim() || null,
         email: loc.email?.trim() || null,
+        website_url: loc.business?.website_url?.trim() || null,
         operating_hours: loc.operating_hours ?? null,
         orders_paused:
           pauseSwitchBlocks(loc.business?.accepting_orders, loc.business?.paused_until) ||

@@ -31,6 +31,8 @@ export interface MeUser {
     /** Null = the business never picked a focus; ask "What does your business do?" once. */
     main_interest_confirmed_at?: string | null;
     ai_tokens?: number;
+    /** Optional business website (absolute http(s) URL); null when not set. */
+    website_url?: string | null;
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;
     account_type?: 'STANDARD' | 'PREMIUM' | 'ELITE';

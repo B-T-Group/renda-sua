@@ -173,16 +173,33 @@ export function useBusinessTodoChecklist(
           onPress: onSetupAddProduct,
         };
 
+  // Optional, low priority: disappears once the business has a website.
+  const websiteRow: ActionNeededItemProps | null =
+    setupMode || me?.business?.website_url !== null
+      ? null
+      : {
+          kind: 'todo_add_website',
+          icon: 'web',
+          priority: 'normal',
+          title: t('business.todo.website.title', 'Add your website'),
+          subtitle: t(
+            'business.todo.website.body',
+            'Optional. Shoppers can find it in your store info.'
+          ),
+          onPress: () => navigation.navigate('Profile', { editWebsite: true }),
+        };
+
   const rows: ActionNeededItemProps[] = [
     ...alerts,
     ...(verificationRow ? [verificationRow] : []),
     ...(firstListingRow ? [firstListingRow] : []),
     ...work,
+    ...(websiteRow ? [websiteRow] : []),
   ];
 
   const progress = todoProgress(
     [alerts.length === 0, verificationRow == null, setupMode || hasAnyItem],
-    work.length + (aiReadyOpen ? 1 : 0)
+    work.length + (aiReadyOpen ? 1 : 0) + (websiteRow ? 1 : 0)
   );
 
   // —— Tips ——

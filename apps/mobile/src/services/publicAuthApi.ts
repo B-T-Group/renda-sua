@@ -64,6 +64,8 @@ export interface SignupStartPayload {
   address?: SignupStartAddress;
   /** Optional agent referral code when signing up as a business. */
   referral_agent_code?: string;
+  /** Optional business website; the backend normalizes it to an absolute http(s) URL. */
+  website?: string;
   /** Preferred OTP channel; server validates contact exists for the channel. */
   verification_channel?: SignupOtpChannel;
 }

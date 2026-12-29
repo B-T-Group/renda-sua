@@ -23,7 +23,13 @@ const THUMB_SIZE = 56;
 const LIGHTBOX_HEADER = 52;
 const THUMB_ROW = THUMB_SIZE + 20;
 
-export type InventoryGalleryImage = { id: string; image_url: string };
+export type InventoryGalleryImage = {
+  id: string;
+  /** Full-size photo for the hero and the full-screen viewer. */
+  image_url: string;
+  /** Small version for the thumbnail strip; falls back to image_url. */
+  thumbnail_url?: string | null;
+};
 
 export interface InventoryItemDetailImageGalleryProps {
   images: InventoryGalleryImage[];
@@ -290,7 +296,11 @@ export function InventoryItemDetailImageGallery({
                     ]}
                     accessibilityLabel={t('public.items.detail.goToPhoto', 'Go to photo {{n}}', { n: i + 1 })}
                   >
-                    <Image source={{ uri: img.image_url }} style={styles.thumbImg} resizeMode="cover" />
+                    <Image
+                      source={{ uri: img.thumbnail_url?.trim() || img.image_url }}
+                      style={styles.thumbImg}
+                      resizeMode="cover"
+                    />
                   </Pressable>
                 );
               })}

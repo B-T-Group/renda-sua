@@ -118,6 +118,8 @@ export interface UserProfile {
     is_verified: boolean;
     lifecycle_status?: string | null;
     can_accept_orders?: boolean;
+    /** Optional business website (absolute http(s) URL); null when not set. */
+    website_url?: string | null;
     setup_complete?: boolean;
     ai_tokens?: number;
     account_type?: 'STANDARD' | 'PREMIUM' | 'ELITE';

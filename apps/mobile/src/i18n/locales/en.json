@@ -249,7 +249,8 @@
       "waysTitle": "Ways to get your order",
       "waysDelivery": "Delivery to your address",
       "waysPickup": "Pick it up at the store",
-      "waysEatIn": "Eat in: choose a table at checkout"
+      "waysEatIn": "Eat in: choose a table at checkout",
+      "website": "Website"
     },
     "days": {
       "monday": "Monday",
@@ -1695,6 +1696,14 @@
       "confirmButton": "Delete my account",
       "success": "Your account has been deleted.",
       "failed": "Could not delete your account. Please try again."
+    },
+    "businessWebsite": {
+      "label": "Website",
+      "hint": "Optional. Shoppers see it in your store info.",
+      "none": "No website yet",
+      "remove": "Remove",
+      "invalid": "Enter a valid website, for example myremih.com",
+      "saveFailed": "Could not save the website. Check it and try again."
     }
   },
   "nav": {
@@ -2210,9 +2219,9 @@
       },
       "error": "Something went wrong. Please try again.",
       "eligibility": {
-        "nudgeTitle": "No sales in the last 15 days",
+        "nudgeTitle": "Get your store noticed",
         "nudgeTitleNever": "Help shoppers discover your store",
-        "nudgeBody": "Promote your business to get more eyeballs on your store. Your ad shows your products to more shoppers near you on Facebook, which can bring more visits and more orders.",
+        "nudgeBody": "Have you thought about promoting your business? A boost shows your products to more shoppers near you on Facebook, so more people see your store and get to know you.",
         "nudgeCta": "Promote my business",
         "unavailableTitle": "Boosts are not available yet",
         "notEnoughItems": "Add at least {{min}} items to promote your business. You currently have {{count}}.",
@@ -3222,6 +3231,10 @@
           "body_plural": "Your credits expire in {{count}} days.",
           "cta": "Shop with credits"
         }
+      },
+      "website": {
+        "title": "Add your website",
+        "body": "Optional. Shoppers can find it in your store info."
       }
     },
     "follows": {
@@ -5256,7 +5269,10 @@
         "saved": "Commission pricing model updated for this location."
       },
       "addLocationTitle": "Add a new location",
-      "addLocationSubtitle": "Enter the name, phone, and address for this location."
+      "addLocationSubtitle": "Enter the name, phone, and address for this location.",
+      "website": {
+        "link": "Business website (optional)"
+      }
     },
     "inventory": {
       "restock": "Restock"
@@ -7035,7 +7051,10 @@
       "phonePaymentsShort": "Used for payments and payouts.",
       "haveReferralCode": "Have a referral code?",
       "referralCodeShort": "Referral code (optional)",
-      "searchStoreAddress": "Search your store address"
+      "searchStoreAddress": "Search your store address",
+      "businessWebsite": "Website (optional)",
+      "businessWebsiteHint": "Optional. Shoppers can see it in your store info. You can add it later.",
+      "businessWebsiteInvalid": "Enter a valid website, for example myremih.com"
     },
     "signupWelcome": {
       "title": "You're in!",
