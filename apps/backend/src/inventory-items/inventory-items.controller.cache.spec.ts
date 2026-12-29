@@ -32,6 +32,9 @@ describe('InventoryItemsController catalog cache gates', () => {
     };
     inventoryItemsService = {
       getInventoryItems: jest.fn().mockResolvedValue({ items: [], total: 0 }),
+      getInventoryItemsSharedCatalog: jest
+        .fn()
+        .mockResolvedValue({ items: [], total: 0 }),
       getTopInventoryStores: jest.fn().mockResolvedValue([]),
       getExportStores: jest
         .fn()
@@ -81,7 +84,7 @@ describe('InventoryItemsController catalog cache gates', () => {
     await controller.getInventoryItems({ country_code: 'CM' });
 
     expect(catalogCache.getOrCompute).not.toHaveBeenCalled();
-    expect(inventoryItemsService.getInventoryItems).toHaveBeenCalledTimes(4);
+    expect(inventoryItemsService.getInventoryItemsSharedCatalog).toHaveBeenCalledTimes(4);
   });
 
   it('uses a distinct cache key for export-only catalog listings', async () => {
