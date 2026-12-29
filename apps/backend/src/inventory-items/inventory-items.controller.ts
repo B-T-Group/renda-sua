@@ -1,3 +1,4 @@
+import { catalogIndexCacheSuffix } from './catalog-index/catalog-index.rollout';
 import {
   Controller,
   Get,
@@ -910,7 +911,9 @@ export class InventoryItemsController {
           page: processedQuery.page,
           limit: clampedLimit,
           // Flag-on responses carry extra fields and a different order: never share a cache entry.
-          sort: discoverySort ? `d_${discoverySort}` : sort,
+          sort: discoverySort
+            ? `d_${discoverySort}${catalogIndexCacheSuffix(processedQuery.country_code)}`
+            : sort,
           search: processedQuery.search,
           category: processedQuery.category,
           subcategory: processedQuery.subcategory,
@@ -934,9 +937,12 @@ export class InventoryItemsController {
         return await this.catalogCacheService.getOrCompute(
           cacheKey,
           async () => {
-            const data = await this.inventoryItemsService.getInventoryItems(
-              processedQuery
-            );
+            const startedAt = Date.now();
+            const data =
+              await this.inventoryItemsService.getInventoryItemsSharedCatalog(
+                processedQuery
+              );
+            this.inventoryItemsService.shadowCompareCatalog?.(processedQuery, data, Date.now() - startedAt);
             return {
               success: true,
               data,
@@ -952,9 +958,14 @@ export class InventoryItemsController {
         );
       }
 
-      const data = await this.inventoryItemsService.getInventoryItems(
-        processedQuery
-      );
+      // Signed-in viewers and requests with origin_lat/lng skip the per-page response
+      // cache (liked state, distance), but share the cached candidate set per market.
+      const startedAt = Date.now();
+      const data =
+        await this.inventoryItemsService.getInventoryItemsSharedCatalog(
+          processedQuery
+        );
+      this.inventoryItemsService.shadowCompareCatalog?.(processedQuery, data, Date.now() - startedAt);
 
       return {
         success: true,

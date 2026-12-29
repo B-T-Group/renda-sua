@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { CatalogIndexService } from './catalog-index/catalog-index.service';
 import { GoogleModule } from '../google/google.module';
 import { EmbeddingsModule } from '../embeddings/embeddings.module';
 import { HasuraModule } from '../hasura/hasura.module';
@@ -6,6 +7,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { InventoryItemsController } from './inventory-items.controller';
 import { ItemVariantsModule } from '../item-variants/item-variants.module';
+import { CatalogSyncService } from './catalog-index/catalog-sync.service';
 import { DiscoveryRecoveryService } from './discovery/discovery-recovery.service';
 import { DiscoverySignalsService } from './discovery/discovery-signals.service';
 import { InventoryItemsService } from './inventory-items.service';
@@ -29,8 +31,10 @@ import { PaymentRoutingService } from '../stripe-payments/payment-routing.servic
   controllers: [InventoryItemsController, StockAvailabilityController],
   providers: [
     InventoryItemsService,
+    CatalogIndexService,
     StockAvailabilityService,
     DiscoverySignalsService,
+    CatalogSyncService,
     DiscoveryRecoveryService,
     StoreBrowseContextService,
     // Stateless (Hasura + config); provided here to avoid importing the Stripe module graph.

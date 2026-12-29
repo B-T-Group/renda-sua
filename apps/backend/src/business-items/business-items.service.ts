@@ -2394,7 +2394,7 @@ export class BusinessItemsService {
     }
 
     const sanitized = this.sanitizeInventoryUpdatesForFood(
-      updates,
+      this.withoutListingPromotion(updates),
       inv.item?.item_sub_category?.item_category?.name,
       inv.item?.is_cooked_food
     );
@@ -2414,6 +2414,20 @@ export class BusinessItemsService {
     this.triggerLifecycleRecompute(businessId);
     void this.invalidateCatalogCache();
     return updated;
+  }
+
+  /**
+   * Listing promotions are admin-only (`PATCH items/:itemId/promotion`). The business
+   * PATCH passes its body through, so drop `promotion` here instead of failing the
+   * merchant's price/stock edit.
+   */
+  private withoutListingPromotion<T extends { promotion?: unknown }>(
+    updates: T
+  ): Omit<T, 'promotion'> {
+    if (!updates || !('promotion' in updates)) return updates;
+    const rest = { ...updates };
+    delete rest.promotion;
+    return rest;
   }
 
   /** Cooked food quantity is a visibility sentinel; clients cannot change it. */
@@ -2624,7 +2638,8 @@ export class BusinessItemsService {
       );
     }
     const promotion = this.promotionPayloadFromDto(dto);
-    const result = await this.hasuraUserService.executeMutation<{
+    // Admin-only write: the business role can no longer update `promotion`.
+    const result = await this.hasuraSystemService.executeMutation<{
       update_business_inventory: { affected_rows: number };
     }>(UPDATE_BUSINESS_INVENTORY_PROMOTION_BULK, {
       businessId,

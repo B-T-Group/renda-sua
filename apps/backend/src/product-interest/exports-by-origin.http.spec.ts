@@ -86,6 +86,9 @@ describe('Exports by origin over HTTP', () => {
     ]),
   };
 
+  // The controller calls the shared-catalog entry point; record calls on the same mock.
+  (inventoryItems as any).getInventoryItemsSharedCatalog = inventoryItems.getInventoryItems;
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [ProductInterestController, InventoryItemsController],

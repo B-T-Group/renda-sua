@@ -112,6 +112,8 @@ describe('InventoryItemsController discovery flag', () => {
     const items = {
       getInventoryItems: jest.fn().mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 }),
     };
+    // The controller calls the shared-catalog entry point; record calls on the same mock.
+    (items as any).getInventoryItemsSharedCatalog = items.getInventoryItems;
     const hasura = { getUserId: jest.fn(() => { throw new Error('anon'); }) };
     const recovery =
       flag === 'absent'

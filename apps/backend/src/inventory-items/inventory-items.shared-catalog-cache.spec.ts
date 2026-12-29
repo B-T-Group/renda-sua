@@ -1,0 +1,408 @@
+import { InventoryItemsService } from './inventory-items.service';
+
+/**
+ * Shared ranked-catalog candidates: the expensive market fetch + enrichment is cached once
+ * per market + filters and reused by every page, by signed-in viewers and by requests with
+ * origin_lat/lng. Per-request bits (distance, past-order boosts, likes, page slice) stay correct.
+ */
+
+type Row = Record<string, any>;
+
+function listing(
+  n: number,
+  opts: { views?: number; lat?: number; lng?: number; city?: string; createdDay?: number } = {}
+): Row {
+  return {
+    id: `inv-${n}`,
+    item_id: `item-${n}`,
+    business_location_id: `loc-${n}`,
+    selling_price: 1000 + n,
+    computed_available_quantity: 5,
+    is_active: true,
+    created_at: `2026-12-${String(opts.createdDay ?? (n % 27) + 1).padStart(2, '0')}T10:00:00Z`,
+    item: {
+      id: `item-${n}`,
+      name: `Item ${n}`,
+      currency: 'XAF',
+      likes_count: 0,
+      brand: { id: `brand-${n % 3}`, name: 'b' },
+      item_sub_category: { id: 'sub', item_category: { id: n % 4, name: 'c' } },
+    },
+    business_location: {
+      id: `loc-${n}`,
+      business: { id: `biz-${n}`, name: 'biz', reliability_tier: null },
+      address: {
+        city: opts.city ?? 'Yaounde',
+        state: 'Centre',
+        country: 'CM',
+        latitude: opts.lat ?? 3.848,
+        longitude: opts.lng ?? 11.502,
+      },
+    },
+    __views: opts.views ?? 0,
+  };
+}
+
+function fakeCache() {
+  const store = new Map<string, string>();
+  const pending = new Map<string, Promise<string>>();
+  let generation = 1;
+  return {
+    store,
+    bump: () => {
+      generation += 1;
+    },
+    getGeneration: jest.fn(async () => generation),
+    getOrCompute: jest.fn(async (key: string, compute: () => Promise<unknown>) => {
+      const hit = store.get(key);
+      if (hit !== undefined) return JSON.parse(hit);
+      const inflight = pending.get(key);
+      if (inflight) return JSON.parse(await inflight);
+      const p = compute().then((v) => {
+        const s = JSON.stringify(v);
+        store.set(key, s);
+        return s;
+      });
+      pending.set(key, p);
+      try {
+        return JSON.parse(await p);
+      } finally {
+        pending.delete(key);
+      }
+    }),
+  };
+}
+
+function createService(opts: {
+  rows: Row[];
+  cache?: ReturnType<typeof fakeCache>;
+  user?: { id: string; clientId?: string } | null;
+  pastOrders?: Row[];
+  likedItemIds?: string[];
+}) {
+  const calls: string[] = [];
+  const hasura = {
+    executeQuery: jest.fn(async (q: string, vars: any) => {
+      if (q.includes('business_inventory_aggregate')) {
+        calls.push('count');
+        return { business_inventory_aggregate: { aggregate: { count: opts.rows.length } } };
+      }
+      if (q.includes('CatalogInventoryList')) {
+        calls.push('list');
+        const offset = vars.offset ?? 0;
+        return { business_inventory: opts.rows.slice(offset, offset + (vars.limit ?? 500)) };
+      }
+      if (q.includes('GetItemViewEvents')) {
+        calls.push('views');
+        return {
+          item_view_events: opts.rows
+            .filter((r) => r.__views > 0)
+            .map((r) => ({ inventory_item_id: r.id, count: r.__views })),
+        };
+      }
+      if (q.includes('GetPastOrderSignals')) {
+        calls.push('past-orders');
+        return { orders: opts.pastOrders ?? [] };
+      }
+      if (q.includes('LikedItemIds')) {
+        calls.push('likes');
+        return { user_item_likes: (opts.likedItemIds ?? []).map((item_id) => ({ item_id })) };
+      }
+      if (q.includes('rating_aggregates')) {
+        calls.push('ratings');
+        return { rating_aggregates: [] };
+      }
+      return {};
+    }),
+  };
+  const user = opts.user ?? null;
+  const hasuraUser = {
+    getUser: jest.fn(async () => {
+      if (!user) throw new Error('anonymous');
+      return { id: user.id, client: user.clientId ? { id: user.clientId } : null, addresses: [] };
+    }),
+    getUserId: jest.fn(() => {
+      if (!user) throw new Error('anonymous');
+      return user.id;
+    }),
+  };
+  const google = {
+    reverseGeocode: jest.fn(async () => ({ country_code: 'CM', state: 'Centre', city: 'Yaounde' })),
+  };
+  const embeddings = {
+    normalizeSearchQuery: (q: string) => q.trim(),
+    isEmbeddingsSearchEnabled: () => false,
+  };
+  const service = new InventoryItemsService(
+    hasura as any,
+    hasuraUser as any,
+    google as any,
+    { get: () => undefined } as any,
+    embeddings as any,
+    {} as any,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    opts.cache as any
+  );
+  jest.spyOn(service as any, 'buildInventoryCatalogWhere').mockResolvedValue({ where: { _and: [] } });
+  jest.spyOn(service as any, 'getStripeEnabledCountries').mockResolvedValue([]);
+  jest.spyOn(service as any, 'isPayAfterLocationFlagEnabled').mockResolvedValue(false);
+  jest.spyOn(service as any, 'getActiveDealsByInventoryIds').mockResolvedValue({});
+  jest.spyOn(service as any, 'attachFoodAvailability').mockImplementation((items: any) => items);
+  return { service, calls, hasura };
+}
+
+const ids = (res: { items: Array<{ id: string }> }) => res.items.map((i) => i.id);
+
+describe('InventoryItemsService shared catalog candidates cache', () => {
+  const rows = Array.from({ length: 30 }, (_, i) =>
+    listing(i + 1, { views: (i * 7) % 11 })
+  );
+
+  it('fetches the market catalog once and serves later pages, signed-in viewers and origin requests from it', async () => {
+    const cache = fakeCache();
+    const anon = createService({ rows, cache });
+    const p1 = await anon.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, page: 1 });
+    expect(anon.calls.filter((c) => c === 'list')).toHaveLength(1);
+
+    const p2 = await anon.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, page: 2 });
+    const withOrigin = createService({ rows, cache });
+    const o1 = await withOrigin.service.getInventoryItemsSharedCatalog({
+      country_code: 'CM',
+      limit: 10,
+      page: 1,
+      origin_lat: 3.85,
+      origin_lng: 11.5,
+    });
+    const signedIn = createService({ rows, cache, user: { id: 'user-1', clientId: 'client-1' } });
+    const s1 = await signedIn.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, page: 1 });
+
+    expect(anon.calls.filter((c) => c === 'list')).toHaveLength(1);
+    expect(withOrigin.calls.filter((c) => c === 'list')).toHaveLength(0);
+    expect(signedIn.calls.filter((c) => c === 'list')).toHaveLength(0);
+    expect(p1.items).toHaveLength(10);
+    expect(p2.items).toHaveLength(10);
+    expect(ids(p1).filter((id) => ids(p2).includes(id))).toHaveLength(0);
+    expect(p2.total).toBe(30);
+    expect(o1.items).toHaveLength(10);
+    expect(s1.items).toHaveLength(10);
+  });
+
+  it('matches the uncached path for anonymous, origin and signed-in requests', async () => {
+    const near = listing(1, { views: 0, lat: 3.8485, lng: 11.5021 });
+    const far = listing(2, { views: 30, lat: 3.95, lng: 11.6 });
+    const other = listing(3, { views: 10, city: 'Douala', lat: 4.05, lng: 9.7 });
+    const data = [near, far, other, ...rows.slice(3)];
+    const pastOrders = [
+      {
+        order_items: [
+          {
+            business_inventory_id: 'inv-5',
+            business_inventory: {
+              item_id: 'item-5',
+              item: { brand: { id: 'brand-2' }, item_sub_category: { item_category: { id: 1 } } },
+            },
+          },
+        ],
+      },
+    ];
+    const queries = [
+      { country_code: 'CM', limit: 25 },
+      { country_code: 'CM', limit: 25, origin_lat: 3.848, origin_lng: 11.502 },
+      { country_code: 'CM', limit: 25, sort: 'fastest' as const, origin_lat: 3.848, origin_lng: 11.502 },
+      { country_code: 'CM', limit: 25, sort: 'cheapest' as const, origin_lat: 3.848, origin_lng: 11.502 },
+      { country_code: 'CM', limit: 25, page: 2 },
+    ];
+    for (const q of queries) {
+      for (const user of [null, { id: 'user-1', clientId: 'client-1' }]) {
+        const direct = createService({ rows: data, user, pastOrders, likedItemIds: ['item-2'] });
+        const expected = await direct.service.getInventoryItems(q);
+        const shared = createService({ rows: data, user, pastOrders, likedItemIds: ['item-2'], cache: fakeCache() });
+        // Fill the cache as an anonymous viewer first, then read as this viewer.
+        const filler = createService({ rows: data, cache: (shared.service as any).catalogCacheService });
+        await filler.service.getInventoryItemsSharedCatalog({ ...q, page: 1 });
+        const actual = await shared.service.getInventoryItemsSharedCatalog(q);
+        expect(JSON.parse(JSON.stringify(actual))).toEqual(JSON.parse(JSON.stringify(expected)));
+      }
+    }
+  });
+
+  it('applies the origin distance on a cache hit filled without an origin', async () => {
+    const near = listing(1, { views: 0, lat: 3.8485, lng: 11.5021 });
+    const popular = listing(2, { views: 20, lat: 3.95, lng: 11.6 });
+    const cache = fakeCache();
+    const anon = createService({ rows: [near, popular], cache });
+    const noOrigin = await anon.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    expect(ids(noOrigin)[0]).toBe('inv-2');
+    const origin = createService({ rows: [near, popular], cache });
+    const withOrigin = await origin.service.getInventoryItemsSharedCatalog({
+      country_code: 'CM',
+      limit: 10,
+      origin_lat: 3.848,
+      origin_lng: 11.502,
+    });
+    expect(origin.calls.filter((c) => c === 'list')).toHaveLength(0);
+    expect(withOrigin.items.find((i) => i.id === 'inv-1')?.distance_value).toBeGreaterThanOrEqual(0);
+  });
+
+  it('keeps the signed-in viewer liked state on cache hits', async () => {
+    const cache = fakeCache();
+    await createService({ rows, cache }).service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+    const signedIn = createService({ rows, cache, user: { id: 'user-1', clientId: 'client-1' }, likedItemIds: ['item-3'] });
+    const res = await signedIn.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+    expect(res.items.find((i) => i.item_id === 'item-3')?.liked).toBe(true);
+    expect(res.items.find((i) => i.item_id === 'item-4')?.liked).toBe(false);
+    const anon = await createService({ rows, cache }).service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+    expect(anon.items.every((i) => i.liked === false)).toBe(true);
+  });
+
+  it('does not share candidates across markets or filters, and follows generation invalidation', async () => {
+    const cache = fakeCache();
+    const a = createService({ rows, cache });
+    await a.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    await a.service.getInventoryItemsSharedCatalog({ country_code: 'CA', limit: 10 });
+    await a.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, category: 'Food' });
+    expect(a.calls.filter((c) => c === 'list')).toHaveLength(3);
+    cache.bump();
+    await a.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10 });
+    expect(a.calls.filter((c) => c === 'list')).toHaveLength(4);
+    const keys = [...cache.store.keys()];
+    expect(keys.every((k) => k.startsWith('items-candidates:v1:'))).toBe(true);
+    expect(keys.some((k) => k.includes(':CM'))).toBe(true);
+  });
+
+  it('falls back to the uncached path for owner preview, business scope and exports', async () => {
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    jest.spyOn(s.service as any, 'resolveOwnerPreview').mockResolvedValue(true);
+    await s.service.getInventoryItemsSharedCatalog({ owner_preview: true, business_id: 'biz-1' });
+    await s.service.getInventoryItemsSharedCatalog({ business_id: 'biz-1', country_code: 'CM' });
+    expect(cache.getOrCompute).not.toHaveBeenCalled();
+  });
+
+  it('coalesces concurrent misses in one process through the cache pending map', async () => {
+    const cache = fakeCache();
+    const s = createService({ rows, cache });
+    await Promise.all([
+      s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, page: 1 }),
+      s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, page: 2 }),
+      s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 10, page: 3 }),
+    ]);
+    expect(s.calls.filter((c) => c === 'list')).toHaveLength(1);
+  });
+
+  describe('per-request re-ranking on a cache filled by another viewer', () => {
+    // Distinct coordinates so distance actually changes the order.
+    const spread = Array.from({ length: 30 }, (_, i) =>
+      listing(i + 1, { views: (i * 7) % 11, lat: 3.8 + i * 0.004, lng: 11.45 + i * 0.004 })
+    );
+    const pastOrders = [
+      {
+        order_items: [
+          {
+            business_inventory_id: 'inv-5',
+            business_inventory: {
+              item_id: 'item-5',
+              item: { brand: { id: 'brand-2' }, item_sub_category: { item_category: { id: 1 } } },
+            },
+          },
+        ],
+      },
+    ];
+    const origin = { origin_lat: 3.848, origin_lng: 11.502 };
+    const user = { id: 'user-1', clientId: 'client-1' };
+
+    async function uncached(q: Record<string, unknown>, u: typeof user | null, po: Row[] = []) {
+      const s = createService({ rows: spread, user: u, pastOrders: po });
+      return ids(await s.service.getInventoryItems(q as any));
+    }
+
+    async function filledByAnonymous(sort = 'relevance') {
+      const cache = fakeCache();
+      await createService({ rows: spread, cache }).service.getInventoryItemsSharedCatalog({
+        country_code: 'CM',
+        limit: 30,
+        sort: sort as any,
+      });
+      return cache;
+    }
+
+    it('applies the origin distance boost to legacy relevance on a hit filled without an origin', async () => {
+      const plain = await uncached({ country_code: 'CM', limit: 30 }, null);
+      const expected = await uncached({ country_code: 'CM', limit: 30, ...origin }, null);
+      expect(expected).not.toEqual(plain);
+      const cache = await filledByAnonymous();
+      const s = createService({ rows: spread, cache });
+      const got = ids(await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30, ...origin }));
+      expect(s.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(got).toEqual(expected);
+      // A later request without an origin still gets the plain order (no distance left on cached rows).
+      const again = ids(await createService({ rows: spread, cache }).service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 }));
+      expect(again).toEqual(plain);
+    });
+
+    it('applies the signed-in client past-order boosts on a hit filled by an anonymous viewer', async () => {
+      const anon = await uncached({ country_code: 'CM', limit: 30 }, null);
+      const expected = await uncached({ country_code: 'CM', limit: 30 }, user, pastOrders);
+      expect(expected).not.toEqual(anon);
+      expect(expected[0]).toBe('inv-5');
+      const cache = await filledByAnonymous();
+      const s = createService({ rows: spread, cache, user, pastOrders });
+      const got = ids(await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 }));
+      expect(s.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(got).toEqual(expected);
+      // The next anonymous viewer is not affected by the signed-in viewer's past orders.
+      const after = ids(await createService({ rows: spread, cache }).service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 }));
+      expect(after).toEqual(anon);
+      // Nothing user-specific is stored in the shared snapshot.
+      for (const v of cache.store.values()) {
+        expect(v).not.toContain('"liked":true');
+        expect(v).not.toContain('distance_value');
+      }
+    });
+
+    it('sorts fastest by this request origin on a hit filled without an origin', async () => {
+      const plain = await uncached({ country_code: 'CM', limit: 30, sort: 'fastest' }, null);
+      const expected = await uncached({ country_code: 'CM', limit: 30, sort: 'fastest', ...origin }, null);
+      expect(expected).not.toEqual(plain);
+      const cache = await filledByAnonymous('fastest');
+      const s = createService({ rows: spread, cache });
+      const got = ids(await s.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30, sort: 'fastest', ...origin }));
+      expect(s.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(got).toEqual(expected);
+    });
+
+    it('uses this request origin as the cheapest tie-breaker on a cache hit', async () => {
+      const samePrice = spread.map((r) => ({ ...r, selling_price: 1000 }));
+      const run = async (q: Record<string, unknown>, cache?: ReturnType<typeof fakeCache>) => {
+        const s = createService({ rows: samePrice, cache });
+        const res = cache
+          ? await s.service.getInventoryItemsSharedCatalog(q as any)
+          : await s.service.getInventoryItems(q as any);
+        return { order: ids(res), listed: s.calls.filter((c) => c === 'list').length };
+      };
+      const plain = (await run({ country_code: 'CM', limit: 30, sort: 'cheapest' })).order;
+      const expected = (await run({ country_code: 'CM', limit: 30, sort: 'cheapest', ...origin })).order;
+      expect(expected).not.toEqual(plain);
+      const cache = fakeCache();
+      await run({ country_code: 'CM', limit: 30, sort: 'cheapest' }, cache);
+      const hit = await run({ country_code: 'CM', limit: 30, sort: 'cheapest', ...origin }, cache);
+      expect(hit.listed).toBe(0);
+      expect(hit.order).toEqual(expected);
+    });
+
+    it('does not leak liked state between two signed-in viewers sharing one cache entry', async () => {
+      const cache = fakeCache();
+      const a = createService({ rows: spread, cache, user, likedItemIds: ['item-3'] });
+      const ra = await a.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+      expect(ra.items.find((i) => i.item_id === 'item-3')?.liked).toBe(true);
+      const b = createService({ rows: spread, cache, user: { id: 'user-2', clientId: 'client-2' }, likedItemIds: [] });
+      const rb = await b.service.getInventoryItemsSharedCatalog({ country_code: 'CM', limit: 30 });
+      expect(b.calls.filter((c) => c === 'list')).toHaveLength(0);
+      expect(rb.items.every((i) => i.liked === false)).toBe(true);
+    });
+  });
+});
