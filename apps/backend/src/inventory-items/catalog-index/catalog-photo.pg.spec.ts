@@ -105,6 +105,23 @@ import { buildPhotoReport, orderByKey } from './catalog-photo-report';
     expect((await listed()).sort()).toEqual([ok.img, resumed.img].sort());
   });
 
+  it('rescores images measured by an older scorer, once', async () => {
+    const l = await f.listing(loc, sub, {}, old);
+    const img = await f.insert('item_images', { item_id: l.item });
+    await record(img, 60);
+    const row = (status: string, score?: number) => [{ id: img.id, url: img.image_url, status, score }];
+    const listed = async (version: number) => (await queue({ op: 'backfill', version, limit: 500 })).rows.some((r: any) => r.id === img.id);
+    expect(await listed(1)).toBe(false);
+    expect(await listed(2)).toBe(true);
+    expect((await queue({ op: 'record', version: 2, rows: row('failed') })).recorded).toBe(0);
+    expect(await quality(l.id)).toBe(60);
+    expect((await queue({ op: 'record', version: 2, rows: row('scored', 85) })).recorded).toBe(1);
+    expect(await quality(l.id)).toBe(85);
+    expect(await listed(2)).toBe(false);
+    expect((await queue({ op: 'record', version: 2, rows: row('scored', 10) })).recorded).toBe(0);
+    expect((await record(img, 10)).recorded).toBe(0);
+  });
+
   it('reports movement caused by photo quality', async () => {
     const s = await f.store({ country: 'GA' });
     const a = await f.listing(s.location, sub, {}, old);
