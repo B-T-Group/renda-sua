@@ -106,3 +106,54 @@ describe('subscribeBrowserCatalogGeo', () => {
     expect(onCoords).toHaveBeenCalledWith({ lat: 4.05, lng: 9.7 });
   });
 });
+
+describe('subscribeBrowserCatalogGeo settled callback', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const reader = (
+    outcome: 'fix' | 'deny' | 'later'
+  ): {
+    getCurrentPosition: (
+      success: (pos: { coords: { latitude: number; longitude: number } }) => void,
+      error: () => void
+    ) => void;
+    deny?: () => void;
+  } => {
+    const r: any = {};
+    r.getCurrentPosition = (success: any, error: any) => {
+      if (outcome === 'fix') success({ coords: { latitude: 4.05, longitude: 9.7 } });
+      if (outcome === 'deny') error();
+      if (outcome === 'later') r.deny = error;
+    };
+    return r;
+  };
+
+  it('settles after a fresh fix', () => {
+    const onSettled = jest.fn();
+    subscribeBrowserCatalogGeo(reader('fix'), jest.fn(), onSettled);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles when the browser denies location', () => {
+    const onSettled = jest.fn();
+    subscribeBrowserCatalogGeo(reader('deny'), jest.fn(), onSettled);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles when geolocation is unavailable', () => {
+    const onSettled = jest.fn();
+    subscribeBrowserCatalogGeo(undefined, jest.fn(), onSettled);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not settle a cancelled subscription', () => {
+    const onSettled = jest.fn();
+    const r = reader('later');
+    const cancel = subscribeBrowserCatalogGeo(r, jest.fn(), onSettled);
+    cancel();
+    r.deny?.();
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+});

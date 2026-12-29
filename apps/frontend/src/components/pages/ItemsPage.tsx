@@ -31,7 +31,7 @@ import {
 } from '../../hooks/useInventoryItems';
 import { useLoginMethodDialog } from '../../hooks/useLoginMethodDialog';
 import { useNearbyAgents } from '../../hooks/useNearbyAgents';
-import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
+import { usePublicBrowserGeoSettled } from '../../hooks/usePublicBrowserGeo';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
 import { useMetaAddToCartTrack } from '../../hooks/useMetaAddToCartTrack';
 import { CatalogShortcutButton } from '../catalog/CatalogShortcutButton';
@@ -335,7 +335,8 @@ const ItemsPage: React.FC = () => {
   const [correction, setCorrection] = useState<{ original: string; corrected: string } | null>(null);
   const [forceOriginal, setForceOriginal] = useState(false);
 
-  const browserGeo = usePublicBrowserGeo(true);
+  const { coords: browserGeo, settled: browserGeoSettled } =
+    usePublicBrowserGeoSettled(true);
   const { trackSiteEvent } = useTrackSiteEvent();
   const catalogGeo = useCatalogGeoParams();
 
@@ -432,7 +433,7 @@ const ItemsPage: React.FC = () => {
     sort: 'relevance',
     business_location_id: businessLocationId ?? undefined,
     anonymousOrigin: browserGeo,
-    enabled: shouldFetchFacets,
+    enabled: shouldFetchFacets && browserGeoSettled,
   });
 
   const {
@@ -457,6 +458,8 @@ const ItemsPage: React.FC = () => {
     collection:
       filters.collection.trim() || collectionSlug.trim() || undefined,
     include_unavailable: discoveryEnabled ? true : undefined,
+    enabled: browserGeoSettled,
+    pending: !browserGeoSettled,
   });
 
   const showDiscoverySort = Boolean(discoveryEnabled && pagination?.discovery);
@@ -622,7 +625,7 @@ const ItemsPage: React.FC = () => {
     sort: 'deals',
     business_location_id: businessLocationId ?? undefined,
     anonymousOrigin: browserGeo,
-    enabled: shouldFetchCurated,
+    enabled: shouldFetchCurated && browserGeoSettled,
   });
 
   const { inventoryItems: topRatedItems, loading: topRatedLoading } = useInventoryItems({
@@ -632,7 +635,7 @@ const ItemsPage: React.FC = () => {
     sort: 'top_rated',
     business_location_id: businessLocationId ?? undefined,
     anonymousOrigin: browserGeo,
-    enabled: shouldFetchCurated,
+    enabled: shouldFetchCurated && browserGeoSettled,
   });
 
   const { inventoryItems: popularItems, loading: popularLoading } = useInventoryItems({
@@ -642,7 +645,7 @@ const ItemsPage: React.FC = () => {
     sort: 'relevance',
     business_location_id: businessLocationId ?? undefined,
     anonymousOrigin: browserGeo,
-    enabled: shouldFetchCurated && !popularDuplicatesMain,
+    enabled: shouldFetchCurated && !popularDuplicatesMain && browserGeoSettled,
   });
 
   const { collections: featuredCollections, loading: collectionsLoading } =
