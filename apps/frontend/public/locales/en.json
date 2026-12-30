@@ -3233,7 +3233,9 @@
     "enterAddressManually": "Enter address manually",
     "businessWebsite": "Website (optional)",
     "businessWebsiteHint": "Optional. Shoppers can see it in your store info. You can add it later.",
-    "businessWebsiteInvalid": "Enter a valid website, for example myremih.com"
+    "businessWebsiteInvalid": "Enter a valid website, for example myremih.com",
+    "storeAddressNotFound": "We could not find this address. Pick one from the suggestions, or tap \"Enter address manually\".",
+    "storeAddressRequired": "Enter your store address."
   },
   "signup": {
     "benefits": {
