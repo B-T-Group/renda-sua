@@ -13,7 +13,9 @@ import { FB_ACCENT, FB_ACCENT_DARK } from './forBusinessTheme';
 const StickyMobileCTA: React.FC = () => {
   const { t } = useTranslation();
   const { signupHref, trackCtaClick } = useForBusinessTracking();
-  const [visible, setVisible] = useState(false);
+  const [pastHero, setPastHero] = useState(false);
+  const [endInView, setEndInView] = useState(false);
+  const visible = pastHero && !endInView;
   const { dismissed } = useAppDownloadBanner();
   const { isAuthenticated } = useSessionAuth();
   const marketingCta = useMarketingCta();
@@ -21,10 +23,27 @@ const StickyMobileCTA: React.FC = () => {
   const bannerVisible = !dismissed && !isAuthenticated;
 
   useEffect(() => {
-    const onScroll = () => setVisible(window.scrollY > 480);
+    const onScroll = () => setPastHero(window.scrollY > 480);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const targets = document.querySelectorAll(
+      '[data-hide-for-business-sticky-cta]'
+    );
+    const inView = new Set<Element>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) inView.add(entry.target);
+        else inView.delete(entry.target);
+      }
+      setEndInView(inView.size > 0);
+    });
+    targets.forEach((target) => observer.observe(target));
+    return () => observer.disconnect();
   }, []);
 
   return (

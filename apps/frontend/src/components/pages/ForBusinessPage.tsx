@@ -58,18 +58,21 @@ const ForBusinessPage: React.FC = () => {
       <AIWorkflow />
       <FAQ />
       <FinalCTA />
-      <RelatedPagesSection
-        breadcrumbs={[
-          { label: t('nav.home', 'Home'), to: '/' },
-          { label: t('nav.forBusiness', 'For Business') },
-        ]}
-        links={[
-          { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'Free to join, no subscription. Compare commission rates by market.') },
-          { to: '/vs/facebook-marketplace', title: t('vs.fb.shortTitle', 'Rendasua vs Facebook Marketplace'), description: t('seo.relatedPages.vsFbDesc', 'Compare verified storefronts, payments, and live map delivery.') },
-          { to: '/vs/coinafrique', title: t('vs.coinafrique.shortTitle', 'Rendasua vs CoinAfrique'), description: t('seo.relatedPages.vsCaDesc', 'Compare commission-only sales against free classifieds and paid boosts.') },
-          { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read answers on payouts, refunds, and supported markets.') },
-        ]}
-      />
+      {/* Related pages continue the end of the page; keep the sticky bar hidden there too. */}
+      <div data-hide-for-business-sticky-cta="">
+        <RelatedPagesSection
+          breadcrumbs={[
+            { label: t('nav.home', 'Home'), to: '/' },
+            { label: t('nav.forBusiness', 'For Business') },
+          ]}
+          links={[
+            { to: '/pricing', title: t('nav.pricing', 'Pricing'), description: t('seo.relatedPages.pricingDesc', 'Free to join, no subscription. Compare commission rates by market.') },
+            { to: '/vs/facebook-marketplace', title: t('vs.fb.shortTitle', 'Rendasua vs Facebook Marketplace'), description: t('seo.relatedPages.vsFbDesc', 'Compare verified storefronts, payments, and live map delivery.') },
+            { to: '/vs/coinafrique', title: t('vs.coinafrique.shortTitle', 'Rendasua vs CoinAfrique'), description: t('seo.relatedPages.vsCaDesc', 'Compare commission-only sales against free classifieds and paid boosts.') },
+            { to: '/faq', title: t('footer.faq', 'FAQ'), description: t('seo.relatedPages.faqDesc', 'Read answers on payouts, refunds, and supported markets.') },
+          ]}
+        />
+      </div>
       <StickyMobileCTA />
     </Box>
   );

@@ -10,6 +10,7 @@ const FinalCTA: React.FC = () => {
   return (
     <Box
       component="section"
+      data-hide-for-business-sticky-cta=""
       sx={{ py: { xs: 8, md: 12 }, bgcolor: alpha(FB_ACCENT, 0.06) }}
     >
       <Container maxWidth="md">
