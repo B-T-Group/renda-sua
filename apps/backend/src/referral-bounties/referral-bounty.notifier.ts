@@ -7,6 +7,7 @@ import {
   bountyAppPath,
   bountyLocale,
   isCampaignOpen,
+  rejectedCopy,
   renderPushCopy,
   settledCopy,
   updateGateCopy,
@@ -147,6 +148,39 @@ export class ReferralBountyNotifier {
       });
     } catch (error: any) {
       this.logger.warn(`Referral bounty notice failed for ${params.bountyId}: ${error?.message ?? error}`);
+    }
+  }
+
+  /** Only the referrer hears about a rejection, never the referred business. */
+  async notifyRejected(params: {
+    campaign: CampaignRow;
+    userId: string;
+    persona: BountyPersona;
+    businessId: string;
+    businessName: string;
+    language: string | null;
+    codes: readonly string[];
+    note: string | null;
+  }): Promise<void> {
+    const c = params.campaign;
+    try {
+      const locale = bountyLocale(params.language);
+      const copy = rejectedCopy(params.businessName, params.codes, params.note, locale);
+      const key = `referral-bounty:${c.id}:${params.businessId}:rejected`;
+      const data = await this.inbox(c, params.userId, params.persona, copy, 'REFERRAL_BOUNTY_REJECTED', key, false);
+      await this.orchestrator.notify({
+        type: 'referral_bounty.rejected',
+        category: 'actionable',
+        preferenceCategory: 'order_updates',
+        recipientUserId: params.userId,
+        locale,
+        dedupeKey: key,
+        entityType: 'referral_bounty_campaign',
+        entityId: c.id,
+        channels: { push: { ...copy, data } },
+      });
+    } catch (error: any) {
+      this.logger.warn(`Referral bounty rejection notice failed for ${params.businessId}: ${error?.message ?? error}`);
     }
   }
 

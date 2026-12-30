@@ -1,11 +1,18 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
+import { listingBuyerPrice, merchantUnitPriceFromListed, normalizeCommissionPricingMode } from '../order-pricing/order-pricing.util';
 import { ReferralBountyEngine, loadFacts, type BountyRow } from './referral-bounty.engine';
 import { ReferralBountyNotifier, type ReferrerProfile } from './referral-bounty.notifier';
 import {
   DEFAULT_PUSH_COPY,
   PAYOUT_MARKETS,
+  REVIEW_ITEMS_PAGE,
+  bountyLocale,
+  normalizeRejectionCodes,
+  rejectionOf,
+  rejectionText,
+  reviewItemsOffset,
   HISTORY_REFERRALS_PER_CAMPAIGN,
   evaluateReferral,
   historyOutcome,
@@ -19,12 +26,43 @@ import {
   type CampaignRow,
   type ReferralFacts,
 } from './referral-bounty.policy';
-import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, HISTORY_BOUNTIES, HISTORY_CAMPAIGNS, HISTORY_FACTS, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRER_PROFILE } from './referral-bounty.sql';
+import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, HISTORY_BOUNTIES, HISTORY_CAMPAIGNS, HISTORY_FACTS, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRER_PROFILE, REVIEW_BUSINESS, REVIEW_ITEMS } from './referral-bounty.sql';
 
 type HistoryCampaign = CampaignRow & { closed_at: Date | string };
 type HistoryBounty = Pick<BountyRow, 'id' | 'campaign_id' | 'business_id' | 'referrer_user_id' | 'referrer_persona' | 'amount' | 'currency' | 'status' | 'payout_note' | 'payout_phone_e164' | 'attempts' | 'settled_at'> & {
   business_name: string;
   business_created_at: Date | string;
+};
+
+type ReviewBusiness = {
+  main_interest: string | null;
+  is_storefront_visible: boolean | null;
+  location_id: string | null;
+  logo_url: string | null;
+  is_restaurant: boolean;
+  cuisine_label: string | null;
+  city: string | null;
+  country: string | null;
+  referral_code: string | null;
+  referrer_name: string;
+  referrer_business_name: string | null;
+  contract_signed_at: Date | string | null;
+  total_items: number;
+  categories: string[];
+  reviewer_name: string | null;
+};
+type ReviewItem = {
+  id: string;
+  name: string;
+  currency: string | null;
+  is_active: boolean | null;
+  moderation_status: string | null;
+  selling_price: string | number | null;
+  legacy_client_price: string | number | null;
+  legacy_commission_bps: number | null;
+  commission_pricing_mode: string | null;
+  commission_bps: number | null;
+  images: Array<{ id: string; url: string; uploadedUrl: string | null }>;
 };
 
 const LIVE_CAMPAIGNS = `SELECT ${CAMPAIGN_COLUMNS} FROM public.referral_bounty_campaigns
@@ -273,6 +311,9 @@ export class ReferralBountyService {
           referrerName: names.get(f.referrer_user_id) ?? '',
           referrerPersona: f.referrer_persona,
           reviewStatus: f.review_status,
+          reviewedAt: iso(f.reviewed_at ?? null),
+          // Admins keep seeing the decision even if the referral later became ineligible another way.
+          ...(b ? {} : { ...rejectionOf(f), rejectionReason: f.review_status === 'rejected' ? f.review_reason : null }),
           payoutNote: b?.payout_note ?? null,
           qualifiedAt: iso(b?.qualified_at ?? null),
         };
@@ -280,11 +321,86 @@ export class ReferralBountyService {
     };
   }
 
-  /** Records the decision and pays right away on approval. */
-  async review(id: string, businessId: string, approve: boolean, reason: string | undefined, actorId: string) {
-    const why = reason?.trim() || null;
-    if (!approve && !why) throw new BadRequestException('A reason is required to reject');
-    await this.db.transaction(async (q) => {
+  private async reviewFacts(id: string, businessId: string) {
+    const c = await this.get(id);
+    const [f] = c.status === 'draft' ? [] : await loadFacts(this.query, c, { businessId });
+    if (!f) throw new NotFoundException('Referral not found');
+    return { c, f };
+  }
+
+  private async itemPage(businessId: string, offset: number, currency: string) {
+    const rows = await this.db.query<ReviewItem>(REVIEW_ITEMS, [businessId, REVIEW_ITEMS_PAGE + 1, offset]);
+    return {
+      items: rows.slice(0, REVIEW_ITEMS_PAGE).map((r) => {
+        const cur = r.currency || currency;
+        const mode = normalizeCommissionPricingMode(r.commission_pricing_mode);
+        const images = r.images ?? [];
+        return {
+          id: r.id,
+          title: r.name,
+          currency: cur,
+          clientPrice: listingBuyerPrice({ ...r, currency: cur }),
+          netPrice: r.selling_price == null ? null : merchantUnitPriceFromListed(r.selling_price, Number(r.commission_bps ?? 0), cur, mode),
+          moderationStatus: r.moderation_status,
+          active: !!r.is_active,
+          imageCount: images.length,
+          images,
+        };
+      }),
+      nextOffset: rows.length > REVIEW_ITEMS_PAGE ? offset + REVIEW_ITEMS_PAGE : null,
+    };
+  }
+
+  /** Loaded only when an admin opens one referral. */
+  async reviewDetail(id: string, businessId: string) {
+    const { c, f } = await this.reviewFacts(id, businessId);
+    const [[b], page] = await Promise.all([
+      this.db.query<ReviewBusiness>(REVIEW_BUSINESS, [c.id, businessId, f.referrer_user_id]),
+      this.itemPage(businessId, 0, c.currency),
+    ]);
+    if (!b) throw new NotFoundException('Referral not found');
+    return {
+      business: {
+        id: f.business_id,
+        name: f.business_name,
+        logoUrl: b.logo_url || null,
+        isRestaurant: !!b.is_restaurant,
+        cuisine: b.cuisine_label || null,
+        mainInterest: b.main_interest,
+        categories: b.categories ?? [],
+        city: b.city || null,
+        country: f.country_code ?? b.country ?? null,
+        signedUpAt: iso(f.created_at),
+        contractSigned: f.contract_signed,
+        contractSignedAt: f.contract_signed ? iso(b.contract_signed_at) : null,
+        storeId: b.is_storefront_visible ? b.location_id ?? f.business_id : null,
+      },
+      referrer: {
+        name: b.referrer_name,
+        persona: f.referrer_persona,
+        businessName: b.referrer_business_name,
+        code: b.referral_code,
+      },
+      review: f.review_status
+        ? { status: f.review_status, reviewedAt: iso(f.reviewed_at ?? null), reviewerName: b.reviewer_name, ...rejectionOf(f) }
+        : null,
+      approvedItems: Number(f.approved_items),
+      totalItems: Number(b.total_items),
+      ...page,
+    };
+  }
+
+  async reviewItems(id: string, businessId: string, offset?: unknown) {
+    const { c } = await this.reviewFacts(id, businessId);
+    return this.itemPage(businessId, reviewItemsOffset(offset), c.currency);
+  }
+
+  /** Records the decision and pays right away on approval. A rejection is final. */
+  async review(id: string, businessId: string, approve: boolean, reason: string | undefined, actorId: string, reasonCodes: readonly string[] = []) {
+    const note = approve ? null : reason?.trim() || null;
+    const codes = approve ? [] : normalizeRejectionCodes(reasonCodes);
+    if (!approve && !note && !codes.length) throw new BadRequestException('A reason is required to reject');
+    const rejected = await this.db.transaction(async (q) => {
       const [c] = await q<CampaignRow>(LOCK_CAMPAIGN, [id]);
       if (!c) throw new NotFoundException('Campaign not found');
       if (!isCampaignOpen(c, new Date())) throw new ConflictException('Campaign is not running');
@@ -295,23 +411,37 @@ export class ReferralBountyService {
       }
       const paid = await q('SELECT 1 FROM public.referral_bounties WHERE business_id = $1', [businessId]);
       if (paid.length) throw new ConflictException('This referral already earned a bonus');
+      if (f.review_status === 'rejected') throw new ConflictException('This referral was already rejected');
       if (approve) {
         const e = evaluateReferral(c, { ...f, review_status: 'approved' });
         if (e.stage !== 'qualified') {
           throw new BadRequestException(e.reason ? `Referral is not eligible (${e.reason})` : 'The business has not completed every step');
         }
       }
+      const [ref] = approve ? [] : await q<{ preferred_language: string | null }>(
+        'SELECT preferred_language FROM public.users WHERE id = $1', [f.referrer_user_id]
+      );
+      const language = ref?.preferred_language ?? null;
       await q(
         `INSERT INTO public.referral_bounty_reviews
-           (campaign_id, business_id, status, rejection_reason, reviewed_by_user_id)
-         VALUES ($1, $2, $3, $4, $5)
+           (campaign_id, business_id, status, rejection_reason, reviewed_by_user_id, rejection_codes, rejection_note)
+         VALUES ($1, $2, $3, $4, $5, $6::text[], $7)
          ON CONFLICT (campaign_id, business_id) DO UPDATE SET status = EXCLUDED.status,
            rejection_reason = EXCLUDED.rejection_reason, reviewed_by_user_id = EXCLUDED.reviewed_by_user_id,
+           rejection_codes = EXCLUDED.rejection_codes, rejection_note = EXCLUDED.rejection_note,
            reviewed_at = now()`,
-        [c.id, businessId, approve ? 'approved' : 'rejected', approve ? null : why, actorId]
+        [c.id, businessId, approve ? 'approved' : 'rejected',
+          approve ? null : rejectionText(codes, note, bountyLocale(language)), actorId, codes, note]
       );
+      return approve ? null : {
+        campaign: c, userId: f.referrer_user_id, persona: f.referrer_persona,
+        businessId, businessName: f.business_name, language, codes, note,
+      };
     });
-    if (!approve) return { outcome: 'rejected' };
+    if (rejected) {
+      this.background(this.notifier.notifyRejected(rejected));
+      return { outcome: 'rejected' };
+    }
     const outcome = await this.engine.reserve(id, businessId);
     if (outcome === 'reserved') this.background(this.engine.settleBusiness(businessId));
     return { outcome };
@@ -329,6 +459,7 @@ export class ReferralBountyService {
       stage: b ? 'qualified' : capped ? 'ineligible' : e.stage,
       reason: b ? null : capped ? 'referrer_cap' : e.reason,
       rejectionReason: !b && e.reason === 'rejected' ? f.review_reason : null,
+      ...rejectionOf(!b && e.reason === 'rejected' ? f : { review_status: null, review_reason: null }),
       contractSigned: !!b || f.contract_signed,
       approvedItems: f.approved_items,
       payoutStatus: !b ? null : b.status === 'paid' || b.status === 'wallet' ? b.status : 'processing',
@@ -384,6 +515,7 @@ export class ReferralBountyService {
             outcome: historyOutcome(true, 'approved', null),
             reason: null as string | null,
             rejectionReason: null as string | null,
+            ...rejectionOf({ review_status: null, review_reason: null }),
             contractSigned: true,
             itemsDone: true,
             approvedItems: null as number | null,
@@ -403,6 +535,7 @@ export class ReferralBountyService {
             outcome,
             reason: outcome === 'rejected' ? 'rejected' : view.reason,
             rejectionReason: outcome === 'rejected' ? f.review_reason : null,
+            ...rejectionOf(outcome === 'rejected' ? f : { review_status: null, review_reason: null }),
             contractSigned: view.contractSigned,
             itemsDone: Number(f.approved_items) >= c.min_items,
             approvedItems: Number(f.approved_items) as number | null,

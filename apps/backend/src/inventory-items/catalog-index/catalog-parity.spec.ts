@@ -202,6 +202,8 @@ describe('service wiring', () => {
     const user: any = { getUser: async () => ({ client: { id: 'c1' } }), getUserId: () => 'u1' };
     const geo: any = { reverseGeocode: async () => ({ country_code: 'CM', state: 'Littoral', city: 'Douala' }) };
     const svc = new InventoryItemsService(hasura, user, geo, { get: () => undefined } as any, {} as any, {} as any, undefined, undefined, undefined, undefined, index);
+    // These wiring checks use CM as a market still served by the original path.
+    (index as any).markets = new Set(['GA', 'TG']);
     return { svc, index, pages, wheres };
   }
   const query: any = { country_code: 'CM', state: 'Littoral', category: 'Elec', min_price: 0, currency: 'XAF', limit: 25, include_unavailable: true,

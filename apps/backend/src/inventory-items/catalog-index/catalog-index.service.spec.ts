@@ -17,16 +17,16 @@ describe('catalog index rollout', () => {
     expect(CATALOG_INDEX_MARKETS).toBeInstanceOf(Set);
   });
 
-  it('ships with only GA and TG switched', () => {
-    expect([...CATALOG_INDEX_MARKETS].sort()).toEqual(['GA', 'TG']);
+  it('ships with GA, TG and CM switched', () => {
+    expect([...CATALOG_INDEX_MARKETS].sort()).toEqual(['CM', 'GA', 'TG']);
     const index = new CatalogIndexService({} as any);
-    for (const country of ['GA', 'TG']) {
+    for (const country of ['GA', 'TG', 'CM']) {
       for (const sort of ['recommended', 'popular', 'rating', 'newest']) {
         expect(index.sortFor({ ...base, country, discovery: { sort } })).toBe(sort);
       }
       expect(catalogIndexCacheSuffix(country)).toBe('_idx');
     }
-    for (const country of ['CM', 'CA', 'BJ', 'CD']) {
+    for (const country of ['CA', 'BJ', 'CD']) {
       expect(index.sortFor({ ...base, country })).toBeNull();
       expect(catalogIndexCacheSuffix(country)).toBe('');
     }

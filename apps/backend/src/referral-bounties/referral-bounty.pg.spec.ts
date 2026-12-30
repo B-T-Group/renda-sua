@@ -45,6 +45,25 @@ CREATE TABLE accounts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uu
 CREATE UNIQUE INDEX ON accounts (user_id, currency) WHERE business_location_id IS NULL;
 CREATE TABLE mobile_payment_transactions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), entity_id text, account_id uuid,
   transaction_type text DEFAULT 'GIVE_CHANGE', status varchar DEFAULT 'pending', created_at timestamptz DEFAULT now());
+ALTER TABLE businesses ADD COLUMN main_interest text DEFAULT 'sell_items', ADD COLUMN is_storefront_visible bool DEFAULT true,
+  ADD COLUMN referral_code_used text, ADD COLUMN merchant_agreement_accepted_at timestamptz;
+ALTER TABLE addresses ADD COLUMN city text;
+ALTER TABLE business_locations ADD COLUMN logo_url text, ADD COLUMN is_restaurant bool DEFAULT false, ADD COLUMN cuisine_label text,
+  ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN commission_pricing_mode text DEFAULT 'included_in_price';
+ALTER TABLE items ADD COLUMN name text DEFAULT 'Item', ADD COLUMN price numeric DEFAULT 2000, ADD COLUMN currency text DEFAULT 'XAF',
+  ADD COLUMN created_at timestamptz DEFAULT clock_timestamp(), ADD COLUMN item_sub_category_id int;
+ALTER TABLE item_images ADD COLUMN id uuid DEFAULT gen_random_uuid(), ADD COLUMN image_type text DEFAULT 'main',
+  ADD COLUMN display_order int DEFAULT 0, ADD COLUMN created_at timestamptz DEFAULT now(), ADD COLUMN active_version text DEFAULT 'original',
+  ADD COLUMN original_image_url text;
+CREATE TABLE item_categories (id int PRIMARY KEY, name text);
+CREATE TABLE item_sub_categories (id int PRIMARY KEY, item_category_id int);
+INSERT INTO item_categories VALUES (1, 'Fashion');
+INSERT INTO item_sub_categories VALUES (1, 1);
+CREATE TABLE business_contracts (business_id uuid, status text, signed_at timestamptz, invalidated_at timestamptz);
+CREATE TABLE business_inventory (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_location_id uuid, item_id uuid,
+  selling_price numeric, is_active bool DEFAULT true, legacy_client_price numeric, legacy_commission_bps int);
+CREATE FUNCTION rendasua_item_commission_bps(uuid) RETURNS int LANGUAGE sql AS 'SELECT 700';
+CREATE FUNCTION business_inventory_commission_bps(business_inventory) RETURNS int LANGUAGE sql AS 'SELECT 700';
 CREATE TABLE message_types (id text PRIMARY KEY, comment text);
 CREATE TABLE user_messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid, entity_type text, entity_id uuid,
   message text, message_type text REFERENCES message_types(id), message_payload jsonb, is_immutable bool,
@@ -78,6 +97,10 @@ suite('referral bounties (real Postgres)', () => {
     await q(readFileSync(join(MIG, 'up.sql'), 'utf8'));
     await q(readFileSync(join(MIG, 'down.sql'), 'utf8'));
     await q(readFileSync(join(MIG, 'up.sql'), 'utf8'));
+    const reasons = join(MIG, '../20261230010000_referral_bounty_rejection_reasons');
+    await q(readFileSync(join(reasons, 'up.sql'), 'utf8'));
+    await q(readFileSync(join(reasons, 'down.sql'), 'utf8'));
+    await q(readFileSync(join(reasons, 'up.sql'), 'utf8'));
   });
   afterEach(() => new Promise((r) => setTimeout(r, 100)));
   afterAll(async () => {
@@ -128,7 +151,7 @@ suite('referral bounties (real Postgres)', () => {
   beforeEach(async () => {
     await q(`TRUNCATE referral_bounty_notifications, referral_bounties, referral_bounty_campaigns, users, agents, businesses,
       business_locations, location_delegations, user_mobile_payment_phones, items, item_images,
-      accounts, mobile_payment_transactions, user_messages CASCADE`);
+      accounts, mobile_payment_transactions, user_messages, business_inventory, business_contracts, addresses CASCADE`);
     actor = await user();
     const hq = await one(`INSERT INTO users (email) VALUES ('hq@rendasua.com') RETURNING id`);
     await q(`INSERT INTO accounts (user_id, currency) VALUES ($1, 'XAF')`, [hq.id]);
@@ -255,9 +278,11 @@ suite('referral bounties (real Postgres)', () => {
     expect(await engine.reserve(id, b.id)).toBe('not_qualified');
     expect(await engine.qualifyCampaign(await one('SELECT * FROM referral_bounty_campaigns'))).toBe(0);
     await expect(service.review(id, b.id, true, undefined, ref.userId)).rejects.toThrow('own referral');
-    expect(await service.review(id, b.id, false, 'Unclear photos', actor)).toEqual({ outcome: 'rejected' });
-    expect((await service.forUser(id, ref.userId)).referrals.find((r) => r.businessId === b.id))
-      .toMatchObject({ stage: 'ineligible', reason: 'rejected', rejectionReason: 'Unclear photos' });
+    const no = await business({ business: ref.id });
+    expect(await service.review(id, no.id, false, 'Unclear photos', actor)).toEqual({ outcome: 'rejected' });
+    expect((await service.forUser(id, ref.userId)).referrals.find((r) => r.businessId === no.id))
+      .toMatchObject({ stage: 'ineligible', reason: 'rejected', rejectionReason: 'Unclear photos', rejectionCodes: [], rejectionNote: 'Unclear photos' });
+    await expect(service.review(id, no.id, true, undefined, actor)).rejects.toThrow('already rejected');
     expect(await service.review(id, b.id, true, undefined, actor)).toEqual({ outcome: 'reserved' });
     await new Promise((r) => setTimeout(r, 300));
     await engine.settleOpen();
@@ -268,7 +293,61 @@ suite('referral bounties (real Postgres)', () => {
     expect((await service.active(ref.userId)).campaign).toMatchObject({ id, persona: 'business' });
     await expect(service.forUser(id, a.userId)).rejects.toThrow('Campaign not found');
     const d = await service.detail(id);
-    expect(d.referrals).toHaveLength(2);
+    expect(d.referrals).toHaveLength(3);
+  });
+
+  it('stores quick rejection reasons and tells only the referrer', async () => {
+    const id = await launch();
+    const a = await agent(phone(), 'fr');
+    const b = await business({ agent: a.id });
+    await q('DELETE FROM referral_bounty_reviews WHERE business_id = $1', [b.id]);
+    await expect(service.review(id, b.id, false, '  ', actor, [])).rejects.toThrow('reason is required');
+    const out = await Promise.allSettled([1, 2].map(() =>
+      service.review(id, b.id, false, 'Voir la photo 2', actor, ['prices_off', 'images_blurry', 'images_blurry'])));
+    expect(out.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 200));
+    const row = await one('SELECT * FROM referral_bounty_reviews WHERE business_id = $1', [b.id]);
+    expect(row).toMatchObject({ status: 'rejected', rejection_codes: ['images_blurry', 'prices_off'], rejection_note: 'Voir la photo 2', reviewed_by_user_id: actor });
+    expect(row.rejection_reason).toContain('Images floues');
+    const sent = notify.mock.calls.map((c) => c[0]).filter((r) => r.type === 'referral_bounty.rejected');
+    expect(sent).toHaveLength(1);
+    expect(sent[0].recipientUserId).toBe(a.userId);
+    expect(sent[0].channels.push.body).toContain('Images floues');
+    expect(await q(`SELECT user_id FROM user_messages WHERE message_type = 'REFERRAL_BOUNTY_REJECTED'`)).toEqual([{ user_id: a.userId }]);
+    const expected = { rejectionCodes: ['images_blurry', 'prices_off'], rejectionNote: 'Voir la photo 2' };
+    expect((await service.detail(id)).referrals[0]).toMatchObject(expected);
+    expect((await service.forUser(id, a.userId)).referrals[0]).toMatchObject(expected);
+    expect((await service.reviewDetail(id, b.id)).review).toMatchObject({ status: 'rejected', reviewerName: 'Amina', ...expected });
+    await service.stop(id);
+    expect((await service.history(a.userId)).campaigns[0].referrals[0]).toMatchObject(expected);
+  });
+
+  it('loads business details and priced items for review', async () => {
+    const id = await launch();
+    const a = await agent();
+    const b = await business({ agent: a.id }, phone(), 22);
+    await q(`UPDATE businesses SET referral_code_used = 'ABC123', merchant_agreement_accepted_at = now() WHERE id = $1`, [b.id]);
+    await q('UPDATE items SET item_sub_category_id = 1');
+    const ad = await one(`INSERT INTO addresses (country, city) VALUES ('CM', 'Douala') RETURNING id`);
+    const loc = await one(`INSERT INTO business_locations (business_id, address_id, logo_url) VALUES ($1, $2, 'https://logo') RETURNING id`, [b.id, ad.id]);
+    const first = await one('SELECT id FROM items WHERE business_id = $1 ORDER BY created_at, id LIMIT 1', [b.id]);
+    await q('INSERT INTO business_inventory (business_location_id, item_id, selling_price) VALUES ($1, $2, 1000)', [loc.id, first.id]);
+    await q(`INSERT INTO item_images (item_id, image_url, image_type, active_version, original_image_url) VALUES ($1, 'https://clean', 'gallery', 'enhanced', 'https://raw')`, [first.id]);
+    const d = await service.reviewDetail(id, b.id);
+    expect(d.business).toMatchObject({ logoUrl: 'https://logo', city: 'Douala', country: 'CM', categories: ['Fashion'], contractSigned: true, storeId: loc.id });
+    expect(d.business.contractSignedAt).toBeTruthy();
+    expect(d.referrer).toMatchObject({ name: 'Amina', persona: 'agent', code: 'ABC123' });
+    expect(d).toMatchObject({ totalItems: 22, approvedItems: 22, nextOffset: 20 });
+    expect(d.items).toHaveLength(20);
+    expect(d.items[0]).toMatchObject({ id: first.id, clientPrice: 1000, netPrice: 930, imageCount: 2, moderationStatus: 'approved' });
+    expect(d.items[0].images.map((i) => [i.url, i.uploadedUrl])).toEqual([['https://img', null], ['https://clean', 'https://raw']]);
+    expect(d.items[1]).toMatchObject({ clientPrice: 2000, netPrice: 1860 });
+    await q(`UPDATE business_locations SET commission_pricing_mode = 'added_to_price'`);
+    expect((await service.reviewDetail(id, b.id)).items[0]).toMatchObject({ clientPrice: 1070, netPrice: 1000 });
+    const more = await service.reviewItems(id, b.id, '20');
+    expect(more.items).toHaveLength(2);
+    expect(more.nextOffset).toBeNull();
+    await expect(service.reviewDetail(id, (await business()).id)).rejects.toThrow('Referral not found');
   });
 
   it('announces once per user in their language and persona', async () => {
