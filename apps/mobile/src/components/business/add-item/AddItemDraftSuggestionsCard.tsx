@@ -572,7 +572,9 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ))}
 
-      {!runningCleanup && (serverCleanupRunning || cleanup?.timedOut) ? (
+      {!runningCleanup &&
+      (cleanup?.timedOut ||
+        (serverCleanupRunning && derived.readyCleanedPhotos.length === 0)) ? (
         <View
           testID="draft-cleanup-running-status"
           style={[styles.statusRow, { backgroundColor: colors.primaryTint }]}
