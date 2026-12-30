@@ -309,7 +309,7 @@ describe('ItemAiReviewService non-blocking suggestions approval', () => {
         suggestion_decisions: {
           description: { status: 'applied', decidedAt: '2026-12-28T10:00:00Z' },
         },
-        prompt_version: 'item-ai-review-v5+unified-v1',
+        prompt_version: 'item-ai-review-v6+unified-v1',
       },
       item: makeItem({ moderation_status: 'pending' }),
     });

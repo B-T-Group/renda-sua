@@ -31,6 +31,10 @@ Paths are relative to the repository root.
 
 `BedrockLunaService` adds one `{ cachePoint: { type: 'default' } }` after non-empty system text for Nova Lite, Nova Pro, Nova Micro, and Nova 2 Lite, including their cross-region inference profiles. Other models are sent without this checkpoint. Nova accepts checkpoints in `system` and `messages`, not in `toolConfig`. The minimum prefix is 1K tokens; shorter requests still succeed without being cached. Nova caches up to 20K tokens, with a default 5-minute lifetime. Debug logs record cache read and write token counts without prompt content. See [AWS Bedrock prompt caching](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html).
 
+### Photo quality verdict in listing moderation
+
+Added 2026-12-29, with no new model or call. The unified listing call (`POST /ai/image-item-suggestions`) and the post-save sale item review (`item-ai-review-v6`) also return a `photoQuality` verdict (framing, background, image kind, 0-100 rating) for up to 3 images. Output limits rose from 1400 to 2200 and from 1200 to 1800 tokens. The verdict feeds the Recommended photo score and seller tips, not the moderation decision. Code: `apps/backend/src/image-thumbnails/photo-quality-ai.util.ts`. Existing photos have not been backfilled.
+
 ## Legacy remaps and unused settings
 
 | Legacy value | Current behavior | Code / Config Paths |

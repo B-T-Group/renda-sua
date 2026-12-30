@@ -143,3 +143,47 @@ import { buildPhotoReport, orderByKey } from './catalog-photo-report';
     expect(r.legacy).toMatchObject({ gained: 1, lost: 1 });
   });
 });
+
+(catalogPgEnabled() ? describe : describe.skip)('AI content verdict folded into the photo score on Postgres', () => {
+  jest.setTimeout(60_000);
+  const f = new CatalogFixture();
+  let sub: number, loc: string;
+  const rpc = async (fn: string, args: object = {}) => (await f.rows(`SELECT result FROM ${fn}($1)`, [args]))[0].result;
+  const queue = (args: object) => rpc('catalog_photo_queue', args);
+  const old = { created_at: new Date(Date.now() - 100 * 86_400_000).toISOString() };
+  const quality = async (id: string) => { await f.sync(); return (await f.get(id)).photo_quality; };
+  beforeAll(async () => { await f.start(); await f.sync(); sub = await f.category(); loc = (await f.store()).location; });
+  afterAll(() => f.stop());
+
+  it('uses the lower of technical and AI scores, AI alone when unscored, neutral without AI', async () => {
+    const l = await f.listing(loc, sub, {}, old);
+    const img = await f.insert('item_images', { item_id: l.item, image_type: 'main' });
+    await queue({ op: 'ai_record', rows: [{ id: img.id, url: img.image_url, score: 45, issues: { issues: ['busy_background'] } }] });
+    expect(await quality(l.id)).toBe(45); // technical not measured yet: AI alone
+    await queue({ op: 'record', rows: [{ id: img.id, url: img.image_url, status: 'scored', score: 100, blur_variance: 500, brightness: 120, width: 900, height: 900, washed_out: true }] });
+    expect(await quality(l.id)).toBe(45); // lower of 100 and 45; washed-out has no ranking effect
+    expect((await rpc('catalog_photo_scores_map')).scores[l.item]).toBe(45);
+    await queue({ op: 'ai_record', rows: [{ id: img.id, url: img.image_url, score: 95, issues: {} }] });
+    expect(await quality(l.id)).toBe(95);
+    const view = (await queue({ op: 'seller_view', item_id: l.item })).rows;
+    expect(view[0]).toMatchObject({ id: img.id, status: 'scored', score: 100, washed_out: true, ai_content_score: 95 });
+    await f.rows(`UPDATE item_images SET image_url = 'https://x/replaced.jpg' WHERE id = $1`, [img.id]);
+    expect(await quality(l.id)).toBeNull(); // replaced file drops both scores
+    expect((await queue({ op: 'ai_record', rows: [{ id: img.id, url: img.image_url, score: 10 }] })).recorded).toBe(0);
+  });
+
+  it('requeues failed rows for the worker', async () => {
+    const l = await f.listing(loc, sub, {}, old);
+    const img = await f.insert('item_images', { item_id: l.item, image_type: 'main' });
+    await f.rows(`UPDATE catalog_photo_scores SET status = 'failed', attempts = 3, due_at = NULL WHERE image_id = $1`, [img.id]);
+    expect((await queue({ op: 'requeue_failed', dry_run: true })).requeued).toBe(1);
+    expect((await queue({ op: 'requeue_failed' })).requeued).toBe(1);
+    expect((await queue({ op: 'claim', limit: 50 })).rows.map((r: any) => r.id)).toContain(img.id);
+  });
+
+  it('down and up apply cleanly', async () => {
+    const { migrationSql } = await import('./catalog-index.test-util');
+    await f.rows(migrationSql('20261230030000_photo_quality_upload_checks', 'down'));
+    await f.rows(migrationSql('20261230030000_photo_quality_upload_checks', 'up'));
+  });
+});

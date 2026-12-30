@@ -522,7 +522,11 @@ describe('ItemAiListingAttestationService', () => {
       404,
       'Item not found'
     );
-    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(
+      hasura.executeMutation.mock.calls.filter(
+        ([q]: [string]) => !String(q).includes('catalog_photo_queue')
+      )
+    ).toHaveLength(0);
   });
 
   it('refuses to apply or dismiss suggestions after the item leaves draft', async () => {
@@ -547,7 +551,11 @@ describe('ItemAiListingAttestationService', () => {
       400,
       'ITEM_NOT_DRAFT'
     );
-    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(
+      hasura.executeMutation.mock.calls.filter(
+        ([q]: [string]) => !String(q).includes('catalog_photo_queue')
+      )
+    ).toHaveLength(0);
   });
 
   it('hides expired or used attestations on read and returns 410 on apply', async () => {
@@ -594,7 +602,11 @@ describe('ItemAiListingAttestationService', () => {
       410,
       'ATTESTATION_EXPIRED'
     );
-    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(
+      hasura.executeMutation.mock.calls.filter(
+        ([q]: [string]) => !String(q).includes('catalog_photo_queue')
+      )
+    ).toHaveLength(0);
   });
 
   it('does not apply a blank stored suggestion or a lost draft update', async () => {
@@ -676,7 +688,11 @@ describe('ItemAiListingAttestationService', () => {
       service.dismissDraftSuggestion(businessId, itemId, { field: 'image' }),
       400
     );
-    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(
+      hasura.executeMutation.mock.calls.filter(
+        ([q]: [string]) => !String(q).includes('catalog_photo_queue')
+      )
+    ).toHaveLength(0);
   });
 
   it('fails closed on used, expired, low-confidence, and mismatched fast-path attestations', async () => {
