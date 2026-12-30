@@ -128,6 +128,7 @@ export async function signInWithGoogleNative(opts?: {
   intent?: string;
   referralCode?: string;
   surface?: string;
+  businessActivities?: string[];
 }): Promise<SocialAuthOutcome> {
   const GoogleSignin = loadGoogleSigninModule();
   const { googleWebClientId, googleIosClientId } = getExtraConfig();
@@ -154,6 +155,9 @@ export async function signInWithGoogleNative(opts?: {
     provider: 'google',
     idToken,
     intent: opts?.intent,
+    businessActivities: opts?.businessActivities?.length
+      ? opts.businessActivities
+      : undefined,
     referralCode: opts?.referralCode,
     surface: opts?.surface || 'mobile',
   });
@@ -163,6 +167,7 @@ export async function signInWithAppleNative(opts?: {
   intent?: string;
   referralCode?: string;
   surface?: string;
+  businessActivities?: string[];
 }): Promise<SocialAuthOutcome> {
   if (Platform.OS !== 'ios') {
     throw new Error('Apple sign-in is only supported on iOS');
@@ -187,6 +192,9 @@ export async function signInWithAppleNative(opts?: {
     lastName: cred.fullName?.familyName || undefined,
     email: cred.email || undefined,
     intent: opts?.intent,
+    businessActivities: opts?.businessActivities?.length
+      ? opts.businessActivities
+      : undefined,
     referralCode: opts?.referralCode,
     surface: opts?.surface || 'mobile',
   });
@@ -224,6 +232,8 @@ export function finishSocialSignupNative(input: {
   persona: 'client' | 'business' | 'agent';
   businessName?: string;
   referralCode?: string;
+  intent?: string;
+  businessActivities?: string[];
   acceptedTerms: boolean;
 }) {
   return postSocialJson<Extract<SocialAuthOutcome, { status: 'signed_in' }>>(

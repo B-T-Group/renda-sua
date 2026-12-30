@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import {
   BRAND_INTRO_SLIDE_IDS,
   BRAND_INTRO_WHO,
   BRAND_INTRO_WHY,
+  type BrandIntroAudience,
   type BrandIntroChip,
 } from '../../../constants/brandIntro';
 
@@ -29,6 +30,8 @@ type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 type Props = {
   onDone: () => void;
   initialIndex?: number;
+  /** Tap on a Businesses / Agents / Shoppers card: continue into signup with that intent. */
+  onSelectAudience?: (audience: BrandIntroAudience) => void;
 };
 
 /** Phones this short (iPhone SE class) get tighter spacing so nothing scrolls. */
@@ -105,7 +108,19 @@ function SettleRow({ n, active, reduced, base, step, children }: { n: number; ac
   return <Animated.View style={st}>{children}</Animated.View>;
 }
 
-function WhoSlide({ compact, roomy, active, reduced }: { compact: boolean; roomy: boolean; active: boolean; reduced: boolean }) {
+function WhoSlide({
+  compact,
+  roomy,
+  active,
+  reduced,
+  onSelectAudience,
+}: {
+  compact: boolean;
+  roomy: boolean;
+  active: boolean;
+  reduced: boolean;
+  onSelectAudience?: (audience: BrandIntroAudience) => void;
+}) {
   const { t } = useTranslation();
   const { colors, swiftRadius, spacing } = useTheme();
   return (
@@ -120,14 +135,21 @@ function WhoSlide({ compact, roomy, active, reduced }: { compact: boolean; roomy
       <View style={{ gap: compact ? spacing.xs : roomy ? spacing.md : spacing.sm, marginTop: compact ? spacing.sm : spacing.md }}>
         {BRAND_INTRO_WHO.rows.map((row, n) => (
           <SettleRow key={row.id} n={n} active={active} reduced={reduced} base={450} step={140}>
-            <View
+            <Pressable
               testID={`brand-intro-row-${row.id}`}
-              style={[
+              disabled={!onSelectAudience}
+              onPress={onSelectAudience ? () => onSelectAudience(row.id) : undefined}
+              accessibilityRole={onSelectAudience ? 'button' : undefined}
+              accessibilityLabel={
+                onSelectAudience ? t(row.titleKey, row.title) + '. ' + t(row.bodyKey, row.body) : undefined
+              }
+              style={({ pressed }) => [
                 styles.row,
                 compact && styles.rowCompact,
                 roomy && styles.rowRoomy,
                 swiftRadius.card,
                 { backgroundColor: colors.primaryTint },
+                pressed && styles.rowPressed,
               ]}
             >
               <IconTile icon={row.icon} accent={row.accent} size={compact ? 38 : roomy ? 48 : 42} />
@@ -137,7 +159,10 @@ function WhoSlide({ compact, roomy, active, reduced }: { compact: boolean; roomy
                   {t(row.bodyKey, row.body)}
                 </Text>
               </View>
-            </View>
+              {onSelectAudience ? (
+                <MaterialCommunityIcons name="chevron-right" size={24} color={colors.primary.main} />
+              ) : null}
+            </Pressable>
           </SettleRow>
         ))}
       </View>
@@ -191,7 +216,7 @@ function WhySlide({ compact, active, reduced }: { compact: boolean; active: bool
 }
 
 /** Two pre-chooser slides: who Rendasua is, then why us. Once per device. */
-export function BrandIntroScreen({ onDone, initialIndex = 0 }: Props) {
+export function BrandIntroScreen({ onDone, initialIndex = 0, onSelectAudience }: Props) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
@@ -245,8 +270,9 @@ export function BrandIntroScreen({ onDone, initialIndex = 0 }: Props) {
           topInset={topInset - (compact ? 8 : 0)}
           logo={who ? (compact ? 92 : roomy ? 132 : 112) : compact ? 52 : 64}
         />
-        <View
-          style={[
+        <ScrollView
+          style={styles.panelScroll}
+          contentContainerStyle={[
             styles.panel,
             {
               backgroundColor: colors.surface,
@@ -256,11 +282,17 @@ export function BrandIntroScreen({ onDone, initialIndex = 0 }: Props) {
           ]}
         >
           {who ? (
-            <WhoSlide compact={compact} roomy={roomy} active={active} reduced={reduced} />
+            <WhoSlide
+              compact={compact}
+              roomy={roomy}
+              active={active}
+              reduced={reduced}
+              onSelectAudience={onSelectAudience}
+            />
           ) : (
             <WhySlide compact={compact} active={active} reduced={reduced} />
           )}
-        </View>
+        </ScrollView>
       </View>
     );
   };
@@ -307,6 +339,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
   slide: { flex: 1 },
+  panelScroll: { flex: 1 },
+  rowPressed: { opacity: 0.72 },
   topBar: {
     position: 'absolute',
     left: 0,

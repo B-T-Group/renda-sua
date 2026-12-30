@@ -16,7 +16,7 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
     labelDefault: 'How do you want to start?',
     subtitleKey: 'auth.signupFlow.subPersonas',
     subtitleDefault: '',
-    isEnabled: () => true,
+    isEnabled: (ctx) => !ctx.skipPersonas,
   },
   {
     id: 'agentFocus',
@@ -41,7 +41,7 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
     subtitleKey: 'locationSetup.restaurant.subtitle',
     subtitleDefault:
       'Your answer determines your commission and where customers find you.',
-    isEnabled: (ctx) => ctx.personas.includes('business'),
+    isEnabled: (ctx) => ctx.personas.includes('business') && !ctx.skipRestaurant,
   },
   {
     id: 'commissionModel',

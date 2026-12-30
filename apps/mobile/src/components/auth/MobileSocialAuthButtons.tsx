@@ -32,6 +32,15 @@ export interface MobileSocialAuthButtonsProps {
   surface: 'login' | 'signup';
   intent?: string;
   referralCode?: string;
+  /** Business activities chosen before signup (store, restaurant, rentals). */
+  businessActivities?: string[];
+  /** Choices made before signup, used to prefill and skip the role question. */
+  presignup?: {
+    role: 'client' | 'business' | 'agent';
+    activities: string[];
+    businessName: string;
+    referralCode: string;
+  };
   disabled?: boolean;
   /** Runs before the provider sheet, e.g. to remember where to resume after sign-in. */
   onBeforeStart?: () => void | Promise<void>;
@@ -41,6 +50,8 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   surface,
   intent,
   referralCode,
+  businessActivities,
+  presignup,
   disabled = false,
   onBeforeStart,
 }) => {
@@ -74,9 +85,9 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [countryCode, setCountryCode] = useState('CM');
-  const [persona, setPersona] = useState<'client' | 'business' | 'agent'>('client');
-  const [businessName, setBusinessName] = useState('');
-  const [refCodeInput, setRefCodeInput] = useState(referralCode || '');
+  const [persona, setPersona] = useState<'client' | 'business' | 'agent'>(presignup?.role ?? 'client');
+  const [businessName, setBusinessName] = useState(presignup?.businessName ?? '');
+  const [refCodeInput, setRefCodeInput] = useState(referralCode || presignup?.referralCode || '');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   useEffect(() => {
@@ -136,8 +147,8 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
       await onBeforeStart?.();
       const outcome =
         provider === 'google'
-          ? await signInWithGoogleNative({ intent, referralCode, surface })
-          : await signInWithAppleNative({ intent, referralCode, surface });
+          ? await signInWithGoogleNative({ intent, referralCode, surface, businessActivities })
+          : await signInWithAppleNative({ intent, referralCode, surface, businessActivities });
       await handleOutcome(outcome);
     } catch (e: any) {
       setError(
@@ -213,6 +224,11 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         lastName: lastName.trim(),
         countryCode: countryCode.trim().toUpperCase(),
         persona,
+        intent,
+        businessActivities:
+          persona === 'business' && businessActivities?.length
+            ? businessActivities
+            : undefined,
         businessName: persona === 'business' ? businessName.trim() || undefined : undefined,
         referralCode: refCodeInput.trim() || undefined,
         acceptedTerms: true,
@@ -417,6 +433,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
               onChangeText={(v) => setCountryCode(v.toUpperCase().slice(0, 2))}
               autoCapitalize="characters"
             />
+            {!presignup && (
             <View style={styles.personaRow}>
               {(['client', 'business', 'agent'] as const).map((p) => (
                 <Pressable
@@ -434,6 +451,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
                 </Pressable>
               ))}
             </View>
+            )}
             {persona === 'business' ? (
               <TextInput
                 style={styles.input}

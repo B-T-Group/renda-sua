@@ -55,6 +55,7 @@ export interface SignupStartPayload {
     agent_focus?: 'delivery' | 'commercial' | 'both';
     name?: string;
     main_interest?: SignupMainInterest;
+    signup_activities?: Array<'store' | 'restaurant' | 'rentals'>;
   };
   /** ISO 3166-1 alpha-2 — preferred over address.country for full signup. */
   country?: string;

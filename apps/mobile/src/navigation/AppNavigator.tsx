@@ -8,8 +8,20 @@ import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
 import { BrandIntroScreen } from '../screens/shared/onboarding/BrandIntroScreen';
+import type { BrandIntroAudience } from '../constants/brandIntro';
+import {
+  trackOnboardingCompleted,
+  trackPersonaIntentSelected,
+} from '../utils/ftueAnalytics';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
+import {
+  PreSignupFlowScreen,
+  mainInterestForActivities,
+  restaurantAnswerForActivities,
+  type PresignupResult,
+  type PresignupRole,
+} from '../screens/shared/onboarding/PreSignupFlowScreen';
 import { PersonalizeScreen } from '../screens/shared/onboarding/PersonalizeScreen';
 import type { PersonaIntent } from '../constants/onboarding';
 import { buildFtueSignupPrefill, saveFtueSignupPrefill } from '../utils/ftueSignupPrefill';
@@ -65,6 +77,12 @@ function AppNavigatorContent() {
   const [preSignup, setPreSignup] = useState<PreSignupFlow | null>(null);
   /** Back from the personalise step shows the chooser again (onboarding is already marked done). */
   const [chooserAgain, setChooserAgain] = useState(false);
+  /** Redesigned pre-signup steps after the role choice (activities, business name, account). */
+  const [presignupRole, setPresignupRole] = useState<{
+    role: PresignupRole;
+    activities?: Array<'store' | 'restaurant' | 'rentals'>;
+    stage?: 'activities' | 'businessName' | 'account';
+  } | null>(null);
 
   useEffect(() => {
     if (auth.isAuthenticated) {
@@ -108,8 +126,15 @@ function AppNavigatorContent() {
         setGuestLaunch({ preferBrowse: true });
         return;
       }
-      // One question first, then the role intro (once per role per device), then signup.
-      setPreSignup({ plan, intent: result.intent, step: 'personalize', value: '' });
+      // Redesign: no personalise question or intro slides before signup.
+      // Sell opens "What do you offer?"; Buy or rent / Deliver and earn open "Create your account".
+      void saveFtueSignupPrefill(null);
+      if (result.intent === 'sell') setPresignupRole({ role: 'business' });
+      else if (result.intent === 'restaurant')
+        setPresignupRole({ role: 'business', activities: ['restaurant'], stage: 'businessName' });
+      else if (result.intent === 'rent')
+        setPresignupRole({ role: 'business', activities: ['rentals'], stage: 'businessName' });
+      else setPresignupRole({ role: result.intent === 'deliver' ? 'agent' : 'client' });
     },
     []
   );
@@ -128,7 +153,67 @@ function AppNavigatorContent() {
     [ftue, goToSignup, preSignup]
   );
 
+  /** Welcome-slide card: same tracking as the chooser, then the matching pre-signup step. */
+  const handleBrandIntroAudience = useCallback(
+    (audience: BrandIntroAudience) => {
+      const intent: PersonaIntent = audience === 'business' ? 'sell' : audience === 'agent' ? 'deliver' : 'buy';
+      trackPersonaIntentSelected(intent, { source: 'brand_intro' });
+      trackOnboardingCompleted({ persona_intent: intent, outcome: 'completed' });
+      void ftue.markBrandIntroSeen();
+      void ftue.completeOnboarding('completed', intent);
+      void saveFtueSignupPrefill(null);
+      setChooserAgain(false);
+      if (intent === 'sell') setPresignupRole({ role: 'business' });
+      else setPresignupRole({ role: intent === 'deliver' ? 'agent' : 'client' });
+    },
+    [ftue]
+  );
+
   if (!auth.isAuthenticated) {
+    if (presignupRole && !guestLaunch) {
+      const role = presignupRole.role;
+      const openSignup = (r: PresignupResult) => {
+        const restaurant = restaurantAnswerForActivities(r.activities);
+        setPresignupRole(null);
+        setChooserAgain(false);
+        setGuestLaunch({
+          preferBrowse: false,
+          initialAuthRoute: 'Signup',
+          initialSignupParams: {
+            preselectedPersona: r.role,
+            ...(r.role === 'business'
+              ? {
+                  preselectedMainInterest:
+                    mainInterestForActivities(r.activities) === 'rent_items'
+                      ? ('rent_items' as const)
+                      : ('sell_items' as const),
+                  ...(restaurant === true ? { preselectedRestaurant: true } : {}),
+                }
+              : {}),
+            presignup: r,
+            source: 'onboarding',
+          },
+        });
+      };
+      return (
+        <PreSignupFlowScreen
+          key={'presignup-' + role + (presignupRole.stage ?? '')}
+          role={role}
+          initialStage={presignupRole.stage}
+          initialActivities={presignupRole.activities}
+          onBackToChooser={() => {
+            setPresignupRole(null);
+            setChooserAgain(true);
+          }}
+          onEmailPhone={openSignup}
+          onLogin={() => {
+            setPresignupRole(null);
+            setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
+          }}
+        />
+      );
+    }
+
     if (preSignup && !guestLaunch) {
       const { plan } = preSignup;
       if (preSignup.step === 'personalize') {
@@ -162,15 +247,26 @@ function AppNavigatorContent() {
     }
 
     if (chooserAgain && !guestLaunch) {
-      return <FirstRunOnboardingScreen revisit onFinished={handleOnboardingFinished} />;
+      return <FirstRunOnboardingScreen revisit onFinished={handleOnboardingFinished} onLogin={() => {
+            setChooserAgain(false);
+            setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
+          }} />;
     }
 
     // FTUE first (including upgrades), even when Continue-as accounts exist.
     if (!guestLaunch && ftue.shouldShowOnboarding) {
       if (ftue.shouldShowBrandIntro) {
-        return <BrandIntroScreen onDone={() => void ftue.markBrandIntroSeen()} />;
+        return (
+          <BrandIntroScreen
+            onDone={() => void ftue.markBrandIntroSeen()}
+            onSelectAudience={handleBrandIntroAudience}
+          />
+        );
       }
-      return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} />;
+      return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} onLogin={() => {
+            setChooserAgain(false);
+            setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
+          }} />;
     }
 
     if (guestLaunch) {

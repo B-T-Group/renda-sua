@@ -12,9 +12,10 @@ type Props = {
   onFinished: (result: OnboardingFinishResult) => void;
   /** Shown again after Back from the personalise step: don't re-send started/completed events. */
   revisit?: boolean;
+  onLogin?: () => void;
 };
 
-function FirstRunOnboardingScreenBase({ onFinished, revisit }: Props) {
+function FirstRunOnboardingScreenBase({ onFinished, revisit, onLogin }: Props) {
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -35,7 +36,7 @@ function FirstRunOnboardingScreenBase({ onFinished, revisit }: Props) {
       <View style={[styles.topBar, { paddingHorizontal: spacing.md }]}>
         <LanguageFlagToggle />
       </View>
-      <PersonaIntentPane onSelect={onSelectIntent} />
+      <PersonaIntentPane onSelect={onSelectIntent} onLogin={onLogin} />
     </View>
   );
 }
