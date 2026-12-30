@@ -78,7 +78,7 @@ export class SocialAuthController {
       secure: isHttpsRequest(req),
       sameSite: 'lax',
       maxAge: 10 * 60 * 1000,
-      path: '/api/auth/social',
+      path: '/',
     });
 
     return res.redirect(302, authorizeUrl);
@@ -98,7 +98,7 @@ export class SocialAuthController {
     const codeVerifier = req.cookies?.[SOCIAL_PKCE_COOKIE_NAME] as
       | string
       | undefined;
-    res.clearCookie(SOCIAL_PKCE_COOKIE_NAME, { path: '/api/auth/social' });
+    res.clearCookie(SOCIAL_PKCE_COOKIE_NAME, { path: '/' });
 
     const redirectUrl = await this.socialAuthService.handleWebCallback({
       code,

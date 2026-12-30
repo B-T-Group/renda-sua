@@ -12,11 +12,9 @@ CREATE TABLE IF NOT EXISTS public.user_auth_identities (
   is_private_relay boolean NOT NULL DEFAULT false,
   apple_refresh_token_encrypted text,
   created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT user_auth_identities_provider_sub_uidx UNIQUE (provider, provider_sub)
 );
-
-CREATE UNIQUE INDEX IF NOT EXISTS user_auth_identities_provider_sub_uidx
-  ON public.user_auth_identities (provider, provider_sub);
 
 CREATE INDEX IF NOT EXISTS user_auth_identities_user_id_idx
   ON public.user_auth_identities (user_id);

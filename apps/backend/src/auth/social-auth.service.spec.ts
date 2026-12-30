@@ -248,7 +248,8 @@ describe('SocialAuthService', () => {
     });
     hasura.executeQuery
       .mockResolvedValueOnce({ user_auth_identities: [] })
-      .mockResolvedValueOnce({ users: [] });
+      .mockResolvedValueOnce({ users: [] })
+      .mockResolvedValueOnce({ user_auth_identities: [] });
 
     const nativeRes = await service.handleNativeSocial(
       { provider: 'google', idToken: 'tok', referralCode: 'REF123' },

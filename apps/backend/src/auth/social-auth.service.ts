@@ -655,6 +655,39 @@ export class SocialAuthService {
       );
     }
 
+    const existingId = await this.findIdentity(
+      payload.identity.provider,
+      payload.identity.providerSub
+    );
+    if (existingId) {
+      const existingUser = await this.findUserById(existingId.user_id);
+      if (existingUser && existingUser.account_status !== 'deleted') {
+        const refreshed = await this.syncAuth0MetadataAndRefresh(
+          existingUser.id,
+          payload.identity.auth0UserId,
+          payload.identity
+        );
+        if (platform === 'web') {
+          await this.attachWebSessionCookie(existingUser.id, refreshed, req, res);
+          return {
+            success: true,
+            status: 'signed_in' as const,
+            returnTo: payload.returnTo || '/app',
+            user: existingUser,
+          };
+        }
+        return {
+          success: true,
+          status: 'signed_in' as const,
+          accessToken: refreshed.access_token,
+          refreshToken: refreshed.refresh_token,
+          idToken: refreshed.id_token,
+          expiresIn: refreshed.expires_in,
+          user: existingUser,
+        };
+      }
+    }
+
     const countryCode = dto.countryCode.trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) {
       throw new HttpException(
