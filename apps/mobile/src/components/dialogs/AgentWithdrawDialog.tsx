@@ -18,7 +18,8 @@ import {
   isMobileMoneyCountry,
   pickMobileMoneyDefaultCountry,
 } from '../../utils/placeOrderPhoneValidation';
-import { e164ToCountryAndNational } from '../../utils/phoneLoginUsername';
+import { e164ToCountryAndNational, nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
+import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
 import {
   MIN_WITHDRAW_AMOUNT_XAF,
   MIN_WITHDRAW_AMOUNT_STRIPE,
@@ -28,6 +29,7 @@ import {
 import { formatCurrency } from '../../utils/formatters';
 import { agentApi } from '../../services/agentApi';
 import PhoneNumberInput from '../PhoneNumberInput';
+import { useProfileMe } from '../../hooks/useProfileMe';
 import { formatMoney } from '../../utils/money';
 
 export interface AgentWithdrawDialogProps {
@@ -106,9 +108,16 @@ export function AgentWithdrawDialog({
   const [pinConfigRetry, setPinConfigRetry] = useState(0);
   const [phoneLocked, setPhoneLocked] = useState(false);
   const [accountPhone, setAccountPhone] = useState('');
+  const [accountPhoneCountry, setAccountPhoneCountry] = useState<CountryCode>(() => pickDefaultPhoneCountry());
+  const { me: accountProfile } = useProfileMe(Boolean(needsAccountPhone));
   const [accountPhoneSaving, setAccountPhoneSaving] = useState(false);
   const [accountPhoneSaved, setAccountPhoneSaved] = useState(false);
   const phoneTouchedRef = useRef(false);
+  useEffect(() => {
+    if (!needsAccountPhone) return;
+    setAccountPhoneCountry(pickDefaultPhoneCountry(accountProfile?.country));
+  }, [needsAccountPhone, accountProfile?.country]);
+
 
   useEffect(() => {
     if (!visible) {
@@ -283,20 +292,23 @@ export function AgentWithdrawDialog({
                   'Add a phone number to request a withdrawal. No SMS code is required.'
                 )}
               </Text>
-              <TextInput
-                mode="outlined"
-                label={t('auth.phoneNumber', 'Phone number')}
-                value={accountPhone}
-                onChangeText={setAccountPhone}
-                keyboardType="phone-pad"
-                placeholder="+237…"
+              <PhoneNumberInput
+                countryIso={accountPhoneCountry}
+                nationalDigits={accountPhone}
+                onCountryIsoChange={setAccountPhoneCountry}
+                onNationalDigitsChange={setAccountPhone}
+                disabled={accountPhoneSaving}
               />
               <Button
                 mode="outlined"
                 loading={accountPhoneSaving}
                 disabled={accountPhoneSaving || !accountPhone.trim()}
                 onPress={() => {
-                  const trimmed = accountPhone.trim();
+                  const trimmed = nationalDigitsToE164(accountPhoneCountry, accountPhone) || '';
+                  if (!trimmed) {
+                    setError(t('phoneNumberRequired.invalid', 'Enter a valid phone number.'));
+                    return;
+                  }
                   setAccountPhoneSaving(true);
                   setError('');
                   void import('../../services/agentApi')

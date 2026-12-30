@@ -82,6 +82,7 @@ export class SessionService {
     });
     await SavedAccountService.setActiveSavedAccountId(account.id);
     auth.setActiveSavedAccountId(account.id);
+    await Auth0DirectService.markPasswordIssuingClient();
     await this.maybePromptBiometrics(account);
     syncExpoPushTokenWithBackend();
     return {

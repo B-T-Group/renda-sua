@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import type { CountryCode } from 'libphonenumber-js';
+import PhoneNumberInput from '../PhoneNumberInput';
+import { useProfileMe } from '../../hooks/useProfileMe';
+import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
+import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { agentApi } from '../../services/agentApi';
@@ -14,7 +19,9 @@ export function PhoneNumberRequiredModal() {
   const isFr = i18n.language?.toLowerCase().startsWith('fr');
   const [visible, setVisible] = useState(false);
   const [action, setAction] = useState<'purchase' | 'withdrawal'>('purchase');
-  const [phone, setPhone] = useState('');
+  const [countryIso, setCountryIso] = useState<CountryCode>('CM');
+  const [nationalDigits, setNationalDigits] = useState('');
+  const { me } = useProfileMe(visible);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [optional, setOptional] = useState(false);
@@ -41,13 +48,18 @@ export function PhoneNumberRequiredModal() {
     return subscribeSocialAddPhonePrompt(openIfPending);
   }, []);
 
+  useEffect(() => {
+    if (!visible) return;
+    setCountryIso(pickDefaultPhoneCountry(me?.country));
+  }, [visible, me?.country]);
+
   const save = async () => {
-    const trimmed = phone.trim();
-    if (!trimmed.startsWith('+') || trimmed.replace(/\D/g, '').length < 8) {
+    const trimmed = nationalDigitsToE164(countryIso, nationalDigits);
+    if (!trimmed) {
       setError(
         isFr
-          ? 'Entrez un numéro international, par exemple +237…'
-          : 'Enter an international number, for example +237…'
+          ? 'Entrez un numéro de téléphone valide.'
+          : 'Enter a valid phone number.'
       );
       return;
     }
@@ -56,7 +68,7 @@ export function PhoneNumberRequiredModal() {
     try {
       await agentApi.users.setMyPhone({ phoneNumber: trimmed });
       setVisible(false);
-      setPhone('');
+      setNationalDigits('');
     } catch (e: any) {
       setError(
         e?.message ||
@@ -89,13 +101,12 @@ export function PhoneNumberRequiredModal() {
                 ? 'Ajoutez un numéro de téléphone pour passer votre commande. Aucun code SMS n’est requis.'
                 : 'Add a phone number to place your order. No SMS code is required.'}
           </Text>
-          <TextInput
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            placeholder="+237…"
-            style={styles.input}
-            editable={!busy}
+          <PhoneNumberInput
+            countryIso={countryIso}
+            nationalDigits={nationalDigits}
+            onCountryIsoChange={setCountryIso}
+            onNationalDigitsChange={setNationalDigits}
+            disabled={busy}
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.row}>
