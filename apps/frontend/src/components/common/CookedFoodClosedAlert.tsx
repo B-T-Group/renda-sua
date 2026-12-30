@@ -1,3 +1,4 @@
+import { CHECKOUT_BLOCKER_MESSAGES } from '../../utils/checkoutBlockerText';
 import { Alert, Box, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -108,12 +109,20 @@ export function CookedFoodClosedAlert({
             </Box>
           ) : message ? (
             <Typography variant="body2" sx={{ mt: 0.5 }}>
-              {message}
+              {t(
+                'checkoutBlockers.COOKED_FOOD_STORE_CLOSED',
+                CHECKOUT_BLOCKER_MESSAGES.COOKED_FOOD_STORE_CLOSED
+              )}
             </Typography>
           ) : null}
         </Box>
+      ) : message ? (
+        t(
+          'checkoutBlockers.COOKED_FOOD_STORE_CLOSED',
+          CHECKOUT_BLOCKER_MESSAGES.COOKED_FOOD_STORE_CLOSED
+        )
       ) : (
-        (message ?? openMessage)
+        openMessage
       )}
     </Alert>
   );

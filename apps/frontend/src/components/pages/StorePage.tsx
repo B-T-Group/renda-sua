@@ -344,6 +344,7 @@ const StorePage: React.FC = () => {
     item: InventoryItem,
     selectionId?: string | null
   ) => {
+    if (store?.orders_paused) return;
     trackView(item.id);
     variantFlow.requestOrder(item, selectionId);
   };
@@ -352,6 +353,7 @@ const StorePage: React.FC = () => {
     item: InventoryItem,
     selectionId?: string | null
   ) => {
+    if (store?.orders_paused) return;
     trackView(item.id);
     variantFlow.requestAddToCart(item, selectionId);
   };
@@ -775,6 +777,7 @@ const StorePage: React.FC = () => {
                 }
                 isPublicView={!isAuthenticated}
                 canOrder={!isAuthenticated || isClientUser}
+                ordersPaused={store?.orders_paused === true}
                 showCartButtons={isAuthenticated && isClientUser}
               />
             );
@@ -801,6 +804,7 @@ const StorePage: React.FC = () => {
                   onAddToCart={handleAddToCart}
                   isPublicView={!isAuthenticated}
                   canOrder={!isAuthenticated || isClientUser}
+                  ordersPaused={store?.orders_paused === true}
                   showCartButtons={isAuthenticated && isClientUser}
                 />
               ))}
@@ -829,7 +833,13 @@ const StorePage: React.FC = () => {
         open={variantFlow.pickerOpen}
         item={variantFlow.pickerItem}
         onClose={variantFlow.closePicker}
-        onConfirm={variantFlow.onPickerConfirm}
+        onConfirm={(selectionId) => {
+          if (store?.orders_paused) {
+            variantFlow.closePicker();
+            return;
+          }
+          variantFlow.onPickerConfirm(selectionId);
+        }}
         confirmLabel={variantFlow.confirmLabel}
         formatCurrency={formatCurrency}
       />

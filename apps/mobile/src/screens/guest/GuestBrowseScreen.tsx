@@ -1,3 +1,4 @@
+import { preflightBlockerText } from '../../utils/checkoutBlockerText';
 import React, { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -92,7 +93,10 @@ export default observer(function GuestBrowseScreen({
     enabled: !!checkoutCatalogItem,
   });
 
-  const firstBlocker = preflightConfig?.blocking_errors?.[0]?.message ?? null;
+  const firstBlocker = preflightBlockerText(
+    preflightConfig?.blocking_errors?.[0],
+    t
+  );
 
   const onItemPress = useCallback(
     (inventoryItemId: string) => {

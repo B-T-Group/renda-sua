@@ -15,6 +15,7 @@ export interface StoreFeedStopProps {
   onCollectionClick: (slug: string) => void;
   isPublicView: boolean;
   canOrder: boolean;
+  ordersPaused?: boolean;
   showCartButtons: boolean;
 }
 
@@ -27,6 +28,7 @@ const StoreFeedStop: React.FC<StoreFeedStopProps> = ({
   onCollectionClick,
   isPublicView,
   canOrder,
+  ordersPaused = false,
   showCartButtons,
 }) => {
   const { t } = useTranslation();
@@ -65,6 +67,7 @@ const StoreFeedStop: React.FC<StoreFeedStopProps> = ({
         onAddToCart={onAddToCart}
         isPublicView={isPublicView}
         canOrder={canOrder}
+        ordersPaused={ordersPaused}
         showCartButtons={showCartButtons}
         loginButtonText={t('public.items.loginToOrder', 'Log in to order')}
         orderButtonText={t('public.items.order', 'Order')}

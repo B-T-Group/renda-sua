@@ -1,3 +1,4 @@
+import { preflightBlockerText } from '../../utils/checkoutBlockerText';
 import {
   ArrowBack,
   CheckCircle,
@@ -3618,6 +3619,19 @@ const PlaceOrderPage: React.FC = () => {
                 )}
               </Typography>
             </Box>
+          {checkoutPreflight?.blocking_errors?.some(
+            (b) => b.code === 'MERCHANT_PAUSED' || b.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
+          ) ? (
+            <Alert severity="warning" sx={{ mb: 2 }} data-testid="checkout-merchant-paused">
+              {preflightBlockerText(
+                checkoutPreflight.blocking_errors.find(
+                  (b) => b.code === 'MERCHANT_PAUSED' || b.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
+                ),
+                t,
+                selectedItem?.business_location?.business?.name
+              )}
+            </Alert>
+          ) : null}
           <>
             {/* Desktop Layout - Existing Grid View */}
             {/* Main Content Grid */}
