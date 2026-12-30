@@ -140,8 +140,9 @@ describe('InventoryItemsController discovery flag', () => {
         expect(call[0]).not.toHaveProperty('discovery');
         expect(call[0].sort).toBeUndefined();
       }
+      // CM is served from the catalog index, so its cache key carries the index suffix.
       expect(catalogCache.getOrCompute.mock.calls[0][0]).toBe(
-        buildInventoryItemsCacheKey({ generation: 7, limit: 20, countryCode: 'CM' })
+        buildInventoryItemsCacheKey({ generation: 7, limit: 20, countryCode: 'CM' }).replace(':relevance:', ':relevance_idx:')
       );
     }
   );

@@ -97,6 +97,7 @@ export default function ReferralBonusScreen() {
         onShare={() => void onShare()}
         onRemind={onRemind}
         onEditPhone={() => navigation.navigate(bonusPhoneRoute(persona.activePersona === 'business' ? 'business' : 'agent'))}
+        viewingAs={persona.activePersona === 'business' ? 'business' : 'agent'}
       />
     </ScrollView>
   );

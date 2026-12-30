@@ -14,6 +14,7 @@ export const CATALOG_MIGRATIONS = [
   '20261229160000_catalog_photo_scorer_version',
   '20261229170000_catalog_city_area',
   '20261229190000_catalog_classic_sorts',
+  '20261229234500_catalog_recommended_city_boost_4',
 ];
 export const migrationSql = (name: string, dir: 'up' | 'down' = 'up') =>
   readFileSync(join(MIGRATIONS, name, `${dir}.sql`), 'utf8');

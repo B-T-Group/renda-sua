@@ -7,6 +7,7 @@ import { PERMISSIONS_KEY } from '../rbac/permissions.decorator';
 import { PlatformPermissions } from '../rbac/platform-permissions';
 import { ReferralBountyAdminController, ReferralBountyController } from './referral-bounty.controller';
 import {
+  REJECTION_CODES, normalizeRejectionCodes, rejectedCopy, rejectionOf, rejectionText,
   DEFAULT_PUSH_COPY, WHATSAPP_TEMPLATE_KEYS, evaluateReferral, historyOutcome, historyPage, historyPayoutStatus, formatBountyAmount, formatBountyDeadline,
   renderPushCopy, unknownPlaceholders, validateCampaignInput, whatsappParam, whatsappVariables,
   type CampaignRow, type ReferralFacts,
@@ -119,5 +120,24 @@ describe('referral history', () => {
   it('declares history before the :id route', () => {
     const names = Object.getOwnPropertyNames(ReferralBountyController.prototype);
     expect(names.indexOf('history')).toBeLessThan(names.indexOf('get'));
+  });
+});
+
+describe('rejection reasons', () => {
+  it('keeps known codes once, in order', () => {
+    expect(normalizeRejectionCodes(['prices_off', 'nope', 'images_blurry', 'prices_off'])).toEqual(['images_blurry', 'prices_off']);
+    expect(REJECTION_CODES).toHaveLength(6);
+  });
+  it('writes readable copy in both languages', () => {
+    expect(rejectionText(['images_blurry'], ' Try again ', 'en')).toBe('Images blurry; Try again');
+    expect(rejectedCopy('Kora', ['images_blurry'], null, 'en').body).toBe('Your referral of Kora wasn’t approved. Reason: Images blurry');
+    const fr = rejectedCopy('Kora', ['images_blurry', 'prices_off'], null, 'fr').body;
+    expect(fr).toBe('Votre parrainage de Kora n’a pas été validé. Motif\u00a0: Images floues\u00a0; Les prix semblent incorrects');
+  });
+  it('reads older free-text rejections as a note', () => {
+    expect(rejectionOf({ review_status: 'rejected', review_reason: 'Old' })).toEqual({ rejectionCodes: [], rejectionNote: 'Old' });
+    expect(rejectionOf({ review_status: 'rejected', review_reason: 'Images blurry', review_codes: ['images_blurry'] }))
+      .toEqual({ rejectionCodes: ['images_blurry'], rejectionNote: null });
+    expect(rejectionOf({ review_status: 'approved', review_reason: null })).toEqual({ rejectionCodes: [], rejectionNote: null });
   });
 });
