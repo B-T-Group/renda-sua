@@ -25,6 +25,7 @@ export interface ListingQualityScore {
 }
 
 export interface ImageItemSuggestions {
+  isFoodItem?: boolean | null;
   name?: string;
   categoryName?: string;
   subCategoryName?: string;
