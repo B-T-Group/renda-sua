@@ -110,7 +110,10 @@ describe('FirstSaleItemDraftSuggestionsCard', () => {
 
     expect(screen.getByText('Suggestions before you publish')).toBeTruthy();
     expect(screen.getByText('Wireless Headphones')).toBeTruthy();
-    expect(screen.getByText('Image too dark')).toBeTruthy();
+    expect(screen.queryByText('Image too dark')).toBeNull();
+    expect(
+      screen.getByText('Use a clearer photo to get approved faster')
+    ).toBeTruthy();
     expect(
       screen.queryByTestId('draft-suggestion-dismiss-replace-img-2')
     ).toBeNull();
@@ -225,5 +228,103 @@ describe('FirstSaleItemSuccessStep instant approval confirmation', () => {
       />
     );
     expect(screen.getByText('Product submitted for approval')).toBeTruthy();
+  });
+});
+
+describe('FirstSaleItemDraftSuggestionsCard replace-photo suggestion', () => {
+  const view = {
+    itemId: 'item-1',
+    attestationId: 'att-1',
+    verdict: 'propose',
+    reason: null,
+    issues: [],
+    suggestions: {
+      proposedTitle: null,
+      proposedDescription: null,
+      imageActions: [
+        {
+          imageId: 'img-2',
+          action: 'replace_required',
+          note: 'Better image with price and weight visible.',
+        },
+      ],
+    },
+    suggestionDecisions: {},
+    confidence: null,
+    expiresAt: null,
+    readyCleanedPhotos: [],
+    openCleanupJobStatus: null,
+    photoQuality: [
+      {
+        imageId: 'img-2',
+        imageUrl: 'https://img/bad.jpg',
+        isMain: true,
+        status: 'scored',
+        score: 70,
+        issues: [],
+        aiIssues: [],
+      },
+    ],
+  } as unknown as DraftSuggestionsView;
+
+  afterEach(async () => {
+    cleanup();
+    await i18n.changeLanguage('en');
+  });
+
+  it('shows fixed copy instead of the AI note and replaces the photo from the button', () => {
+    const onReplacePhoto = jest.fn();
+    renderUi(
+      <FirstSaleItemDraftSuggestionsCard
+        draftSuggestions={makeDraftSuggestions(view)}
+        onReplacePhoto={onReplacePhoto}
+      />
+    );
+    expect(screen.queryByText(/price and weight/i)).toBeNull();
+    expect(screen.queryByText(/instant approval/i)).toBeNull();
+    expect(
+      screen.getByText('Show the whole product, well lit, on a plain background.')
+    ).toBeTruthy();
+
+    const file = new File(['x'], 'new.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByTestId('draft-suggestion-replace-file'), {
+      target: { files: [file] },
+    });
+    // No target chosen yet: nothing happens.
+    expect(onReplacePhoto).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('draft-suggestion-replace-photo-img-2'));
+    fireEvent.change(screen.getByTestId('draft-suggestion-replace-file'), {
+      target: { files: [file] },
+    });
+    expect(onReplacePhoto).toHaveBeenCalledWith(
+      { imageId: 'img-2', imageUrl: 'https://img/bad.jpg', isMain: true },
+      file
+    );
+  });
+
+  it('hides the suggestion and the card on Use anyway', () => {
+    renderUi(
+      <FirstSaleItemDraftSuggestionsCard
+        draftSuggestions={makeDraftSuggestions(view)}
+        onReplacePhoto={jest.fn()}
+      />
+    );
+    fireEvent.click(screen.getByTestId('draft-suggestion-keep-photo-img-2'));
+    expect(screen.queryByTestId('draft-suggestions-card')).toBeNull();
+  });
+
+  it('shows the fixed French copy', async () => {
+    await i18n.changeLanguage('fr');
+    renderUi(
+      <FirstSaleItemDraftSuggestionsCard
+        draftSuggestions={makeDraftSuggestions(view)}
+        onReplacePhoto={jest.fn()}
+      />
+    );
+    expect(
+      screen.getByText('Utilisez une photo plus nette pour une approbation plus rapide')
+    ).toBeTruthy();
+    expect(screen.getByText('Remplacer la photo')).toBeTruthy();
   });
 });

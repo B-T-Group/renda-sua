@@ -1611,7 +1611,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   );
   const refreshDraftSuggestions = draftSuggestions.refresh;
 
-  const replacePhoto = async (warning: PhotoQualityWarning, source: 'camera' | 'gallery') => {
+  const replacePhoto = async (warning: Pick<PhotoQualityWarning, 'imageId' | 'isMain'>, source: 'camera' | 'gallery') => {
     const itemId = createdItemIdRef.current;
     const bid = pipelineCtxRef.current.businessId;
     if (!itemId || !bid || replacingPhotoRef.current) return;

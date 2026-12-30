@@ -39,6 +39,7 @@ import { ListingPreviewSheet } from '../ListingPreviewSheet';
 import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraftSuggestions';
 import { AddItemDraftSuggestionsCard } from './AddItemDraftSuggestionsCard';
 import { PhotoQualityWarningCard, type PhotoQualityWarningCardProps } from './PhotoQualityWarningCard';
+import type { PhotoQualityWarning } from '../../../utils/photoQuality';
 import { ItemFulfillmentMethods } from '../ItemFulfillmentMethods';
 import {
   ItemFormOptionDialog,
@@ -409,6 +410,13 @@ export function AddItemLooksRightStep({
             draftSuggestions={draftSuggestions}
             currentTitle={values.name}
             currentDescription={values.description}
+            onReplacePhoto={
+              photoQuality
+                ? (photo) => photoQuality.onRetake(photo as PhotoQualityWarning)
+                : undefined
+            }
+            replacingPhotoId={photoQuality?.replacingId}
+            disabled={busy}
           />
         ) : null}
 

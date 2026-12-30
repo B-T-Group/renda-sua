@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
@@ -6,6 +6,13 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraftSuggestions';
+import type { PhotoQualityWarning } from '../../../utils/photoQuality';
+
+/** The photo a replace suggestion points at; the retake flow only needs these. */
+export type ReplacePhotoTarget = Pick<
+  PhotoQualityWarning,
+  'imageId' | 'imageUrl' | 'isMain'
+>;
 import { deriveDraftSuggestionItems } from '../../../utils/draftSuggestions';
 
 export interface AddItemDraftSuggestionsCardProps {
@@ -14,6 +21,14 @@ export interface AddItemDraftSuggestionsCardProps {
   currentTitle?: string | null;
   /** Current draft description; a suggested description identical to it is hidden. */
   currentDescription?: string | null;
+  /**
+   * Opens the existing retake flow (camera or library) for a photo the AI asks
+   * to replace. Without it the suggestion is shown without a Replace button.
+   */
+  onReplacePhoto?: (photo: ReplacePhotoTarget) => void;
+  /** Photo currently being replaced by the retake flow. */
+  replacingPhotoId?: string | null;
+  disabled?: boolean;
 }
 
 /**
@@ -25,7 +40,11 @@ export function AddItemDraftSuggestionsCard({
   draftSuggestions,
   currentTitle,
   currentDescription,
+  onReplacePhoto,
+  replacingPhotoId,
+  disabled,
 }: AddItemDraftSuggestionsCardProps) {
+  const [keptPhotoIds, setKeptPhotoIds] = useState<string[]>([]);
   const { t } = useTranslation();
   const { colors, spacing, swiftRadius, shadows } = useTheme();
   const {
@@ -47,7 +66,20 @@ export function AddItemDraftSuggestionsCard({
     [view, currentTitle, currentDescription]
   );
 
-  if (!derived.hasAnyContent) {
+  const visibleReplaceActions = derived.replaceRequiredActions.filter(
+    (act) => !keptPhotoIds.includes(act.imageId)
+  );
+
+  if (
+    !derived.hasAnyContent ||
+    (derived.replaceRequiredActions.length > 0 &&
+      visibleReplaceActions.length === 0 &&
+      !derived.pendingTitle &&
+      !derived.pendingDescription &&
+      derived.pendingCleanupActions.length === 0 &&
+      derived.readyCleanedPhotos.length === 0 &&
+      !derived.openCleanupJobStatus)
+  ) {
     return null;
   }
 
@@ -100,43 +132,104 @@ export function AddItemDraftSuggestionsCard({
         </Text>
       ) : null}
 
-      {derived.replaceRequiredActions.map((act) => (
-        <View
-          key={`replace-${act.imageId}`}
-          testID={`draft-suggestion-replace-${act.imageId}`}
-          style={[
-            styles.block,
-            {
-              backgroundColor: colors.warning.light,
-              borderColor: colors.warning.main,
-            },
-          ]}
-        >
-          <View style={styles.rowHeader}>
-            <MaterialCommunityIcons
-              name="alert-circle-outline"
-              size={18}
-              color={colors.warning.dark}
-            />
-            <Text
-              variant="labelLarge"
-              style={{ color: colors.warning.dark, flex: 1 }}
+      {visibleReplaceActions.map((act) => {
+          const photo = view?.photoQuality?.find(
+            (p) => p.imageId === act.imageId
+          );
+          const replacing = replacingPhotoId === act.imageId;
+          const locked = Boolean(disabled) || Boolean(replacingPhotoId);
+          return (
+            <View
+              key={`replace-${act.imageId}`}
+              testID={`draft-suggestion-replace-${act.imageId}`}
+              style={[
+                styles.replaceBlock,
+                {
+                  backgroundColor: colors.warningTint,
+                  borderLeftColor: colors.warning.main,
+                  padding: spacing.sm,
+                  gap: spacing.sm,
+                },
+              ]}
             >
-              {t(
-                'business.addItem.draftSuggestions.replacePhotoTitle',
-                'Replace photo for instant approval'
-              )}
-            </Text>
-          </View>
-          <Text variant="bodySmall" style={{ color: colors.text.primary }}>
-            {act.note?.trim() ||
-              t(
-                'business.addItem.draftSuggestions.replacePhotoBody',
-                'This photo needs to be replaced before the listing can be approved automatically.'
-              )}
-          </Text>
-        </View>
-      ))}
+              <View style={[styles.replaceRow, { gap: spacing.sm }]}>
+                {photo?.imageUrl ? (
+                  <Image
+                    source={{ uri: photo.imageUrl }}
+                    style={styles.replaceThumb}
+                    testID={`draft-suggestion-replace-thumb-${act.imageId}`}
+                  />
+                ) : (
+                  <MaterialCommunityIcons
+                    name="image-outline"
+                    size={22}
+                    color={colors.warning.dark}
+                  />
+                )}
+                <View style={styles.replaceCopy}>
+                  <Text
+                    variant="titleSmall"
+                    style={{
+                      color: colors.text.primary,
+                      fontFamily: fontFamily.semibold,
+                    }}
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.replacePhotoTitle',
+                      'Use a clearer photo to get approved faster'
+                    )}
+                  </Text>
+                  <Text
+                    variant="bodyMedium"
+                    style={{ color: colors.text.primary }}
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.replacePhotoBody',
+                      'Show the whole product, well lit, on a plain background.'
+                    )}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.actionsRow}>
+                {onReplacePhoto ? (
+                  <Button
+                    testID={`draft-suggestion-replace-photo-${act.imageId}`}
+                    mode="outlined"
+                    compact
+                    textColor={colors.text.primary}
+                    style={{ borderColor: colors.borderStrong }}
+                    disabled={locked}
+                    loading={replacing}
+                    onPress={() =>
+                      onReplacePhoto({
+                        imageId: act.imageId,
+                        imageUrl: photo?.imageUrl ?? '',
+                        isMain: photo?.isMain ?? false,
+                      })
+                    }
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.replacePhoto',
+                      'Replace photo'
+                    )}
+                  </Button>
+                ) : null}
+                <Button
+                  testID={`draft-suggestion-keep-photo-${act.imageId}`}
+                  mode="text"
+                  compact
+                  textColor={colors.text.primary}
+                  disabled={locked}
+                  onPress={() =>
+                    setKeptPhotoIds((prev) => [...prev, act.imageId])
+                  }
+                >
+                  {t('photoQuality.useAnyway', 'Use anyway')}
+                </Button>
+              </View>
+            </View>
+          );
+        })}
 
       {derived.pendingTitle ? (
         <View
@@ -428,6 +521,24 @@ const styles = StyleSheet.create({
   photoThumb: {
     width: '100%',
     aspectRatio: 1,
+    borderRadius: 8,
+    resizeMode: 'cover',
+  },
+  replaceBlock: {
+    borderRadius: 10,
+    borderLeftWidth: 4,
+  },
+  replaceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  replaceCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  replaceThumb: {
+    width: 56,
+    height: 56,
     borderRadius: 8,
     resizeMode: 'cover',
   },
