@@ -37,7 +37,7 @@ const defaultsByEnv = {
 const envKey = MANUAL_ENV ?? 'prod';
 const defaults = defaultsByEnv[envKey] ?? defaultsByEnv.prod;
 
-export default ({ config }: { config: Record<string, unknown> }) => {
+const buildAppConfig = ({ config }: { config: Record<string, unknown> }) => {
   const baseExtra = (config.extra as Record<string, unknown>) || {};
   const baseAndroid = (config.android as Record<string, unknown> | undefined) ?? {};
   return {
@@ -132,6 +132,39 @@ export default ({ config }: { config: Record<string, unknown> }) => {
         process.env.EXPO_PUBLIC_POSTHOG_KEY ??
         'phc_yNdzWqrBzEUFHSQZkYhEBaEusVgcYtnrprxvXTQLUymH',
       posthogHost: process.env.EXPO_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com',
+    },
+  };
+};
+
+// Public Google OAuth client IDs (not secrets), shared by DEV and PROD.
+// Defaults apply to EAS builds, EAS Update and local Metro.
+const defaultGoogleWebClientId =
+  '753868046200-ngobn28fdcrmlranufgtisaeoetn16l4.apps.googleusercontent.com';
+const defaultGoogleIosClientId =
+  '753868046200-045votp6d60hsa5k7cvjljqe4urogvjh.apps.googleusercontent.com';
+
+export default (args: Parameters<typeof buildAppConfig>[0]) => {
+  const appConfig = buildAppConfig(args);
+  const webClientId =
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || defaultGoogleWebClientId;
+  const iosClientId =
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || defaultGoogleIosClientId;
+  const suffix = '.apps.googleusercontent.com';
+  const iosUrlScheme = iosClientId.endsWith(suffix)
+    ? 'com.googleusercontent.apps.' + iosClientId.slice(0, -suffix.length)
+    : undefined;
+
+  return {
+    ...appConfig,
+    plugins: appConfig.plugins.map((plugin) =>
+      iosUrlScheme && plugin === '@react-native-google-signin/google-signin'
+        ? [plugin, { iosUrlScheme }]
+        : plugin
+    ),
+    extra: {
+      ...appConfig.extra,
+      googleWebClientId: webClientId,
+      googleIosClientId: iosClientId,
     },
   };
 };
