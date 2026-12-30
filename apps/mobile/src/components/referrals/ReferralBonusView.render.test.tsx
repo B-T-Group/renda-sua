@@ -55,6 +55,13 @@ describe('ReferralBonusView', () => {
     expect(fns.onRemind).toHaveBeenCalledWith(referrals[0]);
   });
 
+  it('explains a rejection', async () => {
+    const rejected: BonusReferral = { ...referrals[0], stage: 'ineligible', reason: 'rejected', rejectionReason: 'summary', rejectionCodes: ['images_blurry'], rejectionNote: 'See photo 2', reminderPhone: null };
+    const { view } = await show({ ...base, referrals: [rejected] });
+    expect(view.getByText('Referral not approved')).toBeTruthy();
+    expect(view.getByText('• Images blurry\n• See photo 2')).toBeTruthy();
+  });
+
   it('closes sharing once ended', async () => {
     const { view } = await show({ ...base, referrals, campaign: { ...base.campaign, state: 'ended', endReason: 'budget_exhausted' } });
     expect(view.queryByTestId('bonus-copy')).toBeNull();

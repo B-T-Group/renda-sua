@@ -1,4 +1,4 @@
-import type { CopyKey, Lang } from './copy';
+import { hasCopy, type CopyKey, type Lang, type Tr } from './copy';
 
 export type Persona = 'agent' | 'business';
 export const PERSONAS: Persona[] = ['agent', 'business'];
@@ -34,9 +34,15 @@ export interface Campaign extends PushCopy {
   status: 'draft' | 'launched' | 'ended';
   state: 'draft' | 'scheduled' | 'live' | 'ended';
   endReason: 'expired' | 'budget_exhausted' | 'stopped' | null;
+  announcedAt?: string | null;
 }
 
-export interface Referral {
+export const REJECTION_CODES = ['images_blurry', 'images_unclear', 'prices_off', 'duplicate_or_fake', 'self_referral', 'listing_rules'] as const;
+export type RejectionCode = (typeof REJECTION_CODES)[number];
+
+export interface Rejection { rejectionCodes?: string[]; rejectionNote?: string | null; rejectionReason?: string | null }
+
+export interface Referral extends Rejection {
   businessId: string;
   businessName: string;
   signedUpAt: string;
@@ -50,7 +56,55 @@ export interface Referral {
   referrerPersona: Persona;
   reviewStatus: string | null;
   payoutNote: string | null;
+  reviewedAt?: string | null;
 }
+
+export interface ReviewImage { id: string; url: string; uploadedUrl: string | null }
+export interface ReviewItem {
+  id: string;
+  title: string;
+  currency: string;
+  clientPrice: number | null;
+  netPrice: number | null;
+  moderationStatus: string | null;
+  active: boolean;
+  imageCount: number;
+  images: ReviewImage[];
+}
+export interface ReviewItemsPage { items: ReviewItem[]; nextOffset: number | null }
+export interface ReviewDetail extends ReviewItemsPage {
+  business: {
+    id: string; name: string; logoUrl: string | null; isRestaurant: boolean; cuisine: string | null;
+    mainInterest: string | null; categories: string[]; city: string | null; country: string | null;
+    signedUpAt: string; contractSigned: boolean; contractSignedAt: string | null; storeId: string | null;
+  };
+  referrer: { name: string; persona: Persona; businessName: string | null; code: string | null };
+  review: (Rejection & { status: 'approved' | 'rejected'; reviewedAt: string | null; reviewerName: string | null }) | null;
+  approvedItems: number;
+  totalItems: number;
+}
+
+/** Translated reasons followed by the note; older payloads only carry rejectionReason. */
+export function rejectionLines(r: Rejection, tr: Tr): string[] {
+  const codes = r.rejectionCodes ?? [];
+  if (!codes.length) {
+    const only = r.rejectionNote || r.rejectionReason;
+    return only ? [only] : [];
+  }
+  const keys = codes.map((c) => 'rj_' + c);
+  if (!keys.every(hasCopy) && r.rejectionReason) return [r.rejectionReason];
+  const lines = keys.filter(hasCopy).map((k) => tr(k));
+  return r.rejectionNote ? [...lines, r.rejectionNote] : lines;
+}
+
+export function countryName(code: string | null, lang: Lang): string {
+  if (!code) return '';
+  if (!/^[A-Za-z]{2}$/.test(code)) return code;
+  try { return new Intl.DisplayNames([lang], { type: 'region' }).of(code.toUpperCase()) ?? code; } catch { return code; }
+}
+
+/** The announcement goes out in the background right after a campaign opens. */
+export const isAnnouncing = (c: Campaign) => c.state === 'live' && c.announcedAt === null;
 
 export interface Detail {
   campaign: Campaign;
@@ -74,6 +128,13 @@ export interface Form extends PushCopy {
 export function money(n: number, currency: string, lang: Lang): string {
   const v = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { maximumFractionDigits: 0 }).format(n || 0);
   return v.replace(/\u202f/g, '\u00a0') + '\u00a0' + (currency === 'XAF' || currency === 'XOF' ? 'FCFA' : currency);
+}
+
+/** Item prices keep cents outside FCFA. */
+export function price(n: number | null, currency: string, lang: Lang): string {
+  if (n == null) return '—';
+  if (currency === 'XAF' || currency === 'XOF') return money(n, currency, lang);
+  try { return new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency }).format(n); } catch { return n + ' ' + currency; }
 }
 
 export function longDate(iso: string, tz: string, lang: Lang): string {

@@ -11,6 +11,8 @@ import {
   bonusInitials,
   bonusLocale,
   bonusReasonKey,
+  bonusRejectionLines,
+  bonusRejectionText,
   bonusStepIndex,
   effectiveState,
   formatBonusAmount,
@@ -256,7 +258,8 @@ function statusOf(r: BonusReferral, copy: Copy): { title: string; body: string; 
   if (r.payoutStatus === 'wallet') return { title: tr('walletTitle'), body: tr('walletBody'), tone: 'good' };
   if (r.payoutStatus === 'processing') return { title: tr('processingTitle'), body: tr('processingBody'), tone: 'good' };
   if (r.stage === 'ineligible') {
-    return { title: tr('ineligibleTitle'), body: r.rejectionReason || String(t(bonusReasonKey(r.reason))), tone: 'bad' };
+    const why = bonusRejectionText(bonusRejectionLines(r, (k) => String(t(k))));
+    return { title: tr(r.reason === 'rejected' ? 'rejectedTitle' : 'ineligibleTitle'), body: why || String(t(bonusReasonKey(r.reason))), tone: 'bad' };
   }
   if (copy.state === 'ended') return { title: tr('missedTitle'), body: tr('missedBody'), tone: 'plain' };
   if (r.stage === 'contract') {
