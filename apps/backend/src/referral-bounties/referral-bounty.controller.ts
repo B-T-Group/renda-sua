@@ -55,13 +55,29 @@ export class ReferralBountyAdminController {
   @Post(':id/stop')
   stop(@Param('id', ParseUUIDPipe) id: string) { return this.service.stop(id); }
 
+  @Get(':id/referrals/:businessId')
+  @ApiOperation({ summary: 'Business details and first items for reviewing one referral' })
+  reviewDetail(@Param('id', ParseUUIDPipe) id: string, @Param('businessId', ParseUUIDPipe) businessId: string) {
+    return this.service.reviewDetail(id, businessId);
+  }
+
+  @Get(':id/referrals/:businessId/items')
+  @ApiOperation({ summary: 'More items of a referred business' })
+  reviewItems(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('businessId', ParseUUIDPipe) businessId: string,
+    @Query('offset') offset?: string
+  ) {
+    return this.service.reviewItems(id, businessId, offset);
+  }
+
   @Post(':id/referrals/:businessId/review')
   async review(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('businessId', ParseUUIDPipe) businessId: string,
     @Body() dto: ReviewDto
   ) {
-    return this.service.review(id, businessId, dto.decision === 'approve', dto.reason, await this.actor());
+    return this.service.review(id, businessId, dto.decision === 'approve', dto.reason, await this.actor(), dto.reasonCodes ?? []);
   }
 }
 

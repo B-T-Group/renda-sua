@@ -1,5 +1,5 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
-import { BOUNTY_PERSONAS, type BountyPersona, type CampaignInput } from './referral-bounty.policy';
+import { BOUNTY_PERSONAS, REJECTION_CODES, type RejectionCode, type BountyPersona, type CampaignInput } from './referral-bounty.policy';
 
 export class CampaignDto implements CampaignInput {
   @IsString() @MaxLength(120) name!: string;
@@ -25,4 +25,6 @@ export class CampaignDto implements CampaignInput {
 export class ReviewDto {
   @IsIn(['approve', 'reject']) decision!: 'approve' | 'reject';
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(REJECTION_CODES.length) @IsIn(REJECTION_CODES, { each: true })
+  reasonCodes?: RejectionCode[];
 }
