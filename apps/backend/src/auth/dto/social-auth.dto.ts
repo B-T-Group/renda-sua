@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsIn,
   IsOptional,
@@ -8,6 +10,17 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+import {
+  BUSINESS_ACTIVITIES,
+  normalizeBusinessActivities,
+} from '../business-activities.util';
+
+/** Accepts ["store","rentals"] or "store,rentals"; drops unknown values. */
+const toActivities = ({ value }: { value: unknown }) =>
+  value === undefined || value === null
+    ? undefined
+    : normalizeBusinessActivities(value) ?? [];
 
 export class NativeSocialAuthDto {
   @ApiProperty({ enum: ['google', 'apple'] })
@@ -65,6 +78,18 @@ export class NativeSocialAuthDto {
   @IsString()
   @MaxLength(64)
   surface?: string;
+
+  @ApiPropertyOptional({
+    enum: BUSINESS_ACTIVITIES,
+    isArray: true,
+    description:
+      'Business activities chosen before signup (store, restaurant, rentals). Also accepts a comma-separated string.',
+  })
+  @IsOptional()
+  @Transform(toActivities)
+  @IsArray()
+  @IsIn(BUSINESS_ACTIVITIES as unknown as string[], { each: true })
+  businessActivities?: string[];
 }
 
 export class SocialLinkStartDto {
@@ -153,4 +178,25 @@ export class SocialFinishSignupDto {
   @ApiProperty()
   @IsBoolean()
   acceptedTerms!: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Signup intent chosen before social sign-in (canonical or alias such as restaurant). Used when the signed token carries none.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  intent?: string;
+
+  @ApiPropertyOptional({
+    enum: BUSINESS_ACTIVITIES,
+    isArray: true,
+    description:
+      'Business activities chosen before signup (store, restaurant, rentals). Saved on the new business; falls back to the activities or intent carried through the social round trip.',
+  })
+  @IsOptional()
+  @Transform(toActivities)
+  @IsArray()
+  @IsIn(BUSINESS_ACTIVITIES as unknown as string[], { each: true })
+  businessActivities?: string[];
 }

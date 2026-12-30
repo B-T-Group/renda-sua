@@ -1,5 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import {
+  normalizeBusinessActivities,
+} from '../business-activities.util';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -70,6 +73,22 @@ class SignupStartProfileDto {
   @IsOptional()
   @IsIn(AGENT_FOCUSES)
   agent_focus?: 'delivery' | 'commercial' | 'both';
+
+  @ApiPropertyOptional({
+    enum: ['store', 'restaurant', 'rentals'],
+    isArray: true,
+    description:
+      'Business activities chosen before signup (store, restaurant, rentals). Saved in businesses.signup_activities.',
+  })
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === undefined || value === null
+      ? undefined
+      : normalizeBusinessActivities(value) ?? []
+  )
+  @IsArray()
+  @IsIn(['store', 'restaurant', 'rentals'], { each: true })
+  signup_activities?: string[];
 }
 
 /** @deprecated Prefer `country` + `store_location`. Kept for mobile / in-flight clients. */
