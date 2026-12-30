@@ -68,7 +68,8 @@ describe('CashAtPickupPaymentSelector', () => {
       />
     );
 
-    expect(screen.getByTestId('cash-at-pickup-blocker').textContent).toContain('Paused until Jan 7');
+    expect(screen.getByTestId('cash-at-pickup-blocker').textContent).toContain('Cash at Pickup is temporarily paused on your account due to missed pickups.');
+    expect(screen.getByTestId('cash-at-pickup-blocker').textContent).not.toContain('Paused until Jan 7');
     fireEvent.click(screen.getByRole('button', { name: 'Pay online' }));
     expect(onChange).toHaveBeenCalledWith('online');
   });

@@ -703,7 +703,7 @@ export default function ItemDetailPage() {
   }, [id, variantSel.selectedVariantId]);
 
   const handleOrderClick = () => {
-    if (!variantSel.selectionComplete) {
+    if (!variantSel.selectionComplete || inventoryItem?.orders_paused === true) {
       return;
     }
     if (id) {
@@ -725,7 +725,7 @@ export default function ItemDetailPage() {
   };
 
   const handleAddToCart = (item: InventoryItem) => {
-    if (!variantSel.selectionComplete) {
+    if (!variantSel.selectionComplete || item.orders_paused === true) {
       return;
     }
     trackView(item.id);
@@ -1043,7 +1043,8 @@ export default function ItemDetailPage() {
     hasStock &&
     paymentsEnabled &&
     merchantCanAcceptOrders &&
-    variantSelectionReady;
+    variantSelectionReady &&
+    inventoryItem.orders_paused !== true;
   const userType = profile?.user_type_id;
   const hasMobileBottomNav =
     isMobile &&
@@ -1374,6 +1375,20 @@ export default function ItemDetailPage() {
               <Box sx={{ alignSelf: 'flex-start', mb: 1 }}>
                 <ExportOnlyBadge />
               </Box>
+            ) : null}
+            {!exportAvailable && inventoryItem.orders_paused === true ? (
+              <Alert severity="warning" data-testid="item-store-paused">
+                {business?.name?.trim()
+                  ? t(
+                      'checkoutBlockers.storePausedBrowseNamed',
+                      '{{name}} is temporarily not accepting orders. You can still browse.',
+                      { name: business.name.trim() }
+                    )
+                  : t(
+                      'stores.pausedNow',
+                      'This store is temporarily not accepting orders. You can still browse.'
+                    )}
+              </Alert>
             ) : null}
 
             <ItemDetailRatingSummary

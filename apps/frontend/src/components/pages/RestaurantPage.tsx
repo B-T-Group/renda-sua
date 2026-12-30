@@ -136,6 +136,7 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
 
   const addDish = useCallback(
     (dish: RestaurantDish) => {
+      if (restaurant?.orders_paused === true) return;
       if (!restaurant || !requireSignIn()) return;
       if (dish.food_availability?.is_available_now === false) return;
       const existing = locationLines.find(
@@ -394,7 +395,10 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
               currency={currency}
               signedIn={isAuthenticated}
               onSignIn={openLoginDialog}
-              onAdd={(line) => updateQuantity(line.inventoryItemId, line.quantity + 1, line.variantId)}
+              onAdd={(line) => {
+                if (restaurant.orders_paused === true) return;
+                updateQuantity(line.inventoryItemId, line.quantity + 1, line.variantId);
+              }}
               onRemove={(line) =>
                 line.quantity <= 1
                   ? removeFromCart(line.inventoryItemId, line.variantId)

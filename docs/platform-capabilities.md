@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-30 (branch `fix/pe408-paused-store-checkout`, mobile + web, client only, no migration, no feature flag). **Paused stores are shown before checkout in English and French.** Mobile and web item pages show that the store is temporarily not accepting orders and prevent buying or adding to cart; web store cards and the mobile restaurant menu also disable purchasing. Buyers can still browse. Checkout screens show merchant pause and account-setup blockers at the start, and map preflight blocker codes to EN/FR copy. Backend checkout enforcement is unchanged. See §2.2.
+
 > **Last verified:** 2026-12-30 (branch `fix/pe408-paused-store-item-api`, backend only, no migration, no feature flag). **Item detail returns pause state.** GET /inventory-items/:id returns additive orders_paused, computed from the business and location pause switches in the existing primary-key query, using the same rule as checkout (MERCHANT_PAUSED). See §2.2.
 
 > **Last verified:** 2026-12-30 (branch `fix/for-business-sticky-cta-final`, web client-only, no migration, no feature flag). **For Business mobile sticky CTA.** The bar appears after the hero and hides while the final signup section, the related-pages section below it, or the site footer is in view. See §2.2.
@@ -472,6 +474,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| Paused stores are shown before checkout in English and French | – | **Paused stores are shown before checkout in English and French.** Mobile and web item pages show that the store is temporarily not accepting orders and prevent buying or adding to cart; web store cards and the mobile restaurant menu also disable purchasing. Buyers can still browse. Checkout screens show merchant pause and account-setup blockers at the start, and map preflight blocker codes to EN/FR copy. Backend checkout enforcement is unchanged. | §2.2 |
 | Item detail returns pause state | – | **Item detail returns pause state.** GET /inventory-items/:id returns additive orders_paused, computed from the business and location pause switches in the existing primary-key query, using the same rule as checkout (MERCHANT_PAUSED). | §2.2 |
 | For Business mobile sticky CTA | – | **The mobile sticky CTA hides near the end of `/for-business`.** It is hidden while the final CTA, related pages or site footer are visible. | §2.2 |
 | For Business product preview images | – | **Whole product photos on `/for-business`.** Square, uncropped images scoped to this section. | §2.2 |
