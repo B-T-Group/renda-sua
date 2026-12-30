@@ -1,16 +1,16 @@
 /* eslint-disable no-restricted-globals */
 /* eslint-disable no-undef */
 
-// Workbox is injected at build time (InjectManifest).
-// eslint-disable-next-line no-underscore-dangle
-self.__WB_DISABLE_DEV_LOGS = true;
-
 import { clientsClaim } from 'workbox-core';
 import { precacheAndRoute, createHandlerBoundToURL } from 'workbox-precaching';
 import { registerRoute, setCatchHandler } from 'workbox-routing';
 import { StaleWhileRevalidate, NetworkFirst, NetworkOnly } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { ExpirationPlugin } from 'workbox-expiration';
+
+// Workbox is injected at build time (InjectManifest).
+// eslint-disable-next-line no-underscore-dangle
+self.__WB_DISABLE_DEV_LOGS = true;
 
 clientsClaim();
 
@@ -211,9 +211,15 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const notificationUrl = event.notification.data?.url || '/';
+  let notificationUrl = event.notification.data?.url || '/';
+  // Push handling may already have appended locationId to the default root.
+  if (notificationUrl === '/' || notificationUrl.startsWith('/?')) {
+    const params = new URLSearchParams(notificationUrl.slice(2));
+    params.set('openApp', '1');
+    notificationUrl = '/?' + params.toString();
+  }
   const url = withLocationQuery(
-    notificationUrl === '/' ? '/?openApp=1' : notificationUrl,
+    notificationUrl,
     event.notification.data?.locationId
   );
   const clickEvent = event.notification.data?.event;

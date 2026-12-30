@@ -1,3 +1,5 @@
+import { clearDashboardDataCache } from './utils/dashboardDataCache';
+
 (globalThis as typeof globalThis & {
   IS_REACT_ACT_ENVIRONMENT?: boolean;
 }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -128,8 +130,6 @@ jest.mock('./contexts/SessionAuthContext', () => {
     useOptionalSessionAuth: useSessionAuth,
   };
 });
-
-import { clearDashboardDataCache } from './utils/dashboardDataCache';
 
 // Module-level dashboard cache must not leak between tests.
 afterEach(() => clearDashboardDataCache());
