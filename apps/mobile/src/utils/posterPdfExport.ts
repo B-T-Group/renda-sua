@@ -112,9 +112,13 @@ export async function printStorePosterNative(
 ): Promise<'printed' | 'browser_fallback'> {
   const Print = deps && 'printModule' in deps ? deps.printModule : loadExpoPrint();
   if (Print?.printAsync) {
-    const html = buildStorePosterHtml(input);
-    await Print.printAsync({ html });
-    return 'printed';
+    try {
+      const html = buildStorePosterHtml(input);
+      await Print.printAsync({ html });
+      return 'printed';
+    } catch {
+      // Native expo-print unavailable (pre-1.2.0 binary or test env): fall back to browser
+    }
   }
   const open = deps?.openBrowser ?? WebBrowser.openBrowserAsync;
   await open(input.posterUrl);
@@ -133,21 +137,26 @@ export async function saveAndShareStorePosterPdf(
   const Sharing = deps && 'sharingModule' in deps ? deps.sharingModule : loadExpoSharing();
 
   if (Print?.printToFileAsync) {
-    const html = buildStorePosterHtml(input);
-    const file = await Print.printToFileAsync({ html });
-    const uri = file?.uri;
-    if (uri && Sharing?.isAvailableAsync && (await Sharing.isAvailableAsync())) {
-      await Sharing.shareAsync(uri, {
-        mimeType: 'application/pdf',
-        dialogTitle: input.locationName || 'Store Poster PDF',
-        UTI: 'com.adobe.pdf',
-      });
-      return { status: 'shared', uri };
+    try {
+      const html = buildStorePosterHtml(input);
+      const file = await Print.printToFileAsync({ html });
+      const uri = file?.uri;
+      if (uri && Sharing?.isAvailableAsync && (await Sharing.isAvailableAsync())) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'application/pdf',
+          dialogTitle: input.locationName || 'Store Poster PDF',
+          UTI: 'com.adobe.pdf',
+        });
+        return { status: 'shared', uri };
+      }
+      return { status: 'saved', uri };
+    } catch {
+      // Native expo-print/expo-sharing unavailable: fall back to browser
     }
-    return { status: 'saved', uri };
   }
 
   const open = deps?.openBrowser ?? WebBrowser.openBrowserAsync;
   await open(input.posterUrl);
   return { status: 'browser_fallback' };
 }
+
