@@ -163,7 +163,10 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     !busy &&
     !replacingId;
 
-  const replacePhoto = async (warning: PhotoQualityWarning, file: File) => {
+  const replacePhoto = async (
+    warning: Pick<PhotoQualityWarning, 'imageId' | 'isMain'>,
+    file: File
+  ) => {
     if (!businessId || replacingId) return;
     const failed = t('photoQuality.replaceFailed', 'Couldn’t replace this photo. Please try again.');
     if (!isSupportedImageFile(file)) {
@@ -342,6 +345,9 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         draftSuggestions={draftSuggestions}
         currentTitle={currentForm.name}
         currentDescription={currentForm.description}
+        onReplacePhoto={(photo, file) => void replacePhoto(photo, file)}
+        replacingPhotoId={replacingId}
+        disabled={busy}
       />
 
       <TextField
