@@ -2350,6 +2350,53 @@ describe('CheckoutPreflightService', () => {
       ).toBe(true);
     });
 
+    it('requires a recipient on a diaspora order the client did not flag', async () => {
+      mockInventory([makeInventoryRow({ sellerCountry: 'GA' })], {
+        addressCountry: 'GA',
+      });
+      mockDiasporaRail();
+
+      const result = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          delivery_address_id: 'addr-ga',
+          payer_country: 'CA',
+        },
+        false
+      );
+
+      expect(result.can_proceed).toBe(false);
+      expect(
+        result.blocking_errors.some(
+          (e) => e.code === 'RECIPIENT_CONTACT_REQUIRED'
+        )
+      ).toBe(true);
+      expect(result.diaspora?.requires_recipient_contact).toBe(true);
+    });
+
+    it('blocks a recipient phone from a different country than the delivery', async () => {
+      mockInventory([makeInventoryRow({ sellerCountry: 'GA' })], {
+        addressCountry: 'GA',
+      });
+      mockDiasporaRail();
+
+      const result = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          delivery_address_id: 'addr-ga',
+          payer_country: 'CA',
+          recipient: { name: 'Awa Ndong', phone: '+237677123456' },
+        },
+        false
+      );
+
+      expect(
+        result.blocking_errors.some(
+          (e) => e.code === 'RECIPIENT_PHONE_COUNTRY_MISMATCH'
+        )
+      ).toBe(true);
+    });
+
     it('blocks pay at delivery for a payer abroad', async () => {
       mockInventory(
         [makeInventoryRow({ sellerCountry: 'GA', payOnDelivery: true })],
