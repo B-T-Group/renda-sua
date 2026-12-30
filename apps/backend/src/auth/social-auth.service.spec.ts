@@ -76,6 +76,10 @@ describe('SocialAuthService', () => {
     } as any;
     const sessionStore = {
       createSession: jest.fn().mockResolvedValue('sess-123'),
+      putSocialPending: jest.fn().mockResolvedValue(undefined),
+      getSocialPending: jest.fn().mockResolvedValue(null),
+      deleteSocialPending: jest.fn().mockResolvedValue(undefined),
+      takeSocialPending: jest.fn().mockResolvedValue(null),
     } as any;
     const lockout = {
       isLockedOut: jest.fn().mockResolvedValue(false),
@@ -291,6 +295,69 @@ describe('SocialAuthService', () => {
     expect(linked.status).toBe('signed_in');
     expect(auth0.verifyEmailOtp).toHaveBeenCalledWith('existing@example.com', '1234');
     expect(hasura.executeMutation).toHaveBeenCalled();
+  });
+
+  it('writes the linked account persona before refreshing social tokens', async () => {
+    const { service, hasura, auth0 } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'google-oauth2|555',
+        email: 'existing@example.com',
+        email_verified: true,
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ user_auth_identities: [] })
+      .mockResolvedValueOnce({
+        users: [
+          {
+            id: 'u-existing',
+            email: 'existing@example.com',
+            phone_number: null,
+            account_status: 'active',
+          },
+        ],
+      });
+    const nativeRes = await service.handleNativeSocial(
+      { provider: 'google', idToken: 'tok' },
+      'mobile'
+    );
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (String(query).includes('SocialUserPersonas')) {
+        return {
+          users_by_pk: {
+            user_type_id: 'business',
+            client: null,
+            business: { id: 'b1' },
+            agent: null,
+          },
+        };
+      }
+      return {
+        users_by_pk: {
+          id: 'u-existing',
+          email: 'existing@example.com',
+          phone_number: null,
+          account_status: 'active',
+        },
+      };
+    });
+    await service.confirmLinkVerification(
+      { token: (nativeRes as any).linkToken, code: '1234', channel: 'email' },
+      'mobile',
+      {} as any,
+      {} as any
+    );
+    expect(auth0.setRendasuaUserMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-existing',
+        defaultRole: 'business',
+        allowedRoles: ['user', 'business'],
+      })
+    );
   });
 
   it('finishes social signup without phone and emits user_signed_up with method=google', async () => {
@@ -749,5 +816,58 @@ describe('SocialAuthService', () => {
       });
       expect(redirect.authorizeUrl).toContain('state=');
     });
+  });
+});
+
+
+describe('social redirect URLs', () => {
+  it('never puts a JWT, signed token, or raw email in the result URL', async () => {
+    const stored: Record<string, string> = {};
+    const sessionStore = {
+      putSocialPending: jest.fn(async (code: string, value: string) => {
+        stored[code] = value;
+      }),
+      getSocialPending: jest.fn(async (code: string) => stored[code] || null),
+      takeSocialPending: jest.fn(async (code: string) => {
+        const value = stored[code] || null;
+        delete stored[code];
+        return value;
+      }),
+      deleteSocialPending: jest.fn(async (code: string) => {
+        delete stored[code];
+      }),
+    };
+    const service = new SocialAuthService(
+      { get: jest.fn() } as any,
+      {} as any,
+      {} as any,
+      sessionStore as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    const signed =
+      'eyJraW5kIjoibGluayIsImFjY2Vzc1Rva2VuIjoiZXlKaGJHY2lPaUpTVXpJMU5pSjkuabc.signature';
+    const code = await (service as any).storePendingSocialToken(signed);
+    expect(code).not.toContain('.');
+    expect(code.startsWith('eyJ')).toBe(false);
+    const url = (service as any).buildWebResultRedirect('https://dev-app.rendasua.com', {
+      status: 'link_required',
+      provider: 'google',
+      linkToken: code,
+      maskedEmail: 'be***@gmail.com',
+      email: 'person@example.com',
+      reason: signed,
+    });
+    expect(url).toContain('/auth/social-result#');
+    expect(url).toContain('linkToken=' + code);
+    expect(url).not.toContain('eyJ');
+    expect(url).not.toContain(signed);
+    expect(url).not.toContain('person@example.com');
+    expect(url).not.toMatch(/accessToken|refreshToken|idToken/);
+    const redeemed = await (service as any).resolvePendingSocialToken(code);
+    expect(redeemed.signed).toBe(signed);
   });
 });
