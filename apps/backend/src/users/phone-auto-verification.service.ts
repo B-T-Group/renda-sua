@@ -106,7 +106,10 @@ export class PhoneAutoVerificationService {
           where: {
             id: { _eq: $id }
             phone_number: { _eq: $phone }
-            phone_number_verified: { _neq: true }
+            _or: [
+              { phone_number_verified: { _eq: false } }
+              { phone_number_verified: { _is_null: true } }
+            ]
           }
           _set: { phone_number_verified: true }
         ) { affected_rows }
