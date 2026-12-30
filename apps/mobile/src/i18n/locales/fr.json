@@ -6435,6 +6435,53 @@
       "likes": "{{count}} j’aime",
       "likes_plural": "{{count}} j’aime",
       "ratingA11y": "Note de {{rating}} sur 5, {{count}} avis"
+    },
+    "sellingTips": {
+      "title": "Conseils pour vendre",
+      "previous": "Conseil précédent",
+      "next": "Conseil suivant",
+      "position": "{{current}} sur {{total}}",
+      "gotIt": "Compris",
+      "whatsapp": {
+        "title": "Partagez votre boutique sur WhatsApp",
+        "body": "Envoyez le lien de votre boutique à vos contacts, vos groupes et votre statut pour que plus de personnes puissent vous trouver.",
+        "cta": "Partager sur WhatsApp"
+      },
+      "qr": {
+        "title": "Affichez le QR code de votre boutique",
+        "body": "Imprimez-le et collez-le à l’entrée de votre commerce pour que les passants puissent ouvrir votre boutique.",
+        "cta": "Imprimer l’affiche"
+      },
+      "variety": {
+        "title": "Ajoutez des articles variés",
+        "body": "Plus de choix donne aux clients plus de raisons de visiter votre boutique et de revenir.",
+        "cta": "Ajouter un article"
+      },
+      "photos": {
+        "title": "Ajoutez des photos nettes",
+        "body": "Des photos lumineuses et nettes sur un fond uni aident les clients à voir ce que vous vendez.",
+        "cta": "Voir mes articles"
+      },
+      "reel": {
+        "title": "Créez des vidéos reels",
+        "body": "De courtes vidéos de vos produits aident les clients à les découvrir dans le fil des reels.",
+        "cta": "Créer un reel"
+      },
+      "profile": {
+        "title": "Complétez le profil de votre boutique",
+        "body": "Ajoutez votre logo et vos horaires pour que les clients reconnaissent votre boutique et sachent quand venir.",
+        "cta": "Modifier le profil"
+      },
+      "orders": {
+        "title": "Répondez vite aux commandes",
+        "body": "Confirmez rapidement les nouvelles commandes pour offrir une bonne expérience et fidéliser vos clients.",
+        "cta": "Voir les commandes"
+      },
+      "website": {
+        "title": "Ajoutez le lien de votre site web",
+        "body": "Si vous avez un site web, ajoutez-le pour que les clients puissent en savoir plus sur votre entreprise.",
+        "cta": "Ajouter le site web"
+      }
     }
   },
   "client": {
@@ -8227,8 +8274,7 @@
         "documents": "Voir les documents",
         "businessDashboard": "Aller au tableau de bord",
         "stockAvailability": "Examiner la disponibilité",
-        "adminBroadcast": "Voir l’annonce",
-        "referralBonus": "Voir le bonus de parrainage"
+        "adminBroadcast": "Voir l’annonce"
       }
     },
     "aiProposal": {
