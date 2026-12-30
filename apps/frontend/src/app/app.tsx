@@ -806,6 +806,14 @@ function App() {
               }
             />
             <Route
+              path="/profile/recipients"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.SavedRecipientsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/profile/delete-request"
               element={<LazyPages.ProfileDeleteRequestPage />}
             />

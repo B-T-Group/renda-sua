@@ -6,7 +6,9 @@ import {
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { revokeAppleToken } from '../auth/apple-revoke.util';
 import { Auth0Service } from '../auth/auth0.service';
+import { decryptProviderSecret } from '../auth/social-token.util';
 import { AwsService } from '../aws/aws.service';
 import { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -51,6 +53,7 @@ export class AccountDeletionService {
     await this.anonymizeBusinessName(user.business?.id);
     await this.deletePushToken(userId);
     await this.deleteAgentLocations(user.agent?.id);
+    await this.revokeSocialIdentities(userId, auth0Sub);
     await this.auth0Service.deleteAuth0User(auth0Sub);
   }
 
@@ -292,5 +295,99 @@ export class AccountDeletionService {
     `,
       { agentId }
     );
+  }
+
+  private async revokeSocialIdentities(
+    userId: string,
+    primaryAuth0Sub: string
+  ): Promise<void> {
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        user_auth_identities: Array<{
+          id: string;
+          provider: string;
+          auth0_user_id: string | null;
+          apple_refresh_token_encrypted: string | null;
+        }>;
+      }>(
+        `
+        query UserSocialIdentitiesForDeletion($userId: uuid!) {
+          user_auth_identities(where: { user_id: { _eq: $userId } }) {
+            id
+            provider
+            auth0_user_id
+            apple_refresh_token_encrypted
+          }
+        }
+      `,
+        { userId }
+      );
+      const identities = res.user_auth_identities ?? [];
+      const auth0 = this.configService.get('auth0', { infer: true });
+      const social = auth0?.social;
+      const secret = social?.stateSecret || auth0?.clientSecret || 'rendasua-social-dev-secret';
+
+      for (const id of identities) {
+        if (
+          id.provider === 'apple' &&
+          id.apple_refresh_token_encrypted &&
+          social?.appleServicesId &&
+          social?.appleKeyId &&
+          social?.applePrivateKey
+        ) {
+          const refreshToken = decryptProviderSecret(
+            id.apple_refresh_token_encrypted,
+            secret
+          );
+          if (refreshToken) {
+            try {
+              const revoked = await revokeAppleToken({
+                token: refreshToken,
+                teamId: social.appleTeamId || 'A289B23AXW',
+                keyId: social.appleKeyId,
+                clientId: social.appleServicesId,
+                privateKey: social.applePrivateKey,
+              });
+              if (!revoked.ok) {
+                this.logger.warn(
+                  `Apple token revocation returned HTTP ${revoked.status} for user ${userId}`
+                );
+              }
+            } catch (err: any) {
+              this.logger.warn(
+                `Apple token revocation failed for user ${userId}: ${err?.message}`
+              );
+            }
+          }
+        }
+
+        if (id.auth0_user_id && id.auth0_user_id !== primaryAuth0Sub) {
+          try {
+            await this.auth0Service.deleteAuth0User(id.auth0_user_id);
+          } catch (err: any) {
+            this.logger.warn(
+              `Deleting linked Auth0 identity ${id.auth0_user_id} failed: ${err?.message}`
+            );
+          }
+        }
+      }
+
+      if (identities.length > 0) {
+        await this.hasuraSystemService.executeMutation(
+          `
+          mutation DeleteUserAuthIdentities($userId: uuid!) {
+            delete_user_auth_identities(where: { user_id: { _eq: $userId } }) {
+              affected_rows
+            }
+          }
+        `,
+          { userId }
+        );
+      }
+    } catch (err: any) {
+      this.logger.warn(
+        `Social identity cleanup during account deletion failed for user ${userId}: ${err?.message}`
+      );
+    }
   }
 }

@@ -125,7 +125,10 @@ export function RecipientDetailsBlock({
   );
 
   const handleWhatsAppToggle = useCallback(() => {
-    onChange({ ...recipient, notify_whatsapp: !recipient.notify_whatsapp });
+    onChange({
+      ...recipient,
+      notify_whatsapp: !(recipient.notify_whatsapp ?? true),
+    });
   }, [onChange, recipient]);
 
   const nameError = validation === 'missing_name';
@@ -201,11 +204,12 @@ export function RecipientDetailsBlock({
           </Text>
         </View>
         <Switch
-          value={recipient.notify_whatsapp ?? false}
+          value={recipient.notify_whatsapp ?? true}
           onValueChange={handleWhatsAppToggle}
           disabled={disabled}
         />
       </View>
+
     </View>
   );
 }

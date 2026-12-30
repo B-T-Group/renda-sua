@@ -62,7 +62,7 @@ export function RecipientPicker({
       clearSavedSelection();
       setMode('select');
       setSaveError(null);
-      onChange({ name: '', phone: '', notify_whatsapp: false });
+      onChange({ name: '', phone: '', notify_whatsapp: true });
     }
     prevCountryRef.current = country;
   }, [country, onChange, clearSavedSelection]);
@@ -95,7 +95,7 @@ export function RecipientPicker({
         name: recipient.name.trim(),
         phone: recipient.phone.trim(),
         country,
-        notify_whatsapp: recipient.notify_whatsapp ?? false,
+        notify_whatsapp: recipient.notify_whatsapp ?? true,
       });
       if (res.success && res.recipient) {
         onChange({
@@ -122,7 +122,7 @@ export function RecipientPicker({
       setMode(newMode);
       setSaveError(null);
       clearSavedSelection();
-      onChange({ name: '', phone: '', notify_whatsapp: false });
+      onChange({ name: '', phone: '', notify_whatsapp: true });
     },
     [onChange, clearSavedSelection]
   );
@@ -169,6 +169,16 @@ export function RecipientPicker({
     >
       <Text variant="titleSmall" style={{ color: colors.text.primary }}>
         {t('diaspora.selectRecipientTitle', 'Who is receiving this order?')}
+      </Text>
+      <Text
+        variant="bodySmall"
+        style={{ color: colors.text.primary, fontWeight: '600' }}
+        testID="recipient-whatsapp-note"
+      >
+        {t(
+          'diaspora.recipientWhatsAppNote',
+          'The recipient should be on WhatsApp to receive order updates.'
+        )}
       </Text>
 
       {error && !recipients.length ? (
