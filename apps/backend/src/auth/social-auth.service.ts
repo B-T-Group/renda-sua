@@ -1137,6 +1137,38 @@ export class SocialAuthService {
     }
   }
 
+  private async loadUserPersonas(userId: string): Promise<PersonaId[]> {
+    const res = await this.hasura.executeQuery<{
+      users_by_pk: {
+        user_type_id?: string | null;
+        client?: { id: string } | null;
+        business?: { id: string } | null;
+        agent?: { id: string } | null;
+      } | null;
+    }>(
+      `query SocialUserPersonas($id: uuid!) {
+        users_by_pk(id: $id) {
+          user_type_id
+          client { id }
+          business { id }
+          agent { id }
+        }
+      }`,
+      { id: userId }
+    );
+    const row = res?.users_by_pk;
+    if (!row) return [];
+    const roles: PersonaId[] = [];
+    const preferred = row.user_type_id;
+    if (preferred === 'client' || preferred === 'business' || preferred === 'agent') {
+      roles.push(preferred);
+    }
+    if (row.client && !roles.includes('client')) roles.push('client');
+    if (row.business && !roles.includes('business')) roles.push('business');
+    if (row.agent && !roles.includes('agent')) roles.push('agent');
+    return roles;
+  }
+
   private async syncAuth0MetadataAndRefresh(
     userId: string,
     auth0Sub: string,
@@ -1144,11 +1176,12 @@ export class SocialAuthService {
     personas?: PersonaId[]
   ): Promise<Auth0TokenResponse> {
     try {
+      const roles = personas?.length ? personas : await this.loadUserPersonas(userId);
       await this.auth0.setRendasuaUserMetadata({
         auth0Sub,
         userId,
-        defaultRole: personas?.[0],
-        allowedRoles: personas ? [...new Set(['user', ...personas])] : undefined,
+        defaultRole: roles[0],
+        allowedRoles: roles.length ? [...new Set(['user', ...roles])] : undefined,
       });
       if (identity.refreshToken) {
         if (identity.native) {

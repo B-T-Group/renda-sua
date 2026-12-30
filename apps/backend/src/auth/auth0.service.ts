@@ -365,8 +365,8 @@ export class Auth0Service {
       {
         app_metadata: {
           rendasua_user_id: input.userId,
-          rendasua_default_role: input.defaultRole,
-          rendasua_allowed_roles: input.allowedRoles,
+          ...(input.defaultRole ? { rendasua_default_role: input.defaultRole } : {}),
+          ...(input.allowedRoles ? { rendasua_allowed_roles: input.allowedRoles } : {}),
         },
       }
     );

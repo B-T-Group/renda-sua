@@ -297,6 +297,69 @@ describe('SocialAuthService', () => {
     expect(hasura.executeMutation).toHaveBeenCalled();
   });
 
+  it('writes the linked account persona before refreshing social tokens', async () => {
+    const { service, hasura, auth0 } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'google-oauth2|555',
+        email: 'existing@example.com',
+        email_verified: true,
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ user_auth_identities: [] })
+      .mockResolvedValueOnce({
+        users: [
+          {
+            id: 'u-existing',
+            email: 'existing@example.com',
+            phone_number: null,
+            account_status: 'active',
+          },
+        ],
+      });
+    const nativeRes = await service.handleNativeSocial(
+      { provider: 'google', idToken: 'tok' },
+      'mobile'
+    );
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (String(query).includes('SocialUserPersonas')) {
+        return {
+          users_by_pk: {
+            user_type_id: 'business',
+            client: null,
+            business: { id: 'b1' },
+            agent: null,
+          },
+        };
+      }
+      return {
+        users_by_pk: {
+          id: 'u-existing',
+          email: 'existing@example.com',
+          phone_number: null,
+          account_status: 'active',
+        },
+      };
+    });
+    await service.confirmLinkVerification(
+      { token: (nativeRes as any).linkToken, code: '1234', channel: 'email' },
+      'mobile',
+      {} as any,
+      {} as any
+    );
+    expect(auth0.setRendasuaUserMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u-existing',
+        defaultRole: 'business',
+        allowedRoles: ['user', 'business'],
+      })
+    );
+  });
+
   it('finishes social signup without phone and emits user_signed_up with method=google', async () => {
     const { service, hasura, auth0, userProvisioning, siteEvents } = buildService();
     auth0.exchangeNativeSocialToken.mockResolvedValue({
