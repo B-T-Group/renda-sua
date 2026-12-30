@@ -20,7 +20,8 @@ const mockNav: Nav = { ready: false, routeNames: [], dispatch: jest.fn() };
 jest.mock('../navigation/rootNavigationRef', () => {
   const fakeRef = {
     isReady: () => mockNav.ready,
-    getRootState: () => (mockNav.ready ? { routeNames: mockNav.routeNames } : undefined),
+    getRootState: () =>
+      mockNav.ready ? { routeNames: mockNav.routeNames, routes: [{ name: mockNav.routeNames[0] }] } : undefined,
     dispatch: (...args: unknown[]) => mockNav.dispatch(...args),
   };
   return {
@@ -262,5 +263,25 @@ describe('delegation store share link', () => {
     );
     expect(mockNav.dispatch).not.toHaveBeenCalled();
     expect(mockStore.persona.selectPersona).not.toHaveBeenCalled();
+  });
+});
+
+describe('referral bonus link', () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const opened = { type: 'NAVIGATE', payload: { name: 'ReferralBonus', params: { campaignId: id } } };
+
+  it.each([
+    ['agent', 'MainTabs', 'BusinessMainTabs', 'referral-bonus'],
+    ['business', 'BusinessMainTabs', 'MainTabs', 'business-referral-bonus'],
+  ] as const)('waits for the %s shell after a persona switch', async (shell, home, previous, path) => {
+    freshStore(true, shell);
+    mockStore.persona.personas = ['agent', 'business'];
+    mountNav([previous, 'ReferralBonus']);
+    await renderHook(() => useAppDeepLinkNavigation(true));
+    await waitFor(() => expect(urlListener).not.toBeNull());
+    await act(async () => { urlListener?.({ url: 'https://rendasua.com/app/' + path + '/' + id }); });
+    expect(mockNav.dispatch).not.toHaveBeenCalled();
+    mountNav([home, 'ReferralBonus']);
+    await waitFor(() => expect(navigated()).toEqual([opened]), { timeout: 3000 });
   });
 });

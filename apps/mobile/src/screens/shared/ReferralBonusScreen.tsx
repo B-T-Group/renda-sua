@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Linking, RefreshControl, ScrollView, Share, View } from 'react-native';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
+import { ActivityIndicator, BackHandler, Linking, RefreshControl, ScrollView, Share, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ReferralBonusBackButton } from '../../components/referrals/ReferralBonusBackButton';
 import { ReferralBonusView } from '../../components/referrals/ReferralBonusView';
 import { getEnv } from '../../config/auth0';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -12,11 +13,15 @@ import { useBonusDetail, useMinuteClock } from '../../hooks/useReferralBonus';
 import { useStore } from '../../stores/RootStore';
 import { trackReferralShared } from '../../utils/referralAnalytics';
 import { bonusLocale, bonusPhoneRoute, bonusWhatsappUrl, formatBonusDate, type BonusReferral } from '../../utils/referralBonus';
+import { leaveBonus, type LeaveBonusNavigation } from '../../utils/referralBonusNavigation';
 import { forBusinessWebUrl } from '../../utils/storeWebUrl';
 
 export default function ReferralBonusScreen() {
   const { campaignId } = useRoute<{ key: string; name: string; params: { campaignId: string } }>().params;
-  const navigation = useNavigation<{ navigate: (name: string) => void }>();
+  const navigation = useNavigation<LeaveBonusNavigation & {
+    navigate: (name: string) => void;
+    setOptions: (options: { headerBackVisible: boolean; headerLeft: () => React.ReactElement }) => void;
+  }>();
   const { persona } = useStore();
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -24,6 +29,27 @@ export default function ReferralBonusScreen() {
   const { detail, error, refreshing, refresh, retry } = useBonusDetail(campaignId);
   const now = useMinuteClock();
   const [copied, setCopied] = useState(false);
+  const shell = persona.activePersona === 'business' ? 'business' : 'agent';
+  const onBack = useCallback(() => leaveBonus(navigation, shell), [navigation, shell]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerBackVisible: false,
+      headerLeft: () => <ReferralBonusBackButton onPress={onBack} />,
+    });
+  }, [navigation, onBack]);
+
+  // Android back: with no history, go home instead of leaving the app.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (navigation.canGoBack()) return false;
+        onBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [navigation, onBack])
+  );
 
   if (!detail) {
     return (
@@ -33,7 +59,11 @@ export default function ReferralBonusScreen() {
             <Text style={{ color: colors.text.primary, textAlign: 'center' }}>
               {t(error === 'missing' ? 'referralBonus.unavailable' : 'referralBonus.loadError')}
             </Text>
-            {error === 'failed' ? <Button mode="contained" onPress={() => void retry()}>{t('referralBonus.retry')}</Button> : null}
+            {error === 'failed' ? (
+              <Button mode="contained" onPress={() => void retry()}>{t('referralBonus.retry')}</Button>
+            ) : (
+              <Button testID="bonus-unavailable-back" mode="contained" buttonColor={colors.primary.main} onPress={onBack}>{t('common.back', 'Back')}</Button>
+            )}
           </>
         ) : (
           <ActivityIndicator color={colors.primary.main} />
