@@ -107,6 +107,7 @@ async function postSocialJson<T>(path: string, body: Record<string, unknown>): P
     headers: {
       'Content-Type': 'application/json',
       'X-Rendasua-Platform': 'mobile',
+      'X-Client-Platform': 'mobile',
     },
     body: JSON.stringify(body),
   });

@@ -13,6 +13,8 @@ import { getRuntimeEnv, MANUAL_ENV, type EnvName } from './envSwitch';
 export interface Auth0Config {
   domain: string;
   clientId: string;
+  /** Auth0 Native application that issues Google/Apple sessions. */
+  nativeClientId: string;
   redirectUri: string;
   /** Default audience (e.g. Auth0 Management API). Used when `resourceServerAudience` is not set. */
   audience: string;
@@ -47,6 +49,7 @@ const environments: { [key: string]: RendasuaEnv } = {
     auth0Config: {
       domain: 'rendasua.ca.auth0.com',
       clientId: 'KkXPODOPy753EuBeaFttZk148wyMkvJ4',
+      nativeClientId: 'uiLaDAksWSqilMiplYYdHyQiPY6OGtzF',
       redirectUri: 'exp://localhost:19000/--/',
       audience: 'https://rendasua.ca.auth0.com/api/v2/',
       otpLength: 4,
@@ -60,6 +63,7 @@ const environments: { [key: string]: RendasuaEnv } = {
     auth0Config: {
       domain: 'rendasua-prod.ca.auth0.com',
       clientId: 'aIAEhMVPX6ENAdVU2gzZguYJYhlp2xCM',
+      nativeClientId: 'u0v3J7pPRtXERkCZzuhmDgnaKNwsWfVY',
       redirectUri: 'rendasua-agent://rendasua-prod.ca.auth0.com/callback',
       audience: 'https://rendasua-prod.ca.auth0.com/api/v2/',
       otpLength: 4,
@@ -73,6 +77,7 @@ const environments: { [key: string]: RendasuaEnv } = {
     auth0Config: {
       domain: 'rendasua.ca.auth0.com',
       clientId: 'KkXPODOPy753EuBeaFttZk148wyMkvJ4',
+      nativeClientId: 'uiLaDAksWSqilMiplYYdHyQiPY6OGtzF',
       redirectUri: 'exp://localhost:19000/--/',
       audience: 'https://rendasua.ca.auth0.com/api/v2/',
       otpLength: 4,

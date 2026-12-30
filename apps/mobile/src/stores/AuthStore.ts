@@ -579,6 +579,7 @@ export class AuthStore {
       expiresAt: Date.now() + (input.expiresIn || 86400) * 1000,
     };
     await this.finalizeSuccessfulLogin(user, tokens);
+    await Auth0DirectService.markSocialIssuingClient();
     return true;
   }
 

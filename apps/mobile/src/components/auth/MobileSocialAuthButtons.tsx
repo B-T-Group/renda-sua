@@ -1,3 +1,7 @@
+import type { CountryCode } from 'libphonenumber-js';
+import PhoneNumberInput from '../PhoneNumberInput';
+import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
+import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
 import React, { useEffect, useState } from 'react';
 import {
@@ -51,6 +55,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const [busy, setBusy] = useState(false);
   const [addPhoneOpen, setAddPhoneOpen] = useState(false);
   const [addPhone, setAddPhone] = useState('');
+  const [addPhoneCountry, setAddPhoneCountry] = useState<CountryCode>(() => pickDefaultPhoneCountry());
   const [error, setError] = useState<string | null>(null);
 
   // Pending link / finish modals
@@ -276,19 +281,18 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
                 ? 'Facultatif. Votre numéro sert aux mises à jour de commande. Vous pouvez passer cette étape.'
                 : 'Optional. Your number is used for order updates. You can skip this step.'}
             </Text>
-            <TextInput
-              value={addPhone}
-              onChangeText={setAddPhone}
-              keyboardType="phone-pad"
-              placeholder="+237…"
-              style={styles.input}
+            <PhoneNumberInput
+              countryIso={addPhoneCountry}
+              nationalDigits={addPhone}
+              onCountryIsoChange={setAddPhoneCountry}
+              onNationalDigitsChange={setAddPhone}
             />
             <Pressable onPress={() => setAddPhoneOpen(false)}>
               <Text>{isFr ? 'Passer' : 'Skip'}</Text>
             </Pressable>
             <Pressable
               onPress={() => {
-                const trimmed = addPhone.trim();
+                const trimmed = nationalDigitsToE164(addPhoneCountry, addPhone);
                 if (!trimmed) return;
                 void import('../../services/agentApi').then(({ agentApi }) =>
                   agentApi.users.setMyPhone({ phoneNumber: trimmed }).then(() => setAddPhoneOpen(false))

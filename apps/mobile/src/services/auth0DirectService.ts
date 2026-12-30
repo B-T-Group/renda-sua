@@ -20,6 +20,13 @@ const STORAGE_KEYS = {
 };
 const TOKENS_JSON_KEY = `${STORAGE_PREFIX}tokens`;
 
+
+const ISSUING_CLIENT_PREFIX = `${STORAGE_PREFIX}issuingClient:`;
+
+function issuingClientStorageKey(refreshKey: string | null): string {
+  return `${ISSUING_CLIENT_PREFIX}${refreshKey || 'default'}`;
+}
+
 const AUTH0_CONNECTION = 'Username-Password-Authentication';
 
 const AUTH0_SCOPES =
@@ -266,7 +273,7 @@ export class Auth0DirectService {
             tokenRequestBody(
               {
                 grant_type: 'refresh_token',
-                client_id: auth0Config.clientId,
+                client_id: await this.getRefreshClientId(),
                 refresh_token: refreshToken,
               },
               activePersona
@@ -365,6 +372,28 @@ export class Auth0DirectService {
       ),
       this.saveUser(params.user),
     ]);
+  }
+
+
+  async setIssuingClientId(clientId: string): Promise<void> {
+    await AsyncStorage.setItem(issuingClientStorageKey(this.activeRefreshTokenKey), clientId);
+  }
+
+  async markSocialIssuingClient(): Promise<void> {
+    const { auth0Config } = getEnv();
+    await this.setIssuingClientId(auth0Config.nativeClientId || auth0Config.clientId);
+  }
+
+  async markPasswordIssuingClient(): Promise<void> {
+    const { auth0Config } = getEnv();
+    await this.setIssuingClientId(auth0Config.clientId);
+  }
+
+  async getRefreshClientId(): Promise<string> {
+    const { auth0Config } = getEnv();
+    const stored = await AsyncStorage.getItem(issuingClientStorageKey(this.activeRefreshTokenKey));
+    if (stored && stored === auth0Config.nativeClientId) return auth0Config.nativeClientId;
+    return auth0Config.clientId;
   }
 
   async saveTokens(tokens: Auth0Tokens): Promise<void> {
