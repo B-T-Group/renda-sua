@@ -115,6 +115,7 @@ const FACT_COLUMNS = `SELECT b.id AS business_id, b.name AS business_name, b.use
                         AND im.status::text <> 'archived' AND COALESCE(im.image_url, '') <> '')
       ) AS approved_items,
       rv.status AS review_status, rv.rejection_reason AS review_reason,
+      rv.rejection_codes AS review_codes, rv.rejection_note AS review_note, rv.reviewed_at,
       ${userPhones('o')} AS owner_phones,
       ${userPhones('r')} AS referrer_phones,
       (${delegateOf('r.id', 'o.id')} OR ${delegateOf('o.id', 'r.id')}) AS linked_accounts`;
@@ -237,3 +238,97 @@ export const HISTORY_FACTS = `${HISTORY_PAIRS},
     WHERE r.id = $1::uuid
   ) f
   ORDER BY f.created_at DESC, f.business_id`;
+
+/** Everything the admin review panel shows about one referral. $1 campaign, $2 business, $3 referrer user. */
+export const REVIEW_BUSINESS = `
+  SELECT b.main_interest::text AS main_interest, b.is_storefront_visible,
+    loc.id AS location_id, loc.logo_url, COALESCE(loc.is_restaurant, false) AS is_restaurant, loc.cuisine_label,
+    COALESCE(loc.city, fb.city) AS city,
+    COALESCE(loc.country, fb.country) AS country,
+    COALESCE(NULLIF(trim(b.referral_code_used), ''), NULLIF(r.referral_code, ''),
+      NULLIF(a.agent_code, ''), NULLIF(rb.business_code, '')) AS referral_code,
+    COALESCE(NULLIF(trim(concat_ws(' ', r.first_name, r.last_name)), ''), rb.name, '') AS referrer_name,
+    rb.name AS referrer_business_name,
+    COALESCE((SELECT max(k.signed_at) FROM public.business_contracts k
+      WHERE k.business_id = b.id AND k.status::text = 'signed' AND k.invalidated_at IS NULL),
+      b.merchant_agreement_accepted_at) AS contract_signed_at,
+    (SELECT count(*)::int FROM public.items i WHERE i.business_id = b.id AND i.status::text = 'active') AS total_items,
+    ARRAY(
+      SELECT cat.name FROM public.items i
+      JOIN public.item_sub_categories sc ON sc.id = i.item_sub_category_id
+      JOIN public.item_categories cat ON cat.id = sc.item_category_id
+      WHERE i.business_id = b.id AND i.status::text = 'active'
+      GROUP BY cat.id, cat.name ORDER BY count(*) DESC, cat.name LIMIT 3
+    ) AS categories,
+    NULLIF(trim(concat_ws(' ', adm.first_name, adm.last_name)), '') AS reviewer_name
+  FROM public.businesses b
+  JOIN public.users r ON r.id = $3::uuid
+  LEFT JOIN public.agents a ON a.id = b.referred_by_agent_id
+  LEFT JOIN public.businesses rb ON rb.id = b.referred_by_business_id AND b.referred_by_agent_id IS NULL
+  LEFT JOIN public.referral_bounty_reviews rv ON rv.campaign_id = $1::uuid AND rv.business_id = b.id
+  LEFT JOIN public.users adm ON adm.id = rv.reviewed_by_user_id
+  LEFT JOIN LATERAL (
+    SELECT l.id, l.logo_url, l.is_restaurant, l.cuisine_label, ad.city::text AS city, ad.country::text AS country
+    FROM public.business_locations l LEFT JOIN public.addresses ad ON ad.id = l.address_id
+    WHERE l.business_id = b.id
+    ORDER BY l.is_active DESC NULLS LAST, l.is_primary DESC NULLS LAST, l.created_at, l.id LIMIT 1
+  ) loc ON true
+  LEFT JOIN LATERAL (
+    SELECT ad.city::text AS city, ad.country::text AS country
+    FROM public.business_addresses ba JOIN public.addresses ad ON ad.id = ba.address_id
+    WHERE ba.business_id = b.id AND ad.status::text = 'active'
+    ORDER BY ad.is_primary DESC NULLS LAST, ad.id LIMIT 1
+  ) fb ON loc.city IS NULL
+  WHERE b.id = $2::uuid`;
+
+/**
+ * One page of a business's items with one priced listing and every live photo.
+ * image_url is the full-size photo clients see (display_url is the 400px thumbnail).
+ * $1 business, $2 limit, $3 offset.
+ */
+export const REVIEW_ITEMS = `
+  WITH page AS (
+    SELECT i.id, i.name, i.price, i.currency::text AS currency, i.is_active,
+      i.moderation_status::text AS moderation_status, i.created_at
+    FROM public.items i
+    WHERE i.business_id = $1::uuid AND i.status::text = 'active'
+    ORDER BY i.created_at, i.id
+    LIMIT $2 OFFSET $3
+  ),
+  fallback AS (
+    SELECT l.commission_pricing_mode, public.rendasua_item_commission_bps($1::uuid) AS bps
+    FROM (SELECT 1) one
+    LEFT JOIN LATERAL (
+      SELECT x.commission_pricing_mode FROM public.business_locations x
+      WHERE x.business_id = $1::uuid
+      ORDER BY x.is_active DESC NULLS LAST, x.is_primary DESC NULLS LAST, x.created_at, x.id LIMIT 1
+    ) l ON true
+  )
+  SELECT p.id, p.name, p.currency, p.is_active, p.moderation_status,
+    COALESCE(inv.selling_price, p.price) AS selling_price,
+    inv.legacy_client_price, inv.legacy_commission_bps,
+    CASE WHEN inv.id IS NULL THEN fallback.commission_pricing_mode ELSE inv.commission_pricing_mode END AS commission_pricing_mode,
+    CASE WHEN inv.id IS NULL THEN fallback.bps ELSE inv.bps END AS commission_bps,
+    COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', im.id, 'url', im.image_url,
+        'uploadedUrl', CASE WHEN im.active_version::text IN ('enhanced', 'rembg')
+          AND im.original_image_url <> im.image_url THEN NULLIF(im.original_image_url, '') END
+      ) ORDER BY (im.image_type::text = 'main') DESC, im.display_order NULLS LAST, im.created_at, im.id)
+      FROM public.item_images im
+      WHERE im.item_id = p.id AND COALESCE(im.is_active, true)
+        AND im.status::text <> 'archived' AND COALESCE(im.image_url, '') <> ''
+    ), '[]'::jsonb) AS images
+  FROM page p
+  CROSS JOIN fallback
+  LEFT JOIN LATERAL (
+    SELECT bi.id, bi.selling_price, bi.legacy_client_price, bi.legacy_commission_bps,
+      l.commission_pricing_mode, public.business_inventory_commission_bps(bi) AS bps
+    FROM public.business_inventory bi
+    JOIN public.business_locations l ON l.id = bi.business_location_id
+    WHERE bi.item_id = p.id
+    ORDER BY bi.is_active DESC NULLS LAST, l.is_active DESC NULLS LAST, l.is_primary DESC NULLS LAST,
+      bi.selling_price, bi.id
+    LIMIT 1
+  ) inv ON true
+  ORDER BY p.created_at, p.id`;

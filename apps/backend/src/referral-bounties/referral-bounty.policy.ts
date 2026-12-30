@@ -58,6 +58,9 @@ export interface ReferralFacts {
   approved_items: number;
   review_status: string | null;
   review_reason: string | null;
+  review_codes?: string[] | null;
+  review_note?: string | null;
+  reviewed_at?: Ts | null;
   owner_phones: string[];
   referrer_phones: string[];
   linked_accounts: boolean;
@@ -352,4 +355,59 @@ export function historyPage(limit?: unknown, offset?: unknown): { limit: number;
     limit: Math.min(HISTORY_MAX_LIMIT, Math.max(1, int(limit, HISTORY_DEFAULT_LIMIT))),
     offset: Math.min(10000, Math.max(0, int(offset, 0))),
   };
+}
+
+export const REJECTION_CODES = [
+  'images_blurry',
+  'images_unclear',
+  'prices_off',
+  'duplicate_or_fake',
+  'self_referral',
+  'listing_rules',
+] as const;
+export type RejectionCode = (typeof REJECTION_CODES)[number];
+
+/** Keep in step with the web admin and mobile copy. */
+export const REJECTION_LABELS: Record<RejectionCode, Record<BountyLocale, string>> = {
+  images_blurry: { en: 'Images blurry', fr: 'Images floues' },
+  images_unclear: { en: 'Images not clear or not showing the product', fr: 'Images peu claires ou ne montrant pas le produit' },
+  prices_off: { en: 'Prices don’t seem right', fr: 'Les prix semblent incorrects' },
+  duplicate_or_fake: { en: 'Looks like a duplicate or fake business', fr: 'Commerce en double ou fictif' },
+  self_referral: { en: 'Self-referral or same owner', fr: 'Auto-parrainage ou même propriétaire' },
+  listing_rules: { en: 'Items don’t meet listing rules', fr: 'Articles non conformes aux règles' },
+};
+
+const isRejectionCode = (v: string): v is RejectionCode => (REJECTION_CODES as readonly string[]).includes(v);
+
+/** Known codes, once each, in a stable order. */
+export const normalizeRejectionCodes = (codes?: readonly string[] | null): RejectionCode[] =>
+  REJECTION_CODES.filter((c) => codes?.includes(c));
+
+/** One readable line: the picked reasons, then the reviewer's note. */
+export function rejectionText(codes: readonly string[] | null | undefined, note: string | null | undefined, locale: BountyLocale): string {
+  const parts: string[] = (codes ?? []).filter(isRejectionCode).map((c) => REJECTION_LABELS[c][locale]);
+  const extra = note?.trim();
+  if (extra) parts.push(extra);
+  return parts.join(locale === 'fr' ? '\u00a0; ' : '; ');
+}
+
+/** Reviews recorded before codes existed only have free text. */
+export function rejectionOf(f: Pick<ReferralFacts, 'review_status' | 'review_reason' | 'review_codes' | 'review_note'>) {
+  if (f.review_status !== 'rejected') return { rejectionCodes: [] as RejectionCode[], rejectionNote: null as string | null };
+  const rejectionCodes = normalizeRejectionCodes(f.review_codes);
+  const note = f.review_note?.trim() || (rejectionCodes.length ? null : f.review_reason?.trim() || null);
+  return { rejectionCodes, rejectionNote: note };
+}
+
+export function rejectedCopy(business: string, codes: readonly string[], note: string | null, locale: BountyLocale): { title: string; body: string } {
+  const why = rejectionText(codes, note, locale);
+  return locale === 'fr'
+    ? { title: 'Parrainage non validé', body: `Votre parrainage de ${business} n’a pas été validé. Motif\u00a0: ${why}` }
+    : { title: 'Referral not approved', body: `Your referral of ${business} wasn’t approved. Reason: ${why}` };
+}
+
+export const REVIEW_ITEMS_PAGE = 20;
+
+export function reviewItemsOffset(offset?: unknown): number {
+  return historyPage(undefined, offset).offset;
 }
