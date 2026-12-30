@@ -160,6 +160,8 @@ export interface Auth0Config {
   audience: string;
   clientId?: string;
   clientSecret?: string;
+  /** Public Auth0 Native application used for mobile native social sign-in. */
+  nativeClientId?: string;
   managementClientId?: string;
   managementClientSecret?: string;
   testUsers: Auth0TestUsersConfig;
@@ -1231,6 +1233,7 @@ export default (): Configuration => {
         process.env.AUTH0_AUDIENCE || 'https://rendasua.ca.auth0.com/api/v2/',
       clientId: process.env.AUTH0_CLIENT_ID,
       clientSecret: process.env.AUTH0_CLIENT_SECRET,
+      nativeClientId: process.env.AUTH0_NATIVE_CLIENT_ID?.trim() || undefined,
       managementClientId: process.env.AUTH0_MGMT_CLIENT_ID || '',
       managementClientSecret: process.env.AUTH0_MGMT_CLIENT_SECRET || '',
       testUsers: {
