@@ -1,3 +1,5 @@
+import { LocationsModule } from '../locations/locations.module';
+import { PhoneRequiredService } from '../users/phone-required.service';
 import { Module, forwardRef } from '@nestjs/common';
 import { AdminModule } from '../admin/admin.module';
 import { AuthModule } from '../auth/auth.module';
@@ -14,6 +16,7 @@ import { PendingWithdrawalResolveService } from './pending-withdrawal-resolve.se
 
 @Module({
   imports: [
+    LocationsModule,
     MobilePaymentsCoreModule,
     PaymentMethodFeesModule,
     forwardRef(() => AdminModule),
@@ -22,6 +25,7 @@ import { PendingWithdrawalResolveService } from './pending-withdrawal-resolve.se
   controllers: [MobilePaymentsController, AdminMobilePaymentsController],
   providers: [
     MobilePaymentCallbackProcessor,
+    PhoneRequiredService,
     PaymentCallbackRegistryService,
     GiveChangePayoutService,
     PendingWithdrawalResolveService,
