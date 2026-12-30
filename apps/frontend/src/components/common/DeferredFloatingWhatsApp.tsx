@@ -25,7 +25,7 @@ export function DeferredFloatingWhatsApp({
   useEffect(() => {
     if (hidden) return;
     let idleId: number | undefined;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let timeoutId: number | undefined;
     const w = window as Window & {
       requestIdleCallback?: (
         cb: () => void,
