@@ -52,6 +52,27 @@ export interface PhotoQualityWarning {
   issue: PhotoQualityIssue;
 }
 
+export type UnifiedPhotoWarning =
+  | {
+      kind: 'replace_required';
+      imageId: string;
+      imageUrl: string;
+      isMain: boolean;
+    }
+  | {
+      kind: 'quality';
+      imageId: string;
+      imageUrl: string;
+      isMain: boolean;
+      issue: PhotoQualityIssue;
+    };
+
+export function hasPendingPhotoQuality(
+  view: DraftSuggestionsView | null | undefined
+): boolean {
+  return Boolean(view?.photoQuality?.some((row) => row?.status === 'pending'));
+}
+
 const MAX_WARNINGS = 3;
 
 /** One warning per photo, main photo first. */
@@ -89,6 +110,60 @@ export function derivePhotoQualityWarnings(
     if (out.length === MAX_WARNINGS) break;
   }
   return out;
+}
+
+/**
+ * Merges AI replace-photo suggestions and photo-quality checks into a single
+ * warning per photo (main photo first, at most 3 warnings).
+ */
+export function deriveUnifiedPhotoWarnings(
+  view: DraftSuggestionsView | null | undefined,
+  keptIds: readonly string[] = []
+): UnifiedPhotoWarning[] {
+  if (!view) return [];
+  const kept = new Set(keptIds);
+  const readyCleaned = new Set(
+    (view.readyCleanedPhotos ?? []).map((p) => p.itemImageId)
+  );
+  const rows = Array.isArray(view.photoQuality) ? view.photoQuality : [];
+  const rowById = new Map(rows.map((r) => [r.imageId, r]));
+  const actions = Array.isArray(view.suggestions?.imageActions)
+    ? view.suggestions.imageActions
+    : [];
+
+  const out: UnifiedPhotoWarning[] = [];
+  const seen = new Set<string>();
+
+  for (const act of actions) {
+    if (act?.action !== 'replace_required' || !act.imageId) continue;
+    if (kept.has(act.imageId) || readyCleaned.has(act.imageId) || seen.has(act.imageId)) {
+      continue;
+    }
+    const row = rowById.get(act.imageId);
+    seen.add(act.imageId);
+    out.push({
+      kind: 'replace_required',
+      imageId: act.imageId,
+      imageUrl: row?.imageUrl ?? '',
+      isMain: row?.isMain ?? true,
+    });
+    if (out.length === MAX_WARNINGS) return out;
+  }
+
+  for (const w of derivePhotoQualityWarnings(view, keptIds)) {
+    if (seen.has(w.imageId)) continue;
+    seen.add(w.imageId);
+    out.push({
+      kind: 'quality',
+      imageId: w.imageId,
+      imageUrl: w.imageUrl,
+      isMain: w.isMain,
+      issue: w.issue,
+    });
+    if (out.length === MAX_WARNINGS) break;
+  }
+
+  return out.sort((a, b) => Number(b.isMain) - Number(a.isMain));
 }
 
 export interface SwapDraftPhotoApi {

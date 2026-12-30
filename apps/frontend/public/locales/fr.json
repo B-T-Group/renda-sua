@@ -4644,6 +4644,7 @@
           "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement."
         },
         "processing": {
+          "failedBody": "Vérifiez votre connexion et réessayez. Vos photos sont toujours là.",
           "title": "Préparation de votre fiche",
           "body": "Nous gérons l’envoi, les miniatures et les détails IA pour vous — laissez cet écran ouvert.",
           "doneBody": "Prêt — vérifiez les détails que nous avons remplis.",
@@ -4677,6 +4678,7 @@
           "label": "Qualité de la fiche"
         },
         "review": {
+          "body": "Nous avons rempli ceci à partir de votre photo. Corrigez ce qui ne va pas.",
           "analyzing": "Rempli à partir de vos photos — finalisation…",
           "filledBanner": "Rempli à partir de vos photos — modifiez si besoin",
           "manualFill": "Remplissez les détails ci-dessous, puis continuez pour publier.",
@@ -4700,6 +4702,7 @@
           "create": "Détails du produit",
           "review": "Vérification",
           "publish": "Publication",
+          "checkAndPublish": "Vérifier et publier",
           "location": "Emplacement",
           "done": "Terminé"
         },
@@ -4779,9 +4782,11 @@
           "viewItem": "Voir le produit",
           "publishFromItem": "Ouvrir le produit pour publier",
           "addAnother": "Ajouter un autre produit",
-          "liveTitle": "Votre produit est en ligne",
-          "liveBody": "{{name}} est en ligne dans votre boutique et prêt pour les acheteurs.",
-          "liveBodyWithLocation": "{{name}} est en stock à {{locationName}} et visible dans votre boutique."
+          "liveTitle": "En ligne maintenant",
+          "liveBody": "Les clients peuvent le voir et le commander dès maintenant.",
+          "liveBodyWithLocation": "Les clients peuvent le voir et le commander dès maintenant.",
+          "inReviewTitle": "En cours de vérification",
+          "inReviewBody": "Nous vous enverrons un e-mail dès qu’il sera approuvé."
         },
         "draftSuggestions": {
           "title": "Suggestions avant de publier",
