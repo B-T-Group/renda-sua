@@ -10,6 +10,8 @@ import { ItemVariantsModule } from '../item-variants/item-variants.module';
 import { CatalogSyncService } from './catalog-index/catalog-sync.service';
 import { DiscoveryRecoveryService } from './discovery/discovery-recovery.service';
 import { DiscoverySignalsService } from './discovery/discovery-signals.service';
+import { MerchantPreviewController } from './merchant-preview/merchant-preview.controller';
+import { MerchantPreviewService } from './merchant-preview/merchant-preview.service';
 import { InventoryItemsService } from './inventory-items.service';
 import { StockAvailabilityController } from './stock-availability.controller';
 import { StockAvailabilityService } from './stock-availability.service';
@@ -28,9 +30,10 @@ import { PaymentRoutingService } from '../stripe-payments/payment-routing.servic
     ItemVariantsModule,
     DeliveryConfigModule,
   ],
-  controllers: [InventoryItemsController, StockAvailabilityController],
+  controllers: [InventoryItemsController, StockAvailabilityController, MerchantPreviewController],
   providers: [
     InventoryItemsService,
+    MerchantPreviewService,
     CatalogIndexService,
     StockAvailabilityService,
     DiscoverySignalsService,

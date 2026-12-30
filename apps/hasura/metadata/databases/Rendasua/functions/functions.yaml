@@ -31,3 +31,4 @@
 - "!include public_catalog_photo_scores_map.yaml"
 - "!include public_catalog_photo_queue.yaml"
 - "!include public_claim_boost_promote_nudge.yaml"
+- "!include public_catalog_merchant_preview_candidates.yaml"

@@ -11483,6 +11483,10 @@
     "invalid": "Enter valid timing values."
   },
   "forBusiness": {
+    "productPreview": {
+      "title": "See how your products will look",
+      "subtitle": "Here are examples of products on Rendasua, just as shoppers see them. Give your own products more visibility by adding them to your online store."
+    },
     "seo": {
       "title": "Sell on Rendasua — Open a Business Account",
       "description": "Sell to more local customers without a website. Storefront, payments, AI listings, delivery, and promotion on Facebook and Instagram — ready in under 5 minutes.",
