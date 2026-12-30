@@ -1,3 +1,4 @@
+import { APP_HOME_ENTRY } from '../../utils/marketingRoutes';
 import {
   Alert,
   Box,
@@ -84,7 +85,7 @@ const InviteAcceptPage: React.FC = () => {
               {error ||
                 t('delegation.invite.invalid', 'This invite is invalid or expired')}
             </Alert>
-            <Button onClick={() => navigate('/')}>
+            <Button onClick={() => navigate(APP_HOME_ENTRY)}>
               {t('auth.otp.backToHome', 'Back to home')}
             </Button>
           </Stack>

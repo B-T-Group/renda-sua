@@ -211,8 +211,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const notificationUrl = event.notification.data?.url || '/';
   const url = withLocationQuery(
-    event.notification.data?.url || '/',
+    notificationUrl === '/' ? '/?openApp=1' : notificationUrl,
     event.notification.data?.locationId
   );
   const clickEvent = event.notification.data?.event;

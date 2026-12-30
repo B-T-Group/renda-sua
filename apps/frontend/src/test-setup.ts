@@ -111,9 +111,8 @@ jest.mock('./contexts/AuthGateContext', () => ({
   }),
 }));
 
-jest.mock('./contexts/SessionAuthContext', () => ({
-  SessionAuthProvider: ({ children }: { children: unknown }) => children,
-  useSessionAuth: () => ({
+jest.mock('./contexts/SessionAuthContext', () => {
+  const useSessionAuth = () => ({
     isAuthenticated: true,
     isSessionReady: true,
     isLoading: false,
@@ -122,8 +121,13 @@ jest.mock('./contexts/SessionAuthContext', () => ({
     logout: jest.fn().mockResolvedValue(undefined),
     setPasswordlessSession: jest.fn(),
     clearPasswordlessSession: jest.fn(),
-  }),
-}));
+  });
+  return {
+    SessionAuthProvider: ({ children }: { children: unknown }) => children,
+    useSessionAuth,
+    useOptionalSessionAuth: useSessionAuth,
+  };
+});
 
 import { clearDashboardDataCache } from './utils/dashboardDataCache';
 

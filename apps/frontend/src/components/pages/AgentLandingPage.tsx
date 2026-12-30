@@ -1,3 +1,4 @@
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { CheckCircle } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Typography, alpha } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -67,6 +68,7 @@ const steps = [
 
 const AgentLandingPage: React.FC = () => {
   const { t } = useTranslation();
+  const marketingCta = useMarketingCta();
   const shouldReduce = useReducedMotion();
   const { selectedMarket, hydrated } = useMarket();
   const countryCode = hydrated ? selectedMarket?.countryCode ?? null : null;
@@ -175,7 +177,7 @@ const AgentLandingPage: React.FC = () => {
                   <AppStoreBadges variant="dark" sourceSection="agent_landing_hero" />
                   <Button
                     component={RouterLink}
-                    to="/signup?intent=agent"
+                    to={marketingCta.agent?.to ?? '/signup?intent=agent'}
                     variant="outlined"
                     sx={{
                       color: '#fff',
@@ -194,7 +196,8 @@ const AgentLandingPage: React.FC = () => {
                       },
                     }}
                   >
-                    {t('becomeAgent.cta.webSignup', 'Sign up on the web')}
+                    {marketingCta.agent?.label ??
+                      t('becomeAgent.cta.webSignup', 'Sign up on the web')}
                   </Button>
                 </Stack>
               </motion.div>
@@ -364,7 +367,7 @@ const AgentLandingPage: React.FC = () => {
               <AppStoreBadges variant="withQr" sourceSection="agent_landing_cta" />
               <Button
                 component={RouterLink}
-                to="/signup?intent=agent"
+                to={marketingCta.agent?.to ?? '/signup?intent=agent'}
                 variant="outlined"
                 color="primary"
                 sx={{
@@ -378,7 +381,8 @@ const AgentLandingPage: React.FC = () => {
                   minWidth: 156,
                 }}
               >
-                {t('becomeAgent.cta.webSignup', 'Sign up on the web')}
+                {marketingCta.agent?.label ??
+                  t('becomeAgent.cta.webSignup', 'Sign up on the web')}
               </Button>
             </Stack>
           </Box>

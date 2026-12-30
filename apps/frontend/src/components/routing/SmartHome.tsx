@@ -4,88 +4,47 @@ import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import LoadingPage from '../common/LoadingPage';
 import {
-  homeLaneAccountKey,
-  rememberedHomeLanePath,
-} from '../../utils/homeLaneMemory';
+  getPersonaHomePath,
+  isAppHomeEntry,
+  stripAppEntry,
+} from '../../utils/marketingRoutes';
 
 const HomePage = lazy(() => import('../pages/HomePage'));
 
 /**
- * Root path `/`: anonymous visitors see the marketing homepage; authenticated
- * clients go to the catalog; agents and businesses go to the dashboard.
+ * Root path: everyone sees the marketing homepage.
+ * The explicit app entry (after sign-in, or when launching the installed app)
+ * sends signed-in users to their persona's home.
  */
 const SmartHome: React.FC = () => {
   const location = useLocation();
   const { isAuthenticated, isSessionReady } = useSessionAuth();
-  const {
-    loading,
-    userType,
-    needsPersonaSelection,
-    needsContextSelection,
-    isProfileComplete,
-    isDelegationContext,
-    delegations,
-    personas,
-    profile,
-  } = useUserProfileContext();
-  // Client Home: the lane this account last browsed (Shop when nothing is saved).
-  const clientHomePath = rememberedHomeLanePath(homeLaneAccountKey(true, profile?.id));
+  const profileState = useUserProfileContext();
+  const openApp = isAppHomeEntry(location.pathname, location.search);
 
-  if (!isSessionReady) {
-    return <LoadingPage message="Loading" subtitle="Please wait" showProgress />;
-  }
-
-  if (isAuthenticated && loading) {
+  if (!isSessionReady || (openApp && isAuthenticated && profileState.loading)) {
     return (
-      <LoadingPage
-        message="Loading"
-        subtitle="Please wait"
-        showProgress={true}
-      />
+      <LoadingPage message="Loading" subtitle="Please wait" showProgress />
     );
   }
 
-  if (!isAuthenticated) {
-    return (
-      <Suspense fallback={<LoadingPage message="Loading" subtitle="Please wait" showProgress />}>
-        <HomePage />
-      </Suspense>
-    );
-  }
-
-  const hasDelegationsOnly = personas.length === 0 && delegations.length > 0;
-
-  if (!isProfileComplete && !hasDelegationsOnly) {
-    return <Navigate to="/complete-profile" replace />;
-  }
-
-  if (needsContextSelection || needsPersonaSelection) {
-    return <Navigate to="/select-persona" replace />;
-  }
-
-  if (isDelegationContext) {
-    return <Navigate to="/delegate/orders" replace />;
-  }
-
-  if (userType === 'client') {
+  if (openApp && isAuthenticated) {
     return (
       <Navigate
-        to={{ pathname: clientHomePath, search: location.search }}
+        to={getPersonaHomePath(profileState, stripAppEntry(location.search))}
         replace
       />
     );
   }
 
-  if (userType === 'agent' || userType === 'business') {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  if (delegations.length > 0) {
-    return <Navigate to="/select-persona" replace />;
-  }
-
   return (
-    <Navigate to={{ pathname: '/items', search: location.search }} replace />
+    <Suspense
+      fallback={
+        <LoadingPage message="Loading" subtitle="Please wait" showProgress />
+      }
+    >
+      <HomePage />
+    </Suspense>
   );
 };
 

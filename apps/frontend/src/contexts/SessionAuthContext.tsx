@@ -395,6 +395,9 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
   );
 };
 
+export const useOptionalSessionAuth = (): SessionAuthContextType | null =>
+  useContext(SessionAuthContext) ?? null;
+
 export const useSessionAuth = (): SessionAuthContextType => {
   const ctx = useContext(SessionAuthContext);
   if (!ctx) {
