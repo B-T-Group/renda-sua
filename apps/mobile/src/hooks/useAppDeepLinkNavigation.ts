@@ -209,6 +209,9 @@ function dispatchDeepLinkRest(
   if (target.type === 'businessBoost') {
     return navigateNamedRoute('BusinessBoostDetail', { boostId: target.id });
   }
+  if (target.type === 'businessBoostCreate') {
+    return navigateNamedRoute('BusinessBoostCreate', undefined);
+  }
   if (target.type === 'dedicatedAgents') {
     return navigateNamedRoute('BusinessLocationDedicatedAgents', {
       locationId: target.locationId,

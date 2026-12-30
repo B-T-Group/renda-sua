@@ -8217,6 +8217,7 @@
       "unreadBadge": "{{count}} non lue(s)",
       "noNavTarget": "Cette mise à jour ne peut pas être ouverte ici.",
       "navLabel": {
+        "boostCreate": "Promouvoir mon entreprise",
         "referralBonus": "Voir le bonus de parrainage",
         "orderDetail": "Voir la commande",
         "itemDetail": "Voir l’article",

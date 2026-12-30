@@ -10,7 +10,6 @@ import {
   CardContent,
   Chip,
   Container,
-  Divider,
   Grid,
   IconButton,
   Stack,
@@ -22,14 +21,12 @@ import {
   ExpandMore,
   Message,
   Reply,
-  Send,
   Campaign,
 } from '@mui/icons-material';
 import { Button } from '@mui/material';
 import { useUserMessages, UserMessage } from '../../hooks/useUserMessages';
 import { MessageDetailDialog } from '../common/MessageDetailDialog';
-import { RichTextEditor } from '../common/RichTextEditor';
-import { boostNotificationPath } from '../../utils/boostNotificationLink';
+import { boostNotificationPathOrCreate as boostNotificationPath } from '../../utils/boostNotificationLink';
 
 interface TabPanelProps {
   children?: React.ReactNode;
