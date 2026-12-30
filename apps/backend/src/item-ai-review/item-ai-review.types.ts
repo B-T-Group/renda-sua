@@ -1,6 +1,6 @@
 import type { AiPhotoQualityVerdict } from '../image-thumbnails/photo-quality-ai.util';
 
-export const PROMPT_VERSION = 'item-ai-review-v6';
+export const PROMPT_VERSION = 'item-ai-review-v7';
 
 export type AiReviewDecision = 'approve' | 'propose' | 'reject';
 
