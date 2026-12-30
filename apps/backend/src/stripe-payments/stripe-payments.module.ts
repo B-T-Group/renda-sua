@@ -1,3 +1,4 @@
+import { PhoneRequiredService } from '../users/phone-required.service';
 import { Module, forwardRef } from '@nestjs/common';
 import { LocationsModule } from '../locations/locations.module';
 import { RefundsModule } from '../orders/refunds.module';
@@ -35,6 +36,7 @@ import { StripeService } from './stripe.service';
     StripePaymentCallbackProcessor,
     PaymentCallbackRegistryService,
     PaymentRoutingService,
+    PhoneRequiredService,
   ],
   exports: [
     StripeService,

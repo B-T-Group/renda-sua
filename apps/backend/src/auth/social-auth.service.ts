@@ -15,6 +15,8 @@ import { randomBytes } from 'crypto';
 import { emitAuthSiteEvent } from './auth-site-events.helper';
 import type { ClientPlatform } from './platform.decorator';
 import { Auth0Service, type Auth0TokenResponse } from './auth0.service';
+import { PhoneAutoVerificationService } from '../users/phone-auto-verification.service';
+import { PhoneRequiredService } from '../users/phone-required.service';
 import { LockoutService } from './lockout.service';
 import { maskEmailForOtp, maskPhoneForOtp } from './otp-channel.util';
 import {
@@ -221,7 +223,11 @@ export class SocialAuthService {
     private readonly userProvisioning: UserProvisioningService,
     private readonly businessProvisioning: BusinessProvisioningService,
     private readonly referralProvisioning: ReferralProvisioningService,
-    @Optional() private readonly siteEvents?: SiteEventsService
+    @Optional() private readonly siteEvents?: SiteEventsService,
+    @Optional()
+    private readonly phoneAutoVerification?: PhoneAutoVerificationService,
+    @Optional()
+    private readonly phoneRequired?: PhoneRequiredService
   ) {}
 
   getConfiguredProviders(): SocialProvidersStatus {
@@ -593,6 +599,13 @@ export class SocialAuthService {
     }
     await this.lockout.recordSuccess(lockoutKey);
 
+    if (resolved.channel === 'sms') {
+      await this.phoneAutoVerification?.markVerifiedFromSmsOtp(
+        resolved.targetUser.id,
+        resolved.destination
+      );
+    }
+
     await this.upsertUserIdentity(resolved.targetUser.id, resolved.identity);
     const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
       resolved.targetUser.id,
@@ -793,6 +806,12 @@ export class SocialAuthService {
       { viewerType: 'authenticated', viewerId: provisioned.user.id , jwtVerified: true }
     );
 
+    const promptAddPhone =
+      (await this.phoneRequired?.shouldPromptAddPhoneAfterSocialSignup(
+        countryCode,
+        provisioned.user.phone_number
+      )) ?? false;
+
     if (platform === 'web') {
       await this.attachWebSessionCookie(
         provisioned.user.id,
@@ -805,6 +824,7 @@ export class SocialAuthService {
         status: 'signed_in' as const,
         returnTo: payload.returnTo || '/app',
         user: provisioned.user,
+        promptAddPhone,
       };
     }
 
@@ -816,6 +836,7 @@ export class SocialAuthService {
       idToken: refreshedTokens.id_token,
       expiresIn: refreshedTokens.expires_in,
       user: provisioned.user,
+      promptAddPhone,
     };
   }
 

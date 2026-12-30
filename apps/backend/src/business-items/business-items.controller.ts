@@ -61,7 +61,6 @@ import {
   OWNER_ONLY_BUSINESS_LOCATION_FIELDS,
   UpdateBusinessLocationDto,
 } from './dto/update-business-location.dto';
-import { PhoneGateService } from '../auth/phone-gate.service';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { BusinessAccountTypeService } from './business-account-type.service';
@@ -86,8 +85,6 @@ export class BusinessItemsController {
     private readonly foodService: FoodService,
     @Optional()
     private readonly attestationService?: ItemAiListingAttestationService,
-    @Optional()
-    private readonly phoneGateService?: PhoneGateService
   ) {}
 
   @Get('business/account-type')
@@ -883,12 +880,6 @@ export class BusinessItemsController {
     @Body() body: CreateItemDto,
     @ReqContext() reqCtx?: RequestContext
   ) {
-    if (this.phoneGateService && body.is_active !== false && reqCtx) {
-      await this.phoneGateService.assertVerifiedPhone(
-        this.hasuraUserService.getUserId(reqCtx),
-        'listing'
-      );
-    }
     const ctx = await this.accessService.resolveAccess(businessId);
     const item = await this.businessItemsService.createItem(
       ctx.targetBusinessId,
@@ -912,12 +903,6 @@ export class BusinessItemsController {
     @Query('businessId') businessId: string | undefined,
     @ReqContext() reqCtx?: RequestContext
   ) {
-    if (this.phoneGateService && reqCtx) {
-      await this.phoneGateService.assertVerifiedPhone(
-        this.hasuraUserService.getUserId(reqCtx),
-        'listing'
-      );
-    }
     const ctx = await this.accessService.resolveAccess(businessId);
     const item = await this.businessItemsService.publishBusinessItem(
       ctx.targetBusinessId,
@@ -946,12 +931,6 @@ export class BusinessItemsController {
     @Body() body: QuickPublishDto,
     @ReqContext() reqCtx?: RequestContext
   ) {
-    if (this.phoneGateService && reqCtx) {
-      await this.phoneGateService.assertVerifiedPhone(
-        this.hasuraUserService.getUserId(reqCtx),
-        'listing'
-      );
-    }
     const ctx = await this.accessService.resolveAccess(businessId);
     const result = await this.businessItemsService.quickPublishBusinessItem(
       ctx.targetBusinessId,
@@ -1095,12 +1074,6 @@ export class BusinessItemsController {
     @Body() body: UpdateItemDto,
     @ReqContext() reqCtx?: RequestContext
   ) {
-    if (this.phoneGateService && body.is_active === true && reqCtx) {
-      await this.phoneGateService.assertVerifiedPhone(
-        this.hasuraUserService.getUserId(reqCtx),
-        'listing'
-      );
-    }
     const ctx = await this.accessService.resolveAccess(businessId);
     const item = await this.businessItemsService.updateItem(
       ctx.targetBusinessId,

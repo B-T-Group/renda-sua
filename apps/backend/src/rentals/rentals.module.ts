@@ -1,3 +1,5 @@
+import { LocationsModule } from '../locations/locations.module';
+import { PhoneRequiredService } from '../users/phone-required.service';
 import { Module } from '@nestjs/common';
 import { AppConfigModule } from '../app-config/app-config.module';
 import { AdminAuthModule } from '../admin/admin-auth.module';
@@ -37,6 +39,7 @@ import { DeclineRankingService } from './decline-ranking/decline-ranking.service
 
 @Module({
   imports: [
+    LocationsModule,
     AdminAuthModule,
     AppConfigModule,
     AwsModule,
@@ -51,6 +54,7 @@ import { DeclineRankingService } from './decline-ranking/decline-ranking.service
   controllers: [RentalsController, RentalSearchController, RentalInspectionsController, AdminRentalBookingsController],
   providers: [
     RentalsService,
+    PhoneRequiredService,
     RentalSearchService,
     RentalAvailabilityService,
     RentalBuffersConfigService,
