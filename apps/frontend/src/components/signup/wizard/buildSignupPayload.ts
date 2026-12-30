@@ -5,6 +5,7 @@ import {
 } from '../../../utils/buyerPrice';
 import type { OperatingHours } from '../../../utils/operatingHours';
 import type { SignupFormValues } from './types';
+import { loadPresignup } from '../presignup/presignupStorage';
 import { legacyUserTypeFromPersonas } from './types';
 
 export interface SignupStartPayload {
@@ -17,6 +18,7 @@ export interface SignupStartPayload {
   profile: {
     name?: string;
     main_interest?: 'sell_items' | 'rent_items' | 'both';
+    signup_activities?: Array<'store' | 'restaurant' | 'rentals'>;
     vehicle_type_id?: string;
     agent_focus?: 'delivery' | 'commercial' | 'both';
   };
@@ -55,6 +57,9 @@ export function buildSignupPayload(
     profile: {
       name: hasBusiness ? values.business.name.trim() : undefined,
       main_interest: hasBusiness ? values.business.mainInterest : undefined,
+      ...(hasBusiness && (loadPresignup()?.activities.length ?? 0) > 0
+        ? { signup_activities: loadPresignup()?.activities }
+        : {}),
       vehicle_type_id: personas.includes('agent') ? 'other' : undefined,
       agent_focus: personas.includes('agent')
         ? values.agentFocus || 'both'
@@ -87,10 +92,6 @@ export function buildSignupPayload(
 
   if (trimmedReferral) {
     payload.referral_agent_code = trimmedReferral.toUpperCase();
-  }
-  const trimmedWebsite = (values.business.website ?? '').trim();
-  if (hasBusiness && trimmedWebsite) {
-    payload.website = trimmedWebsite;
   }
 
   return payload;

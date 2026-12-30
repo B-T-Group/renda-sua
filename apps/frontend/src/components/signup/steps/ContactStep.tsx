@@ -21,7 +21,6 @@ import { useApiClient } from '../../../hooks/useApiClient';
 import PhoneInput from '../../common/PhoneInput';
 import { useSignupWizardUi } from '../wizard/SignupWizardUiContext';
 import type { SignupFormValues } from '../wizard/types';
-import SocialAuthButtons from '../../auth/SocialAuthButtons';
 
 function isValidEmailFormat(email: string): boolean {
   const s = email.trim();
@@ -93,10 +92,6 @@ function EmailTakenHelper({ onLoginInstead }: { onLoginInstead: () => void }) {
 
 export const ContactStep: React.FC = () => {
   const { t } = useTranslation();
-  const signupIntent =
-    typeof window === 'undefined'
-      ? undefined
-      : new URLSearchParams(window.location.search).get('intent') || undefined;
   const apiClient = useApiClient();
   const {
     countries,
@@ -218,7 +213,6 @@ export const ContactStep: React.FC = () => {
 
   return (
     <Stack spacing={1.75}>
-      <SocialAuthButtons surface="signup" intent={signupIntent} />
       {countriesLoading ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
           <CircularProgress size={18} />

@@ -35,6 +35,7 @@ export function fetchSocialProviders(): Promise<SocialProvidersStatus> {
 export function buildWebSocialStartUrl(input: {
   provider: SocialProvider;
   intent?: string;
+  activities?: string[];
   referralCode?: string;
   returnTo?: string;
   surface?: string;
@@ -42,6 +43,7 @@ export function buildWebSocialStartUrl(input: {
   const base = environment.apiUrl.replace(/\/$/, '');
   const params = new URLSearchParams({ provider: input.provider });
   if (input.intent) params.set('intent', input.intent);
+  if (input.activities?.length) params.set('activities', input.activities.join(','));
   if (input.referralCode) params.set('referralCode', input.referralCode);
   if (input.returnTo) params.set('returnTo', input.returnTo);
   if (input.surface) params.set('surface', input.surface);
