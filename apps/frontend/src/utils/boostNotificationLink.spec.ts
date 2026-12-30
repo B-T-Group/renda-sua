@@ -1,4 +1,4 @@
-import { boostNotificationPath } from './boostNotificationLink';
+import { boostNotificationPath, boostNotificationPathOrCreate } from './boostNotificationLink';
 
 const BOOST = 'b0000000-0000-4000-8000-000000000001';
 
@@ -29,5 +29,19 @@ describe('boostNotificationPath', () => {
     expect(boostNotificationPath({ message_payload: { event: 'order_busy', boostId: BOOST } })).toBeNull();
     expect(boostNotificationPath({ message_payload: null })).toBeNull();
     expect(boostNotificationPath(null)).toBeNull();
+  });
+});
+
+describe('boostNotificationPathOrCreate', () => {
+  it('opens the boost creation page for a promote nudge', () => {
+    expect(boostNotificationPathOrCreate({ message_payload: { type: 'boost_promote_nudge', path: '/business/boosts/new' } })).toBe('/business/boosts/new');
+    expect(boostNotificationPathOrCreate({ message_payload: { event: 'boost.promote_nudge' } })).toBe('/business/boosts/new');
+    expect(boostNotificationPathOrCreate({ message_payload: { screen: 'BusinessBoostCreate' } })).toBe('/business/boosts/new');
+  });
+
+  it('keeps boost detail notices and ignores other messages', () => {
+    expect(boostNotificationPathOrCreate({ message_payload: { type: 'boost_approved', boostId: BOOST } })).toBe('/business/boosts/' + BOOST);
+    expect(boostNotificationPathOrCreate({ message_payload: { type: 'order_offer' } })).toBeNull();
+    expect(boostNotificationPathOrCreate(null)).toBeNull();
   });
 });

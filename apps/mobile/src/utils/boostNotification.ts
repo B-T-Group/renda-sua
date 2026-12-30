@@ -31,6 +31,27 @@ export function boostIdFromNotificationPayload(
   return isBoostId(boostId) ? boostId : null;
 }
 
+/**
+ * Promote nudge (backend `boost.promote_nudge`): invites an eligible business to promote itself.
+ * Push `data` and in-app `message_payload`: { type: 'boost_promote_nudge', event: 'boost.promote_nudge',
+ *   businessId, url/path: '/business/boosts/new', screen: 'BusinessBoostCreate' }.
+ */
+export function isPromoteNudgePayload(
+  data: Record<string, unknown> | null | undefined
+): boolean {
+  if (!data) return false;
+  return (
+    str(data.type) === 'boost_promote_nudge' ||
+    str(data.event) === 'boost.promote_nudge' ||
+    str(data.screen) === 'BusinessBoostCreate'
+  );
+}
+
+/** Deep link path `business/boosts/new`: the boost creation screen. */
+export function isBoostCreateDeepLinkSegments(segments: string[]): boolean {
+  return segments.length === 3 && segments[0] === 'business' && segments[1] === 'boosts' && segments[2] === 'new';
+}
+
 /** Deep link path `business/boosts/<boostId>` (from /app/..., https://.../business/... or rendasua://). */
 export function boostIdFromDeepLinkSegments(segments: string[]): string | null {
   if (segments.length !== 3 || segments[0] !== 'business' || segments[1] !== 'boosts') return null;

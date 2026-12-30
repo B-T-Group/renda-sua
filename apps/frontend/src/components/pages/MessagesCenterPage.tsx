@@ -29,7 +29,7 @@ import { Button } from '@mui/material';
 import { useUserMessages, UserMessage } from '../../hooks/useUserMessages';
 import { MessageDetailDialog } from '../common/MessageDetailDialog';
 import { RichTextEditor } from '../common/RichTextEditor';
-import { boostNotificationPath } from '../../utils/boostNotificationLink';
+import { boostNotificationPathOrCreate as boostNotificationPath } from '../../utils/boostNotificationLink';
 
 interface TabPanelProps {
   children?: React.ReactNode;

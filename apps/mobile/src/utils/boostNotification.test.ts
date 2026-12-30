@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   boostIdFromDeepLinkSegments,
   boostIdFromNotificationPayload,
+  isPromoteNudgePayload,
 } from './boostNotification';
 import {
   extractAppPath,
@@ -43,13 +44,31 @@ describe('boost deep links', () => {
     }
   });
 
+  it('opens the boost creation screen for business/boosts/new (promote nudge)', () => {
+    expect(boostIdFromDeepLinkSegments(['business', 'boosts', 'new'])).toBeNull();
+    expect(resolveDeepLinkTarget('business/boosts/new')).toEqual({ type: 'businessBoostCreate' });
+    expect(extractAppPath('https://rendasua.com/business/boosts/new')).toBe('business/boosts/new');
+    expect(extractAppPath('rendasua://business/boosts/new')).toBe('business/boosts/new');
+    expect(targetPersonaForDeepLinkPath('business/boosts/new')).toBe('business');
+  });
+
   it('does not treat the create screen or other business links as a boost', () => {
     expect(boostIdFromDeepLinkSegments(['business', 'boosts', 'new'])).toBeNull();
-    expect(resolveDeepLinkTarget('business/boosts/new')).toEqual({ type: 'dashboard' });
-    expect(extractAppPath('https://rendasua.com/business/boosts/new')).toBeNull();
     expect(resolveDeepLinkTarget('business/locations/abc/dedicated-agents')).toEqual({
       type: 'dedicatedAgents',
       locationId: 'abc',
     });
+  });
+});
+
+describe('isPromoteNudgePayload', () => {
+  it('recognises promote nudge pushes and in-app notices', () => {
+    expect(isPromoteNudgePayload({ type: 'boost_promote_nudge' })).toBe(true);
+    expect(isPromoteNudgePayload({ event: 'boost.promote_nudge' })).toBe(true);
+    expect(isPromoteNudgePayload({ screen: 'BusinessBoostCreate' })).toBe(true);
+  });
+  it('ignores other payloads', () => {
+    expect(isPromoteNudgePayload({ type: 'boost_approved', boostId: BOOST })).toBe(false);
+    expect(isPromoteNudgePayload(null)).toBe(false);
   });
 });
