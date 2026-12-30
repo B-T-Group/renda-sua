@@ -7,9 +7,9 @@ import {
 } from '../utils/draftSuggestions';
 import { hasPendingPhotoQuality } from '../utils/photoQuality';
 import { useAiImageCleanup } from './useAiImageCleanup';
+import { useItems } from './useItems';
 
 export const PHOTO_QUALITY_RECHECK_DELAY_MS = 4000;
-import { useItems } from './useItems';
 
 export interface UseDraftSuggestionsOptions {
   itemId: string | undefined;
