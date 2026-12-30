@@ -60,6 +60,15 @@ export interface DashboardAggregates {
   /** Today in the owner's timezone; sale orders only (rentals excluded). */
   salesToday?: number;
   ordersToday?: number;
+  /** Last 7 calendar days including today, owner's zone; same rules as salesToday. */
+  salesLast7d?: number;
+  ordersLast7d?: number;
+  /** Views (item x viewer rows) whose last view is today / in the last 7 calendar days. */
+  productViewsToday?: number;
+  productViews7d?: number;
+  /** Shopper likes created today / in the last 7 calendar days. */
+  itemLikesToday?: number;
+  itemLikesLast7d?: number;
   rentalHandoversToday?: number;
   rentalReturnsToday?: number;
   boostEligibility?: import('../utils/boostEligibility').BoostEligibility | null;

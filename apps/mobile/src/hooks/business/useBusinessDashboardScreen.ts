@@ -62,10 +62,15 @@ import { resolveCatalogHealth } from '../../utils/catalogHealth';
 import { resolveQuietHomeNextAction } from '../../utils/resolveQuietHomeNextAction';
 import { subscribeTipsRemindersChanged } from '../../utils/tipsRemindersSync';
 import {
+  navigateBusinessCatalogTab,
   navigateBusinessOrdersTab,
   navigateBusinessRentals,
   navigateBusinessSaleItems,
 } from '../../utils/navigateBusinessTabs';
+import {
+  ordersPeriodForRange,
+  type HomeStatsRange,
+} from '../../utils/businessHomeStats';
 import {
   buildActiveOrderCardModel,
   type ActiveOrderCardModel,
@@ -674,6 +679,32 @@ export function useBusinessDashboardScreen(
       initialView: 'orders',
       salesNavAt: Date.now(),
     });
+  }, [navigation]);
+
+  // Home stats tiles open Orders on the period shown on the card (7 days by default, or Today).
+  const onOpenSalesForRange = useCallback(
+    (range: HomeStatsRange) => {
+      navigateBusinessOrdersTab(navigation, {
+        initialPeriod: ordersPeriodForRange(range),
+        initialView: 'items',
+        salesNavAt: Date.now(),
+      });
+    },
+    [navigation]
+  );
+  const onOpenOrdersForRange = useCallback(
+    (range: HomeStatsRange) => {
+      navigateBusinessOrdersTab(navigation, {
+        initialPeriod: ordersPeriodForRange(range),
+        initialView: 'orders',
+        salesNavAt: Date.now(),
+      });
+    },
+    [navigation]
+  );
+  // Likes: the Catalog lists each item with its like count.
+  const onOpenCatalogLikes = useCallback(() => {
+    navigateBusinessCatalogTab(navigation);
   }, [navigation]);
 
   const businessId = me?.business?.id;
@@ -1290,6 +1321,9 @@ export function useBusinessDashboardScreen(
     onOpenInsights,
     onOpenTodaySales,
     onOpenTodayOrders,
+    onOpenSalesForRange,
+    onOpenOrdersForRange,
+    onOpenCatalogLikes,
     onPreviewStore,
     onRefresh,
     retry: refresh,

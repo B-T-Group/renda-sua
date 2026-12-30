@@ -51,6 +51,15 @@ export interface DashboardAggregates {
   /** Order subtotals created today in the owner's zone; rentals excluded. */
   salesToday?: number;
   ordersToday?: number;
+  /** Last 7 calendar days including today, owner's zone; same rules as salesToday. */
+  salesLast7d?: number;
+  ordersLast7d?: number;
+  /** Views (item x viewer rows) whose last view is today / in the last 7 calendar days. */
+  productViewsToday?: number;
+  productViews7d?: number;
+  /** Shopper likes created today / in the last 7 calendar days. */
+  itemLikesToday?: number;
+  itemLikesLast7d?: number;
   /** Rental bookings starting / ending today that still need a hand-over / return. */
   rentalHandoversToday?: number;
   rentalReturnsToday?: number;

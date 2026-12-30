@@ -8,6 +8,12 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { SkeletonBone } from '../../common/SkeletonBone';
 import { Money } from '../../common/Money';
 import { earnMoney } from '../../../utils/agentHomeMode';
+import {
+  DEFAULT_HOME_STATS_RANGE,
+  homeStatsForRange,
+  type HomeStatsRange,
+} from '../../../utils/businessHomeStats';
+import type { DashboardAggregates } from '../../../types/business/dashboard';
 import type { BusinessOrder } from '../../../types/business/orders';
 import {
   buildActiveOrderCardModel,
@@ -704,8 +710,61 @@ export function BusinessFirstListingHero({ track, onPress }: { track: BusinessHo
   );
 }
 
-/** Block 3 (sell): today's sales and orders (rentals excluded), and all-time views and likes, in a 2x2 grid. */
+/** Compact "7 days | Today" switch in the Home stats card header. */
+function StatsRangeSwitch({
+  range,
+  onChange,
+}: {
+  range: HomeStatsRange;
+  onChange: (range: HomeStatsRange) => void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const options: Array<{ value: HomeStatsRange; label: string }> = [
+    { value: '7d', label: t('business.home.stats.range7d', '7 days') },
+    { value: 'today', label: t('business.home.stats.rangeToday', 'Today') },
+  ];
+  return (
+    <View
+      testID="home-stats-range"
+      accessibilityRole="tablist"
+      style={[styles.rangeSwitch, { backgroundColor: colors.surfaceInput ?? colors.divider }]}
+    >
+      {options.map((o) => {
+        const selected = o.value === range;
+        return (
+          <Pressable
+            key={o.value}
+            testID={`home-stats-range-${o.value}`}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.value)}
+            hitSlop={6}
+            style={[styles.rangeOption, selected && { backgroundColor: colors.surface }]}
+          >
+            <Text
+              variant="labelMedium"
+              style={{
+                color: selected ? colors.primary.main : colors.text.secondary,
+                fontWeight: selected ? '700' : '500',
+              }}
+            >
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Block 3 (sell): Sales, Orders, Views and Likes for the last 7 days by default,
+ * with a "7 days | Today" switch. Every tile is a button (chevron + press
+ * feedback) that opens the matching screen for the selected range.
+ */
 export function BusinessTodayBlock({
+  aggregates,
   salesToday,
   ordersToday,
   views7d,
@@ -715,85 +774,159 @@ export function BusinessTodayBlock({
   onPress,
   onPressSales,
   onPressOrders,
+  onPressViews,
+  onPressLikes,
 }: {
-  salesToday: number | null | undefined;
-  ordersToday: number | null | undefined;
-  views7d: number | null | undefined;
-  /** All-time shopper likes on the business's items. Hidden when the API does not send it. */
+  /** Home aggregates; when given, the card can switch between 7 days and today. */
+  aggregates?: DashboardAggregates | null;
+  salesToday?: number | null;
+  ordersToday?: number | null;
+  views7d?: number | null;
   likes?: number | null;
   currency: string | null;
   loading: boolean;
   onPress: () => void;
-  /** Today's sales figure: opens Orders on Today + By item. Falls back to onPress. */
-  onPressSales?: () => void;
-  /** Today's orders figure: opens Orders on Today + Orders. Falls back to onPress. */
-  onPressOrders?: () => void;
+  /** Sales tile: opens Orders on the selected period, By item. */
+  onPressSales?: (range: HomeStatsRange) => void;
+  /** Orders tile: opens Orders on the selected period, Orders. */
+  onPressOrders?: (range: HomeStatsRange) => void;
+  /** Views tile: opens Insights. Falls back to onPress. */
+  onPressViews?: () => void;
+  /** Likes tile: opens the Catalog, where each item shows its likes. Falls back to onPress. */
+  onPressLikes?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const { colors, card } = useCard();
-  const cell = (
+  const [range, setRange] = useState<HomeStatsRange>(DEFAULT_HOME_STATS_RANGE);
+  const stats = aggregates
+    ? homeStatsForRange(aggregates, range)
+    : {
+        sales: salesToday ?? 0,
+        orders: ordersToday ?? 0,
+        views: views7d ?? 0,
+        likes: likes ?? null,
+        likesAllTime: likes != null,
+      };
+  const likesShown = stats.likes != null;
+  const rangeLabel =
+    range === 'today'
+      ? t('business.home.stats.rangeToday', 'Today')
+      : t('business.home.stats.range7d', '7 days');
+
+  const tile = (
     label: string,
     value: string,
     color: string,
-    flex: number,
-    last = false,
-    onCellPress?: () => void,
-    testID?: string,
-    bottomBorder = false
+    onTilePress: () => void,
+    testID: string,
+    borders: { right?: boolean; bottom?: boolean; top?: boolean }
   ) => (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      onPress={onCellPress ?? onPress}
-      style={[
-        styles.cell,
+      accessibilityLabel={`${label}, ${rangeLabel}: ${value}`}
+      onPress={onTilePress}
+      style={({ pressed }) => [
+        styles.statTile,
         {
-          flex,
-          borderRightWidth: last ? 0 : StyleSheet.hairlineWidth,
+          borderRightWidth: borders.right ? StyleSheet.hairlineWidth : 0,
           borderRightColor: colors.divider,
-          borderBottomWidth: bottomBorder ? StyleSheet.hairlineWidth : 0,
+          borderBottomWidth: borders.bottom ? StyleSheet.hairlineWidth : 0,
           borderBottomColor: colors.divider,
-          paddingBottom: bottomBorder ? 8 : 0,
-          paddingTop: bottomBorder || likes == null ? 0 : 8,
+          paddingBottom: borders.bottom ? 10 : 2,
+          paddingTop: borders.top ? 10 : 2,
+          backgroundColor: pressed ? colors.surfaceInput ?? 'rgba(0,0,0,0.04)' : 'transparent',
+          opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
-      <Text variant="labelMedium" style={{ color: colors.text.secondary }}>
-        {label}
-      </Text>
+      <View style={styles.statLabelRow}>
+        <Text variant="labelMedium" style={{ color: colors.text.secondary, flexShrink: 1 }} numberOfLines={1}>
+          {label}
+        </Text>
+        <MaterialCommunityIcons name="chevron-right" size={18} color={colors.text.secondary} />
+      </View>
       {loading ? (
         <SkeletonBone height={20} width={60} style={{ marginTop: 4 }} />
       ) : (
-        <Text variant="titleMedium" style={{ color, fontWeight: '700', marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+        <Text
+          variant="titleMedium"
+          style={{ color, fontWeight: '700', marginTop: 2 }}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
           {value}
         </Text>
       )}
     </Pressable>
   );
+
+  const salesTile = (b: { right?: boolean; bottom?: boolean }) =>
+    tile(
+      t('business.home.today.sales', 'Sales'),
+      earnMoney(stats.sales, currency ?? '', i18n.language),
+      colors.cta.main,
+      () => (onPressSales ? onPressSales(range) : onPress()),
+      'home-today-sales',
+      b
+    );
+  const ordersTile = (b: { right?: boolean; bottom?: boolean }) =>
+    tile(
+      t('business.home.today.orders', 'Orders'),
+      String(stats.orders),
+      colors.text.primary,
+      () => (onPressOrders ? onPressOrders(range) : onPress()),
+      'home-today-orders',
+      b
+    );
+  const viewsTile = (b: { right?: boolean; top?: boolean }) =>
+    tile(
+      t('business.home.stats.views', 'Views'),
+      String(stats.views),
+      colors.text.primary,
+      onPressViews ?? onPress,
+      'home-today-views',
+      b
+    );
+  const likesTile = () =>
+    tile(
+      stats.likesAllTime
+        ? t('business.home.stats.likesAllTime', 'Likes, all time')
+        : t('business.home.today.likes', 'Likes'),
+      String(stats.likes ?? 0),
+      colors.text.primary,
+      onPressLikes ?? onPress,
+      'home-today-likes',
+      { top: true }
+    );
+
   return (
-    <Pressable testID="home-today-block" accessibilityRole="button" onPress={onPress} style={card}>
-      <Text variant="labelLarge" style={{ color: colors.text.secondary, fontWeight: '600', marginBottom: 8 }}>
-        {t('business.home.today.title', 'Today')}
-      </Text>
-      {likes == null ? (
-        <View style={{ flexDirection: 'row' }}>
-          {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1.5, false, onPressSales, 'home-today-sales')}
-          {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1, false, onPressOrders, 'home-today-orders')}
-          {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1.2, true, undefined, 'home-today-views')}
-        </View>
-      ) : (
+    <View testID="home-today-block" style={card}>
+      <View style={styles.statsHeader}>
+        <Text variant="labelLarge" style={{ color: colors.text.secondary, fontWeight: '600', flexShrink: 1 }}>
+          {t('business.home.stats.title', 'Stats')}
+        </Text>
+        <StatsRangeSwitch range={range} onChange={setRange} />
+      </View>
+      {likesShown ? (
         <>
           <View style={{ flexDirection: 'row' }}>
-            {cell(t('business.home.today.sales', 'Sales'), earnMoney(salesToday ?? 0, currency, i18n.language), colors.cta.main, 1, false, onPressSales, 'home-today-sales', true)}
-            {cell(t('business.home.today.orders', 'Orders'), String(ordersToday ?? 0), colors.text.primary, 1, true, onPressOrders, 'home-today-orders', true)}
+            {salesTile({ right: true, bottom: true })}
+            {ordersTile({ bottom: true })}
           </View>
           <View style={{ flexDirection: 'row' }}>
-            {cell(t('business.home.today.views7d', 'Views, 7 days'), String(views7d ?? 0), colors.text.primary, 1, false, undefined, 'home-today-views')}
-            {cell(t('business.home.today.likes', 'Likes'), String(likes), colors.text.primary, 1, true, undefined, 'home-today-likes')}
+            {viewsTile({ right: true, top: true })}
+            {likesTile()}
           </View>
         </>
+      ) : (
+        <View style={{ flexDirection: 'row' }}>
+          {salesTile({ right: true })}
+          {ordersTile({ right: true })}
+          {viewsTile({})}
+        </View>
       )}
-    </Pressable>
+    </View>
   );
 }
 
@@ -981,6 +1114,17 @@ const styles = StyleSheet.create({
   heroIcon: { width: 56, height: 56, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   stepDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
   cell: { alignItems: 'center', paddingHorizontal: 4 },
+  statsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    gap: 8,
+  },
+  rangeSwitch: { flexDirection: 'row', borderRadius: 999, padding: 2 },
+  rangeOption: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  statTile: { flex: 1, paddingHorizontal: 8, borderRadius: 8 },
+  statLabelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
 
 /** Orders card: section label, one needs-you card. */
