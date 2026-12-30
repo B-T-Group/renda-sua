@@ -1305,11 +1305,6 @@ export class SocialAuthService {
     }
   }
 
-  private async consumePendingSocialCode(code: string | null): Promise<void> {
-    if (!code) return;
-    await this.sessionStore.deleteSocialPending(code);
-  }
-
   private buildWebResultRedirect(
     webBase: string,
     params: Record<string, string>
