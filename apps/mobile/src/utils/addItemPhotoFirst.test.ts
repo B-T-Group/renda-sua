@@ -3,6 +3,8 @@ import {
   AUTOFILL_HINT_MAX,
   SALE_STEP,
   SALE_STEP_COUNT,
+  SALE_VISIBLE_STEP_COUNT,
+  saleWizardStepDisplay,
   buildAutofillHint,
   isDepositValid,
   looksRightProblem,
@@ -314,5 +316,22 @@ describe('resumableSaleDraft', () => {
         form: { name: 'Speaker' },
       })
     ).toEqual({ name: 'Speaker', photoCount: 1 });
+  });
+});
+
+
+describe('saleWizardStepDisplay', () => {
+  it('counts only seller-actionable steps (2 total) and hides wait/done', () => {
+    expect(SALE_VISIBLE_STEP_COUNT).toBe(2);
+    expect(saleWizardStepDisplay(SALE_STEP.photos)).toEqual({
+      visibleStep: 1,
+      totalSteps: 2,
+    });
+    expect(saleWizardStepDisplay(SALE_STEP.building)).toBeNull();
+    expect(saleWizardStepDisplay(SALE_STEP.looks)).toEqual({
+      visibleStep: 2,
+      totalSteps: 2,
+    });
+    expect(saleWizardStepDisplay(SALE_STEP.done)).toBeNull();
   });
 });

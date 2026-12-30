@@ -11,9 +11,12 @@ import { AddItemUploadStep } from '../../components/business/add-item/AddItemUpl
 import { BusinessListingWizardShell } from '../../components/business/BusinessListingWizardShell';
 import {
   SALE_STEP,
-  SALE_STEP_COUNT,
   useBusinessAddItemFromImage,
 } from '../../hooks/business/useBusinessAddItemFromImage';
+import {
+  SALE_VISIBLE_STEP_COUNT,
+  saleWizardStepDisplay,
+} from '../../utils/addItemPhotoFirst';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { RestaurantPromptCard } from '../../components/business/add-item/RestaurantPromptCard';
 import { useRestaurantPrompt } from '../../hooks/business/useRestaurantPrompt';
@@ -78,6 +81,7 @@ export default function BusinessAddItemFromImageScreen() {
     t('business.addItem.steps.looks', 'Check and publish'),
     t('business.onboarding.firstSale.steps.done', 'Done'),
   ];
+  const stepDisplay = saleWizardStepDisplay(wizard.step);
 
   return (
     <BusinessListingWizardShell
@@ -85,17 +89,18 @@ export default function BusinessAddItemFromImageScreen() {
         'business.addItem.title',
         'Add an item'
       )}
-      stepIndex={wizard.step}
-      stepCount={SALE_STEP_COUNT}
+      stepIndex={(stepDisplay?.visibleStep ?? 1) - 1}
+      stepCount={SALE_VISIBLE_STEP_COUNT}
       stepLabel={labels[wizard.step] ?? labels[0]}
       progressLabel={t(
         'business.onboarding.firstSale.stepProgress',
         'Step {{current}} of {{total}}',
         {
-          current: wizard.step + 1,
-          total: SALE_STEP_COUNT,
+          current: stepDisplay?.visibleStep ?? 1,
+          total: SALE_VISIBLE_STEP_COUNT,
         }
       )}
+      hideProgress={!stepDisplay}
       onBack={wizard.goBack}
       onRestart={wizard.step < SALE_STEP.done ? handleRestart : undefined}
     >

@@ -12,6 +12,28 @@ export const SALE_STEP = {
 
 export const SALE_STEP_COUNT = 4;
 
+/** Visible seller-actionable steps: Step 1 (Photos) and Step 2 (Check and publish). */
+export const SALE_VISIBLE_STEP_COUNT = 2;
+
+export interface SaleStepDisplay {
+  visibleStep: 1 | 2;
+  totalSteps: typeof SALE_VISIBLE_STEP_COUNT;
+}
+
+/**
+ * Maps internal wizard steps to the visible 2-step count.
+ * Returns null for unnumbered states: Getting ready (loading) and Done (result).
+ */
+export function saleWizardStepDisplay(step: number): SaleStepDisplay | null {
+  if (step === SALE_STEP.photos) {
+    return { visibleStep: 1, totalSteps: SALE_VISIBLE_STEP_COUNT };
+  }
+  if (step === SALE_STEP.looks) {
+    return { visibleStep: 2, totalSteps: SALE_VISIBLE_STEP_COUNT };
+  }
+  return null;
+}
+
 /** Backend limit for `hint` on `/ai/image-item-suggestions`. */
 export const AUTOFILL_HINT_MAX = 200;
 

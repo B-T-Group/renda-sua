@@ -7,6 +7,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Alert } from 'react-native';
 import { businessApi } from '../../services/businessApi';
 import { useDraftSuggestions } from './useDraftSuggestions';
+import { useSellerCommissionRate } from './useSellerCommissionRate';
+import {
+  computePriceEntryBreakdown,
+  resolveLocationPricingMode,
+} from '../../utils/buyerPrice';
 import { swapDraftPhoto, type PhotoQualityWarning } from '../../utils/photoQuality';
 import { uploadSingleBusinessImage } from '../../services/businessImageUpload';
 import type { BusinessRootStackParamList } from '../../navigation/types';
@@ -115,6 +120,7 @@ const EMPTY_FORM: AiReviewFormValues = {
 export function useBusinessAddItemFromImage(options?: { initialLocationId?: string }) {
   const initialLocationId = options?.initialLocationId;
   const { t } = useTranslation();
+  const commissionRate = useSellerCommissionRate();
   const navigation = useNavigation<Nav>();
   const { me, loading: profileLoading, refetch: refetchMe } = useProfileMe();
   const businessId = me?.business?.id;
@@ -1231,10 +1237,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
             'Add a name for your product.'
           );
         case 'price':
-          return t(
-            'business.addItem.looks.priceRequired',
-            'Add a price buyers will pay.'
-          );
+          return t('business.addItem.looks.priceRequired', 'Add a price.');
         case 'location':
           return t(
             'business.addItem.looks.locationRequired',
@@ -1311,10 +1314,15 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       setLocationName(locations.find((l) => l.id === form.locationId)?.name);
       void writeLastUsedLocationId(businessId, form.locationId);
       setSavedAsDraft(false);
+      const pricingMode = resolveLocationPricingMode(locations, form.locationId);
+      const buyerPrice =
+        computePriceEntryBreakdown(price, commissionRate, currency, pricingMode)
+          ?.buyerPrice ?? price;
       setCreatedItem({
         id: itemId,
         name: form.name.trim(),
         price,
+        buyerPrice,
         currency,
         locationId: form.locationId,
         isCookedFood: isFoodItem || isFoodCategoryName(form.categoryName),
@@ -1377,17 +1385,62 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       await persistFormToServer(form);
       const price = Number.parseFloat(form.price.replace(',', '.'));
       setLocationName(locations.find((l) => l.id === form.locationId)?.name);
+      const validPrice = !Number.isNaN(price) && price > 0 ? price : undefined;
+      const pricingMode = resolveLocationPricingMode(locations, form.locationId);
+      const buyerPrice =
+        validPrice != null
+          ? (computePriceEntryBreakdown(
+              validPrice,
+              commissionRate,
+              currency,
+              pricingMode
+            )?.buyerPrice ?? validPrice)
+          : undefined;
+      // Keep the local draft resumable so Home shows "Finish your item · Resume"
+      // consistently whether the seller tapped "Finish later" or left mid-flow.
+      const resumableDraft = buildListingWizardDraft({
+        kind: 'sale',
+        step: SALE_STEP.looks,
+        imageIds,
+        createdItemId: itemId,
+        savedAsDraft: false,
+        assetUris: assets.map((a) => a.uri).filter(Boolean),
+        cleanupKinds: Object.fromEntries(
+          Object.entries(cleanupKinds).map(([k, v]) => [k, v])
+        ),
+        form: {
+          name: form.name,
+          description: form.description,
+          categoryName: form.categoryName,
+          subCategoryName: form.subCategoryName,
+          brandName: form.brandName,
+          price: form.price,
+          isFoodItem,
+          quantity: form.quantity,
+          locationId: form.locationId,
+          isUsed: form.isUsed,
+          payAtPickupEnabled: form.payAtPickupEnabled,
+          shippingEnabled: form.shippingEnabled,
+          shippingPrice: form.shippingPrice,
+          sellerName: prestep.name || undefined,
+          sellerPrice: prestep.price || undefined,
+          sellerDetails: prestep.details || undefined,
+        },
+      });
       setCreatedItem({
         id: itemId,
         name:
           form.name.trim() ||
           t('business.addItem.untitled', 'Untitled product'),
-        price: !Number.isNaN(price) && price > 0 ? price : undefined,
+        price: validPrice,
+        buyerPrice,
         currency,
       });
       setSavedAsDraft(true);
       finishRun();
-      await clearListingWizardDraft('sale');
+      if (resumableDraft) {
+        await writeListingWizardDraft(resumableDraft);
+      }
       trackProductCreateEvent('product_create.saved_for_later', {
         step: SALE_STEP.looks,
       });

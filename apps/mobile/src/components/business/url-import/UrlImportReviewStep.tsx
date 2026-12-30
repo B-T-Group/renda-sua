@@ -346,7 +346,7 @@ export function UrlImportReviewStep({
     const parsedPrice = Number.parseFloat(current.price.replace(',', '.'));
     if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
       onNotify(
-        t('business.addItem.looks.priceRequired', 'Add a price buyers will pay.')
+        t('business.addItem.looks.priceRequired', 'Add a price.')
       );
       return;
     }
