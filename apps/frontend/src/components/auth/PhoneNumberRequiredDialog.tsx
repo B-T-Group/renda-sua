@@ -22,7 +22,7 @@ import {
 
 export const PhoneNumberRequiredDialog: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const isFr = i18n.language?.toLowerCase().startsWith('fr');
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const apiClient = useApiClient();
   const profile = useOptionalUserProfileContext();
   const { selectedMarket } = useMarket();

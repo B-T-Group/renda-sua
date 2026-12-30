@@ -155,7 +155,7 @@ export function useSignupWizard({
     () =>
       zodResolver(
         buildSignupSchema({ postalCodeRequired })
-      ) as Resolver<SignupFormValues>,
+      ) as unknown as Resolver<SignupFormValues>,
     [postalCodeRequired]
   );
 

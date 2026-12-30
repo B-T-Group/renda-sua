@@ -20,7 +20,7 @@ export const SocialSignupAddPhonePrompt: React.FC<{
   onDone: () => void;
 }> = ({ open, defaultCountry, onDone }) => {
   const { t, i18n } = useTranslation();
-  const isFr = i18n.language?.toLowerCase().startsWith('fr');
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const apiClient = useApiClient();
   const [countryCode, setCountryCode] = useState((defaultCountry || 'CM').toUpperCase());
   const [nationalNumber, setNationalNumber] = useState('');
