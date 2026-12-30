@@ -1,3 +1,4 @@
+import { loadSellerPhotoQuality, type SellerPhotoQuality } from '../image-thumbnails/photo-quality-seller';
 import {
   HttpException,
   HttpStatus,
@@ -77,6 +78,8 @@ export interface DraftSuggestionsView {
   expiresAt: string | null;
   readyCleanedPhotos: ReadyCleanedPhotoView[];
   openCleanupJobStatus: string | null;
+  /** Server photo-quality result per image (technical issues + AI content verdict). */
+  photoQuality?: SellerPhotoQuality[];
 }
 
 export interface FastPathItemRow extends ItemForAiReview {
@@ -262,9 +265,10 @@ export class ItemAiListingAttestationService {
     itemId: string
   ): Promise<DraftSuggestionsView> {
     const item = await this.assertOwnedDraftItem(businessId, itemId, false);
-    const [att, cleanup] = await Promise.all([
+    const [att, cleanup, photoQuality] = await Promise.all([
       this.loadAttestationByItemId(item.id),
       this.loadDraftCleanupState(item.id),
+      loadSellerPhotoQuality((q, v) => this.hasura.executeMutation(q, v), item.id),
     ]);
 
     const activeAtt =
@@ -293,6 +297,7 @@ export class ItemAiListingAttestationService {
       expiresAt: activeAtt?.expires_at ?? null,
       readyCleanedPhotos: cleanup.readyCleanedPhotos,
       openCleanupJobStatus: cleanup.openJobStatus,
+      photoQuality,
     };
   }
 

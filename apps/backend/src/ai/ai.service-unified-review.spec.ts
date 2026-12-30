@@ -140,6 +140,22 @@ describe('AiService unified listing + review pass', () => {
     expect(result.review?.decision).toBe('approve');
   });
 
+  it('asks for and parses the photo quality verdict in the same call', async () => {
+    const { service, bedrockLunaService } = createSut();
+    bedrockLunaService.chatCompletions.mockResolvedValueOnce({
+      choices: [{ message: { content: JSON.stringify({ name: 'Nivea Lotion', review: { decision: 'approve', reason: 'ok',
+        photoQuality: [{ imageId: 'img-1', contentScore: 70, productFraming: 'small' }, { imageId: 'other', productFraming: 'small' }] } }) } }],
+    });
+    const result = await service.generateImageItemSuggestions({
+      imageUrls: ['https://cdn.example/1.jpg'],
+      imageMetadata: [{ id: 'img-1', width: 1024, height: 1024, alreadyCleaned: false }],
+    });
+    expect(bedrockLunaService.chatCompletions).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(bedrockLunaService.chatCompletions.mock.calls[0][0].messages)).toContain('contentScore');
+    expect(result.review?.decision).toBe('approve');
+    expect(result.review?.photoQuality).toEqual([expect.objectContaining({ imageId: 'img-1', issues: ['product_small'] })]);
+  });
+
   it('tells the unified listing model to keep the listing language and skip cosmetic or translated rewrites', async () => {
     const { service, bedrockLunaService } = createSut();
     bedrockLunaService.chatCompletions.mockResolvedValueOnce({

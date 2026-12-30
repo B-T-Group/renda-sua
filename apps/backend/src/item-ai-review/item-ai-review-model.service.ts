@@ -1,3 +1,4 @@
+import { parseAiPhotoQuality } from '../image-thumbnails/photo-quality-ai.util';
 import { Injectable } from '@nestjs/common';
 import { shortenProductTitle } from '../common/product-title';
 import { ConfigService } from '@nestjs/config';
@@ -35,13 +36,19 @@ export class ItemAiReviewModelService {
         { role: 'system', content: buildAiReviewSystemPrompt() },
         { role: 'user', content },
       ],
-      maxTokens: 1200,
+      maxTokens: 1800,
       temperature: 0,
       jsonObject: true,
       reasoningEffort: 'low',
       timeoutMs: 90000,
     });
-    const parsed = this.parseResult(JSON.parse(result.text));
+    const raw = JSON.parse(result.text);
+    const parsed = this.parseResult(raw);
+    const photoQuality = parseAiPhotoQuality(
+      raw.photoQuality,
+      (item.item_images ?? []).slice(0, 6).filter((img) => !!img.image_url?.trim()).map((img) => img.id)
+    );
+    if (photoQuality.length) parsed.photoQuality = photoQuality;
     return {
       result: parsed,
       modelMeta: {

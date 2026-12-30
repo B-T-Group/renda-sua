@@ -9,6 +9,7 @@ import { ImageThumbnailsQueueService } from './image-thumbnails-queue.service';
 import { ImageThumbnailsService } from './image-thumbnails.service';
 
 import { PhotoQualityWorkerService } from './photo-quality-worker.service';
+import { HeicConversionService } from './heic-conversion.service';
 
 @Module({
   imports: [HasuraModule, AwsModule, AdminAuthModule],
@@ -18,7 +19,8 @@ import { PhotoQualityWorkerService } from './photo-quality-worker.service';
     ImageThumbnailsService,
     ImageThumbnailsCronService,
     PhotoQualityWorkerService,
+    HeicConversionService,
   ],
-  exports: [ImageThumbnailsService],
+  exports: [ImageThumbnailsService, PhotoQualityWorkerService],
 })
 export class ImageThumbnailsModule {}
