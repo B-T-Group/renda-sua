@@ -211,7 +211,7 @@ describe('diasporaCheckout', () => {
       });
     });
 
-    it('defaults notify_whatsapp to false when not provided', () => {
+    it('defaults notify_whatsapp to true when not provided', () => {
       const recipient = {
         name: 'Jane Doe',
         phone: '+241123456789',
@@ -220,7 +220,7 @@ describe('diasporaCheckout', () => {
       expect(payload).toEqual({
         name: 'Jane Doe',
         phone: '+241123456789',
-        notify_whatsapp: false,
+        notify_whatsapp: true,
       });
     });
   });

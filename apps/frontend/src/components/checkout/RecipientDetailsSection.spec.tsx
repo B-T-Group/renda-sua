@@ -18,6 +18,10 @@ jest.mock('../../hooks/useRecipients', () => {
   };
 });
 
+jest.mock('../../hooks/useSupportedCountries', () => ({
+  useSupportedCountries: () => ({ countries: [], supportedIsos: [], loading: false, error: null }),
+}));
+
 jest.mock('../dialogs/RecipientPickerDialog', () => ({
   __esModule: true,
   default: () => null,
@@ -145,7 +149,7 @@ describe('RecipientDetailsSection', () => {
     );
   }, 15_000);
 
-  it('reports the WhatsApp opt-in to the parent', async () => {
+  it('opts the recipient in to WhatsApp updates by default', async () => {
     mockCreate.mockResolvedValue({
       id: 'r1',
       name: 'Awa Ndong',
@@ -168,7 +172,6 @@ describe('RecipientDetailsSection', () => {
     fireEvent.change(screen.getByLabelText(/Phone Number/i), {
       target: { value: '+24160000000' },
     });
-    fireEvent.click(screen.getByLabelText(/Send updates on WhatsApp/i));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() =>

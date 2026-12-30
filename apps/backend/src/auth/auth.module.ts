@@ -18,7 +18,10 @@ import { AuthGuard } from './auth.guard';
 import { Auth0Service } from './auth0.service';
 import { Auth0ActionsController } from './auth0-actions.controller';
 import { PhoneVerificationController } from './phone-verification.controller';
+import { PhoneGateService } from './phone-gate.service';
 import { PhoneVerificationService } from './phone-verification.service';
+import { SocialAuthController } from './social-auth.controller';
+import { SocialAuthService } from './social-auth.service';
 import { LoginController } from './login.controller';
 import { LoginService } from './login.service';
 import { PermissionService } from './permission.service';
@@ -56,6 +59,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     LoginController,
     Auth0ActionsController,
     PhoneVerificationController,
+    SocialAuthController,
   ],
   providers: [
     AuthGuard,
@@ -66,7 +70,9 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     OtpSendLimiterService,
     AuthAvailabilityLimiterService,
     AuthFlowV2StoreService,
+    PhoneGateService,
     PhoneVerificationService,
+    SocialAuthService,
     PermissionService,
     SignupService,
     SignupAttemptCleanupService,
@@ -89,6 +95,8 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     OtpSendLimiterService,
     AuthAvailabilityLimiterService,
     AuthFlowV2StoreService,
+    PhoneGateService,
+    SocialAuthService,
     RbacModule,
   ],
 })

@@ -23,6 +23,8 @@ interface DiasporaCheckoutBannerProps {
   sendingToSomeoneElse: boolean;
   onSendingToSomeoneElseChange: (value: boolean) => void;
   disabled?: boolean;
+  /** Diaspora orders always go to someone local, so the toggle is on and locked. */
+  recipientRequired?: boolean;
 }
 
 /**
@@ -36,6 +38,7 @@ const DiasporaCheckoutBanner: React.FC<DiasporaCheckoutBannerProps> = ({
   sendingToSomeoneElse,
   onSendingToSomeoneElseChange,
   disabled,
+  recipientRequired = false,
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -94,8 +97,9 @@ const DiasporaCheckoutBanner: React.FC<DiasporaCheckoutBannerProps> = ({
       </Stack>
 
       <GiftToggle
-        checked={sendingToSomeoneElse}
-        disabled={disabled}
+        checked={recipientRequired || sendingToSomeoneElse}
+        disabled={disabled || recipientRequired}
+        locked={recipientRequired}
         onChange={onSendingToSomeoneElseChange}
       />
     </Paper>
@@ -147,10 +151,12 @@ function CountryRoute({
 function GiftToggle({
   checked,
   disabled,
+  locked = false,
   onChange,
 }: {
   checked: boolean;
   disabled?: boolean;
+  locked?: boolean;
   onChange: (value: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -188,10 +194,15 @@ function GiftToggle({
             )}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            {t(
-              'checkout.diaspora.sendingToSomeoneElseHelp',
-              'We will collect their name and phone so they can follow the delivery themselves.'
-            )}
+            {locked
+              ? t(
+                  'checkout.diaspora.recipientRequiredHelp',
+                  'Orders paid from abroad go to someone in the destination country, so we need their name and phone.'
+                )
+              : t(
+                  'checkout.diaspora.sendingToSomeoneElseHelp',
+                  'We will collect their name and phone so they can follow the delivery themselves.'
+                )}
           </Typography>
         </Box>
       }

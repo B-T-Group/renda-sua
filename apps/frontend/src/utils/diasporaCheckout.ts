@@ -29,7 +29,7 @@ export interface RecipientDraft {
 export const EMPTY_RECIPIENT_DRAFT: RecipientDraft = {
   name: '',
   phone: '',
-  notifyWhatsapp: false,
+  notifyWhatsapp: true,
 };
 
 /**
