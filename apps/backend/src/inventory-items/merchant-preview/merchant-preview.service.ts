@@ -6,6 +6,7 @@ import { attachClientPrices } from '../client-price.interceptor';
 import {
   MERCHANT_PREVIEW_CATEGORIES,
   MERCHANT_PREVIEW_LIMIT,
+  normalizePreviewCurrency,
   selectMerchantPreviewItems,
   type MerchantPreviewCandidate,
 } from './merchant-preview.selection';
@@ -165,7 +166,7 @@ export class MerchantPreviewService {
   }
 
   private key(country: string) {
-    return 'merchant-preview:v1:' + (country || 'all');
+    return 'merchant-preview:v2:' + (country || 'all');
   }
 
   private async candidates(
@@ -242,7 +243,10 @@ export class MerchantPreviewService {
       country
     ).map((e) => e.candidate);
     const live = await this.hydrate(initial);
-    if (live.length === initial.length) {
+    if (
+      live.length === initial.length &&
+      initial.every((candidate) => candidate.currency !== undefined)
+    ) {
       return live.map((e) => e.item);
     }
 
@@ -323,6 +327,14 @@ export class MerchantPreviewService {
       )
         continue;
 
+      const currency = normalizePreviewCurrency(row.item.currency);
+      if (
+        !currency ||
+        (candidate.currency !== undefined &&
+          normalizePreviewCurrency(candidate.currency) !== currency)
+      )
+        continue;
+
       attachClientPrices(row);
       const buyerPrice = (row as LiveRow & { client_price?: number })
         .client_price;
@@ -335,7 +347,7 @@ export class MerchantPreviewService {
         continue;
       const price = Number(buyerPrice);
       entries.push({
-        candidate,
+        candidate: { ...candidate, currency },
         item: {
           id: row.id,
           item_id: row.item_id,

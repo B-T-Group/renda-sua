@@ -17,6 +17,7 @@ import {
   StickyMobileCTA,
   TrustMetrics,
 } from '../for-business';
+import MerchantProductPreview from '../for-business/MerchantProductPreview';
 import { useForBusinessPageView } from '../../hooks/useForBusinessTracking';
 
 const ForBusinessPage: React.FC = () => {
@@ -49,6 +50,7 @@ const ForBusinessPage: React.FC = () => {
       <HeroSection />
       <TrustMetrics />
       <BenefitsGrid />
+      <MerchantProductPreview />
       <PromoteSection />
       <ComparisonTable />
       <PricingSection />
