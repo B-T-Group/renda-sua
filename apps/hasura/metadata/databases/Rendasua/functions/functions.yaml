@@ -30,3 +30,4 @@
 - "!include public_catalog_parity_inputs.yaml"
 - "!include public_catalog_photo_scores_map.yaml"
 - "!include public_catalog_photo_queue.yaml"
+- "!include public_claim_boost_promote_nudge.yaml"

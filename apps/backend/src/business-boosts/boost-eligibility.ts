@@ -100,13 +100,47 @@ export async function loadBoostEligibility(
   const business = res?.businesses_by_pk;
   if (!business) throw new NotFoundException('Business not found');
 
-  const rawCountry =
-    business.user?.country ?? business.business_locations?.[0]?.address?.country ?? null;
+  return evaluateBoostEligibility(
+    {
+      ownerCountry: business.user?.country ?? null,
+      locationCountry: business.business_locations?.[0]?.address?.country ?? null,
+      itemCount: Number(res.items_aggregate?.aggregate?.count ?? 0) || 0,
+      supportedPaymentSystems: res.supported_payment_systems ?? [],
+      lastSaleAt: includeDashboard ? res.orders?.[0]?.created_at ?? null : undefined,
+      hasExistingBoosts: includeDashboard ? (res.business_boosts ?? []).length > 0 : undefined,
+    },
+    routing,
+    { includeDashboard, now: options.now }
+  );
+}
+
+export interface BoostEligibilityInputs {
+  /** Owner users.country (first choice). */
+  ownerCountry: string | null | undefined;
+  /** Primary active location address country (fallback). */
+  locationCountry: string | null | undefined;
+  itemCount: number;
+  supportedPaymentSystems: readonly PaymentSystemRow[];
+  /** Dashboard only: latest sale, or null when never sold. */
+  lastSaleAt?: string | null;
+  hasExistingBoosts?: boolean;
+}
+
+/**
+ * Pure boost eligibility rules shared by loadBoostEligibility (one business) and the
+ * promote-nudge job (batched candidates), so both always apply the same rule.
+ */
+export function evaluateBoostEligibility(
+  input: BoostEligibilityInputs,
+  routing: Pick<PaymentRoutingService, 'countrySupportsBoostPayments'>,
+  options: { includeDashboard?: boolean; now?: Date } = {}
+): BoostEligibility {
+  const rawCountry = input.ownerCountry ?? input.locationCountry ?? null;
   const country = isoCountryCode(rawCountry);
-  const itemCount = Number(res.items_aggregate?.aggregate?.count ?? 0) || 0;
+  const itemCount = Number(input.itemCount ?? 0) || 0;
   const paymentSupported = routing.countrySupportsBoostPayments(
     country,
-    res.supported_payment_systems ?? []
+    input.supportedPaymentSystems
   );
 
   const reasons: BoostIneligibleReason[] = [];
@@ -122,9 +156,9 @@ export async function loadBoostEligibility(
     country,
     paymentSupported,
   };
-  if (!includeDashboard) return result;
+  if (options.includeDashboard !== true) return result;
 
-  const rawSale = res.orders?.[0]?.created_at ?? null;
+  const rawSale = input.lastSaleAt ?? null;
   const saleTime = rawSale ? Date.parse(rawSale) : NaN;
   const now = (options.now ?? new Date()).getTime();
   const hasSale = Number.isFinite(saleTime);
@@ -134,7 +168,7 @@ export async function loadBoostEligibility(
     lastSaleAt: hasSale ? rawSale : null,
     daysSinceLastSale: hasSale ? Math.max(0, Math.floor((now - saleTime) / DAY_MS)) : null,
     suggestPromoteNoRecentSales: eligible && !recentSale,
-    hasExistingBoosts: (res.business_boosts ?? []).length > 0,
+    hasExistingBoosts: input.hasExistingBoosts === true,
   };
 }
 
