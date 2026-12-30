@@ -12,6 +12,8 @@ import { capturePostHogEvent } from '../../utils/posthog';
 export interface SocialAuthButtonsProps {
   surface: 'login' | 'signup';
   intent?: string;
+  /** Business activities chosen before signup (store, restaurant, rentals). */
+  activities?: string[];
   referralCode?: string;
   returnTo?: string;
   disabled?: boolean;
@@ -47,6 +49,7 @@ const AppleIcon: React.FC = () => (
 export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
   surface,
   intent,
+  activities,
   referralCode,
   returnTo,
   disabled = false,
@@ -81,6 +84,7 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
     const url = buildWebSocialStartUrl({
       provider,
       intent,
+      activities,
       referralCode,
       returnTo,
       surface,

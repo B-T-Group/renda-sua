@@ -40,7 +40,7 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
       'business.referralAgentCode',
       'business.website',
     ],
-    isEnabled: () => true,
+    isEnabled: (ctx) => !ctx.skipPersonas,
   },
   {
     id: 'agentFocus',
@@ -73,7 +73,7 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
     subtitleDefault:
       'Your answer determines your commission and where customers find you.',
     fields: ['isRestaurant'],
-    isEnabled: (ctx) => ctx.personas.includes('business'),
+    isEnabled: (ctx) => ctx.personas.includes('business') && !ctx.skipRestaurant,
   },
   {
     id: 'commissionModel',

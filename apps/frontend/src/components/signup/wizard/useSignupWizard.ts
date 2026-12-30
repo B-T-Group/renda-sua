@@ -27,6 +27,11 @@ import {
 import { loadSignupDraft, useSignupDraft } from './useSignupDraft';
 import { useMarket } from '../../../contexts/MarketContext';
 import { resolveTypedStoreAddress } from '../../../utils/resolveTypedStoreAddress';
+import {
+  loadPresignup,
+  mainInterestForActivities,
+  restaurantAnswerForActivities,
+} from '../presignup/presignupStorage';
 
 function isValidEmailFormat(email: string): boolean {
   const s = email.trim();
@@ -87,6 +92,7 @@ export function useSignupWizard({
   );
 
   const draft = useMemo(() => loadSignupDraft(), []);
+  const presignup = useMemo(() => loadPresignup(), []);
 
   const defaultValues = useMemo((): SignupFormValues => {
     if (draft?.values) {
@@ -142,6 +148,30 @@ export function useSignupWizard({
     };
   }, [draft, signupIntent]);
 
+  const initialValues = useMemo((): SignupFormValues => {
+    if (!presignup) return defaultValues;
+    const isBusiness = presignup.role === 'business';
+    const activities = isBusiness ? presignup.activities : [];
+    const impliedRestaurant = restaurantAnswerForActivities(activities);
+    return {
+      ...defaultValues,
+      personas: [presignup.role],
+      business: {
+        ...defaultValues.business,
+        name: isBusiness && presignup.businessName.trim()
+          ? presignup.businessName.trim()
+          : defaultValues.business.name,
+        mainInterest: activities.length
+          ? mainInterestForActivities(activities)
+          : defaultValues.business.mainInterest,
+        referralAgentCode:
+          presignup.referralCode.trim() || defaultValues.business.referralAgentCode,
+      },
+      isRestaurant:
+        impliedRestaurant !== null ? impliedRestaurant : defaultValues.isRestaurant,
+    };
+  }, [defaultValues, presignup]);
+
   const [activeStepId, setActiveStepId] = useState<WizardStepId>(() => {
     const restored = draft?.activeStepId;
     if (restored && VALID_STEP_IDS.has(restored)) {
@@ -162,7 +192,7 @@ export function useSignupWizard({
 
   const form = useForm<SignupFormValues>({
     mode: 'onTouched',
-    defaultValues,
+    defaultValues: initialValues,
     shouldUnregister: false,
     resolver,
   });
@@ -216,8 +246,13 @@ export function useSignupWizard({
         personas,
         country,
         countryConfig,
+        skipPersonas:
+          Boolean(presignup) &&
+          (!personas.includes('business') || Boolean(presignup?.businessName.trim())),
+        skipRestaurant:
+          restaurantAnswerForActivities(presignup?.activities ?? []) !== null,
       }),
-    [personas, country, countryConfig]
+    [personas, country, countryConfig, presignup]
   );
 
   useEffect(() => {

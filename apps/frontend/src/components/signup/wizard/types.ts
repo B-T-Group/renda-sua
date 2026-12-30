@@ -76,6 +76,10 @@ export interface StepContext {
   country: string;
   countryConfig?: CountryOnboardingUi | null;
   flags?: Record<string, boolean>;
+  /** Role (and business name) already chosen before signup: skip "How do you want to start?". */
+  skipPersonas?: boolean;
+  /** Restaurant answer implied by the pre-signup activities: skip the restaurant question. */
+  skipRestaurant?: boolean;
 }
 
 export const DEFAULT_SIGNUP_VALUES: SignupFormValues = {
