@@ -11,14 +11,22 @@ import {
   Typography,
   Box,
   MenuItem,
+  Alert,
   Select,
   FormControl,
   InputLabel,
 } from '@mui/material';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import PhoneInput from '../common/PhoneInput';
 import type { SavedRecipient, CreateRecipientDto, UpdateRecipientDto } from '../../hooks/useRecipients';
+import { useSupportedCountries } from '../../hooks/useSupportedCountries';
+import { normalizeCountryIso } from '../../utils/diasporaCheckout';
+
+/** Mobile Money markets recipients can live in; used while the country list loads. */
+const DEFAULT_RECIPIENT_COUNTRIES = ['CM', 'GA', 'TG'];
+const DEFAULT_RECIPIENT_COUNTRY = 'GA';
+
 
 interface RecipientFormDialogProps {
   open: boolean;
@@ -26,12 +34,38 @@ interface RecipientFormDialogProps {
   onSave: (data: CreateRecipientDto | UpdateRecipientDto) => void;
   recipient?: SavedRecipient | null;
   loading?: boolean;
+  /** Delivery country at checkout: preselects and locks the recipient country. */
+  fulfillmentCountry?: string | null;
+  /** Shown inside the dialog when saving failed. */
+  errorMessage?: string | null;
 }
 
-const SUPPORTED_COUNTRIES = [
-  { code: 'GA', name: 'Gabon' },
-  { code: 'CM', name: 'Cameroon' },
-];
+export function recipientCountryOptions(
+  countries: Array<{
+    code: string;
+    name: string;
+    serviceStatus?: string;
+    supportedPaymentMethods?: string[];
+  }>
+): Array<{ code: string; name: string }> {
+  const capable = countries.filter((c) => {
+    const code = c.code?.trim().toUpperCase();
+    if (!code || !DEFAULT_RECIPIENT_COUNTRIES.includes(code)) return false;
+    const active = (c.serviceStatus ?? 'active').toLowerCase() === 'active';
+    const hasMoMo = (c.supportedPaymentMethods ?? []).some((m) => m !== 'stripe');
+    return active || hasMoMo;
+  });
+  const codes = capable.length
+    ? DEFAULT_RECIPIENT_COUNTRIES.filter((code) =>
+        capable.some((c) => c.code.trim().toUpperCase() === code)
+      )
+    : DEFAULT_RECIPIENT_COUNTRIES;
+  return codes.map((code) => ({
+    code,
+    name:
+      countries.find((c) => c.code?.trim().toUpperCase() === code)?.name ?? code,
+  }));
+}
 
 const RecipientFormDialog: React.FC<RecipientFormDialogProps> = ({
   open,
@@ -39,12 +73,28 @@ const RecipientFormDialog: React.FC<RecipientFormDialogProps> = ({
   onSave,
   recipient,
   loading,
+  fulfillmentCountry,
+  errorMessage,
 }) => {
-  const { t } = useTranslation();
-  const [country, setCountry] = useState('GA');
+  const { t, i18n } = useTranslation();
+  const { countries } = useSupportedCountries();
+  const lockedCountry = normalizeCountryIso(fulfillmentCountry) || null;
+  const options = useMemo(() => {
+    const list = recipientCountryOptions(countries);
+    if (lockedCountry && !list.some((c) => c.code === lockedCountry)) {
+      return [...list, { code: lockedCountry, name: lockedCountry }];
+    }
+    return list;
+  }, [countries, lockedCountry]);
+  const initialCountry =
+    lockedCountry ??
+    (options.some((c) => c.code === DEFAULT_RECIPIENT_COUNTRY)
+      ? DEFAULT_RECIPIENT_COUNTRY
+      : options[0]?.code ?? DEFAULT_RECIPIENT_COUNTRY);
+  const [country, setCountry] = useState(initialCountry);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [notifyWhatsapp, setNotifyWhatsapp] = useState(false);
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
 
   useEffect(() => {
     if (recipient) {
@@ -53,12 +103,20 @@ const RecipientFormDialog: React.FC<RecipientFormDialogProps> = ({
       setPhone(recipient.phone);
       setNotifyWhatsapp(recipient.notify_whatsapp);
     } else {
-      setCountry('GA');
+      setCountry(initialCountry);
       setName('');
       setPhone('');
-      setNotifyWhatsapp(false);
+      setNotifyWhatsapp(true);
     }
-  }, [recipient, open]);
+  }, [recipient, open, initialCountry]);
+
+  const countryLabel = (code: string, name: string) => {
+    try {
+      return new Intl.DisplayNames([i18n.language], { type: 'region' }).of(code) ?? name;
+    } catch {
+      return name;
+    }
+  };
 
   const handleSave = () => {
     if (recipient) {
@@ -88,6 +146,7 @@ const RecipientFormDialog: React.FC<RecipientFormDialogProps> = ({
       </DialogTitle>
       <DialogContent>
         <Stack spacing={3} sx={{ mt: 1 }}>
+          {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
           {!recipient && (
             <FormControl fullWidth>
               <InputLabel>{t('recipients.country', 'Country')}</InputLabel>
@@ -95,10 +154,11 @@ const RecipientFormDialog: React.FC<RecipientFormDialogProps> = ({
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
                 label={t('recipients.country', 'Country')}
+                disabled={loading || Boolean(lockedCountry)}
               >
-                {SUPPORTED_COUNTRIES.map((c) => (
+                {options.map((c) => (
                   <MenuItem key={c.code} value={c.code}>
-                    {c.name} ({c.code})
+                    {countryLabel(c.code, c.name)} ({c.code})
                   </MenuItem>
                 ))}
               </Select>
@@ -120,6 +180,8 @@ const RecipientFormDialog: React.FC<RecipientFormDialogProps> = ({
             onChange={(value) => setPhone(value || '')}
             label={t('recipients.phone', 'Phone Number')}
             defaultCountry={country}
+            country={recipient ? undefined : country}
+            disableCountrySelect={!recipient}
             disabled={loading || !!recipient}
           />
 

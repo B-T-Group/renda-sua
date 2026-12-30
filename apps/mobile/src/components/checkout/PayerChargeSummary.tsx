@@ -57,7 +57,10 @@ export function PayerChargeSummary({
           variant="bodySmall"
           style={[styles.disclaimerText, { color: colors.text.secondary }]}
         >
-          {t('diaspora.fxDisclaimer', 'Estimate only. Your bank sets the final exchange rate.')}
+          {t(
+            'diaspora.fxDisclaimer',
+            'Estimate only. Your card is charged in the merchant currency and your bank sets the final rate.'
+          )}
         </Text>
       </View>
     </View>

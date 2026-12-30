@@ -266,7 +266,7 @@ describe('WhatsAppRecipientCompleteService', () => {
     expect(result.message).toContain('support');
   });
 
-  it('tells an English recipient the problem report is on hold', async () => {
+  it('tells an English recipient support is reviewing the problem report', async () => {
     hasura.executeQuery
       .mockResolvedValueOnce({
         notification_events: [{ entity_id: 'order-1' }],
@@ -291,7 +291,7 @@ describe('WhatsAppRecipientCompleteService', () => {
     });
 
     expect(result.message).toContain('ORD-9');
-    expect(result.message).toContain('on hold');
+    expect(result.message).toContain('support team is reviewing');
     expect(result.message).not.toContain('could not be completed');
   });
 });

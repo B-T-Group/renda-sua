@@ -23,6 +23,7 @@ export type NotificationType =
   | 'wallet.purchase_credit.granted'
   | 'order.created'
   | 'order.status.changed'
+  | 'order.recipient.unreachable'
   | 'order.offer'
   | 'order.offer.cancelled'
   | 'order.no_agent'

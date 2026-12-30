@@ -17650,6 +17650,7 @@ export class OrdersService {
       recipient: recipientData,
       sendingToSomeoneElse: orderData.sending_to_someone_else,
       fulfillmentCountry,
+      isDiaspora: railResolution.isDiaspora,
     });
 
     // Checked before the phone and wallet rules below, which all assume a

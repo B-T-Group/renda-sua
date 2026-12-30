@@ -212,6 +212,44 @@ describe('resolveOrderRecipient', () => {
   });
 });
 
+describe('diaspora recipient requirement', () => {
+  it('requires a recipient on a diaspora order even when not flagged', () => {
+    expect.assertions(1);
+    try {
+      resolveOrderRecipient({ fulfillmentCountry: 'CM', isDiaspora: true });
+    } catch (error: any) {
+      expect(error.getResponse().error).toBe(
+        DIASPORA_ERROR_CODES.recipientContactRequired
+      );
+    }
+  });
+
+  it('rejects a recipient phone from another country', () => {
+    expect.assertions(1);
+    try {
+      resolveOrderRecipient({
+        fulfillmentCountry: 'CM',
+        isDiaspora: true,
+        recipient: { name: 'Awa Ndong', phone: '+24177123456' },
+      });
+    } catch (error: any) {
+      expect(error.getResponse().error).toBe(
+        DIASPORA_ERROR_CODES.recipientPhoneCountryMismatch
+      );
+    }
+  });
+
+  it('accepts a local recipient phone on a diaspora order', () => {
+    const actual = resolveOrderRecipient({
+      fulfillmentCountry: 'CM',
+      isDiaspora: true,
+      recipient: { name: 'Awa Ndong', phone: '677123456' },
+    });
+    expect(actual.recipient_phone).toBe('+237677123456');
+    expect(actual.is_third_party_recipient).toBe(true);
+  });
+});
+
 describe('trustedPayerCountry', () => {
   it('refuses a local spoof when the profile is already diaspora', () => {
     expect(

@@ -478,6 +478,9 @@ export const PlaceOrderPage = lazy(() =>
   import('../components/pages/PlaceOrderPage')
 );
 export const Profile = lazy(() => import('../components/pages/Profile'));
+export const SavedRecipientsPage = lazy(
+  () => import('../components/pages/SavedRecipientsPage')
+);
 export const NotificationPreferencesPage = lazy(
   () => import('../components/pages/NotificationPreferencesPage')
 );

@@ -40,17 +40,27 @@ import {
   type CreateRecipientDto,
   type UpdateRecipientDto,
 } from '../../hooks/useRecipients';
-import RecipientFormDialog from '../dialogs/RecipientFormDialog';
+import RecipientFormDialog, {
+  recipientCountryOptions,
+} from '../dialogs/RecipientFormDialog';
+import { useSupportedCountries } from '../../hooks/useSupportedCountries';
 
-const SUPPORTED_COUNTRIES = [
-  { code: '', name: 'All Countries' },
-  { code: 'GA', name: 'Gabon' },
-  { code: 'CM', name: 'Cameroon' },
-];
 
 const SavedRecipientsPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [countryFilter, setCountryFilter] = useState('');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { countries } = useSupportedCountries();
+  const countryOptions = recipientCountryOptions(countries);
+  const countryLabel = (code: string, name: string) => {
+    try {
+      return (
+        new Intl.DisplayNames([i18n.language], { type: 'region' }).of(code) ?? name
+      );
+    } catch {
+      return name;
+    }
+  };
   const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [selectedRecipient, setSelectedRecipient] = useState<SavedRecipient | null>(null);
@@ -61,11 +71,13 @@ const SavedRecipientsPage: React.FC = () => {
   const deleteMutation = useDeleteRecipient();
 
   const handleAdd = () => {
+    setSaveError(null);
     setSelectedRecipient(null);
     setFormDialogOpen(true);
   };
 
   const handleEdit = (recipient: SavedRecipient) => {
+    setSaveError(null);
     setSelectedRecipient(recipient);
     setFormDialogOpen(true);
   };
@@ -76,6 +88,7 @@ const SavedRecipientsPage: React.FC = () => {
   };
 
   const handleSave = async (data: CreateRecipientDto | UpdateRecipientDto) => {
+    setSaveError(null);
     try {
       if (selectedRecipient) {
         await updateMutation.mutateAsync({
@@ -88,6 +101,12 @@ const SavedRecipientsPage: React.FC = () => {
       setFormDialogOpen(false);
     } catch (error) {
       console.error('Failed to save recipient:', error);
+      setSaveError(
+        t(
+          'recipients.saveError',
+          'We could not save this recipient. Check the details and try again.'
+        )
+      );
     }
   };
 
@@ -120,7 +139,7 @@ const SavedRecipientsPage: React.FC = () => {
             {t('recipients.title', 'Saved Recipients')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {t('recipients.subtitle', 'Manage your saved recipients for diaspora orders')}
+            {t('recipients.subtitle', 'Manage the people who receive orders you send to them')}
           </Typography>
         </Box>
         <Button
@@ -140,9 +159,10 @@ const SavedRecipientsPage: React.FC = () => {
           size="small"
           sx={{ minWidth: 150 }}
         >
-          {SUPPORTED_COUNTRIES.map((c) => (
+          <MenuItem value="">{t('recipients.allCountries', 'All countries')}</MenuItem>
+          {countryOptions.map((c) => (
             <MenuItem key={c.code} value={c.code}>
-              {c.name}
+              {countryLabel(c.code, c.name)}
             </MenuItem>
           ))}
         </Select>
@@ -258,10 +278,14 @@ const SavedRecipientsPage: React.FC = () => {
 
       <RecipientFormDialog
         open={formDialogOpen}
-        onClose={() => setFormDialogOpen(false)}
+        onClose={() => {
+          setFormDialogOpen(false);
+          setSaveError(null);
+        }}
         onSave={handleSave}
         recipient={selectedRecipient}
         loading={createMutation.isPending || updateMutation.isPending}
+        errorMessage={saveError}
       />
 
       <Dialog

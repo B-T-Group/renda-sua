@@ -8,6 +8,7 @@ import {
     Logout,
     Menu,
     MoreVert,
+    People,
     Person,
     ShoppingCart,
     Storefront,
@@ -735,6 +736,23 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 <ListItemText primary={t('auth.profile', 'Profile')} />
               </ListItemButton>
             </ListItem>
+            {userType === 'client' && (
+              <ListItem disablePadding>
+                <ListItemButton
+                  component={RouterLink}
+                  to="/profile/recipients"
+                  onClick={handleDrawerToggle}
+                  sx={{ borderRadius: 1, mx: 1 }}
+                >
+                  <ListItemIcon>
+                    <People />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={t('nav.manageRecipients', 'Saved recipients')}
+                  />
+                </ListItemButton>
+              </ListItem>
+            )}
             {personas
               .filter((p) => p !== userType || isDelegationContext)
               .map((p) => (
@@ -1209,6 +1227,20 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                       </ListItemIcon>
                       {t('auth.profile')}
                     </MenuItem>
+
+                    {userType === 'client' && (
+                      <MenuItem
+                        component={RouterLink}
+                        to="/profile/recipients"
+                        onClick={handleUserMenuClose}
+                        sx={{ py: 1.5 }}
+                      >
+                        <ListItemIcon>
+                          <People fontSize="small" />
+                        </ListItemIcon>
+                        {t('nav.manageRecipients', 'Saved recipients')}
+                      </MenuItem>
+                    )}
 
                     <MenuItem
                       component={RouterLink}
