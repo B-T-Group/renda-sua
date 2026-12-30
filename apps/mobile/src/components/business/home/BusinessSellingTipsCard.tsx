@@ -90,7 +90,7 @@ type Props = {
 
 /**
  * "Selling tips" on business Home: one compact card that pages through tips
- * (arrows or swipe). Each tip opens the real feature in one tap and can be
+ * (previous/next arrows). Each tip opens the real feature in one tap and can be
  * dismissed ("Got it"), remembered on this device per business. Uses only data
  * Home already loads (aggregates, profile, flags); no extra request.
  */
