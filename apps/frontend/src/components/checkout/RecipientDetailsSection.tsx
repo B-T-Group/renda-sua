@@ -42,6 +42,7 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [formDialogOpen, setFormDialogOpen] = useState(false);
   const createMutation = useCreateRecipient();
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const hasSelectedRecipient = Boolean(
     recipient.name.trim() && recipient.phone.trim()
@@ -62,6 +63,7 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
   };
 
   const handleSaveNewRecipient = async (data: CreateRecipientDto) => {
+    setSaveError(null);
     try {
       const saved = await createMutation.mutateAsync(data);
       onChange({
@@ -74,6 +76,12 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
       setFormDialogOpen(false);
     } catch (error) {
       console.error('Failed to create recipient:', error);
+      setSaveError(
+        t(
+          'recipients.saveError',
+          'We could not save this recipient. Check the details and try again.'
+        )
+      );
     }
   };
 
@@ -87,10 +95,21 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
         <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 0.5 }}>
           {t('checkout.recipient.title', 'Who is receiving this order?')}
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
           {t(
             'checkout.recipient.subtitle',
-            'They get tracking updates by text — no Rendasua account needed.'
+            'They get order updates on WhatsApp, or by text if WhatsApp is not available. No Rendasua account needed.'
+          )}
+        </Typography>
+        <Typography
+          variant="body2"
+          fontWeight={600}
+          sx={{ mb: 2 }}
+          data-testid="recipient-whatsapp-note"
+        >
+          {t(
+            'checkout.recipient.whatsappNote',
+            'The recipient should be on WhatsApp to receive order updates.'
           )}
         </Typography>
 
@@ -165,7 +184,7 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
             <Alert severity="info" icon={<Lock fontSize="inherit" />}>
               {t(
                 'checkout.recipient.pinNotice',
-                'The recipient gets tracking updates by text. You can still follow the order here.'
+                'The recipient gets order updates on WhatsApp, or by text if WhatsApp is not available. You can still follow the order here.'
               )}
             </Alert>
           </Box>
@@ -181,10 +200,15 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
 
       <RecipientFormDialog
         open={formDialogOpen}
-        onClose={() => setFormDialogOpen(false)}
+        onClose={() => {
+          setFormDialogOpen(false);
+          setSaveError(null);
+        }}
         onSave={handleSaveNewRecipient}
         recipient={null}
         loading={createMutation.isPending}
+        fulfillmentCountry={fulfillmentCountry}
+        errorMessage={saveError}
       />
     </Card>
   );
