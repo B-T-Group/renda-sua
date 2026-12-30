@@ -20,6 +20,13 @@ export type SignupParams = {
   preselectedMainInterest?: 'sell_items' | 'rent_items';
   /** With the business persona: first location should be created as a restaurant. */
   preselectedRestaurant?: boolean;
+  /** Choices made in the redesigned pre-signup flow. */
+  presignup?: {
+    role: 'client' | 'business' | 'agent';
+    activities: Array<'store' | 'restaurant' | 'rentals'>;
+    businessName: string;
+    referralCode: string;
+  };
   /** Attribution source for analytics. */
   source?: 'onboarding' | 'hero' | 'nudge' | 'organic';
 };

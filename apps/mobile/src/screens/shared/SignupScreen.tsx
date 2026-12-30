@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { looksLikeWebsite } from '../../utils/businessWebsite';
 import { observer } from 'mobx-react-lite';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -13,8 +12,10 @@ import type { CountryCode } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
-import { SignupBackdrop } from '../../components/signup/SignupBackdrop';
-import { MobileSocialAuthButtons } from '../../components/auth/MobileSocialAuthButtons';
+import {
+  mainInterestForActivities,
+  restaurantAnswerForActivities,
+} from './onboarding/PreSignupFlowScreen';
 import { ContactStep } from '../../components/signup/steps/ContactStep';
 import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
@@ -87,6 +88,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const preselectedPersona = route.params?.preselectedPersona;
   const preselectedMainInterest = route.params?.preselectedMainInterest;
   const preselectedRestaurant = route.params?.preselectedRestaurant;
+  const presignup = route.params?.presignup;
   const signupSource = route.params?.source ?? 'organic';
 
   const [values, setValues] = useState<SignupWizardValues>(() => {
@@ -135,7 +137,35 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     goBack,
     goToStepId,
     setStepIndex,
-  } = useSignupWizard(values);
+  } = useSignupWizard(values, {
+    skipPersonas:
+      Boolean(presignup) &&
+      (!values.personas.includes('business') || Boolean(presignup?.businessName.trim())),
+    skipRestaurant:
+      restaurantAnswerForActivities(presignup?.activities ?? []) !== null,
+  });
+
+  // Apply the choices made in the pre-signup flow (role, activities, business name, referral).
+  useEffect(() => {
+    if (!presignup) return;
+    setValues((prev) => {
+      const isBusiness = presignup.role === 'business';
+      const restaurant = restaurantAnswerForActivities(presignup.activities);
+      return {
+        ...prev,
+        personas: [presignup.role],
+        isRestaurant: restaurant !== null ? restaurant : prev.isRestaurant,
+        business: {
+          ...prev.business,
+          name: isBusiness && presignup.businessName.trim() ? presignup.businessName.trim() : prev.business.name,
+          mainInterest: isBusiness && presignup.activities.length
+            ? mainInterestForActivities(presignup.activities)
+            : prev.business.mainInterest,
+          referralAgentCode: presignup.referralCode.trim() || prev.business.referralAgentCode,
+        },
+      };
+    });
+  }, [presignup]);
 
   useEffect(() => {
     let active = true;
@@ -322,7 +352,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const canAdvanceFromPersonas = useMemo(() => {
     if (values.personas.length === 0) return false;
     if (values.personas.includes('business') && !values.business.name.trim()) return false;
-    if (values.personas.includes('business') && !looksLikeWebsite(values.business.website ?? '')) return false;
     return true;
   }, [values.personas, values.business.name, values.business.website]);
 
@@ -510,7 +539,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
       }
     }
 
-    const payload = buildSignupPayload({ values, phoneE164, skipWorkingHours });
+    const payload = buildSignupPayload({ values, phoneE164, skipWorkingHours, signupActivities: presignup?.activities });
     const primaryPersona = legacyUserTypeFromPersonas(values.personas);
     const trimmedEmail = values.contact.email.trim().toLowerCase();
     const hasPhone = Boolean(phoneE164);
@@ -612,7 +641,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: SIGNUP_CANVAS }]}>
-      <SignupBackdrop />
       <View
         style={[
           styles.topBar,
@@ -693,7 +721,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
             <>
               {activeStepId === 'contact' ? (
                 <>
-                  <MobileSocialAuthButtons surface="signup" />
                   <ContactStep
                   country={values.country}
                   countryLabel={countryLabel}
@@ -735,15 +762,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                   onTogglePersona={togglePersona}
                   onChangeBusinessName={(name) =>
                     setValues((prev) => ({ ...prev, business: { ...prev.business, name } }))
-                  }
-                  businessWebsite={values.business.website ?? ''}
-                  businessWebsiteError={
-                    looksLikeWebsite(values.business.website ?? '')
-                      ? null
-                      : t('auth.signupFlow.businessWebsiteInvalid', 'Enter a valid website, for example myremih.com')
-                  }
-                  onChangeBusinessWebsite={(website) =>
-                    setValues((prev) => ({ ...prev, business: { ...prev.business, website } }))
                   }
                   onChangeReferralAgentCode={(referralAgentCode) =>
                     setValues((prev) => ({

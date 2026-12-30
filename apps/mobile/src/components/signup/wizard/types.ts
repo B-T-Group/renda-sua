@@ -56,6 +56,8 @@ export interface SignupWizardValues {
 
 export interface StepContext {
   personas: SignupStartPersona[];
+  skipPersonas?: boolean;
+  skipRestaurant?: boolean;
 }
 
 export interface WizardStepMeta {

@@ -11,6 +11,8 @@ export interface BuildSignupPayloadInput {
   phoneE164: string | null;
   /** When true ("Set later"), omits operating_hours from store_location. */
   skipWorkingHours?: boolean;
+  /** Activities chosen before signup (store, restaurant, rentals). */
+  signupActivities?: Array<'store' | 'restaurant' | 'rentals'>;
 }
 
 /** Maps wizard values to Nest signup/start DTO (country + store_location). */
@@ -18,6 +20,7 @@ export function buildSignupPayload({
   values,
   phoneE164,
   skipWorkingHours = false,
+  signupActivities,
 }: BuildSignupPayloadInput): SignupStartPayload {
   const personas = [...new Set(values.personas)];
   const hasBusiness = personas.includes('business');
@@ -34,6 +37,9 @@ export function buildSignupPayload({
     profile: {
       name: hasBusiness ? values.business.name.trim() : undefined,
       main_interest: hasBusiness ? values.business.mainInterest : undefined,
+      ...(hasBusiness && signupActivities?.length
+        ? { signup_activities: signupActivities }
+        : {}),
       vehicle_type_id: personas.includes('agent') ? 'other' : undefined,
       agent_focus: personas.includes('agent')
         ? values.agentFocus || 'both'
@@ -68,10 +74,6 @@ export function buildSignupPayload({
     payload.referral_agent_code = trimmedReferral.toUpperCase();
   }
 
-  const trimmedWebsite = (values.business.website ?? '').trim();
-  if (hasBusiness && trimmedWebsite) {
-    payload.website = trimmedWebsite;
-  }
 
   return payload;
 }

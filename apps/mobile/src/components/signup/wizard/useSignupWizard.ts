@@ -6,12 +6,17 @@ import type {
   WizardStepMeta,
 } from './types';
 
-export function useSignupWizard(values: SignupWizardValues) {
+export function useSignupWizard(
+  values: SignupWizardValues,
+  options?: { skipPersonas?: boolean; skipRestaurant?: boolean }
+) {
+  const skipPersonas = Boolean(options?.skipPersonas);
+  const skipRestaurant = Boolean(options?.skipRestaurant);
   const [stepIndex, setStepIndex] = useState(0);
 
   const steps = useMemo(
-    () => buildSteps({ personas: values.personas }),
-    [values.personas]
+    () => buildSteps({ personas: values.personas, skipPersonas, skipRestaurant }),
+    [values.personas, skipPersonas, skipRestaurant]
   );
 
   useEffect(() => {
