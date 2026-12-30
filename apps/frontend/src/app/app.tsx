@@ -299,6 +299,7 @@ function App() {
               element={<Navigate to={isAuthenticated ? '/?openApp=1' : '/'} replace />}
             />
             <Route path="/auth/otp" element={<LazyPages.OtpAuthPage />} />
+            <Route path="/auth/social-result" element={<SocialAuthResultPage />} />
             <Route path="/signup" element={<LazyPages.SignupPage />} />
             <Route
               path="/invite/:token"
@@ -1372,6 +1373,7 @@ function App() {
             {/* Unknown paths: same persona rules as home */}
             <Route path="*" element={<LazyPages.NotFoundPage />} />
               </Routes>
+          <PhoneGateDialog />
               </AgentContractLock>
             </Suspense>
           </Container>
@@ -1441,3 +1443,4 @@ function App() {
 }
 
 export default App;
+
