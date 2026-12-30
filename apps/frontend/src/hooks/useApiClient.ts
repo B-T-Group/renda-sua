@@ -188,13 +188,19 @@ export const useApiClient = (): AxiosInstance => {
 
         // Handle 401 Unauthorized errors (only for authenticated users)
         if (error.response?.status === 401 && isAuthenticated) {
+          const originalRequest = error.config as (typeof error.config & { _retriedAfterRefresh?: boolean }) | undefined;
+          if (originalRequest?._retriedAfterRefresh) {
+            console.error('Request still unauthorized after one token refresh');
+            await logout();
+            return Promise.reject(error);
+          }
           console.log('Token expired, attempting refresh...');
           try {
             const newToken = await handleTokenRefresh();
 
-            // Retry the original request with new token
-            const originalRequest = error.config;
+            // Retry the original request once with the refreshed token.
             if (originalRequest && newToken) {
+              originalRequest._retriedAfterRefresh = true;
               originalRequest.headers.Authorization = `Bearer ${newToken}`;
               applyActiveContextHeaders(originalRequest.headers, newToken);
               return instance.request(originalRequest);
@@ -218,6 +224,7 @@ export const useApiClient = (): AxiosInstance => {
     handleTokenRefresh,
     getValidToken,
     getAccessToken,
+    logout,
   ]);
 
   return apiClient;
