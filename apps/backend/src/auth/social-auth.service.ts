@@ -11,6 +11,7 @@ import { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { SiteEventsService } from '../site-events/site-events.service';
 import type { PersonaId } from '../users/persona.types';
+import { PlatformRoles } from '../rbac/platform-permissions';
 import { randomBytes } from 'crypto';
 import { emitAuthSiteEvent } from './auth-site-events.helper';
 import type { ClientPlatform } from './platform.decorator';
@@ -205,6 +206,21 @@ const GQL_INSERT_IDENTITY = `
       on_conflict: {
         constraint: user_auth_identities_provider_sub_uidx
         update_columns: [auth0_user_id, email, updated_at]
+      }
+    ) {
+      id
+      user_id
+    }
+  }
+`;
+
+const GQL_INSERT_NEW_IDENTITY = `
+  mutation InsertNewUserAuthIdentity($object: user_auth_identities_insert_input!) {
+    insert_user_auth_identities_one(
+      object: $object
+      on_conflict: {
+        constraint: user_auth_identities_provider_sub_uidx
+        update_columns: []
       }
     ) {
       id
@@ -973,10 +989,79 @@ export class SocialAuthService {
       }
     }
 
-    // 2. Verified non-relay email matches an existing account -> require OTP link (NEVER auto-link)
+    // 2. Verified non-relay email matches an existing account -> auto-link only if both emails are verified and the account is not an admin.
     if (email && emailVerified && !isPrivateRelay) {
       const existingUser = await this.findUserByEmail(email);
       if (existingUser) {
+        if (
+          !existingIdentity &&
+          claims.email &&
+          (await this.canAutoLinkVerifiedEmail(existingUser, identity))
+        ) {
+          const linked = await this.upsertUserIdentity(
+            existingUser.id,
+            identity,
+            true
+          );
+          if (!linked) {
+            throw new HttpException(
+              {
+                success: false,
+                code: 'IDENTITY_CONFLICT',
+                error:
+                  'This sign-in is already linked to an account. Please sign in again.',
+              },
+              HttpStatus.CONFLICT
+            );
+          }
+          this.logger.log(
+            JSON.stringify({
+              event: 'auth_social_auto_linked',
+              audit: true,
+              userId: existingUser.id,
+              provider,
+              platform: input.platform,
+              reason: 'verified_email_match',
+            })
+          );
+          const refreshed = await this.syncAuth0MetadataAndRefresh(
+            existingUser.id,
+            identity.auth0UserId,
+            identity
+          );
+          emitAuthSiteEvent(
+            this.siteEvents,
+            'auth_link_completed',
+            input.platform,
+            {
+              provider,
+              channel: 'email',
+              method: 'auto_verified_email',
+              surface: input.surface,
+            },
+            {
+              viewerType: 'authenticated',
+              viewerId: existingUser.id,
+              jwtVerified: true,
+            }
+          );
+          emitAuthSiteEvent(
+            this.siteEvents,
+            'auth_social_completed',
+            input.platform,
+            { provider, outcome: 'signed_in', surface: input.surface },
+            {
+              viewerType: 'authenticated',
+              viewerId: existingUser.id,
+              jwtVerified: true,
+            }
+          );
+          return {
+            status: 'signed_in' as const,
+            user: existingUser,
+            tokens: refreshed,
+          };
+        }
         const availableChannels: Array<'email' | 'sms'> = [];
         if (existingUser.email) availableChannels.push('email');
         if (existingUser.phone_number) availableChannels.push('sms');
@@ -1135,16 +1220,113 @@ export class SocialAuthService {
     };
   }
 
+  private async canAutoLinkVerifiedEmail(
+    existingUser: UserLookupRow,
+    identity: SocialPendingIdentity
+  ): Promise<boolean> {
+    const email = (identity.email || '').trim().toLowerCase();
+    if (
+      !email ||
+      identity.emailVerified !== true ||
+      identity.isPrivateRelay ||
+      isApplePrivateRelayEmail(email) ||
+      !identity.providerSub
+    ) {
+      return false;
+    }
+    try {
+      const res = await this.hasura.executeQuery<{
+        users_by_pk: {
+          id: string;
+          email: string | null;
+          email_verified: boolean | null;
+          user_type_id: string | null;
+          account_status: string | null;
+        } | null;
+        exact_email_users: Array<{ id: string }>;
+        user_roles: Array<{ id: string }>;
+        user_permissions: Array<{ effect: string }>;
+      }>(
+        `query SocialAutoLinkEligibility($id: uuid!, $email: String!) {
+          users_by_pk(id: $id) {
+            id
+            email
+            email_verified
+            user_type_id
+            account_status
+          }
+          exact_email_users: users(where: { email: { _eq: $email } }, limit: 1) {
+            id
+          }
+          user_roles(where: { user_id: { _eq: $id } }, limit: 1) {
+            id
+          }
+          user_permissions(
+            where: { user_id: { _eq: $id }, effect: { _neq: "deny" } }
+            limit: 1
+          ) {
+            effect
+          }
+        }`,
+        { id: existingUser.id, email }
+      );
+      if (
+        !res?.users_by_pk ||
+        !Array.isArray(res.exact_email_users) ||
+        !Array.isArray(res.user_roles) ||
+        !Array.isArray(res.user_permissions)
+      )
+        return false;
+      if (res.exact_email_users.some((u) => u.id !== existingUser.id))
+        return false;
+      const user = res.users_by_pk;
+      if (
+        user.id !== existingUser.id ||
+        (user.email || '').trim().toLowerCase() !== email ||
+        user.account_status !== 'active' ||
+        isApplePrivateRelayEmail(user.email || '')
+      ) {
+        return false;
+      }
+      const userType = (user.user_type_id || '').toLowerCase();
+      if (
+        res.user_roles.length > 0 ||
+        res.user_permissions.length > 0 ||
+        userType === 'admin' ||
+        (Object.values(PlatformRoles) as string[]).includes(userType)
+      ) {
+        return false;
+      }
+      if (user.email_verified === true) return true;
+      return await this.auth0.isExistingAccountEmailVerified({
+        email,
+        userId: user.id,
+        incomingAuth0UserId: identity.auth0UserId,
+      });
+    } catch (error: any) {
+      this.logger.warn(
+        'Social auto-link check failed for user ' +
+          existingUser.id +
+          '; requiring OTP: ' +
+          (error?.message || 'unknown error')
+      );
+      return false;
+    }
+  }
+
   private async upsertUserIdentity(
     userId: string,
-    identity: SocialPendingIdentity
-  ): Promise<void> {
+    identity: SocialPendingIdentity,
+    onlyIfNew = false
+  ): Promise<boolean> {
     const appleRefreshEncrypted =
       identity.provider === 'apple' && identity.refreshToken
         ? encryptProviderSecret(identity.refreshToken, this.getStateSecret())
         : null;
 
-    await this.hasura.executeMutation(GQL_INSERT_IDENTITY, {
+    const saved = await this.hasura.executeMutation<{
+      insert_user_auth_identities_one?: { id: string; user_id: string } | null;
+    }>(onlyIfNew ? GQL_INSERT_NEW_IDENTITY : GQL_INSERT_IDENTITY, {
       object: {
         user_id: userId,
         provider: identity.provider,
@@ -1155,6 +1337,13 @@ export class SocialAuthService {
         apple_refresh_token_encrypted: appleRefreshEncrypted,
       },
     });
+    if (!onlyIfNew) return true;
+    if (saved?.insert_user_auth_identities_one?.user_id === userId) return true;
+    const current = await this.findIdentity(
+      identity.provider,
+      identity.providerSub
+    );
+    return current?.user_id === userId;
   }
 
   /** The ID token comes directly from Auth0 over TLS; check that it was issued to the Native app. */

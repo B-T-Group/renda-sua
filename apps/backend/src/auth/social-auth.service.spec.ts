@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { SocialAuthService } from './social-auth.service';
+import { Auth0Service } from './auth0.service';
 
 function makeFakeJwt(claims: Record<string, unknown>): string {
   const h = Buffer.from(JSON.stringify({ alg: 'RS256' })).toString('base64url');
@@ -184,7 +185,7 @@ describe('SocialAuthService', () => {
     expect((result as any).user.id).toBe('u-1');
   });
 
-  it('NEVER auto-links when verified email matches existing user — returns link_required', async () => {
+  it('requires OTP when verified-email linking eligibility is unavailable', async () => {
     const { service, hasura, auth0 } = buildService();
     auth0.exchangeNativeSocialToken.mockResolvedValue({
       access_token: 'at',
@@ -815,6 +816,379 @@ describe('SocialAuthService', () => {
         returnTo: '/app',
       });
       expect(redirect.authorizeUrl).toContain('state=');
+    });
+  });
+  describe('verified email auto-linking', () => {
+    function setup(
+      options: {
+        claims?: Record<string, unknown>;
+        user?: Record<string, unknown>;
+        roles?: Array<{ id: string }>;
+        permissions?: Array<{ effect: string }>;
+        auth0Users?: Array<Record<string, unknown>>;
+        eligibilityError?: boolean;
+        auth0Error?: boolean;
+        insertedOwner?: string;
+        currentIdentity?: Record<string, unknown>;
+        exactUsers?: Array<{ id: string }>;
+        provider?: 'google' | 'apple';
+      } = {}
+    ) {
+      const ctx = buildService();
+      const provider = options.provider || 'google';
+      const user = {
+        id: 'u-existing',
+        email: 'existing@example.com',
+        email_verified: true,
+        phone_number: '+237690001234',
+        user_type_id: 'business',
+        account_status: 'active',
+        ...options.user,
+      };
+      const claims: Record<string, unknown> = {
+        sub: provider === 'apple' ? 'apple|social-1' : 'google-oauth2|social-1',
+        email: 'existing@example.com',
+        email_verified: true,
+        ...options.claims,
+      };
+      const idToken = makeFakeJwt(claims);
+      ctx.auth0.exchangeNativeSocialToken.mockResolvedValue({
+        access_token: 'at',
+        refresh_token: 'rt',
+        id_token: idToken,
+        expires_in: 3600,
+      });
+      ctx.auth0.refreshNativeSocialTokens.mockResolvedValue({
+        access_token: 'native-refreshed-at',
+        id_token: idToken,
+        expires_in: 3600,
+        token_type: 'Bearer',
+      });
+
+      const getByEmail = jest.fn(async () => {
+        if (options.auth0Error) throw new Error('Auth0 unavailable');
+        return { data: options.auth0Users || [] };
+      });
+      const realAuth0: any = Object.create(Auth0Service.prototype);
+      realAuth0.getManagementClient = () => ({ usersByEmail: { getByEmail } });
+      ctx.auth0.isExistingAccountEmailVerified = jest.fn((input: any) =>
+        realAuth0.isExistingAccountEmailVerified(input)
+      );
+      const pending = new Map<string, unknown>();
+      ctx.sessionStore.putSocialPending.mockImplementation(
+        async (key: string, value: unknown) => {
+          pending.set(key, value);
+        }
+      );
+      ctx.sessionStore.getSocialPending.mockImplementation(
+        async (key: string) => pending.get(key) || null
+      );
+
+      let identityLookups = 0;
+      ctx.hasura.executeQuery.mockImplementation(
+        async (query: string, vars: any) => {
+          if (query.includes('FindUserAuthIdentity')) {
+            identityLookups++;
+            return {
+              user_auth_identities:
+                identityLookups > 1 && options.currentIdentity
+                  ? [options.currentIdentity]
+                  : [],
+            };
+          }
+          if (query.includes('SocialUserByPhone')) return { users: [user] };
+          if (query.includes('SocialUserByEmail')) {
+            if (!user.email || vars.email === 'different@example.com')
+              return { users: [] };
+            // Simulate a SQL LIKE match; the service must still compare exact emails.
+            return { users: [user] };
+          }
+          if (query.includes('SocialAutoLinkEligibility')) {
+            if (options.eligibilityError)
+              throw new Error('database unavailable');
+            return {
+              users_by_pk: user,
+              exact_email_users: options.exactUsers || [user],
+              user_roles: options.roles || [],
+              user_permissions: options.permissions || [],
+            };
+          }
+          if (query.includes('SocialUserPersonas')) {
+            return {
+              users_by_pk: {
+                user_type_id: user.user_type_id,
+                business: { id: 'b-1' },
+                client: null,
+                agent: null,
+              },
+            };
+          }
+          if (query.includes('SocialUserById')) return { users_by_pk: user };
+          throw new Error('Unexpected query: ' + query + JSON.stringify(vars));
+        }
+      );
+      ctx.hasura.executeMutation.mockImplementation(
+        async (query: string, vars: any) => {
+          if (query.includes('InsertNewUserAuthIdentity')) {
+            return {
+              insert_user_auth_identities_one: {
+                id: 'identity-1',
+                user_id: options.insertedOwner || vars.object.user_id,
+              },
+            };
+          }
+          return {};
+        }
+      );
+      const audit = jest
+        .spyOn((ctx.service as any).logger, 'log')
+        .mockImplementation(() => undefined);
+      const signIn = () =>
+        ctx.service.handleNativeSocial(
+          provider === 'apple'
+            ? { provider: 'apple', authorizationCode: 'apple-code' }
+            : { provider: 'google', idToken: 'google-token' },
+          'mobile'
+        ) as Promise<any>;
+      const auditCalls = () =>
+        audit.mock.calls.filter(([message]) =>
+          String(message).includes('auth_social_auto_linked')
+        );
+      const expectNotLinked = () => {
+        expect(ctx.hasura.executeMutation).not.toHaveBeenCalled();
+        expect(ctx.auth0.setRendasuaUserMetadata).not.toHaveBeenCalled();
+        expect(auditCalls()).toHaveLength(0);
+      };
+      return { ...ctx, user, signIn, auditCalls, expectNotLinked, getByEmail };
+    }
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it.each(['google', 'apple'] as const)(
+      'auto-links %s when both emails are verified and records identity, persona and audit',
+      async (provider) => {
+        const t = setup({
+          provider,
+          claims: { email: 'EXISTING@example.com' },
+        });
+        const result = await t.signIn();
+        expect(result.status).toBe('signed_in');
+        expect(result.user.id).toBe('u-existing');
+        expect(result.accessToken).toBe('native-refreshed-at');
+        const sub =
+          provider === 'apple' ? 'apple|social-1' : 'google-oauth2|social-1';
+        expect(t.hasura.executeMutation).toHaveBeenCalledWith(
+          expect.stringContaining('InsertNewUserAuthIdentity'),
+          {
+            object: expect.objectContaining({
+              user_id: 'u-existing',
+              provider,
+              provider_sub: 'social-1',
+              auth0_user_id: sub,
+              email: 'existing@example.com',
+              is_private_relay: false,
+            }),
+          }
+        );
+        expect(t.auth0.setRendasuaUserMetadata).toHaveBeenCalledWith({
+          auth0Sub: sub,
+          userId: 'u-existing',
+          defaultRole: 'business',
+          allowedRoles: ['user', 'business'],
+        });
+        expect(t.auditCalls()).toHaveLength(1);
+        expect(JSON.parse(String(t.auditCalls()[0][0]))).toEqual(
+          expect.objectContaining({
+            event: 'auth_social_auto_linked',
+            audit: true,
+            userId: 'u-existing',
+            provider,
+          })
+        );
+        expect(t.siteEvents.trackEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            eventType: 'auth_link_completed',
+            metadata: expect.objectContaining({
+              method: 'auto_verified_email',
+              provider,
+            }),
+          }),
+          expect.anything()
+        );
+        expect(t.getByEmail).not.toHaveBeenCalled();
+        expect(t.auth0.startEmailOtp).not.toHaveBeenCalled();
+      }
+    );
+
+    it('does not auto-link when the provider email is unverified', async () => {
+      const t = setup({ claims: { email_verified: false } });
+      const result = await t.signIn();
+      expect(result.status).toBe('finish_required');
+      t.expectNotLinked();
+      await t.service.startLinkVerification({
+        token: result.finishToken,
+        identifier: 'existing@example.com',
+      });
+      expect(t.auth0.startEmailOtp).toHaveBeenCalledWith(
+        'existing@example.com'
+      );
+    });
+
+    it('requires OTP when the existing account email is unverified', async () => {
+      const t = setup({
+        user: { email_verified: false },
+        auth0Users: [
+          {
+            user_id: 'auth0|existing',
+            email: 'existing@example.com',
+            email_verified: false,
+          },
+          // The incoming provider cannot prove that the existing account verified its email.
+          {
+            user_id: 'google-oauth2|social-1',
+            email: 'existing@example.com',
+            email_verified: true,
+          },
+        ],
+      });
+      const result = await t.signIn();
+      expect(result.status).toBe('link_required');
+      t.expectNotLinked();
+    });
+
+    it('auto-links when only Auth0 marks the existing account email as verified', async () => {
+      const t = setup({
+        user: { email_verified: false },
+        auth0Users: [
+          {
+            user_id: 'email|existing',
+            email: 'existing@example.com',
+            email_verified: true,
+            app_metadata: { rendasua_user_id: 'u-existing' },
+          },
+        ],
+      });
+      expect((await t.signIn()).status).toBe('signed_in');
+      expect(t.getByEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'existing@example.com' })
+      );
+      expect(t.auditCalls()).toHaveLength(1);
+    });
+
+    it('ignores Auth0 verification belonging to a different Rendasua account', async () => {
+      const t = setup({
+        user: { email_verified: false },
+        auth0Users: [
+          {
+            user_id: 'email|other',
+            email: 'existing@example.com',
+            email_verified: true,
+            app_metadata: { rendasua_user_id: 'u-other' },
+          },
+        ],
+      });
+      expect((await t.signIn()).status).toBe('link_required');
+      t.expectNotLinked();
+    });
+
+    it.each([
+      { email: 'hidden@privaterelay.appleid.com', is_private_email: false },
+      { email: 'existing@example.com', is_private_email: true },
+    ])('does not auto-link Apple private relay %#', async (claims) => {
+      const t = setup({
+        provider: 'apple',
+        claims,
+        user: { email: claims.email },
+      });
+      const result = await t.signIn();
+      expect(result.status).toBe('finish_required');
+      t.expectNotLinked();
+      await t.service.startLinkVerification({
+        token: result.finishToken,
+        identifier: claims.email,
+      });
+      expect(t.auth0.startEmailOtp).toHaveBeenCalledWith(claims.email);
+    });
+
+    it('requires SMS OTP for a phone-only match', async () => {
+      const t = setup({
+        claims: {
+          email: 'different@example.com',
+          phone_number: '+237690001234',
+        },
+        user: { email: null, email_verified: false },
+      });
+      const result = await t.signIn();
+      expect(result.status).toBe('finish_required');
+      t.expectNotLinked();
+      const started = await t.service.startLinkVerification({
+        token: result.finishToken,
+        identifier: '+237690001234',
+      });
+      expect(started.channel).toBe('sms');
+      expect(t.auth0.startSmsOtp).toHaveBeenCalledWith('+237690001234');
+      t.expectNotLinked();
+    });
+
+    it.each([
+      ['admin persona', { user: { user_type_id: 'admin' } }],
+      ['platform admin role', { roles: [{ id: 'role-1' }] }],
+      ['direct platform permission', { permissions: [{ effect: 'allow' }] }],
+    ] as const)(
+      'requires OTP for an existing account with %s',
+      async (_name, options) => {
+        const t = setup(options as any);
+        const result = await t.signIn();
+        expect(result.status).toBe('link_required');
+        t.expectNotLinked();
+      }
+    );
+
+    it.each([
+      ['database check fails', { eligibilityError: true }],
+      [
+        'Auth0 check fails',
+        { user: { email_verified: false }, auth0Error: true },
+      ],
+      ['account is inactive', { user: { account_status: 'suspended' } }],
+      [
+        'another account has the exact email',
+        { exactUsers: [{ id: 'u-other' }] },
+      ],
+    ] as const)('falls back to OTP when %s', async (_name, options) => {
+      const t = setup(options as any);
+      expect((await t.signIn()).status).toBe('link_required');
+      t.expectNotLinked();
+    });
+
+    it('does not auto-link a wildcard email match', async () => {
+      const t = setup({ claims: { email: 'e_%@example.com' } });
+      expect((await t.signIn()).status).toBe('link_required');
+      t.expectNotLinked();
+    });
+
+    it('does not auto-link an email supplied only by the client', async () => {
+      const t = setup({ claims: { email: undefined } });
+      const result = (await t.service.handleNativeSocial(
+        {
+          provider: 'google',
+          idToken: 'google-token',
+          email: 'existing@example.com',
+        } as any,
+        'mobile'
+      )) as any;
+      expect(result.status).toBe('link_required');
+      t.expectNotLinked();
+    });
+
+    it('rejects a concurrent link of the same identity to another account', async () => {
+      const t = setup({
+        insertedOwner: 'u-other',
+        currentIdentity: { id: 'identity-1', user_id: 'u-other' },
+      });
+      await expect(t.signIn()).rejects.toThrow();
+      expect(t.auth0.setRendasuaUserMetadata).not.toHaveBeenCalled();
+      expect(t.auditCalls()).toHaveLength(0);
     });
   });
 });
