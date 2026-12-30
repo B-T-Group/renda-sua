@@ -1,4 +1,5 @@
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
+import { normalizeBusinessActivities } from './business-activities.util';
 import { normalizeBusinessWebsite } from '../businesses/business-website.util';
 import {
   HttpException,
@@ -86,6 +87,7 @@ interface SignupStartPayload {
     name?: string;
     main_interest?: 'sell_items' | 'rent_items' | 'both';
     agent_focus?: 'delivery' | 'commercial' | 'both';
+    signup_activities?: string[];
   };
   country?: string;
   store_location?: {
@@ -2083,6 +2085,9 @@ export class SignupService {
           main_interest: payload.profile?.main_interest ?? 'sell_items',
           main_interest_confirmed: isBusinessMainInterest(
             payload.profile?.main_interest
+          ),
+          signup_activities: normalizeBusinessActivities(
+            payload.profile?.signup_activities
           ),
           ...businessReferralFields,
           ...agentReferralFields,
