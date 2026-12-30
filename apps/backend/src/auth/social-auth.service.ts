@@ -71,6 +71,8 @@ interface SocialPendingIdentity {
   refreshToken?: string;
   idToken?: string;
   expiresIn?: number;
+  /** Set by the server when tokens were issued to the Auth0 Native application. */
+  native?: boolean;
 }
 
 interface LinkTokenPayload extends Record<string, unknown> {
@@ -482,6 +484,7 @@ export class SocialAuthService {
       intent: dto.intent,
       referralCode: dto.referralCode,
       platform,
+      native: true,
       surface: dto.surface || 'mobile',
     });
 
@@ -597,6 +600,10 @@ export class SocialAuthService {
       resolved.identity
     );
 
+    // Native sign-in returns tokens in JSON. Derive this from the signed pending
+    // identity so mobile clients that omit X-Client-Platform still get a session.
+    if (resolved.identity.native) platform = 'mobile';
+
     emitAuthSiteEvent(
       this.siteEvents,
       'auth_link_completed',
@@ -654,6 +661,8 @@ export class SocialAuthService {
         HttpStatus.UNAUTHORIZED
       );
     }
+
+    if (payload.identity.native) platform = 'mobile';
 
     const existingId = await this.findIdentity(
       payload.identity.provider,
@@ -822,6 +831,7 @@ export class SocialAuthService {
     returnTo?: string;
     platform: ClientPlatform;
     surface: string;
+    native?: boolean;
   }) {
     const claims = this.auth0.decodeIdTokenClaims(input.tokens.id_token);
     if (!claims?.sub) {
@@ -829,6 +839,9 @@ export class SocialAuthService {
         { success: false, code: 'INVALID_ID_TOKEN', error: 'Could not read identity from provider' },
         HttpStatus.UNAUTHORIZED
       );
+    }
+    if (input.native) {
+      this.assertNativeIdToken(input.tokens.id_token, claims.sub);
     }
 
     const { provider, providerSub } = parseProviderSubFromAuth0Sub(
@@ -863,6 +876,7 @@ export class SocialAuthService {
       refreshToken: input.tokens.refresh_token,
       idToken: input.tokens.id_token,
       expiresIn: input.tokens.expires_in,
+      ...(input.native ? { native: true } : {}),
     };
 
     // 1. Known (provider, provider_sub) -> sign in immediately
@@ -1054,6 +1068,35 @@ export class SocialAuthService {
     });
   }
 
+  /** The ID token comes directly from Auth0 over TLS; check that it was issued to the Native app. */
+  private assertNativeIdToken(idToken: string | undefined, subject: string): void {
+    const claims = this.auth0.decodeIdTokenClaims(idToken);
+    const nativeClientId = this.configService
+      .get('auth0', { infer: true })
+      ?.nativeClientId?.trim();
+    const audiences = Array.isArray(claims?.aud)
+      ? claims?.aud
+      : claims?.aud
+        ? [claims.aud]
+        : [];
+    if (
+      !nativeClientId ||
+      !claims ||
+      claims.sub !== subject ||
+      !audiences.includes(nativeClientId) ||
+      (claims.azp !== undefined && claims.azp !== nativeClientId)
+    ) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'INVALID_ID_TOKEN',
+          error: 'Could not read identity from provider',
+        },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+  }
+
   private async syncAuth0MetadataAndRefresh(
     userId: string,
     auth0Sub: string,
@@ -1068,9 +1111,32 @@ export class SocialAuthService {
         allowedRoles: personas ? [...new Set(['user', ...personas])] : undefined,
       });
       if (identity.refreshToken) {
+        if (identity.native) {
+          const refreshed = await this.auth0.refreshNativeSocialTokens(
+            identity.refreshToken
+          );
+          if (refreshed.id_token) {
+            this.assertNativeIdToken(refreshed.id_token, identity.auth0UserId);
+          }
+          return {
+            ...refreshed,
+            // Non-rotating refresh tokens are omitted from Auth0 refresh responses.
+            refresh_token: refreshed.refresh_token || identity.refreshToken,
+            id_token: refreshed.id_token || identity.idToken,
+          };
+        }
         return await this.auth0.refreshTokensForNewUser(identity.refreshToken);
       }
     } catch (error: any) {
+      if (identity.native && error instanceof HttpException) {
+        const response = error.getResponse() as any;
+        if (
+          response?.code === 'INVALID_ID_TOKEN' ||
+          response?.code === 'SOCIAL_NATIVE_CLIENT_NOT_CONFIGURED'
+        ) {
+          throw error;
+        }
+      }
       this.logger.warn(
         `syncAuth0MetadataAndRefresh fallback for user ${userId}: ${error?.message}`
       );
