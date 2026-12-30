@@ -36,12 +36,12 @@ const CollectionsIndexPage: React.FC = () => {
           'collections.indexDescription',
           'Explore curated local product collections from verified shops and restaurants on Rendasua, with fast tracked delivery to your door.'
         )}
-        canonical="https://rendasua.com/collections"
+        canonical="https://app.rendasua.com/collections"
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: t('collections.seo.title', 'Curated Local Product Collections — Rendasua'),
-          url: 'https://rendasua.com/collections',
+          url: 'https://app.rendasua.com/collections',
         }}
       />
       <Typography variant="h4" component="h1" fontWeight={800} gutterBottom>

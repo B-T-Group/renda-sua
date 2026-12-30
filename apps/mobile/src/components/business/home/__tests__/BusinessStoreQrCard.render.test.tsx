@@ -61,8 +61,8 @@ describe('BusinessStoreQrCard poster action', () => {
     expect(mockNavigate).toHaveBeenCalledWith('BusinessStorePoster', {
       locationId: 'loc-1',
       locationName: 'Morrey Market',
-      storeUrl: 'https://dev.rendasua.com/store/loc-1',
-      posterUrl: 'https://dev.rendasua.com/store-poster/loc-1',
+      storeUrl: 'https://dev-app.rendasua.com/store/loc-1',
+      posterUrl: 'https://dev-app.rendasua.com/store-poster/loc-1',
     });
   });
 
@@ -70,7 +70,7 @@ describe('BusinessStoreQrCard poster action', () => {
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as never);
     await renderCard();
     fireEvent.press(screen.getByTestId('store-qr-share'));
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://dev.rendasua.com/store/loc-1' }));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://dev-app.rendasua.com/store/loc-1' }));
     share.mockRestore();
   });
 });

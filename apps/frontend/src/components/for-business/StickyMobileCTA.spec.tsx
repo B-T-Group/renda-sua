@@ -33,9 +33,6 @@ jest.mock('../../hooks/useForBusinessTracking', () => ({
     trackCtaClick: jest.fn(),
   }),
 }));
-jest.mock('../../hooks/useMarketingCta', () => ({
-  useMarketingCta: () => ({ business: null }),
-}));
 jest.mock('@digicroz/react-floating-whatsapp', () => ({
   FloatingWhatsApp: ({ buttonStyle }: { buttonStyle: React.CSSProperties }) => (
     <div

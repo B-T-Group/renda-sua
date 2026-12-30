@@ -12,14 +12,21 @@ import ProtectedRoute from '../auth/ProtectedRoute';
 import {
   isMarketingPath,
   postLoginDestination,
-  withInstalledAppEntry,
 } from '../../utils/marketingRoutes';
-import { useMarketingCta } from '../../hooks/useMarketingCta';
+import { crossHostRedirectUrl, getSiteHostRole } from '../../utils/siteHosts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let mockSession: any;
 let mockProfile: any;
+let mockRole: 'marketing' | 'app' | 'combined' = 'combined';
 
+jest.mock('../../utils/siteHosts', () => ({
+  ...jest.requireActual('../../utils/siteHosts'),
+  getSiteHostRole: (hostname?: string) =>
+    hostname === undefined
+      ? mockRole
+      : jest.requireActual('../../utils/siteHosts').getSiteHostRole(hostname),
+}));
 jest.mock('../../contexts/SessionAuthContext', () => ({
   useSessionAuth: () => mockSession,
   useOptionalSessionAuth: () => mockSession,
@@ -80,6 +87,7 @@ function persona(userType: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  mockRole = 'combined';
   mockSession = {
     isAuthenticated: true,
     isSessionReady: true,
@@ -99,9 +107,13 @@ beforeEach(() => {
   };
 });
 
-describe('marketing homepage for signed-in users', () => {
+describe('root path on the marketing host', () => {
+  beforeEach(() => {
+    mockRole = 'marketing';
+  });
+
   it.each(['client', 'business', 'agent'])(
-    'shows the homepage to a signed-in %s',
+    'shows the marketing homepage to a signed-in %s without reading the session',
     async (role) => {
       persona(role);
       mount('/');
@@ -109,27 +121,28 @@ describe('marketing homepage for signed-in users', () => {
       expect(path()).toBe('/');
     }
   );
+});
 
-  it('shows the homepage to signed-out visitors', async () => {
-    mockSession.isAuthenticated = false;
-    mount('/');
-    expect(await screen.findByText('Marketing homepage')).toBeTruthy();
+describe('root path on the app host', () => {
+  beforeEach(() => {
+    mockRole = 'app';
   });
 
   it.each([
     ['business', '/dashboard'],
     ['agent', '/dashboard'],
-    ['client', '/items?utm_source=facebook'],
-  ])(
-    'sends a %s to their app home after signing in',
-    async (role, expected) => {
-      persona(role);
-      mount('/?utm_source=facebook');
-      await screen.findByText('Marketing homepage');
-      fireEvent.click(screen.getByText('finish login'));
-      expect(path()).toBe(expected);
-    }
-  );
+    ['client', '/items'],
+  ])('sends a signed-in %s to their persona home', (role, expected) => {
+    persona(role);
+    mount('/');
+    expect(path()).toBe(expected);
+  });
+
+  it('sends visitors to the marketplace and keeps attribution parameters', () => {
+    mockSession.isAuthenticated = false;
+    mount('/?utm_source=facebook&openApp=1');
+    expect(path()).toBe('/items?utm_source=facebook');
+  });
 
   it.each([
     [{ isProfileComplete: false }, '/complete-profile'],
@@ -137,7 +150,34 @@ describe('marketing homepage for signed-in users', () => {
     [{ isDelegationContext: true }, '/delegate/orders'],
   ])('preserves onboarding and delegation routing %#', (patch, expected) => {
     mockProfile = { ...mockProfile, ...patch };
-    mount('/?openApp=1');
+    mount('/');
+    expect(path()).toBe(expected);
+  });
+});
+
+describe('root path on localhost (one host)', () => {
+  it('shows the homepage to signed-out visitors', async () => {
+    mockSession.isAuthenticated = false;
+    mount('/');
+    expect(await screen.findByText('Marketing homepage')).toBeTruthy();
+  });
+
+  it('sends a signed-in business to its dashboard', () => {
+    mount('/');
+    expect(path()).toBe('/dashboard');
+  });
+
+  it.each([
+    ['business', '/dashboard'],
+    ['agent', '/dashboard'],
+    ['client', '/items?utm_source=facebook'],
+  ])('sends a %s to their app home after signing in', async (role, expected) => {
+    persona(role);
+    mockSession.isAuthenticated = false;
+    mount('/?utm_source=facebook');
+    await screen.findByText('Marketing homepage');
+    mockSession.isAuthenticated = true;
+    fireEvent.click(screen.getByText('finish login'));
     expect(path()).toBe(expected);
   });
 
@@ -147,77 +187,76 @@ describe('marketing homepage for signed-in users', () => {
     expect(screen.getByText('Access Denied')).toBeTruthy();
     expect(screen.queryByText('Dashboard')).toBeNull();
   });
+});
 
-  it('preserves intended return pages', () => {
-    expect(postLoginDestination()).toBe('/?openApp=1');
-    expect(postLoginDestination('/for-business?utm_source=x')).toBe(
-      '/?openApp=1'
-    );
-    expect(postLoginDestination('/blog/article')).toBe('/?openApp=1');
+describe('post-login destination', () => {
+  it('returns to the app home or the intended page', () => {
+    expect(postLoginDestination()).toBe('/');
+    expect(postLoginDestination('/for-business?utm_source=x')).toBe('/');
     expect(postLoginDestination('/checkout?step=2')).toBe('/checkout?step=2');
     expect(postLoginDestination('/items/123')).toBe('/items/123');
     expect(isMarketingPath('/support/tickets')).toBe(false);
-    expect(isMarketingPath('/dashboard')).toBe(false);
     expect(isMarketingPath('/terms/')).toBe(true);
-  });
-
-  it('launches an installed app into the app entry', () => {
-    const original = window.matchMedia;
-    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
-    window.history.replaceState(null, '', '/?utm_source=pwa');
-    try {
-      withInstalledAppEntry();
-      expect(window.location.pathname + window.location.search).toBe(
-        '/?utm_source=pwa&openApp=1'
-      );
-    } finally {
-      window.matchMedia = original;
-      window.history.replaceState(null, '', '/');
-    }
   });
 });
 
-describe('marketing calls to action', () => {
-  function Probe() {
-    const cta = useMarketingCta();
-    return (
-      <pre data-testid="cta">
-        {JSON.stringify({
-          dashboard: cta.dashboard,
-          business: cta.business,
-          agent: cta.agent,
-        })}
-      </pre>
+describe('host split redirects', () => {
+  const at = (hostname: string, pathname: string, search = '', hash = '') =>
+    crossHostRedirectUrl({ hostname, pathname, search, hash });
+
+  it('maps hosts to roles', () => {
+    expect(getSiteHostRole('rendasua.com')).toBe('marketing');
+    expect(getSiteHostRole('www.rendasua.com')).toBe('marketing');
+    expect(getSiteHostRole('dev.rendasua.com')).toBe('marketing');
+    expect(getSiteHostRole('app.rendasua.com')).toBe('app');
+    expect(getSiteHostRole('dev-app.rendasua.com')).toBe('app');
+    expect(getSiteHostRole('localhost')).toBe('combined');
+    expect(getSiteHostRole('main.d123.amplifyapp.com')).toBe('combined');
+  });
+
+  it('sends app routes on the marketing host to the app host, keeping query and hash', () => {
+    expect(at('rendasua.com', '/items/abc', '?utm_source=qr', '#photos')).toBe(
+      'https://app.rendasua.com/items/abc?utm_source=qr#photos'
     );
-  }
-  const read = () => JSON.parse(screen.getByTestId('cta').textContent || '{}');
-
-  it('leaves guest calls to action unchanged', () => {
-    mockSession.isAuthenticated = false;
-    render(<Probe />);
-    expect(read()).toEqual({ dashboard: null, business: null, agent: null });
+    expect(at('www.rendasua.com', '/store/loc-1')).toBe(
+      'https://app.rendasua.com/store/loc-1'
+    );
+    expect(at('dev.rendasua.com', '/items/abc')).toBe(
+      'https://dev-app.rendasua.com/items/abc'
+    );
+    expect(at('dev.rendasua.com', '/auth/social-result', '', '#status=ok')).toBe(
+      'https://dev-app.rendasua.com/auth/social-result#status=ok'
+    );
   });
 
-  it('sends a client to existing business and agent onboarding', () => {
-    persona('client');
-    render(<Probe />);
-    expect(read().dashboard.to).toBe('/items');
-    expect(read().business.to).toBe('/profile?addPersona=business');
-    expect(read().agent.to).toBe('/profile?addPersona=agent');
+  it('keeps marketing pages on the marketing host', () => {
+    for (const p of ['/', '/for-business', '/blog/post', '/privacy', '/support']) {
+      expect(at('rendasua.com', p)).toBeNull();
+    }
+    expect(at('rendasua.com', '/support/tickets')).toBe(
+      'https://app.rendasua.com/support/tickets'
+    );
   });
 
-  it('sends an existing business to its dashboard', () => {
-    render(<Probe />);
-    expect(read().business).toEqual({
-      to: '/dashboard',
-      label: 'Go to my dashboard',
-    });
+  it('moves the legacy ?openApp=1 entry from the marketing host to the app host', () => {
+    expect(at('rendasua.com', '/', '?openApp=1&utm_source=pwa')).toBe(
+      'https://app.rendasua.com/?utm_source=pwa'
+    );
   });
 
-  it('lets a user with both roles choose the existing business role', () => {
-    persona('client');
-    mockProfile.personas = ['client', 'business'];
-    render(<Probe />);
-    expect(read().business.to).toBe('/select-persona?choose=1');
+  it('sends marketing pages on the app host to the marketing host', () => {
+    expect(at('app.rendasua.com', '/for-business', '?a=1')).toBe(
+      'https://rendasua.com/for-business?a=1'
+    );
+    expect(at('dev-app.rendasua.com', '/blog/x')).toBe(
+      'https://dev.rendasua.com/blog/x'
+    );
+    expect(at('app.rendasua.com', '/')).toBeNull();
+    expect(at('app.rendasua.com', '/items/1')).toBeNull();
+  });
+
+  it('never redirects on localhost or unknown hosts', () => {
+    expect(at('localhost', '/items/1')).toBeNull();
+    expect(at('localhost', '/for-business')).toBeNull();
   });
 });

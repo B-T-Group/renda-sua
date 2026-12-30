@@ -29,7 +29,8 @@ export function isMarketingPath(pathname: string): boolean {
 }
 
 /** Root entry that resolves to the signed-in user's persona home. */
-export const APP_HOME_ENTRY = '/?openApp=1';
+/** Root entry that resolves to the signed-in user's persona home (app host: / is the app entry). */
+export const APP_HOME_ENTRY = '/';
 
 export function isAppHomeEntry(pathname: string, search: string): boolean {
   return pathname === '/' && new URLSearchParams(search).get('openApp') === '1';

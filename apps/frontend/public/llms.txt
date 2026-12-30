@@ -28,8 +28,8 @@ Rendasua is built by Groupe BT (founded 2023) to connect shoppers, local merchan
 - [Home](https://rendasua.com/): Local buy-and-rent marketplace overview.
 - [Pricing](https://rendasua.com/pricing): Commission rates by market and why Rendasua charges per completed sale instead of paid ad boosts.
 - [For Business](https://rendasua.com/for-business): Storefront tools, AI product listings, and merchant signup.
-- [Browse Items](https://rendasua.com/items): Live local product catalog.
-- [Browse Rentals](https://rendasua.com/rentals): Tools, equipment, and items available to rent locally.
+- [Browse Items](https://app.rendasua.com/items): Live local product catalog.
+- [Browse Rentals](https://app.rendasua.com/rentals): Tools, equipment, and items available to rent locally.
 - [Become a Delivery Agent](https://rendasua.com/become-a-delivery-agent): Deliver on your own schedule and refer businesses.
 - [Rendasua vs Facebook Marketplace](https://rendasua.com/vs/facebook-marketplace): Comparison of verified storefronts, payments, and tracked delivery.
 - [Rendasua vs CoinAfrique](https://rendasua.com/vs/coinafrique): Comparison of commission-only sales vs free classifieds and paid boosts.

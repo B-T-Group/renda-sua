@@ -1,4 +1,12 @@
+/** App host: store, item and poster pages live on app.rendasua.com (dev-app on DEV). */
 function webOrigin(apiUrl: string): string {
+  return apiUrl.includes('localhost') || apiUrl.includes('dev.api')
+    ? 'https://dev-app.rendasua.com'
+    : 'https://app.rendasua.com';
+}
+
+/** Marketing host: rendasua.com stays the marketing site. */
+function marketingOrigin(apiUrl: string): string {
   return apiUrl.includes('localhost') || apiUrl.includes('dev.api')
     ? 'https://dev.rendasua.com'
     : 'https://rendasua.com';
@@ -11,7 +19,7 @@ export function storeWebUrl(storeId: string, apiUrl: string): string {
 
 /** Public page for businesses thinking about joining. */
 export function forBusinessWebUrl(apiUrl: string): string {
-  return `${webOrigin(apiUrl)}/for-business`;
+  return `${marketingOrigin(apiUrl)}/for-business`;
 }
 
 /** Public web URL for a catalog item page, matching the API environment. */

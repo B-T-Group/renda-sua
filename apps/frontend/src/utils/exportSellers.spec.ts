@@ -22,8 +22,8 @@ describe('exportSellers utils', () => {
     expect(exportSellerPath(into, 'loc-1')).toBe('/exports/sellers/loc-1');
     expect(exportSellersListPath(from)).toBe('/exports/ca/sellers');
     expect(exportSellerPath(from, 'loc-1')).toBe('/exports/ca/sellers/loc-1');
-    expect(exportSellersCanonicalUrl('CA')).toBe('https://rendasua.com/exports/ca/sellers');
-    expect(exportSellerCanonicalUrl('CA', 'loc-1')).toBe('https://rendasua.com/exports/ca/sellers/loc-1');
+    expect(exportSellersCanonicalUrl('CA')).toBe('https://app.rendasua.com/exports/ca/sellers');
+    expect(exportSellerCanonicalUrl('CA', 'loc-1')).toBe('https://app.rendasua.com/exports/ca/sellers/loc-1');
   });
 
   it('applies Into/From to the stores query (additive export_only params)', () => {

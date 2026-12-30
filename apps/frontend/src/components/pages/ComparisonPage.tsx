@@ -1,4 +1,3 @@
-import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { ExpandMore, VerifiedUserOutlined } from '@mui/icons-material';
 import {
   Accordion,
@@ -261,7 +260,6 @@ function useComparisonContent(variant: ComparisonVariant): ComparisonContent {
 const ComparisonPage: React.FC<{ variant: ComparisonVariant }> = ({ variant }) => {
   const { t } = useTranslation();
   const content = useComparisonContent(variant);
-  const marketingCta = useMarketingCta();
 
   const structuredData = useMemo(
     () => [
@@ -321,8 +319,8 @@ const ComparisonPage: React.FC<{ variant: ComparisonVariant }> = ({ variant }) =
             {content.intro}
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
-            <Button component={RouterLink} to={marketingCta.business && content.primaryCtaTo.startsWith('/signup') ? marketingCta.business.to : content.primaryCtaTo} variant="contained" size="large" sx={{ fontWeight: 700 }}>
-              {marketingCta.business && content.primaryCtaTo.startsWith('/signup') ? marketingCta.business.label : content.primaryCtaLabel}
+            <Button component={RouterLink} to={content.primaryCtaTo} variant="contained" size="large" sx={{ fontWeight: 700 }}>
+              {content.primaryCtaLabel}
             </Button>
             <Button component={RouterLink} to="/pricing" variant="outlined" size="large" sx={{ fontWeight: 600 }}>
               {t('nav.pricing', 'Pricing')}
