@@ -1,3 +1,4 @@
+import { preflightBlockerText } from '../../utils/checkoutBlockerText';
 import { ArrowBack, Lock, MyLocation } from '@mui/icons-material';
 import {
   payAfterCopyVariantForPreflight,
@@ -898,9 +899,12 @@ const CheckoutPage: React.FC = () => {
     recipient,
   });
   const recipientBlockerMessage =
-    checkoutPreflight?.blocking_errors?.find((b) =>
-      b.code.startsWith('RECIPIENT_')
-    )?.message ?? null;
+    preflightBlockerText(
+      checkoutPreflight?.blocking_errors?.find((b) =>
+        b.code.startsWith('RECIPIENT_')
+      ),
+      t
+    );
 
   const showTaxAtCheckoutNotice =
     checkoutPreflight?.tax_notice === 'calculated_at_checkout';
@@ -1549,6 +1553,19 @@ const CheckoutPage: React.FC = () => {
       <Grid container spacing={3}>
         {/* Main Content */}
         <Grid size={{ xs: 12, lg: 8 }}>
+          {checkoutPreflight?.blocking_errors?.some(
+              (b) => b.code === 'MERCHANT_PAUSED' || b.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
+            ) ? (
+          <Alert severity="warning" sx={{ mb: 2 }} data-testid="checkout-merchant-paused">
+            {preflightBlockerText(
+              checkoutPreflight?.blocking_errors?.find(
+                (b) => b.code === 'MERCHANT_PAUSED' || b.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
+              ),
+              t
+            )}
+          </Alert>
+          ) : null}
+
           <DiasporaCheckoutBanner
             payerCountry={diaspora?.payer_country}
             fulfillmentCountry={

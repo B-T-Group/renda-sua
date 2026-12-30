@@ -152,6 +152,15 @@ function RestaurantMenuScreen() {
   const addDish = useCallback(
     async (dish: RestaurantDish) => {
       if (busyDish) return;
+      if (header?.orders_paused === true) {
+        setSnack(
+          t(
+            'restaurants.pausedNow',
+            'Temporarily not accepting orders. You can still browse the menu.'
+          )
+        );
+        return;
+      }
       if (dish.food_availability?.is_available_now === false) return;
       setBusyDish(dish.inventory_item_id);
       try {
@@ -161,6 +170,15 @@ function RestaurantMenuScreen() {
           : fetchPublicInventoryItemById;
         const res = await fetchOne(dish.inventory_item_id);
         if (!res.success || !res.data) throw new Error(res.message || 'Failed');
+        if (res.data.orders_paused === true) {
+          setSnack(
+            t(
+              'restaurants.pausedNow',
+              'Temporarily not accepting orders. You can still browse the menu.'
+            )
+          );
+          return;
+        }
         variantFlow.requestAddToCart(res.data);
       } catch {
         setSnack(t('restaurants.menu.addFailed', 'We couldn’t add this dish. Try again.'));
@@ -168,7 +186,7 @@ function RestaurantMenuScreen() {
         setBusyDish(null);
       }
     },
-    [auth.isAuthenticated, busyDish, t, variantFlow]
+    [auth.isAuthenticated, busyDish, header?.orders_paused, t, variantFlow]
   );
 
   // Remove one of this dish: the most recently added line of the listing goes down by one
@@ -267,6 +285,7 @@ function RestaurantMenuScreen() {
           last={item.last}
           inCart={cart.quantityForListing(item.dish.inventory_item_id)}
           busy={busyDish === item.dish.inventory_item_id}
+          paused={header?.orders_paused === true}
           onOpen={openDish}
           onAdd={addDish}
           onRemove={removeDish}
@@ -589,6 +608,7 @@ function DishRow({
   last,
   inCart,
   busy,
+  paused = false,
   onOpen,
   onAdd,
   onRemove,
@@ -598,6 +618,7 @@ function DishRow({
   last: boolean;
   inCart: number;
   busy: boolean;
+  paused?: boolean;
   onOpen: (dish: RestaurantDish) => void;
   onAdd: (dish: RestaurantDish) => void;
   onRemove: (dish: RestaurantDish) => void;
@@ -695,7 +716,7 @@ function DishRow({
             </Text>
             <Pressable
               onPress={() => onAdd(dish)}
-              disabled={busy || unavailable}
+              disabled={busy || unavailable || paused}
               accessibilityRole="button"
               accessibilityLabel={t('restaurants.menu.addOneA11y', 'Add one more {{name}} to cart', {
                 name: dish.name,
@@ -714,6 +735,8 @@ function DishRow({
         ) : (
           <Pressable
             onPress={() => onAdd(dish)}
+            disabled={paused}
+            accessibilityState={{ disabled: paused }}
             accessibilityRole="button"
             accessibilityLabel={t('restaurants.menu.addA11y', 'Add {{name}} to cart', { name: dish.name })}
             hitSlop={8}
@@ -722,6 +745,7 @@ function DishRow({
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
+                opacity: paused ? 0.4 : 1,
               },
             ]}
             testID={`menu-add-${dish.inventory_item_id}`}

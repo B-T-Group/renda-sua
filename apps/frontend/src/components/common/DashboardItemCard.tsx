@@ -93,6 +93,7 @@ interface DashboardItemCardProps {
   addToCartButtonText?: string;
   buyNowButtonText?: string;
   canOrder?: boolean;
+  ordersPaused?: boolean;
   showCartButtons?: boolean;
   viewsCount?: number;
   onLikedChange?: (itemId: string, liked: boolean) => void;
@@ -118,6 +119,7 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
   addToCartButtonText,
   buyNowButtonText,
   canOrder = true,
+  ordersPaused = false,
   showCartButtons = false,
   viewsCount,
   onLikedChange,
@@ -795,6 +797,16 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
           ) : paymentSetupIncomplete ? (
             <Button variant="outlined" disabled size="small" sx={{ width: '75%' }}>
               {paymentsComingSoonLabel}
+            </Button>
+          ) : ordersPaused ? (
+            <Button
+              variant="outlined"
+              disabled
+              size="small"
+              sx={{ width: '100%' }}
+              data-testid="card-store-paused"
+            >
+              {t('checkoutBlockers.notAcceptingButton', 'Not accepting orders')}
             </Button>
           ) : isPublicView ? (
             <Button
