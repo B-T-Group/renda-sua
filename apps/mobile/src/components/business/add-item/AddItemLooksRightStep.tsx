@@ -516,6 +516,7 @@ export function AddItemLooksRightStep({
             <View style={{ paddingHorizontal: spacing.md }}>
               <PhotoQualityWarningCard
                 {...photoQuality}
+                cleaningIds={draftSuggestions.cleanup?.imageIds}
                 view={draftSuggestions.view}
                 disabled={busy}
               />

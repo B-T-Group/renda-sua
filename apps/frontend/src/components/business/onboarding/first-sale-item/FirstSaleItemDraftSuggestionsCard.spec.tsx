@@ -185,11 +185,9 @@ describe('FirstSaleItemSuccessStep instant approval confirmation', () => {
         locationName="Douala"
       />
     );
-    expect(screen.getByText('Your product is live')).toBeTruthy();
+    expect(screen.getByText('Live now')).toBeTruthy();
     expect(
-      screen.getByText(
-        'Wireless Headphones is stocked at Douala and live in your store.'
-      )
+      screen.getByText('Buyers can see and order it right away.')
     ).toBeTruthy();
 
     cleanup();
@@ -206,10 +204,10 @@ describe('FirstSaleItemSuccessStep instant approval confirmation', () => {
         locationName="Douala"
       />
     );
-    expect(screen.getByText('Votre produit est en ligne')).toBeTruthy();
+    expect(screen.getByText('En ligne maintenant')).toBeTruthy();
     expect(
       screen.getByText(
-        'Casque sans fil est en stock à Douala et visible dans votre boutique.'
+        'Les clients peuvent le voir et le commander dès maintenant.'
       )
     ).toBeTruthy();
   });
@@ -227,7 +225,10 @@ describe('FirstSaleItemSuccessStep instant approval confirmation', () => {
         intent="additional"
       />
     );
-    expect(screen.getByText('Product submitted for approval')).toBeTruthy();
+    expect(screen.getByText('In review')).toBeTruthy();
+    expect(
+      screen.getByText('We’ll email you when it’s approved.')
+    ).toBeTruthy();
   });
 });
 

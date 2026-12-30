@@ -43,6 +43,7 @@ import { isProductTitleBlocked } from '../../../../utils/items/productTitle';
 export interface CreatedSaleItemSummary {
   id: string;
   name: string;
+  buyerPrice?: number;
   price?: number;
   currency: string;
   moderationStatus?: string | null;

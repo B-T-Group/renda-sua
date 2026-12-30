@@ -13,7 +13,10 @@ export type ReplacePhotoTarget = Pick<
   PhotoQualityWarning,
   'imageId' | 'imageUrl' | 'isMain'
 >;
-import { deriveDraftSuggestionItems } from '../../../utils/draftSuggestions';
+import {
+  deriveDraftSuggestionItems,
+  isDraftCleanupRunning,
+} from '../../../utils/draftSuggestions';
 
 export interface AddItemDraftSuggestionsCardProps {
   draftSuggestions: UseDraftSuggestionsResult;
@@ -81,14 +84,29 @@ export function AddItemDraftSuggestionsCard({
   const showDescription =
     !hideFieldSuggestions && Boolean(derived.pendingDescription);
 
+  const cleanup = draftSuggestions.cleanup ?? null;
+  const runningCleanup = Boolean(cleanup && !cleanup.timedOut);
+  const serverCleanupRunning = isDraftCleanupRunning(view);
+  const readyIds = new Set(
+    derived.readyCleanedPhotos.map((p) => p.itemImageId)
+  );
+  const cleanupPhotoIds = runningCleanup ? (cleanup?.imageIds ?? []) : [];
+  const visibleCleanup = cleanupPhotoIds.filter((id) => !readyIds.has(id));
+  const pendingCleanupActions = cleanup ? [] : derived.pendingCleanupActions;
+  const photoUri = (id: string) =>
+    draftSuggestions.photoUris?.[id] ||
+    view?.photoQuality?.find((p) => p.imageId === id)?.imageUrl ||
+    '';
+
   if (
-    !derived.hasAnyContent ||
+    (!derived.hasAnyContent && !cleanup) ||
     (visibleReplaceActions.length === 0 &&
       !showTitle &&
       !showDescription &&
-      derived.pendingCleanupActions.length === 0 &&
+      pendingCleanupActions.length === 0 &&
       derived.readyCleanedPhotos.length === 0 &&
-      !derived.openCleanupJobStatus)
+      !cleanup &&
+      !serverCleanupRunning)
   ) {
     return null;
   }
@@ -337,7 +355,7 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ) : null}
 
-      {derived.pendingCleanupActions.map((act) => (
+      {pendingCleanupActions.map((act) => (
         <View
           key={`cleanup-${act.imageId}`}
           testID={`draft-suggestion-cleanup-${act.imageId}`}
@@ -349,12 +367,24 @@ export function AddItemDraftSuggestionsCard({
             },
           ]}
         >
-          <Text variant="labelMedium" style={{ color: colors.text.secondary }}>
-            {t(
-              'business.addItem.draftSuggestions.cleanupPhotoTitle',
-              'Optional photo cleanup'
-            )}
-          </Text>
+          <View style={styles.rowHeader}>
+            {photoUri(act.imageId) ? (
+              <Image
+                source={{ uri: photoUri(act.imageId) }}
+                style={styles.offerThumb}
+                testID={'draft-suggestion-cleanup-thumb-' + act.imageId}
+              />
+            ) : null}
+            <Text
+              variant="labelMedium"
+              style={{ color: colors.text.secondary, flex: 1 }}
+            >
+              {t(
+                'business.addItem.draftSuggestions.cleanupPhotoTitle',
+                'Optional photo cleanup'
+              )}
+            </Text>
+          </View>
           <Text variant="bodySmall" style={{ color: colors.text.primary }}>
             {act.note?.trim() ||
               t(
@@ -389,6 +419,82 @@ export function AddItemDraftSuggestionsCard({
           </View>
         </View>
       ))}
+
+      {visibleCleanup.map((imageId) => {
+        const uri = photoUri(imageId);
+        return (
+          <View
+            key={'cleaning-' + imageId}
+            testID={'draft-cleaning-' + imageId}
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.block,
+              styles.cleaningBlock,
+              {
+                backgroundColor: colors.primaryTint,
+                borderColor: colors.divider,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.cleaningPhoto,
+                { backgroundColor: colors.surface },
+              ]}
+            >
+              {uri ? (
+                <Image source={{ uri }} style={styles.cleaningImage} />
+              ) : null}
+              <View
+                testID={'draft-cleaning-overlay-' + imageId}
+                style={[StyleSheet.absoluteFill, styles.cleaningOverlay]}
+              >
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              </View>
+            </View>
+            <View style={styles.replaceCopy}>
+              <Text
+                variant="titleSmall"
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fontFamily.semibold,
+                }}
+              >
+                {t(
+                  'business.addItem.draftSuggestions.cleaningUp',
+                  'Cleaning up…'
+                )}
+              </Text>
+              <Text variant="bodySmall" style={{ color: colors.text.primary }}>
+                {t(
+                  'business.addItem.draftSuggestions.cleaningUpBody',
+                  'The cleaned photo will appear here when it’s ready.'
+                )}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
+
+      {runningCleanup && cleanupPhotoIds.length === 0 ? (
+        <View
+          testID="draft-cleaning-unknown"
+          accessibilityLiveRegion="polite"
+          style={[styles.statusRow, { backgroundColor: colors.primaryTint }]}
+        >
+          <ActivityIndicator size="small" color={colors.primary.main} />
+          <Text
+            variant="titleSmall"
+            style={{
+              color: colors.text.primary,
+              fontFamily: fontFamily.semibold,
+              flex: 1,
+            }}
+          >
+            {t('business.addItem.draftSuggestions.cleaningUp', 'Cleaning up…')}
+          </Text>
+        </View>
+      ) : null}
 
       {derived.readyCleanedPhotos.map((photo) => (
         <View
@@ -447,10 +553,7 @@ export function AddItemDraftSuggestionsCard({
               loading={busyKey === `accept:${photo.resultId}`}
               onPress={() => void acceptCleanedPhoto(photo)}
             >
-              {t(
-                'business.addItem.draftSuggestions.useCleanedPhoto',
-                'Use cleaned photo'
-              )}
+              {t('business.addItem.draftSuggestions.useThis', 'Use this')}
             </Button>
             <Button
               testID={`draft-ready-reject-${photo.resultId}`}
@@ -469,13 +572,12 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ))}
 
-      {derived.openCleanupJobStatus ? (
+      {!runningCleanup &&
+      (cleanup?.timedOut ||
+        (serverCleanupRunning && derived.readyCleanedPhotos.length === 0)) ? (
         <View
           testID="draft-cleanup-running-status"
-          style={[
-            styles.statusRow,
-            { backgroundColor: colors.primaryTint },
-          ]}
+          style={[styles.statusRow, { backgroundColor: colors.primaryTint }]}
         >
           <ActivityIndicator size="small" color={colors.primary.main} />
           <Text
@@ -551,6 +653,15 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 8,
     resizeMode: 'cover',
+  },
+  offerThumb: { width: 40, height: 40, borderRadius: 6, resizeMode: 'cover' },
+  cleaningBlock: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cleaningPhoto: { width: 88, height: 88, borderRadius: 8, overflow: 'hidden' },
+  cleaningImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  cleaningOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statusRow: {
     flexDirection: 'row',
