@@ -50,6 +50,7 @@ import { resolveDashboardSetupState } from '../../utils/businessDashboardSetup';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
+import { BusinessSellingTipsCard } from '../business/home/BusinessSellingTipsCard';
 import { BusinessBoostHomeCard } from '../business/boosts/BusinessBoostHomeCard';
 import { shouldSuggestBoost } from '../../utils/boostEligibility';
 import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
@@ -498,6 +499,17 @@ const BusinessDashboard: React.FC = () => {
   ) : null;
   const statusNode = <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} status={verificationStatus} />;
   const shareNode = showPreviewStoreCta && businessId ? <BusinessStoreQrCard businessId={businessId} /> : null;
+  // Selling tips: below the orders and stats blocks, next to the other growth cards.
+  const sellingTipsNode =
+    showPreviewStoreCta && businessId ? (
+      <BusinessSellingTipsCard
+        businessId={businessId}
+        businessName={profile?.business?.name}
+        aggregates={aggregates}
+        mainInterest={mainInterest}
+        websiteUrl={profile?.business?.website_url}
+      />
+    ) : null;
   // Boost ads: only for eligible businesses (5+ items, payments supported), plus history for past boosts.
   const boostEligibility = aggregates?.boostEligibility ?? null;
   const boostNode =
@@ -520,6 +532,7 @@ const BusinessDashboard: React.FC = () => {
         previewNode,
         shareNode,
         showSell ? todayNode : null,
+        sellingTipsNode,
         showSell ? addNode : null,
         showSell ? renderAttention('sell') : null,
       ]
@@ -687,6 +700,7 @@ const BusinessDashboard: React.FC = () => {
               {footerBoostNode}
               {reelsNode}
               {previewNode}
+              {sellingTipsNode}
               {shareNode}
             </>
           ) : null}

@@ -6470,6 +6470,53 @@
       "likes": "{{count}} like",
       "likes_plural": "{{count}} likes",
       "ratingA11y": "Rated {{rating}} out of 5, {{count}} reviews"
+    },
+    "sellingTips": {
+      "title": "Selling tips",
+      "previous": "Previous tip",
+      "next": "Next tip",
+      "position": "{{current}} of {{total}}",
+      "gotIt": "Got it",
+      "whatsapp": {
+        "title": "Share your store on WhatsApp",
+        "body": "Send your store link to contacts, groups and your Status so more people can find you.",
+        "cta": "Share on WhatsApp"
+      },
+      "qr": {
+        "title": "Show your store QR code",
+        "body": "Print it and paste it at your shop entrance so passers-by can open your store.",
+        "cta": "Print poster"
+      },
+      "variety": {
+        "title": "Add a variety of listings",
+        "body": "More choice gives shoppers more reasons to visit your store and come back.",
+        "cta": "Add an item"
+      },
+      "photos": {
+        "title": "Upload clear photos",
+        "body": "Bright, sharp photos on a plain background help shoppers see what you sell.",
+        "cta": "Review my items"
+      },
+      "reel": {
+        "title": "Create video reels",
+        "body": "Short videos of your products help shoppers discover them in the reels feed.",
+        "cta": "Create a reel"
+      },
+      "profile": {
+        "title": "Complete your store profile",
+        "body": "Add your logo and opening hours so shoppers recognize your store and know when to visit.",
+        "cta": "Edit store profile"
+      },
+      "orders": {
+        "title": "Respond to orders quickly",
+        "body": "Confirm new orders soon so customers get a smooth experience and come back.",
+        "cta": "See orders"
+      },
+      "website": {
+        "title": "Add your website link",
+        "body": "If you have a website, add it so shoppers can learn more about your business.",
+        "cta": "Add website"
+      }
     }
   },
   "client": {
@@ -8262,8 +8309,7 @@
         "documents": "View documents",
         "businessDashboard": "Go to dashboard",
         "stockAvailability": "Review stock check",
-        "adminBroadcast": "View announcement",
-        "referralBonus": "View referral bonus"
+        "adminBroadcast": "View announcement"
       }
     },
     "aiProposal": {
