@@ -38,6 +38,7 @@ import { NoticeBanner } from '../../common/NoticeBanner';
 import { ListingPreviewSheet } from '../ListingPreviewSheet';
 import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraftSuggestions';
 import { AddItemDraftSuggestionsCard } from './AddItemDraftSuggestionsCard';
+import { PhotoQualityWarningCard, type PhotoQualityWarningCardProps } from './PhotoQualityWarningCard';
 import { ItemFulfillmentMethods } from '../ItemFulfillmentMethods';
 import {
   ItemFormOptionDialog,
@@ -82,6 +83,8 @@ export interface AddItemLooksRightStepProps {
   sellerPriceKept?: boolean;
   /** Pre-publish AI suggestions & ready cleaned photos for the draft. */
   draftSuggestions?: UseDraftSuggestionsResult;
+  /** Retake / keep handlers for the server's photo-quality warnings. */
+  photoQuality?: Omit<PhotoQualityWarningCardProps, 'view' | 'disabled'>;
   /** Captures only: open these sections. */
   initialOpen?: { delivery?: boolean; more?: boolean };
 }
@@ -119,6 +122,7 @@ export function AddItemLooksRightStep({
   sellerKept = null,
   sellerPriceKept = false,
   draftSuggestions,
+  photoQuality,
   initialOpen,
 }: AddItemLooksRightStepProps) {
   const { t, i18n } = useTranslation();
@@ -389,6 +393,14 @@ export function AddItemLooksRightStep({
             )}
             onAction={() => onAddStockToDuplicate?.(topDuplicate.itemId)}
             style={{ marginTop: spacing.md }}
+          />
+        ) : null}
+
+        {draftSuggestions && photoQuality ? (
+          <PhotoQualityWarningCard
+            {...photoQuality}
+            view={draftSuggestions.view}
+            disabled={busy}
           />
         ) : null}
 

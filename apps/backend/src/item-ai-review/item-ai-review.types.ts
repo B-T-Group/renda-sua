@@ -1,4 +1,6 @@
-export const PROMPT_VERSION = 'item-ai-review-v5';
+import type { AiPhotoQualityVerdict } from '../image-thumbnails/photo-quality-ai.util';
+
+export const PROMPT_VERSION = 'item-ai-review-v6';
 
 export type AiReviewDecision = 'approve' | 'propose' | 'reject';
 
@@ -29,6 +31,8 @@ export interface AiReviewModelResult {
   imageActions: AiImageAction[];
   alignmentScore?: number;
   rubric?: Record<string, unknown>;
+  /** AI content verdict per image (folded into the Recommended photo score). */
+  photoQuality?: AiPhotoQualityVerdict[];
 }
 
 export interface ItemImageForReview {

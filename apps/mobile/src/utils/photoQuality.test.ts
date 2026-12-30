@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import type { DraftSuggestionsView } from './draftSuggestions';
+import { derivePhotoQualityWarnings, swapDraftPhoto, type DraftPhotoQuality } from './photoQuality';
+
+const photo = (o: Partial<DraftPhotoQuality>): DraftPhotoQuality => ({
+  imageId: 'a', imageUrl: 'https://x/a.jpg', isMain: true, status: 'scored', score: 60, issues: [], aiIssues: [], ...o,
+});
+const view = (photoQuality: DraftPhotoQuality[] | undefined, o: Partial<DraftSuggestionsView> = {}): DraftSuggestionsView => ({
+  itemId: 'i', attestationId: null, verdict: null, reason: null, issues: [],
+  suggestions: { proposedTitle: null, proposedDescription: null, imageActions: [] },
+  suggestionDecisions: {}, confidence: null, expiresAt: null, readyCleanedPhotos: [], openCleanupJobStatus: null,
+  photoQuality, ...o,
+});
+
+describe('derivePhotoQualityWarnings', () => {
+  it('is empty for older servers and clean photos', () => {
+    expect(derivePhotoQualityWarnings(null)).toEqual([]);
+    expect(derivePhotoQualityWarnings(view(undefined))).toEqual([]);
+    expect(derivePhotoQualityWarnings(view([photo({ issues: ['unknown'] })]))).toEqual([]);
+  });
+  it('shows the most serious issue per photo', () => {
+    const out = derivePhotoQualityWarnings(view([
+      photo({ issues: ['washed_out', 'blurry'], aiIssues: ['screenshot'] }),
+      photo({ imageId: 'b', isMain: false, aiIssues: ['busy_background'] }),
+    ]));
+    expect(out.map((w) => [w.imageId, w.issue])).toEqual([['a', 'blurry'], ['b', 'busy_background']]);
+  });
+  it('skips kept photos and photos already covered by the suggestions card', () => {
+    const v = view([photo({ issues: ['dark'] }), photo({ imageId: 'b', aiIssues: ['off_center'] })], {
+      suggestions: { proposedTitle: null, proposedDescription: null, imageActions: [{ imageId: 'b', action: 'cleanup' }] },
+    });
+    expect(derivePhotoQualityWarnings(v, ['a'])).toEqual([]);
+    expect(derivePhotoQualityWarnings({ ...v, suggestions: { ...v.suggestions, imageActions: [{ imageId: 'a', action: 'replace_required' }] }, openCleanupJobStatus: 'running' })).toEqual([]);
+  });
+});
+
+describe('swapDraftPhoto', () => {
+  const api = (fail?: string) => {
+    const calls: string[] = [];
+    const rec = (n: string) => async (id: string) => {
+      calls.push(n + ':' + id);
+      if (fail === n + ':' + id) throw new Error('no');
+    };
+    return { calls, api: { associate: rec('add'), setAsMain: rec('main'), disassociate: rec('drop') } };
+  };
+  it('adds the new photo before removing the old one', async () => {
+    const a = api();
+    await swapDraftPhoto(a.api, 'i', 'old', 'new', true);
+    expect(a.calls).toEqual(['add:new', 'main:new', 'drop:old']);
+  });
+  it('rolls back when removal fails', async () => {
+    const a = api('drop:old');
+    await expect(swapDraftPhoto(a.api, 'i', 'old', 'new', true)).rejects.toThrow('no');
+    expect(a.calls.slice(3)).toEqual(['main:old', 'drop:new']);
+  });
+});

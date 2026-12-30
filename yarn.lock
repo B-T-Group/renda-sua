@@ -15685,6 +15685,13 @@ header-case@^2.0.4:
     capital-case "^1.0.4"
     tslib "^2.0.3"
 
+heic-decode@2.1.0:
+  version "2.1.0"
+  resolved "https://registry.yarnpkg.com/heic-decode/-/heic-decode-2.1.0.tgz#f40efb2d3ffa2402748cfb3b8e957b99a9cf9584"
+  integrity sha512-0fB3O3WMk38+PScbHLVp66jcNhsZ/ErtQ6u2lMYu/YxXgbBtl+oKOhGQHa4RpvE68k8IzbWkABzHnyAIjR758A==
+  dependencies:
+    libheif-js "^1.19.8"
+
 hermes-compiler@0.14.1:
   version "0.14.1"
   resolved "https://registry.yarnpkg.com/hermes-compiler/-/hermes-compiler-0.14.1.tgz#5381d2bb88454027d16736b8cb7fddaaf1556538"
@@ -18394,6 +18401,11 @@ levn@^0.4.1:
   dependencies:
     prelude-ls "^1.2.1"
     type-check "~0.4.0"
+
+libheif-js@^1.19.8:
+  version "1.23.7"
+  resolved "https://registry.yarnpkg.com/libheif-js/-/libheif-js-1.23.7.tgz#acce4bcf1c3e9ac0d91a43f7361bdc8399394ac4"
+  integrity sha512-jX25Uc3WYfIG3w3FJAMOIsW+H1mbnjcTA9S0E+a272o4WKQNgUBXMhWpPFijvwzHU2D0nKVuNx0zJY4qYk0dwg==
 
 libphonenumber-js@^1.11.1, libphonenumber-js@^1.11.20:
   version "1.12.9"

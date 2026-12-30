@@ -12,6 +12,8 @@ export interface UseDraftSuggestionsOptions {
   enabled: boolean;
   onAppliedField?: (field: 'title' | 'description', value: string) => void;
   onAcceptedCleanedPhoto?: (photo: DraftReadyCleanedPhoto) => void;
+  /** Changes when the draft's photos change, so the result is read again. */
+  refreshKey?: string;
 }
 
 export interface UseDraftSuggestionsResult {
@@ -40,6 +42,7 @@ export function useDraftSuggestions({
   enabled,
   onAppliedField,
   onAcceptedCleanedPhoto,
+  refreshKey = '',
 }: UseDraftSuggestionsOptions): UseDraftSuggestionsResult {
   const [view, setView] = useState<DraftSuggestionsView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -77,10 +80,11 @@ export function useDraftSuggestions({
       }
       return;
     }
-    if (fetchedItemIdRef.current === itemId) return;
-    fetchedItemIdRef.current = itemId;
+    const key = `${itemId}|${refreshKey}`;
+    if (fetchedItemIdRef.current === key) return;
+    fetchedItemIdRef.current = key;
     void refresh();
-  }, [enabled, itemId, refresh]);
+  }, [enabled, itemId, refresh, refreshKey]);
 
   const applyField = useCallback(
     async (field: 'title' | 'description') => {

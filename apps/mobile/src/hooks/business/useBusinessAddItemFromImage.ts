@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Alert } from 'react-native';
 import { businessApi } from '../../services/businessApi';
 import { useDraftSuggestions } from './useDraftSuggestions';
+import { swapDraftPhoto, type PhotoQualityWarning } from '../../utils/photoQuality';
 import { uploadSingleBusinessImage } from '../../services/businessImageUpload';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessLocation } from '../../types/business/locations';
@@ -204,6 +205,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const resetOnNextFocusRef = useRef(false);
   const suppressPersistRef = useRef(false);
   const processingRunRef = useRef(0);
+  const replacingPhotoRef = useRef(false);
   /** Photos upload the moment they are added; the pipeline reuses these. */
   const uploadedByUriRef = useRef(new Map<string, string>());
   const uploadsInFlightRef = useRef(new Map<string, Promise<string>>());
@@ -1271,6 +1273,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   };
 
   const publish = useCallback(async () => {
+    if (replacingPhotoRef.current) return;
     const itemId = createdItemIdRef.current;
     if (!itemId) {
       setSnackbar(
@@ -1355,6 +1358,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   ]);
 
   const saveForLater = useCallback(async () => {
+    if (replacingPhotoRef.current) return;
     if (!isShippingPriceValid(form.shippingEnabled, form.shippingPrice)) {
       setSnackbar(problemMessage('shippingPrice'));
       return;
@@ -1533,6 +1537,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const draftSuggestions = useDraftSuggestions({
     itemId: draftItemId,
     enabled: step === SALE_STEP.looks && Boolean(draftItemId),
+    refreshKey: lastProcessedKey,
     onAppliedField: (field, value) => {
       setForm((prev) =>
         field === 'title' ? { ...prev, name: value } : { ...prev, description: value }
@@ -1544,6 +1549,91 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       }
     },
   });
+
+  const [keptPhotoIds, setKeptPhotoIds] = useState<string[]>([]);
+  const [replacingPhotoId, setReplacingPhotoId] = useState<string | null>(null);
+  const keepPhoto = useCallback(
+    (imageId: string) => setKeptPhotoIds((prev) => [...prev, imageId]),
+    []
+  );
+  const refreshDraftSuggestions = draftSuggestions.refresh;
+
+  const replacePhoto = async (warning: PhotoQualityWarning, source: 'camera' | 'gallery') => {
+    const itemId = createdItemIdRef.current;
+    const bid = pipelineCtxRef.current.businessId;
+    if (!itemId || !bid || replacingPhotoRef.current) return;
+    replacingPhotoRef.current = true;
+    try {
+      const camera = source === 'camera';
+      const { status } = camera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        setSnackbar(
+          camera
+            ? t('business.onboarding.firstSale.upload.cameraPermissionDenied', 'Camera permission is required')
+            : t('business.onboarding.firstSale.upload.photoPermissionDenied', 'Photo library permission is required')
+        );
+        return;
+      }
+      const options = { ...IMAGE_LIBRARY_PICKER_OPTIONS, allowsMultipleSelection: false, base64: false };
+      const picked = camera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+      if (picked.canceled || !picked.assets.length) return;
+      const asset = filterSupportedImageAssets(picked.assets).supported[0];
+      if (!asset) {
+        setSnackbar(t('photoQuality.unsupported', 'This file type isn’t supported. Please use a JPEG, PNG or WebP photo.'));
+        return;
+      }
+      setReplacingPhotoId(warning.imageId);
+      const newId = await uploadSingleBusinessImage(asset, bid);
+      const ok = async (call: Promise<{ success: boolean }>) => {
+        if ((await call)?.success === false) throw new Error('swap failed');
+      };
+      const index = pipelineCtxRef.current.imageIds.indexOf(warning.imageId);
+      await swapDraftPhoto(
+        {
+          associate: (id, item) => ok(businessApi.images.associateItem(id, item)),
+          setAsMain: (id) => ok(businessApi.images.setAsMain(id)),
+          disassociate: (id) => ok(businessApi.images.disassociateItem(id)),
+        },
+        itemId,
+        warning.imageId,
+        newId,
+        warning.isMain || index === 0
+      );
+      if (createdItemIdRef.current !== itemId) return;
+      if (index >= 0) {
+        const { assets: prevAssets, imageIds: prevIds } = pipelineCtxRef.current;
+        if (prevAssets[index]) uploadedByUriRef.current.delete(prevAssets[index].uri);
+        uploadedByUriRef.current.set(asset.uri, newId);
+        const nextAssets = prevAssets.map((a, i) => (i === index ? asset : a));
+        const nextIds = prevIds.map((id, i) => (i === index ? newId : id));
+        pipelineCtxRef.current = { ...pipelineCtxRef.current, assets: nextAssets, imageIds: nextIds };
+        setAssets(nextAssets);
+        setImageIds(nextIds);
+        setCleanupKinds((prev) => ({ ...prev, [index]: null }));
+        if (index === 0) setEnhancedPreviewUrl(null);
+      }
+      keepPhoto(warning.imageId);
+      // The new photo is checked by the server now and reviewed by moderation on publish.
+      await refreshDraftSuggestions();
+    } catch {
+      setSnackbar(t('photoQuality.replaceFailed', 'Couldn’t replace this photo. Please try again.'));
+    } finally {
+      replacingPhotoRef.current = false;
+      setReplacingPhotoId(null);
+    }
+  };
+
+  const retakePhoto = (warning: PhotoQualityWarning) => {
+    Alert.alert(t('photoQuality.retake', 'Retake'), undefined, [
+      { text: t('photoQuality.takePhoto', 'Take a photo'), onPress: () => void replacePhoto(warning, 'camera') },
+      { text: t('photoQuality.chooseFromLibrary', 'Choose from library'), onPress: () => void replacePhoto(warning, 'gallery') },
+      { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+    ]);
+  };
 
   const previewImageUri = enhancedPreviewUrl || assets[0]?.uri || null;
   const previewIsEnhanced = !!enhancedPreviewUrl;
@@ -1634,6 +1724,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     previewImageUri,
     previewIsEnhanced,
     draftSuggestions,
+    photoQuality: { keptIds: keptPhotoIds, replacingId: replacingPhotoId, onRetake: retakePhoto, onKeep: keepPhoto },
     processingStages,
     processingComplete,
     processingFailed,

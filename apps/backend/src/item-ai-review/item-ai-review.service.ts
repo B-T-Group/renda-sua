@@ -1,3 +1,4 @@
+import { recordAiPhotoQuality } from '../image-thumbnails/photo-quality-ai.util';
 import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { RepresentativeCompensationService } from '../representative-compensation/representative-compensation.service';
 import { ConfigService } from '@nestjs/config';
@@ -411,6 +412,14 @@ export class ItemAiReviewService {
     const { result, modelMeta } = await this.model.reviewItem(item, {
       cleanupAlreadyQueued: false,
     });
+    // Fold the AI photo content verdict into the Recommended photo score (no extra model call).
+    if (result.photoQuality?.length) {
+      await recordAiPhotoQuality(
+        (q, v) => this.hasura.executeMutation(q, v),
+        result.photoQuality,
+        new Map((item.item_images ?? []).map((img) => [img.id, img.image_url]))
+      );
+    }
     const guarded = this.applyImageQualityGuard(
       result,
       qualityAssessment,
