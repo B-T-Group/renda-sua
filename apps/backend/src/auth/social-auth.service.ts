@@ -1,0 +1,1173 @@
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response } from 'express';
+import { Configuration } from '../config/configuration';
+import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { SiteEventsService } from '../site-events/site-events.service';
+import type { PersonaId } from '../users/persona.types';
+import { randomBytes } from 'crypto';
+import { emitAuthSiteEvent } from './auth-site-events.helper';
+import type { ClientPlatform } from './platform.decorator';
+import { Auth0Service, type Auth0TokenResponse } from './auth0.service';
+import { LockoutService } from './lockout.service';
+import { maskEmailForOtp, maskPhoneForOtp } from './otp-channel.util';
+import {
+  normalizeOtpDestination,
+  OtpSendLimiterService,
+} from './otp-send-limiter.service';
+import { BusinessProvisioningService } from './provisioning/business-provisioning.service';
+import { ReferralProvisioningService } from './provisioning/referral-provisioning.service';
+import { UserProvisioningService } from './provisioning/user-provisioning.service';
+import { validateReturnTo } from './return-to-validator';
+import { sessionCookieOptions } from './session-cookie';
+import { SessionStoreService } from './session-store.service';
+import {
+  encryptProviderSecret,
+  generatePkcePair,
+  isApplePrivateRelayEmail,
+  parseProviderSubFromAuth0Sub,
+  signSocialToken,
+  verifySocialToken,
+  type SocialProvider,
+} from './social-token.util';
+import type {
+  NativeSocialAuthDto,
+  SocialFinishSignupDto,
+  SocialLinkConfirmDto,
+  SocialLinkStartDto,
+} from './dto/social-auth.dto';
+
+export interface SocialProvidersStatus {
+  google: boolean;
+  apple: boolean;
+}
+
+interface WebStatePayload extends Record<string, unknown> {
+  kind: 'web_state';
+  provider: SocialProvider;
+  intent?: string;
+  referralCode?: string;
+  returnTo: string;
+  surface?: string;
+}
+
+interface SocialPendingIdentity {
+  provider: SocialProvider;
+  providerSub: string;
+  auth0UserId: string;
+  email?: string;
+  emailVerified: boolean;
+  isPrivateRelay: boolean;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  accessToken: string;
+  refreshToken?: string;
+  idToken?: string;
+  expiresIn?: number;
+}
+
+interface LinkTokenPayload extends Record<string, unknown> {
+  kind: 'link';
+  targetUserId: string;
+  targetEmail?: string | null;
+  targetPhone?: string | null;
+  returnTo?: string;
+  identity: SocialPendingIdentity;
+}
+
+interface FinishTokenPayload extends Record<string, unknown> {
+  kind: 'finish';
+  intent?: string;
+  referralCode?: string;
+  returnTo?: string;
+  identity: SocialPendingIdentity;
+}
+
+type IdentityLookupRow = {
+  id: string;
+  user_id: string;
+  provider: string;
+  provider_sub: string;
+  auth0_user_id: string | null;
+};
+
+type UserLookupRow = {
+  id: string;
+  email: string | null;
+  phone_number: string | null;
+  phone_number_verified: boolean | null;
+  first_name: string | null;
+  last_name: string | null;
+  user_type_id: string | null;
+  account_status: string | null;
+};
+
+const GQL_FIND_IDENTITY = `
+  query FindUserAuthIdentity($provider: String!, $providerSub: String!) {
+    user_auth_identities(
+      where: {
+        provider: { _eq: $provider }
+        provider_sub: { _eq: $providerSub }
+      }
+      limit: 1
+    ) {
+      id
+      user_id
+      provider
+      provider_sub
+      auth0_user_id
+    }
+  }
+`;
+
+const GQL_USER_BY_ID = `
+  query SocialUserById($id: uuid!) {
+    users_by_pk(id: $id) {
+      id
+      email
+      phone_number
+      phone_number_verified
+      first_name
+      last_name
+      user_type_id
+      account_status
+    }
+  }
+`;
+
+const GQL_USER_BY_EMAIL = `
+  query SocialUserByEmail($email: String!) {
+    users(
+      where: {
+        email: { _ilike: $email }
+        account_status: { _neq: "deleted" }
+      }
+      limit: 1
+    ) {
+      id
+      email
+      phone_number
+      phone_number_verified
+      first_name
+      last_name
+      user_type_id
+      account_status
+    }
+  }
+`;
+
+const GQL_USER_BY_PHONE = `
+  query SocialUserByPhone($phone: String!) {
+    users(
+      where: {
+        phone_number: { _eq: $phone }
+        account_status: { _neq: "deleted" }
+      }
+      limit: 1
+    ) {
+      id
+      email
+      phone_number
+      phone_number_verified
+      first_name
+      last_name
+      user_type_id
+      account_status
+    }
+  }
+`;
+
+const GQL_INSERT_IDENTITY = `
+  mutation InsertUserAuthIdentity($object: user_auth_identities_insert_input!) {
+    insert_user_auth_identities_one(
+      object: $object
+      on_conflict: {
+        constraint: user_auth_identities_provider_sub_uidx
+        update_columns: [auth0_user_id, email, updated_at]
+      }
+    ) {
+      id
+      user_id
+    }
+  }
+`;
+
+const LINK_TOKEN_TTL_SECONDS = 15 * 60;
+const FINISH_TOKEN_TTL_SECONDS = 30 * 60;
+const STATE_TOKEN_TTL_SECONDS = 10 * 60;
+
+export const SOCIAL_PKCE_COOKIE_NAME = 'rs_social_pkce';
+
+@Injectable()
+export class SocialAuthService {
+  private readonly logger = new Logger(SocialAuthService.name);
+
+  constructor(
+    private readonly configService: ConfigService<Configuration>,
+    private readonly hasura: HasuraSystemService,
+    private readonly auth0: Auth0Service,
+    private readonly sessionStore: SessionStoreService,
+    private readonly lockout: LockoutService,
+    private readonly sendLimiter: OtpSendLimiterService,
+    private readonly userProvisioning: UserProvisioningService,
+    private readonly businessProvisioning: BusinessProvisioningService,
+    private readonly referralProvisioning: ReferralProvisioningService,
+    @Optional() private readonly siteEvents?: SiteEventsService
+  ) {}
+
+  getConfiguredProviders(): SocialProvidersStatus {
+    const social = this.getSocialConfig();
+    return {
+      google: Boolean(social.googleWebClientId),
+      apple: Boolean(social.appleServicesId),
+    };
+  }
+
+  buildWebAuthorizeRedirect(input: {
+    provider: SocialProvider;
+    intent?: string;
+    referralCode?: string;
+    returnTo?: string;
+    surface?: string;
+  }): { authorizeUrl: string; codeVerifier: string } {
+    this.assertProviderConfigured(input.provider);
+    const auth0 = this.configService.get('auth0', { infer: true });
+    const social = this.getSocialConfig();
+    if (!auth0?.domain || !auth0.clientId) {
+      throw new HttpException(
+        { success: false, error: 'Auth0 is not configured' },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+
+    const safeReturnTo = validateReturnTo(input.returnTo);
+    const { codeVerifier, codeChallenge } = generatePkcePair();
+    const state = signSocialToken<WebStatePayload>(
+      {
+        kind: 'web_state',
+        provider: input.provider,
+        intent: input.intent?.trim() || undefined,
+        referralCode: input.referralCode?.trim() || undefined,
+        returnTo: safeReturnTo,
+        surface: input.surface?.trim() || 'web',
+      },
+      this.getStateSecret(),
+      STATE_TOKEN_TTL_SECONDS
+    );
+
+    const connection =
+      input.provider === 'google'
+        ? social.googleConnection
+        : social.appleConnection;
+
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: auth0.clientId,
+      connection,
+      redirect_uri: social.callbackUrl,
+      scope: 'openid profile email offline_access',
+      audience: auth0.audience,
+      state,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+    });
+
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_social_started',
+      'web',
+      { provider: input.provider, surface: input.surface || 'web' },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+
+    return {
+      authorizeUrl: `https://${auth0.domain}/authorize?${params.toString()}`,
+      codeVerifier,
+    };
+  }
+
+  async handleWebCallback(input: {
+    code?: string;
+    state?: string;
+    error?: string;
+    errorDescription?: string;
+    codeVerifier?: string;
+    req: Request;
+    res: Response;
+  }): Promise<string> {
+    const webBase = this.getPublicWebAppUrl();
+    const statePayload = verifySocialToken<WebStatePayload>(
+      input.state,
+      this.getStateSecret()
+    );
+
+    if (input.error) {
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_social_failed',
+        'web',
+        {
+          provider: statePayload?.provider || 'unknown',
+          reason: input.error,
+          surface: statePayload?.surface || 'web',
+        },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+      return this.buildWebResultRedirect(webBase, {
+        status: 'error',
+        reason: input.error,
+        provider: statePayload?.provider || '',
+      });
+    }
+
+    if (!statePayload || statePayload.kind !== 'web_state' || !input.code || !input.codeVerifier) {
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_social_failed',
+        'web',
+        { provider: statePayload?.provider || 'unknown', reason: 'invalid_state' },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+      return this.buildWebResultRedirect(webBase, {
+        status: 'error',
+        reason: 'invalid_state',
+      });
+    }
+
+    const social = this.getSocialConfig();
+    let tokens: Auth0TokenResponse;
+    try {
+      tokens = await this.auth0.exchangeAuthorizationCode({
+        code: input.code,
+        codeVerifier: input.codeVerifier,
+        redirectUri: social.callbackUrl,
+      });
+    } catch {
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_social_failed',
+        'web',
+        { provider: statePayload.provider, reason: 'token_exchange_failed' },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+      return this.buildWebResultRedirect(webBase, {
+        status: 'error',
+        reason: 'token_exchange_failed',
+        provider: statePayload.provider,
+      });
+    }
+
+    const outcome = await this.resolveSocialIdentity({
+      provider: statePayload.provider,
+      tokens,
+      intent: statePayload.intent,
+      referralCode: statePayload.referralCode,
+      returnTo: statePayload.returnTo,
+      platform: 'web',
+      surface: statePayload.surface || 'web',
+    });
+
+    if (outcome.status === 'signed_in') {
+      await this.attachWebSessionCookie(
+        outcome.user.id,
+        outcome.tokens,
+        input.req,
+        input.res
+      );
+      return `${webBase}${statePayload.returnTo || '/app'}`;
+    }
+
+    if (outcome.status === 'link_required') {
+      return this.buildWebResultRedirect(webBase, {
+        status: 'link_required',
+        provider: outcome.provider,
+        linkToken: outcome.linkToken,
+        maskedEmail: outcome.maskedEmail || '',
+        maskedPhone: outcome.maskedPhone || '',
+        channels: outcome.availableChannels.join(','),
+        returnTo: statePayload.returnTo,
+      });
+    }
+
+    return this.buildWebResultRedirect(webBase, {
+      status: 'finish_required',
+      provider: outcome.provider,
+      finishToken: outcome.finishToken,
+      name: outcome.prefill.name || '',
+      firstName: outcome.prefill.firstName || '',
+      lastName: outcome.prefill.lastName || '',
+      email: outcome.prefill.email || '',
+      isPrivateRelay: outcome.prefill.isPrivateRelay ? '1' : '0',
+      intent: outcome.intent || '',
+      referralCode: outcome.referralCode || '',
+      returnTo: statePayload.returnTo,
+    });
+  }
+
+  async handleNativeSocial(
+    dto: NativeSocialAuthDto,
+    platform: ClientPlatform
+  ) {
+    this.assertProviderConfigured(dto.provider);
+    const subjectToken =
+      dto.provider === 'google' ? dto.idToken : dto.authorizationCode;
+    if (!subjectToken?.trim()) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'MISSING_CREDENTIAL',
+          error:
+            dto.provider === 'google'
+              ? 'Google ID token is required'
+              : 'Apple authorization code is required',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_social_started',
+      platform,
+      { provider: dto.provider, surface: dto.surface || 'mobile' },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+
+    const userProfile =
+      dto.provider === 'apple' && (dto.firstName || dto.lastName)
+        ? JSON.stringify({
+            name: {
+              firstName: dto.firstName || '',
+              lastName: dto.lastName || '',
+            },
+          })
+        : undefined;
+
+    let tokens: Auth0TokenResponse;
+    try {
+      tokens = await this.auth0.exchangeNativeSocialToken({
+        provider: dto.provider,
+        subjectToken: subjectToken.trim(),
+        userProfile,
+      });
+    } catch (error) {
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_social_failed',
+        platform,
+        {
+          provider: dto.provider,
+          reason: 'token_exchange_failed',
+          surface: dto.surface || 'mobile',
+        },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+      throw error;
+    }
+
+    const outcome = await this.resolveSocialIdentity({
+      provider: dto.provider,
+      tokens,
+      overrideName: dto.fullName,
+      overrideFirstName: dto.firstName,
+      overrideLastName: dto.lastName,
+      overrideEmail: dto.email,
+      intent: dto.intent,
+      referralCode: dto.referralCode,
+      platform,
+      surface: dto.surface || 'mobile',
+    });
+
+    if (outcome.status === 'signed_in') {
+      return {
+        success: true,
+        status: 'signed_in' as const,
+        accessToken: outcome.tokens.access_token,
+        refreshToken: outcome.tokens.refresh_token,
+        idToken: outcome.tokens.id_token,
+        expiresIn: outcome.tokens.expires_in,
+        user: outcome.user,
+      };
+    }
+
+    if (outcome.status === 'link_required') {
+      return {
+        success: true,
+        status: 'link_required' as const,
+        provider: outcome.provider,
+        linkToken: outcome.linkToken,
+        maskedEmail: outcome.maskedEmail,
+        maskedPhone: outcome.maskedPhone,
+        availableChannels: outcome.availableChannels,
+      };
+    }
+
+    return {
+      success: true,
+      status: 'finish_required' as const,
+      provider: outcome.provider,
+      finishToken: outcome.finishToken,
+      prefill: outcome.prefill,
+      intent: outcome.intent,
+      referralCode: outcome.referralCode,
+    };
+  }
+
+  async startLinkVerification(
+    dto: SocialLinkStartDto,
+    ip?: string
+  ): Promise<{
+    success: true;
+    channel: 'email' | 'sms';
+    maskedDestination: string;
+    codeExpiresAt?: string;
+    resendAvailableAt?: string;
+  }> {
+    const resolved = await this.resolveLinkTarget(dto.token, dto.channel, dto.identifier);
+    const lockoutKey = `social-link:${resolved.targetUser.id}:${resolved.destination}`;
+    await this.assertNotLockedOut(lockoutKey);
+
+    const limiterInput = {
+      destination: normalizeOtpDestination(
+        resolved.destination,
+        resolved.channel === 'email' ? 'email' : 'phone'
+      ),
+      identifier: `social-link:${resolved.targetUser.id}`,
+      ip,
+      isChannelSwitch: false,
+    };
+    await this.sendLimiter.assertCanSend(limiterInput);
+
+    if (resolved.channel === 'email') {
+      await this.auth0.startEmailOtp(resolved.destination);
+    } else {
+      await this.auth0.startSmsOtp(resolved.destination);
+    }
+    const timing = await this.sendLimiter.recordSend(limiterInput);
+
+    return {
+      success: true,
+      channel: resolved.channel,
+      maskedDestination:
+        resolved.channel === 'email'
+          ? maskEmailForOtp(resolved.destination) || ''
+          : maskPhoneForOtp(resolved.destination) || '',
+      codeExpiresAt: timing.codeExpiresAt,
+      resendAvailableAt: timing.resendAvailableAt,
+    };
+  }
+
+  async confirmLinkVerification(
+    dto: SocialLinkConfirmDto,
+    platform: ClientPlatform,
+    req: Request,
+    res: Response
+  ) {
+    const resolved = await this.resolveLinkTarget(dto.token, dto.channel, dto.identifier);
+    const lockoutKey = `social-link:${resolved.targetUser.id}:${resolved.destination}`;
+    await this.assertNotLockedOut(lockoutKey);
+
+    try {
+      if (resolved.channel === 'email') {
+        await this.auth0.verifyEmailOtp(resolved.destination, dto.code.trim());
+      } else {
+        await this.auth0.verifySmsOtp(resolved.destination, dto.code.trim());
+      }
+    } catch {
+      await this.lockout.recordFailure(lockoutKey);
+      await this.assertNotLockedOut(lockoutKey);
+      throw new HttpException(
+        { success: false, code: 'INVALID_CODE', error: 'Invalid or expired code' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    await this.lockout.recordSuccess(lockoutKey);
+
+    await this.upsertUserIdentity(resolved.targetUser.id, resolved.identity);
+    const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
+      resolved.targetUser.id,
+      resolved.identity.auth0UserId,
+      resolved.identity
+    );
+
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_link_completed',
+      platform,
+      { provider: resolved.identity.provider, channel: resolved.channel },
+      { viewerType: 'authenticated', viewerId: resolved.targetUser.id , jwtVerified: true }
+    );
+
+    if (platform === 'web') {
+      await this.attachWebSessionCookie(
+        resolved.targetUser.id,
+        refreshedTokens,
+        req,
+        res
+      );
+      return {
+        success: true,
+        status: 'signed_in' as const,
+        returnTo: resolved.returnTo || '/app',
+        user: resolved.targetUser,
+      };
+    }
+
+    return {
+      success: true,
+      status: 'signed_in' as const,
+      accessToken: refreshedTokens.access_token,
+      refreshToken: refreshedTokens.refresh_token,
+      idToken: refreshedTokens.id_token,
+      expiresIn: refreshedTokens.expires_in,
+      user: resolved.targetUser,
+    };
+  }
+
+  async finishSocialSignup(
+    dto: SocialFinishSignupDto,
+    platform: ClientPlatform,
+    req: Request,
+    res: Response
+  ) {
+    if (!dto.acceptedTerms) {
+      throw new HttpException(
+        { success: false, code: 'TERMS_REQUIRED', error: 'You must accept the terms to continue' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const payload = verifySocialToken<FinishTokenPayload>(
+      dto.finishToken,
+      this.getStateSecret()
+    );
+    if (!payload || payload.kind !== 'finish') {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Social sign-up session expired. Please try again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+
+    const countryCode = dto.countryCode.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(countryCode)) {
+      throw new HttpException(
+        { success: false, code: 'INVALID_COUNTRY', error: 'Please select a valid country' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const persona: PersonaId = dto.persona;
+    const firstName = dto.firstName.trim();
+    const lastName = (dto.lastName || '').trim();
+    const referralCode = (dto.referralCode || payload.referralCode || '').trim() || undefined;
+    const businessName =
+      persona === 'business'
+        ? (dto.businessName || `${firstName}'s Store`).trim()
+        : undefined;
+
+    const referral = await this.referralProvisioning.resolveSignupReferral(
+      [persona],
+      referralCode
+    );
+
+    const provisioned = await this.userProvisioning.createPendingUser({
+      email: payload.identity.email || null,
+      first_name: firstName,
+      last_name: lastName,
+      phone_number: null,
+      email_verified: payload.identity.emailVerified,
+      phone_number_verified: false,
+      country: countryCode,
+      personas: [persona],
+      business_name: businessName,
+      ...this.referralProvisioning.clientInsertFields(referral),
+      ...this.referralProvisioning.getBusinessInsertReferralFields(referral),
+      ...this.referralProvisioning.getAgentInsertReferralFields(referral),
+    });
+
+    if (persona === 'business') {
+      await this.businessProvisioning
+        .runPostCommitEffects({
+          userId: provisioned.user.id,
+          entities: provisioned.entities,
+          businessLocation: provisioned.businessLocation,
+          phoneNumber: null,
+          businessName,
+          countryCode,
+        
+        })
+        .catch((err) => {
+          this.logger.warn(`business postCommitEffects failed: ${err?.message}`);
+        });
+    }
+
+    if (referral) {
+      await this.referralProvisioning
+        .runPostCommitEffects({
+          entities: provisioned.entities,
+          referral,
+          referralAgentCode: referralCode,
+          country: countryCode,
+          businessName: businessName || '',
+          ownerName: `${firstName} ${lastName}`.trim(),
+        })
+        .catch((err) => {
+          this.logger.warn(`referral postCommitEffects failed: ${err?.message}`);
+        });
+    }
+
+    await this.upsertUserIdentity(provisioned.user.id, payload.identity);
+    const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
+      provisioned.user.id,
+      payload.identity.auth0UserId,
+      payload.identity,
+      [persona]
+    );
+
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'user_signed_up',
+      platform,
+      {
+        method: payload.identity.provider,
+        persona,
+        country: countryCode,
+        has_referral_code: Boolean(referralCode),
+      },
+      { viewerType: 'authenticated', viewerId: provisioned.user.id , jwtVerified: true }
+    );
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_social_completed',
+      platform,
+      { provider: payload.identity.provider, outcome: 'signed_up' },
+      { viewerType: 'authenticated', viewerId: provisioned.user.id , jwtVerified: true }
+    );
+
+    if (platform === 'web') {
+      await this.attachWebSessionCookie(
+        provisioned.user.id,
+        refreshedTokens,
+        req,
+        res
+      );
+      return {
+        success: true,
+        status: 'signed_in' as const,
+        returnTo: payload.returnTo || '/app',
+        user: provisioned.user,
+      };
+    }
+
+    return {
+      success: true,
+      status: 'signed_in' as const,
+      accessToken: refreshedTokens.access_token,
+      refreshToken: refreshedTokens.refresh_token,
+      idToken: refreshedTokens.id_token,
+      expiresIn: refreshedTokens.expires_in,
+      user: provisioned.user,
+    };
+  }
+
+  private async resolveSocialIdentity(input: {
+    provider: SocialProvider;
+    tokens: Auth0TokenResponse;
+    overrideName?: string;
+    overrideFirstName?: string;
+    overrideLastName?: string;
+    overrideEmail?: string;
+    intent?: string;
+    referralCode?: string;
+    returnTo?: string;
+    platform: ClientPlatform;
+    surface: string;
+  }) {
+    const claims = this.auth0.decodeIdTokenClaims(input.tokens.id_token);
+    if (!claims?.sub) {
+      throw new HttpException(
+        { success: false, code: 'INVALID_ID_TOKEN', error: 'Could not read identity from provider' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+
+    const { provider, providerSub } = parseProviderSubFromAuth0Sub(
+      claims.sub,
+      input.provider
+    );
+    const email = (claims.email || input.overrideEmail || '').trim().toLowerCase() || undefined;
+    const isPrivateRelay =
+      claims.is_private_email === true ||
+      claims.is_private_email === 'true' ||
+      isApplePrivateRelayEmail(email);
+    const emailVerified = claims.email_verified === true;
+    const firstName = input.overrideFirstName || claims.given_name || '';
+    const lastName = input.overrideLastName || claims.family_name || '';
+    const name =
+      input.overrideName ||
+      claims.name ||
+      `${firstName} ${lastName}`.trim() ||
+      undefined;
+
+    const identity: SocialPendingIdentity = {
+      provider,
+      providerSub,
+      auth0UserId: claims.sub,
+      email,
+      emailVerified,
+      isPrivateRelay,
+      name,
+      firstName: firstName || undefined,
+      lastName: lastName || undefined,
+      accessToken: input.tokens.access_token,
+      refreshToken: input.tokens.refresh_token,
+      idToken: input.tokens.id_token,
+      expiresIn: input.tokens.expires_in,
+    };
+
+    // 1. Known (provider, provider_sub) -> sign in immediately
+    const existingIdentity = await this.findIdentity(provider, providerSub);
+    if (existingIdentity) {
+      const user = await this.findUserById(existingIdentity.user_id);
+      if (user && user.account_status !== 'deleted') {
+        const refreshed = await this.syncAuth0MetadataAndRefresh(
+          user.id,
+          claims.sub,
+          identity
+        );
+        emitAuthSiteEvent(
+          this.siteEvents,
+          'auth_social_completed',
+          input.platform,
+          { provider, outcome: 'signed_in', surface: input.surface },
+          { viewerType: 'authenticated', viewerId: user.id , jwtVerified: true }
+        );
+        return { status: 'signed_in' as const, user, tokens: refreshed };
+      }
+    }
+
+    // 2. Verified non-relay email matches an existing account -> require OTP link (NEVER auto-link)
+    if (email && emailVerified && !isPrivateRelay) {
+      const existingUser = await this.findUserByEmail(email);
+      if (existingUser) {
+        const availableChannels: Array<'email' | 'sms'> = [];
+        if (existingUser.email) availableChannels.push('email');
+        if (existingUser.phone_number) availableChannels.push('sms');
+
+        const linkToken = signSocialToken<LinkTokenPayload>(
+          {
+            kind: 'link',
+            targetUserId: existingUser.id,
+            targetEmail: existingUser.email,
+            targetPhone: existingUser.phone_number,
+            returnTo: input.returnTo,
+            identity,
+          },
+          this.getStateSecret(),
+          LINK_TOKEN_TTL_SECONDS
+        );
+
+        emitAuthSiteEvent(
+          this.siteEvents,
+          'auth_link_prompt_shown',
+          input.platform,
+          { provider, surface: input.surface },
+          { viewerType: 'authenticated', viewerId: existingUser.id , jwtVerified: true }
+        );
+
+        return {
+          status: 'link_required' as const,
+          provider,
+          linkToken,
+          maskedEmail: existingUser.email
+            ? maskEmailForOtp(existingUser.email)
+            : undefined,
+          maskedPhone: existingUser.phone_number
+            ? maskPhoneForOtp(existingUser.phone_number)
+            : undefined,
+          availableChannels,
+        };
+      }
+    }
+
+    // 3. New account (or Apple relay / unverified email) -> finish step
+    const finishToken = signSocialToken<FinishTokenPayload>(
+      {
+        kind: 'finish',
+        intent: input.intent,
+        referralCode: input.referralCode,
+        returnTo: input.returnTo,
+        identity,
+      },
+      this.getStateSecret(),
+      FINISH_TOKEN_TTL_SECONDS
+    );
+
+    return {
+      status: 'finish_required' as const,
+      provider,
+      finishToken,
+      prefill: {
+        name,
+        firstName: firstName || undefined,
+        lastName: lastName || undefined,
+        email,
+        isPrivateRelay,
+      },
+      intent: input.intent,
+      referralCode: input.referralCode,
+    };
+  }
+
+  private async resolveLinkTarget(
+    rawToken: string,
+    requestedChannel?: 'email' | 'sms',
+    identifier?: string
+  ): Promise<{
+    targetUser: UserLookupRow;
+    channel: 'email' | 'sms';
+    destination: string;
+    identity: SocialPendingIdentity;
+    returnTo?: string;
+  }> {
+    const parsed = verifySocialToken<LinkTokenPayload | FinishTokenPayload>(
+      rawToken,
+      this.getStateSecret()
+    );
+    if (!parsed || (parsed.kind !== 'link' && parsed.kind !== 'finish')) {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Link session expired. Please sign in again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+
+    let targetUser: UserLookupRow | null = null;
+    if (parsed.kind === 'link') {
+      targetUser = await this.findUserById(parsed.targetUserId);
+    } else {
+      const cleanId = (identifier || '').trim();
+      if (!cleanId) {
+        throw new HttpException(
+          { success: false, code: 'IDENTIFIER_REQUIRED', error: 'Enter your existing email or phone number' },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      targetUser = cleanId.includes('@')
+        ? await this.findUserByEmail(cleanId.toLowerCase())
+        : await this.findUserByPhone(cleanId);
+    }
+
+    if (!targetUser || targetUser.account_status === 'deleted') {
+      throw new HttpException(
+        { success: false, code: 'ACCOUNT_NOT_FOUND', error: 'No matching account found' },
+        HttpStatus.NOT_FOUND
+      );
+    }
+
+    let channel: 'email' | 'sms';
+    if (requestedChannel === 'sms' && targetUser.phone_number) {
+      channel = 'sms';
+    } else if (requestedChannel === 'email' && targetUser.email) {
+      channel = 'email';
+    } else if (targetUser.email) {
+      channel = 'email';
+    } else if (targetUser.phone_number) {
+      channel = 'sms';
+    } else {
+      throw new HttpException(
+        { success: false, code: 'NO_VERIFICATION_CHANNEL', error: 'Account has no email or phone for verification' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const destination =
+      channel === 'email' ? targetUser.email! : targetUser.phone_number!;
+
+    return {
+      targetUser,
+      channel,
+      destination,
+      identity: parsed.identity,
+      returnTo: parsed.returnTo,
+    };
+  }
+
+  private async upsertUserIdentity(
+    userId: string,
+    identity: SocialPendingIdentity
+  ): Promise<void> {
+    const appleRefreshEncrypted =
+      identity.provider === 'apple' && identity.refreshToken
+        ? encryptProviderSecret(identity.refreshToken, this.getStateSecret())
+        : null;
+
+    await this.hasura.executeMutation(GQL_INSERT_IDENTITY, {
+      object: {
+        user_id: userId,
+        provider: identity.provider,
+        provider_sub: identity.providerSub,
+        auth0_user_id: identity.auth0UserId,
+        email: identity.email || null,
+        is_private_relay: identity.isPrivateRelay,
+        apple_refresh_token_encrypted: appleRefreshEncrypted,
+      },
+    });
+  }
+
+  private async syncAuth0MetadataAndRefresh(
+    userId: string,
+    auth0Sub: string,
+    identity: SocialPendingIdentity,
+    personas?: PersonaId[]
+  ): Promise<Auth0TokenResponse> {
+    try {
+      await this.auth0.setRendasuaUserMetadata({
+        auth0Sub,
+        userId,
+        defaultRole: personas?.[0],
+        allowedRoles: personas ? [...new Set(['user', ...personas])] : undefined,
+      });
+      if (identity.refreshToken) {
+        return await this.auth0.refreshTokensForNewUser(identity.refreshToken);
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `syncAuth0MetadataAndRefresh fallback for user ${userId}: ${error?.message}`
+      );
+    }
+    return {
+      access_token: identity.accessToken,
+      refresh_token: identity.refreshToken,
+      id_token: identity.idToken,
+      expires_in: identity.expiresIn || 86400,
+      token_type: 'Bearer',
+    };
+  }
+
+  private async attachWebSessionCookie(
+    userId: string,
+    tokens: Auth0TokenResponse,
+    req: Request,
+    res: Response
+  ): Promise<void> {
+    const sessionId = randomBytes(32).toString('base64url');
+    const now = Date.now();
+    await this.sessionStore.createSession(sessionId, {
+      userId,
+      auth0RefreshToken: tokens.refresh_token || '',
+      auth0AccessToken: tokens.access_token,
+      auth0IdToken: tokens.id_token,
+      createdAt: now,
+      lastRefreshedAt: now,
+      userAgent: req.headers['user-agent'],
+      ipAddress: req.ip,
+    });
+    res.cookie('rs_session', sessionId, sessionCookieOptions(req));
+  }
+
+  private async findIdentity(
+    provider: SocialProvider,
+    providerSub: string
+  ): Promise<IdentityLookupRow | null> {
+    const res = await this.hasura.executeQuery<{
+      user_auth_identities: IdentityLookupRow[];
+    }>(GQL_FIND_IDENTITY, { provider, providerSub });
+    return res.user_auth_identities?.[0] ?? null;
+  }
+
+  private async findUserById(id: string): Promise<UserLookupRow | null> {
+    const res = await this.hasura.executeQuery<{
+      users_by_pk: UserLookupRow | null;
+    }>(GQL_USER_BY_ID, { id });
+    return res.users_by_pk ?? null;
+  }
+
+  private async findUserByEmail(email: string): Promise<UserLookupRow | null> {
+    const res = await this.hasura.executeQuery<{ users: UserLookupRow[] }>(
+      GQL_USER_BY_EMAIL,
+      { email }
+    );
+    return res.users?.[0] ?? null;
+  }
+
+  private async findUserByPhone(phone: string): Promise<UserLookupRow | null> {
+    const res = await this.hasura.executeQuery<{ users: UserLookupRow[] }>(
+      GQL_USER_BY_PHONE,
+      { phone }
+    );
+    return res.users?.[0] ?? null;
+  }
+
+  private async assertNotLockedOut(key: string): Promise<void> {
+    if (!(await this.lockout.isLockedOut(key))) return;
+    const remainingMs = await this.lockout.getRemainingLockoutMs(key);
+    const minutes = Math.max(1, Math.ceil(remainingMs / 60000));
+    throw new HttpException(
+      {
+        success: false,
+        code: 'LOCKED',
+        error: `Too many failed attempts. Try again in ${minutes} minute(s).`,
+        retryAfterSeconds: Math.ceil(remainingMs / 1000),
+      },
+      HttpStatus.TOO_MANY_REQUESTS
+    );
+  }
+
+  private assertProviderConfigured(provider: SocialProvider): void {
+    const status = this.getConfiguredProviders();
+    if (!status[provider]) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'SOCIAL_PROVIDER_NOT_CONFIGURED',
+          error: `${provider === 'google' ? 'Google' : 'Apple'} sign-in is not configured yet.`,
+        },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+  }
+
+  private buildWebResultRedirect(
+    webBase: string,
+    params: Record<string, string>
+  ): string {
+    const hash = new URLSearchParams(params).toString();
+    return `${webBase}/auth/social-result#${hash}`;
+  }
+
+  private getPublicWebAppUrl(): string {
+    return (
+      this.configService.get('publicWebAppUrl', { infer: true }) ||
+      'https://rendasua.com'
+    ).replace(/\/$/, '');
+  }
+
+  private getSocialConfig() {
+    const auth0 = this.configService.get('auth0', { infer: true });
+    return (
+      auth0?.social || {
+        googleConnection: 'google-oauth2',
+        appleConnection: 'apple',
+        googleWebClientId: '',
+        googleIosClientId: '',
+        appleServicesId: '',
+        appleTeamId: 'A289B23AXW',
+        appleKeyId: '',
+        applePrivateKey: '',
+        callbackUrl: 'http://localhost:3000/api/auth/social/callback',
+        stateSecret: auth0?.clientSecret || '',
+      }
+    );
+  }
+
+  private getStateSecret(): string {
+    return this.getSocialConfig().stateSecret || 'rendasua-social-dev-secret';
+  }
+}

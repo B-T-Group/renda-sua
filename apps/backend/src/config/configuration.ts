@@ -142,6 +142,19 @@ export interface Auth0TestUsersConfig {
   phoneSuffix: string;
 }
 
+export interface Auth0SocialConfig {
+  googleConnection: string;
+  appleConnection: string;
+  googleWebClientId: string;
+  googleIosClientId: string;
+  appleServicesId: string;
+  appleTeamId: string;
+  appleKeyId: string;
+  applePrivateKey: string;
+  callbackUrl: string;
+  stateSecret: string;
+}
+
 export interface Auth0Config {
   domain: string;
   audience: string;
@@ -150,6 +163,7 @@ export interface Auth0Config {
   managementClientId?: string;
   managementClientSecret?: string;
   testUsers: Auth0TestUsersConfig;
+  social?: Auth0SocialConfig;
 }
 
 export interface AuthOtpConfig {
@@ -1237,6 +1251,25 @@ export default (): Configuration => {
         phoneAllowlist: parseTestAllowlist(process.env.AUTH0_TEST_PHONE_ALLOWLIST),
         phoneSuffix:
           process.env.AUTH0_TEST_PHONE_SUFFIX || DEFAULT_TEST_PHONE_SUFFIX,
+      },
+      social: {
+        googleConnection:
+          process.env.AUTH0_SOCIAL_GOOGLE_CONNECTION || 'google-oauth2',
+        appleConnection:
+          process.env.AUTH0_SOCIAL_APPLE_CONNECTION || 'apple',
+        googleWebClientId: process.env.GOOGLE_OAUTH_WEB_CLIENT_ID || '',
+        googleIosClientId: process.env.GOOGLE_OAUTH_IOS_CLIENT_ID || '',
+        appleServicesId: process.env.APPLE_SERVICES_ID || '',
+        appleTeamId: process.env.APPLE_TEAM_ID || 'A289B23AXW',
+        appleKeyId: process.env.APPLE_KEY_ID || '',
+        applePrivateKey: process.env.APPLE_PRIVATE_KEY || '',
+        callbackUrl:
+          process.env.AUTH0_SOCIAL_CALLBACK_URL ||
+          `${(process.env.API_PUBLIC_URL || 'http://localhost:3000/api').replace(/\/$/, '')}/auth/social/callback`,
+        stateSecret:
+          process.env.AUTH0_SOCIAL_STATE_SECRET ||
+          process.env.AUTH0_CLIENT_SECRET ||
+          '',
       },
     },
     googleCache: {

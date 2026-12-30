@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { Logger, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { ManagementClient } from 'auth0';
@@ -436,5 +436,131 @@ export class Auth0Service {
    */
   async refreshTokensForNewUser(refreshToken: string): Promise<Auth0TokenResponse> {
     return this.refreshAccessToken(refreshToken);
+  }
+
+  /**
+   * Exchange an Auth0 OAuth authorization code + PKCE verifier for tokens (Web Social).
+   */
+  async exchangeAuthorizationCode(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+  }): Promise<Auth0TokenResponse> {
+    const auth0 = this.configService.get('auth0', { infer: true });
+    if (!auth0?.domain || !auth0.clientId) {
+      throw new HttpException(
+        { success: false, error: 'Auth0 is not configured' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    const body: Record<string, string> = {
+      grant_type: 'authorization_code',
+      client_id: auth0.clientId,
+      code: input.code,
+      code_verifier: input.codeVerifier,
+      redirect_uri: input.redirectUri,
+    };
+    if (auth0.clientSecret) {
+      body.client_secret = auth0.clientSecret;
+    }
+    const response = await fetch(`https://${auth0.domain}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+    if (!response.ok || !data.access_token) {
+      Logger.warn(
+        `Auth0 authorization_code exchange failed (${response.status}): ${data.error || 'unknown'}`
+      );
+      throw new HttpException(
+        {
+          success: false,
+          code: 'SOCIAL_TOKEN_EXCHANGE_FAILED',
+          error: data.error_description || data.error || 'Social sign-in failed',
+        },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    return data as Auth0TokenResponse;
+  }
+
+  /**
+   * Exchange a native Google ID token or Apple authorization code with Auth0
+   * Token Exchange for Native Social (RFC 8693).
+   */
+  async exchangeNativeSocialToken(input: {
+    provider: 'google' | 'apple';
+    subjectToken: string;
+    userProfile?: string;
+  }): Promise<Auth0TokenResponse> {
+    const auth0 = this.configService.get('auth0', { infer: true });
+    if (!auth0?.domain || !auth0.clientId) {
+      throw new HttpException(
+        { success: false, error: 'Auth0 is not configured' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    const subjectTokenType =
+      input.provider === 'google'
+        ? 'http://auth0.com/oauth/token-type/google-id-token'
+        : 'http://auth0.com/oauth/token-type/apple-authz-code';
+    const body: Record<string, string> = {
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      client_id: auth0.clientId,
+      subject_token: input.subjectToken,
+      subject_token_type: subjectTokenType,
+      scope: 'openid profile email offline_access',
+      audience: auth0.audience,
+    };
+    if (auth0.clientSecret) {
+      body.client_secret = auth0.clientSecret;
+    }
+    if (input.userProfile) {
+      body.user_profile = input.userProfile;
+    }
+    const response = await fetch(`https://${auth0.domain}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+    if (!response.ok || !data.access_token) {
+      Logger.warn(
+        `Auth0 native social exchange failed (${input.provider}, ${response.status}): ${data.error || 'unknown'}`
+      );
+      throw new HttpException(
+        {
+          success: false,
+          code: 'SOCIAL_TOKEN_EXCHANGE_FAILED',
+          error: data.error_description || data.error || 'Social sign-in failed',
+        },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    return data as Auth0TokenResponse;
+  }
+
+  /**
+   * Decodes claims from an ID token just returned directly by Auth0 over TLS.
+   */
+  decodeIdTokenClaims(idToken?: string): {
+    sub: string;
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+    given_name?: string;
+    family_name?: string;
+    is_private_email?: boolean | string;
+  } | null {
+    if (!idToken) return null;
+    const parts = idToken.split('.');
+    if (parts.length < 2) return null;
+    try {
+      const json = Buffer.from(parts[1], 'base64url').toString('utf8');
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
   }
 }

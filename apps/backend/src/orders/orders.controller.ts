@@ -66,6 +66,7 @@ import {
   ReportDeliveryProblemDto,
 } from '../client-confirm-delivery/dto/client-confirm-delivery.dto';
 import { OFFER_DECLINE_REASONS } from '../dedicated-agents/dedicated-agents.constants';
+import { PhoneGateService } from '../auth/phone-gate.service';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { isActivePersona } from '../users/persona.util';
@@ -100,7 +101,8 @@ export class OrdersController {
     private readonly quickMessageService: QuickMessageService,
     private readonly clientConfirmDelivery: ClientConfirmDeliveryService,
     private readonly businessOrderSalesService: BusinessOrderSalesService,
-    @Optional() private readonly presence?: MerchantPresenceService
+    @Optional() private readonly presence?: MerchantPresenceService,
+    @Optional() private readonly phoneGateService?: PhoneGateService
   ) {}
 
   // -------------------------------------------------------------------------
@@ -320,6 +322,12 @@ export class OrdersController {
     @Request() req?: any,
     @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
   ) {
+    const callerUserId =
+      req?.user?.['https://hasura.io/jwt/claims']?.['x-hasura-user-id'] ??
+      req?.user?.id;
+    if (this.phoneGateService && callerUserId) {
+      await this.phoneGateService.assertVerifiedPhone(callerUserId, 'order');
+    }
     try {
       const isPickup = orderData.fulfillment_method === 'pickup';
       if (!isPickup && !orderData.delivery_address_id) {
@@ -2178,8 +2186,13 @@ export class OrdersController {
   @Post('claim_order')
   async claimOrder(
     @Body() request: GetOrderRequest,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @ReqContext() reqCtx?: RequestContext
   ) {
+    const userId = reqCtx ? this.hasuraUserService.getUserId(reqCtx) : undefined;
+    if (this.phoneGateService && userId) {
+      await this.phoneGateService.assertVerifiedPhone(userId, 'delivery');
+    }
     return this.ordersService.claimOrder(request, platform);
   }
 
@@ -2277,8 +2290,13 @@ export class OrdersController {
   })
   async claimOrderWithTopup(
     @Body() request: GetOrderRequest,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @ReqContext() reqCtx?: RequestContext
   ) {
+    const userId = reqCtx ? this.hasuraUserService.getUserId(reqCtx) : undefined;
+    if (this.phoneGateService && userId) {
+      await this.phoneGateService.assertVerifiedPhone(userId, 'delivery');
+    }
     return this.ordersService.claimOrderWithTopup(request, platform);
   }
 
@@ -2355,8 +2373,13 @@ export class OrdersController {
   })
   async acceptOrderOffer(
     @Body() request: GetOrderRequest,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @ReqContext() reqCtx?: RequestContext
   ) {
+    const userId = reqCtx ? this.hasuraUserService.getUserId(reqCtx) : undefined;
+    if (this.phoneGateService && userId) {
+      await this.phoneGateService.assertVerifiedPhone(userId, 'delivery');
+    }
     return this.ordersService.acceptOrderOffer(request, platform);
   }
 
@@ -2994,3 +3017,4 @@ export class OrdersController {
     };
   }
 }
+
