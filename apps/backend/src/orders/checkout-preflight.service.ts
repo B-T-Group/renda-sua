@@ -37,8 +37,10 @@ import { HasuraUserService } from '../hasura/hasura-user.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
 import { PurchaseCreditsService } from '../payment-programs/purchase-credits.service';
 import { MetaConversionsService } from '../meta-conversions/meta-conversions.service';
+import { mapCountryToMobileMoneyProvider } from '../mobile-payments/item-country.util';
 import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
 import { MobilePaymentPhonesService } from '../mobile-payment-phones/mobile-payment-phones.service';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
 import { StripeConfig, Configuration } from '../config/configuration';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
@@ -288,7 +290,9 @@ export class CheckoutPreflightService {
     @Optional()
     private readonly taxCalculationService?: StripeTaxCalculationService,
     @Optional()
-    private readonly cashAtPickupService?: CashAtPickupService
+    private readonly cashAtPickupService?: CashAtPickupService,
+    @Optional()
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
   ) {}
 
   private async safeUserId(): Promise<string | null> {
@@ -1042,9 +1046,13 @@ export class CheckoutPreflightService {
       }
 
       const totalFee = shippingFee ?? deliveryFee ?? 0;
-      const serviceFee = cashAtPickupActive
-        ? 0
-        : await this.serviceFeeService.resolve(group.sellerCountry, currency);
+      const serviceFee = await this.quotedServiceFee({
+        cashAtPickup: cashAtPickupActive,
+        sellerCountry: group.sellerCountry,
+        currency,
+        rail,
+        chargeBase: subtotal + totalFee,
+      });
       const grandTotal = subtotal + totalFee + serviceFee;
       const cashCapCheck = checkMaxCashOrderAmount(
         grandTotal,
@@ -1604,6 +1612,47 @@ export class CheckoutPreflightService {
       coords: { lat: Number(addr.latitude), lon: Number(addr.longitude) },
       taxAddress,
     };
+  }
+
+  /** Same service-fee line as createOrder: base fee plus a CUSTOMER collection fee. */
+  private async quotedServiceFee(params: {
+    cashAtPickup: boolean;
+    sellerCountry: string | null | undefined;
+    currency: string;
+    rail: 'stripe' | 'mobile_money';
+    chargeBase: number;
+  }): Promise<number> {
+    if (params.cashAtPickup) return 0;
+    const base = await this.serviceFeeService.resolve(
+      params.sellerCountry,
+      params.currency
+    );
+    const extra = await this.customerCollectionFee({
+      sellerCountry: params.sellerCountry,
+      currency: params.currency,
+      rail: params.rail,
+      amount: Number((params.chargeBase + base).toFixed(2)),
+    });
+    return Number((base + extra).toFixed(2));
+  }
+
+  private async customerCollectionFee(params: {
+    sellerCountry: string | null | undefined;
+    currency: string;
+    rail: 'stripe' | 'mobile_money';
+    amount: number;
+  }): Promise<number> {
+    if (!this.paymentMethodFeeConfigService) return 0;
+    const fee = await this.paymentMethodFeeConfigService.computeCollectionFee({
+      countryCode: params.sellerCountry,
+      provider:
+        params.rail === 'stripe'
+          ? 'stripe'
+          : mapCountryToMobileMoneyProvider(params.sellerCountry),
+      currency: params.currency,
+      amount: params.amount,
+    });
+    return fee?.bearer === 'CUSTOMER' ? fee.feeAmount : 0;
   }
 
   /**
