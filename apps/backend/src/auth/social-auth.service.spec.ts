@@ -683,7 +683,7 @@ describe('SocialAuthService', () => {
           main_interest_confirmed: true,
         })
       );
-      expect(savedActivities(hasura)).toBe('{store,rentals}');
+      expect(savedActivities(hasura)).toEqual(['store', 'rentals']);
     });
 
     it('derives a restaurant business from the intent=restaurant alias', async () => {
@@ -701,7 +701,7 @@ describe('SocialAuthService', () => {
           main_interest: 'sell_items',
         })
       );
-      expect(savedActivities(hasura)).toBe('{restaurant}');
+      expect(savedActivities(hasura)).toEqual(['restaurant']);
     });
 
     it('lets activities sent at finish override the carried ones and saves restaurant + rentals as both', async () => {
@@ -719,7 +719,7 @@ describe('SocialAuthService', () => {
           main_interest: 'both',
         })
       );
-      expect(savedActivities(hasura)).toBe('{restaurant,rentals}');
+      expect(savedActivities(hasura)).toEqual(['restaurant', 'rentals']);
     });
 
     it('does not save activities for non-business personas or when none were chosen', async () => {

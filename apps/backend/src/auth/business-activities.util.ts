@@ -137,7 +137,7 @@ export async function saveBusinessSignupActivities(
       `mutation SaveBusinessSignupActivities($id: uuid!, $activities: _text) {
         update_businesses_by_pk(pk_columns: { id: $id }, _set: { signup_activities: $activities }) { id }
       }`,
-      { id: businessId, activities: `{${activities.join(',')}}` }
+      { id: businessId, activities: [...activities] }
     );
   } catch (err) {
     onError?.(err instanceof Error ? err.message : String(err));

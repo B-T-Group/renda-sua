@@ -1,7 +1,9 @@
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
 import {
+  mainInterestFromActivities,
   normalizeBusinessActivities,
   saveBusinessSignupActivities,
+  type BusinessActivity,
 } from './business-activities.util';
 import { normalizeBusinessWebsite } from '../businesses/business-website.util';
 import {
@@ -2085,10 +2087,18 @@ export class SignupService {
           vehicle_type_id: payload.profile?.vehicle_type_id,
           agent_focus: payload.profile?.agent_focus,
           business_name: businessName,
-          main_interest: payload.profile?.main_interest ?? 'sell_items',
-          main_interest_confirmed: isBusinessMainInterest(
-            payload.profile?.main_interest
-          ),
+          main_interest:
+            payload.profile?.main_interest ??
+            (normalizeBusinessActivities(payload.profile?.signup_activities)
+              ? mainInterestFromActivities(
+                  normalizeBusinessActivities(
+                    payload.profile?.signup_activities
+                  ) as BusinessActivity[]
+                )
+              : 'sell_items'),
+          main_interest_confirmed:
+            isBusinessMainInterest(payload.profile?.main_interest) ||
+            !!normalizeBusinessActivities(payload.profile?.signup_activities),
           ...businessReferralFields,
           ...agentReferralFields,
           ...this.referralProvisioning.clientInsertFields(
