@@ -5,6 +5,7 @@
 const REQUIRED_PRODUCTION_ORIGINS = [
   'https://www.rendasua.com',
   'https://rendasua.com',
+  'https://app.rendasua.com',
 ] as const;
 
 /** Browser request headers that must survive CORS preflight. */
