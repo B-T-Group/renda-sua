@@ -17,6 +17,7 @@ function candidate(
     business_id: 'business-' + n,
     business_name: 'Shop ' + n,
     country: 'CM',
+    currency: 'XAF',
     category_group: groups[n % groups.length],
     category: 'Category ' + n,
     subcategory: 'Sub ' + n,
@@ -47,7 +48,7 @@ function live(
     item: {
       id: c.item_id,
       name: c.name,
-      currency: 'XAF',
+      currency: c.currency,
       item_sub_category: {
         id: 1,
         name: c.subcategory,
@@ -110,12 +111,67 @@ describe('merchant preview selection', () => {
     expect(select(dup).map((c) => c.id)).toEqual(['inv-0', 'inv-2']);
   });
 
-  it('prefers the viewer market and fills from other markets', () => {
+  it('keeps only local items when at least four are eligible', () => {
     const out = select([
-      candidate(0, { country: 'CA', rank_score: 140 }),
-      candidate(1, { country: 'CM', rank_score: 110 }),
+      ...Array.from({ length: 4 }, (_, i) => candidate(i)),
+      candidate(10, { country: 'GA', rank_score: 200 }),
+      candidate(11, { country: 'CA', currency: 'CAD', rank_score: 300 }),
     ]);
-    expect(out.map((c) => c.country)).toEqual(['CM', 'CA']);
+    expect(out).toHaveLength(4);
+    expect(out.every((c) => c.country === 'CM')).toBe(true);
+  });
+
+  it('fills a sparse market from one country with the same currency', () => {
+    const out = select(
+      [
+        candidate(0, { country: 'GA', rank_score: 100 }),
+        ...Array.from({ length: 8 }, (_, i) =>
+          candidate(i + 1, { country: 'CM' })
+        ),
+        ...Array.from({ length: 8 }, (_, i) =>
+          candidate(i + 20, {
+            country: 'CA',
+            currency: 'CAD',
+            rank_score: 300,
+          })
+        ),
+        candidate(40, { country: 'CG', rank_score: 400 }),
+      ],
+      'GA'
+    );
+    expect(out).toHaveLength(8);
+    expect(out[0].country).toBe('GA');
+    expect(new Set(out.map((c) => c.country))).toEqual(new Set(['GA', 'CM']));
+    expect(new Set(out.map((c) => c.currency))).toEqual(new Set(['XAF']));
+  });
+
+  it('uses only one fallback country when no fallback shares the currency', () => {
+    const out = select(
+      [
+        candidate(0, { country: 'CD', currency: 'USD' }),
+        candidate(1, { country: 'CM' }),
+        ...Array.from({ length: 6 }, (_, i) =>
+          candidate(i + 10, { country: 'CA', currency: 'CAD' })
+        ),
+        candidate(30, { country: 'TG', currency: 'XOF' }),
+      ],
+      'CD'
+    );
+    expect(out).toHaveLength(6);
+    expect(new Set(out.map((c) => c.country))).toEqual(new Set(['CA']));
+  });
+
+  it('never mixes currencies within the same country', () => {
+    const out = select([
+      ...Array.from({ length: 4 }, (_, i) => candidate(i)),
+      candidate(5, { currency: 'USD', rank_score: 500 }),
+    ]);
+    expect(out).toHaveLength(4);
+    expect(new Set(out.map((c) => c.currency))).toEqual(new Set(['XAF']));
+  });
+
+  it('shows fewer items when no fallback improves the preview', () => {
+    expect(select([candidate(0), candidate(1)])).toHaveLength(2);
   });
 
   it('allows attractive categories only', () => {
@@ -196,5 +252,29 @@ describe('MerchantPreviewService', () => {
     await expect(controller.items(['CM'])).rejects.toThrow();
     await expect(controller.items('cameroon')).rejects.toThrow();
     expect(getPreview).not.toHaveBeenCalled();
+  });
+});
+
+describe('MerchantPreviewService currency checks', () => {
+  it('drops a cached item whose live currency changed and keeps one currency', async () => {
+    const cs = Array.from({ length: 9 }, (_, i) => candidate(i));
+    const rows = cs.map((c) => live(c));
+    rows[0].item.currency = 'USD';
+    const executeQuery = jest.fn(async (query: string, vars: any) => {
+      if (query.includes('MerchantPreviewCandidates')) {
+        return {
+          catalog_merchant_preview_candidates: [{ result: { candidates: cs } }],
+        };
+      }
+      const ids: string[] = vars.where._and[0].id._in;
+      return { business_inventory: rows.filter((row) => ids.includes(row.id)) };
+    });
+    const service = new MerchantPreviewService({ executeQuery } as any);
+    const out = await service.getPreview('CM');
+    expect(out).toHaveLength(8);
+    expect(out.map((item) => item.id)).not.toContain('inv-0');
+    expect(new Set(out.map((item) => item.item.currency))).toEqual(
+      new Set(['XAF'])
+    );
   });
 });
