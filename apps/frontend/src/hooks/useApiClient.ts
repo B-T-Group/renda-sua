@@ -2,6 +2,7 @@ import { applyBuyerPrices } from '../utils/buyerPrices';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useCallback, useMemo } from 'react';
 import { environment } from '../config/environment';
+import { dispatchPhoneGateRequired, type PhoneGateTrigger } from '../utils/socialAuthApi';
 import {
   activeDelegationHeaderForUser,
   activePersonaHeaderForUser,
@@ -175,6 +176,17 @@ export const useApiClient = (): AxiosInstance => {
           hideLoading();
         }
 
+        // Open Phone Gate when backend requires a verified phone (order / listing / delivery)
+        const responseData = error.response?.data as
+          | { code?: string; trigger?: PhoneGateTrigger }
+          | undefined;
+        if (
+          error.response?.status === 403 &&
+          responseData?.code === 'PHONE_VERIFICATION_REQUIRED'
+        ) {
+          dispatchPhoneGateRequired(responseData.trigger || 'order');
+        }
+
         // Handle 401 Unauthorized errors (only for authenticated users)
         if (error.response?.status === 401 && isAuthenticated) {
           console.log('Token expired, attempting refresh...');
@@ -211,3 +223,4 @@ export const useApiClient = (): AxiosInstance => {
 
   return apiClient;
 };
+
