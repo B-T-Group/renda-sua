@@ -34,6 +34,17 @@ const defaultsByEnv = {
   },
 };
 
+function deriveGoogleIosUrlScheme(iosClientId?: string): string | undefined {
+  const trimmed = (iosClientId || '').trim();
+  const suffix = '.apps.googleusercontent.com';
+  if (!trimmed.endsWith(suffix)) return undefined;
+  return `com.googleusercontent.apps.${trimmed.slice(0, -suffix.length)}`;
+}
+
+const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
+const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
+const googleIosUrlScheme = deriveGoogleIosUrlScheme(googleIosClientId);
+
 const envKey = MANUAL_ENV ?? 'prod';
 const defaults = defaultsByEnv[envKey] ?? defaultsByEnv.prod;
 
@@ -96,6 +107,10 @@ export default ({ config }: { config: Record<string, unknown> }) => {
       ],
       'expo-localization',
       'expo-web-browser',
+      'expo-apple-authentication',
+      ...(googleIosUrlScheme
+        ? [['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }]]
+        : ['@react-native-google-signin/google-signin']),
       ['expo-notifications', { defaultChannel: 'default' }],
       [
         'expo-audio',
@@ -127,6 +142,8 @@ export default ({ config }: { config: Record<string, unknown> }) => {
       auth0ClientId: process.env.EXPO_PUBLIC_AUTH0_CLIENT_ID ?? defaults.auth0ClientId,
       auth0Audience: process.env.EXPO_PUBLIC_AUTH0_AUDIENCE ?? defaults.auth0Audience,
       webAppOrigin: process.env.EXPO_PUBLIC_WEB_APP_ORIGIN ?? defaults.webAppOrigin,
+      googleWebClientId,
+      googleIosClientId,
       // Public write-only PostHog ingest key. Keep in sync with src/config/posthogConfig.ts.
       posthogKey:
         process.env.EXPO_PUBLIC_POSTHOG_KEY ??
@@ -135,3 +152,4 @@ export default ({ config }: { config: Record<string, unknown> }) => {
     },
   };
 };
+

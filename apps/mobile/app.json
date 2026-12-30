@@ -2,7 +2,7 @@
   "expo": {
     "name": "Rendasua",
     "slug": "agent-mobile",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "owner": "rendasua-org",
     "scheme": "rendasua",
     "orientation": "portrait",
@@ -19,7 +19,7 @@
       "fallbackToCacheTimeout": 0,
       "url": "https://u.expo.dev/ee97ea4d-518f-4fe5-a7e9-e6aadef4bf46"
     },
-    "runtimeVersion": "1.1.1",
+    "runtimeVersion": "1.2.0",
     "cli": {
       "appVersionSource": "remote"
     },
@@ -30,12 +30,15 @@
       "associatedDomains": [
         "applinks:rendasua.com",
         "applinks:www.rendasua.com",
-        "applinks:dev.rendasua.com"
+        "applinks:dev.rendasua.com",
+        "applinks:app.rendasua.com",
+        "applinks:dev-app.rendasua.com"
       ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Rendasua uses Face ID to unlock your saved accounts on this device."
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
@@ -93,6 +96,36 @@
             {
               "scheme": "https",
               "host": "dev.rendasua.com",
+              "pathPrefix": "/items/"
+            },
+            {
+              "scheme": "https",
+              "host": "app.rendasua.com",
+              "pathPrefix": "/app"
+            },
+            {
+              "scheme": "https",
+              "host": "app.rendasua.com",
+              "pathPrefix": "/store/"
+            },
+            {
+              "scheme": "https",
+              "host": "app.rendasua.com",
+              "pathPrefix": "/items/"
+            },
+            {
+              "scheme": "https",
+              "host": "dev-app.rendasua.com",
+              "pathPrefix": "/app"
+            },
+            {
+              "scheme": "https",
+              "host": "dev-app.rendasua.com",
+              "pathPrefix": "/store/"
+            },
+            {
+              "scheme": "https",
+              "host": "dev-app.rendasua.com",
               "pathPrefix": "/items/"
             }
           ],
