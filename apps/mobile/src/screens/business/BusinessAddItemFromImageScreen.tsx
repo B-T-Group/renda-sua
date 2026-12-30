@@ -216,6 +216,7 @@ export default function BusinessAddItemFromImageScreen() {
       (!returnToDashboard || wizard.savedAsDraft) ? (
         <AddItemSuccessStep
           item={wizard.createdItem}
+          commissionRate={wizard.commissionRate}
           businessId={wizard.businessId}
           businessName={wizard.businessName}
           locationName={wizard.locationName}

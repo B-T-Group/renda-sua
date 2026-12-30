@@ -2764,6 +2764,7 @@
         "addAnother": "Ajouter un autre article",
         "home": "Retour à l’accueil",
         "liveTitle": "En ligne maintenant",
+        "enteredPriceLabel": "Prix que vous avez saisi",
         "liveBody": "Les clients peuvent le voir et le commander dès maintenant."
       },
       "resume": {

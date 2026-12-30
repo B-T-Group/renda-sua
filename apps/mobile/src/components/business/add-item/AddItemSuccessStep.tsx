@@ -10,6 +10,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import { isPublishApproved } from '../../../utils/draftSuggestions';
 import { formatMoney } from '../../../utils/money';
+import { resolveDonePrice } from '../../../utils/addItemDonePrice';
 import { reelAiTokenCost } from '../../../utils/reelAiTokenCost';
 import { ProductEnrichmentNudge } from './ProductEnrichmentNudge';
 
@@ -19,6 +20,8 @@ const ANIMATION_SIZE = 120;
 
 export interface AddItemSuccessStepProps {
   item: CreatedSaleItemSummary;
+  /** Commission rate already loaded by the wizard; the Done screen never fetches it. */
+  commissionRate?: number | null;
   businessId?: string;
   businessName?: string;
   locationName?: string;
@@ -40,6 +43,7 @@ export interface AddItemSuccessStepProps {
 /** The moment after Publish: the item as buyers will see it, then the next useful step. */
 export function AddItemSuccessStep({
   item,
+  commissionRate = null,
   businessId,
   businessName,
   locationName,
@@ -60,10 +64,10 @@ export function AddItemSuccessStep({
   const insets = useSafeAreaInsets();
   const lottieRef = useRef<LottieView>(null);
 
-  const displayPrice = item.buyerPrice ?? item.price;
+  const displayPrice = resolveDonePrice(item, commissionRate);
   const formattedPrice =
     displayPrice != null && item.currency
-      ? formatMoney(displayPrice, item.currency)
+      ? formatMoney(displayPrice.amount, item.currency)
       : null;
   const storeLine = [businessName, locationName].filter(Boolean).join(' · ');
 
@@ -176,17 +180,33 @@ export function AddItemSuccessStep({
           >
             {item.name}
           </Text>
-          {formattedPrice ? (
-            <Text
-              variant="titleMedium"
-              style={{
-                color: colors.accent.main,
-                fontFamily: fontFamily.bold,
-                marginTop: 4,
-              }}
-            >
-              {formattedPrice}
-            </Text>
+          {formattedPrice && displayPrice ? (
+            <>
+              <Text
+                variant="labelMedium"
+                style={{ color: '#FFFFFF', marginTop: 8 }}
+              >
+                {displayPrice.kind === 'buyer'
+                  ? t(
+                      'business.itemEdit.price.buyerSeesLabel',
+                      'Price shown to buyers'
+                    )
+                  : t(
+                      'business.addItem.done.enteredPriceLabel',
+                      'Price you entered'
+                    )}
+              </Text>
+              <Text
+                variant="titleMedium"
+                style={{
+                  color: colors.accent.main,
+                  fontFamily: fontFamily.bold,
+                  marginTop: 4,
+                }}
+              >
+                {formattedPrice}
+              </Text>
+            </>
           ) : null}
         </View>
       </View>
