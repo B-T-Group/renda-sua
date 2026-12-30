@@ -66,6 +66,7 @@ import {
   DIASPORA_ERROR_CODES,
   normalizeCountryCode,
   normalizeRecipientPhone,
+  recipientPhoneCountryMismatch,
 } from '../diaspora/diaspora-order.util';
 import {
   resolveEffectiveUnitPrice,
@@ -614,7 +615,7 @@ export class CheckoutPreflightService {
     }
     const isDiaspora = diasporaRailSource === 'payer';
 
-    this.collectRecipientBlockers(dto, fulfillmentCountry, blockers);
+    this.collectRecipientBlockers(dto, fulfillmentCountry, blockers, isDiaspora);
     if (
       isDiaspora &&
       this.needsShipToAddress(fulfillment) &&
@@ -1514,28 +1515,44 @@ export class CheckoutPreflightService {
   private collectRecipientBlockers(
     dto: CheckoutPreflightDto,
     fulfillmentCountry: string | null,
-    blockers: CheckoutBlockerDto[]
+    blockers: CheckoutBlockerDto[],
+    isDiaspora = false
   ): void {
     const name = dto.recipient?.name?.trim();
     const phone = dto.recipient?.phone?.trim();
+    // A payer abroad cannot receive the order locally, so diaspora orders
+    // always need a recipient even when the client did not flag one.
     const wantsThirdParty =
-      dto.sending_to_someone_else === true || Boolean(name || phone);
+      isDiaspora ||
+      dto.sending_to_someone_else === true ||
+      Boolean(name || phone);
     if (!wantsThirdParty) return;
 
     if (!name || !phone) {
       blockers.push({
         code: DIASPORA_ERROR_CODES.recipientContactRequired,
-        message:
-          'A recipient name and phone number are required when sending to someone else.',
+        message: isDiaspora
+          ? 'A recipient name and phone number in the destination country are required for orders paid from abroad.'
+          : 'A recipient name and phone number are required when sending to someone else.',
       });
       return;
     }
-    if (!normalizeRecipientPhone(phone, fulfillmentCountry)) {
+    const normalized = normalizeRecipientPhone(phone, fulfillmentCountry);
+    if (!normalized) {
       blockers.push({
         code: DIASPORA_ERROR_CODES.recipientPhoneInvalid,
         message: `The recipient phone number is not a valid number for ${
           fulfillmentCountry ?? 'the delivery country'
         }.`,
+      });
+      return;
+    }
+    if (recipientPhoneCountryMismatch(normalized, fulfillmentCountry)) {
+      blockers.push({
+        code: DIASPORA_ERROR_CODES.recipientPhoneCountryMismatch,
+        message: `The recipient phone number must be a ${
+          fulfillmentCountry ?? 'local'
+        } number, in the country where the order is delivered or picked up.`,
       });
     }
   }
@@ -1554,7 +1571,7 @@ export class CheckoutPreflightService {
     groups: CheckoutGroupDto[];
   }): CheckoutDiasporaDto | null {
     const requiresRecipientContact =
-      params.dto.sending_to_someone_else === true;
+      params.isDiaspora || params.dto.sending_to_someone_else === true;
     const crossBorder =
       !!params.payerCountry &&
       !!params.fulfillmentCountry &&

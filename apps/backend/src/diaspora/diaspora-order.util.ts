@@ -39,6 +39,7 @@ export const DIASPORA_ERROR_CODES = {
   recipientContactRequired: 'RECIPIENT_CONTACT_REQUIRED',
   recipientAddressRequired: 'RECIPIENT_ADDRESS_REQUIRED',
   recipientPhoneInvalid: 'RECIPIENT_PHONE_INVALID_FOR_COUNTRY',
+  recipientPhoneCountryMismatch: 'RECIPIENT_PHONE_COUNTRY_MISMATCH',
   requiresPayNow: 'DIASPORA_REQUIRES_PAY_NOW',
 } as const;
 
@@ -90,6 +91,36 @@ export function normalizeRecipientPhone(
 }
 
 /**
+ * True when a valid recipient phone belongs to a different country than the
+ * one the order is fulfilled in. A local recipient must be reachable on a
+ * local number, so a foreign number (for example the payer's own) is refused.
+ */
+export function recipientPhoneCountryMismatch(
+  phone: string,
+  fulfillmentCountry?: string | null
+): boolean {
+  const expected = normalizeCountryCode(fulfillmentCountry);
+  if (!expected) return false;
+  const result = validatePhoneNumber(phone.trim(), expected);
+  const region = result.regionCode?.trim().toUpperCase();
+  if (!result.isValid || !region) return false;
+  return region !== expected;
+}
+
+function recipientCountryMismatchError(fulfillmentCountry?: string | null) {
+  return new HttpException(
+    {
+      success: false,
+      error: DIASPORA_ERROR_CODES.recipientPhoneCountryMismatch,
+      message: `The recipient phone number must be a ${normalizeCountryCode(
+        fulfillmentCountry
+      )} number, in the country where the order is delivered or picked up.`,
+    },
+    HttpStatus.BAD_REQUEST
+  );
+}
+
+/**
  * Builds the recipient columns. When the shopper is buying for themselves the
  * recipient columns stay null and `is_third_party_recipient` is false, which is
  * exactly how every pre-existing order reads.
@@ -98,9 +129,13 @@ export function resolveOrderRecipient(params: {
   recipient?: OrderRecipientInput | null;
   sendingToSomeoneElse?: boolean;
   fulfillmentCountry?: string | null;
+  /** Diaspora orders always need a local recipient, flagged or not. */
+  isDiaspora?: boolean;
 }): ResolvedOrderRecipient {
   const { recipient } = params;
+  const isDiaspora = params.isDiaspora === true;
   const wantsThirdParty =
+    isDiaspora ||
     params.sendingToSomeoneElse === true ||
     Boolean(trimOrNull(recipient?.name) || trimOrNull(recipient?.phone));
 
@@ -121,8 +156,9 @@ export function resolveOrderRecipient(params: {
       {
         success: false,
         error: DIASPORA_ERROR_CODES.recipientContactRequired,
-        message:
-          'A recipient name and phone number are required when sending to someone else.',
+        message: isDiaspora
+          ? 'A recipient name and phone number in the destination country are required for orders paid from abroad.'
+          : 'A recipient name and phone number are required when sending to someone else.',
       },
       HttpStatus.BAD_REQUEST
     );
@@ -140,6 +176,10 @@ export function resolveOrderRecipient(params: {
       },
       HttpStatus.BAD_REQUEST
     );
+  }
+
+  if (recipientPhoneCountryMismatch(phone, params.fulfillmentCountry)) {
+    throw recipientCountryMismatchError(params.fulfillmentCountry);
   }
 
   return {

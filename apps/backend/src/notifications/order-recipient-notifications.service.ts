@@ -18,6 +18,7 @@ import {
 import { RECIPIENT_CONFIRM_NOTIFICATION_TYPE } from '../client-confirm-delivery/client-confirm-delivery.constants';
 import { normalizeAlertPhone } from './merchant-order-notify.util';
 import { WhatsAppChannel } from './orchestration/channels/whatsapp.channel';
+import { NotificationOrchestrator } from './orchestration/notification-orchestrator.service';
 
 /** Order fields needed to reach a recipient who has no Rendasua account. */
 export interface OrderRecipientContact {
@@ -34,6 +35,10 @@ export interface OrderRecipientContact {
   fulfillmentMethod: string | null;
   isDiasporaOrder: boolean;
   paymentStatus: string | null;
+  /** Paying client's user id, used to warn the payer when the recipient is unreachable. */
+  payerUserId: string | null;
+  payerLanguage: string | null;
+  payerEmail: string | null;
 }
 
 /** Statuses a recipient is told about. Anything else stays payer-only. */
@@ -52,10 +57,52 @@ const FRENCH_COUNTRIES = new Set(['GA', 'CM', 'CI', 'SN', 'CD', 'CG', 'BJ', 'TG'
 
 /**
  * An order can reach the same milestone from two directions (the payment
- * finalize path and the queued status-change path), so recent sends are
- * remembered briefly to avoid texting a recipient twice.
+ * finalize path and the queued status-change path), so each recipient send is
+ * claimed in `notification_events.dedupe_key` to avoid messaging twice. The
+ * claim lives in the database, so it also holds across backend instances and
+ * restarts, unlike the in-memory map it replaces.
  */
-const DEDUPE_TTL_MS = 10 * 60 * 1000;
+const RECIPIENT_SEND_DEDUPE_PREFIX = 'order.recipient.send:';
+
+/** Once per order: the payer is told we could not reach the recipient. */
+export const RECIPIENT_UNREACHABLE_TYPE = 'order.recipient.unreachable';
+
+const INSERT_PAYER_NOTICE_MUTATION = `
+  mutation InsertRecipientUnreachableNotice($object: user_messages_insert_input!) {
+    insert_user_messages_one(
+      object: $object
+      on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+    ) { id }
+  }
+`;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function recipientUnreachableCopy(
+  locale: EmailLocale,
+  recipientName: string | null,
+  orderNumber: string
+): { title: string; body: string } {
+  const name = recipientName?.trim();
+  if (locale === 'fr') {
+    const who = name || 'le destinataire';
+    return {
+      title: `Nous n’avons pas pu joindre ${who}`,
+      body: `Nous n’avons pas pu envoyer les mises à jour de la commande ${orderNumber} à ${who}. Contactez cette personne pour l’informer de sa commande.`,
+    };
+  }
+  const who = name || 'the recipient';
+  return {
+    title: `We couldn’t reach ${who}`,
+    body: `We couldn’t send order updates for order ${orderNumber} to ${who}. Please contact them so they know about their order.`,
+  };
+}
 
 const BIND_COMPLETE_MUTATION = `
   mutation BindRecipientComplete($object: notification_events_insert_input!) {
@@ -98,6 +145,7 @@ const ORDER_RECIPIENT_QUERY = `
       is_diaspora_order
       payment_status
       business { name }
+      client { user_id user { preferred_language email } }
     }
   }
 `;
@@ -114,24 +162,23 @@ const ORDER_RECIPIENT_QUERY = `
 @Injectable()
 export class OrderRecipientNotificationsService {
   private readonly logger = new Logger(OrderRecipientNotificationsService.name);
-  private readonly recentSends = new Map<string, number>();
-
   constructor(
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly smsService: SmsService,
     private readonly whatsAppChannel: WhatsAppChannel,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigService,
+    private readonly orchestrator: NotificationOrchestrator
   ) {}
 
   /** Notifies the recipient about a status change, if this order has one. */
   async notifyStatusChange(orderId: string, status: string): Promise<void> {
     if (!NOTIFIED_STATUSES.has(status)) return;
-    if (this.alreadySent(`status:${orderId}:${status}`)) return;
     const contact = await this.loadContact(orderId);
     if (!contact) return;
     const locale = this.localeFor(contact);
     const body = this.smsBodyForStatus(status, this.smsContext(contact, locale));
     if (!body) return;
+    if (await this.alreadySent(`status:${orderId}:${status}`)) return;
     await this.deliver(contact, {
       locale,
       smsBody: body,
@@ -141,9 +188,9 @@ export class OrderRecipientNotificationsService {
 
   /** Gift recipient: confirm receipt after the agent marks delivered. */
   async notifyDeliveryConfirm(orderId: string): Promise<void> {
-    if (this.alreadySent(`confirm-delivery:${orderId}`)) return;
     const contact = await this.loadContact(orderId);
     if (!contact) return;
+    if (await this.alreadySent(`confirm-delivery:${orderId}`)) return;
     const locale = this.localeFor(contact);
     await this.deliver(contact, {
       locale,
@@ -162,9 +209,9 @@ export class OrderRecipientNotificationsService {
   async notifyDeliveryPin(orderId: string, pin: string): Promise<void> {
     const trimmedPin = pin?.trim();
     if (!trimmedPin) return;
-    if (this.alreadySent(`pin:${orderId}:${trimmedPin}`)) return;
     const contact = await this.loadContact(orderId);
     if (!contact) return;
+    if (await this.alreadySent(`pin:${orderId}:${trimmedPin}`)) return;
     const locale = this.localeFor(contact);
     await this.deliver(contact, {
       locale,
@@ -220,10 +267,16 @@ export class OrderRecipientNotificationsService {
       fulfillmentMethod: order.fulfillment_method ?? null,
       isDiasporaOrder: order.is_diaspora_order === true,
       paymentStatus: order.payment_status ?? null,
+      payerUserId: order.client?.user_id ?? null,
+      payerLanguage: order.client?.user?.preferred_language ?? null,
+      payerEmail: order.client?.user?.email ?? null,
     };
   }
 
-  /** WhatsApp first when opted in, then SMS. Failures are logged, not thrown. */
+  /**
+   * WhatsApp first when opted in, then SMS. Failures are logged, not thrown.
+   * When neither channel reached the recipient, the payer is warned once.
+   */
   private async deliver(
     contact: OrderRecipientContact,
     message: {
@@ -237,7 +290,94 @@ export class OrderRecipientNotificationsService {
       const sent = await this.sendWhatsApp(contact, phone, message);
       if (sent) return;
     }
-    await this.sendSms(phone, message.smsBody, contact.orderNumber);
+    const smsSent = await this.sendSms(phone, message.smsBody, contact.orderNumber);
+    if (!smsSent) await this.warnPayerUnreachable(contact);
+  }
+
+  /**
+   * Tells the payer once per order that the recipient could not be reached:
+   * an in-app notice (unique idempotency key) plus push, and email on the
+   * payer's usual order-update channels when push is not available.
+   */
+  private async warnPayerUnreachable(
+    contact: OrderRecipientContact
+  ): Promise<void> {
+    const userId = contact.payerUserId;
+    if (!userId) return;
+    const locale = normalizeLanguage(contact.payerLanguage);
+    const { title, body } = recipientUnreachableCopy(
+      locale,
+      contact.recipientName,
+      contact.orderNumber
+    );
+    const dedupeKey = `${RECIPIENT_UNREACHABLE_TYPE}:${contact.orderId}`;
+    try {
+      const inserted = await this.hasuraSystemService.executeMutation<{
+        insert_user_messages_one: { id: string } | null;
+      }>(INSERT_PAYER_NOTICE_MUTATION, {
+        object: {
+          user_id: userId,
+          entity_type: 'order',
+          entity_id: contact.orderId,
+          message_type: 'SYSTEM',
+          message: `${title}. ${body}`,
+          message_payload: {
+            path: `/orders/${contact.orderId}`,
+            event: RECIPIENT_UNREACHABLE_TYPE,
+            persona: 'client',
+            orderId: contact.orderId,
+          },
+          notice_idempotency_key: dedupeKey,
+        },
+      });
+      // Null = the payer was already warned about this order.
+      if (!inserted?.insert_user_messages_one?.id) return;
+
+      const pushEnabled =
+        this.configService.get<Configuration['push']>('push')?.enabled === true;
+      const email = contact.payerEmail?.trim();
+      await this.orchestrator.notify({
+        type: RECIPIENT_UNREACHABLE_TYPE,
+        category: 'actionable',
+        recipientUserId: userId,
+        locale,
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: contact.orderId,
+        dedupeKey,
+        channels: {
+          ...(pushEnabled
+            ? {
+                push: {
+                  title,
+                  body,
+                  data: {
+                    url: `/orders/${contact.orderId}`,
+                    orderId: contact.orderId,
+                    orderNumber: contact.orderNumber,
+                  },
+                },
+              }
+            : {}),
+          ...(email
+            ? {
+                email: {
+                  to: email,
+                  subject: title,
+                  html: `<p>${escapeHtml(body)}</p>`,
+                  preferredLanguage: contact.payerLanguage,
+                },
+              }
+            : {}),
+        },
+      });
+    } catch (error: any) {
+      this.logger.warn(
+        `Payer unreachable-recipient notice failed for order ${contact.orderNumber}: ${
+          error?.message ?? error
+        }`
+      );
+    }
   }
 
   private async sendWhatsApp(
@@ -281,14 +421,14 @@ export class OrderRecipientNotificationsService {
     to: string,
     message: string,
     orderNumber: string
-  ): Promise<void> {
+  ): Promise<boolean> {
     const smsEnabled =
       this.configService.get<Configuration['sms']>('sms')?.enabled === true;
     if (!smsEnabled) {
       this.logger.log(
         `Recipient SMS skipped for order ${orderNumber}: SMS_ENABLED is off`
       );
-      return;
+      return false;
     }
     try {
       const result = await this.smsService.sendSms({ to, message });
@@ -297,10 +437,12 @@ export class OrderRecipientNotificationsService {
           `Recipient SMS failed for order ${orderNumber}: ${result.error ?? 'unknown'}`
         );
       }
+      return result.success === true;
     } catch (error: any) {
       this.logger.warn(
         `Recipient SMS error for order ${orderNumber}: ${error?.message ?? error}`
       );
+      return false;
     }
   }
 
@@ -464,15 +606,46 @@ export class OrderRecipientNotificationsService {
     return normalizeLanguage(null);
   }
 
-  /** Records the key and reports whether it was already sent recently. */
-  private alreadySent(key: string): boolean {
-    const now = Date.now();
-    for (const [seen, at] of this.recentSends) {
-      if (now - at > DEDUPE_TTL_MS) this.recentSends.delete(seen);
+  /**
+   * Claims the send in `notification_events` and reports whether it was
+   * already claimed. If the lookup or insert fails, the send goes ahead: a
+   * duplicate message is less harmful than a recipient who hears nothing.
+   */
+  private async alreadySent(key: string): Promise<boolean> {
+    const dedupeKey = `${RECIPIENT_SEND_DEDUPE_PREFIX}${key}`;
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        notification_events?: Array<{ id: string }>;
+      }>(
+        `query RecipientSendDedupe($key: String!) {
+          notification_events(where: { dedupe_key: { _eq: $key } }, limit: 1) { id }
+        }`,
+        { key: dedupeKey }
+      );
+      if ((res.notification_events?.length ?? 0) > 0) return true;
+      await this.hasuraSystemService.executeMutation(
+        `mutation RecordRecipientSend($object: notification_events_insert_input!) {
+          insert_notification_events_one(object: $object) { id }
+        }`,
+        {
+          object: {
+            notification_type: 'order.recipient.send',
+            category: 'informational',
+            channel: 'sms',
+            status: 'requested',
+            dedupe_key: dedupeKey,
+            entity_type: 'order',
+            entity_id: key.split(':')[1] ?? null,
+          },
+        }
+      );
+      return false;
+    } catch (error: any) {
+      this.logger.warn(
+        `Recipient send dedupe failed for ${key}: ${error?.message ?? error}`
+      );
+      return false;
     }
-    if (this.recentSends.has(key)) return true;
-    this.recentSends.set(key, now);
-    return false;
   }
 
   /** Compares phones on digits so `+241 07…` and `24107…` match. */
