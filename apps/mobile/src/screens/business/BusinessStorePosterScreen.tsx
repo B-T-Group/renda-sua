@@ -1,6 +1,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Image, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
+import {
+  printStorePosterNative,
+  saveAndShareStorePosterPdf,
+} from '../../utils/posterPdfExport';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -49,9 +52,25 @@ export default function BusinessStorePosterScreen({ route }: Props) {
   const qrSize = Math.round((posterWidth * (customLabel ? 60 : 66)) / 101.6);
   const name = locationName ?? '';
 
+  const posterPdfInput = useMemo(
+    () => ({
+      locationName: name,
+      storeUrl,
+      posterUrl: storePosterUrlWithLabel(posterUrl, customLabel),
+      customLabel,
+      scanToLabel: t('business.storePoster.scanTo', 'Scan to order from'),
+      howLabel: t('business.storePoster.how', 'Open your phone’s camera and point it at the code.'),
+      getAppLabel: t('business.storePoster.getApp', 'Get the Rendasua app'),
+      noAppLabel: t('business.storePoster.noApp', 'No app yet? The code takes you to our store page.'),
+    }),
+    [name, storeUrl, posterUrl, customLabel, t]
+  );
   const onPrint = useCallback(() => {
-    void WebBrowser.openBrowserAsync(storePosterUrlWithLabel(posterUrl, customLabel));
-  }, [posterUrl, customLabel]);
+    void printStorePosterNative(posterPdfInput);
+  }, [posterPdfInput]);
+  const onSavePdf = useCallback(() => {
+    void saveAndShareStorePosterPdf(posterPdfInput);
+  }, [posterPdfInput]);
   const onShare = useCallback(() => {
     const message = t('stores.shareMessage', 'Check out {{name}} on Rendasua: {{url}}', { name, url: storeUrl });
     void Share.share({ message, url: storeUrl });
@@ -149,6 +168,25 @@ export default function BusinessStorePosterScreen({ route }: Props) {
           <MaterialCommunityIcons name="share-variant-outline" size={20} color={colors.primary.main} />
           <Text variant="labelLarge" numberOfLines={2} style={[styles.btnLabel, { color: colors.primary.main }]}>
             {t('business.storePoster.shareLink', 'Share link')}
+          </Text>
+        </Pressable>
+        <Pressable
+          testID="store-poster-save-pdf"
+          accessibilityRole="button"
+          onPress={onSavePdf}
+          style={[
+            styles.btn,
+            styles.outlineBtn,
+            {
+              borderColor: colors.primary.main,
+              backgroundColor: colors.surface,
+              borderRadius: borderRadius.button,
+            },
+          ]}
+        >
+          <MaterialCommunityIcons name="file-pdf-box" size={20} color={colors.primary.main} />
+          <Text variant="labelLarge" numberOfLines={2} style={[styles.btnLabel, { color: colors.primary.main }]}>
+            {t('business.storePoster.savePdf', 'Save as PDF')}
           </Text>
         </Pressable>
       </View>
@@ -352,3 +390,4 @@ function createStyles(width: number) {
     },
   });
 }
+

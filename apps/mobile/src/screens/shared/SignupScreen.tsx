@@ -14,6 +14,7 @@ import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
 import { SignupBackdrop } from '../../components/signup/SignupBackdrop';
+import { MobileSocialAuthButtons } from '../../components/auth/MobileSocialAuthButtons';
 import { ContactStep } from '../../components/signup/steps/ContactStep';
 import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
@@ -679,7 +680,9 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
           ) : (
             <>
               {activeStepId === 'contact' ? (
-                <ContactStep
+                <>
+                  <MobileSocialAuthButtons surface="signup" />
+                  <ContactStep
                   country={values.country}
                   countryLabel={countryLabel}
                   countryRows={countryRows}
@@ -708,6 +711,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                   onLoginInstead={handleLoginInstead}
                   loginInsteadBusy={existingAccountLogin.busy}
                 />
+                </>
               ) : null}
 
               {activeStepId === 'personas' ? (
@@ -992,3 +996,4 @@ const styles = StyleSheet.create({
 });
 
 export default observer(SignupScreen);
+

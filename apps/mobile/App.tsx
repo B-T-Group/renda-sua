@@ -21,6 +21,7 @@ import { useExpoUpdatesOnStartup } from './src/hooks/useExpoUpdatesOnStartup';
 import { useStoreUpdateGate } from './src/hooks/useStoreUpdateGate';
 import { AgentActiveDeliveryProvider } from './src/contexts/AgentActiveDeliveryContext';
 import { AgentLocationProvider, useAgentLocation } from './src/contexts/AgentLocationContext';
+import { PhoneGateModal } from './src/components/auth/PhoneGateModal';
 import { AgentBackgroundLocationDisclosureDialog } from './src/components/agent/AgentBackgroundLocationDisclosureDialog';
 import { useNotificationOpenedOrderNavigation } from './src/hooks/useNotificationOpenedOrderNavigation';
 import { useNotificationOpenedThreadNavigation } from './src/hooks/useNotificationOpenedThreadNavigation';
@@ -192,11 +193,14 @@ function AgentLocationDialogs() {
     onDisclosureContinue,
   } = useAgentLocation();
   return (
-    <AgentBackgroundLocationDisclosureDialog
+    <>
+                <PhoneGateModal />
+                <AgentBackgroundLocationDisclosureDialog
       visible={disclosureVisible}
       permissionLoading={disclosurePermissionLoading}
       onContinue={onDisclosureContinue}
     />
+              </>
   );
 }
 
@@ -251,3 +255,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+

@@ -35,6 +35,7 @@ import {
   type LoginOtpChannel,
   type LoginOtpOptions,
 } from '../../services/rendasuaLoginOtpService';
+import { MobileSocialAuthButtons } from '../../components/auth/MobileSocialAuthButtons';
 import { MobileOtpChannelPicker } from '../../components/auth/MobileOtpChannelPicker';
 
 type EmailSignInMode = 'password' | 'otp';
@@ -354,6 +355,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                   : t('auth.loginSubtitleEmail', 'Enter your email and we’ll send you a code.')}
           </Text>
 
+          {loginStep !== 'channel' ? <MobileSocialAuthButtons surface="login" /> : null}
           {/* Error banner — always visible at top of form */}
           {displayError ? (
             <NoticeBanner
@@ -686,3 +688,4 @@ const styles = StyleSheet.create({
 });
 
 export default observer(LoginScreen);
+

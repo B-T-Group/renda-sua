@@ -565,6 +565,23 @@ export class AuthStore {
     }
   }
 
+
+  async applySocialSessionTokens(input: {
+    accessToken: string;
+    refreshToken?: string;
+    expiresIn: number;
+    user: Record<string, unknown>;
+  }): Promise<boolean> {
+    const user = this.mapAuth0UserToUser(input.user as any);
+    const tokens: AuthTokens = {
+      accessToken: input.accessToken,
+      refreshToken: input.refreshToken,
+      expiresAt: Date.now() + (input.expiresIn || 86400) * 1000,
+    };
+    await this.finalizeSuccessfulLogin(user, tokens);
+    return true;
+  }
+
   async loginWithPasswordlessOtp(
     e164: string,
     otp: string,
@@ -972,3 +989,4 @@ export class AuthStore {
     this.biometricPromptPending = false;
   }
 }
+
