@@ -1,5 +1,8 @@
+import { PhoneRequiredService } from '../users/phone-required.service';
+import { HasuraUserService } from '../hasura/hasura-user.service';
 import {
   Body,
+  Optional,
   Controller,
   Delete,
   Get,
@@ -70,7 +73,9 @@ export class RentalsController {
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly pickupDecline: RentalPickupDeclineService,
     private readonly conditionPhotos: RentalConditionPhotosService,
-    private readonly buffersConfig: RentalBuffersConfigService
+    private readonly buffersConfig: RentalBuffersConfigService,
+    private readonly hasuraUserService: HasuraUserService,
+    @Optional() private readonly phoneRequired?: PhoneRequiredService
   ) {}
 
   @Public()
@@ -673,6 +678,8 @@ export class RentalsController {
   @ApiOperation({ summary: 'Create a rental request (client)' })
   @ApiResponse({ status: 201, description: 'Request created' })
   async createRequest(@Body() dto: CreateRentalRequestDto) {
+    const phoneUser = await this.hasuraUserService.getUser();
+    await this.phoneRequired?.assertHasPhoneNumber(phoneUser.id, 'purchase');
     return this.rentalsService.createRentalRequest(dto);
   }
 
@@ -746,6 +753,8 @@ export class RentalsController {
   @ApiOperation({ summary: 'Book from an available request (client)' })
   @ApiResponse({ status: 201, description: 'Booking created' })
   async createBooking(@Body() dto: CreateRentalBookingDto) {
+    const phoneUser = await this.hasuraUserService.getUser();
+    await this.phoneRequired?.assertHasPhoneNumber(phoneUser.id, 'purchase');
     return this.rentalsService.createRentalBooking(dto);
   }
 

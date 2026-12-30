@@ -19,6 +19,8 @@ import { Auth0Service } from './auth0.service';
 import { Auth0ActionsController } from './auth0-actions.controller';
 import { PhoneVerificationController } from './phone-verification.controller';
 import { PhoneAutoVerificationService } from '../users/phone-auto-verification.service';
+import { PhoneRequiredService } from '../users/phone-required.service';
+import { LocationsModule } from '../locations/locations.module';
 import { PhoneVerificationService } from './phone-verification.service';
 import { SocialAuthController } from './social-auth.controller';
 import { SocialAuthService } from './social-auth.service';
@@ -53,6 +55,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     MetaConversionsModule,
     forwardRef(() => PaymentProgramsModule),
     SiteEventsModule,
+    LocationsModule,
   ],
   controllers: [
     SignupController,
@@ -71,6 +74,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     AuthAvailabilityLimiterService,
     AuthFlowV2StoreService,
     PhoneAutoVerificationService,
+    PhoneRequiredService,
     PhoneVerificationService,
     SocialAuthService,
     PermissionService,
@@ -96,6 +100,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     AuthAvailabilityLimiterService,
     AuthFlowV2StoreService,
     PhoneAutoVerificationService,
+    PhoneRequiredService,
     SocialAuthService,
     RbacModule,
   ],

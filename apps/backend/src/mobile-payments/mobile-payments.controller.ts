@@ -55,6 +55,7 @@ import {
 } from './mobile-payments.service';
 import { MobileTransactionAccessService } from './mobile-transaction-access.service';
 import { PendingWithdrawalResolveService } from './pending-withdrawal-resolve.service';
+import { PhoneRequiredService } from '../users/phone-required.service';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import {
@@ -166,7 +167,9 @@ export class MobilePaymentsController {
     private readonly transactionAccessService: MobileTransactionAccessService,
     private readonly configService: ConfigService,
     @Optional()
-    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService,
+    @Optional()
+    private readonly phoneRequired?: PhoneRequiredService
   ) {}
 
   /**
@@ -1266,6 +1269,10 @@ export class MobilePaymentsController {
     const initiatorUserId = await this.requireOwnedAccountAccess(
       ctx,
       accountId
+    );
+    await this.phoneRequired?.assertHasPhoneNumber(
+      initiatorUserId,
+      'withdrawal'
     );
     await this.assertGiveChangePrechecks(request, accountId);
     const resolvedProvider = await this.mobilePaymentsService.resolveProviderFromRequest(request);
