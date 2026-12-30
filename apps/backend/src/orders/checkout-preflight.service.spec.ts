@@ -27,6 +27,7 @@ import { DedicatedCheckoutCoverageService } from '../dedicated-agents/dedicated-
 import { VariantInventoryService } from '../item-variants/variant-inventory.service';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { FxEstimateService } from '../diaspora/fx-estimate.service';
+import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-method-fee-config.service';
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
@@ -159,6 +160,7 @@ function makeFoodInventoryRow(overrides: {
 describe('CheckoutPreflightService', () => {
   let service: CheckoutPreflightService;
   let serviceFee: { resolve: jest.Mock };
+  let collectionFee: { computeCollectionFee: jest.Mock };
   let ordersService: { quoteDeliveryFeeForCheckout: jest.Mock };
   let hasuraSystemService: jest.Mocked<HasuraSystemService>;
   let hasuraUserService: jest.Mocked<HasuraUserService>;
@@ -324,6 +326,10 @@ describe('CheckoutPreflightService', () => {
           useValue: { resolve: jest.fn().mockResolvedValue(0) },
         },
         {
+          provide: PaymentMethodFeeConfigService,
+          useValue: { computeCollectionFee: jest.fn().mockResolvedValue(null) },
+        },
+        {
           provide: VariantInventoryService,
           useValue: {
             retargetLines: jest.fn(
@@ -353,6 +359,7 @@ describe('CheckoutPreflightService', () => {
     taxCalculation = module.get(StripeTaxCalculationService);
     taxBuilder = module.get(StripeTaxCheckoutBuilderService);
     serviceFee = module.get(require('./service-fee.service').ServiceFeeService);
+    collectionFee = module.get(PaymentMethodFeeConfigService);
     ordersService = module.get(OrdersService);
     hasuraSystemService = module.get(HasuraSystemService);
     hasuraUserService = module.get(HasuraUserService);
@@ -499,6 +506,84 @@ describe('CheckoutPreflightService', () => {
     expect(result.groups[0].subtotal).toBe(1000);
     expect(result.groups[0].total).toBe(1100);
     expect(result.discount).toMatchObject({ valid: true, discount_amount: 100 });
+  });
+
+  it('folds a CUSTOMER collection fee into the quoted service fee like createOrder', async () => {
+    serviceFee.resolve.mockResolvedValue(100);
+    collectionFee.computeCollectionFee.mockResolvedValue({
+      bearer: 'CUSTOMER',
+      feeAmount: 250,
+      rateBps: 250,
+    });
+    mockInventory([makeInventoryRow({ price: 10000, sellerCountry: 'CM' })]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(collectionFee.computeCollectionFee).toHaveBeenCalledWith({
+      countryCode: 'CM',
+      provider: 'freemopay',
+      currency: 'XAF',
+      amount: 10100,
+    });
+    expect(result.groups[0].service_fee).toBe(350);
+    expect(result.groups[0].total).toBe(10350);
+    expect(result.discount).toBeNull();
+  });
+
+  it('does not add a PLATFORM collection fee to the quoted total', async () => {
+    serviceFee.resolve.mockResolvedValue(100);
+    collectionFee.computeCollectionFee.mockResolvedValue({
+      bearer: 'PLATFORM',
+      feeAmount: 250,
+      rateBps: 250,
+    });
+    mockInventory([makeInventoryRow({ price: 10000, sellerCountry: 'CM' })]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.groups[0].service_fee).toBe(100);
+    expect(result.groups[0].total).toBe(10100);
+  });
+
+  it('skips collection fee on Cash at Pickup, matching createOrder', async () => {
+    serviceFee.resolve.mockResolvedValue(100);
+    collectionFee.computeCollectionFee.mockResolvedValue({
+      bearer: 'CUSTOMER',
+      feeAmount: 250,
+    });
+    const row = makeInventoryRow({
+      price: 1000,
+      sellerCountry: 'CM',
+      payAtPickup: true,
+    });
+    mockInventory([row]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        fulfillment_method: 'pickup',
+        payment_timing: 'pay_at_pickup',
+        payment_method: 'cash_at_pickup',
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(collectionFee.computeCollectionFee).not.toHaveBeenCalled();
+    expect(result.groups[0].service_fee).toBe(0);
+    expect(result.groups[0].total).toBe(1000);
   });
 
   it('quotes included_in_price listings at the listed buyer price', async () => {

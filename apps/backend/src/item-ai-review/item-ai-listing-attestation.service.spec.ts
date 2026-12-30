@@ -495,6 +495,53 @@ describe('ItemAiListingAttestationService', () => {
     expect(att.suggestions.imageActions[0].note).toBe('Better image with price and weight visible.');
   });
 
+  it('returns seller photo quality for an owned draft and never leaks another business', async () => {
+    const { service, hasura } = createSut();
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'Nivea', description: '' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] });
+    hasura.executeMutation.mockImplementation(async (_q: string, vars: { args?: { op?: string } }) => {
+      if (vars?.args?.op === 'seller_view') {
+        return {
+          catalog_photo_queue: [{
+            result: {
+              rows: [{
+                id: 'img-1',
+                url: 'https://cdn.example/orig-1.jpg',
+                status: 'scored',
+                score: 40,
+                blur_variance: 20,
+                brightness: 120,
+                width: 900,
+                height: 900,
+                washed_out: false,
+                ai_content_score: 30,
+                ai_issues: { issues: ['screenshot'], reason: 'Add the price on the photo' },
+              }],
+            },
+          }],
+        };
+      }
+      return { catalog_photo_queue: [{ result: { recorded: 0 } }] };
+    });
+
+    const view = await service.getDraftSuggestions(businessId, itemId);
+    expect(view.photoQuality).toEqual([
+      expect.objectContaining({
+        imageId: 'img-1',
+        isMain: true,
+        status: 'scored',
+        issues: ['blurry'],
+        aiIssues: ['screenshot'],
+      }),
+    ]);
+    expect(JSON.stringify(view.photoQuality)).not.toContain('price');
+    expect(JSON.stringify(view.photoQuality)).not.toContain('reason');
+  });
+
   it('hides stored draft title/description suggestions identical to the current draft copy', async () => {
     const { service, hasura } = createSut();
     const att = makeAttestation({

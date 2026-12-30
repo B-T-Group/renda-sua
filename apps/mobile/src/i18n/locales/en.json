@@ -2799,6 +2799,7 @@
         "addAnother": "Add another item",
         "home": "Back to Home",
         "liveTitle": "Live now",
+        "enteredPriceLabel": "Price you entered",
         "liveBody": "Buyers can see and order it right away."
       },
       "resume": {
@@ -8251,6 +8252,7 @@
       "unreadBadge": "{{count}} unread",
       "noNavTarget": "This update can't be opened here.",
       "navLabel": {
+        "boostCreate": "Promote my business",
         "referralBonus": "View referral bonus",
         "orderDetail": "View order",
         "itemDetail": "View item",

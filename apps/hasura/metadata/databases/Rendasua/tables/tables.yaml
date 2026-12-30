@@ -275,3 +275,5 @@
 - "!include public_payment_method_fee_configs.yaml"
 - "!include public_catalog_rpc_result.yaml"
 - "!include public_merchant_presence.yaml"
+- "!include public_boost_promote_nudge_sends.yaml"
+- "!include public_boost_promote_nudge_candidates.yaml"

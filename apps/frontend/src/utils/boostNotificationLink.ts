@@ -19,6 +19,26 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+/**
+ * Promote nudge (backend boost.promote_nudge): opens the boost creation page.
+ * Payload { type: 'boost_promote_nudge', event: 'boost.promote_nudge', screen: 'BusinessBoostCreate' }.
+ */
+export function isPromoteNudgeMessage(message: BoostNoticeMessage | null | undefined): boolean {
+  const payload = message?.message_payload;
+  if (!payload || typeof payload !== 'object') return false;
+  return (
+    str(payload.type) === 'boost_promote_nudge' ||
+    str(payload.event) === 'boost.promote_nudge' ||
+    str(payload.screen) === 'BusinessBoostCreate'
+  );
+}
+
+/** Internal boost detail path for a boost notice, or null for any other message. */
+export function boostNotificationPathOrCreate(message: BoostNoticeMessage | null | undefined): string | null {
+  if (isPromoteNudgeMessage(message)) return '/business/boosts/new';
+  return boostNotificationPath(message);
+}
+
 /** Internal boost detail path for a boost notice, or null for any other message. */
 export function boostNotificationPath(message: BoostNoticeMessage | null | undefined): string | null {
   const payload = message?.message_payload;

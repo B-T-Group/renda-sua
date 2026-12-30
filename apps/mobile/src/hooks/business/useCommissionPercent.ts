@@ -14,6 +14,11 @@ interface CommissionRates {
 
 let cached: CommissionRates | null = null;
 let inflight: Promise<CommissionRates | null> | null = null;
+const listeners = new Set<(rates: CommissionRates | null) => void>();
+
+function notify(rates: CommissionRates | null): void {
+  listeners.forEach((listener) => listener(rates));
+}
 
 function finitePercent(value: unknown): number | null {
   const n = Number(value);
@@ -31,6 +36,7 @@ function loadCommissionRates(): Promise<CommissionRates | null> {
           delivery == null
             ? null
             : { delivery, pickup: finitePercent(res.data.pickupCommissionPercentage) };
+        if (cached != null) notify(cached);
         return cached;
       })
       .catch(() => null)
@@ -50,11 +56,18 @@ function useCommissionRates(): CommissionRates | null {
   const [rates, setRates] = useState<CommissionRates | null>(cached);
   useEffect(() => {
     let alive = true;
-    void loadCommissionRates().then((value) => {
+    // Another price screen may load the rate later; share it without another request.
+    const listener = (value: CommissionRates | null) => {
       if (alive) setRates(value);
+    };
+    listeners.add(listener);
+    if (cached != null) setRates(cached);
+    void loadCommissionRates().then((value) => {
+      if (alive) setRates(value ?? cached);
     });
     return () => {
       alive = false;
+      listeners.delete(listener);
     };
   }, []);
   return rates;

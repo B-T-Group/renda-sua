@@ -15,7 +15,7 @@ import {
   type CampaignRow,
   type ReferralFacts,
 } from './referral-bounty.policy';
-import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRAL_FACTS } from './referral-bounty.sql';
+import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, LOCK_CAMPAIGN, LOCK_RESERVE, PAYOUT_PHONE, REFERRAL_FACTS } from './referral-bounty.sql';
 
 export interface BountyRow {
   id: string;
@@ -125,45 +125,58 @@ export class ReferralBountyEngine {
    * UNIQUE business_id are the backstops.
    */
   async reserve(campaignId: string, businessId: string): Promise<ReserveOutcome> {
-    return this.db.transaction(async (q) => {
-      // Global lock first: duplicate-identity checks span campaigns.
-      await q(`SELECT pg_advisory_xact_lock(hashtext('referral-bounty-reserve'))`);
-      const [c] = await q<CampaignRow>(LOCK_CAMPAIGN, [campaignId]);
-      if (!c || !isCampaignOpen(c, new Date())) return 'closed';
-      const existing = await q('SELECT 1 FROM public.referral_bounties WHERE business_id = $1', [businessId]);
-      if (existing.length) return 'duplicate';
-      const [f] = await loadFacts(q, c, { businessId });
-      if (!f || evaluateReferral(c, f).stage !== 'qualified') return 'not_qualified';
-      if (c.max_bounties_per_referrer) {
-        const [{ n }] = await q<{ n: number }>(
-          'SELECT count(*)::int AS n FROM public.referral_bounties WHERE campaign_id = $1 AND referrer_user_id = $2',
-          [c.id, f.referrer_user_id]
-        );
-        if (n >= c.max_bounties_per_referrer) return 'referrer_cap';
-      }
-      if (!hasBudgetLeft(c)) {
-        await this.exhaust(q, c.id);
-        return 'budget_exhausted';
-      }
-      await q(
-        `INSERT INTO public.referral_bounties
-           (campaign_id, business_id, business_owner_user_id, referrer_user_id, referrer_persona,
-            agent_id, referrer_business_id, amount, currency, idempotency_key, identity_phones)
-         SELECT id, $2, $3, $4, $5, $6, $7, bounty_amount, currency, $8, $9::text[]
-         FROM public.referral_bounty_campaigns WHERE id = $1`,
-        [c.id, f.business_id, f.owner_user_id, f.referrer_user_id, f.referrer_persona,
-          f.agent_id, f.referrer_business_id, bountyIdempotencyKey(c.id, f.business_id), f.owner_phones]
-      );
-      await q(
-        `UPDATE public.referral_bounty_campaigns
-         SET committed_amount = committed_amount + bounty_amount, updated_at = now() WHERE id = $1`,
-        [c.id]
-      );
-      if (!hasBudgetLeft({ ...c, committed_amount: Number(c.committed_amount) + Number(c.bounty_amount) })) {
-        await this.exhaust(q, c.id);
-      }
-      return 'reserved';
-    });
+    return this.db.transaction((q) => this.reserveWithQuery(q, campaignId, businessId));
+  }
+
+  /**
+   * Same reservation as `reserve`, on a caller-owned transaction. The caller
+   * must take LOCK_RESERVE before LOCK_CAMPAIGN.
+   */
+  async reserveWithQuery(q: DatabaseQuery, campaignId: string, businessId: string): Promise<ReserveOutcome> {
+    // Global lock first: duplicate-identity checks span campaigns.
+    await q(LOCK_RESERVE);
+    const [c] = await q<CampaignRow>(LOCK_CAMPAIGN, [campaignId]);
+    if (!c || !isCampaignOpen(c, new Date())) return 'closed';
+    const existing = await q('SELECT 1 FROM public.referral_bounties WHERE business_id = $1', [businessId]);
+    if (existing.length) return 'duplicate';
+    const [f] = await loadFacts(q, c, { businessId });
+    if (!f || evaluateReferral(c, f).stage !== 'qualified') return 'not_qualified';
+    if (await this.referrerCapped(q, c, f.referrer_user_id)) return 'referrer_cap';
+    if (!hasBudgetLeft(c)) {
+      await this.exhaust(q, c.id);
+      return 'budget_exhausted';
+    }
+    await this.insertBounty(q, c, f);
+    return 'reserved';
+  }
+
+  private async referrerCapped(q: DatabaseQuery, c: CampaignRow, referrerUserId: string): Promise<boolean> {
+    if (!c.max_bounties_per_referrer) return false;
+    const [{ n }] = await q<{ n: number }>(
+      'SELECT count(*)::int AS n FROM public.referral_bounties WHERE campaign_id = $1 AND referrer_user_id = $2',
+      [c.id, referrerUserId]
+    );
+    return n >= c.max_bounties_per_referrer;
+  }
+
+  private async insertBounty(q: DatabaseQuery, c: CampaignRow, f: ReferralFacts): Promise<void> {
+    await q(
+      `INSERT INTO public.referral_bounties
+         (campaign_id, business_id, business_owner_user_id, referrer_user_id, referrer_persona,
+          agent_id, referrer_business_id, amount, currency, idempotency_key, identity_phones)
+       SELECT id, $2, $3, $4, $5, $6, $7, bounty_amount, currency, $8, $9::text[]
+       FROM public.referral_bounty_campaigns WHERE id = $1`,
+      [c.id, f.business_id, f.owner_user_id, f.referrer_user_id, f.referrer_persona,
+        f.agent_id, f.referrer_business_id, bountyIdempotencyKey(c.id, f.business_id), f.owner_phones]
+    );
+    await q(
+      `UPDATE public.referral_bounty_campaigns
+       SET committed_amount = committed_amount + bounty_amount, updated_at = now() WHERE id = $1`,
+      [c.id]
+    );
+    if (!hasBudgetLeft({ ...c, committed_amount: Number(c.committed_amount) + Number(c.bounty_amount) })) {
+      await this.exhaust(q, c.id);
+    }
   }
 
   private async exhaust(q: DatabaseQuery, id: string) {
