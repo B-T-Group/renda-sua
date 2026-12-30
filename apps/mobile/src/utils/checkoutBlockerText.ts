@@ -80,6 +80,8 @@ export const CHECKOUT_BLOCKER_MESSAGES = {
     'A recipient name and phone number are required when sending to someone else.',
   RECIPIENT_PHONE_INVALID_FOR_COUNTRY:
     'The recipient phone number is not valid for the delivery country.',
+  RECIPIENT_PHONE_COUNTRY_MISMATCH:
+    'The recipient phone number must be a local number in the country where the order is delivered or picked up.',
   DELIVERY_COUNTRY_MISMATCH:
     'Your delivery address is not in a country where these items are available. Please use another address or change the items in your cart.',
   ITEMS_REQUIRED: 'Add at least one item to continue checkout.',

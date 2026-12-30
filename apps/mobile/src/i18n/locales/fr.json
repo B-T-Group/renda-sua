@@ -41,6 +41,7 @@
     "ITEM_VARIANT_MISMATCH": "L’option sélectionnée n’est pas valide pour ce produit. Choisissez une autre option.",
     "RECIPIENT_CONTACT_REQUIRED": "Le nom et le numéro de téléphone du destinataire sont requis pour envoyer une commande à quelqu’un d’autre.",
     "RECIPIENT_PHONE_INVALID_FOR_COUNTRY": "Le numéro de téléphone du destinataire n’est pas valide pour le pays de livraison.",
+    "RECIPIENT_PHONE_COUNTRY_MISMATCH": "Le numéro du destinataire doit être un numéro local du pays où la commande est livrée ou récupérée.",
     "DELIVERY_COUNTRY_MISMATCH": "Ces articles ne peuvent pas être livrés dans le pays de votre adresse. Utilisez une autre adresse ou modifiez les articles de votre panier.",
     "ITEMS_REQUIRED": "Ajoutez au moins un article pour poursuivre la commande.",
     "MAX_ORDER_QUANTITY_EXCEEDED": "Vous avez dépassé la quantité maximale par commande pour un ou plusieurs articles. Réduisez la quantité.",
