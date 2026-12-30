@@ -33,7 +33,7 @@ export function PhotoQualityWarningCard({
   onKeep,
 }: PhotoQualityWarningCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, swiftRadius } = useTheme();
+  const { colors, spacing, borderRadius, shadows } = useTheme();
   const [localKept, setLocalKept] = useState<string[]>([]);
   const warnings = useMemo(
     () => derivePhotoQualityWarnings(view, [...(keptIds ?? []), ...localKept]),
@@ -49,10 +49,11 @@ export function PhotoQualityWarningCard({
           testID={`photo-quality-${w.imageId}`}
           style={[
             styles.card,
-            swiftRadius.card,
+            shadows.sm,
             {
-              backgroundColor: colors.warning.light,
-              borderColor: colors.warning.main,
+              backgroundColor: colors.surface,
+              borderRadius: borderRadius.md,
+              borderLeftColor: colors.warning.main,
               padding: spacing.md,
               gap: spacing.sm,
             },
@@ -70,7 +71,7 @@ export function PhotoQualityWarningCard({
                 <Text
                   variant="titleSmall"
                   style={{
-                    color: colors.warning.dark,
+                    color: colors.text.primary,
                     fontFamily: fontFamily.semibold,
                     flex: 1,
                   }}
@@ -86,7 +87,7 @@ export function PhotoQualityWarningCard({
           <View style={styles.actions}>
             <Button
               testID={`photo-quality-retake-${w.imageId}`}
-              mode="contained"
+              mode="outlined"
               compact
               disabled={disabled || !!replacingId}
               loading={replacingId === w.imageId}
@@ -115,7 +116,7 @@ export function PhotoQualityWarningCard({
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: StyleSheet.hairlineWidth },
+  card: { borderLeftWidth: 4 },
   row: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: 72, height: 72, borderRadius: 8, resizeMode: 'cover' },
   body: { flex: 1, gap: 4 },
