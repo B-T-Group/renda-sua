@@ -209,7 +209,16 @@ export const StoreLocationStep: React.FC = () => {
             label={t('signupPage.searchStoreAddress', 'Search your store address')}
             required
             error={Boolean(errors.storeLocation?.street)}
-            helperText={errors.storeLocation?.street?.message}
+            helperText={
+              errors.storeLocation?.street?.message === 'storeAddressNotFound'
+                ? t(
+                    'signupPage.storeAddressNotFound',
+                    'We could not find this address. Pick one from the suggestions, or tap "Enter address manually".'
+                  )
+                : errors.storeLocation?.street?.message === 'storeAddressRequired'
+                  ? t('signupPage.storeAddressRequired', 'Enter your store address.')
+                  : errors.storeLocation?.street?.message
+            }
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">

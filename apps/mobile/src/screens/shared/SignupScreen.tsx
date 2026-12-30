@@ -38,6 +38,7 @@ import {
   type SignupWizardValues,
   type WizardStepId,
 } from '../../components/signup/wizard/types';
+import { resolveTypedSignupAddress } from '../../utils/resolveTypedSignupAddress';
 import type { PickerRow } from '../../components/forms/SearchablePickerModal';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
@@ -415,11 +416,21 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     }
     if (activeStepId === 'storeLocation') {
       if (!canAdvanceFromStore) {
+        // Typed an address without picking a suggestion: try the top match first.
+        const resolved = await resolveTypedSignupAddress(values.storeLocation);
+        if (resolved && isStoreLocationComplete(resolved, postalCodeRequired)) {
+          setValues((prev) => ({ ...prev, storeLocation: resolved }));
+          setLocalError(null);
+          goNext();
+          return;
+        }
         setLocalError(
-          t(
-            'auth.signupFlow.addressRequired',
-            'Please complete your address to continue.'
-          )
+          values.storeLocation.address_line_1.trim()
+            ? t(
+                'auth.signupFlow.storeAddressNotFound',
+                'We could not find this address. Pick one from the suggestions, or tap "Enter address manually".'
+              )
+            : t('auth.signupFlow.storeAddressRequired', 'Enter your store address.')
         );
         return;
       }
@@ -441,6 +452,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     canAdvanceFromPersonas,
     canAdvanceFromAgentFocus,
     canAdvanceFromStore,
+    values.storeLocation,
+    postalCodeRequired,
     phoneE164,
     phoneValid,
     supportsStripe,
@@ -582,7 +595,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     (activeStepId === 'contact' && !canAdvanceFromContact) ||
     (activeStepId === 'personas' && !canAdvanceFromPersonas) ||
     (activeStepId === 'agentFocus' && !canAdvanceFromAgentFocus) ||
-    (activeStepId === 'storeLocation' && !canAdvanceFromStore) ||
     (activeStepId === 'restaurant' && !canAdvanceFromRestaurant) ||
     (activeStepId === 'workingHours' && !canAdvanceFromWorkingHours);
 
