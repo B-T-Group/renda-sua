@@ -5,7 +5,7 @@ const EN = `How renting works on Rendasua:
 What renting is:
 - Clients request dates for an item listed for rent. People and businesses can publish rental listings.
 - A listing is either Take-home (the renter takes the item away) or With an operator (the business runs the item).
-- Rentals are not Shop cart checkout, not Food orders, and not Export PO → wire. Browse Rentals: https://www.rendasua.com/rentals.
+- Rentals are not Shop cart checkout, not Food orders, and not Export PO → wire. Browse Rentals: https://app.rendasua.com/rentals.
 - In-app, the assistant may search and quote rentals when rental tools are on. WhatsApp cannot search or book rentals — point people to the app or website and explain the process from this topic.
 
 Process (renter):
@@ -33,7 +33,7 @@ const FR = `Comment fonctionne la location sur Rendasua :
 Ce qu'est la location :
 - Les clients demandent des dates pour un article mis en location. Particuliers et commerces peuvent publier des annonces.
 - Une annonce est soit À emporter (le locataire emporte l'article), soit Avec opérateur (le commerce fait fonctionner l'article).
-- Ce n'est pas le panier Shop, pas une commande Food, et pas le parcours Export bon de commande → virement. Parcourir Locations : https://www.rendasua.com/rentals.
+- Ce n'est pas le panier Shop, pas une commande Food, et pas le parcours Export bon de commande → virement. Parcourir Locations : https://app.rendasua.com/rentals.
 - Dans l'app, l'assistant peut chercher et estimer des locations quand les outils location sont actifs. WhatsApp ne peut ni chercher ni réserver de locations — orientez vers l'app ou le site et expliquez le parcours avec ce sujet.
 
 Parcours (locataire) :

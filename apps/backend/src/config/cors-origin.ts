@@ -5,6 +5,8 @@
 const REQUIRED_PRODUCTION_ORIGINS = [
   'https://www.rendasua.com',
   'https://rendasua.com',
+  // App host (sign-in, marketplace, persona apps) after the web host split.
+  'https://app.rendasua.com',
 ] as const;
 
 /** Browser request headers that must survive CORS preflight. */

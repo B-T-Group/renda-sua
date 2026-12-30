@@ -1177,8 +1177,8 @@ export class SocialAuthService {
 
   private getPublicWebAppUrl(): string {
     return (
-      this.configService.get('publicWebAppUrl', { infer: true }) ||
-      'https://rendasua.com'
+      this.configService.get('publicAppUrl', { infer: true }) ||
+      'https://app.rendasua.com'
     ).replace(/\/$/, '');
   }
 
