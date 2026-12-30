@@ -779,6 +779,24 @@ function dropIdenticalCopyFromSuggestions(
       suggestions?.proposedDescription,
       item.description
     ),
-    imageActions: suggestions?.imageActions ?? [],
+    imageActions: hideReplaceRequiredNotes(suggestions?.imageActions ?? []),
   };
+}
+
+/**
+ * Sellers never see the model's free-text note on a replace_required photo.
+ * Older app versions show that note as the suggestion body, and it can ask for
+ * things our photo checks penalise (e.g. "price and weight visible"). Dropping
+ * it makes every client fall back to its own fixed, translated copy. The
+ * stored attestation keeps the original note.
+ */
+function hideReplaceRequiredNotes(
+  actions: AttestationSuggestions['imageActions']
+): AttestationSuggestions['imageActions'] {
+  return (actions ?? []).map((act) => {
+    if (act?.action !== 'replace_required' || act.note === undefined) return act;
+    const rest = { ...act };
+    delete rest.note;
+    return rest;
+  });
 }

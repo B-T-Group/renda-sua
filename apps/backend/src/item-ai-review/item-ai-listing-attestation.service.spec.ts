@@ -466,6 +466,35 @@ describe('ItemAiListingAttestationService', () => {
     ]);
   });
 
+  it('drops the AI note on replace_required photos so clients show fixed copy', async () => {
+    const { service, hasura } = createSut();
+    const att = makeAttestation({
+      verdict: 'propose',
+      suggestions: {
+        proposedTitle: null,
+        proposedDescription: null,
+        imageActions: [
+          { imageId: 'img-1', action: 'replace_required', note: 'Better image with price and weight visible.' },
+          { imageId: 'img-2', action: 'cleanup', note: 'Busy background' },
+        ],
+      },
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        items_by_pk: { id: itemId, business_id: businessId, moderation_status: 'draft', name: 'LARQ Bottle', description: 'Bottle' },
+      })
+      .mockResolvedValueOnce({ item_ai_listing_attestations: [att] })
+      .mockResolvedValueOnce({ ai_image_cleanup_jobs: [] });
+
+    const view = await service.getDraftSuggestions(businessId, itemId);
+    expect(view.suggestions.imageActions).toEqual([
+      { imageId: 'img-1', action: 'replace_required' },
+      { imageId: 'img-2', action: 'cleanup', note: 'Busy background' },
+    ]);
+    // The stored attestation is not modified.
+    expect(att.suggestions.imageActions[0].note).toBe('Better image with price and weight visible.');
+  });
+
   it('hides stored draft title/description suggestions identical to the current draft copy', async () => {
     const { service, hasura } = createSut();
     const att = makeAttestation({

@@ -19,6 +19,7 @@ export const ITEM_AI_REVIEW_RUBRIC_RULES = [
   'Keep the language of the listing: proposedTitle and proposedDescription MUST be written in the same language as the current title and description (a French listing stays French, an English listing stays English). Never translate valid copy into another language, and never propose a rewrite whose only change is a translation.',
   AI_REVIEW_IMAGE_QUALITY_RULES,
   AI_PHOTO_QUALITY_PROMPT_RULES,
+  'Photo advice in imageActions notes, issue messages and reason must describe how the photo shows the product (for example blur, lighting, framing, background, screenshot or added text). Never ask the seller to show, add or include a price, weight, label, tag or any other text in the photo: price and weight belong in the listing fields, and added text or labels lower the photo score.',
   `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
 ].join(' ');
 
