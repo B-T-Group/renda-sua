@@ -1,9 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material';
 import React, { StrictMode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { theme } from '../../theme/theme';
 import ForBusinessPage from '../pages/ForBusinessPage';
+import Footer from '../layout/Footer';
+import { LoadingProvider } from '../../contexts/LoadingContext';
 import { resetForBusinessPageViewGuard } from '../../utils/forBusinessTracking';
 
 // These tests cover the public page as seen by a signed-out visitor.
@@ -27,7 +29,7 @@ jest.mock('../../hooks/useSEO', () => ({ useSEO: (c: unknown) => c }));
 jest.mock('../seo', () => ({ SEOHead: () => null }));
 
 class IntersectionObserverStub {
-  observe(): void {
+  observe(_target?: Element): void {
     return undefined;
   }
   unobserve(): void {
@@ -78,11 +80,19 @@ function Where() {
   return <div data-testid="where">{l.pathname + l.search}</div>;
 }
 
-const renderPage = (url: string, strict = false) => {
+const renderPage = (url: string, strict = false, withFooter = false) => {
   const tree = (
     <ThemeProvider theme={theme}>
       <MemoryRouter initialEntries={[url]}>
         <ForBusinessPage />
+        {withFooter && (
+          <>
+            <footer data-testid="widget-footer" />
+            <LoadingProvider>
+              <Footer />
+            </LoadingProvider>
+          </>
+        )}
         <Where />
       </MemoryRouter>
     </ThemeProvider>
@@ -220,5 +230,110 @@ describe('/for-business page', () => {
     renderPage('/for-business');
     expect(screen.getByText('12%')).toBeTruthy();
     expect(screen.getByText('5%')).toBeTruthy();
+  });
+  describe('sticky mobile CTA', () => {
+    const observers: TrackingObserver[] = [];
+
+    class TrackingObserver extends IntersectionObserverStub {
+      targets: Element[] = [];
+      disconnected = false;
+      constructor(public callback: IntersectionObserverCallback) {
+        super();
+        observers.push(this);
+      }
+      override observe(target?: Element): void {
+        if (target) this.targets.push(target);
+      }
+      override disconnect(): void {
+        this.disconnected = true;
+        super.disconnect();
+      }
+    }
+
+    const setIntersection = (target: Element, isIntersecting: boolean) => {
+      act(() => {
+        for (const observer of observers) {
+          if (!observer.disconnected && observer.targets.includes(target)) {
+            observer.callback(
+              [{ target, isIntersecting } as IntersectionObserverEntry],
+              observer as unknown as IntersectionObserver
+            );
+          }
+        }
+      });
+    };
+
+    const scrollTo = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: y });
+      fireEvent.scroll(window);
+    };
+
+    const expectSticky = (shown: boolean) => {
+      const cta = screen.getByTestId('for-business-sticky-cta');
+      const bar = cta.parentElement?.parentElement as HTMLElement;
+      expect(bar.getAttribute('aria-hidden')).toBe(String(!shown));
+      expect(cta.getAttribute('tabindex')).toBe(String(shown ? 0 : -1));
+      const style = window.getComputedStyle(bar);
+      expect(style.transform).toBe(shown ? 'translateY(0)' : 'translateY(calc(110% + 80px))');
+      expect(style.pointerEvents).toBe(shown ? 'auto' : 'none');
+    };
+
+    beforeEach(() => {
+      observers.length = 0;
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 });
+      (globalThis as unknown as Record<string, unknown>).IntersectionObserver = TrackingObserver;
+    });
+
+    afterEach(() => {
+      (globalThis as unknown as Record<string, unknown>).IntersectionObserver = IntersectionObserverStub;
+      Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 });
+    });
+
+    it('appears after the hero and hides while the final CTA, related pages or footer are visible', () => {
+      const view = renderPage('/for-business', false, true);
+      const finalCta = screen.getByText('Ready to grow your business?').closest('section') as HTMLElement;
+      const related = screen.getByRole('region', { name: 'Explore more on Rendasua' }).parentElement as HTMLElement;
+      const footer = view.container.querySelector(
+        'footer:not([data-testid="widget-footer"])'
+      ) as HTMLElement;
+      expectSticky(false);
+
+      scrollTo(600);
+      expectSticky(true);
+
+      // Other widgets, such as the WhatsApp chat, also contain footer elements.
+      expect(
+        observers.some((observer) =>
+          observer.targets.includes(screen.getByTestId('widget-footer'))
+        )
+      ).toBe(false);
+
+      setIntersection(finalCta, true);
+      expectSticky(false);
+
+      setIntersection(related, true);
+      setIntersection(finalCta, false);
+      expectSticky(false);
+
+      setIntersection(footer, true);
+      setIntersection(related, false);
+      expectSticky(false);
+
+      setIntersection(footer, false);
+      expectSticky(true);
+
+      fetchMock.mockClear();
+      fireEvent.click(screen.getByTestId('for-business-sticky-cta'));
+      const clicks = bodies(fetchMock).filter((b) => b.eventType === 'for_business.cta_clicked');
+      expect(clicks).toHaveLength(1);
+      expect(clicks[0].metadata).toEqual(expect.objectContaining({ cta_location: 'sticky_mobile' }));
+
+      scrollTo(0);
+      expectSticky(false);
+
+      view.unmount();
+      expect(observers.length).toBeGreaterThan(0);
+      expect(observers.every((observer) => observer.disconnected)).toBe(true);
+    });
   });
 });

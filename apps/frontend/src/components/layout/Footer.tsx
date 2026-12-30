@@ -24,6 +24,7 @@ const Footer: React.FC = () => {
   return (
     <Box
       component="footer"
+      data-hide-for-business-sticky-cta=""
       sx={{
         backgroundColor: theme.palette.grey[900],
         color: theme.palette.grey[300],
