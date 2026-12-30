@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useInventorySearchSuggestions } from '../../hooks/useInventorySearchSuggestions';
 
 /** Header search that opens suggestion results without leaving the current page. */
-export function HeaderSearchPopover() {
+export function HeaderSearchPopover({ shrinkable = false }: { shrinkable?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -34,7 +34,15 @@ export function HeaderSearchPopover() {
   };
 
   return (
-    <Box sx={{ position: 'relative', display: { xs: 'none', md: 'block' }, width: 220 }}>
+    <Box
+      data-header-search={shrinkable ? '' : undefined}
+      sx={{
+        position: 'relative',
+        display: { xs: 'none', md: 'block' },
+        width: 220,
+        ...(shrinkable ? { minWidth: 132, maxWidth: 220 } : {}),
+      }}
+    >
       <Box
         sx={{
           display: 'flex',

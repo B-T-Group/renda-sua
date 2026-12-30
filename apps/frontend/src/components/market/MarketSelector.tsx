@@ -17,6 +17,7 @@ export interface MarketSelectorProps {
   lane?: BrowseLaneId | null;
   inverted?: boolean;
   compact?: boolean;
+  shrinkable?: boolean;
   onSelected?: () => void;
 }
 
@@ -25,6 +26,7 @@ export function MarketSelector({
   lane,
   inverted = false,
   compact = false,
+  shrinkable = false,
   onSelected,
 }: MarketSelectorProps) {
   const { t } = useTranslation();
@@ -45,6 +47,7 @@ export function MarketSelector({
       <Button
         variant="outlined"
         size="small"
+        data-header-market={shrinkable ? '' : undefined}
         color="inherit"
         onClick={() => setOpen(true)}
         aria-label={t('market.selector.label', 'Selected market: {{name}}', {
@@ -76,7 +79,7 @@ export function MarketSelector({
           variant="body2"
           noWrap
           color="inherit"
-          sx={{ fontWeight: 600 }}
+          sx={{ fontWeight: 600, ...(shrinkable ? { minWidth: 0 } : {}) }}
         >
           {primaryLabel}
           {!compact && (
