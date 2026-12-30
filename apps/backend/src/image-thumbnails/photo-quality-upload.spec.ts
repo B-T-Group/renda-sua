@@ -98,6 +98,21 @@ describe('HEIC', () => {
     expect(await s.normalize({ id: '1', url: OLD }, await img(() => [1, 2, 3]))).toBeNull();
     expect(hasura.executeQuery).not.toHaveBeenCalled();
   });
+  it('still scores decoded pixels when a concurrent replacement wins the URL lock', async () => {
+    const { s, send, hasura, thumbs } = service(0);
+    const r = await scorePhoto({ id: '1', url: OLD }, BUCKET, get, s.normalize);
+    expect(send).toHaveBeenCalled();
+    expect(hasura.executeMutation).toHaveBeenCalled();
+    expect(thumbs.enqueueGeneration).not.toHaveBeenCalled();
+    expect(r).toMatchObject({ id: '1', url: OLD, status: 'scored' });
+    expect(photoRecordRow(r).converted_from).toBeUndefined();
+  });
+  it('still scores decoded pixels when the JPEG write-back throws', async () => {
+    const { s, hasura } = service();
+    hasura.executeMutation.mockRejectedValue(new Error('s3 down'));
+    const r = await scorePhoto({ id: '1', url: OLD }, BUCKET, get, s.normalize);
+    expect(r).toMatchObject({ id: '1', url: OLD, status: 'scored' });
+  });
 });
 
 describe('AI photo verdict', () => {
@@ -118,6 +133,21 @@ describe('AI photo verdict', () => {
     expect(parseAiPhotoQuality(undefined, ['a'])).toEqual([]);
     expect(parseAiPhotoQuality([{ imageId: 'a', productFraming: 'small' }], [])).toEqual([]);
   });
+  it('drops a fourth image, duplicates, score-only rows, and treats busy as not distracting', () => {
+    const shown = ['a', 'b', 'c', 'd'];
+    expect(parseAiPhotoQuality([{ imageId: 'd', imageKind: 'collage' }], shown)).toEqual([]);
+    expect(parseAiPhotoQuality([
+      { imageId: 'a', imageKind: 'text_overlay' },
+      { imageId: 'a', imageKind: 'screenshot' },
+      { imageId: 'b', contentScore: 40 },
+      { imageId: 'c', background: 'distracting', imageKind: 'real_photo', reason: '  clutter  ' },
+    ], shown)).toEqual([
+      expect.objectContaining({ imageId: 'a', issues: ['text_overlay'] }),
+      expect.objectContaining({ imageId: 'c', issues: ['busy_background'], reason: 'clutter' }),
+    ]);
+    expect(aiPhotoRankScore({ issues: ['text_overlay'] })).toBe(60);
+    expect(aiPhotoRankScore({ issues: ['busy_background'] })).toBe(70);
+  });
   it('records against the judged file only and swallows errors', async () => {
     const v = [{ imageId: 'a', contentScore: 50, issues: ['busy_background' as const] }, { imageId: 'x', contentScore: 0, issues: [] }];
     const mutate = jest.fn(async () => wrap({ recorded: 1 }));
@@ -133,6 +163,8 @@ describe('seller view', () => {
   it('maps issues in order', () => {
     const out = toSellerPhotoQuality([row, pending, { ...pending, id: 'n', status: null }]);
     expect(out[0]).toMatchObject({ imageId: 'm', isMain: true, status: 'scored', issues: ['blurry', 'dark', 'low_resolution', 'washed_out'], aiIssues: ['busy_background'] });
+    expect(out[0]).not.toHaveProperty('reason');
+    expect(JSON.stringify(out[0])).not.toContain('price');
     expect(out[1]).toMatchObject({ imageId: 'g', isMain: false, status: 'pending', issues: [] });
     expect(out[2].status).toBe('unavailable');
   });
