@@ -234,6 +234,9 @@ const AuthGate: React.FC<AuthGateProps> = ({
           onValidationError={(msg) => otp.setError(msg)}
           onSubmit={handleStart}
           onUniversalLoginFallback={handleUniversalLoginFallback}
+          returnTo={postLoginDestination(
+            window.location.pathname + window.location.search
+          )}
         />
       );
     }

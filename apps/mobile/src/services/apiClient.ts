@@ -1,4 +1,4 @@
-import { emitPhoneGateRequired, type PhoneGateTrigger } from '../utils/phoneGateEvents';
+import { emitPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
 /**
  * Client API REST Rendasua Agent – NestJS backend.
  * Bearer token depuis auth0DirectService (refresh si expiré).
@@ -160,8 +160,8 @@ export async function apiRequest<T = unknown>(
     if (res.status === 403 && text) {
       try {
         const parsed = JSON.parse(text);
-        if (parsed?.code === 'PHONE_VERIFICATION_REQUIRED') {
-          emitPhoneGateRequired((parsed.trigger as PhoneGateTrigger) || 'order');
+        if (parsed?.code === 'PHONE_NUMBER_REQUIRED') {
+          emitPhoneNumberRequired(parsed.action);
         }
       } catch {
         // ignore JSON parse failure

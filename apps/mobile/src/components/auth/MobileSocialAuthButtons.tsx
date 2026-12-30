@@ -1,3 +1,4 @@
+import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -28,6 +29,8 @@ export interface MobileSocialAuthButtonsProps {
   intent?: string;
   referralCode?: string;
   disabled?: boolean;
+  /** Runs before the provider sheet, e.g. to remember where to resume after sign-in. */
+  onBeforeStart?: () => void | Promise<void>;
 }
 
 export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = ({
@@ -35,6 +38,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   intent,
   referralCode,
   disabled = false,
+  onBeforeStart,
 }) => {
   const { i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
@@ -45,6 +49,8 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     apple: false,
   });
   const [busy, setBusy] = useState(false);
+  const [addPhoneOpen, setAddPhoneOpen] = useState(false);
+  const [addPhone, setAddPhone] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   // Pending link / finish modals
@@ -84,6 +90,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
 
   const handleOutcome = async (outcome: SocialAuthOutcome) => {
     if (outcome.status === 'signed_in') {
+      if (outcome.promptAddPhone) markSocialAddPhonePrompt();
       await auth.applySocialSessionTokens({
         accessToken: outcome.accessToken,
         refreshToken: outcome.refreshToken,
@@ -121,6 +128,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     setError(null);
     setBusy(true);
     try {
+      await onBeforeStart?.();
       const outcome =
         provider === 'google'
           ? await signInWithGoogleNative({ intent, referralCode, surface })
@@ -251,6 +259,47 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         <Text style={styles.dividerText}>{isFr ? 'ou' : 'or'}</Text>
         <View style={styles.dividerLine} />
       </View>
+
+      <Modal
+        visible={addPhoneOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setAddPhoneOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>
+              {isFr ? 'Ajoutez votre numéro de téléphone' : 'Add your phone number'}
+            </Text>
+            <Text style={styles.modalSub}>
+              {isFr
+                ? 'Facultatif. Votre numéro sert aux mises à jour de commande. Vous pouvez passer cette étape.'
+                : 'Optional. Your number is used for order updates. You can skip this step.'}
+            </Text>
+            <TextInput
+              value={addPhone}
+              onChangeText={setAddPhone}
+              keyboardType="phone-pad"
+              placeholder="+237…"
+              style={styles.input}
+            />
+            <Pressable onPress={() => setAddPhoneOpen(false)}>
+              <Text>{isFr ? 'Passer' : 'Skip'}</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                const trimmed = addPhone.trim();
+                if (!trimmed) return;
+                void import('../../services/agentApi').then(({ agentApi }) =>
+                  agentApi.users.setMyPhone({ phoneNumber: trimmed }).then(() => setAddPhoneOpen(false))
+                );
+              }}
+            >
+              <Text>{isFr ? 'Enregistrer' : 'Save'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       {/* Account Linking Modal (OTP-gated — never auto-links) */}
       <Modal

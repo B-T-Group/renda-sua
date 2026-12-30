@@ -640,7 +640,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
               <Typography variant="caption" color="text.secondary">
                 {t(
                   'public.items.checkoutDialog.phonePreview',
-                  'We will use {{phone}} for account verification and order updates.',
+                  'We will use {{phone}} for order updates.',
                   { phone: phoneE164 || `${phoneDialCode}...` }
                 )}
               </Typography>

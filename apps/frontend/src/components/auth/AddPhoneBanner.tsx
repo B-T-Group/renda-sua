@@ -23,6 +23,7 @@ import { getAuthOtpCodeLength } from '../../config/authConfig';
 import { getDialCodeForActiveCountry, isActivePhoneCountry } from '../../constants/activeCountries';
 import { getBrowserDefaultCountryCode } from '../../utils/authDefaults';
 import { formatTimerMmSs } from '../../utils/authGateTiming';
+import { PhoneNumberRequiredDialog } from './PhoneNumberRequiredDialog';
 
 type Step = 'phone' | 'code';
 
@@ -217,6 +218,7 @@ export function AddPhoneBanner() {
 
   return (
     <>
+      <PhoneNumberRequiredDialog />
       <Alert
         severity="info"
         icon={<PhoneAndroidRounded fontSize="small" />}

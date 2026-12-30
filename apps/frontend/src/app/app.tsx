@@ -16,7 +16,6 @@ import { isStorePosterRoute } from '../utils/storeQr';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import ItemEditRedirect from '../components/routing/ItemEditRedirect';
 import { AddPhoneBanner } from '../components/auth/AddPhoneBanner';
-import { PhoneGateDialog } from '../components/auth/PhoneGateDialog';
 import { DeferredFloatingWhatsApp } from '../components/common/DeferredFloatingWhatsApp';
 import { DeferredAssistantLauncher } from '../components/assistant/DeferredAssistantLauncher';
 import { assistantScreenName } from '../components/assistant/assistantLauncherRoutes';
@@ -1378,7 +1377,6 @@ function App() {
             {/* Unknown paths: same persona rules as home */}
             <Route path="*" element={<LazyPages.NotFoundPage />} />
               </Routes>
-          <PhoneGateDialog />
               </AgentContractLock>
             </Suspense>
           </Container>

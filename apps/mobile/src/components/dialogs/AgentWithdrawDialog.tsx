@@ -48,6 +48,9 @@ export interface AgentWithdrawDialogProps {
   accountId?: string;
   /** Shows a note that the phone is the location withdrawal number. */
   isLocationAccount?: boolean;
+  /** Account has no profile phone; show the inline add-phone form. */
+  needsAccountPhone?: boolean;
+  onAccountPhoneSaved?: () => void;
   onConfirm: (
     amount: number,
     phoneE164?: string,
@@ -80,6 +83,8 @@ export function AgentWithdrawDialog({
   mode = 'mobile_money',
   accountId,
   isLocationAccount = false,
+  needsAccountPhone = false,
+  onAccountPhoneSaved,
   onConfirm,
 }: AgentWithdrawDialogProps) {
   const { t } = useTranslation();
@@ -100,6 +105,9 @@ export function AgentWithdrawDialog({
   const [pinConfigError, setPinConfigError] = useState(false);
   const [pinConfigRetry, setPinConfigRetry] = useState(0);
   const [phoneLocked, setPhoneLocked] = useState(false);
+  const [accountPhone, setAccountPhone] = useState('');
+  const [accountPhoneSaving, setAccountPhoneSaving] = useState(false);
+  const [accountPhoneSaved, setAccountPhoneSaved] = useState(false);
   const phoneTouchedRef = useRef(false);
 
   useEffect(() => {
@@ -263,6 +271,50 @@ export function AgentWithdrawDialog({
               ? t('accounts.stripeWithdrawTitle', 'Withdraw to Stripe')
               : t('accounts.withdrawRequest', 'Withdraw')}
           </Text>
+
+          {needsAccountPhone && !accountPhoneSaved ? (
+            <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: 8 }}>
+              <Text variant="titleSmall">
+                {t('phoneNumberRequired.title', 'Add your phone number')}
+              </Text>
+              <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                {t(
+                  'phoneNumberRequired.withdrawal',
+                  'Add a phone number to request a withdrawal. No SMS code is required.'
+                )}
+              </Text>
+              <TextInput
+                mode="outlined"
+                label={t('auth.phoneNumber', 'Phone number')}
+                value={accountPhone}
+                onChangeText={setAccountPhone}
+                keyboardType="phone-pad"
+                placeholder="+237…"
+              />
+              <Button
+                mode="outlined"
+                loading={accountPhoneSaving}
+                disabled={accountPhoneSaving || !accountPhone.trim()}
+                onPress={() => {
+                  const trimmed = accountPhone.trim();
+                  setAccountPhoneSaving(true);
+                  setError('');
+                  void import('../../services/agentApi')
+                    .then(({ agentApi }) => agentApi.users.setMyPhone({ phoneNumber: trimmed }))
+                    .then(() => {
+                      setAccountPhoneSaved(true);
+                      onAccountPhoneSaved?.();
+                    })
+                    .catch((e: { message?: string }) => {
+                      setError(e?.message || t('accounts.withdrawFailed', 'Withdrawal could not be started.'));
+                    })
+                    .finally(() => setAccountPhoneSaving(false));
+                }}
+              >
+                {t('phoneNumberRequired.save', 'Save')}
+              </Button>
+            </View>
+          ) : null}
 
           <ScrollView
             style={{ flexShrink: 1 }}

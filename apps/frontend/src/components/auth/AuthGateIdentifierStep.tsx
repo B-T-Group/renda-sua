@@ -13,6 +13,7 @@ import {
 import { getAuthOtpCodeLength } from '../../config/authConfig';
 import { useLoginPhoneEntry } from '../../hooks/useLoginPhoneEntry';
 import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
+import SocialAuthButtons from './SocialAuthButtons';
 
 export interface AuthGateIdentifierStepProps {
   disabled?: boolean;
@@ -21,6 +22,8 @@ export interface AuthGateIdentifierStepProps {
   onValidationError: (message: string) => void;
   onSubmit: (payload: { email?: string; phone_number?: string }) => void;
   onUniversalLoginFallback?: () => void;
+  /** Where social sign-in should return the user. */
+  returnTo?: string;
 }
 
 const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
@@ -30,6 +33,7 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
   onValidationError,
   onSubmit,
   onUniversalLoginFallback,
+  returnTo,
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -73,6 +77,11 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
 
   return (
     <Stack spacing={2}>
+      <SocialAuthButtons
+        surface="login"
+        returnTo={returnTo}
+        disabled={disabled}
+      />
       {error && (
         <Alert severity="error" onClose={onClearError}>
           {error}

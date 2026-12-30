@@ -1,8 +1,8 @@
 import { applyBuyerPrices } from '../utils/buyerPrices';
+import { dispatchPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useCallback, useMemo } from 'react';
 import { environment } from '../config/environment';
-import { dispatchPhoneGateRequired, type PhoneGateTrigger } from '../utils/socialAuthApi';
 import {
   activeDelegationHeaderForUser,
   activePersonaHeaderForUser,
@@ -176,15 +176,14 @@ export const useApiClient = (): AxiosInstance => {
           hideLoading();
         }
 
-        // Open Phone Gate when backend requires a verified phone (order / listing / delivery)
-        const responseData = error.response?.data as
-          | { code?: string; trigger?: PhoneGateTrigger }
+        const phoneRequired = error.response?.data as
+          | { code?: string; action?: string }
           | undefined;
         if (
           error.response?.status === 403 &&
-          responseData?.code === 'PHONE_VERIFICATION_REQUIRED'
+          phoneRequired?.code === 'PHONE_NUMBER_REQUIRED'
         ) {
-          dispatchPhoneGateRequired(responseData.trigger || 'order');
+          dispatchPhoneNumberRequired(phoneRequired.action);
         }
 
         // Handle 401 Unauthorized errors (only for authenticated users)
