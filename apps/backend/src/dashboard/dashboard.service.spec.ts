@@ -539,7 +539,7 @@ describe('DashboardService', () => {
       });
       hasuraSystemService.executeQuery.mockImplementation(
         async (query: string) => {
-          if (query.includes('DashboardTotalItemLikes')) {
+          if (query.includes('DashboardItemLikes')) {
             return { items_aggregate: { aggregate: { sum: { likes_count: 27 } } } };
           }
           if (query.includes('DashboardProductViewStats')) {
@@ -697,6 +697,12 @@ describe('DashboardService', () => {
       expect(result.ordersByStatus).toEqual({ pending: 1, confirmed: 2 });
       expect(result.ordersTotal).toBe(3);
       expect(result.salesToday).toBe(7500);
+      expect(result.salesLast7d).toBe(0);
+      expect(result.ordersLast7d).toBe(0);
+      expect(result.productViewsToday).toBe(0);
+      expect(result.productViews7d).toBe(0);
+      expect(result.itemLikesToday).toBe(0);
+      expect(result.itemLikesLast7d).toBe(0);
       expect(result.ordersToday).toBe(2);
       expect(result.rentalHandoversToday).toBe(1);
       expect(result.rentalReturnsToday).toBe(0);
@@ -730,6 +736,8 @@ describe('DashboardService', () => {
       expect(result).toEqual({
         salesToday: 15000,
         ordersToday: 3,
+        salesLast7d: 0,
+        ordersLast7d: 0,
         rentalHandoversToday: 2,
         rentalReturnsToday: 1,
       });
@@ -783,6 +791,8 @@ describe('DashboardService', () => {
       expect(result).toEqual({
         salesToday: 0,
         ordersToday: 0,
+        salesLast7d: 0,
+        ordersLast7d: 0,
         rentalHandoversToday: 0,
         rentalReturnsToday: 0,
       });
@@ -806,8 +816,112 @@ describe('DashboardService', () => {
       expect(result).toEqual({
         salesToday: 15000.5,
         ordersToday: 4,
+        salesLast7d: 0,
+        ordersLast7d: 0,
         rentalHandoversToday: 0,
         rentalReturnsToday: 0,
+      });
+    });
+  });
+
+  describe('Home stats ranges (last 7 days and today)', () => {
+    it('adds 7-day sales and orders to the Today query, over the last 7 calendar days in the owner zone', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: { aggregate: { count: 1, sum: { subtotal: '10.00' } } },
+        orders_today_net: {
+          aggregate: { count: 1, sum: { merchant_items_subtotal: '5.25' } },
+        },
+        orders_7d: { aggregate: { count: 4, sum: { subtotal: '100.10' } } },
+        orders_7d_net: {
+          aggregate: { count: 3, sum: { merchant_items_subtotal: '50.15' } },
+        },
+        handovers_today: { aggregate: { count: 0 } },
+        returns_today: { aggregate: { count: 0 } },
+      });
+      // 03:30Z Dec 30 is still Dec 29 in Toronto (UTC-5).
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'America/Toronto',
+        new Date('2026-12-30T03:30:00.000Z')
+      );
+      expect(result.salesToday).toBe(15.25);
+      expect(result.ordersToday).toBe(2);
+      expect(result.salesLast7d).toBe(150.25);
+      expect(result.ordersLast7d).toBe(7);
+      const [query, vars] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(String(query)).toContain('orders_7d: orders_aggregate');
+      expect(String(query)).toContain('orders_7d_net: orders_aggregate');
+      // Toronto midnight Dec 29 = 05:00Z; 7 calendar days start Dec 23 00:00 EST = 05:00Z.
+      expect(vars).toMatchObject({
+        start: '2026-12-29T05:00:00.000Z',
+        start7: '2026-12-23T05:00:00.000Z',
+        end: '2026-12-30T05:00:00.000Z',
+      });
+    });
+
+    it('counts views for today and the calendar 7 days in the owner zone, keeping the rolling 7-day count', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        total: { aggregate: { count: 40 } },
+        last7d: { aggregate: { count: 12 } },
+        today: { aggregate: { count: 2 } },
+        calendar7d: { aggregate: { count: 9 } },
+      });
+      const result = await (service as any).getProductViewStats(
+        'biz-1',
+        'Africa/Douala',
+        new Date('2026-12-29T10:00:00.000Z')
+      );
+      expect(result).toEqual({
+        totalProductViews: 40,
+        productViewsLast7d: 12,
+        productViewsToday: 2,
+        productViews7d: 9,
+      });
+      const [query, vars] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(String(query)).toContain('today: item_view_events_aggregate');
+      expect(String(query)).toContain('calendar7d: item_view_events_aggregate');
+      expect(vars).toMatchObject({
+        businessId: 'biz-1',
+        todayStart: '2026-12-28T23:00:00.000Z',
+        weekStart: '2026-12-22T23:00:00.000Z',
+        end: '2026-12-29T23:00:00.000Z',
+      });
+    });
+
+    it('counts likes for today and the last 7 days on active items in one request', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        items_aggregate: { aggregate: { sum: { likes_count: 27 } } },
+        likes_today: { aggregate: { count: 1 } },
+        likes_7d: { aggregate: { count: '4' } },
+      });
+      const result = await (service as any).getItemLikes(
+        'biz-1',
+        'Africa/Douala',
+        new Date('2026-12-29T10:00:00.000Z')
+      );
+      expect(result).toEqual({
+        totalItemLikes: 27,
+        itemLikesToday: 1,
+        itemLikesLast7d: 4,
+      });
+      const [query, vars] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(String(query)).toContain('likes_today: user_item_likes_aggregate');
+      expect(String(query)).toContain('likes_7d: user_item_likes_aggregate');
+      expect(String(query)).toContain('status: { _eq: active }');
+      expect(vars).toMatchObject({
+        todayStart: '2026-12-28T23:00:00.000Z',
+        weekStart: '2026-12-22T23:00:00.000Z',
+        end: '2026-12-29T23:00:00.000Z',
+      });
+    });
+
+    it('returns zero likes when the likes query fails, so Home still loads', async () => {
+      hasuraSystemService.executeQuery.mockRejectedValue(new Error('boom'));
+      const result = await (service as any).getItemLikes('biz-1', null);
+      expect(result).toEqual({
+        totalItemLikes: 0,
+        itemLikesToday: 0,
+        itemLikesLast7d: 0,
       });
     });
   });
