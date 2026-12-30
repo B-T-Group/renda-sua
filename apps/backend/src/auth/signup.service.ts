@@ -1,4 +1,10 @@
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
+import {
+  mainInterestFromActivities,
+  normalizeBusinessActivities,
+  saveBusinessSignupActivities,
+  type BusinessActivity,
+} from './business-activities.util';
 import { normalizeBusinessWebsite } from '../businesses/business-website.util';
 import {
   HttpException,
@@ -86,6 +92,7 @@ interface SignupStartPayload {
     name?: string;
     main_interest?: 'sell_items' | 'rent_items' | 'both';
     agent_focus?: 'delivery' | 'commercial' | 'both';
+    signup_activities?: string[];
   };
   country?: string;
   store_location?: {
@@ -2080,10 +2087,18 @@ export class SignupService {
           vehicle_type_id: payload.profile?.vehicle_type_id,
           agent_focus: payload.profile?.agent_focus,
           business_name: businessName,
-          main_interest: payload.profile?.main_interest ?? 'sell_items',
-          main_interest_confirmed: isBusinessMainInterest(
-            payload.profile?.main_interest
-          ),
+          main_interest:
+            payload.profile?.main_interest ??
+            (normalizeBusinessActivities(payload.profile?.signup_activities)
+              ? mainInterestFromActivities(
+                  normalizeBusinessActivities(
+                    payload.profile?.signup_activities
+                  ) as BusinessActivity[]
+                )
+              : 'sell_items'),
+          main_interest_confirmed:
+            isBusinessMainInterest(payload.profile?.main_interest) ||
+            !!normalizeBusinessActivities(payload.profile?.signup_activities),
           ...businessReferralFields,
           ...agentReferralFields,
           ...this.referralProvisioning.clientInsertFields(
@@ -2119,6 +2134,13 @@ export class SignupService {
     });
     await this.publishSignupCampaign(user.id, personas, normalizedAddress?.country, signupReferral);
     await this.saveSignupWebsite(payload, entities);
+    await saveBusinessSignupActivities(
+      this.hasuraSystemService,
+      entities.find((e) => e.type === 'business')?.id,
+      normalizeBusinessActivities(payload.profile?.signup_activities),
+      (message) =>
+        this.logger.warn('signup activities not saved: ' + message)
+    );
     await this.businessProvisioning.scheduleEnsureContractForUser(user.id);
     this.agentContracts?.scheduleForUser(user.id);
     this.emitCompleteRegistration(user, payload);

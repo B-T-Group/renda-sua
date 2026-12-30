@@ -27,6 +27,14 @@ import { BusinessProvisioningService } from './provisioning/business-provisionin
 import { ReferralProvisioningService } from './provisioning/referral-provisioning.service';
 import { UserProvisioningService } from './provisioning/user-provisioning.service';
 import { validateReturnTo } from './return-to-validator';
+import {
+  activitiesFromSignupIntent,
+  mainInterestFromActivities,
+  normalizeBusinessActivities,
+  normalizeSignupIntent,
+  saveBusinessSignupActivities,
+  type BusinessActivity,
+} from './business-activities.util';
 import { sessionCookieOptions } from './session-cookie';
 import { SessionStoreService } from './session-store.service';
 import {
@@ -57,6 +65,7 @@ interface WebStatePayload extends Record<string, unknown> {
   referralCode?: string;
   returnTo: string;
   surface?: string;
+  businessActivities?: BusinessActivity[];
 }
 
 interface SocialPendingIdentity {
@@ -91,6 +100,7 @@ interface FinishTokenPayload extends Record<string, unknown> {
   intent?: string;
   referralCode?: string;
   returnTo?: string;
+  businessActivities?: BusinessActivity[];
   identity: SocialPendingIdentity;
 }
 
@@ -241,6 +251,7 @@ export class SocialAuthService {
   buildWebAuthorizeRedirect(input: {
     provider: SocialProvider;
     intent?: string;
+    businessActivities?: unknown;
     referralCode?: string;
     returnTo?: string;
     surface?: string;
@@ -261,7 +272,10 @@ export class SocialAuthService {
       {
         kind: 'web_state',
         provider: input.provider,
-        intent: input.intent?.trim() || undefined,
+        intent: normalizeSignupIntent(input.intent),
+        businessActivities: normalizeBusinessActivities(
+          input.businessActivities
+        ),
         referralCode: input.referralCode?.trim() || undefined,
         returnTo: safeReturnTo,
         surface: input.surface?.trim() || 'web',
@@ -376,6 +390,7 @@ export class SocialAuthService {
       provider: statePayload.provider,
       tokens,
       intent: statePayload.intent,
+      businessActivities: statePayload.businessActivities,
       referralCode: statePayload.referralCode,
       returnTo: statePayload.returnTo,
       platform: 'web',
@@ -414,6 +429,7 @@ export class SocialAuthService {
       email: outcome.prefill.email || '',
       isPrivateRelay: outcome.prefill.isPrivateRelay ? '1' : '0',
       intent: outcome.intent || '',
+      businessActivities: (outcome.businessActivities || []).join(','),
       referralCode: outcome.referralCode || '',
       returnTo: statePayload.returnTo,
     });
@@ -488,6 +504,7 @@ export class SocialAuthService {
       overrideLastName: dto.lastName,
       overrideEmail: dto.email,
       intent: dto.intent,
+      businessActivities: dto.businessActivities,
       referralCode: dto.referralCode,
       platform,
       native: true,
@@ -525,6 +542,7 @@ export class SocialAuthService {
       finishToken: outcome.finishToken,
       prefill: outcome.prefill,
       intent: outcome.intent,
+      businessActivities: outcome.businessActivities,
       referralCode: outcome.referralCode,
     };
   }
@@ -719,6 +737,14 @@ export class SocialAuthService {
     }
 
     const persona: PersonaId = dto.persona;
+    // Activities chosen before signup: explicit body value, else what was
+    // carried through the social round trip, else derived from the intent.
+    const businessActivities: BusinessActivity[] | undefined =
+      persona === 'business'
+        ? normalizeBusinessActivities(dto.businessActivities) ??
+          normalizeBusinessActivities(payload.businessActivities) ??
+          activitiesFromSignupIntent(dto.intent ?? payload.intent)
+        : undefined;
     const firstName = dto.firstName.trim();
     const lastName = (dto.lastName || '').trim();
     const referralCode = (dto.referralCode || payload.referralCode || '').trim() || undefined;
@@ -742,10 +768,26 @@ export class SocialAuthService {
       country: countryCode,
       personas: [persona],
       business_name: businessName,
+      ...(businessActivities
+        ? {
+            main_interest: mainInterestFromActivities(businessActivities),
+            main_interest_confirmed: true,
+          }
+        : {}),
       ...this.referralProvisioning.clientInsertFields(referral),
       ...this.referralProvisioning.getBusinessInsertReferralFields(referral),
       ...this.referralProvisioning.getAgentInsertReferralFields(referral),
     });
+
+    if (businessActivities) {
+      await saveBusinessSignupActivities(
+        this.hasura,
+        provisioned.entities.find((e) => e.type === 'business')?.id,
+        businessActivities,
+        (message) =>
+          this.logger.warn('signup activities not saved: ' + message)
+      );
+    }
 
     if (persona === 'business') {
       await this.businessProvisioning
@@ -848,6 +890,7 @@ export class SocialAuthService {
     overrideLastName?: string;
     overrideEmail?: string;
     intent?: string;
+    businessActivities?: unknown;
     referralCode?: string;
     returnTo?: string;
     platform: ClientPlatform;
@@ -966,10 +1009,15 @@ export class SocialAuthService {
     }
 
     // 3. New account (or Apple relay / unverified email) -> finish step
+    const finishIntent = normalizeSignupIntent(input.intent);
+    const finishActivities =
+      normalizeBusinessActivities(input.businessActivities) ??
+      activitiesFromSignupIntent(finishIntent);
     const finishToken = signSocialToken<FinishTokenPayload>(
       {
         kind: 'finish',
-        intent: input.intent,
+        intent: finishIntent,
+        businessActivities: finishActivities,
         referralCode: input.referralCode,
         returnTo: input.returnTo,
         identity,
@@ -989,7 +1037,8 @@ export class SocialAuthService {
         email,
         isPrivateRelay,
       },
-      intent: input.intent,
+      intent: finishIntent,
+      businessActivities: finishActivities,
       referralCode: input.referralCode,
     };
   }
