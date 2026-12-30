@@ -120,10 +120,6 @@ export default function BusinessAddItemFromImageScreen() {
           profileLoading={wizard.profileLoading}
           canContinue={wizard.canContinuePhotos}
           minPhotos={wizard.minPhotos}
-          aiTokens={wizard.aiTokens}
-          cleanupKinds={wizard.cleanupKinds}
-          onCleanupKindChange={wizard.setCleanupKindAt}
-          onBuyTokens={wizard.buyTokens}
           onPick={() => void wizard.pickImages()}
           onTakePhoto={() => void wizard.takePhoto()}
           onRemove={wizard.removeAssetAt}

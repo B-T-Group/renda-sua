@@ -28,6 +28,10 @@ export interface AddItemDraftSuggestionsCardProps {
   onReplacePhoto?: (photo: ReplacePhotoTarget) => void;
   /** Photo currently being replaced by the retake flow. */
   replacingPhotoId?: string | null;
+  /** Hide replace-photo alerts when rendered by the unified photo warning card. */
+  hideReplaceActions?: boolean;
+  /** Hide title/description suggestions when rendered inline under their fields. */
+  hideFieldSuggestions?: boolean;
   disabled?: boolean;
 }
 
@@ -42,6 +46,8 @@ export function AddItemDraftSuggestionsCard({
   currentDescription,
   onReplacePhoto,
   replacingPhotoId,
+  hideReplaceActions = false,
+  hideFieldSuggestions = false,
   disabled,
 }: AddItemDraftSuggestionsCardProps) {
   const [keptPhotoIds, setKeptPhotoIds] = useState<string[]>([]);
@@ -66,16 +72,20 @@ export function AddItemDraftSuggestionsCard({
     [view, currentTitle, currentDescription]
   );
 
-  const visibleReplaceActions = derived.replaceRequiredActions.filter(
-    (act) => !keptPhotoIds.includes(act.imageId)
-  );
+  const visibleReplaceActions = hideReplaceActions
+    ? []
+    : derived.replaceRequiredActions.filter(
+        (act) => !keptPhotoIds.includes(act.imageId)
+      );
+  const showTitle = !hideFieldSuggestions && Boolean(derived.pendingTitle);
+  const showDescription =
+    !hideFieldSuggestions && Boolean(derived.pendingDescription);
 
   if (
     !derived.hasAnyContent ||
-    (derived.replaceRequiredActions.length > 0 &&
-      visibleReplaceActions.length === 0 &&
-      !derived.pendingTitle &&
-      !derived.pendingDescription &&
+    (visibleReplaceActions.length === 0 &&
+      !showTitle &&
+      !showDescription &&
       derived.pendingCleanupActions.length === 0 &&
       derived.readyCleanedPhotos.length === 0 &&
       !derived.openCleanupJobStatus)
@@ -231,7 +241,7 @@ export function AddItemDraftSuggestionsCard({
           );
         })}
 
-      {derived.pendingTitle ? (
+      {showTitle ? (
         <View
           testID="draft-suggestion-title"
           style={[
@@ -282,7 +292,7 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ) : null}
 
-      {derived.pendingDescription ? (
+      {showDescription ? (
         <View
           testID="draft-suggestion-description"
           style={[

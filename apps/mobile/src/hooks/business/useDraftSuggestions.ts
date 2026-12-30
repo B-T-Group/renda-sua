@@ -6,6 +6,10 @@ import {
   type DraftReadyCleanedPhoto,
   type DraftSuggestionsView,
 } from '../../utils/draftSuggestions';
+import { hasPendingPhotoQuality } from '../../utils/photoQuality';
+
+/** Delay before one follow-up fetch when server photo scoring is still pending. */
+export const PHOTO_QUALITY_RECHECK_DELAY_MS = 4000;
 
 export interface UseDraftSuggestionsOptions {
   itemId: string | undefined;
@@ -50,6 +54,7 @@ export function useDraftSuggestions({
   const [error, setError] = useState<string | null>(null);
 
   const fetchedItemIdRef = useRef<string | null>(null);
+  const recheckedKeyRef = useRef<string | null>(null);
   const onAppliedFieldRef = useRef(onAppliedField);
   onAppliedFieldRef.current = onAppliedField;
   const onAcceptedCleanedPhotoRef = useRef(onAcceptedCleanedPhoto);
@@ -75,6 +80,7 @@ export function useDraftSuggestions({
     if (!enabled || !itemId) {
       if (!itemId) {
         fetchedItemIdRef.current = null;
+        recheckedKeyRef.current = null;
         setView(null);
         setError(null);
       }
@@ -85,6 +91,18 @@ export function useDraftSuggestions({
     fetchedItemIdRef.current = key;
     void refresh();
   }, [enabled, itemId, refresh, refreshKey]);
+
+  // If server photo scoring was still pending on the first read, re-read once after a short wait.
+  useEffect(() => {
+    if (!enabled || !itemId || !hasPendingPhotoQuality(view)) return;
+    const key = `${itemId}|${refreshKey}`;
+    if (recheckedKeyRef.current === key) return;
+    recheckedKeyRef.current = key;
+    const timer = setTimeout(() => {
+      void refresh();
+    }, PHOTO_QUALITY_RECHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [enabled, itemId, refresh, refreshKey, view]);
 
   const applyField = useCallback(
     async (field: 'title' | 'description') => {
