@@ -3991,7 +3991,14 @@
         "sell": "Vendre",
         "rent": "Louer"
       },
-      "title": "Accueil"
+      "title": "Accueil",
+      "stats": {
+        "title": "Stats",
+        "range7d": "7 jours",
+        "rangeToday": "Aujourd’hui",
+        "views": "Vues",
+        "likesAllTime": "J’aime, depuis le début"
+      }
     },
     "adminHub": {
       "button": "Admin",

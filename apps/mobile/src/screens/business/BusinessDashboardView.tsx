@@ -146,8 +146,9 @@ export function BusinessDashboardView(props: Props) {
     onStartFirstItem,
     onStartFirstRental,
     onOpenInsights,
-    onOpenTodaySales,
-    onOpenTodayOrders,
+    onOpenSalesForRange,
+    onOpenOrdersForRange,
+    onOpenCatalogLikes,
     onOpenNotifications,
     notificationsUnreadCount = 0,
     mobilePaymentPhoneCtaVariant,
@@ -404,15 +405,14 @@ export function BusinessDashboardView(props: Props) {
   ) : null;
   const todayNode = !sellEmpty ? (
     <BusinessTodayBlock
-      salesToday={aggregates?.salesToday}
-      ordersToday={aggregates?.ordersToday}
-      views7d={aggregates?.totalProductViews}
-      likes={aggregates?.totalItemLikes}
+      aggregates={aggregates}
       currency={currency}
       loading={aggregatesLoading && !aggregates}
       onPress={onOpenInsights}
-      onPressSales={onOpenTodaySales}
-      onPressOrders={onOpenTodayOrders}
+      onPressSales={onOpenSalesForRange}
+      onPressOrders={onOpenOrdersForRange}
+      onPressViews={onOpenInsights}
+      onPressLikes={onOpenCatalogLikes}
     />
   ) : null;
 

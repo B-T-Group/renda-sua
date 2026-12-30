@@ -14,6 +14,12 @@ import {
 import { Box, Button, ButtonBase, Card, CardActionArea, IconButton, Skeleton, Stack, Typography } from '@mui/material';
 import type { TFunction } from 'i18next';
 import React, { useMemo, useRef, useState } from 'react';
+import {
+  DEFAULT_HOME_STATS_RANGE,
+  homeStatsForRange,
+  type HomeStatsRange,
+} from '../../../utils/businessHomeStats';
+import type { DashboardAggregates } from '../../../hooks/useDashboardAggregates';
 import { useTranslation } from 'react-i18next';
 import type { BusinessOrder } from '../../../hooks/useBusinessOrders';
 import BusinessActions from '../../orders/BusinessActions';
@@ -529,52 +535,59 @@ export function BusinessFirstListingHero({ track, onClick }: { track: BusinessHo
   );
 }
 
-function Cell({
-  label,
-  value,
-  loading,
-  color,
-  last,
-  flex = 1,
-  bare = false,
+function StatsRangeSwitch({
+  range,
+  onChange,
 }: {
-  label: string;
-  value: string;
-  loading: boolean;
-  color?: string;
-  last?: boolean;
-  flex?: number;
-  /** Inside its own button: no flex sizing or divider of its own. */
-  bare?: boolean;
+  range: HomeStatsRange;
+  onChange: (range: HomeStatsRange) => void;
 }) {
+  const { t } = useTranslation();
+  const options: Array<{ value: HomeStatsRange; label: string }> = [
+    { value: '7d', label: t('business.home.stats.range7d', '7 days') },
+    { value: 'today', label: t('business.home.stats.rangeToday', 'Today') },
+  ];
   return (
     <Box
-      sx={{
-        flex,
-        textAlign: 'center',
-        px: 0.5,
-        borderRight: last || bare ? 0 : 1,
-        borderColor: 'divider',
-        minWidth: 0,
-        width: bare ? '100%' : undefined,
-      }}
+      role="tablist"
+      data-testid="home-stats-range"
+      sx={{ display: 'inline-flex', bgcolor: 'action.hover', borderRadius: 999, p: '2px' }}
     >
-      <Typography variant="caption" color="text.secondary" component="div">
-        {label}
-      </Typography>
-      {loading ? (
-        <Skeleton width={60} sx={{ mx: 'auto' }} />
-      ) : (
-        <Typography variant="h6" fontWeight={700} sx={{ color, whiteSpace: 'nowrap', fontSize: { xs: 16, sm: 20 } }}>
-          {value}
-        </Typography>
-      )}
+      {options.map((o) => {
+        const selected = o.value === range;
+        return (
+          <ButtonBase
+            key={o.value}
+            role="tab"
+            aria-selected={selected}
+            data-testid={`home-stats-range-${o.value}`}
+            onClick={() => onChange(o.value)}
+            sx={{
+              px: 1.25,
+              py: 0.25,
+              borderRadius: 999,
+              fontSize: 13,
+              fontWeight: selected ? 700 : 500,
+              color: selected ? 'primary.main' : 'text.secondary',
+              bgcolor: selected ? 'background.paper' : 'transparent',
+              boxShadow: selected ? 1 : 0,
+            }}
+          >
+            {o.label}
+          </ButtonBase>
+        );
+      })}
     </Box>
   );
 }
 
-/** Block 3 (sell): today's sales and orders (rentals excluded), and all-time views and likes (2x2 when likes are known). */
+/**
+ * Block 3 (sell): Sales, Orders, Views and Likes for the last 7 days by default,
+ * with a "7 days | Today" switch. Every tile is a button (chevron + hover/press
+ * feedback) that opens the matching page for the selected range.
+ */
 export function BusinessTodayBlock({
+  aggregates,
   salesToday,
   ordersToday,
   views7d,
@@ -584,143 +597,154 @@ export function BusinessTodayBlock({
   onClick,
   onSalesClick,
   onOrdersClick,
+  onViewsClick,
+  onLikesClick,
 }: {
-  salesToday: number | null | undefined;
-  ordersToday: number | null | undefined;
-  views7d: number | null | undefined;
-  /** All-time shopper likes on the business's items. Hidden when the API does not send it. */
+  /** Home aggregates; when given, the card can switch between 7 days and today. */
+  aggregates?: DashboardAggregates | null;
+  salesToday?: number | null;
+  ordersToday?: number | null;
+  views7d?: number | null;
   likes?: number | null;
   currency: string;
   loading: boolean;
   onClick: () => void;
-  /** Sales cell tap-through (today's sales by item). Falls back to onClick. */
-  onSalesClick?: () => void;
-  /** Orders cell tap-through (today's orders). Falls back to onClick. */
-  onOrdersClick?: () => void;
+  /** Sales tile: opens Orders on the selected period, By item. */
+  onSalesClick?: (range: HomeStatsRange) => void;
+  /** Orders tile: opens Orders on the selected period, Orders. */
+  onOrdersClick?: (range: HomeStatsRange) => void;
+  /** Views tile: opens Analytics. Falls back to onClick. */
+  onViewsClick?: () => void;
+  /** Likes tile: opens the Items list, where each item shows its likes. Falls back to onClick. */
+  onLikesClick?: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const title = (
-    <Typography variant="subtitle2" color="text.secondary" fontWeight={600} sx={{ mb: 1 }}>
-      {t('business.home.today.title')}
-    </Typography>
+  const [range, setRange] = useState<HomeStatsRange>(DEFAULT_HOME_STATS_RANGE);
+  const stats = aggregates
+    ? homeStatsForRange(aggregates, range)
+    : {
+        sales: salesToday ?? 0,
+        orders: ordersToday ?? 0,
+        views: views7d ?? 0,
+        likes: likes ?? null,
+        likesAllTime: likes != null,
+      };
+  const likesShown = stats.likes != null;
+  const rangeLabel =
+    range === 'today'
+      ? t('business.home.stats.rangeToday', 'Today')
+      : t('business.home.stats.range7d', '7 days');
+
+  const tile = (
+    label: string,
+    value: string,
+    onTileClick: () => void,
+    testId: string,
+    opts: { color?: string; right?: boolean; bottom?: boolean; top?: boolean }
+  ) => (
+    <ButtonBase
+      data-testid={testId}
+      aria-label={`${label}, ${rangeLabel}: ${value}`}
+      onClick={onTileClick}
+      sx={{
+        flex: 1,
+        display: 'block',
+        textAlign: 'left',
+        borderRadius: 1,
+        px: 1,
+        pt: opts.top ? 1.25 : 0.25,
+        pb: opts.bottom ? 1.25 : 0.25,
+        borderRight: opts.right ? 1 : 0,
+        borderBottom: opts.bottom ? 1 : 0,
+        borderColor: 'divider',
+        cursor: 'pointer',
+        transition: 'background-color 120ms',
+        '&:hover': { bgcolor: 'action.hover' },
+        '&.Mui-focusVisible': { bgcolor: 'action.hover' },
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 0.5 }}>
+        <Typography variant="caption" color="text.secondary" component="div" noWrap>
+          {label}
+        </Typography>
+        <ChevronRight sx={{ fontSize: 18, color: 'text.secondary' }} />
+      </Box>
+      {loading ? (
+        <Skeleton width={60} />
+      ) : (
+        <Typography
+          variant="h6"
+          fontWeight={700}
+          noWrap
+          sx={{ color: opts.color ?? 'text.primary', fontSize: { xs: 16, sm: 20 } }}
+        >
+          {value}
+        </Typography>
+      )}
+    </ButtonBase>
   );
-  const grid = likes != null;
-  const rowDivider = { borderBottom: 1, borderColor: 'divider', pb: 1 } as const;
-  const rowGap = { pt: 1 } as const;
-  const cells = grid ? (
-    <>
-      <Stack direction="row" sx={rowDivider}>
-        <Cell
-          label={t('business.home.today.sales')}
-          value={earnMoney(salesToday ?? 0, currency, i18n.language)}
-          loading={loading}
-          color="success.dark"
-          flex={1}
-        />
-        <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} flex={1} last />
-      </Stack>
-      <Stack direction="row" sx={rowGap}>
-        <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} flex={1} />
-        <Cell label={t('business.home.today.likes')} value={String(likes)} loading={loading} flex={1} last />
-      </Stack>
-    </>
-  ) : (
-    <Stack direction="row">
-      <Cell
-        label={t('business.home.today.sales')}
-        value={earnMoney(salesToday ?? 0, currency, i18n.language)}
-        loading={loading}
-        color="success.dark"
-        flex={1.5}
-      />
-      <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} />
-      <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} last />
-    </Stack>
-  );
-  if (!onSalesClick && !onOrdersClick) {
-    return (
-      <Card variant="outlined" sx={cardSx}>
-        <CardActionArea data-testid="home-today-block" onClick={onClick} sx={{ p: 2 }}>
-          {title}
-          {cells}
-        </CardActionArea>
-      </Card>
+
+  const sales = (o: { right?: boolean; bottom?: boolean }) =>
+    tile(
+      t('business.home.today.sales', 'Sales'),
+      earnMoney(stats.sales, currency, i18n.language),
+      () => (onSalesClick ? onSalesClick(range) : onClick()),
+      'home-today-sales',
+      { ...o, color: 'success.dark' }
     );
-  }
-  const cellButtonSx = {
-    display: 'block',
-    textAlign: 'center',
-    borderRadius: 1,
-    py: 0.5,
-    '&:hover': { bgcolor: 'action.hover' },
-  } as const;
+  const orders = (o: { right?: boolean; bottom?: boolean }) =>
+    tile(
+      t('business.home.today.orders', 'Orders'),
+      String(stats.orders),
+      () => (onOrdersClick ? onOrdersClick(range) : onClick()),
+      'home-today-orders',
+      o
+    );
+  const views = (o: { right?: boolean; top?: boolean }) =>
+    tile(
+      t('business.home.stats.views', 'Views'),
+      String(stats.views),
+      onViewsClick ?? onClick,
+      'home-today-views',
+      o
+    );
+  const likesTile = () =>
+    tile(
+      stats.likesAllTime
+        ? t('business.home.stats.likesAllTime', 'Likes, all time')
+        : t('business.home.today.likes', 'Likes'),
+      String(stats.likes ?? 0),
+      onLikesClick ?? onClick,
+      'home-today-likes',
+      { top: true }
+    );
+
   return (
     <Card variant="outlined" sx={cardSx} data-testid="home-today-block">
       <Box sx={{ p: 2 }}>
-        {title}
-        {grid ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.25 }}>
+          <Typography variant="subtitle2" color="text.secondary" fontWeight={600}>
+            {t('business.home.stats.title', 'Stats')}
+          </Typography>
+          <StatsRangeSwitch range={range} onChange={setRange} />
+        </Box>
+        {likesShown ? (
           <>
-            <Stack direction="row" sx={rowDivider}>
-          <ButtonBase
-            data-testid="home-today-sales"
-            onClick={onSalesClick ?? onClick}
-            sx={{ ...cellButtonSx, flex: 1, borderRight: 1, borderColor: 'divider' }}
-          >
-            <Cell
-              label={t('business.home.today.sales')}
-              value={earnMoney(salesToday ?? 0, currency, i18n.language)}
-              loading={loading}
-              color="success.dark"
-              bare
-            />
-          </ButtonBase>
-          <ButtonBase
-            data-testid="home-today-orders"
-            onClick={onOrdersClick ?? onClick}
-            sx={{ ...cellButtonSx, flex: 1, borderRight: 0, borderColor: 'divider' }}
-          >
-            <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} bare />
-          </ButtonBase>
+            <Stack direction="row">
+              {sales({ right: true, bottom: true })}
+              {orders({ bottom: true })}
             </Stack>
-            <Stack direction="row" sx={rowGap}>
-              <ButtonBase
-                data-testid="home-today-views"
-                onClick={onClick}
-                sx={{ ...cellButtonSx, flex: 1, borderRight: 1, borderColor: 'divider' }}
-              >
-                <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} bare />
-              </ButtonBase>
-              <ButtonBase data-testid="home-today-likes" onClick={onClick} sx={{ ...cellButtonSx, flex: 1 }}>
-                <Cell label={t('business.home.today.likes')} value={String(likes)} loading={loading} last bare />
-              </ButtonBase>
+            <Stack direction="row">
+              {views({ right: true, top: true })}
+              {likesTile()}
             </Stack>
           </>
         ) : (
-        <Stack direction="row">
-          <ButtonBase
-            data-testid="home-today-sales"
-            onClick={onSalesClick ?? onClick}
-            sx={{ ...cellButtonSx, flex: 1.5, borderRight: 1, borderColor: 'divider' }}
-          >
-            <Cell
-              label={t('business.home.today.sales')}
-              value={earnMoney(salesToday ?? 0, currency, i18n.language)}
-              loading={loading}
-              color="success.dark"
-              bare
-            />
-          </ButtonBase>
-          <ButtonBase
-            data-testid="home-today-orders"
-            onClick={onOrdersClick ?? onClick}
-            sx={{ ...cellButtonSx, flex: 1, borderRight: 1, borderColor: 'divider' }}
-          >
-            <Cell label={t('business.home.today.orders')} value={String(ordersToday ?? 0)} loading={loading} bare />
-          </ButtonBase>
-          <ButtonBase data-testid="home-today-views" onClick={onClick} sx={{ ...cellButtonSx, flex: 1 }}>
-            <Cell label={t('business.home.today.views7d')} value={String(views7d ?? 0)} loading={loading} last bare />
-          </ButtonBase>
-        </Stack>
+          <Stack direction="row">
+            {sales({ right: true })}
+            {orders({ right: true })}
+            {views({})}
+          </Stack>
         )}
       </Box>
     </Card>

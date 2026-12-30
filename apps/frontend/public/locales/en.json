@@ -4322,7 +4322,14 @@
         "sell": "Sell",
         "rent": "Rent"
       },
-      "title": "Home"
+      "title": "Home",
+      "stats": {
+        "title": "Stats",
+        "range7d": "7 days",
+        "rangeToday": "Today",
+        "views": "Views",
+        "likesAllTime": "Likes, all time"
+      }
     },
     "adminHub": {
       "button": "Admin",

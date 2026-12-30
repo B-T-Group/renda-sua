@@ -212,7 +212,7 @@ describe('Business Orders: periods and sales by item', () => {
   it('Today loads sales once; toggling Orders | By item reuses it without another call', async () => {
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
     expect(ownerSales).toHaveBeenCalledTimes(1);
@@ -222,7 +222,7 @@ describe('Business Orders: periods and sales by item', () => {
     const legacyCalls = mockLegacyList.mock.calls.length;
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-sales-view-items'));
+      await fireEvent.press(screen.getByTestId('orders-sales-view-items'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-sales-items-list')).toBeTruthy());
     expect(screen.getByText('Riz')).toBeTruthy();
@@ -232,7 +232,7 @@ describe('Business Orders: periods and sales by item', () => {
     expect(screen.getByTestId('sales-item-thumb-placeholder-0')).toBeTruthy();
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-sales-view-orders'));
+      await fireEvent.press(screen.getByTestId('orders-sales-view-orders'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
     expect(ownerSales).toHaveBeenCalledTimes(1);
@@ -243,10 +243,10 @@ describe('Business Orders: periods and sales by item', () => {
   it('switching to By item while on All moves to Today and loads it', async () => {
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-sales-view-items'));
+      await fireEvent.press(screen.getByTestId('orders-sales-view-items'));
     });
     await waitFor(() => expect(ownerSales).toHaveBeenCalledTimes(1));
     expect(ownerSales).toHaveBeenCalledWith({ period: 'today', locationId: undefined });
@@ -257,11 +257,11 @@ describe('Business Orders: periods and sales by item', () => {
   it('period switching fetches each period once', async () => {
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     for (const p of ['yesterday', '7d', 'yesterday']) {
       await act(async () => {
-        fireEvent.press(screen.getByTestId('orders-period-' + p));
+        await fireEvent.press(screen.getByTestId('orders-period-' + p));
       });
       await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
     }
@@ -274,7 +274,7 @@ describe('Business Orders: periods and sales by item', () => {
     );
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-sales-summary')).toBeTruthy());
     const revenue = screen.getByTestId('orders-sales-summary-revenue');
@@ -288,7 +288,7 @@ describe('Business Orders: periods and sales by item', () => {
   it('hides the item tax note when item tax is 0', async () => {
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-sales-summary')).toBeTruthy());
     expect(screen.queryByTestId('orders-sales-summary-tax')).toBeNull();
@@ -304,11 +304,11 @@ describe('Business Orders: periods and sales by item', () => {
     );
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByText('No orders in this period.')).toBeTruthy());
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-sales-view-items'));
+      await fireEvent.press(screen.getByTestId('orders-sales-view-items'));
     });
     await waitFor(() => expect(screen.getByText('No items sold in this period.')).toBeTruthy());
   });
@@ -316,17 +316,17 @@ describe('Business Orders: periods and sales by item', () => {
   it('opens the order detail from a period order row', async () => {
     const { onOpenOrder } = await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByTestId('order-row-open-o1')).toBeTruthy());
-    fireEvent.press(screen.getByTestId('order-row-open-o1'));
+    await fireEvent.press(screen.getByTestId('order-row-open-o1'));
     expect(onOpenOrder).toHaveBeenCalledWith('o1');
   });
 
   it('delegate uses GET /delegate/orders/sales', async () => {
     await renderScreen(true);
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(delegateSales).toHaveBeenCalledTimes(1));
     expect(ownerSales).not.toHaveBeenCalled();
@@ -339,7 +339,7 @@ describe('Business Orders: periods and sales by item', () => {
     expect(ownerSales).toHaveBeenCalledWith({ period: 'today', locationId: undefined });
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-live'));
+      await fireEvent.press(screen.getByTestId('orders-surface-live'));
     });
     expect(screen.queryByTestId('orders-period-list')).toBeNull();
 
@@ -374,7 +374,7 @@ describe('Business Orders: search bar fits the screen', () => {
   it('Today + Orders (owner)', async () => {
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
     expectFitsWidth(searchContainerStyle());
@@ -384,7 +384,7 @@ describe('Business Orders: search bar fits the screen', () => {
     await renderScreen(true);
     expectFitsWidth(searchContainerStyle());
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() => expect(screen.getByTestId('orders-period-list')).toBeTruthy());
     expectFitsWidth(searchContainerStyle());
@@ -405,7 +405,7 @@ describe('Business Orders: period and By item views follow live order updates', 
   async function openToday(delegate: boolean) {
     await renderScreen(delegate);
     await act(async () => {
-      fireEvent.press(screen.getByTestId('orders-surface-sales'));
+      await fireEvent.press(screen.getByTestId('orders-surface-sales'));
     });
     await waitFor(() =>
       expect(delegate ? delegateSalesLive : ownerSales).toHaveBeenCalledTimes(1)
@@ -440,31 +440,57 @@ describe('Business Orders: period and By item views follow live order updates', 
   });
 });
 
-describe('Home Today block tap-through', () => {
-  it('sales opens Today + By item, orders opens Today + Orders, views keep Insights', async () => {
+describe('Home stats card', () => {
+  const aggregates = {
+    salesToday: 12,
+    ordersToday: 1,
+    salesLast7d: 340.5,
+    ordersLast7d: 9,
+    productViewsToday: 4,
+    productViews7d: 86,
+    totalProductViews: 500,
+    totalItemLikes: 20,
+    itemLikesToday: 1,
+    itemLikesLast7d: 6,
+  } as any;
+
+  it('defaults to 7 days, switches to today, and passes the range to sales and orders', async () => {
     const onPress = jest.fn();
     const onPressSales = jest.fn();
     const onPressOrders = jest.fn();
+    const onPressLikes = jest.fn();
     await renderWithProviders(
       <ThemeProvider>
         <BusinessTodayBlock
-          salesToday={12000}
-          ordersToday={2}
-          views7d={40}
-          currency="XAF"
+          aggregates={aggregates}
+          currency="CAD"
           loading={false}
           onPress={onPress}
           onPressSales={onPressSales}
           onPressOrders={onPressOrders}
+          onPressViews={onPress}
+          onPressLikes={onPressLikes}
         />
       </ThemeProvider>
     );
-    fireEvent.press(screen.getByTestId('home-today-sales'));
-    expect(onPressSales).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByTestId('home-today-orders'));
-    expect(onPressOrders).toHaveBeenCalledTimes(1);
-    fireEvent.press(screen.getByTestId('home-today-views'));
+    expect(screen.getByTestId('home-today-orders')).toHaveTextContent(/9/);
+    expect(screen.getByTestId('home-today-views')).toHaveTextContent(/86/);
+    expect(screen.getByTestId('home-today-likes')).toHaveTextContent(/6/);
+    await fireEvent.press(screen.getByTestId('home-today-sales'));
+    expect(onPressSales).toHaveBeenCalledWith('7d');
+
+    await fireEvent.press(screen.getByTestId('home-stats-range-today'));
+
+    expect(screen.getByTestId('home-today-orders')).toHaveTextContent(/1/);
+    expect(screen.getByTestId('home-today-views')).toHaveTextContent(/4/);
+    expect(screen.getByTestId('home-today-likes')).toHaveTextContent(/1/);
+    await fireEvent.press(screen.getByTestId('home-today-orders'));
+    expect(onPressOrders).toHaveBeenCalledWith('today');
+    await fireEvent.press(screen.getByTestId('home-today-views'));
     expect(onPress).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('home-today-likes'));
+    expect(onPressLikes).toHaveBeenCalledTimes(1);
   });
 });
+
 
