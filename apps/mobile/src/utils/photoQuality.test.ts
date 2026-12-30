@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftSuggestionsView } from './draftSuggestions';
-import { derivePhotoQualityWarnings, swapDraftPhoto, type DraftPhotoQuality } from './photoQuality';
+import {
+  derivePhotoQualityWarnings,
+  deriveUnifiedPhotoWarnings,
+  hasPendingPhotoQuality,
+  swapDraftPhoto,
+  type DraftPhotoQuality,
+} from './photoQuality';
 
 const photo = (o: Partial<DraftPhotoQuality>): DraftPhotoQuality => ({
   imageId: 'a', imageUrl: 'https://x/a.jpg', isMain: true, status: 'scored', score: 60, issues: [], aiIssues: [], ...o,

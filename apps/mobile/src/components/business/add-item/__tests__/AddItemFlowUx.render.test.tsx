@@ -16,69 +16,6 @@ jest.mock('lottie-react-native', () => {
     __esModule: true,
     default: React.forwardRef((_props: unknown, _ref: unknown) => null),
   };
-  it('renders a single unified photo warning per photo and hides duplicates in suggestions card', async () => {
-    const view = {
-      itemId: 'item-u1',
-      attestationId: 'att-1',
-      verdict: 'propose',
-      reason: null,
-      issues: [],
-      suggestions: {
-        proposedTitle: 'Cleaner Bottle Title',
-        proposedDescription: 'Cleaner bottle description',
-        imageActions: [
-          { imageId: 'img-1', action: 'replace_required', note: 'too dark' },
-        ],
-      },
-      suggestionDecisions: {},
-      confidence: null,
-      expiresAt: null,
-      readyCleanedPhotos: [],
-      openCleanupJobStatus: null,
-      photoQuality: [
-        {
-          imageId: 'img-1',
-          imageUrl: 'https://cdn/1.jpg',
-          isMain: true,
-          status: 'scored',
-          score: 30,
-          issues: ['blurry'],
-          aiIssues: [],
-        },
-      ],
-    } as unknown as DraftSuggestionsView;
-
-    await wrap(
-      <>
-        <PhotoQualityWarningCard
-          view={view}
-          onRetake={jest.fn()}
-        />
-        <AddItemDraftSuggestionsCard
-          draftSuggestions={{
-            view,
-            derived: deriveDraftSuggestionItems(view),
-            loading: false,
-            busyKey: null,
-            error: null,
-            applyField: jest.fn(async () => undefined),
-            dismissSuggestion: jest.fn(async () => undefined),
-            startCleanup: jest.fn(async () => undefined),
-            acceptCleanedPhoto: jest.fn(async () => undefined),
-            rejectCleanedPhoto: jest.fn(async () => undefined),
-            refresh: jest.fn(async () => undefined),
-          }}
-          hideReplaceActions
-          hideFieldSuggestions
-        />
-      </>
-    );
-
-    expect(screen.getAllByTestId('photo-quality-img-1')).toHaveLength(1);
-    expect(screen.getByText('Use a clearer photo to get approved faster')).toBeTruthy();
-    expect(screen.getByText('Replace photo')).toBeTruthy();
-    expect(screen.queryByTestId('draft-suggestions-card')).toBeNull();
-  });
 });
 
 jest.mock('../ProductEnrichmentNudge', () => ({
@@ -195,5 +132,66 @@ describe('Add-item photo flow UX improvements', () => {
     expect(screen.queryByText(/Step 1 of 2/)).toBeNull();
     expect(screen.getByLabelText('Start over')).toBeTruthy();
     expect(screen.getByText('Start over')).toBeTruthy();
+  });
+
+  it('renders a single unified photo warning per photo and hides duplicates in suggestions card', async () => {
+    const view = {
+      itemId: 'item-u1',
+      attestationId: 'att-1',
+      verdict: 'propose',
+      reason: null,
+      issues: [],
+      suggestions: {
+        proposedTitle: 'Cleaner Bottle Title',
+        proposedDescription: 'Cleaner bottle description',
+        imageActions: [
+          { imageId: 'img-1', action: 'replace_required', note: 'too dark' },
+        ],
+      },
+      suggestionDecisions: {},
+      confidence: null,
+      expiresAt: null,
+      readyCleanedPhotos: [],
+      openCleanupJobStatus: null,
+      photoQuality: [
+        {
+          imageId: 'img-1',
+          imageUrl: 'https://cdn/1.jpg',
+          isMain: true,
+          status: 'scored',
+          score: 30,
+          issues: ['blurry'],
+          aiIssues: [],
+        },
+      ],
+    } as unknown as DraftSuggestionsView;
+
+    await wrap(
+      <>
+        <PhotoQualityWarningCard view={view} onRetake={jest.fn()} />
+        <AddItemDraftSuggestionsCard
+          draftSuggestions={{
+            view,
+            derived: deriveDraftSuggestionItems(view),
+            loading: false,
+            busyKey: null,
+            error: null,
+            applyField: jest.fn(async () => undefined),
+            dismissSuggestion: jest.fn(async () => undefined),
+            startCleanup: jest.fn(async () => undefined),
+            acceptCleanedPhoto: jest.fn(async () => undefined),
+            rejectCleanedPhoto: jest.fn(async () => undefined),
+            refresh: jest.fn(async () => undefined),
+          }}
+          hideReplaceActions
+          hideFieldSuggestions
+        />
+      </>
+    );
+
+    expect(screen.getAllByTestId('photo-quality-img-1')).toHaveLength(1);
+    expect(screen.getByText('Use a clearer photo to get approved faster')).toBeTruthy();
+    expect(screen.getByText('Replace photo')).toBeTruthy();
+    expect(screen.queryByTestId('draft-suggestions-card')).toBeNull();
   });
 });
