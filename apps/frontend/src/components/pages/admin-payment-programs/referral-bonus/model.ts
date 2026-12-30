@@ -237,7 +237,7 @@ export const canApprove = (c: Campaign, r: Referral) =>
   c.state === 'live' && r.stage === 'review' && r.reviewStatus !== 'approved';
 
 export const canReject = (c: Campaign, r: Referral) =>
-  c.state === 'live' && !r.payoutStatus && r.stage !== 'ineligible';
+  c.state === 'live' && !r.payoutStatus && r.stage !== 'ineligible' && r.reviewStatus !== 'approved';
 
 export function errorText(e: unknown, fallback: string): string {
   const err = e as { response?: { data?: { message?: string | string[] } }; message?: string };
