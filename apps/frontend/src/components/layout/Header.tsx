@@ -173,12 +173,13 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     const context = buildAssistantContextFromPath(location.pathname);
     navigate('/assistant', context ? { state: { context } } : undefined);
   }, [trackAssistantEntry, assistantScreen, location.pathname, navigate]);
-  // Guest desktop is two rows, but the top row still has long utility labels
-  // plus market/auth controls, so collapse to the drawer below lg (1200px).
+  // Guest desktop has a toolbar and a separate navigation row below it,
+  // collapsing to the drawer below lg (1200px).
   // Authenticated nav has 2–3 short items — md (900px) is fine.
   const guestMobileBreakpoint = theme.breakpoints.down('lg');
   const authMobileBreakpoint = theme.breakpoints.down('md');
   const isMobile = useMediaQuery(isAuthenticated ? authMobileBreakpoint : guestMobileBreakpoint);
+  const isGuestDesktop = !isMobile && !isAuthenticated;
   const marketCatalogContext = catalogContextFromPath(location.pathname);
   const marketLane = activeBrowseLane(location.pathname, marketCatalogContext);
 
@@ -831,6 +832,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               py: 0.75,
               display: 'flex',
               alignItems: 'center',
+              ...(isGuestDesktop ? { gap: 2 } : {}),
             }}
           >
             {/* Logo Section */}
@@ -842,19 +844,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 <Logo variant="compact" color="white" size="small" />
               </RouterLink>
             </Box>
-
-            {/* Guest desktop: utility links sit beside the logo (browse is the row below). */}
-            {!isMobile && !isAuthenticated && (
-              <Stack
-                direction="row"
-                spacing={0}
-                sx={{ ml: 2, overflow: 'hidden' }}
-              >
-                {getGuestUtilityItems().map((item) => (
-                  <NavigationButton key={item.path} item={item} showIcon={false} />
-                ))}
-              </Stack>
-            )}
 
             {/* Authenticated desktop: role nav stays centered on a single row. */}
             {!isMobile && isAuthenticated && (
@@ -906,7 +895,23 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               direction="row"
               spacing={isMobile ? 1 : 2}
               alignItems="center"
-              sx={{ flexShrink: 0, ml: 'auto', pl: { xs: 1, md: 2 } }}
+              {...(isGuestDesktop ? { useFlexGap: true } : {})}
+              sx={{
+                flexShrink: 0,
+                ml: 'auto',
+                pl: { xs: 1, md: 2 },
+                ...(isGuestDesktop
+                  ? {
+                      flexShrink: 1,
+                      minWidth: 0,
+                      pl: 0,
+                      justifyContent: 'flex-end',
+                      '& > *': { flexShrink: 0 },
+                      '& > [data-header-search]': { flexShrink: 100 },
+                      '& > [data-header-market]': { flexShrink: 1, minWidth: 0 },
+                    }
+                  : {}),
+              }}
             >
               {/* XAF balance (view transactions, withdraw) - client/agent only; mobile + desktop */}
               {isAuthenticated &&
@@ -927,6 +932,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 lane={marketLane}
                 inverted
                 compact={isMobile}
+                shrinkable={isGuestDesktop}
               />
 
               {/* AI Assistant: one entry point at a time (hidden where the launcher shows). */}
@@ -971,7 +977,9 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               {/* Language Switcher - desktop only; mobile: in hamburger menu */}
               {!isMobile && <LanguageSwitcher inverted />}
 
-              {(userType === 'client' || !isAuthenticated) && <HeaderSearchPopover />}
+              {(userType === 'client' || !isAuthenticated) && (
+                <HeaderSearchPopover shrinkable={isGuestDesktop} />
+              )}
 
               {/* Favorites + Cart - clients */}
               {isAuthenticated && userType === 'client' && (
@@ -1393,7 +1401,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               </Box>
             )}
 
-          {!isMobile && !isAuthenticated && (
+          {isGuestDesktop && (
             <Toolbar
               disableGutters
               sx={{
@@ -1401,12 +1409,30 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 px: { xs: 2, md: 4 },
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: 1,
                 borderTop: '1px solid rgba(255, 255, 255, 0.12)',
                 backgroundColor: 'rgba(0, 0, 0, 0.15)',
               }}
             >
-              <Stack direction="row" spacing={1.5} alignItems="center">
+              <Stack
+                direction="row"
+                useFlexGap
+                alignItems="center"
+                sx={{ flexShrink: 0, flexWrap: 'wrap' }}
+              >
+                {getGuestUtilityItems().map((item) => (
+                  <NavigationButton key={item.path} item={item} showIcon={false} />
+                ))}
+              </Stack>
+              <Stack
+                direction="row"
+                useFlexGap
+                spacing={1.5}
+                alignItems="center"
+                sx={{ flexShrink: 0, flexWrap: 'wrap' }}
+              >
                 {getGuestBrowseItems().map((item) => (
                   <NavigationButton key={item.path} item={item} />
                 ))}
