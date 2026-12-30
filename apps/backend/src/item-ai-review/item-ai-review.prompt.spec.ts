@@ -125,6 +125,6 @@ describe('item AI review language and cosmetic rewrite rules', () => {
   });
 
   it('bumps the prompt version for the new rules', () => {
-    expect(buildAiReviewSystemPrompt()).toContain('prompt_version=item-ai-review-v5');
+    expect(buildAiReviewSystemPrompt()).toContain('prompt_version=item-ai-review-v6');
   });
 });

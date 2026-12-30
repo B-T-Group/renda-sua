@@ -1,3 +1,4 @@
+import { recordAiPhotoQuality } from '../image-thumbnails/photo-quality-ai.util';
 import {
   Body,
   Controller,
@@ -280,6 +281,15 @@ export class AiController {
             images: unifiedCtx.images,
           })
         : null;
+
+    // Store the AI photo content verdict per image, with or without a draft attestation.
+    if (suggestion.review?.photoQuality?.length) {
+      await recordAiPhotoQuality(
+        (q, v) => this.hasuraSystemService.executeMutation(q, v),
+        suggestion.review.photoQuality,
+        new Map(images.map((img) => [img!.id, img!.image_url]))
+      );
+    }
 
     if (suggestion.barcodeValues?.length) {
       await this.businessImagesService.storeBarcodeValuesOnImage(

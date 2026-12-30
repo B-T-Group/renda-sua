@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { AI_PHOTO_QUALITY_JSON_SHAPE, parseAiPhotoQuality, type AiPhotoQualityVerdict } from '../image-thumbnails/photo-quality-ai.util';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import FormData from 'form-data';
@@ -147,6 +148,8 @@ export interface UnifiedListingReviewResult {
   alignmentScore?: number;
   rubric?: Record<string, unknown>;
   promptVersion: string;
+  /** AI content verdict per image, folded into the Recommended photo score. */
+  photoQuality?: AiPhotoQualityVerdict[];
 }
 
 /** AI refinement for an existing catalog item (price/currency excluded). */
@@ -827,7 +830,7 @@ Add these fields to the returned JSON object:
         { role: 'system', content: visionSystem },
         { role: 'user', content: visionUserContent },
       ],
-      max_tokens: 1400,
+      max_tokens: 2200,
       temperature: 0.1,
       response_format: { type: 'json_object' },
     };
@@ -1199,6 +1202,11 @@ Add these fields to the returned JSON object:
       finalDecision = 'approve';
     }
 
+    const photoQuality = parseAiPhotoQuality(
+      obj.photoQuality,
+      (opts.imageMetadata ?? []).slice(0, AiService.IMAGE_ITEM_VISION_MAX_IMAGES).map((m) => m.id)
+    );
+
     return {
       decision: finalDecision,
       reason: stripped.reason,
@@ -1209,6 +1217,7 @@ Add these fields to the returned JSON object:
       alignmentScore: stripped.alignmentScore,
       rubric: stripped.rubric,
       promptVersion: UNIFIED_LISTING_PROMPT_VERSION,
+      ...(photoQuality.length ? { photoQuality } : {}),
     };
   }
 
@@ -1589,7 +1598,8 @@ Return ONLY a single JSON object with this exact shape:
       "descriptionOk": boolean,
       "imagesOk": boolean,
       "appropriate": boolean
-    }
+    }${imageMetadata?.length ? `,
+    "photoQuality": [${AI_PHOTO_QUALITY_JSON_SHAPE}]` : ''}
   }
 }
 
