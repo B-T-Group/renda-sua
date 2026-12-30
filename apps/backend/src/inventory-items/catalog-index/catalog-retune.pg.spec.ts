@@ -78,7 +78,7 @@ import { CatalogFixture, catalogPgEnabled } from './catalog-index.test-util';
     expect((await f.get(l.id)).score).toBe(23 * (m as number));
   });
 
-  it('adds up to 15 for distance, in the same city only', async () => {
+  it('adds up to 4 for distance, in the same city only', async () => {
     const origin = { lat: 10, lng: 10, country: 'GA', state: 'Estuaire', city: 'Libreville' };
     const far = await f.store({ country: 'GA', state: 'Estuaire', city: 'Owendo', lat: 10, lng: 10 });
     const rival = await f.listing(far.location, sub);
@@ -89,7 +89,7 @@ import { CatalogFixture, catalogPgEnabled } from './catalog-index.test-util';
       const l = await f.listing(s.location, sub);
       await f.sync();
       await f.rows(`UPDATE catalog_listings SET k_score = 0 WHERE country = 'GA'`);
-      const bonus = Math.round(15 * Math.max(0, 1 - km / 50) * 1e6);
+      const bonus = Math.round(4 * Math.max(0, 1 - km / 50) * 1e6);
       const first = async () => (await f.rows('SELECT result FROM catalog_page($1)', [{ country: 'GA', origin, limit: 1, diversify: false }]))[0].result.rows[0][0];
       const base = 20e6;
       await set(l.id, base);

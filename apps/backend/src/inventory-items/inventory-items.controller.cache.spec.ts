@@ -64,7 +64,8 @@ describe('InventoryItemsController catalog cache gates', () => {
       buildInventoryItemsCacheKey({
         generation: 5,
         limit: 20,
-        sort: 'relevance',
+        // CM is served from the catalog index, so its cache key carries the index suffix.
+        sort: 'relevance_idx',
         category: 'Electronics',
         countryCode: 'CM',
       }),
