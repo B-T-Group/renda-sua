@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftSuggestionsView } from './draftSuggestions';
-import { derivePhotoQualityWarnings, swapDraftPhoto, type DraftPhotoQuality } from './photoQuality';
+import {
+  derivePhotoQualityWarnings,
+  deriveUnifiedPhotoWarnings,
+  hasPendingPhotoQuality,
+  swapDraftPhoto,
+  type DraftPhotoQuality,
+} from './photoQuality';
 
 const photo = (o: Partial<DraftPhotoQuality>): DraftPhotoQuality => ({
   imageId: 'a', imageUrl: 'https://x/a.jpg', isMain: true, status: 'scored', score: 60, issues: [], aiIssues: [], ...o,
@@ -52,5 +58,83 @@ describe('swapDraftPhoto', () => {
     const a = api('drop:old');
     await expect(swapDraftPhoto(a.api, 'i', 'old', 'new', true)).rejects.toThrow('no');
     expect(a.calls.slice(3)).toEqual(['main:old', 'drop:new']);
+  });
+});
+
+
+describe('deriveUnifiedPhotoWarnings', () => {
+  it('produces one warning per photo when both replace_required and quality issues exist', () => {
+    const view = {
+      itemId: 'i1',
+      attestationId: 'a1',
+      verdict: 'propose' as const,
+      reason: null,
+      issues: [],
+      suggestions: {
+        proposedTitle: null,
+        proposedDescription: null,
+        imageActions: [
+          { imageId: 'img-1', action: 'replace_required' as const, note: 'too dark' },
+        ],
+      },
+      suggestionDecisions: {},
+      confidence: null,
+      expiresAt: null,
+      readyCleanedPhotos: [],
+      openCleanupJobStatus: null,
+      photoQuality: [
+        {
+          imageId: 'img-1',
+          imageUrl: 'https://cdn/1.jpg',
+          isMain: true,
+          status: 'scored' as const,
+          score: 30,
+          issues: ['blurry'],
+          aiIssues: [],
+        },
+        {
+          imageId: 'img-2',
+          imageUrl: 'https://cdn/2.jpg',
+          isMain: false,
+          status: 'scored' as const,
+          score: 40,
+          issues: ['dark'],
+          aiIssues: [],
+        },
+      ],
+    };
+    const warnings = deriveUnifiedPhotoWarnings(view);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toEqual({
+      kind: 'replace_required',
+      imageId: 'img-1',
+      imageUrl: 'https://cdn/1.jpg',
+      isMain: true,
+    });
+    expect(warnings[1]).toEqual({
+      kind: 'quality',
+      imageId: 'img-2',
+      imageUrl: 'https://cdn/2.jpg',
+      isMain: false,
+      issue: 'dark',
+    });
+  });
+
+  it('detects pending photo quality for single follow-up recheck', () => {
+    expect(hasPendingPhotoQuality(null)).toBe(false);
+    expect(
+      hasPendingPhotoQuality({
+        photoQuality: [
+          { imageId: '1', imageUrl: '', isMain: true, status: 'pending', score: null, issues: [], aiIssues: [] },
+        ],
+      } as never)
+    ).toBe(true);
+    expect(
+      hasPendingPhotoQuality({
+        photoQuality: [
+          { imageId: '1', imageUrl: '', isMain: true, status: 'scored', score: 90, issues: [], aiIssues: [] },
+        ],
+      } as never)
+    ).toBe(false);
   });
 });

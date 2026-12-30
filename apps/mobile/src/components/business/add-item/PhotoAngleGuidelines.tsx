@@ -88,8 +88,7 @@ export function PhotoAngleGuidelines({ compact = false }: Props) {
             <Icon source={tile.icon} size={32} color={colors.primary.main} />
             <Text
               variant="labelLarge"
-              numberOfLines={1}
-              adjustsFontSizeToFit
+              numberOfLines={2}
               style={[styles.tileLabel, { color: colors.text.primary }]}
             >
               {label}

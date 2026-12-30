@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
@@ -6,7 +6,17 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraftSuggestions';
-import { deriveDraftSuggestionItems } from '../../../utils/draftSuggestions';
+import type { PhotoQualityWarning } from '../../../utils/photoQuality';
+
+/** The photo a replace suggestion points at; the retake flow only needs these. */
+export type ReplacePhotoTarget = Pick<
+  PhotoQualityWarning,
+  'imageId' | 'imageUrl' | 'isMain'
+>;
+import {
+  deriveDraftSuggestionItems,
+  isDraftCleanupRunning,
+} from '../../../utils/draftSuggestions';
 
 export interface AddItemDraftSuggestionsCardProps {
   draftSuggestions: UseDraftSuggestionsResult;
@@ -14,6 +24,18 @@ export interface AddItemDraftSuggestionsCardProps {
   currentTitle?: string | null;
   /** Current draft description; a suggested description identical to it is hidden. */
   currentDescription?: string | null;
+  /**
+   * Opens the existing retake flow (camera or library) for a photo the AI asks
+   * to replace. Without it the suggestion is shown without a Replace button.
+   */
+  onReplacePhoto?: (photo: ReplacePhotoTarget) => void;
+  /** Photo currently being replaced by the retake flow. */
+  replacingPhotoId?: string | null;
+  /** Hide replace-photo alerts when rendered by the unified photo warning card. */
+  hideReplaceActions?: boolean;
+  /** Hide title/description suggestions when rendered inline under their fields. */
+  hideFieldSuggestions?: boolean;
+  disabled?: boolean;
 }
 
 /**
@@ -25,7 +47,13 @@ export function AddItemDraftSuggestionsCard({
   draftSuggestions,
   currentTitle,
   currentDescription,
+  onReplacePhoto,
+  replacingPhotoId,
+  hideReplaceActions = false,
+  hideFieldSuggestions = false,
+  disabled,
 }: AddItemDraftSuggestionsCardProps) {
+  const [keptPhotoIds, setKeptPhotoIds] = useState<string[]>([]);
   const { t } = useTranslation();
   const { colors, spacing, swiftRadius, shadows } = useTheme();
   const {
@@ -47,7 +75,39 @@ export function AddItemDraftSuggestionsCard({
     [view, currentTitle, currentDescription]
   );
 
-  if (!derived.hasAnyContent) {
+  const visibleReplaceActions = hideReplaceActions
+    ? []
+    : derived.replaceRequiredActions.filter(
+        (act) => !keptPhotoIds.includes(act.imageId)
+      );
+  const showTitle = !hideFieldSuggestions && Boolean(derived.pendingTitle);
+  const showDescription =
+    !hideFieldSuggestions && Boolean(derived.pendingDescription);
+
+  const cleanup = draftSuggestions.cleanup ?? null;
+  const runningCleanup = Boolean(cleanup && !cleanup.timedOut);
+  const serverCleanupRunning = isDraftCleanupRunning(view);
+  const readyIds = new Set(
+    derived.readyCleanedPhotos.map((p) => p.itemImageId)
+  );
+  const cleanupPhotoIds = runningCleanup ? (cleanup?.imageIds ?? []) : [];
+  const visibleCleanup = cleanupPhotoIds.filter((id) => !readyIds.has(id));
+  const pendingCleanupActions = cleanup ? [] : derived.pendingCleanupActions;
+  const photoUri = (id: string) =>
+    draftSuggestions.photoUris?.[id] ||
+    view?.photoQuality?.find((p) => p.imageId === id)?.imageUrl ||
+    '';
+
+  if (
+    (!derived.hasAnyContent && !cleanup) ||
+    (visibleReplaceActions.length === 0 &&
+      !showTitle &&
+      !showDescription &&
+      pendingCleanupActions.length === 0 &&
+      derived.readyCleanedPhotos.length === 0 &&
+      !cleanup &&
+      !serverCleanupRunning)
+  ) {
     return null;
   }
 
@@ -100,45 +160,106 @@ export function AddItemDraftSuggestionsCard({
         </Text>
       ) : null}
 
-      {derived.replaceRequiredActions.map((act) => (
-        <View
-          key={`replace-${act.imageId}`}
-          testID={`draft-suggestion-replace-${act.imageId}`}
-          style={[
-            styles.block,
-            {
-              backgroundColor: colors.warning.light,
-              borderColor: colors.warning.main,
-            },
-          ]}
-        >
-          <View style={styles.rowHeader}>
-            <MaterialCommunityIcons
-              name="alert-circle-outline"
-              size={18}
-              color={colors.warning.dark}
-            />
-            <Text
-              variant="labelLarge"
-              style={{ color: colors.warning.dark, flex: 1 }}
+      {visibleReplaceActions.map((act) => {
+          const photo = view?.photoQuality?.find(
+            (p) => p.imageId === act.imageId
+          );
+          const replacing = replacingPhotoId === act.imageId;
+          const locked = Boolean(disabled) || Boolean(replacingPhotoId);
+          return (
+            <View
+              key={`replace-${act.imageId}`}
+              testID={`draft-suggestion-replace-${act.imageId}`}
+              style={[
+                styles.replaceBlock,
+                {
+                  backgroundColor: colors.warningTint,
+                  borderLeftColor: colors.warning.main,
+                  padding: spacing.sm,
+                  gap: spacing.sm,
+                },
+              ]}
             >
-              {t(
-                'business.addItem.draftSuggestions.replacePhotoTitle',
-                'Replace photo for instant approval'
-              )}
-            </Text>
-          </View>
-          <Text variant="bodySmall" style={{ color: colors.text.primary }}>
-            {act.note?.trim() ||
-              t(
-                'business.addItem.draftSuggestions.replacePhotoBody',
-                'This photo needs to be replaced before the listing can be approved automatically.'
-              )}
-          </Text>
-        </View>
-      ))}
+              <View style={[styles.replaceRow, { gap: spacing.sm }]}>
+                {photo?.imageUrl ? (
+                  <Image
+                    source={{ uri: photo.imageUrl }}
+                    style={styles.replaceThumb}
+                    testID={`draft-suggestion-replace-thumb-${act.imageId}`}
+                  />
+                ) : (
+                  <MaterialCommunityIcons
+                    name="image-outline"
+                    size={22}
+                    color={colors.warning.dark}
+                  />
+                )}
+                <View style={styles.replaceCopy}>
+                  <Text
+                    variant="titleSmall"
+                    style={{
+                      color: colors.text.primary,
+                      fontFamily: fontFamily.semibold,
+                    }}
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.replacePhotoTitle',
+                      'Use a clearer photo to get approved faster'
+                    )}
+                  </Text>
+                  <Text
+                    variant="bodyMedium"
+                    style={{ color: colors.text.primary }}
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.replacePhotoBody',
+                      'Show the whole product, well lit, on a plain background.'
+                    )}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.actionsRow}>
+                {onReplacePhoto ? (
+                  <Button
+                    testID={`draft-suggestion-replace-photo-${act.imageId}`}
+                    mode="outlined"
+                    compact
+                    textColor={colors.text.primary}
+                    style={{ borderColor: colors.borderStrong }}
+                    disabled={locked}
+                    loading={replacing}
+                    onPress={() =>
+                      onReplacePhoto({
+                        imageId: act.imageId,
+                        imageUrl: photo?.imageUrl ?? '',
+                        isMain: photo?.isMain ?? false,
+                      })
+                    }
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.replacePhoto',
+                      'Replace photo'
+                    )}
+                  </Button>
+                ) : null}
+                <Button
+                  testID={`draft-suggestion-keep-photo-${act.imageId}`}
+                  mode="text"
+                  compact
+                  textColor={colors.text.primary}
+                  disabled={locked}
+                  onPress={() =>
+                    setKeptPhotoIds((prev) => [...prev, act.imageId])
+                  }
+                >
+                  {t('photoQuality.useAnyway', 'Use anyway')}
+                </Button>
+              </View>
+            </View>
+          );
+        })}
 
-      {derived.pendingTitle ? (
+      {showTitle ? (
         <View
           testID="draft-suggestion-title"
           style={[
@@ -189,7 +310,7 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ) : null}
 
-      {derived.pendingDescription ? (
+      {showDescription ? (
         <View
           testID="draft-suggestion-description"
           style={[
@@ -234,7 +355,7 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ) : null}
 
-      {derived.pendingCleanupActions.map((act) => (
+      {pendingCleanupActions.map((act) => (
         <View
           key={`cleanup-${act.imageId}`}
           testID={`draft-suggestion-cleanup-${act.imageId}`}
@@ -246,12 +367,24 @@ export function AddItemDraftSuggestionsCard({
             },
           ]}
         >
-          <Text variant="labelMedium" style={{ color: colors.text.secondary }}>
-            {t(
-              'business.addItem.draftSuggestions.cleanupPhotoTitle',
-              'Optional photo cleanup'
-            )}
-          </Text>
+          <View style={styles.rowHeader}>
+            {photoUri(act.imageId) ? (
+              <Image
+                source={{ uri: photoUri(act.imageId) }}
+                style={styles.offerThumb}
+                testID={'draft-suggestion-cleanup-thumb-' + act.imageId}
+              />
+            ) : null}
+            <Text
+              variant="labelMedium"
+              style={{ color: colors.text.secondary, flex: 1 }}
+            >
+              {t(
+                'business.addItem.draftSuggestions.cleanupPhotoTitle',
+                'Optional photo cleanup'
+              )}
+            </Text>
+          </View>
           <Text variant="bodySmall" style={{ color: colors.text.primary }}>
             {act.note?.trim() ||
               t(
@@ -286,6 +419,82 @@ export function AddItemDraftSuggestionsCard({
           </View>
         </View>
       ))}
+
+      {visibleCleanup.map((imageId) => {
+        const uri = photoUri(imageId);
+        return (
+          <View
+            key={'cleaning-' + imageId}
+            testID={'draft-cleaning-' + imageId}
+            accessibilityLiveRegion="polite"
+            style={[
+              styles.block,
+              styles.cleaningBlock,
+              {
+                backgroundColor: colors.primaryTint,
+                borderColor: colors.divider,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.cleaningPhoto,
+                { backgroundColor: colors.surface },
+              ]}
+            >
+              {uri ? (
+                <Image source={{ uri }} style={styles.cleaningImage} />
+              ) : null}
+              <View
+                testID={'draft-cleaning-overlay-' + imageId}
+                style={[StyleSheet.absoluteFill, styles.cleaningOverlay]}
+              >
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              </View>
+            </View>
+            <View style={styles.replaceCopy}>
+              <Text
+                variant="titleSmall"
+                style={{
+                  color: colors.text.primary,
+                  fontFamily: fontFamily.semibold,
+                }}
+              >
+                {t(
+                  'business.addItem.draftSuggestions.cleaningUp',
+                  'Cleaning up…'
+                )}
+              </Text>
+              <Text variant="bodySmall" style={{ color: colors.text.primary }}>
+                {t(
+                  'business.addItem.draftSuggestions.cleaningUpBody',
+                  'The cleaned photo will appear here when it’s ready.'
+                )}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
+
+      {runningCleanup && cleanupPhotoIds.length === 0 ? (
+        <View
+          testID="draft-cleaning-unknown"
+          accessibilityLiveRegion="polite"
+          style={[styles.statusRow, { backgroundColor: colors.primaryTint }]}
+        >
+          <ActivityIndicator size="small" color={colors.primary.main} />
+          <Text
+            variant="titleSmall"
+            style={{
+              color: colors.text.primary,
+              fontFamily: fontFamily.semibold,
+              flex: 1,
+            }}
+          >
+            {t('business.addItem.draftSuggestions.cleaningUp', 'Cleaning up…')}
+          </Text>
+        </View>
+      ) : null}
 
       {derived.readyCleanedPhotos.map((photo) => (
         <View
@@ -344,10 +553,7 @@ export function AddItemDraftSuggestionsCard({
               loading={busyKey === `accept:${photo.resultId}`}
               onPress={() => void acceptCleanedPhoto(photo)}
             >
-              {t(
-                'business.addItem.draftSuggestions.useCleanedPhoto',
-                'Use cleaned photo'
-              )}
+              {t('business.addItem.draftSuggestions.useThis', 'Use this')}
             </Button>
             <Button
               testID={`draft-ready-reject-${photo.resultId}`}
@@ -366,13 +572,12 @@ export function AddItemDraftSuggestionsCard({
         </View>
       ))}
 
-      {derived.openCleanupJobStatus ? (
+      {!runningCleanup &&
+      (cleanup?.timedOut ||
+        (serverCleanupRunning && derived.readyCleanedPhotos.length === 0)) ? (
         <View
           testID="draft-cleanup-running-status"
-          style={[
-            styles.statusRow,
-            { backgroundColor: colors.primaryTint },
-          ]}
+          style={[styles.statusRow, { backgroundColor: colors.primaryTint }]}
         >
           <ActivityIndicator size="small" color={colors.primary.main} />
           <Text
@@ -430,6 +635,33 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     borderRadius: 8,
     resizeMode: 'cover',
+  },
+  replaceBlock: {
+    borderRadius: 10,
+    borderLeftWidth: 4,
+  },
+  replaceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  replaceCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  replaceThumb: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    resizeMode: 'cover',
+  },
+  offerThumb: { width: 40, height: 40, borderRadius: 6, resizeMode: 'cover' },
+  cleaningBlock: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cleaningPhoto: { width: 88, height: 88, borderRadius: 8, overflow: 'hidden' },
+  cleaningImage: { width: '100%', height: '100%', resizeMode: 'cover' },
+  cleaningOverlay: {
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   statusRow: {
     flexDirection: 'row',

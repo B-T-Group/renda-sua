@@ -343,8 +343,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
         <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
           {basePricingMode === 'included_in_price'
             ? commissionPercent != null
-              ? t('business.itemEdit.price.includedPriceHintWithRate', 'Price buyers will see (includes Rendasua’s {{rate}}% commission).', { rate: commissionPercent })
-              : t('business.itemEdit.price.includedPriceHint', 'Price buyers will see (includes Rendasua’s commission).')
+              ? t('business.itemEdit.price.includedPriceHintWithRate', 'Enter the price buyers will see (includes Rendasua’s {{rate}}% commission).', { rate: commissionPercent })
+              : t('business.itemEdit.price.includedPriceHint', 'Enter the price buyers will see (includes Rendasua’s commission).')
             : t('business.itemEdit.price.priceHint', "Enter your price, without Rendasua's commission. We add our commission at checkout.")}
           {hasOptions
             ? ' ' + t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')

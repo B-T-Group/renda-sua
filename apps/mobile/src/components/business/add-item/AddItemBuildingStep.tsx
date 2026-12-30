@@ -56,7 +56,7 @@ export function AddItemBuildingStep({
   stages,
   failed,
   timedOut,
-  error,
+  error: _error,
   onRetry,
   onBackToPhotos,
   needsExtraDetails = false,
@@ -222,18 +222,20 @@ export function AddItemBuildingStep({
 
       {failed ? (
         <View style={{ width: '100%', maxWidth: 320, marginTop: spacing.lg }}>
-          {error ? (
-            <Text
-              variant="bodySmall"
-              style={{
-                color: colors.error.main,
-                textAlign: 'center',
-                marginBottom: spacing.sm,
-              }}
-            >
-              {error}
-            </Text>
-          ) : null}
+          <Text
+            testID="add-item-building-friendly-error"
+            variant="bodyMedium"
+            style={{
+              color: colors.text.secondary,
+              textAlign: 'center',
+              marginBottom: spacing.md,
+            }}
+          >
+            {t(
+              'business.addItem.building.failedBody',
+              'Check your connection and try again. Your photos are still here.'
+            )}
+          </Text>
           <Button
             mode="contained"
             icon="refresh"

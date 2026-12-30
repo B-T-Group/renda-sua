@@ -1,4 +1,6 @@
+import { brandTokens } from '../../../../theme/brandTokens';
 import { AutoFixHigh as AutoFixIcon } from '@mui/icons-material';
+import { alpha } from '@mui/material/styles';
 import {
   Alert,
   Box,
@@ -8,7 +10,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { SUPPORTED_IMAGE_ACCEPT } from '../../../../constants/supportedImageFormats';
+import type { PhotoQualityWarning } from '../../../../utils/photoQuality';
 import { useTranslation } from 'react-i18next';
 import type { UseDraftSuggestionsResult } from '../../../../hooks/useDraftSuggestions';
 import { deriveDraftSuggestionItems } from '../../../../utils/draftSuggestions';
@@ -19,11 +23,41 @@ export interface FirstSaleItemDraftSuggestionsCardProps {
   currentTitle?: string | null;
   /** Current draft description; a suggested description identical to it is hidden. */
   currentDescription?: string | null;
+  /**
+   * Replaces a photo the AI asks to replace, using the same upload + swap as
+   * the photo-quality warnings. Without it the suggestion has no Replace button.
+   */
+  onReplacePhoto?: (
+    photo: Pick<PhotoQualityWarning, 'imageId' | 'imageUrl' | 'isMain'>,
+    file: File
+  ) => void;
+  /** Photo currently being replaced. */
+  replacingPhotoId?: string | null;
+  /** Hide replace-photo alerts when rendered by the unified photo warning card. */
+  hideReplaceActions?: boolean;
+  /** Hide title/description suggestions when rendered inline under their fields. */
+  hideFieldSuggestions?: boolean;
+  disabled?: boolean;
 }
 
 const FirstSaleItemDraftSuggestionsCard: React.FC<
   FirstSaleItemDraftSuggestionsCardProps
-> = ({ draftSuggestions, currentTitle, currentDescription }) => {
+> = ({
+  draftSuggestions,
+  currentTitle,
+  currentDescription,
+  onReplacePhoto,
+  replacingPhotoId,
+  hideReplaceActions = false,
+  hideFieldSuggestions = false,
+  disabled,
+}) => {
+  const [keptPhotoIds, setKeptPhotoIds] = useState<string[]>([]);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceTargetRef = useRef<Pick<
+    PhotoQualityWarning,
+    'imageId' | 'imageUrl' | 'isMain'
+  > | null>(null);
   const { t } = useTranslation();
   const {
     view,
@@ -44,7 +78,25 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
     [view, currentTitle, currentDescription]
   );
 
-  if (!derived.hasAnyContent) {
+  const visibleReplaceActions = hideReplaceActions
+    ? []
+    : derived.replaceRequiredActions.filter(
+        (act) => !keptPhotoIds.includes(act.imageId)
+      );
+  const showTitle = !hideFieldSuggestions && Boolean(derived.pendingTitle);
+  const showDescription =
+    !hideFieldSuggestions && Boolean(derived.pendingDescription);
+
+  if (
+    !error &&
+    (!derived.hasAnyContent ||
+    (visibleReplaceActions.length === 0 &&
+      !showTitle &&
+      !showDescription &&
+      derived.pendingCleanupActions.length === 0 &&
+      derived.readyCleanedPhotos.length === 0 &&
+      !derived.openCleanupJobStatus))
+  ) {
     return null;
   }
 
@@ -73,29 +125,134 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
           </Alert>
         ) : null}
 
-        {derived.replaceRequiredActions.map((act) => (
-          <Alert
-            key={`replace-${act.imageId}`}
-            severity="warning"
-            data-testid={`draft-suggestion-replace-${act.imageId}`}
-          >
-            <Typography variant="subtitle2" fontWeight={600}>
-              {t(
-                'business.onboarding.firstSale.draftSuggestions.replacePhotoTitle',
-                'Replace photo for instant approval'
-              )}
-            </Typography>
-            <Typography variant="body2">
-              {act.note?.trim() ||
-                t(
-                  'business.onboarding.firstSale.draftSuggestions.replacePhotoBody',
-                  'This photo needs to be replaced before the listing can be approved automatically.'
-                )}
-            </Typography>
-          </Alert>
-        ))}
+        {visibleReplaceActions.length > 0 && onReplacePhoto ? (
+          <input
+            ref={replaceInputRef}
+            type="file"
+            hidden
+            accept={SUPPORTED_IMAGE_ACCEPT}
+            data-testid="draft-suggestion-replace-file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file && replaceTargetRef.current) {
+                onReplacePhoto(replaceTargetRef.current, file);
+              }
+            }}
+          />
+        ) : null}
 
-        {derived.pendingTitle ? (
+        {visibleReplaceActions.map((act) => {
+            const photo = view?.photoQuality?.find(
+              (p) => p.imageId === act.imageId
+            );
+            const locked = Boolean(disabled) || Boolean(replacingPhotoId);
+            return (
+              <Alert
+                key={`replace-${act.imageId}`}
+                severity="warning"
+                icon={false}
+                data-testid={`draft-suggestion-replace-${act.imageId}`}
+                sx={{
+                  bgcolor: brandTokens.warning.soft,
+                  color: 'text.primary',
+                  borderLeftColor: brandTokens.warning.main,
+                  '& .MuiAlert-message': { width: '100%' },
+                }}
+              >
+                <Stack direction="row" spacing={1.5} alignItems="flex-start">
+                  {photo?.imageUrl ? (
+                    <Box
+                      component="img"
+                      src={photo.imageUrl}
+                      alt=""
+                      data-testid={`draft-suggestion-replace-thumb-${act.imageId}`}
+                      sx={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: 1,
+                        objectFit: 'cover',
+                        flexShrink: 0,
+                      }}
+                    />
+                  ) : null}
+                  <Box sx={{ flex: 1 }}>
+                    <Typography
+                      variant="subtitle2"
+                      fontWeight={600}
+                      color="text.primary"
+                    >
+                      {t(
+                        'business.onboarding.firstSale.draftSuggestions.replacePhotoTitle',
+                        'Use a clearer photo to get approved faster'
+                      )}
+                    </Typography>
+                    <Typography variant="body2" color="text.primary">
+                      {t(
+                        'business.onboarding.firstSale.draftSuggestions.replacePhotoBody',
+                        'Show the whole product, well lit, on a plain background.'
+                      )}
+                    </Typography>
+                  </Box>
+                </Stack>
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    display: 'flex',
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: 1,
+                  }}
+                >
+                  {onReplacePhoto ? (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      color="inherit"
+                      data-testid={`draft-suggestion-replace-photo-${act.imageId}`}
+                      disabled={locked}
+                      startIcon={
+                        replacingPhotoId === act.imageId ? (
+                          <CircularProgress size={14} color="inherit" />
+                        ) : undefined
+                      }
+                      sx={{
+                        borderColor: (theme) =>
+                          alpha(theme.palette.text.primary, 0.4),
+                      }}
+                      onClick={() => {
+                        replaceTargetRef.current = {
+                          imageId: act.imageId,
+                          imageUrl: photo?.imageUrl ?? '',
+                          isMain: photo?.isMain ?? false,
+                        };
+                        replaceInputRef.current?.click();
+                      }}
+                    >
+                      {t(
+                        'business.onboarding.firstSale.draftSuggestions.replacePhoto',
+                        'Replace photo'
+                      )}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="small"
+                    color="inherit"
+                    data-testid={`draft-suggestion-keep-photo-${act.imageId}`}
+                    disabled={locked}
+                    onClick={() =>
+                      setKeptPhotoIds((prev) => [...prev, act.imageId])
+                    }
+                  >
+                    {t('photoQuality.useAnyway', 'Use anyway')}
+                  </Button>
+                </Box>
+              </Alert>
+            );
+          })}
+
+        {showTitle ? (
           <Box
             data-testid="draft-suggestion-title"
             sx={{
@@ -142,7 +299,7 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
           </Box>
         ) : null}
 
-        {derived.pendingDescription ? (
+        {showDescription ? (
           <Box
             data-testid="draft-suggestion-description"
             sx={{

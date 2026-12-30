@@ -125,6 +125,13 @@ describe('item AI review language and cosmetic rewrite rules', () => {
   });
 
   it('bumps the prompt version for the new rules', () => {
-    expect(buildAiReviewSystemPrompt()).toContain('prompt_version=item-ai-review-v6');
+    expect(buildAiReviewSystemPrompt()).toContain('prompt_version=item-ai-review-v7');
+  });
+
+  it('never lets photo advice ask for price or weight text in the photo', () => {
+    const system = buildAiReviewSystemPrompt();
+    expect(system).toContain(
+      'Never ask the seller to show, add or include a price, weight, label, tag or any other text in the photo'
+    );
   });
 });
