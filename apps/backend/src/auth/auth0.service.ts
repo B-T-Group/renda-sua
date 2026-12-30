@@ -349,6 +349,28 @@ export class Auth0Service {
     await client.users.delete({ id: sub });
   }
 
+  /** Whether another Auth0 identity proves verification of the existing account's email. */
+  async isExistingAccountEmailVerified(input: {
+    email: string;
+    userId: string;
+    incomingAuth0UserId: string;
+  }): Promise<boolean> {
+    const client = this.getManagementClient();
+    const { data } = await client.usersByEmail.getByEmail({
+      email: input.email,
+      fields: 'user_id,email,email_verified,app_metadata',
+      include_fields: true,
+    });
+    const email = input.email.trim().toLowerCase();
+    return (data || []).some((user) => {
+      if (!user || user.user_id === input.incomingAuth0UserId) return false;
+      if ((user.email || '').trim().toLowerCase() !== email) return false;
+      if (user.email_verified !== true) return false;
+      const meta = (user.app_metadata || {}) as Record<string, unknown>;
+      return !meta.rendasua_user_id || meta.rendasua_user_id === input.userId;
+    });
+  }
+
   /**
    * Set Rendasua user metadata in Auth0 app_metadata for JWT claim generation.
    * Auth0 Action reads this to set x-hasura-user-id and persona claims.
