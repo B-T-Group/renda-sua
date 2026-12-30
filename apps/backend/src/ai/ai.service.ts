@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { parseAiPhotoQuality, type AiPhotoQualityVerdict } from '../image-thumbnails/photo-quality-ai.util';
+import { AI_PHOTO_QUALITY_JSON_SHAPE, parseAiPhotoQuality, type AiPhotoQualityVerdict } from '../image-thumbnails/photo-quality-ai.util';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import FormData from 'form-data';
@@ -1202,6 +1202,11 @@ Add these fields to the returned JSON object:
       finalDecision = 'approve';
     }
 
+    const photoQuality = parseAiPhotoQuality(
+      obj.photoQuality,
+      (opts.imageMetadata ?? []).slice(0, AiService.IMAGE_ITEM_VISION_MAX_IMAGES).map((m) => m.id)
+    );
+
     return {
       decision: finalDecision,
       reason: stripped.reason,
@@ -1212,10 +1217,7 @@ Add these fields to the returned JSON object:
       alignmentScore: stripped.alignmentScore,
       rubric: stripped.rubric,
       promptVersion: UNIFIED_LISTING_PROMPT_VERSION,
-      photoQuality: parseAiPhotoQuality(
-        obj.photoQuality,
-        (opts.imageMetadata ?? []).map((m) => m.id)
-      ),
+      ...(photoQuality.length ? { photoQuality } : {}),
     };
   }
 
@@ -1596,10 +1598,8 @@ Return ONLY a single JSON object with this exact shape:
       "descriptionOk": boolean,
       "imagesOk": boolean,
       "appropriate": boolean
-    },
-    "photoQuality": [
-      { "imageId": string, "contentScore": number (0 to 100), "productFraming": "good" | "small" | "off_center" | "cropped", "background": "clean" | "busy" | "distracting", "imageKind": "real_photo" | "screenshot" | "text_overlay" | "collage" | "illustration", "issues": string[], "reason": string }
-    ]
+    }${imageMetadata?.length ? `,
+    "photoQuality": [${AI_PHOTO_QUALITY_JSON_SHAPE}]` : ''}
   }
 }
 

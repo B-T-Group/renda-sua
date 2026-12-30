@@ -42,7 +42,13 @@ export class ItemAiReviewModelService {
       reasoningEffort: 'low',
       timeoutMs: 90000,
     });
-    const parsed = this.parseResult(JSON.parse(result.text));
+    const raw = JSON.parse(result.text);
+    const parsed = this.parseResult(raw);
+    const photoQuality = parseAiPhotoQuality(
+      raw.photoQuality,
+      (item.item_images ?? []).slice(0, 6).filter((img) => !!img.image_url?.trim()).map((img) => img.id)
+    );
+    if (photoQuality.length) parsed.photoQuality = photoQuality;
     return {
       result: parsed,
       modelMeta: {
@@ -126,7 +132,6 @@ export class ItemAiReviewModelService {
         raw.rubric && typeof raw.rubric === 'object'
           ? (raw.rubric as Record<string, unknown>)
           : undefined,
-      photoQuality: parseAiPhotoQuality(raw.photoQuality),
     };
   }
 }

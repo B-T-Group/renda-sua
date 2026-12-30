@@ -412,6 +412,14 @@ export class ItemAiReviewService {
     const { result, modelMeta } = await this.model.reviewItem(item, {
       cleanupAlreadyQueued: false,
     });
+    // Fold the AI photo content verdict into the Recommended photo score (no extra model call).
+    if (result.photoQuality?.length) {
+      await recordAiPhotoQuality(
+        (q, v) => this.hasura.executeMutation(q, v),
+        result.photoQuality,
+        new Map((item.item_images ?? []).map((img) => [img.id, img.image_url]))
+      );
+    }
     const guarded = this.applyImageQualityGuard(
       result,
       qualityAssessment,
@@ -607,14 +615,6 @@ export class ItemAiReviewService {
       imageQualityBlocksApproval: false,
     }
   ): Promise<void> {
-    // Fold the AI photo content verdict into the Recommended photo score (no extra model call).
-    if (result.photoQuality?.length) {
-      await recordAiPhotoQuality(
-        (q, v) => this.hasura.executeMutation(q, v),
-        result.photoQuality,
-        new Map((item.item_images ?? []).map((img) => [img.id, img.image_url]))
-      );
-    }
     if (result.decision === 'approve') {
       await this.applyApproveDecision(item, reviewId, result, modelMeta);
       return;

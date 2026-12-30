@@ -3,7 +3,7 @@ import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { toImageUrlBundle } from '../image-thumbnails/image-thumbnail.mapper';
 import { ImageThumbnailsService } from '../image-thumbnails/image-thumbnails.service';
-import { HeicConversionService } from '../image-thumbnails/heic-conversion.service';
+import { PhotoQualityWorkerService } from '../image-thumbnails/photo-quality-worker.service';
 import type { ImageUrlBundle } from '../image-thumbnails/image-thumbnails.types';
 import { loadOpenCleanupKinds } from '../ai-image-cleanup/open-cleanup-kinds';
 import { ItemAiReviewService } from '../item-ai-review/item-ai-review.service';
@@ -281,7 +281,7 @@ export class BusinessImagesService {
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly itemAiReviewService: ItemAiReviewService,
     private readonly imageThumbnailsService: ImageThumbnailsService,
-    @Optional() private readonly heicConversion?: HeicConversionService
+    @Optional() private readonly photoQuality?: PhotoQualityWorkerService
   ) {}
 
   async getBusinessImages(
@@ -400,10 +400,8 @@ export class BusinessImagesService {
       'item_image',
       created.map((c) => c.id)
     );
-    // Byte sniffing: HEIC/HEIF files uploaded under a .jpg name are rewritten as JPEG (async).
-    if (this.heicConversion) {
-      for (const c of created) void this.heicConversion.convertIfHeic(c.id);
-    }
+    // Score now (and convert HEIC found by its bytes) so the seller sees the result on the review step.
+    if (created.length) this.photoQuality?.kick();
     return created;
   }
 

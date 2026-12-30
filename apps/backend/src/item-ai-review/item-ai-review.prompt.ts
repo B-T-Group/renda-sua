@@ -1,5 +1,5 @@
 import { AI_REVIEW_IMAGE_QUALITY_RULES } from '../common/ai-review-image-quality.prompt';
-import { AI_PHOTO_QUALITY_PROMPT_RULES } from '../image-thumbnails/photo-quality-ai.util';
+import { AI_PHOTO_QUALITY_EXAMPLE, AI_PHOTO_QUALITY_PROMPT_RULES } from '../image-thumbnails/photo-quality-ai.util';
 import { PRODUCT_TITLE_MAX_LENGTH } from '../common/product-title';
 import { PROMPT_VERSION } from './item-ai-review.types';
 
@@ -91,9 +91,6 @@ export function buildAiReviewUserPrompt(input: {
       imageActions: [
         { imageId: 'uuid', action: 'keep|cleanup|replace_required', note: 'string' },
       ],
-      photoQuality: [
-        { imageId: 'uuid', contentScore: 0, productFraming: 'good|small|off_center|cropped', background: 'clean|busy|distracting', imageKind: 'real_photo|screenshot|text_overlay|collage|illustration', issues: ['string'], reason: 'string' },
-      ],
       alignmentScore: 0.0,
       rubric: {
         titleOk: true,
@@ -102,6 +99,7 @@ export function buildAiReviewUserPrompt(input: {
         priceOk: true,
         appropriate: true,
       },
+      photoQuality: [AI_PHOTO_QUALITY_EXAMPLE],
     }),
   ].join('\n');
 }

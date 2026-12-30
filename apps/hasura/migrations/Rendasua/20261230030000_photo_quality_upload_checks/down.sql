@@ -122,5 +122,9 @@ BEGIN
   RETURN NEXT out_row;
 END;
 $$;
+-- Recompute listings whose score came from an AI verdict.
+INSERT INTO public.catalog_dirty (kind, ref)
+SELECT DISTINCT 'item', im.item_id::text FROM public.catalog_photo_scores ps JOIN public.item_images im ON im.id = ps.image_id
+WHERE ps.ai_content_score IS NOT NULL AND im.item_id IS NOT NULL;
 DROP FUNCTION IF EXISTS public.catalog_photo_combined(integer, integer);
 ALTER TABLE public.catalog_photo_scores DROP COLUMN IF EXISTS blur_variance, DROP COLUMN IF EXISTS brightness, DROP COLUMN IF EXISTS width, DROP COLUMN IF EXISTS height, DROP COLUMN IF EXISTS washed_out, DROP COLUMN IF EXISTS ai_content_score, DROP COLUMN IF EXISTS ai_issues, DROP COLUMN IF EXISTS ai_image_url, DROP COLUMN IF EXISTS ai_checked_at, DROP COLUMN IF EXISTS converted_from_url;

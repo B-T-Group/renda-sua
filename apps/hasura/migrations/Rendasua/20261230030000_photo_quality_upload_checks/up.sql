@@ -3,8 +3,8 @@
 -- 2. Store the AI content verdict per image (from the existing listing moderation calls) and fold it
 --    into the photo score used by Recommended: the lower of the technical score and the AI score.
 --    A missing AI verdict is neutral. Washed-out never affects ranking.
--- 3. Scorer version 3 applies EXIF rotation; failed rows (mostly HEIC) are requeued for the worker,
---    which now converts HEIC to JPEG.
+-- 3. Scorer version 3 applies EXIF rotation. Previously failed rows (mostly HEIC) are retried on demand
+--    with the requeue_failed op, so the worker converts them to JPEG.
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE public.catalog_photo_scores
@@ -19,10 +19,9 @@ ALTER TABLE public.catalog_photo_scores
   ADD COLUMN IF NOT EXISTS ai_checked_at timestamptz,
   ADD COLUMN IF NOT EXISTS converted_from_url text;
 
--- Technical score of one image row, or NULL when unscored.
--- Combined photo score: LEAST of the technical score and the AI content score, ignoring missing ones.
+-- Combined photo score: the lower of the technical and AI scores, ignoring a missing one.
 CREATE OR REPLACE FUNCTION public.catalog_photo_combined(p_tech integer, p_ai integer) RETURNS integer LANGUAGE sql IMMUTABLE AS $$
-  SELECT CASE WHEN p_tech IS NULL THEN p_ai WHEN p_ai IS NULL THEN p_tech ELSE LEAST(p_tech, p_ai) END
+  SELECT LEAST(p_tech, p_ai)
 $$;
 
 CREATE OR REPLACE FUNCTION public.catalog_item_photo_quality(p_item uuid) RETURNS smallint LANGUAGE sql STABLE AS $$
@@ -98,7 +97,8 @@ $$;
 -- Worker and backfill operations, as before, plus measurements on record.
 --   record {rows: [{id, url, status, score, blur_variance, brightness, width, height, washed_out, converted_from}]}
 --   ai_record {rows: [{id, url, score, issues}]}: store AI content verdicts for the file that was judged.
---   seller_view {ids: [uuid]}: per-image status, score and issues for the seller.
+--   seller_view {item_id}: per-image status, score and issues for the seller, main photo first.
+--   requeue_failed {limit, dry_run}: hand failed rows back to the worker.
 CREATE OR REPLACE FUNCTION public.catalog_photo_queue(p_args jsonb)
 RETURNS SETOF public.catalog_rpc_result LANGUAGE plpgsql AS $$
 DECLARE
@@ -169,42 +169,46 @@ BEGIN
     GET DIAGNOSTICS v_n = ROW_COUNT;
     out_row.result := jsonb_build_object('recorded', v_n);
   ELSIF v_op = 'ai_record' THEN
-    INSERT INTO public.catalog_photo_scores AS ps (image_id, image_url, status, ai_content_score, ai_issues, ai_image_url, ai_checked_at)
-    SELECT im.id, im.image_url, 'pending', r.score, r.issues, im.image_url, now()
+    INSERT INTO public.catalog_photo_scores AS ps (image_id, image_url, status, due_at, ai_content_score, ai_issues, ai_image_url, ai_checked_at)
+    SELECT DISTINCT ON (im.id) im.id, im.image_url, 'pending', now(), r.score, r.issues, im.image_url, now()
     FROM jsonb_to_recordset(p_args -> 'rows') AS r(id uuid, url text, score smallint, issues jsonb)
-    JOIN public.item_images im ON im.id = r.id AND (r.url IS NULL OR im.image_url = r.url)
+    JOIN public.item_images im ON im.id = r.id AND im.image_url = r.url
     WHERE r.score BETWEEN 0 AND 100
     ORDER BY im.id
     ON CONFLICT (image_id) DO UPDATE SET
       ai_content_score = EXCLUDED.ai_content_score, ai_issues = EXCLUDED.ai_issues,
-      ai_image_url = EXCLUDED.ai_image_url, ai_checked_at = now();
+      ai_image_url = EXCLUDED.ai_image_url, ai_checked_at = now()
+    WHERE ps.image_url = EXCLUDED.image_url;
     GET DIAGNOSTICS v_n = ROW_COUNT;
     out_row.result := jsonb_build_object('recorded', v_n);
   ELSIF v_op = 'seller_view' THEN
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
-        'id', im.id, 'url', im.image_url, 'item_id', im.item_id,
-        'image_type', im.image_type, 'display_order', im.display_order,
-        'status', CASE WHEN ps.image_url = im.image_url THEN ps.status END,
-        'score', CASE WHEN ps.image_url = im.image_url AND ps.status = 'scored' THEN ps.score END,
-        'blur_variance', CASE WHEN ps.image_url = im.image_url THEN ps.blur_variance END,
-        'brightness', CASE WHEN ps.image_url = im.image_url THEN ps.brightness END,
-        'width', CASE WHEN ps.image_url = im.image_url THEN ps.width END,
-        'height', CASE WHEN ps.image_url = im.image_url THEN ps.height END,
-        'washed_out', CASE WHEN ps.image_url = im.image_url THEN ps.washed_out END,
-        'ai_content_score', CASE WHEN ps.ai_image_url = im.image_url THEN ps.ai_content_score END,
-        'ai_issues', CASE WHEN ps.ai_image_url = im.image_url THEN ps.ai_issues END,
-        'converted_from', ps.converted_from_url)), '[]') INTO v_out
-    FROM public.item_images im LEFT JOIN public.catalog_photo_scores ps ON ps.image_id = im.id
-    WHERE im.id IN (SELECT (jsonb_array_elements_text(COALESCE(p_args -> 'ids', '[]'::jsonb)))::uuid)
-       OR (p_args ? 'item_id' AND im.item_id = (p_args ->> 'item_id')::uuid);
+        'id', t.id, 'url', t.image_url, 'status', t.status, 'score', t.score,
+        'blur_variance', t.blur_variance, 'brightness', t.brightness, 'width', t.width, 'height', t.height,
+        'washed_out', t.washed_out,
+        'ai_content_score', CASE WHEN t.ai_image_url = t.image_url THEN t.ai_content_score END,
+        'ai_issues', CASE WHEN t.ai_image_url = t.image_url THEN t.ai_issues END) ORDER BY t.ord), '[]') INTO v_out
+    FROM (
+      SELECT im.id, im.image_url, ps.status, ps.score, ps.blur_variance, ps.brightness, ps.width, ps.height,
+             ps.washed_out, ps.ai_content_score, ps.ai_issues, ps.ai_image_url,
+             row_number() OVER (ORDER BY (im.image_type::text = 'main') DESC NULLS LAST, COALESCE(im.display_order, 0), im.id) AS ord
+      FROM public.item_images im
+      LEFT JOIN public.catalog_photo_scores ps ON ps.image_id = im.id AND ps.image_url = im.image_url
+      WHERE im.item_id = (p_args ->> 'item_id')::uuid
+      ORDER BY ord LIMIT 20) t;
     out_row.result := jsonb_build_object('rows', v_out);
+  ELSIF v_op = 'requeue_failed' THEN
+    IF COALESCE((p_args ->> 'dry_run')::boolean, false) THEN
+      SELECT count(*) INTO v_n FROM (SELECT 1 FROM public.catalog_photo_scores WHERE status = 'failed' LIMIT v_limit) f;
+    ELSE
+      UPDATE public.catalog_photo_scores SET status = 'pending', attempts = 0, due_at = now()
+      WHERE image_id IN (SELECT image_id FROM public.catalog_photo_scores WHERE status = 'failed' ORDER BY image_id LIMIT v_limit);
+      GET DIAGNOSTICS v_n = ROW_COUNT;
+    END IF;
+    out_row.result := jsonb_build_object('requeued', v_n);
   ELSE
     RAISE EXCEPTION 'catalog_photo_queue: bad op';
   END IF;
   RETURN NEXT out_row;
 END;
 $$;
-
--- Previously failed images (mostly HEIC that sharp cannot decode) get another try with the new worker.
-UPDATE public.catalog_photo_scores SET status = 'pending', attempts = 0, due_at = now()
-WHERE status = 'failed';

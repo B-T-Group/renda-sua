@@ -21,6 +21,6 @@ import { HeicConversionService } from './heic-conversion.service';
     PhotoQualityWorkerService,
     HeicConversionService,
   ],
-  exports: [ImageThumbnailsService, HeicConversionService],
+  exports: [ImageThumbnailsService, PhotoQualityWorkerService],
 })
 export class ImageThumbnailsModule {}

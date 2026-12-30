@@ -282,7 +282,7 @@ export class AiController {
           })
         : null;
 
-    // Store the AI photo content verdict even when no draft attestation is recorded.
+    // Store the AI photo content verdict per image, with or without a draft attestation.
     if (suggestion.review?.photoQuality?.length) {
       await recordAiPhotoQuality(
         (q, v) => this.hasuraSystemService.executeMutation(q, v),

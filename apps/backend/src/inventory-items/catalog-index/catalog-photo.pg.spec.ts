@@ -166,15 +166,24 @@ import { buildPhotoReport, orderByKey } from './catalog-photo-report';
     await queue({ op: 'ai_record', rows: [{ id: img.id, url: img.image_url, score: 95, issues: {} }] });
     expect(await quality(l.id)).toBe(95);
     const view = (await queue({ op: 'seller_view', item_id: l.item })).rows;
-    expect(view[0]).toMatchObject({ id: img.id, status: 'scored', score: 95, washed_out: true, ai_content_score: 95 });
+    expect(view[0]).toMatchObject({ id: img.id, status: 'scored', score: 100, washed_out: true, ai_content_score: 95 });
     await f.rows(`UPDATE item_images SET image_url = 'https://x/replaced.jpg' WHERE id = $1`, [img.id]);
     expect(await quality(l.id)).toBeNull(); // replaced file drops both scores
     expect((await queue({ op: 'ai_record', rows: [{ id: img.id, url: img.image_url, score: 10 }] })).recorded).toBe(0);
   });
 
+  it('requeues failed rows for the worker', async () => {
+    const l = await f.listing(loc, sub, {}, old);
+    const img = await f.insert('item_images', { item_id: l.item, image_type: 'main' });
+    await f.rows(`UPDATE catalog_photo_scores SET status = 'failed', attempts = 3, due_at = NULL WHERE image_id = $1`, [img.id]);
+    expect((await queue({ op: 'requeue_failed', dry_run: true })).requeued).toBe(1);
+    expect((await queue({ op: 'requeue_failed' })).requeued).toBe(1);
+    expect((await queue({ op: 'claim', limit: 50 })).rows.map((r: any) => r.id)).toContain(img.id);
+  });
+
   it('down and up apply cleanly', async () => {
     const { migrationSql } = await import('./catalog-index.test-util');
-    await f.rows(migrationSql('20261230000000_photo_quality_upload_checks', 'down'));
-    await f.rows(migrationSql('20261230000000_photo_quality_upload_checks', 'up'));
+    await f.rows(migrationSql('20261230030000_photo_quality_upload_checks', 'down'));
+    await f.rows(migrationSql('20261230030000_photo_quality_upload_checks', 'up'));
   });
 });
