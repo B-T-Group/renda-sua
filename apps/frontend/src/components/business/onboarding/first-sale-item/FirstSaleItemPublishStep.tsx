@@ -168,7 +168,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     const failed = t('photoQuality.replaceFailed', 'Couldn’t replace this photo. Please try again.');
     if (!isSupportedImageFile(file)) {
       enqueueSnackbar(
-        t('business.images.upload.unsupportedFormat', 'Unsupported image format for {{file}}. Please use JPEG, PNG, or WebP.', { file: file.name }),
+        t('photoQuality.unsupported', 'This file type isn’t supported. Please use a JPEG, PNG or WebP photo.'),
         { variant: 'error' }
       );
       return;

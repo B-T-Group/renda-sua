@@ -13626,6 +13626,7 @@
     "off_center": "Centrez le produit dans la photo.",
     "retake": "Choisir une autre",
     "useAnyway": "Utiliser quand même",
+    "unsupported": "Ce type de fichier n’est pas pris en charge. Utilisez une photo JPEG, PNG ou WebP.",
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   }
 }

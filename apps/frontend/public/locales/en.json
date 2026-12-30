@@ -13651,6 +13651,7 @@
     "off_center": "Center the product in the photo.",
     "retake": "Choose another",
     "useAnyway": "Use anyway",
+    "unsupported": "This file type isn’t supported. Please use a JPEG, PNG or WebP photo.",
     "replaceFailed": "Couldn’t replace this photo. Please try again."
   }
 }

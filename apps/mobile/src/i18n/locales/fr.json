@@ -12766,6 +12766,7 @@
     "useAnyway": "Utiliser quand même",
     "takePhoto": "Prendre une photo",
     "chooseFromLibrary": "Choisir dans la galerie",
+    "unsupported": "Ce type de fichier n’est pas pris en charge. Utilisez une photo JPEG, PNG ou WebP.",
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   }
 }

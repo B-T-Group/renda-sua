@@ -12748,6 +12748,7 @@
     "useAnyway": "Use anyway",
     "takePhoto": "Take a photo",
     "chooseFromLibrary": "Choose from library",
+    "unsupported": "This file type isn’t supported. Please use a JPEG, PNG or WebP photo.",
     "replaceFailed": "Couldn’t replace this photo. Please try again."
   }
 }

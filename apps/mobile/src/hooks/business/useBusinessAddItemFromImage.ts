@@ -1583,7 +1583,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       if (picked.canceled || !picked.assets.length) return;
       const asset = filterSupportedImageAssets(picked.assets).supported[0];
       if (!asset) {
-        setSnackbar(t('business.images.upload.unsupportedFormat', 'Some photos were skipped. Please use JPEG, PNG, or WebP.'));
+        setSnackbar(t('photoQuality.unsupported', 'This file type isn’t supported. Please use a JPEG, PNG or WebP photo.'));
         return;
       }
       setReplacingPhotoId(warning.imageId);
