@@ -24,6 +24,7 @@ import {
 import PhoneInput from '../common/PhoneInput';
 import { environment } from '../../config/environment';
 import { useOptionalUserProfileContext } from '../../contexts/UserProfileContext';
+import { useOptionalSessionAuth } from '../../contexts/SessionAuthContext';
 
 type PaymentMethod = 'mtn-momo' | 'airtel-money' | 'moov-money' | 'credit-card';
 
@@ -67,6 +68,7 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const profileCtx = useOptionalUserProfileContext();
+  const sessionAuth = useOptionalSessionAuth();
   const profilePhone = (profileCtx?.profile?.phone_number || '').trim();
   const [accountPhone, setAccountPhone] = useState('');
   const [accountPhoneSaving, setAccountPhoneSaving] = useState(false);
@@ -282,7 +284,14 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
                         {
                           method: 'POST',
                           credentials: 'include',
-                          headers: { 'Content-Type': 'application/json' },
+                          headers: {
+                            'Content-Type': 'application/json',
+                            ...((await sessionAuth?.getAccessToken?.())
+                              ? {
+                                  Authorization: `Bearer ${await sessionAuth?.getAccessToken?.()}`,
+                                }
+                              : {}),
+                          },
                           body: JSON.stringify({ phoneNumber: accountPhone.trim() }),
                         }
                       );
