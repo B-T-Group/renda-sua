@@ -10,6 +10,7 @@ import React, { StrictMode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { theme } from '../../theme/theme';
 import MerchantProductPreview from './MerchantProductPreview';
+import { ProductPreviewCard } from '../home/BrowseProductsPreviewSection';
 import { resetMerchantPreviewCache } from './MerchantProductPreviewContent';
 import en from '../../../public/locales/en.json';
 import fr from '../../../public/locales/fr.json';
@@ -139,6 +140,19 @@ describe('For Business product preview', () => {
     await act(async () => intersect?.());
     const card = (await screen.findByText('Blue dress')).closest('a');
     expect(card?.getAttribute('href')).toBe('/items/inv-1');
+    const image = card?.querySelector('img') as HTMLImageElement;
+    expect(getComputedStyle(image).objectFit).toBe('contain');
+
+    const home = render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter>
+          <ProductPreviewCard item={item} />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    const homeImage = home.container.querySelector('img') as HTMLImageElement;
+    expect(getComputedStyle(homeImage).objectFit).toBe('cover');
+    expect(homeImage.getAttribute('height')).toBe('160');
     expect(card?.textContent?.replace(/\s/g, '')).toContain('1,070');
     expect(screen.queryByText('No buyer price')).toBeNull();
     expect(
