@@ -411,7 +411,7 @@ export class SocialAuthService {
       return this.buildWebResultRedirect(webBase, {
         status: 'link_required',
         provider: outcome.provider,
-        linkToken: outcome.linkToken,
+        linkToken: await this.storePendingSocialToken(outcome.linkToken),
         maskedEmail: outcome.maskedEmail || '',
         maskedPhone: outcome.maskedPhone || '',
         channels: outcome.availableChannels.join(','),
@@ -422,11 +422,10 @@ export class SocialAuthService {
     return this.buildWebResultRedirect(webBase, {
       status: 'finish_required',
       provider: outcome.provider,
-      finishToken: outcome.finishToken,
+      finishToken: await this.storePendingSocialToken(outcome.finishToken),
       name: outcome.prefill.name || '',
       firstName: outcome.prefill.firstName || '',
       lastName: outcome.prefill.lastName || '',
-      email: outcome.prefill.email || '',
       isPrivateRelay: outcome.prefill.isPrivateRelay ? '1' : '0',
       intent: outcome.intent || '',
       businessActivities: (outcome.businessActivities || []).join(','),
@@ -624,6 +623,7 @@ export class SocialAuthService {
       );
     }
 
+    await this.claimPendingSocialCode(resolved.pendingCode);
     await this.upsertUserIdentity(resolved.targetUser.id, resolved.identity);
     const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
       resolved.targetUser.id,
@@ -682,8 +682,9 @@ export class SocialAuthService {
       );
     }
 
+    const pendingFinish = await this.resolvePendingSocialToken(dto.finishToken);
     const payload = verifySocialToken<FinishTokenPayload>(
-      dto.finishToken,
+      pendingFinish.signed,
       this.getStateSecret()
     );
     if (!payload || payload.kind !== 'finish') {
@@ -694,6 +695,13 @@ export class SocialAuthService {
     }
 
     if (payload.identity.native) platform = 'mobile';
+    if (!payload.identity?.providerSub) {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Social sign-up session expired. Please try again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    await this.claimPendingSocialCode(pendingFinish.code);
 
     const existingId = await this.findIdentity(
       payload.identity.provider,
@@ -847,6 +855,7 @@ export class SocialAuthService {
       { provider: payload.identity.provider, outcome: 'signed_up' },
       { viewerType: 'authenticated', viewerId: provisioned.user.id , jwtVerified: true }
     );
+
 
     const promptAddPhone =
       (await this.phoneRequired?.shouldPromptAddPhoneAfterSocialSignup(
@@ -1053,9 +1062,11 @@ export class SocialAuthService {
     destination: string;
     identity: SocialPendingIdentity;
     returnTo?: string;
+    pendingCode: string | null;
   }> {
+    const pending = await this.resolvePendingSocialToken(rawToken);
     const parsed = verifySocialToken<LinkTokenPayload | FinishTokenPayload>(
-      rawToken,
+      pending.signed,
       this.getStateSecret()
     );
     if (!parsed || (parsed.kind !== 'link' && parsed.kind !== 'finish')) {
@@ -1107,12 +1118,20 @@ export class SocialAuthService {
     const destination =
       channel === 'email' ? targetUser.email! : targetUser.phone_number!;
 
+    if (!parsed.identity?.providerSub) {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Link session expired. Please sign in again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+
     return {
       targetUser,
       channel,
       destination,
       identity: parsed.identity,
       returnTo: parsed.returnTo,
+      pendingCode: pending.code,
     };
   }
 
@@ -1167,6 +1186,38 @@ export class SocialAuthService {
     }
   }
 
+  private async loadUserPersonas(userId: string): Promise<PersonaId[]> {
+    const res = await this.hasura.executeQuery<{
+      users_by_pk: {
+        user_type_id?: string | null;
+        client?: { id: string } | null;
+        business?: { id: string } | null;
+        agent?: { id: string } | null;
+      } | null;
+    }>(
+      `query SocialUserPersonas($id: uuid!) {
+        users_by_pk(id: $id) {
+          user_type_id
+          client { id }
+          business { id }
+          agent { id }
+        }
+      }`,
+      { id: userId }
+    );
+    const row = res?.users_by_pk;
+    if (!row) return [];
+    const roles: PersonaId[] = [];
+    const preferred = row.user_type_id;
+    if (preferred === 'client' || preferred === 'business' || preferred === 'agent') {
+      roles.push(preferred);
+    }
+    if (row.client && !roles.includes('client')) roles.push('client');
+    if (row.business && !roles.includes('business')) roles.push('business');
+    if (row.agent && !roles.includes('agent')) roles.push('agent');
+    return roles;
+  }
+
   private async syncAuth0MetadataAndRefresh(
     userId: string,
     auth0Sub: string,
@@ -1174,11 +1225,12 @@ export class SocialAuthService {
     personas?: PersonaId[]
   ): Promise<Auth0TokenResponse> {
     try {
+      const roles = personas?.length ? personas : await this.loadUserPersonas(userId);
       await this.auth0.setRendasuaUserMetadata({
         auth0Sub,
         userId,
-        defaultRole: personas?.[0],
-        allowedRoles: personas ? [...new Set(['user', ...personas])] : undefined,
+        defaultRole: roles[0],
+        allowedRoles: roles.length ? [...new Set(['user', ...roles])] : undefined,
       });
       if (identity.refreshToken) {
         if (identity.native) {
@@ -1303,11 +1355,49 @@ export class SocialAuthService {
     }
   }
 
+
+  private readonly pendingSocialTtlSeconds = 10 * 60;
+
+  private async storePendingSocialToken(signed: string): Promise<string> {
+    const code = randomBytes(32).toString('base64url');
+    await this.sessionStore.putSocialPending(code, signed, this.pendingSocialTtlSeconds);
+    return code;
+  }
+
+  private async resolvePendingSocialToken(
+    raw: string | undefined | null
+  ): Promise<{ signed: string; code: string | null }> {
+    const value = String(raw || '').trim();
+    if (!value) return { signed: '', code: null };
+    // Legacy signed tokens contain a dot. Opaque codes do not.
+    if (value.includes('.')) return { signed: value, code: null };
+    const signed = await this.sessionStore.getSocialPending(value);
+    return { signed: signed || '', code: value };
+  }
+
+
+  private async claimPendingSocialCode(code: string | null): Promise<void> {
+    if (!code) return;
+    const signed = await this.sessionStore.takeSocialPending(code);
+    if (!signed) {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Link session expired. Please sign in again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+  }
+
   private buildWebResultRedirect(
     webBase: string,
     params: Record<string, string>
   ): string {
-    const hash = new URLSearchParams(params).toString();
+    const safe: Record<string, string> = {};
+    for (const [key, value] of Object.entries(params)) {
+      if (key === 'email' || key === 'phone' || key === 'targetEmail' || key === 'targetPhone') continue;
+      if (value.includes('.') && (value.startsWith('eyJ') || value.split('.').length >= 2)) continue;
+      safe[key] = value;
+    }
+    const hash = new URLSearchParams(safe).toString();
     return `${webBase}/auth/social-result#${hash}`;
   }
 
