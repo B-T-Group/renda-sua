@@ -4,6 +4,7 @@ import {
   RETURN_BOOKING_STATUSES,
   finiteAggregate,
   todayWindow,
+  last7DaysWindow,
 } from './dashboard-today.util';
 
 describe('finiteAggregate', () => {
@@ -101,5 +102,26 @@ describe('today sale and rental status sets', () => {
   it('counts hand-overs and returns on different booking statuses', () => {
     expect(HANDOVER_BOOKING_STATUSES).toEqual(['confirmed', 'reserved']);
     expect(RETURN_BOOKING_STATUSES).toEqual(['active', 'awaiting_return']);
+  });
+});
+
+describe('last7DaysWindow', () => {
+  it('starts 6 calendar days before today in the owner zone and ends at the end of today', () => {
+    const w = last7DaysWindow('America/Toronto', new Date('2026-12-30T03:30:00.000Z'));
+    expect(w.todayStartIso).toBe('2026-12-29T05:00:00.000Z');
+    expect(w.startIso).toBe('2026-12-23T05:00:00.000Z');
+    expect(w.endIso).toBe('2026-12-30T05:00:00.000Z');
+  });
+
+  it('keeps calendar days across a DST change', () => {
+    // DST ends Nov 1 2026 in Toronto: Nov 2 00:00 is EST (UTC-5), Oct 27 00:00 is EDT (UTC-4).
+    const w = last7DaysWindow('America/Toronto', new Date('2026-11-02T15:00:00.000Z'));
+    expect(w.todayStartIso).toBe('2026-11-02T05:00:00.000Z');
+    expect(w.startIso).toBe('2026-10-27T04:00:00.000Z');
+  });
+
+  it('falls back to Douala for a missing zone', () => {
+    const w = last7DaysWindow(null, new Date('2026-12-29T10:00:00.000Z'));
+    expect(w.startIso).toBe('2026-12-22T23:00:00.000Z');
   });
 });

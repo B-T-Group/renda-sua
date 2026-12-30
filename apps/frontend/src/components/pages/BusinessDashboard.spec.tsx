@@ -14,7 +14,7 @@ const mockState = {
   focus: 'sell_items' as 'sell_items' | 'rent_items' | 'both',
   needsChoice: false,
   admin: false,
-  aggregates: { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 } as Record<
+  aggregates: { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, salesLast7d: 25000, ordersLast7d: 2, productViews7d: 140, totalProductViews: 140 } as Record<
     string,
     number
   > | null,
@@ -146,7 +146,7 @@ describe('business Home', () => {
     mockState.focus = 'sell_items';
     mockState.needsChoice = false;
     mockState.admin = false;
-    mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 };
+    mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, salesLast7d: 25000, ordersLast7d: 2, productViews7d: 140, totalProductViews: 140 };
     mockState.failedPickups = 0;
     mockState.orders = [];
     mockState.actions = [];
@@ -187,7 +187,7 @@ describe('business Home', () => {
     expect(screen.queryByTestId('home-add-item')).not.toBeInTheDocument();
 
     // Core data is in but the to-do items and status are not: still the skeleton.
-    mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 };
+    mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, salesLast7d: 25000, ordersLast7d: 2, productViews7d: 140, totalProductViews: 140 };
     mockState.aggregatesLoaded = true;
     rerender(ui());
     expect(screen.getByTestId('home-sell-loading')).toBeInTheDocument();

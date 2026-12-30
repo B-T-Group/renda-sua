@@ -3162,6 +3162,13 @@
       "both": {
         "sell": "Vendre",
         "rent": "Louer"
+      },
+      "stats": {
+        "title": "Stats",
+        "range7d": "7 jours",
+        "rangeToday": "Aujourd’hui",
+        "views": "Vues",
+        "likesAllTime": "J’aime, depuis le début"
       }
     },
     "focus": {

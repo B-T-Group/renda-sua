@@ -48,3 +48,28 @@ export const HANDOVER_BOOKING_STATUSES = ['confirmed', 'reserved'] as const;
 
 /** Bookings whose return (end) can still happen today. */
 export const RETURN_BOOKING_STATUSES = ['active', 'awaiting_return'] as const;
+
+/** Number of calendar days in the "last 7 days" window, today included. */
+export const LAST_7_DAYS = 7;
+
+/**
+ * [start, end) of the last 7 calendar days including today, in the owner's
+ * time zone. Same window as the Orders screen "7 days" period
+ * (salesPeriodWindow('7d')), so Home and Orders show the same totals.
+ */
+export function last7DaysWindow(
+  timezone: string | null | undefined,
+  now: Date = new Date()
+): { startIso: string; endIso: string; todayStartIso: string; zone: string } {
+  const today = todayWindow(timezone, now);
+  const start = DateTime.fromISO(today.startIso)
+    .setZone(today.zone)
+    .minus({ days: LAST_7_DAYS - 1 })
+    .startOf('day');
+  return {
+    startIso: start.toUTC().toISO() as string,
+    endIso: today.endIso,
+    todayStartIso: today.startIso,
+    zone: today.zone,
+  };
+}

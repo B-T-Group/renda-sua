@@ -3197,6 +3197,13 @@
       "both": {
         "sell": "Sell",
         "rent": "Rent"
+      },
+      "stats": {
+        "title": "Stats",
+        "range7d": "7 days",
+        "rangeToday": "Today",
+        "views": "Views",
+        "likesAllTime": "Likes, all time"
       }
     },
     "focus": {
