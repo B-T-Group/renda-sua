@@ -23,7 +23,7 @@ const EMPTY: PresignupChoice = { role: 'client', activities: [], businessName: '
  * - Buy or rent / Deliver and earn: straight to "Create your account".
  * - Deep links with a specific intent skip ahead with the choice preselected; `intent=business` opens the activities step.
  * - "Continue with email or phone" opens the existing signup form (`?start=details`) with the choices prefilled.
- * - Intro slides are no longer shown before signup; the role intro is offered after signup.
+ * - The welcome slides show once per device before the chooser; their cards open the matching step.
  */
 export const SignupEntry: React.FC = () => {
   const [search, setSearch] = useSearchParams();

@@ -26,6 +26,7 @@ import {
   intentForChoice,
   loadPresignup,
   savePresignup,
+  clearPresignup,
   type BusinessActivity,
   type PresignupChoice,
   type PresignupRole,
@@ -90,8 +91,14 @@ export const PreSignupFlow: React.FC<Props> = ({ initialStage, initialChoice, on
   const [loginOpen, setLoginOpen] = useState(false);
 
   useEffect(() => {
+    // Do not record a choice while the user is still on the role chooser:
+    // saving the default role there made a reload skip straight to "Buy or rent".
+    if (stage === 'role') {
+      clearPresignup();
+      return;
+    }
     savePresignup(choice);
-  }, [choice]);
+  }, [choice, stage]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
