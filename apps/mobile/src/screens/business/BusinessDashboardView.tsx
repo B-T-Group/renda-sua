@@ -510,7 +510,7 @@ export function BusinessDashboardView(props: Props) {
   const shareNode = showPreviewStoreCta ? <BusinessStoreQrCard /> : null;
   // Selling tips: below the orders and stats blocks, next to the other growth cards.
   const sellingTipsNode = showPreviewStoreCta ? (
-    <BusinessSellingTipsCard aggregates={aggregates} mainInterest={mainInterest} />
+    <BusinessSellingTipsCard aggregates={aggregates} mainInterest={mainInterest} me={focusMe} />
   ) : null;
   // Boost ads: only for eligible businesses (5+ items, payments supported), plus history for past boosts.
   const boostEligibility = aggregates?.boostEligibility ?? null;
@@ -558,9 +558,9 @@ export function BusinessDashboardView(props: Props) {
           firstReelNode,
           reelsNode,
           previewNode,
-          sellingTipsNode,
           shareNode,
           showSell ? todayNode : null,
+          sellingTipsNode,
           showSell ? addNode : null,
           showSell ? renderAttention('sell') : null,
         ]

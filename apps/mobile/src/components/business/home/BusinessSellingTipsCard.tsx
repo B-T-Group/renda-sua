@@ -7,7 +7,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { useProfileMe } from '../../../hooks/useProfileMe';
+import type { MeUser } from '../../../types/me';
 import { useClientFlags } from '../../../contexts/ClientFlagsContext';
 import { getEnv } from '../../../config/auth0';
 import { capturePostHogEvent } from '../../../services/posthog';
@@ -84,6 +84,8 @@ const TIP_COPY: Record<SellingTipId, Copy> = {
 type Props = {
   aggregates: DashboardAggregates | null | undefined;
   mainInterest?: string | null;
+  /** Profile Home already loaded (no extra request from this card). */
+  me: MeUser | null | undefined;
 };
 
 /**
@@ -92,11 +94,10 @@ type Props = {
  * dismissed ("Got it"), remembered on this device per business. Uses only data
  * Home already loads (aggregates, profile, flags); no extra request.
  */
-export function BusinessSellingTipsCard({ aggregates, mainInterest }: Props) {
+export function BusinessSellingTipsCard({ aggregates, mainInterest, me }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { me } = useProfileMe();
   const { flags } = useClientFlags();
   const business = me?.business;
   const businessId: string | undefined = business?.id;

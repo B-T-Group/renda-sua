@@ -530,9 +530,9 @@ const BusinessDashboard: React.FC = () => {
         footerBoostNode,
         reelsNode,
         previewNode,
-        sellingTipsNode,
         shareNode,
         showSell ? todayNode : null,
+        sellingTipsNode,
         showSell ? addNode : null,
         showSell ? renderAttention('sell') : null,
       ]
