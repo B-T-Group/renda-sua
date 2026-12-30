@@ -73,7 +73,7 @@ export function ImageCleanupKindLegend() {
   return (
     <Text
       variant="bodySmall"
-      style={{ color: colors.text.secondary, marginTop: spacing.sm }}
+      style={{ color: colors.text.primary, marginTop: spacing.sm }}
     >
       {showRembg
         ? t(

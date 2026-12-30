@@ -215,14 +215,14 @@ describe('photo step details tip', () => {
   it.each([
     {
       lang: 'en' as const,
-      tip: 'Tip: show the product name and brand for best results. Not visible?',
+      tip: 'Clear, well-lit photos of the product work best. Want to help our AI?',
       action: 'Add details →',
       take: 'Take a photo',
       tiles: ['Front', 'Side', 'Good light'],
     },
     {
       lang: 'fr' as const,
-      tip: 'Astuce : montrez le nom et la marque pour de meilleurs résultats. Pas visibles ?',
+      tip: 'Des photos nettes et bien éclairées du produit donnent les meilleurs résultats. Vous voulez aider notre IA ?',
       action: 'Ajouter des détails →',
       take: 'Prendre une photo',
       tiles: ['Face', 'Côté', 'Bonne lumière'],

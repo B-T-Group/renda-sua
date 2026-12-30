@@ -180,9 +180,9 @@ describe('AddItemSuccessStep instant approval confirmation', () => {
         }}
       />
     );
-    expect(screen.getByText('Your item is live')).toBeTruthy();
+    expect(screen.getByText('Live now')).toBeTruthy();
     expect(
-      screen.getByText('Buyers can find and order it right away.')
+      screen.getByText('Buyers can see and order it right away.')
     ).toBeTruthy();
   });
 
@@ -200,10 +200,10 @@ describe('AddItemSuccessStep instant approval confirmation', () => {
         }}
       />
     );
-    expect(screen.getByText('Votre article est en ligne')).toBeTruthy();
+    expect(screen.getByText('En ligne maintenant')).toBeTruthy();
     expect(
       screen.getByText(
-        'Les acheteurs peuvent le trouver et le commander dès maintenant.'
+        'Les clients peuvent le voir et le commander dès maintenant.'
       )
     ).toBeTruthy();
   });
@@ -221,9 +221,9 @@ describe('AddItemSuccessStep instant approval confirmation', () => {
         }}
       />
     );
-    expect(screen.getByText('It’s in your store')).toBeTruthy();
+    expect(screen.getByText('In review')).toBeTruthy();
     expect(
-      screen.getByText('Buyers can find it once our team approves it.')
+      screen.getByText('We’ll email you when it’s approved.')
     ).toBeTruthy();
   });
 });

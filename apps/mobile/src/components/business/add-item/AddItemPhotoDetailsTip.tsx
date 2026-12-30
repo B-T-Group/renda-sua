@@ -58,7 +58,7 @@ export function AddItemPhotoDetailsTip({
               )
             : t(
                 'business.addItem.photos.detailsTip',
-                'Tip: show the product name and brand for best results. Not visible?'
+                'Clear, well-lit photos of the product work best. Want to help our AI?'
               )}
         </Text>
         <Pressable

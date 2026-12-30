@@ -55,12 +55,12 @@ export function BuyerPriceHint({
           {rate != null
             ? t(
                 'business.itemEdit.price.includedPriceHintWithRate',
-                'Price buyers will see (includes Rendasua’s {{rate}}% commission).',
+                'Enter the price buyers will see (includes Rendasua’s {{rate}}% commission).',
                 { rate }
               )
             : t(
                 'business.itemEdit.price.includedPriceHint',
-                'Price buyers will see (includes Rendasua’s commission).'
+                'Enter the price buyers will see (includes Rendasua’s commission).'
               )}
         </Text>
         {breakdown != null && rate != null ? (
