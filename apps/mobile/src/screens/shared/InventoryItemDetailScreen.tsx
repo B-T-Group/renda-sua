@@ -1,3 +1,5 @@
+import { NoticeBanner } from '../../components/common/NoticeBanner';
+import { preflightBlockerText } from '../../utils/checkoutBlockerText';
 import { MerchantPresenceLine, useMerchantPresence } from '../../components/store/MerchantPresenceLine';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -260,7 +262,11 @@ function InventoryItemDetailScreen() {
     enabled: checkoutOpen && !!item,
   });
 
-  const firstBlocker = preflightConfig?.blocking_errors?.[0]?.message ?? null;
+  const firstBlocker = preflightBlockerText(
+    preflightConfig?.blocking_errors?.[0],
+    t,
+    item?.business_location?.business?.name
+  );
   const sellerPresence = item?.item?.export_available === true ? null : item?.presence;
   const sellerPresenceNow = useMerchantPresence(sellerPresence, 'item');
 
@@ -365,7 +371,7 @@ function InventoryItemDetailScreen() {
   ]);
 
   const onAddToCart = useCallback(() => {
-    if (!item || item.item.export_available === true) return;
+    if (!item || item.item.export_available === true || item.orders_paused === true) return;
     if (!selectionHasStock(item, effectiveVariantId)) return;
     if (isFoodOrderBlocked(item.food_availability)) return;
     if (dbVariants.length >= 1 && !effectiveVariantId) return;
@@ -409,7 +415,7 @@ function InventoryItemDetailScreen() {
   ]);
 
   const onBuy = useCallback(() => {
-    if (!item || item.item.export_available === true) return;
+    if (!item || item.item.export_available === true || item.orders_paused === true) return;
     if (!selectionHasStock(item, effectiveVariantId)) return;
     if (isFoodOrderBlocked(item.food_availability)) return;
     if (dbVariants.length >= 1 && !effectiveVariantId) return;
@@ -697,7 +703,8 @@ function InventoryItemDetailScreen() {
   const paymentsEnabled = item.payments_enabled !== false;
   // Export-only items never show Buy / Add to cart, in any market (origin included).
   const canPurchase =
-    !exportAvailable && !orderBlocked && paymentsEnabled && acceptsOrders && variantSelectionReady;
+    !exportAvailable && !orderBlocked && paymentsEnabled && acceptsOrders && variantSelectionReady &&
+    item.orders_paused !== true;
   const showRestockBar = restockSoldOut && outOfStock && !isExportInterestOnly;
   const showStickyBar = isExportInterestOnly || !orderBlocked || showRestockBar;
   const showLowStock = !hideStockLabelsForFood && qty > 0 && qty <= LOW_STOCK_THRESHOLD;
@@ -765,6 +772,26 @@ function InventoryItemDetailScreen() {
           </Text>
           {exportAvailable ? (
             <ExportOnlyBadge variant="inline" style={{ marginTop: spacing.xs }} />
+          ) : null}
+          {!exportAvailable && item.orders_paused === true ? (
+            <NoticeBanner
+              tone="warning"
+              icon="pause-circle-outline"
+              testID="item-store-paused"
+              message={
+                loc.business?.name?.trim()
+                  ? t(
+                      'checkoutBlockers.storePausedBrowseNamed',
+                      '{{name}} is temporarily not accepting orders. You can still browse.',
+                      { name: loc.business.name.trim() }
+                    )
+                  : t(
+                      'stores.pausedNow',
+                      'This store is temporarily not accepting orders. You can still browse.'
+                    )
+              }
+              style={{ marginTop: spacing.sm }}
+            />
           ) : null}
           {item.food_availability ? (
             <View style={{ marginTop: spacing.sm, gap: spacing.xs }}>
@@ -1285,7 +1312,12 @@ function InventoryItemDetailScreen() {
                   : formatCatalogMoney(price, currency)}
               </Text>
               <Text style={[typography.caption, { color: colors.text.secondary, marginTop: 2, textAlign: 'center' }]}>
-                {!paymentsEnabled
+                {item.orders_paused === true
+                  ? t(
+                      'client.placeOrder.merchantPaused',
+                      'This merchant is temporarily not accepting orders. Please try again later.'
+                    )
+                  : !paymentsEnabled
                   ? t(
                       'catalog.paymentsComingSoonDetail',
                       'Payments at this location are coming soon.'
