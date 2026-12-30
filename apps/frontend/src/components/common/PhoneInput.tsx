@@ -5,7 +5,6 @@ import {
   TextField,
 } from '@mui/material';
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import PhoneInputBase from 'react-phone-number-input';
 import 'react-phone-number-input/style.css';
 import { environment } from '../../config/environment';
@@ -80,7 +79,6 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
   borderRadius = '4px',
   ...props
 }) => {
-  const { t } = useTranslation();
   const { supportedIsos } = useSupportedCountries();
   const useDropdown =
     useDevPhoneDropdown && environment.isDevelopment;
@@ -128,9 +126,6 @@ const PhoneInput: React.FC<PhoneInputProps> = ({
             />
           )}
         />
-        <FormHelperText sx={{ mt: 0.5, ml: 1.5, color: 'text.secondary' }}>
-          {t('common.devPhoneNote')}
-        </FormHelperText>
       </Box>
     );
   }

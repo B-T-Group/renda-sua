@@ -22,6 +22,8 @@ import {
   pickMobileMoneyDefaultCountry,
 } from '../../utils/mobileMoneyCountry';
 import PhoneInput from '../common/PhoneInput';
+import { useApiClient } from '../../hooks/useApiClient';
+import { useOptionalUserProfileContext } from '../../contexts/UserProfileContext';
 
 type PaymentMethod = 'mtn-momo' | 'airtel-money' | 'moov-money' | 'credit-card';
 
@@ -64,6 +66,12 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
   mode = 'mobile_money',
 }) => {
   const { t } = useTranslation();
+  const apiClient = useApiClient();
+  const profileCtx = useOptionalUserProfileContext();
+  const profilePhone = (profileCtx?.profile?.phone_number || '').trim();
+  const [accountPhone, setAccountPhone] = useState('');
+  const [accountPhoneSaving, setAccountPhoneSaving] = useState(false);
+  const needsAccountPhone = !profilePhone;
   const [phoneNumber, setPhoneNumber] = useState<string>('');
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
@@ -103,6 +111,15 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
     [note, cmGaHint].filter(Boolean).join(' ') || cmGaHint;
 
   const handleConfirm = async () => {
+    if (needsAccountPhone) {
+      setError(
+        t(
+          'phoneNumberRequired.withdrawal',
+          'Add a phone number to request a withdrawal. No SMS code is required.'
+        )
+      );
+      return;
+    }
     if (!isStripe) {
       if (!phoneNumber.trim()) {
         setError(t('accounts.phoneNumberRequired'));
@@ -236,6 +253,48 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
           </Box>
         ) : (
           <Box sx={{ pt: 1 }}>
+            {needsAccountPhone ? (
+              <Box sx={{ mb: 2, p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+                  {t('phoneNumberRequired.title', 'Add your phone number')}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  {t(
+                    'phoneNumberRequired.withdrawal',
+                    'Add a phone number to request a withdrawal. No SMS code is required.'
+                  )}
+                </Typography>
+                <PhoneInput
+                  value={accountPhone}
+                  onChange={(value) => setAccountPhone(value || '')}
+                  label={t('auth.phoneNumber', 'Phone Number')}
+                  fullWidth
+                />
+                <Button
+                  sx={{ mt: 1 }}
+                  variant="outlined"
+                  disabled={accountPhoneSaving || !accountPhone.trim()}
+                  onClick={async () => {
+                    setAccountPhoneSaving(true);
+                    setError('');
+                    try {
+                      await apiClient.post('/users/me/phone', {
+                        phoneNumber: accountPhone.trim(),
+                      });
+                      await profileCtx?.refetch?.();
+                    } catch (err: unknown) {
+                      const data = (err as { response?: { data?: { error?: string } } })
+                        ?.response?.data;
+                      setError(data?.error || t('accounts.withdrawFailed', 'Please try again.'));
+                    } finally {
+                      setAccountPhoneSaving(false);
+                    }
+                  }}
+                >
+                  {t('phoneNumberRequired.save', 'Save')}
+                </Button>
+              </Box>
+            ) : null}
             <Box
               sx={{
                 mb: 3,

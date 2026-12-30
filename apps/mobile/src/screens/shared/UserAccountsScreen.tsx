@@ -355,6 +355,7 @@ function UserAccountsScreenBase({
         mode={isStripeRail ? 'stripe' : 'mobile_money'}
         accountId={activeAccount?.id}
         isLocationAccount={!!activeAccount && !isLegacyWallet(activeAccount)}
+        needsAccountPhone={!String(me?.phone_number || '').trim()}
         onConfirm={async (amount, phoneE164, pin) => {
           if (!activeAccount) {
             return {

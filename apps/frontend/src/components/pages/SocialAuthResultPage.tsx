@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SocialSignupAddPhonePrompt } from '../auth/SocialSignupAddPhonePrompt';
 import { useNavigate } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useApiClient } from '../../hooks/useApiClient';
@@ -95,6 +96,8 @@ export const SocialAuthResultPage: React.FC = () => {
     initial.lastName || (initial.name || '').split(' ').slice(1).join(' ') || ''
   );
   const [countryCode, setCountryCode] = useState('CM');
+  const [addPhoneOpen, setAddPhoneOpen] = useState(false);
+  const [pendingReturnTo, setPendingReturnTo] = useState<string | null>(null);
   const [persona, setPersona] = useState<'client' | 'business' | 'agent'>(() =>
     intentToPersona(initial.intent)
   );
@@ -192,7 +195,13 @@ export const SocialAuthResultPage: React.FC = () => {
         acceptedTerms: true,
       });
       await getAccessToken({ refresh: true, force: true }).catch(() => null);
-      navigate(data?.returnTo || returnTo, { replace: true });
+      const next = data?.returnTo || returnTo;
+      if (data?.promptAddPhone) {
+        setPendingReturnTo(next);
+        setAddPhoneOpen(true);
+        return;
+      }
+      navigate(next, { replace: true });
     } catch (err: any) {
       setError(
         err?.response?.data?.error ||
@@ -206,6 +215,15 @@ export const SocialAuthResultPage: React.FC = () => {
   };
 
   return (
+    <>
+    <SocialSignupAddPhonePrompt
+      open={addPhoneOpen}
+      defaultCountry={countryCode}
+      onDone={() => {
+        setAddPhoneOpen(false);
+        navigate(pendingReturnTo || returnTo, { replace: true });
+      }}
+    />
     <Container maxWidth="sm" sx={{ py: { xs: 4, sm: 8 } }}>
       <Paper elevation={2} sx={{ p: { xs: 3, sm: 4 }, borderRadius: 3 }}>
         {status === 'link_required' || manualLinkMode ? (
@@ -457,6 +475,7 @@ export const SocialAuthResultPage: React.FC = () => {
         )}
       </Paper>
     </Container>
+    </>
   );
 };
 

@@ -30,6 +30,7 @@ import {
   postSignupStart,
 } from '../../services/publicAuthApi';
 import PublicCheckoutOtpStep, { type CheckoutOtpTarget } from './PublicCheckoutOtpStep';
+import { MobileSocialAuthButtons } from '../auth/MobileSocialAuthButtons';
 import type { VerificationMethod } from '../../types/checkout';
 import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
@@ -580,6 +581,14 @@ function PublicItemCheckoutSheetComponent({
                         'Almost there — verify your details to place your order and receive updates.'
                       )}
                 </Text>
+
+                <MobileSocialAuthButtons
+                  surface={sheetMode === 'login' ? 'login' : 'signup'}
+                  disabled={submitting}
+                  onBeforeStart={() =>
+                    auth.setPostAuthResumeForInventoryItem(inventoryItemId, quantity)
+                  }
+                />
 
                 {error ? (
                   <Text variant="bodySmall" style={{ color: colors.error.main, marginBottom: 8 }}>

@@ -25,6 +25,7 @@ import {
   type WizardStepId,
 } from './types';
 import { loadSignupDraft, useSignupDraft } from './useSignupDraft';
+import { useMarket } from '../../../contexts/MarketContext';
 
 function isValidEmailFormat(email: string): boolean {
   const s = email.trim();
@@ -177,6 +178,9 @@ export function useSignupWizard({
     [countries]
   );
 
+  const { selectedMarket, hydrated: marketHydrated } = useMarket();
+  const marketCountry = (selectedMarket?.countryCode || '').toUpperCase();
+
   useEffect(() => {
     if (!signupCountries.length) return;
     if (
@@ -185,8 +189,16 @@ export function useSignupWizard({
     ) {
       return;
     }
-    form.setValue('country', signupCountries[0].code, { shouldDirty: false });
-  }, [country, form, signupCountries]);
+    // Follow the country selected or detected in the header, not the first
+    // signup country in the list (which can be unrelated, e.g. Benin).
+    if (!marketHydrated) return;
+    const preferred = signupCountries.find(
+      (c) => c.code.toUpperCase() === marketCountry
+    );
+    form.setValue('country', (preferred ?? signupCountries[0]).code, {
+      shouldDirty: false,
+    });
+  }, [country, form, signupCountries, marketHydrated, marketCountry]);
 
   const countryConfig = useMemo(() => {
     const code = (country || '').toUpperCase();

@@ -7,10 +7,6 @@ export interface SocialProvidersStatus {
   apple: boolean;
 }
 
-export const PHONE_GATE_EVENT = 'rendasua:phone-gate-required';
-
-export type PhoneGateTrigger = 'order' | 'listing' | 'delivery';
-
 let cachedProvidersPromise: Promise<SocialProvidersStatus> | null = null;
 
 export function resetSocialProvidersCache(): void {
@@ -52,10 +48,4 @@ export function buildWebSocialStartUrl(input: {
   return `${base}/auth/social/start?${params.toString()}`;
 }
 
-export function dispatchPhoneGateRequired(trigger: PhoneGateTrigger): void {
-  if (typeof window === 'undefined') return;
-  window.dispatchEvent(
-    new CustomEvent(PHONE_GATE_EVENT, { detail: { trigger } })
-  );
-}
 

@@ -17,6 +17,7 @@ export type SocialAuthOutcome =
       idToken?: string;
       expiresIn: number;
       user: Record<string, unknown>;
+      promptAddPhone?: boolean;
     }
   | {
       status: 'link_required';

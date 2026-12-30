@@ -2951,7 +2951,7 @@
         "title": "Entreprise"
       }
     },
-    "phoneHelperShort": "Utilisé pour la vérification et le suivi des commandes.",
+    "phoneHelperShort": "Utilisé pour le suivi des commandes.",
     "haveReferralCode": "Vous avez un code de parrainage ?",
     "searchStoreAddress": "Rechercher l’adresse de votre boutique",
     "enterAddressManually": "Saisir l’adresse manuellement",
@@ -10530,7 +10530,7 @@
         "phoneCountryLabel": "Indicatif pays",
         "phoneLabel": "Numéro de téléphone",
         "phoneInvalid": "Veuillez saisir un numéro de téléphone valide.",
-        "phonePreview": "Nous utiliserons {{phone}} pour la vérification du compte et les mises à jour de commande.",
+        "phonePreview": "Nous utiliserons {{phone}} pour les mises à jour de commande.",
         "useEmailInstead": "Saisir un email à la place",
         "usePhoneInstead": "Saisir un numéro de téléphone à la place",
         "phoneAuthUnavailable": "La connexion par téléphone est actuellement indisponible. Veuillez utiliser l’email à la place.",
