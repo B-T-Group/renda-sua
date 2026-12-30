@@ -21,6 +21,7 @@ export const RENTAL_INSPECTION_OBJECT_LOCK_RETENTION_DAYS: number | undefined =
 export const RENTAL_INSPECTION_EVIDENCE_CORS_ORIGINS = [
   'https://rendasua.com',
   'https://www.rendasua.com',
+  'https://app.rendasua.com',
 ] as const;
 
 export const RENTAL_INSPECTION_EVIDENCE_CORS_METHODS = [

@@ -3,10 +3,10 @@ import type { KnowledgeLocale } from './types';
 const EN = `How shopping and food work on Rendasua:
 
 Separate product lanes (do not mix them):
-- Shop / Items — local goods that are neither cooked meals nor export-only listings. https://www.rendasua.com/items
-- Food — cooked restaurant meals and home-cook menus only. https://www.rendasua.com/foods
-- Exports — goods listed from Canada for export destinations (not local cart checkout). https://www.rendasua.com/exports — process details: exports topic
-- Rentals — date-based rentals (not cart checkout): https://www.rendasua.com/rentals — process details: rentals topic
+- Shop / Items — local goods that are neither cooked meals nor export-only listings. https://app.rendasua.com/items
+- Food — cooked restaurant meals and home-cook menus only. https://app.rendasua.com/foods
+- Exports — goods listed from Canada for export destinations (not local cart checkout). https://app.rendasua.com/exports — process details: exports topic
+- Rentals — date-based rentals (not cart checkout): https://app.rendasua.com/rentals — process details: rentals topic
 
 Priority shopping markets for guidance: Cameroon (CM), Gabon (GA), and Canada. Confirm live shopping coverage with list_supported_country_states. Other countries may be open to exports rather than full local shopping — use the exports topic; never invent shopping coverage.
 
@@ -36,10 +36,10 @@ Do not invent markets, fees, SLAs, or payment methods. Use country and payment t
 const FR = `Comment fonctionnent l'achat et la nourriture sur Rendasua :
 
 Voies produit séparées (ne les mélangez pas) :
-- Shop / Articles — biens locaux qui ne sont ni des plats cuisinés ni des listes export seules. https://www.rendasua.com/items
-- Food — plats de restaurant et menus de cuisiniers uniquement. https://www.rendasua.com/foods
-- Export — produits listés depuis le Canada pour les destinations d'export (pas de panier local). https://www.rendasua.com/exports — détails : sujet exports
-- Locations — locations par dates (pas le panier) : https://www.rendasua.com/rentals — détails : sujet rentals
+- Shop / Articles — biens locaux qui ne sont ni des plats cuisinés ni des listes export seules. https://app.rendasua.com/items
+- Food — plats de restaurant et menus de cuisiniers uniquement. https://app.rendasua.com/foods
+- Export — produits listés depuis le Canada pour les destinations d'export (pas de panier local). https://app.rendasua.com/exports — détails : sujet exports
+- Locations — locations par dates (pas le panier) : https://app.rendasua.com/rentals — détails : sujet rentals
 
 Marchés d'achat prioritaires pour guider : Cameroun (CM), Gabon (GA) et Canada. Confirmez la couverture d'achat live avec list_supported_country_states. D'autres pays peuvent être ouverts à l'export plutôt qu'à l'achat local complet — utilisez le sujet exports ; n'inventez pas de couverture d'achat.
 

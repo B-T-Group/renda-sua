@@ -730,7 +730,7 @@ export class BusinessReferralsService {
 
   private getPublicWebAppUrl(): string {
     return (
-      this.configService.get<string>('publicWebAppUrl') || 'https://rendasua.com'
+      this.configService.get<string>('publicAppUrl') || 'https://app.rendasua.com'
     ).replace(/\/$/, '');
   }
 }

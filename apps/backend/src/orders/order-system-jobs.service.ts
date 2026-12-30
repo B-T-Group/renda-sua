@@ -591,7 +591,7 @@ export class OrderSystemJobsService {
   ): Promise<void> {
     try {
       const publicWebAppUrl =
-        this.configService.get('publicWebAppUrl') || 'https://rendasua.com';
+        this.configService.get('publicAppUrl') || 'https://app.rendasua.com';
       const orderUrl = `${String(publicWebAppUrl).replace(/\/$/, '')}/orders/${orderId}`;
       const clientUser = order.client?.user;
       await this.notificationsService.sendOrderPaymentFailedPush({

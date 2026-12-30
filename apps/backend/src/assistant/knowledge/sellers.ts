@@ -20,7 +20,7 @@ Pause this store: on Orders, tap Pause store for this location only. Choose 15 m
 
 Location managers: the owner can invite a separate account to manage orders at one store. That manager sees only that store's orders, can confirm, prepare, chat, handle pickup no-shows and failed deliveries, and pause that store. Payouts, refunds the business chooses, cash reconciliation and team settings stay with the owner.
 
-Rendasua sells meals and other goods (clothes, phones, cosmetics, and more). Restaurants: https://www.rendasua.com/foods. Items: https://www.rendasua.com/items. More than 4,000 items are already listed. Rendasua started in Gabon and is growing in Cameroon. The live catalog is the public proof.
+Rendasua sells meals and other goods (clothes, phones, cosmetics, and more). Restaurants: https://app.rendasua.com/foods. Items: https://app.rendasua.com/items. More than 4,000 items are already listed. Rendasua started in Gabon and is growing in Cameroon. The live catalog is the public proof.
 
 How to start: download the Rendasua app, create your account, sign the contract in the app, then add your first products. The app guides each step. The team can check your account, walk you through setup, and run a test sale. Representatives in Douala and Yaoundé: +237 6 94 48 79 00. WhatsApp used in presentations: +1 514 706 7120. Email: tech@rendasua.com. App Store: https://apps.apple.com/ca/app/rendasua/id6760085423. Google Play: https://play.google.com/store/apps/details?id=com.rendasua.agent.
 
@@ -50,7 +50,7 @@ Mettre ce magasin en pause : dans Commandes, touchez Mettre le magasin en pause 
 
 Responsables d'emplacement : le propriétaire peut inviter un compte distinct pour gérer les commandes d'un magasin. Ce responsable voit seulement les commandes de ce magasin, peut confirmer, préparer, discuter, gérer les retraits non récupérés et les livraisons échouées, et mettre ce magasin en pause. Les paiements, les remboursements choisis par le commerce, le rapprochement d'espèces et les réglages d'équipe restent au propriétaire.
 
-Rendasua vend des repas et aussi d'autres articles (vêtements, téléphones, cosmétiques, etc.). Restaurants : https://www.rendasua.com/foods. Articles : https://www.rendasua.com/items. Plus de 4 000 articles sont déjà en ligne. Rendasua a commencé au Gabon et se développe au Cameroun. Le catalogue en ligne est la preuve publique.
+Rendasua vend des repas et aussi d'autres articles (vêtements, téléphones, cosmétiques, etc.). Restaurants : https://app.rendasua.com/foods. Articles : https://app.rendasua.com/items. Plus de 4 000 articles sont déjà en ligne. Rendasua a commencé au Gabon et se développe au Cameroun. Le catalogue en ligne est la preuve publique.
 
 Démarrage : téléchargez l'application Rendasua, créez votre compte, signez le contrat dans l'application, puis ajoutez vos premiers produits. L'application guide chaque étape. L'équipe peut vérifier votre compte, vous accompagner et faire une vente d'essai. Représentants à Douala et Yaoundé : +237 6 94 48 79 00. WhatsApp des présentations : +1 514 706 7120. Courriel : tech@rendasua.com. App Store : https://apps.apple.com/ca/app/rendasua/id6760085423. Google Play : https://play.google.com/store/apps/details?id=com.rendasua.agent.
 

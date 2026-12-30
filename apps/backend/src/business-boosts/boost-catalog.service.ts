@@ -70,7 +70,7 @@ export class BoostCatalogService {
       businessId,
       limit: PREVIEW_SCAN,
     });
-    const origin = this.config.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+    const origin = this.config.get('publicAppUrl', { infer: true }) || 'https://app.rendasua.com';
     return { products: pickPreviewProducts(res?.business_inventory ?? [], { origin, max: 10 }) };
   }
 }

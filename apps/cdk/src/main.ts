@@ -119,6 +119,7 @@ if (hasuraEc2Enabled) {
     );
     const hasuraDevCorsDefault = [
       'https://dev.rendasua.com',
+      'https://dev-app.rendasua.com',
       'http://localhost:4200',
       'http://127.0.0.1:4200',
       `https://${hasuraDevDomain}`,
@@ -144,6 +145,7 @@ if (hasuraEc2Enabled) {
     const hasuraProdCorsDefault = [
       'https://rendasua.com',
       'https://www.rendasua.com',
+      'https://app.rendasua.com',
       `https://${hasuraProdDomain}`,
     ].join(',');
     new HasuraEc2EnvironmentStack(app, 'HasuraEc2InfrastructureProd', {

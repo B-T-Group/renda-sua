@@ -107,8 +107,8 @@ export class FacebookCatalogFeedService {
   async buildCsv(): Promise<{ csv: string; rowCount: number }> {
     const inventories = await this.fetchEligibleInventories();
     const webOrigin =
-      this.configService.get<string>('publicWebAppUrl') ||
-      'https://rendasua.com';
+      this.configService.get<string>('publicAppUrl') ||
+      'https://app.rendasua.com';
     return buildFacebookCatalogCsvFromInventories({
       inventories,
       webOrigin,
