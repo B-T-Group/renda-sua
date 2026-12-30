@@ -67,7 +67,7 @@ const COPY = {
   ],
   "deleteTitle": [
     "Delete this draft?",
-    "Supprimer ce brouillon ?"
+    "Supprimer ce brouillon\u00a0?"
   ],
   "deleteBody": [
     "This can’t be undone.",
@@ -191,11 +191,11 @@ const COPY = {
   ],
   "agentNote": [
     "Agents get this on top of their 10% of Rendasua’s net profit.",
-    "Les agents le reçoivent en plus de leurs 10 % du bénéfice net de Rendasua."
+    "Les agents le reçoivent en plus de leurs 10\u00a0% du bénéfice net de Rendasua."
   ],
   "bizNote": [
     "Businesses get only this bonus, not the 10% commission.",
-    "Les commerces reçoivent uniquement ce bonus, pas la commission de 10 %."
+    "Les commerces reçoivent uniquement ce bonus, pas la commission de 10\u00a0%."
   ],
   "payoutNote": [
     "Paid to the referrer’s verified Mobile Money number. With no number, a withdrawal PIN or a failed transfer, it stays in their Rendasua wallet.",
@@ -347,7 +347,7 @@ const COPY = {
   ],
   "launchTitle": [
     "Launch this campaign?",
-    "Lancer cette campagne ?"
+    "Lancer cette campagne\u00a0?"
   ],
   "launchBody": [
     "About {{n}} people will be notified. Rendasua may pay out up to {{amount}}.",
@@ -363,7 +363,7 @@ const COPY = {
   ],
   "stopTitle": [
     "Stop this campaign now?",
-    "Arrêter cette campagne maintenant ?"
+    "Arrêter cette campagne maintenant\u00a0?"
   ],
   "stopBody": [
     "No new bonuses will be earned, including for referrals waiting for approval. Bonuses already approved are still paid. You can’t restart it.",
@@ -375,7 +375,7 @@ const COPY = {
   ],
   "sent": [
     "Announcement: {{push}} push sent, {{wa}} WhatsApp sent, {{failed}} WhatsApp failed ({{total}} people).",
-    "Annonce : {{push}} push envoyés, {{wa}} WhatsApp envoyés, {{failed}} WhatsApp en échec ({{total}} personnes)."
+    "Annonce\u00a0: {{push}} push envoyés, {{wa}} WhatsApp envoyés, {{failed}} WhatsApp en échec ({{total}} personnes)."
   ],
   "referrals": [
     "Referrals",
@@ -451,7 +451,7 @@ const COPY = {
   ],
   "approveTitle": [
     "Approve {{business}}?",
-    "Approuver {{business}} ?"
+    "Approuver {{business}}\u00a0?"
   ],
   "approveBody": [
     "{{amount}} will be paid to {{referrer}} now. This can’t be undone.",
@@ -463,7 +463,7 @@ const COPY = {
   ],
   "rejectTitle": [
     "Reject {{business}}?",
-    "Refuser {{business}} ?"
+    "Refuser {{business}}\u00a0?"
   ],
   "reason": [
     "Reason (shown to the referrer)",
@@ -572,6 +572,246 @@ const COPY = {
   "v_placeholder": [
     "Only {{amount}} and {{deadline}} can be used inside braces.",
     "Seuls {{amount}} et {{deadline}} peuvent être utilisés entre accolades."
+  ],
+  "reviewAction": [
+    "Review",
+    "Examiner"
+  ],
+  "viewAction": [
+    "View",
+    "Voir"
+  ],
+  "close": [
+    "Close",
+    "Fermer"
+  ],
+  "rv_category": [
+    "Category",
+    "Catégorie"
+  ],
+  "rv_location": [
+    "Location",
+    "Lieu"
+  ],
+  "rv_signedUp": [
+    "Signed up",
+    "Inscription"
+  ],
+  "rv_signed": [
+    "Signed",
+    "Signé"
+  ],
+  "rv_signedOn": [
+    "Signed {{date}}",
+    "Signé le {{date}}"
+  ],
+  "rv_unsigned": [
+    "Not signed",
+    "Non signé"
+  ],
+  "rv_code": [
+    "Referral code",
+    "Code de parrainage"
+  ],
+  "rv_items": [
+    "Approved items",
+    "Articles approuvés"
+  ],
+  "rv_store": [
+    "Open store page",
+    "Ouvrir la boutique"
+  ],
+  "rv_noStore": [
+    "Store page not public yet",
+    "Boutique pas encore publique"
+  ],
+  "rv_restaurant": [
+    "Restaurant",
+    "Restaurant"
+  ],
+  "rv_sell_items": [
+    "Sells items",
+    "Vente d’articles"
+  ],
+  "rv_rent_items": [
+    "Rents items",
+    "Location d’articles"
+  ],
+  "rv_both": [
+    "Sells and rents items",
+    "Vente et location d’articles"
+  ],
+  "rv_itemsTitle": [
+    "Items ({{n}})",
+    "Articles ({{n}})"
+  ],
+  "rv_itemsHelp": [
+    "Select a photo to enlarge it.",
+    "Sélectionnez une photo pour l’agrandir."
+  ],
+  "rv_noItems": [
+    "This business hasn’t added any items yet.",
+    "Ce commerce n’a encore ajouté aucun article."
+  ],
+  "rv_more": [
+    "Show more items",
+    "Afficher plus d’articles"
+  ],
+  "rv_client": [
+    "Client price",
+    "Prix client"
+  ],
+  "rv_net": [
+    "Business net",
+    "Net commerce"
+  ],
+  "rv_img1": [
+    "1 photo",
+    "1 photo"
+  ],
+  "rv_imgs": [
+    "{{n}} photos",
+    "{{n}} photos"
+  ],
+  "rv_noImg": [
+    "No photo",
+    "Aucune photo"
+  ],
+  "rv_hidden": [
+    "Hidden",
+    "Masqué"
+  ],
+  "rv_enlarge": [
+    "Enlarge photo of {{name}}",
+    "Agrandir la photo de {{name}}"
+  ],
+  "m_approved": [
+    "Approved",
+    "Approuvé"
+  ],
+  "m_pending": [
+    "Pending review",
+    "En attente"
+  ],
+  "m_ai_reviewing": [
+    "In AI review",
+    "Vérification IA"
+  ],
+  "m_proposal_pending": [
+    "Waiting on seller",
+    "En attente du vendeur"
+  ],
+  "m_draft": [
+    "Draft",
+    "Brouillon"
+  ],
+  "m_rejected": [
+    "Rejected",
+    "Refusé"
+  ],
+  "g_prev": [
+    "Previous photo",
+    "Photo précédente"
+  ],
+  "g_next": [
+    "Next photo",
+    "Photo suivante"
+  ],
+  "g_zoomIn": [
+    "Zoom in",
+    "Zoomer"
+  ],
+  "g_zoomOut": [
+    "Zoom out",
+    "Dézoomer"
+  ],
+  "g_count": [
+    "{{i}} of {{n}}",
+    "{{i}} sur {{n}}"
+  ],
+  "g_before": [
+    "Show photo before enhancement",
+    "Voir la photo avant retouche"
+  ],
+  "g_after": [
+    "Show enhanced photo",
+    "Voir la photo retouchée"
+  ],
+  "g_broken": [
+    "This photo can’t be displayed here.",
+    "Cette photo ne peut pas s’afficher ici."
+  ],
+  "g_open": [
+    "Open photo",
+    "Ouvrir la photo"
+  ],
+  "rv_decision_approved": [
+    "Approved",
+    "Approuvé"
+  ],
+  "rv_decision_rejected": [
+    "Rejected",
+    "Refusé"
+  ],
+  "rv_by": [
+    "by {{name}}",
+    "par {{name}}"
+  ],
+  "rv_wait": [
+    "You can approve once the contract is signed and {{n}} items are approved.",
+    "Vous pourrez approuver une fois le contrat signé et {{n}} articles approuvés."
+  ],
+  "rj_help": [
+    "Pick one or more reasons.",
+    "Choisissez un ou plusieurs motifs."
+  ],
+  "rj_note": [
+    "Note (optional)",
+    "Note (facultatif)"
+  ],
+  "rj_noteRequired": [
+    "Note (required if you pick no reason)",
+    "Note (obligatoire sans motif choisi)"
+  ],
+  "rj_warn": [
+    "{{referrer}} will be notified and will see these reasons and your note. The business isn’t notified. This can’t be undone.",
+    "{{referrer}} recevra une notification et verra ces motifs ainsi que votre note. Le commerce n’est pas averti. Cette action est définitive."
+  ],
+  "rj_confirm": [
+    "Reject referral",
+    "Refuser le parrainage"
+  ],
+  "rj_back": [
+    "Back to details",
+    "Retour aux détails"
+  ],
+  "sending": [
+    "Sending the announcement… {{total}} people so far.",
+    "Envoi de l’annonce en cours… {{total}} personnes pour l’instant."
+  ],
+  "rj_images_blurry": [
+    "Images blurry",
+    "Images floues"
+  ],
+  "rj_images_unclear": [
+    "Images not clear or not showing the product",
+    "Images peu claires ou ne montrant pas le produit"
+  ],
+  "rj_prices_off": [
+    "Prices don’t seem right",
+    "Les prix semblent incorrects"
+  ],
+  "rj_duplicate_or_fake": [
+    "Looks like a duplicate or fake business",
+    "Commerce en double ou fictif"
+  ],
+  "rj_self_referral": [
+    "Self-referral or same owner",
+    "Auto-parrainage ou même propriétaire"
+  ],
+  "rj_listing_rules": [
+    "Items don’t meet listing rules",
+    "Articles non conformes aux règles"
   ]
 } as const;
 
@@ -596,10 +836,10 @@ export function useBonusCopy(): { tr: Tr; lang: Lang } {
 export const WHATSAPP_PREVIEW = {
   "agent": {
     "en": "Earn {{1}} for every business you bring to Rendasua! Your network can pay off, {{2}}. 🚀\n\nKnow a shop, restaurant or seller who should be selling online? Invite them to Rendasua with your code *{{3}}*.\n\nThey sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve the business, you get *{{5}}* straight to your Mobile Money account.\n\n⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.\n\nUpdate Rendasua to the latest version, then tap below to see how it works.\n\nTerms apply. Reply STOP to opt out.",
-    "fr": "Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua ! Votre réseau peut vous rapporter, {{2}}. 🚀\n\nVous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne ? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.\n\nLe commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
+    "fr": "Gagnez {{1}} pour chaque commerce que vous amenez sur Rendasua\u00a0! Votre réseau peut vous rapporter, {{2}}. 🚀\n\nVous connaissez une boutique, un restaurant ou un vendeur qui devrait vendre en ligne\u00a0? Invitez ce commerce sur Rendasua avec votre code *{{3}}*.\n\nLe commerçant s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons le commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
   },
   "business": {
     "en": "Your business can earn {{1}} for every other business you bring to Rendasua, {{2}}! 🚀\n\nKnow a fellow shop owner, restaurant or supplier who should be selling online too? Recommend Rendasua and share your code *{{3}}*.\n\nThey sign up, sign their contract and add at least {{4}} items with clear photos. Once we approve their business, you get *{{5}}* straight to your Mobile Money account.\n\n⏳ All steps must be done by *{{6}}*. The bonus budget is limited, so don’t wait.\n\nUpdate Rendasua to the latest version, then tap below to see how it works.\n\nTerms apply. Reply STOP to opt out.",
-    "fr": "Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur Rendasua, {{2}} ! 🚀\n\nVous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne ? Recommandez-lui Rendasua et partagez votre code *{{3}}*.\n\nIl s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
+    "fr": "Votre commerce peut gagner {{1}} pour chaque autre commerce que vous amenez sur Rendasua, {{2}}\u00a0! 🚀\n\nVous connaissez un autre commerçant, restaurateur ou fournisseur qui devrait aussi vendre en ligne\u00a0? Recommandez-lui Rendasua et partagez votre code *{{3}}*.\n\nIl s’inscrit, signe son contrat et ajoute au moins {{4}} articles avec des photos nettes. Dès que nous validons son commerce, vous recevez *{{5}}* directement sur votre compte Mobile Money.\n\n⏳ Toutes les étapes doivent être terminées au plus tard le *{{6}}*. Le budget de l’offre est limité, n’attendez pas.\n\nMettez Rendasua à jour, puis touchez le bouton ci-dessous pour découvrir comment participer.\n\nConditions applicables. Répondez STOP pour vous désabonner."
   }
 };

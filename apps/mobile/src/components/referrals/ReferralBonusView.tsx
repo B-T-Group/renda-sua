@@ -11,6 +11,8 @@ import {
   bonusInitials,
   bonusLocale,
   bonusReasonKey,
+  bonusRejectionLines,
+  bonusRejectionText,
   bonusStepIndex,
   effectiveState,
   formatBonusAmount,
@@ -18,6 +20,7 @@ import {
   formatBonusShortDate,
   formatBonusTime,
   type BonusDetail,
+  type BonusPersona,
   type BonusReferral,
 } from '../../utils/referralBonus';
 
@@ -33,13 +36,17 @@ export interface ReferralBonusViewProps {
   onShare: () => void;
   onRemind: (referral: BonusReferral) => void;
   onEditPhone: () => void;
+  /** Persona the user is currently viewing the app as; agent-only commission copy is hidden in business mode. */
+  viewingAs?: BonusPersona;
 }
 
-function useCopy(detail: BonusDetail, now: number) {
+function useCopy(detail: BonusDetail, now: number, viewingAs?: BonusPersona) {
   const { t, i18n } = useTranslation();
   const c = detail.campaign;
   const locale = bonusLocale(i18n.language);
   const biz = c.persona === 'business';
+  // The API reports 'agent' whenever the user has an active agent row, even while they view the app as a business.
+  const showAgentCommission = c.persona === 'agent' && viewingAs !== 'business';
   const base: Vars = {
     amount: formatBonusAmount(c.amount, c.currency, locale),
     deadline: formatBonusDate(c.endsAt, c.timezone, locale),
@@ -51,7 +58,7 @@ function useCopy(detail: BonusDetail, now: number) {
   const tr = (key: string, vars?: Vars) => String(t('referralBonus.' + key, { ...base, ...vars }));
   const forWho = (key: string) => tr(biz ? key + 'Biz' : key);
   const items = (key: string) => tr(c.minItems === 1 ? key + 'One' : key);
-  return { t, tr, forWho, items, locale, biz, c, amount: String(base.amount), ...effectiveState(c, now) };
+  return { t, tr, forWho, items, locale, biz, showAgentCommission, c, amount: String(base.amount), ...effectiveState(c, now) };
 }
 type Copy = ReturnType<typeof useCopy>;
 
@@ -145,7 +152,7 @@ function Hero({ copy, now }: { copy: Copy; now: number }) {
             ? tr('startsOn', { date: formatBonusDate(c.startsAt, c.timezone, locale) })
             : tr('deadline')}
       </Body>
-      {c.persona === 'agent' ? (
+      {copy.showAgentCommission ? (
         <View style={[styles.row, styles.heroNote]} testID="bonus-agent-extra">
           <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
           <View style={styles.grow}><Body color="#FFFFFF">{tr('agentExtra')}</Body></View>
@@ -256,7 +263,8 @@ function statusOf(r: BonusReferral, copy: Copy): { title: string; body: string; 
   if (r.payoutStatus === 'wallet') return { title: tr('walletTitle'), body: tr('walletBody'), tone: 'good' };
   if (r.payoutStatus === 'processing') return { title: tr('processingTitle'), body: tr('processingBody'), tone: 'good' };
   if (r.stage === 'ineligible') {
-    return { title: tr('ineligibleTitle'), body: r.rejectionReason || String(t(bonusReasonKey(r.reason))), tone: 'bad' };
+    const why = bonusRejectionText(bonusRejectionLines(r, (k) => String(t(k))));
+    return { title: tr(r.reason === 'rejected' ? 'rejectedTitle' : 'ineligibleTitle'), body: why || String(t(bonusReasonKey(r.reason))), tone: 'bad' };
   }
   if (copy.state === 'ended') return { title: tr('missedTitle'), body: tr('missedBody'), tone: 'plain' };
   if (r.stage === 'contract') {
@@ -323,7 +331,7 @@ function ReferralCard({ r, copy, onRemind }: { r: BonusReferral; copy: Copy; onR
 export function ReferralBonusView(p: ReferralBonusViewProps) {
   const { colors } = useTheme();
   const { detail, now } = p;
-  const copy = useCopy(detail, now);
+  const copy = useCopy(detail, now, p.viewingAs);
   const { tr, forWho, c, state } = copy;
   const open = state !== 'ended';
   const hasReferrals = detail.referrals.length > 0;
@@ -333,7 +341,7 @@ export function ReferralBonusView(p: ReferralBonusViewProps) {
     [tr('q3'), tr(c.maxPerReferrer ? 'a3' : 'a3Open')],
     [tr('q4'), tr(copy.biz ? 'a4Biz' : 'a4', { country: String(copy.t(bonusCountryKey(c.countryCode))) })],
   ];
-  if (c.persona === 'agent') faqs.push([tr('q5'), tr('a5')]);
+  if (copy.showAgentCommission) faqs.push([tr('q5'), tr('a5')]);
 
   const how = open ? (
     <View style={{ gap: 12 }}>

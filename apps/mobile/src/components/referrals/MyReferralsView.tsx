@@ -10,6 +10,8 @@ import {
   bonusInitials,
   bonusLocale,
   bonusReasonKey,
+  bonusRejectionLines,
+  bonusRejectionText,
   formatBonusAmount,
   formatBonusDate,
   formatBonusShortDate,
@@ -189,7 +191,7 @@ function Referral({ r, c, copy }: { r: BonusHistoryReferral; c: BonusTerms; copy
         </View>
       ) : null}
       {outcome === 'rejected' || outcome === 'ineligible' ? (
-        <Body color={colors.text.primary}>{r.rejectionReason || String(copy.t(bonusReasonKey(r.reason)))}</Body>
+        <Body color={colors.text.primary}>{bonusRejectionText(bonusRejectionLines(r, (k) => String(copy.t(k)))) || String(copy.t(bonusReasonKey(r.reason)))}</Body>
       ) : null}
       {payout ? <PayoutNote r={r} c={c} copy={copy} status={payout} /> : null}
     </View>

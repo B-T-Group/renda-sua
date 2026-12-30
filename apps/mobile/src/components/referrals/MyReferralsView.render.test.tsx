@@ -59,6 +59,14 @@ describe('MyReferralsView', () => {
     expect(view.queryByText(/10\s?%/)).toBeNull();
   });
 
+  it('shows why a referral was not approved', async () => {
+    await i18n.changeLanguage('fr');
+    const [c1] = full.campaigns;
+    const rejected = { ...c1.referrals[4], rejectionReason: 'summary', rejectionCodes: ['images_blurry', 'prices_off'], rejectionNote: null };
+    const { view } = await show({ ...full, campaigns: [{ ...c1, referrals: [rejected] }] });
+    expect(view.getByText('• Images floues\n• Les prix semblent incorrects')).toBeTruthy();
+  });
+
   it('opens from the agent link', async () => {
     const onOpen = jest.fn();
     const view = await renderWithProviders(<ThemeProvider><MyReferralsLink onOpen={onOpen} /></ThemeProvider>);

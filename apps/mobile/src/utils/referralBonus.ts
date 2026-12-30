@@ -18,13 +18,18 @@ export interface BonusTerms {
 
 export type ActiveBonus = BonusTerms & { referralCode: string };
 
-export interface BonusReferral {
+export interface BonusRejection {
+  rejectionReason: string | null;
+  rejectionCodes?: string[];
+  rejectionNote?: string | null;
+}
+
+export interface BonusReferral extends BonusRejection {
   businessId: string;
   businessName: string;
   signedUpAt: string;
   stage: 'contract' | 'items' | 'review' | 'qualified' | 'ineligible';
   reason: string | null;
-  rejectionReason: string | null;
   contractSigned: boolean;
   approvedItems: number;
   payoutStatus: 'processing' | 'paid' | 'wallet' | null;
@@ -115,13 +120,29 @@ export const bonusCountryKey = (code: string) =>
 
 export const MY_REFERRALS_ROUTE = 'MyReferrals';
 
-export interface BonusHistoryReferral {
+export const BONUS_REJECTION_CODES = ['images_blurry', 'images_unclear', 'prices_off', 'duplicate_or_fake', 'self_referral', 'listing_rules'];
+
+/**
+ * Why a referral was not approved, in the app's language: one line per reason,
+ * then the reviewer's note. Falls back to the server's summary.
+ */
+export function bonusRejectionLines(r: BonusRejection, translate: (key: string) => string): string[] {
+  const codes = r.rejectionCodes ?? [];
+  const only = (text?: string | null) => (text?.trim() ? [text.trim()] : []);
+  if (!codes.length) return only(r.rejectionNote || r.rejectionReason);
+  if (!codes.every((c) => BONUS_REJECTION_CODES.includes(c))) return only(r.rejectionReason);
+  return [...codes.map((c) => translate('referralBonus.rj_' + c)), ...only(r.rejectionNote)];
+}
+
+export const bonusRejectionText = (lines: string[]) =>
+  lines.length > 1 ? lines.map((l) => '• ' + l).join('\n') : lines[0] ?? '';
+
+export interface BonusHistoryReferral extends BonusRejection {
   businessId: string;
   businessName: string;
   signedUpAt: string;
   outcome: 'approved' | 'rejected' | 'ineligible' | 'missed';
   reason: string | null;
-  rejectionReason: string | null;
   contractSigned: boolean;
   itemsDone: boolean;
   approvedItems: number | null;
