@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useAppDownloadBanner } from '../../hooks/useAppDownloadBanner';
+import { useMobileBottomBar } from '../../hooks/useMobileBottomBar';
 import { APP_STORE_URL, PLAY_STORE_URL, useAppStoreLinks } from '../../hooks/useAppStoreLinks';
 import { useTrackSiteEvent, SITE_EVENT_INVENTORY_BROWSE_MORE_CLICK } from '../../hooks/useTrackSiteEvent';
 
@@ -16,6 +17,7 @@ const StickyDownloadBar: React.FC = () => {
   const { detectedOS } = useAppStoreLinks();
   const { trackSiteEvent } = useTrackSiteEvent();
   const [scrolled, setScrolled] = useState(false);
+  const bannerRef = useMobileBottomBar('banner');
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 200);
@@ -37,6 +39,7 @@ const StickyDownloadBar: React.FC = () => {
   return (
     <Slide direction="up" in={visible} mountOnEnter unmountOnExit>
       <Box
+        ref={bannerRef}
         sx={{
           position: 'fixed',
           bottom: 0,
