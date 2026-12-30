@@ -1,3 +1,4 @@
+import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -89,7 +90,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
 
   const handleOutcome = async (outcome: SocialAuthOutcome) => {
     if (outcome.status === 'signed_in') {
-      if (outcome.promptAddPhone) setAddPhoneOpen(true);
+      if (outcome.promptAddPhone) markSocialAddPhonePrompt();
       await auth.applySocialSessionTokens({
         accessToken: outcome.accessToken,
         refreshToken: outcome.refreshToken,

@@ -13,3 +13,24 @@ export function subscribePhoneNumberRequired(listener: Listener): () => void {
     listeners.delete(listener);
   };
 }
+
+let pendingSocialAddPhone = false;
+const socialListeners = new Set<() => void>();
+
+export function markSocialAddPhonePrompt(): void {
+  pendingSocialAddPhone = true;
+  socialListeners.forEach((listener) => listener());
+}
+
+export function consumeSocialAddPhonePrompt(): boolean {
+  const pending = pendingSocialAddPhone;
+  pendingSocialAddPhone = false;
+  return pending;
+}
+
+export function subscribeSocialAddPhonePrompt(listener: () => void): () => void {
+  socialListeners.add(listener);
+  return () => {
+    socialListeners.delete(listener);
+  };
+}

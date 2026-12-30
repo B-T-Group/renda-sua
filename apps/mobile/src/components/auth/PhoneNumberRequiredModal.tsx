@@ -3,7 +3,11 @@ import { Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { agentApi } from '../../services/agentApi';
-import { subscribePhoneNumberRequired } from '../../utils/phoneNumberRequiredEvents';
+import {
+  consumeSocialAddPhonePrompt,
+  subscribePhoneNumberRequired,
+  subscribeSocialAddPhonePrompt,
+} from '../../utils/phoneNumberRequiredEvents';
 
 export function PhoneNumberRequiredModal() {
   const { i18n } = useTranslation();
@@ -13,16 +17,29 @@ export function PhoneNumberRequiredModal() {
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [optional, setOptional] = useState(false);
 
   useEffect(
     () =>
       subscribePhoneNumberRequired((next) => {
         setAction(next);
+        setOptional(false);
         setError(null);
         setVisible(true);
       }),
     []
   );
+
+  useEffect(() => {
+    const openIfPending = () => {
+      if (!consumeSocialAddPhonePrompt()) return;
+      setOptional(true);
+      setError(null);
+      setVisible(true);
+    };
+    openIfPending();
+    return subscribeSocialAddPhonePrompt(openIfPending);
+  }, []);
 
   const save = async () => {
     const trimmed = phone.trim();
@@ -60,7 +77,11 @@ export function PhoneNumberRequiredModal() {
             {isFr ? 'Ajoutez votre numéro de téléphone' : 'Add your phone number'}
           </Text>
           <Text style={styles.body}>
-            {action === 'withdrawal'
+            {optional
+              ? isFr
+                ? 'Facultatif. Votre numéro sert aux mises à jour de commande. Vous pouvez passer cette étape.'
+                : 'Optional. Your number is used for order updates. You can skip this step.'
+              : action === 'withdrawal'
               ? isFr
                 ? 'Ajoutez un numéro de téléphone pour demander un retrait. Aucun code SMS n’est requis.'
                 : 'Add a phone number to request a withdrawal. No SMS code is required.'
@@ -79,7 +100,7 @@ export function PhoneNumberRequiredModal() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.row}>
             <Pressable onPress={() => setVisible(false)} disabled={busy}>
-              <Text>{isFr ? 'Annuler' : 'Cancel'}</Text>
+              <Text>{optional ? (isFr ? 'Passer' : 'Skip') : isFr ? 'Annuler' : 'Cancel'}</Text>
             </Pressable>
             <Pressable onPress={() => void save()} disabled={busy}>
               <Text style={styles.save}>{isFr ? 'Enregistrer' : 'Save'}</Text>
