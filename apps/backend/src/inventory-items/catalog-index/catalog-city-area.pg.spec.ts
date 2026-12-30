@@ -264,11 +264,11 @@ const origins: {
             { country: 'CM', origin, limit: 1, diversify: false },
           ])
         )[0].result.rows[0][0];
-      // About 3 km away: bonus about 14.1. The Douala rival never gets a bonus.
+      // About 3 km away: bonus about 3.76 (up to 4). The Douala rival never gets a bonus.
       await set(l.id, 20e6);
-      await set(rival.id, 20e6 + 14e6);
+      await set(rival.id, 20e6 + 3.5e6);
       expect(await first()).toBe(l.id);
-      await set(rival.id, 20e6 + 15e6);
+      await set(rival.id, 20e6 + 4e6);
       expect(await first()).toBe(rival.id);
     });
 
@@ -313,9 +313,9 @@ const origins: {
           ])
         )[0].result.rows[0][0];
       await set(l.id, 20e6);
-      await set(rival.id, 20e6 + 13e6);
+      await set(rival.id, 20e6 + 3.4e6);
       expect(await first()).toBe(l.id);
-      await set(rival.id, 20e6 + 15e6);
+      await set(rival.id, 20e6 + 4e6);
       expect(await first()).toBe(rival.id);
     });
   }
