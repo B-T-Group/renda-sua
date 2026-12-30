@@ -44,7 +44,8 @@ import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
 import RememberBrowseLane from '../components/routing/RememberBrowseLane';
 import SmartHome from '../components/routing/SmartHome';
-import { isAppHomeEntry, isMarketingPath } from '../utils/marketingRoutes';
+import { getSiteHostRole } from '../utils/siteHosts';
+import CrossHostRedirect from '../components/routing/CrossHostRedirect';
 import SmartOrders from '../components/routing/SmartOrders';
 import { useAgentLocationTracker } from '../hooks/useAgentLocationTracker';
 import { useAgentLocationConsent } from '../hooks/useAgentLocationConsent';
@@ -114,20 +115,21 @@ function App() {
     }
   }, [completeOnboarding, refetch]);
 
+  const hostRole = getSiteHostRole();
+  // Marketing host: always the guest homepage chrome, the session is not read.
   const isHomePage =
-    location.pathname === '/' &&
-    !isAppHomeEntry(location.pathname, location.search);
+    location.pathname === '/' && (hostRole === 'marketing' || !isAuthenticated);
   const isSignupPage = location.pathname === '/signup';
   // Standalone print page: no site chrome, so nothing covers the poster or its QR.
   const isStorePosterPage = isStorePosterRoute(location.pathname);
 
   // Determine which bottom nav should be visible (only one at a time)
   const earnFlowCovering = useAgentEarnFlowCovering();
-  const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering && !isStorePosterPage;
-  const showClientBottomNav = userType === 'client' && isMobile && !isStorePosterPage;
+  const showAgentBottomNav = hostRole !== 'marketing' && userType === 'agent' && isMobile && !earnFlowCovering && !isStorePosterPage;
+  const showClientBottomNav = hostRole !== 'marketing' && userType === 'client' && isMobile && !isStorePosterPage;
   // Suppress guest bottom nav on homepage (it competes with the scroll story) and on /signup
   // (the chooser already has a log-in link; an 80px nav would push the four goals off a small phone).
-  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage && !isSignupPage && !isStorePosterPage;
+  const showGuestBottomNav = (hostRole === 'marketing' || !isAuthenticated) && isMobile && !isHomePage && !isSignupPage && !isStorePosterPage;
   const hasMobileBottomNav =
     showAgentBottomNav || showClientBottomNav || showGuestBottomNav;
   const whatsappBottomOffset = hasMobileBottomNav ? 92 : 24;
@@ -196,7 +198,7 @@ function App() {
     if (path.startsWith('/auth/')) {
       return;
     }
-    if (isMarketingPath(path) && !isAppHomeEntry(path, location.search)) {
+    if (hostRole === 'marketing') {
       return;
     }
     navigate('/select-persona', { replace: true });
@@ -285,6 +287,7 @@ function App() {
             <Suspense fallback={<RouteSuspenseFallback />}>
               <AgentContractLock>
               <RememberBrowseLane />
+              <CrossHostRedirect />
               <Routes>
             <Route path="/" element={<SmartHome />} />
             {/* Legacy marketing page — redirect to homepage */}
@@ -297,7 +300,7 @@ function App() {
             <Route path="/become-a-delivery-agent" element={<LazyPages.AgentLandingPage />} />
             <Route
               path="/auth/login"
-              element={<Navigate to={isAuthenticated ? '/?openApp=1' : '/'} replace />}
+              element={<Navigate to="/" replace />}
             />
             <Route path="/auth/otp" element={<LazyPages.OtpAuthPage />} />
             <Route path="/auth/social-result" element={<SocialAuthResultPage />} />
@@ -1406,15 +1409,12 @@ function App() {
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}
-          isSignedIn={isAuthenticated}
+          isSignedIn={hostRole !== 'marketing' && isAuthenticated}
         />
 
         {/* Agent Onboarding - Forces onboarding for agents who haven't completed it */}
         <AgentOnboardingModal
-          open={
-            agentNeedsOnboarding &&
-            !(isMarketingPath(location.pathname) && !isAppHomeEntry(location.pathname, location.search))
-          }
+          open={agentNeedsOnboarding && hostRole !== 'marketing'}
           onComplete={handleOnboardingComplete}
           loading={onboardingLoading}
         />
@@ -1428,7 +1428,7 @@ function App() {
 
         <StorePickupReminderOverlay />
         <OrderReadyReminderOverlay />
-        <RoleIntroGate isAuthenticated={isAuthenticated} />
+        <RoleIntroGate isAuthenticated={hostRole !== 'marketing' && isAuthenticated} />
         {/* Hidden on /signup: after the intro, leftover scroll made this "Open in App"
             bar appear and cover Rent / Agent on small phones. */}
         {!isSignupPage && !isStorePosterPage && <StickyDownloadBar />}

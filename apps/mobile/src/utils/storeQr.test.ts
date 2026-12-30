@@ -4,7 +4,7 @@ import { storePosterWebUrl, storeWebUrl } from './storeWebUrl';
 
 describe('storeQr', () => {
   it('encodes a store link into a square QR matrix with finder patterns', () => {
-    const m = qrMatrix('https://rendasua.com/store/7c9e6a2f-3b41-4d58-9a0e-5f2d1b8c4e73');
+    const m = qrMatrix('https://app.rendasua.com/store/7c9e6a2f-3b41-4d58-9a0e-5f2d1b8c4e73');
     expect(m.length).toBeGreaterThanOrEqual(21);
     expect(m.every((row) => row.length === m.length)).toBe(true);
     // Top-left finder pattern: dark 7x7 ring with a light ring inside.
@@ -35,17 +35,17 @@ describe('storeQr', () => {
   });
 
   it('shortens long links for display', () => {
-    expect(shortStoreLink('https://rendasua.com/store/abc')).toBe('rendasua.com/store/abc');
-    expect(shortStoreLink('https://rendasua.com/store/7c9e6a2f-3b41-4d58-9a0e')).toMatch(/…$/);
+    expect(shortStoreLink('https://app.rendasua.com/store/abc')).toBe('app.rendasua.com/store/abc');
+    expect(shortStoreLink('https://app.rendasua.com/store/7c9e6a2f-3b41-4d58-9a0e')).toMatch(/…$/);
   });
 
   it('points the poster outside /store/* and follows the API environment', () => {
     expect(storePosterWebUrl('loc-1', 'https://prod.api.rendasua.com/api')).toBe(
-      'https://rendasua.com/store-poster/loc-1'
+      'https://app.rendasua.com/store-poster/loc-1'
     );
     expect(storePosterWebUrl('loc-1', 'https://dev.api.rendasua.com/api')).toBe(
-      'https://dev.rendasua.com/store-poster/loc-1'
+      'https://dev-app.rendasua.com/store-poster/loc-1'
     );
-    expect(storeWebUrl('loc-1', 'https://prod.api.rendasua.com/api')).toBe('https://rendasua.com/store/loc-1');
+    expect(storeWebUrl('loc-1', 'https://prod.api.rendasua.com/api')).toBe('https://app.rendasua.com/store/loc-1');
   });
 });

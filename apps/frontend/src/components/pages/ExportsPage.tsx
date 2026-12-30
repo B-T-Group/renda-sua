@@ -183,12 +183,12 @@ const ExportsPage: React.FC = () => {
           'exportCatalog.seoDescription',
           'Browse verified goods available for cross-border export on Rendasua. Submit product interest and connect directly with export sellers.'
         )}
-        canonical="https://rendasua.com/exports"
+        canonical="https://app.rendasua.com/exports"
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: intoTitle,
-          url: 'https://rendasua.com/exports',
+          url: 'https://app.rendasua.com/exports',
         }}
       />
       <Box

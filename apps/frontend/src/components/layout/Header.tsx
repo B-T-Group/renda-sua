@@ -51,8 +51,13 @@ import {
 } from '../../contexts/UserProfileContext';
 import { PERSONA_HEADER_COLORS } from '../../constants/personaTheme';
 import LoginHeaderButton from '../auth/LoginHeaderButton';
-import { useMarketingCta } from '../../hooks/useMarketingCta';
-import { isMarketingPath } from '../../utils/marketingRoutes';
+import {
+  APP_SIGN_IN_PATH,
+  APP_SIGN_UP_PATH,
+  appHref,
+  getSiteHostRole,
+  marketingHref,
+} from '../../utils/siteHosts';
 import SignupHeaderButton from '../auth/SignupHeaderButton';
 import LogoutButton from '../auth/LogoutButton';
 import LanguageSwitcher from '../common/LanguageSwitcher';
@@ -107,6 +112,13 @@ export interface HeaderProps {
   assistantEntry?: HeaderAssistantEntry;
 }
 
+/** Router link, or a plain anchor when the target is on the other host. */
+function navLinkProps(path: string) {
+  return /^https?:\/\//.test(path)
+    ? { component: 'a' as const, href: path }
+    : { component: RouterLink, to: path };
+}
+
 const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const {
     isAuthenticated: hasSession,
@@ -115,7 +127,10 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     logout,
   } = useSessionAuth();
   const trackAssistantEntry = useAssistantLauncherAnalytics(hasSession);
-  const isAuthenticated = hasSession || !isSessionReady;
+  // The marketing host never reads the session: it always shows the guest header.
+  const onMarketingHost = getSiteHostRole() === 'marketing';
+  const isAuthenticated =
+    !onMarketingHost && (hasSession || !isSessionReady);
   const showBlogLink = useBlogHasArticles();
   const {
     userType,
@@ -135,7 +150,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   });
   const { enqueueSnackbar } = useSnackbar();
   const { t } = useTranslation();
-  const marketingCta = useMarketingCta();
 
   const personaLabel = (p: UserType) => {
     switch (p) {
@@ -181,17 +195,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const authMobileBreakpoint = theme.breakpoints.down('md');
   const isMobile = useMediaQuery(isAuthenticated ? authMobileBreakpoint : guestMobileBreakpoint);
   const isGuestDesktop = !isMobile && !isAuthenticated;
-  // Marketing pages add a dashboard action to the signed-in header.
-  // Keep business navigation fully visible on a separate row until 1280px.
-  const isSmallDesktop = useMediaQuery(
-    '(min-width:900px) and (max-width:1279.95px)'
-  );
-  const isBusinessMarketingTwoRow =
-    !isMobile &&
-    isAuthenticated &&
-    userType === 'business' &&
-    isMarketingPath(location.pathname) &&
-    isSmallDesktop;
   const marketCatalogContext = catalogContextFromPath(location.pathname);
   const marketLane = activeBrowseLane(location.pathname, marketCatalogContext);
 
@@ -505,8 +508,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const DrawerNavItem = ({ item }: { item: NavItem }) => (
     <ListItem disablePadding>
       <ListItemButton
-        component={RouterLink}
-        to={item.path}
+        {...navLinkProps(item.path)}
         onClick={handleDrawerToggle}
         selected={isActiveRoute(item.path)}
         sx={{
@@ -538,8 +540,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     showIcon?: boolean;
   }) => (
     <Button
-      component={RouterLink}
-      to={item.path}
+      {...navLinkProps(item.path)}
       startIcon={showIcon ? item.icon : undefined}
       sx={{
         color: '#ffffff',
@@ -712,17 +713,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
         {isAuthenticated && (
           <>
             <Divider sx={{ my: 2 }} />
-            {isMarketingPath(location.pathname) && (
-              <DrawerNavItem
-                item={{
-                  label:
-                    marketingCta.dashboard?.label ??
-                    t('common.dashboard', 'Dashboard'),
-                  path: marketingCta.dashboard?.to ?? '/?openApp=1',
-                  icon: <Dashboard />,
-                }}
-              />
-            )}
             <ListItem disablePadding>
               <ListItemButton
                 component={RouterLink}
@@ -807,8 +797,8 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               ))}
             <DrawerNavItem
               item={{
-                label: t('marketingAccount.aboutRendasua', 'About Rendasua'),
-                path: '/',
+                label: t('nav.aboutRendasua', 'About Rendasua'),
+                path: marketingHref('/'),
                 icon: <InfoOutlined />,
               }}
             />
@@ -841,14 +831,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
         justifyContent: 'center',
         mx: 2,
         overflow: 'hidden',
-        ...(isBusinessMarketingTwoRow
-          ? {
-              justifyContent: 'flex-start',
-              mx: 0,
-              overflow: 'visible',
-              flexWrap: 'wrap',
-            }
-          : {}),
       }}
     >
       {getMainNavigationItems().map((item) => (
@@ -918,16 +900,13 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
           >
             {/* Logo Section */}
             <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-              <RouterLink
-                to={marketingCta.dashboard?.to ?? '/'}
-                style={{ textDecoration: 'none' }}
-              >
+              <RouterLink to="/" style={{ textDecoration: 'none' }}>
                 <Logo variant="compact" color="white" size="small" />
               </RouterLink>
             </Box>
 
             {/* Authenticated desktop navigation; separate row on smaller marketing viewports. */}
-            {!isMobile && isAuthenticated && !isBusinessMarketingTwoRow && authenticatedNavigation}
+            {!isMobile && isAuthenticated && authenticatedNavigation}
 
             {/* Right Section */}
             <Stack
@@ -1068,30 +1047,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                   </Badge>
                 </IconButton>
               )}
-
-              {hasSession &&
-                marketingCta.dashboard &&
-                isMarketingPath(location.pathname) &&
-                !isMobile && (
-                  <Button
-                    component={RouterLink}
-                    to={marketingCta.dashboard.to}
-                    variant="contained"
-                    disableElevation
-                    data-testid="marketing-header-dashboard"
-                    sx={{
-                      bgcolor: '#ffffff',
-                      color: theme.palette.primary.dark,
-                      borderRadius: 0,
-                      fontWeight: 700,
-                      textTransform: 'none',
-                      whiteSpace: 'nowrap',
-                      '&:hover': { bgcolor: 'grey.100' },
-                    }}
-                  >
-                    {marketingCta.dashboard.label}
-                  </Button>
-                )}
 
               {isAuthenticated ? (
                 <>
@@ -1323,15 +1278,14 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                     <Divider />
 
                     <MenuItem
-                      component={RouterLink}
-                      to="/"
+                      {...navLinkProps(marketingHref('/'))}
                       onClick={handleUserMenuClose}
                       sx={{ py: 1.5 }}
                     >
                       <ListItemIcon>
                         <InfoOutlined fontSize="small" />
                       </ListItemIcon>
-                      {t('marketingAccount.aboutRendasua', 'About Rendasua')}
+                      {t('nav.aboutRendasua', 'About Rendasua')}
                     </MenuItem>
 
                     <MenuItem onClick={handleUserMenuClose}>
@@ -1397,8 +1351,64 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                       {t('nav.downloadApp', 'Download App')}
                     </Button>
                   )}
-                  <SignupHeaderButton inverted compact={isMobile} />
-                  <LoginHeaderButton inverted compact={isMobile} />
+                  {onMarketingHost ? (
+                    <>
+                      <Button
+                        component="a"
+                        href={appHref(APP_SIGN_UP_PATH)}
+                        variant="outlined"
+                        size={isMobile ? 'small' : 'medium'}
+                        data-testid="marketing-header-signup"
+                        sx={{
+                          color: '#ffffff',
+                          borderColor: 'rgba(255,255,255,0.8)',
+                          borderRadius: 0,
+                          px: isMobile ? { xs: 0.75, sm: 1 } : { xs: 2, sm: 3 },
+                          py: isMobile ? 0.5 : 1,
+                          fontSize: isMobile ? '0.75rem' : '1rem',
+                          fontWeight: 600,
+                          lineHeight: 1.2,
+                          textTransform: 'none',
+                          whiteSpace: 'nowrap',
+                          '&:hover': {
+                            borderColor: '#ffffff',
+                            backgroundColor: 'rgba(255,255,255,0.08)',
+                          },
+                        }}
+                      >
+                        {t('nav.createAccount', 'Sign up')}
+                      </Button>
+                      <Button
+                        component="a"
+                        href={appHref(APP_SIGN_IN_PATH)}
+                        variant="text"
+                        size="medium"
+                        data-testid="marketing-header-signin"
+                        sx={{
+                          color: 'rgba(255,255,255,0.92)',
+                          borderRadius: 0,
+                          px: { xs: 1.25, sm: 1.5 },
+                          py: 0.75,
+                          fontSize: isMobile ? '0.85rem' : '0.95rem',
+                          fontWeight: 600,
+                          textTransform: 'none',
+                          whiteSpace: 'nowrap',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255,255,255,0.08)',
+                            textDecoration: 'underline',
+                            textUnderlineOffset: '3px',
+                          },
+                        }}
+                      >
+                        {t('auth.signIn', 'Sign In')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <SignupHeaderButton inverted compact={isMobile} />
+                      <LoginHeaderButton inverted compact={isMobile} />
+                    </>
+                  )}
                 </Stack>
               )}
 
@@ -1420,57 +1430,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               )}
             </Stack>
           </Toolbar>
-          {isMobile &&
-            hasSession &&
-            marketingCta.dashboard &&
-            isMarketingPath(location.pathname) && (
-              <Box
-                sx={{
-                  px: 2,
-                  py: 1,
-                  borderTop: '1px solid rgba(255, 255, 255, 0.12)',
-                }}
-              >
-                <Button
-                  fullWidth
-                  component={RouterLink}
-                  to={marketingCta.dashboard.to}
-                  variant="contained"
-                  disableElevation
-                  size="small"
-                  data-testid="marketing-header-dashboard-mobile"
-                  sx={{
-                    bgcolor: '#ffffff',
-                    color: theme.palette.primary.dark,
-                    borderRadius: 0,
-                    fontWeight: 700,
-                    textTransform: 'none',
-                    minHeight: 40,
-                    '&:hover': { bgcolor: 'grey.100' },
-                  }}
-                >
-                  {marketingCta.dashboard.label}
-                </Button>
-              </Box>
-            )}
-
-          {isBusinessMarketingTwoRow && (
-            <Toolbar
-              component="nav"
-              disableGutters
-              sx={{
-                minHeight: { xs: 40, md: 42 },
-                px: { xs: 2, md: 4 },
-                display: 'flex',
-                alignItems: 'center',
-                borderTop: '1px solid rgba(255, 255, 255, 0.12)',
-                backgroundColor: 'rgba(0, 0, 0, 0.15)',
-              }}
-            >
-              {authenticatedNavigation}
-            </Toolbar>
-          )}
-
           {isGuestDesktop && (
             <Toolbar
               disableGutters

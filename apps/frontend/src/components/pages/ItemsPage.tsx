@@ -945,12 +945,12 @@ const ItemsPage: React.FC = () => {
         title={t('seo.public-items.title', 'Browse Local Products Near You — Rendasua')}
         description={t('seo.public-items.description', 'Shop live products from verified local businesses on Rendasua. Pay with Mobile Money, card, or Cash at Pickup and track delivery live.')}
         keywords={t('seo.public-items.keywords')}
-        canonical="https://rendasua.com/items"
+        canonical="https://app.rendasua.com/items"
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: t('seo.public-items.title', 'Browse Local Products Near You — Rendasua'),
-          url: 'https://rendasua.com/items',
+          url: 'https://app.rendasua.com/items',
         }}
       />
 

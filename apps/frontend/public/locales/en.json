@@ -8017,7 +8017,9 @@
     },
     "pricing": "Pricing",
     "home": "Home",
-    "manageRecipients": "Saved recipients"
+    "manageRecipients": "Saved recipients",
+    "aboutRendasua": "About Rendasua",
+    "createAccount": "Sign up"
   },
   "orderActions": {
     "cancelShort": "Cancel",
@@ -13775,15 +13777,5 @@
     "useAnyway": "Use anyway",
     "unsupported": "This file type isn’t supported. Please use a JPEG, PNG or WebP photo.",
     "replaceFailed": "Couldn’t replace this photo. Please try again."
-  },
-  "marketingAccount": {
-    "goToDashboard": "Go to my dashboard",
-    "goToMarketplace": "Go to the marketplace",
-    "goToAgentDashboard": "Go to my agent dashboard",
-    "completeProfile": "Complete my profile",
-    "chooseAccount": "Choose my account",
-    "openBusiness": "Open a store with my account",
-    "becomeAgent": "Become a delivery agent",
-    "aboutRendasua": "About Rendasua"
   }
 }

@@ -8,7 +8,7 @@
  * Rendasua host (or the `rendasua://` scheme) and the path must be a store path.
  */
 
-export const RENDASUA_QR_HOSTS = ['rendasua.com', 'www.rendasua.com', 'dev.rendasua.com'];
+export const RENDASUA_QR_HOSTS = ['rendasua.com', 'www.rendasua.com', 'dev.rendasua.com', 'app.rendasua.com', 'dev-app.rendasua.com'];
 
 const STORE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 

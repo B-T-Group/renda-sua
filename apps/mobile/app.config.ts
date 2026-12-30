@@ -16,7 +16,7 @@ const defaultsByEnv = {
     auth0ClientId: 'aIAEhMVPX6ENAdVU2gzZguYJYhlp2xCM',
     auth0Audience: 'https://rendasua-prod.ca.auth0.com/api/v2/',
     /** Public web origin for `/items/:id/seo` share links (override with EXPO_PUBLIC_WEB_APP_ORIGIN). */
-    webAppOrigin: 'https://rendasua.com',
+    webAppOrigin: 'https://app.rendasua.com',
   },
   dev: {
     apiUrl: 'https://dev.api.rendasua.com/api',

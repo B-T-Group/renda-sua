@@ -14,8 +14,8 @@ jest.mock('expo-web-browser', () => ({
 const params = {
   locationId: 'loc-1',
   locationName: 'Morrey Market',
-  storeUrl: 'https://dev.rendasua.com/store/loc-1',
-  posterUrl: 'https://dev.rendasua.com/store-poster/loc-1',
+  storeUrl: 'https://dev-app.rendasua.com/store/loc-1',
+  posterUrl: 'https://dev-app.rendasua.com/store-poster/loc-1',
 };
 
 async function renderPoster() {
@@ -60,7 +60,7 @@ describe('BusinessStorePosterScreen (EN)', () => {
     expect(screen.getByTestId('store-poster-label')).toHaveTextContent('Table & 4');
     await fireEvent.press(screen.getByTestId('store-poster-print'));
     expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(
-      'https://dev.rendasua.com/store-poster/loc-1?label=Table%20%26%204'
+      'https://dev-app.rendasua.com/store-poster/loc-1?label=Table%20%26%204'
     );
 
     await fireEvent.changeText(input, '12345678901234567890');
@@ -69,14 +69,14 @@ describe('BusinessStorePosterScreen (EN)', () => {
     await fireEvent.changeText(input, '   ');
     expect(screen.queryByTestId('store-poster-label')).toBeNull();
     await fireEvent.press(screen.getByTestId('store-poster-print'));
-    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith('https://dev.rendasua.com/store-poster/loc-1');
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith('https://dev-app.rendasua.com/store-poster/loc-1');
   });
 
   it('opens the printable web poster from "Print or save as PDF"', async () => {
     await renderPoster();
     expect(screen.getByText('Print or save as PDF')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('store-poster-print'));
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://dev.rendasua.com/store-poster/loc-1');
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://dev-app.rendasua.com/store-poster/loc-1');
   });
 
   it('shares the store link from "Share link"', async () => {
@@ -86,8 +86,8 @@ describe('BusinessStorePosterScreen (EN)', () => {
     await fireEvent.press(screen.getByTestId('store-poster-share'));
     expect(share).toHaveBeenCalledTimes(1);
     const arg = share.mock.calls[0][0] as { message: string; url: string };
-    expect(arg.url).toBe('https://dev.rendasua.com/store/loc-1');
-    expect(arg.message).toBe('Check out Morrey Market on Rendasua: https://dev.rendasua.com/store/loc-1');
+    expect(arg.url).toBe('https://dev-app.rendasua.com/store/loc-1');
+    expect(arg.message).toBe('Check out Morrey Market on Rendasua: https://dev-app.rendasua.com/store/loc-1');
   });
 });
 

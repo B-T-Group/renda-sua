@@ -1,4 +1,3 @@
-import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { ArrowForward } from '@mui/icons-material';
 import { Button, Stack } from '@mui/material';
 import React from 'react';
@@ -49,7 +48,6 @@ const SectionCTA: React.FC<SectionCTAProps> = ({
   compact = false,
 }) => {
   const { signupHref, trackCtaClick } = useForBusinessTracking();
-  const marketingCta = useMarketingCta();
   return (
     <Stack
       direction={{ xs: 'column', sm: 'row' }}
@@ -60,7 +58,7 @@ const SectionCTA: React.FC<SectionCTAProps> = ({
     >
       <Button
         component={RouterLink}
-        to={marketingCta.business?.to ?? signupHref()}
+        to={signupHref()}
         onClick={() => trackCtaClick(ctaLocation)}
         variant="contained"
         size={compact ? 'medium' : 'large'}
@@ -72,11 +70,9 @@ const SectionCTA: React.FC<SectionCTAProps> = ({
           '&:hover': { bgcolor: FB_ACCENT_DARK },
         }}
       >
-        {marketingCta.business?.label ?? primaryLabel}
+        {primaryLabel}
       </Button>
-      {secondaryLabel &&
-      secondaryTo &&
-      !(marketingCta.isAuthenticated && secondaryTo.startsWith('/signup')) ? (
+      {secondaryLabel && secondaryTo ? (
         <Button
           component={RouterLink}
           to={attributedHref(secondaryTo, signupHref)}
@@ -87,9 +83,7 @@ const SectionCTA: React.FC<SectionCTAProps> = ({
           {secondaryLabel}
         </Button>
       ) : null}
-      {tertiaryLabel &&
-      tertiaryTo &&
-      !(marketingCta.isAuthenticated && tertiaryTo.startsWith('/signup')) ? (
+      {tertiaryLabel && tertiaryTo ? (
         <Button
           component={RouterLink}
           to={attributedHref(tertiaryTo, signupHref)}
