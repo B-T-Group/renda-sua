@@ -79,7 +79,8 @@ export type NotificationType =
   | 'restock.alert'
   | 'restock.digest'
   | 'referral_bounty.launched'
-  | 'referral_bounty.settled';
+  | 'referral_bounty.settled'
+  | 'referral_bounty.rejected';
 
 export type NotificationPreferenceCategory =
   | 'order_updates'
