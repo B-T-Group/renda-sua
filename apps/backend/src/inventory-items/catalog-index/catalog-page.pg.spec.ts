@@ -49,7 +49,7 @@ function hav(a: number, b: number, c: number, d: number) {
       popularity: new Map(list.map((r) => [r.item_id, { d30: r.orders_30, d90: r.orders_90 }])),
       blendScore: new Map(list.map((r) => {
         const base = -Number(legacy ? r.k_score_legacy : r.k_score);
-        const local = r.m == null ? 0 : (legacy ? 2 : 15) * Math.max(0, 1 - r.m / 50000);
+        const local = r.m == null ? 0 : (legacy ? 2 : 4) * Math.max(0, 1 - r.m / 50000);
         return [r.item_id, base + Math.round(local * 1e6)];
       })),
     }).map((r) => r.id);
