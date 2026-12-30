@@ -147,6 +147,24 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
+  it('maps Postgres connect timeouts to 503 and does not report to Sentry', () => {
+    (Sentry.getClient as jest.Mock).mockReturnValue({});
+    const exception = new Error(
+      'Connection terminated due to connection timeout'
+    );
+
+    filter.catch(exception, host);
+
+    expect(response.status).toHaveBeenCalledWith(503);
+    expect(response.json).toHaveBeenCalledWith({
+      success: false,
+      statusCode: 503,
+      message: 'Temporarily unable to reach the data service',
+    });
+    expect(logger.warn).toHaveBeenCalled();
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
   it('maps Redis AbortSignal timeout errors to 503', () => {
     (Sentry.getClient as jest.Mock).mockReturnValue({});
     const exception = new Error();

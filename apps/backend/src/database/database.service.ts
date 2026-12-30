@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, type PoolClient, type QueryResultRow } from 'pg';
+import { queryPostgresWithRetry } from './postgres-error.util';
 
 export type DatabaseQuery = <T extends QueryResultRow = QueryResultRow>(
   text: string,
@@ -15,6 +16,7 @@ export type DatabaseQuery = <T extends QueryResultRow = QueryResultRow>(
 /** Shared with commerce jobs on one RDS instance. Declines must not hold a client during provider HTTP. */
 export const DB_POOL_MAX = 8;
 export const DB_CONNECT_TIMEOUT_MS = 5_000;
+export const DB_KEEPALIVE = true;
 
 @Injectable()
 export class DatabaseService implements OnModuleInit, OnModuleDestroy {
@@ -33,6 +35,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
       connectionString: url,
       max: DB_POOL_MAX,
       connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+      keepAlive: DB_KEEPALIVE,
     });
     // pg-pool emits this for an idle client and then removes it. No listener exits the process.
     this.pool.on('error', (error: Error) => this.noteIdleClientError(error));
@@ -51,8 +54,17 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
     text: string,
     params?: unknown[]
   ): Promise<T[]> {
-    const pool = this.requirePool();
-    const result = await pool.query<T>(text, params);
+    return queryPostgresWithRetry(
+      () => this.runQuery(text, params),
+      this.logger
+    );
+  }
+
+  private async runQuery<T extends QueryResultRow>(
+    text: string,
+    params?: unknown[]
+  ): Promise<T[]> {
+    const result = await this.requirePool().query<T>(text, params);
     return result.rows;
   }
 
