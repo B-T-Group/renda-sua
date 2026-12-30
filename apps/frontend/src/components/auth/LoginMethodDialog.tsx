@@ -37,6 +37,7 @@ import {
 } from '../../utils/marketingRoutes';
 import Logo from '../common/Logo';
 import { getAuthOtpCodeLength } from '../../config/authConfig';
+import SocialAuthButtons from './SocialAuthButtons';
 import {
   OtpChannelPicker,
   type OtpChannelChoice,
@@ -413,6 +414,13 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
 
       <DialogContent sx={{ px: 3, pb: fullScreen ? 4 : 3, pt: 2 }}>
         <Stack spacing={2}>
+          {step !== 'channel' && (
+            <SocialAuthButtons
+              surface="login"
+              returnTo={resolveReturnTo(returnTo)}
+              disabled={submitting}
+            />
+          )}
           {error && (
             <Alert severity="error" onClose={() => setError(null)}>
               {error}
@@ -630,3 +638,4 @@ const LoginMethodDialog: React.FC<LoginMethodDialogProps> = (props) => {
 };
 
 export default LoginMethodDialog;
+
