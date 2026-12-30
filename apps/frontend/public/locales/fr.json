@@ -4700,6 +4700,7 @@
           "create": "Détails du produit",
           "review": "Vérification",
           "publish": "Publication",
+          "checkAndPublish": "Vérifier et publier",
           "location": "Emplacement",
           "done": "Terminé"
         },
@@ -4779,9 +4780,11 @@
           "viewItem": "Voir le produit",
           "publishFromItem": "Ouvrir le produit pour publier",
           "addAnother": "Ajouter un autre produit",
-          "liveTitle": "Votre produit est en ligne",
-          "liveBody": "{{name}} est en ligne dans votre boutique et prêt pour les acheteurs.",
-          "liveBodyWithLocation": "{{name}} est en stock à {{locationName}} et visible dans votre boutique."
+          "liveTitle": "En ligne maintenant",
+          "liveBody": "Les clients peuvent le voir et le commander dès maintenant.",
+          "liveBodyWithLocation": "Les clients peuvent le voir et le commander dès maintenant.",
+          "inReviewTitle": "En cours de vérification",
+          "inReviewBody": "Nous vous enverrons un e-mail dès qu’il sera approuvé."
         },
         "draftSuggestions": {
           "title": "Suggestions avant de publier",

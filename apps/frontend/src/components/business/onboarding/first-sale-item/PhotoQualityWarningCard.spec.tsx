@@ -38,7 +38,7 @@ describe('PhotoQualityWarningCard', () => {
     const onReplace = jest.fn();
     ui(view, onReplace);
     expect(screen.getByText('This photo looks blurry. Retake it?')).toBeTruthy();
-    fireEvent.click(screen.getByText('Choose another'));
+    fireEvent.click(screen.getByText('Replace photo'));
     const file = new File(['x'], 'b.jpg', { type: 'image/jpeg' });
     fireEvent.change(screen.getByTestId('photo-quality-file'), { target: { files: [file] } });
     expect(onReplace).toHaveBeenCalledWith(expect.objectContaining({ imageId: 'a' }), file);

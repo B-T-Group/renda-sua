@@ -144,7 +144,7 @@ const FirstSaleItemProcessingStep: React.FC<
   const [complete, setComplete] = useState(false);
   const [failed, setFailed] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ProcessingCompletePayload | null>(null);
   const [extraName, setExtraName] = useState(merchantHint);
   const [extraDetails, setExtraDetails] = useState('');
@@ -409,6 +409,21 @@ const FirstSaleItemProcessingStep: React.FC<
     !retriedWithDetails &&
     needsExtraDetailsForAutofill(result?.suggestions);
 
+  const autoAdvancedRef = useRef(false);
+  useEffect(() => {
+    if (
+      autoAdvancedRef.current ||
+      !canContinue ||
+      failed ||
+      showExtraDetailsPrompt ||
+      !result
+    ) {
+      return;
+    }
+    autoAdvancedRef.current = true;
+    onContinue(result);
+  }, [canContinue, failed, onContinue, result, showExtraDetailsPrompt]);
+
   const handleRetryWithDetails = async () => {
     if (!result?.itemId || !extraName.trim() || retryingWithDetails) return;
     const cleanName = extraName.trim();
@@ -516,7 +531,14 @@ const FirstSaleItemProcessingStep: React.FC<
         </Stack>
       </Paper>
 
-      {error && failed ? <Alert severity="error">{error}</Alert> : null}
+      {failed ? (
+        <Alert severity="error" data-testid="processing-friendly-error">
+          {t(
+            'business.addItem.building.failedBody',
+            'Check your connection and try again. Your photos are still here.'
+          )}
+        </Alert>
+      ) : null}
 
       {showExtraDetailsPrompt ? (
         <Paper variant="outlined" sx={{ p: 2.5 }} data-testid="autofill-extra-details-card">

@@ -46,19 +46,22 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
 
   const isLiveNow = !savedAsDraft && isPublishApproved(item.moderationStatus);
 
+  const displayPrice = item.buyerPrice ?? item.price;
+  const formattedPrice =
+    displayPrice != null && item.currency
+      ? new Intl.NumberFormat(undefined, {
+          style: 'currency',
+          currency: item.currency,
+          maximumFractionDigits:
+            item.currency === 'XAF' || item.currency === 'XOF' ? 0 : 2,
+        }).format(displayPrice)
+      : null;
+
   const title = savedAsDraft
     ? t('business.onboarding.firstSale.success.draftTitle', 'Draft saved')
     : isLiveNow
-      ? t('business.onboarding.firstSale.success.liveTitle', 'Your product is live')
-      : isFirst
-        ? t(
-            'business.onboarding.firstSale.success.title',
-            'Your first product was submitted'
-          )
-        : t(
-            'business.onboarding.firstSale.success.titleAdditional',
-            'Product submitted for approval'
-          );
+      ? t('business.onboarding.firstSale.success.liveTitle', 'Live now')
+      : t('business.onboarding.firstSale.success.inReviewTitle', 'In review');
 
   const bodyText = savedAsDraft
     ? locationName
@@ -73,32 +76,14 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
           { name: item.name }
         )
     : isLiveNow
-      ? locationName
-        ? t(
-            'business.onboarding.firstSale.success.liveBodyWithLocation',
-            '{{name}} is stocked at {{locationName}} and live in your store.',
-            { name: item.name, locationName }
-          )
-        : t(
-            'business.onboarding.firstSale.success.liveBody',
-            '{{name}} is live in your store and ready for buyers.',
-            { name: item.name }
-          )
-      : locationName
-        ? t(
-            isFirst
-              ? 'business.onboarding.firstSale.success.bodyWithLocation'
-              : 'business.onboarding.firstSale.success.bodyAdditionalWithLocation',
-            '{{name}} is stocked at {{locationName}} and awaits review before it appears in the public catalog.',
-            { name: item.name, locationName }
-          )
-        : t(
-            isFirst
-              ? 'business.onboarding.firstSale.success.body'
-              : 'business.onboarding.firstSale.success.bodyAdditional',
-            '{{name}} awaits review before it appears in the public catalog.',
-            { name: item.name }
-          );
+      ? t(
+          'business.onboarding.firstSale.success.liveBody',
+          'Buyers can see and order it right away.'
+        )
+      : t(
+          'business.onboarding.firstSale.success.inReviewBody',
+          'We’ll email you when it’s approved.'
+        );
 
   return (
     <Stack
@@ -120,6 +105,32 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
       <Typography variant="body1" color="text.secondary" textAlign="center">
         {bodyText}
       </Typography>
+      <Box
+        data-testid="success-item-summary"
+        sx={{
+          width: '100%',
+          maxWidth: 400,
+          p: 2,
+          borderRadius: 2,
+          border: 1,
+          borderColor: 'divider',
+          textAlign: 'center',
+        }}
+      >
+        <Typography variant="subtitle1" fontWeight={600}>
+          {item.name}
+        </Typography>
+        {formattedPrice ? (
+          <Typography variant="h6" color="primary" fontWeight={700} sx={{ mt: 0.5 }}>
+            {formattedPrice}
+          </Typography>
+        ) : null}
+        {locationName ? (
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+            {locationName}
+          </Typography>
+        ) : null}
+      </Box>
       <Stack spacing={1} sx={{ width: '100%', maxWidth: 400 }}>
         <Button
           variant="contained"

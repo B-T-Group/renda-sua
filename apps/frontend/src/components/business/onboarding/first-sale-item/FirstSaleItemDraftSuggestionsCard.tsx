@@ -33,6 +33,10 @@ export interface FirstSaleItemDraftSuggestionsCardProps {
   ) => void;
   /** Photo currently being replaced. */
   replacingPhotoId?: string | null;
+  /** Hide replace-photo alerts when rendered by the unified photo warning card. */
+  hideReplaceActions?: boolean;
+  /** Hide title/description suggestions when rendered inline under their fields. */
+  hideFieldSuggestions?: boolean;
   disabled?: boolean;
 }
 
@@ -44,6 +48,8 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
   currentDescription,
   onReplacePhoto,
   replacingPhotoId,
+  hideReplaceActions = false,
+  hideFieldSuggestions = false,
   disabled,
 }) => {
   const [keptPhotoIds, setKeptPhotoIds] = useState<string[]>([]);
@@ -72,16 +78,20 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
     [view, currentTitle, currentDescription]
   );
 
-  const visibleReplaceActions = derived.replaceRequiredActions.filter(
-    (act) => !keptPhotoIds.includes(act.imageId)
-  );
+  const visibleReplaceActions = hideReplaceActions
+    ? []
+    : derived.replaceRequiredActions.filter(
+        (act) => !keptPhotoIds.includes(act.imageId)
+      );
+  const showTitle = !hideFieldSuggestions && Boolean(derived.pendingTitle);
+  const showDescription =
+    !hideFieldSuggestions && Boolean(derived.pendingDescription);
 
   if (
     !derived.hasAnyContent ||
-    (derived.replaceRequiredActions.length > 0 &&
-      visibleReplaceActions.length === 0 &&
-      !derived.pendingTitle &&
-      !derived.pendingDescription &&
+    (visibleReplaceActions.length === 0 &&
+      !showTitle &&
+      !showDescription &&
       derived.pendingCleanupActions.length === 0 &&
       derived.readyCleanedPhotos.length === 0 &&
       !derived.openCleanupJobStatus)
@@ -241,7 +251,7 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
             );
           })}
 
-        {derived.pendingTitle ? (
+        {showTitle ? (
           <Box
             data-testid="draft-suggestion-title"
             sx={{
@@ -288,7 +298,7 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
           </Box>
         ) : null}
 
-        {derived.pendingDescription ? (
+        {showDescription ? (
           <Box
             data-testid="draft-suggestion-description"
             sx={{

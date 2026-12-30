@@ -5,7 +5,10 @@ import {
   type DraftReadyCleanedPhoto,
   type DraftSuggestionsView,
 } from '../utils/draftSuggestions';
+import { hasPendingPhotoQuality } from '../utils/photoQuality';
 import { useAiImageCleanup } from './useAiImageCleanup';
+
+export const PHOTO_QUALITY_RECHECK_DELAY_MS = 4000;
 import { useItems } from './useItems';
 
 export interface UseDraftSuggestionsOptions {
@@ -55,6 +58,7 @@ export function useDraftSuggestions({
   const [error, setError] = useState<string | null>(null);
 
   const fetchedItemIdRef = useRef<string | null>(null);
+  const recheckedItemIdRef = useRef<string | null>(null);
   const onAppliedFieldRef = useRef(onAppliedField);
   onAppliedFieldRef.current = onAppliedField;
   const onAcceptedCleanedPhotoRef = useRef(onAcceptedCleanedPhoto);
@@ -79,6 +83,7 @@ export function useDraftSuggestions({
   useEffect(() => {
     if (!itemId) {
       fetchedItemIdRef.current = null;
+      recheckedItemIdRef.current = null;
       setView(null);
       setError(null);
       return;
@@ -87,6 +92,16 @@ export function useDraftSuggestions({
     fetchedItemIdRef.current = itemId;
     void refresh();
   }, [itemId, refresh]);
+
+  useEffect(() => {
+    if (!itemId || !hasPendingPhotoQuality(view)) return;
+    if (recheckedItemIdRef.current === itemId) return;
+    recheckedItemIdRef.current = itemId;
+    const timer = setTimeout(() => {
+      void refresh();
+    }, PHOTO_QUALITY_RECHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [itemId, refresh, view]);
 
   const applyField = useCallback(
     async (field: 'title' | 'description') => {
