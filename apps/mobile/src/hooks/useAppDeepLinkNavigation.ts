@@ -25,6 +25,7 @@ import {
 } from '../utils/appDeepLinkFlush';
 import { itemWebUrl, storeWebUrl } from '../utils/storeWebUrl';
 import { openRestockTarget, restockRoutesReady } from '../navigation/restockNavigation';
+import { openBonusAction } from '../utils/referralBonusNavigation';
 import { parseRestockLink, restockTargetToPath } from '../utils/restockDeepLink';
 import {
   deliveryConfirmOrderId,
@@ -62,6 +63,14 @@ function navigateNamedRoute(
   const routeNames = rootNavigationRef.getRootState()?.routeNames ?? [];
   if (!routeNames.includes(name)) return false;
   rootNavigationRef.dispatch(CommonActions.navigate({ name, params }));
+  return true;
+}
+
+function navigateReferralBonus(persona: PersonaSlug, campaignId: string): boolean {
+  if (!rootNavigationRef.isReady()) return false;
+  const action = openBonusAction(rootNavigationRef.getRootState(), persona, campaignId);
+  if (!action) return false;
+  rootNavigationRef.dispatch(action);
   return true;
 }
 
@@ -195,7 +204,7 @@ function dispatchDeepLinkRest(
     return navigateNamedRoute('StoreDetail', { businessId: target.id });
   }
   if (target.type === 'referralBonus') {
-    return navigateNamedRoute('ReferralBonus', { campaignId: target.id });
+    return navigateReferralBonus(persona, target.id);
   }
   if (target.type === 'businessBoost') {
     return navigateNamedRoute('BusinessBoostDetail', { boostId: target.id });
