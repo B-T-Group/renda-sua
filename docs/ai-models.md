@@ -35,6 +35,8 @@ Paths are relative to the repository root.
 
 Added 2026-12-29, with no new model or call. The unified listing call (`POST /ai/image-item-suggestions`) and the post-save sale item review (`item-ai-review-v6`) also return a `photoQuality` verdict (framing, background, image kind, 0-100 rating) for up to 3 images. Output limits rose from 1400 to 2200 and from 1200 to 1800 tokens. The verdict feeds the Recommended photo score and seller tips, not the moderation decision. Code: `apps/backend/src/image-thumbnails/photo-quality-ai.util.ts`. Existing photos have not been backfilled.
 
+Changed 2026-12-29, with no new model or call. The shared moderation rubric used by the unified listing call and the post-save sale item review (prompt `item-ai-review-v7`) now tells the model that photo advice must describe how the photo shows the product and must never ask the seller to show a price, weight, label or other text in the photo. Output limits are unchanged.
+
 ## Legacy remaps and unused settings
 
 | Legacy value | Current behavior | Code / Config Paths |
