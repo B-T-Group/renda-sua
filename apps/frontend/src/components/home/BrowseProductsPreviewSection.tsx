@@ -18,9 +18,10 @@ export type ProductPreviewCardItem = Pick<InventoryItem, 'id' | 'selling_price'>
   };
 };
 
-export const ProductPreviewCard: React.FC<{ item: ProductPreviewCardItem; lazyImage?: boolean }> = ({
+export const ProductPreviewCard: React.FC<{ item: ProductPreviewCardItem; lazyImage?: boolean; showFullImage?: boolean }> = ({
   item,
   lazyImage = false,
+  showFullImage = false,
 }) => {
   const image = item.item?.item_images?.[0]?.image_url ?? '';
   const price = new Intl.NumberFormat('fr-FR').format(item.selling_price);
@@ -42,9 +43,19 @@ export const ProductPreviewCard: React.FC<{ item: ProductPreviewCardItem; lazyIm
     >
       <CardActionArea>
         {image ? (
-          <CardMedia component="img" height={160} image={image} alt={item.item?.name ?? ''} loading={lazyImage ? 'lazy' : undefined} sx={{ objectFit: 'cover' }} />
+          showFullImage ? (
+            <CardMedia
+              component="img"
+              image={image}
+              alt={item.item?.name ?? ''}
+              loading={lazyImage ? 'lazy' : undefined}
+              sx={{ width: '100%', height: 'auto', aspectRatio: '1 / 1', objectFit: 'contain', bgcolor: '#f5f5f4', p: 1, boxSizing: 'border-box' }}
+            />
+          ) : (
+            <CardMedia component="img" height={160} image={image} alt={item.item?.name ?? ''} loading={lazyImage ? 'lazy' : undefined} sx={{ objectFit: 'cover' }} />
+          )
         ) : (
-          <Box sx={{ height: 160, bgcolor: alpha(HOME_ACCENTS.primary, 0.06), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Box sx={{ ...(showFullImage ? { width: '100%', aspectRatio: '1 / 1' } : { height: 160 }), bgcolor: alpha(HOME_ACCENTS.primary, 0.06), display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <ShoppingBag sx={{ fontSize: 40, color: alpha(HOME_ACCENTS.primary, 0.3) }} />
           </Box>
         )}

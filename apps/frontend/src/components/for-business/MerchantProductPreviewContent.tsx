@@ -179,7 +179,7 @@ const MerchantProductPreviewContent: React.FC = () => {
           <Grid container spacing={{ xs: 1, sm: 2 }}>
             {state.items.map((item) => (
               <Grid key={item.id} size={{ xs: 6, sm: 4, md: 3 }}>
-                <ProductPreviewCard item={item} lazyImage />
+                <ProductPreviewCard item={item} lazyImage showFullImage />
               </Grid>
             ))}
           </Grid>
