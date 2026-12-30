@@ -12,6 +12,10 @@ import '@fontsource-variable/sora';
 import './styles/apple-fonts.css';
 
 import App from './app/app';
+import {
+  postLoginDestination,
+  withInstalledAppEntry,
+} from './utils/marketingRoutes';
 import { AnalyticsInit } from './components/analytics/AnalyticsInit';
 import AuthSessionObservedTracker from './components/analytics/AuthSessionObservedTracker';
 import PostHogIdentityTracker from './components/analytics/PostHogIdentityTracker';
@@ -72,7 +76,7 @@ const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({
       {...auth0Config}
       onRedirectCallback={(appState) => {
         void completeAuthIntentFromPendingStorage();
-        const target = (appState as any)?.returnTo || '/';
+        const target = postLoginDestination((appState as any)?.returnTo);
         navigate(target, { replace: true });
       }}
     >
@@ -82,6 +86,7 @@ const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({
 };
 
 async function bootstrap() {
+  withInstalledAppEntry();
   await i18nInitPromise;
   // The root index.html is also served for other routes through a hosting fallback.
   // Drop its snapshot markup there; SEOHead removes any remaining snapshot markup.

@@ -50,6 +50,8 @@ import {
 } from '../../contexts/UserProfileContext';
 import { PERSONA_HEADER_COLORS } from '../../constants/personaTheme';
 import LoginHeaderButton from '../auth/LoginHeaderButton';
+import { useMarketingCta } from '../../hooks/useMarketingCta';
+import { isMarketingPath } from '../../utils/marketingRoutes';
 import SignupHeaderButton from '../auth/SignupHeaderButton';
 import LogoutButton from '../auth/LogoutButton';
 import LanguageSwitcher from '../common/LanguageSwitcher';
@@ -132,6 +134,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   });
   const { enqueueSnackbar } = useSnackbar();
   const { t } = useTranslation();
+  const marketingCta = useMarketingCta();
 
   const personaLabel = (p: UserType) => {
     switch (p) {
@@ -696,6 +699,17 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
         {isAuthenticated && (
           <>
             <Divider sx={{ my: 2 }} />
+            {isMarketingPath(location.pathname) && (
+              <DrawerNavItem
+                item={{
+                  label:
+                    marketingCta.dashboard?.label ??
+                    t('common.dashboard', 'Dashboard'),
+                  path: marketingCta.dashboard?.to ?? '/?openApp=1',
+                  icon: <Dashboard />,
+                }}
+              />
+            )}
             <ListItem disablePadding>
               <ListItemButton
                 component={RouterLink}
@@ -761,6 +775,13 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                   </ListItemButton>
                 </ListItem>
               ))}
+            <DrawerNavItem
+              item={{
+                label: t('marketingAccount.aboutRendasua', 'About Rendasua'),
+                path: '/',
+                icon: <InfoOutlined />,
+              }}
+            />
             <ListItem disablePadding>
               <ListItemButton
                 onClick={() => {
@@ -814,7 +835,10 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
           >
             {/* Logo Section */}
             <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-              <RouterLink to="/" style={{ textDecoration: 'none' }}>
+              <RouterLink
+                to={marketingCta.dashboard?.to ?? '/'}
+                style={{ textDecoration: 'none' }}
+              >
                 <Logo variant="compact" color="white" size="small" />
               </RouterLink>
             </Box>
@@ -997,6 +1021,30 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                   </Badge>
                 </IconButton>
               )}
+
+              {hasSession &&
+                marketingCta.dashboard &&
+                isMarketingPath(location.pathname) &&
+                !isMobile && (
+                  <Button
+                    component={RouterLink}
+                    to={marketingCta.dashboard.to}
+                    variant="contained"
+                    disableElevation
+                    data-testid="marketing-header-dashboard"
+                    sx={{
+                      bgcolor: '#ffffff',
+                      color: theme.palette.primary.dark,
+                      borderRadius: 0,
+                      fontWeight: 700,
+                      textTransform: 'none',
+                      whiteSpace: 'nowrap',
+                      '&:hover': { bgcolor: 'grey.100' },
+                    }}
+                  >
+                    {marketingCta.dashboard.label}
+                  </Button>
+                )}
 
               {isAuthenticated ? (
                 <>
@@ -1213,6 +1261,18 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
 
                     <Divider />
 
+                    <MenuItem
+                      component={RouterLink}
+                      to="/"
+                      onClick={handleUserMenuClose}
+                      sx={{ py: 1.5 }}
+                    >
+                      <ListItemIcon>
+                        <InfoOutlined fontSize="small" />
+                      </ListItemIcon>
+                      {t('marketingAccount.aboutRendasua', 'About Rendasua')}
+                    </MenuItem>
+
                     <MenuItem onClick={handleUserMenuClose}>
                       <LogoutButton />
                     </MenuItem>
@@ -1299,6 +1359,40 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               )}
             </Stack>
           </Toolbar>
+          {isMobile &&
+            hasSession &&
+            marketingCta.dashboard &&
+            isMarketingPath(location.pathname) && (
+              <Box
+                sx={{
+                  px: 2,
+                  py: 1,
+                  borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+                }}
+              >
+                <Button
+                  fullWidth
+                  component={RouterLink}
+                  to={marketingCta.dashboard.to}
+                  variant="contained"
+                  disableElevation
+                  size="small"
+                  data-testid="marketing-header-dashboard-mobile"
+                  sx={{
+                    bgcolor: '#ffffff',
+                    color: theme.palette.primary.dark,
+                    borderRadius: 0,
+                    fontWeight: 700,
+                    textTransform: 'none',
+                    minHeight: 40,
+                    '&:hover': { bgcolor: 'grey.100' },
+                  }}
+                >
+                  {marketingCta.dashboard.label}
+                </Button>
+              </Box>
+            )}
+
           {!isMobile && !isAuthenticated && (
             <Toolbar
               disableGutters

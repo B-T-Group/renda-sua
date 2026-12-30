@@ -43,6 +43,7 @@ import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
 import RememberBrowseLane from '../components/routing/RememberBrowseLane';
 import SmartHome from '../components/routing/SmartHome';
+import { isAppHomeEntry, isMarketingPath } from '../utils/marketingRoutes';
 import SmartOrders from '../components/routing/SmartOrders';
 import { useAgentLocationTracker } from '../hooks/useAgentLocationTracker';
 import { useAgentLocationConsent } from '../hooks/useAgentLocationConsent';
@@ -112,7 +113,9 @@ function App() {
     }
   }, [completeOnboarding, refetch]);
 
-  const isHomePage = location.pathname === '/' && !isAuthenticated;
+  const isHomePage =
+    location.pathname === '/' &&
+    !isAppHomeEntry(location.pathname, location.search);
   const isSignupPage = location.pathname === '/signup';
   // Standalone print page: no site chrome, so nothing covers the poster or its QR.
   const isStorePosterPage = isStorePosterRoute(location.pathname);
@@ -192,6 +195,9 @@ function App() {
     if (path.startsWith('/auth/')) {
       return;
     }
+    if (isMarketingPath(path) && !isAppHomeEntry(path, location.search)) {
+      return;
+    }
     navigate('/select-persona', { replace: true });
   }, [
     isAuthenticated,
@@ -200,6 +206,7 @@ function App() {
     isProfileComplete,
     needsPersonaSelection,
     location.pathname,
+    location.search,
     navigate,
   ]);
 
@@ -289,7 +296,7 @@ function App() {
             <Route path="/become-a-delivery-agent" element={<LazyPages.AgentLandingPage />} />
             <Route
               path="/auth/login"
-              element={<Navigate to="/" replace />}
+              element={<Navigate to={isAuthenticated ? '/?openApp=1' : '/'} replace />}
             />
             <Route path="/auth/otp" element={<LazyPages.OtpAuthPage />} />
             <Route path="/signup" element={<LazyPages.SignupPage />} />
@@ -1394,7 +1401,10 @@ function App() {
 
         {/* Agent Onboarding - Forces onboarding for agents who haven't completed it */}
         <AgentOnboardingModal
-          open={agentNeedsOnboarding}
+          open={
+            agentNeedsOnboarding &&
+            !(isMarketingPath(location.pathname) && !isAppHomeEntry(location.pathname, location.search))
+          }
           onComplete={handleOnboardingComplete}
           loading={onboardingLoading}
         />

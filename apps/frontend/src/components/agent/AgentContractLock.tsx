@@ -1,6 +1,7 @@
 import { Box, CircularProgress } from '@mui/material';
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import { isAppHomeEntry, isMarketingPath } from '../../utils/marketingRoutes';
 import {
   agentAppLocked,
   useAgentContractContext,
@@ -25,7 +26,14 @@ export function AgentContractLock({ children }: { children: React.ReactNode }) {
       </Box>
     );
   }
-  if (locked && !isContractEscape(location.pathname)) {
+  if (
+    locked &&
+    !isContractEscape(location.pathname) &&
+    !(
+      isMarketingPath(location.pathname) &&
+      !isAppHomeEntry(location.pathname, location.search)
+    )
+  ) {
     return <AgentAgreementPage />;
   }
   return <>{children}</>;

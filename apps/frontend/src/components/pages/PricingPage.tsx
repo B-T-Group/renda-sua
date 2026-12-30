@@ -1,3 +1,4 @@
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { CheckCircleOutline, VerifiedUserOutlined } from '@mui/icons-material';
 import {
   Box,
@@ -23,6 +24,7 @@ import PricingSection from '../for-business/PricingSection';
 
 const PricingPage: React.FC = () => {
   const { t } = useTranslation();
+  const marketingCta = useMarketingCta();
 
   const structuredData = useMemo(
     () => [
@@ -140,12 +142,13 @@ const PricingPage: React.FC = () => {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} justifyContent="center" sx={{ mb: 2.5 }}>
             <Button
               component={RouterLink}
-              to="/signup?intent=business_sell"
+              to={marketingCta.business?.to ?? '/signup?intent=business_sell'}
               variant="contained"
               size="large"
               sx={{ fontWeight: 700, px: 4 }}
             >
-              {t('forBusiness.plans.cta', 'Create your store for free')}
+              {marketingCta.business?.label ??
+                t('forBusiness.plans.cta', 'Create your store for free')}
             </Button>
             <Button
               component={RouterLink}

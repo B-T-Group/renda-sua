@@ -1,3 +1,4 @@
+import { APP_HOME_ENTRY } from '../../utils/marketingRoutes';
 import {
   AccountBalanceWallet as PayoutIcon,
   CheckCircle as CheckCircleIcon,
@@ -161,7 +162,7 @@ const RentalRequestSubmittedPage: React.FC = () => {
                   variant="outlined"
                   size="large"
                   fullWidth
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate(APP_HOME_ENTRY)}
                   sx={{ minHeight: 48, fontWeight: 600, borderRadius: 2 }}
                 >
                   {t('rentals.requestSubmitted.goHome', 'Home')}

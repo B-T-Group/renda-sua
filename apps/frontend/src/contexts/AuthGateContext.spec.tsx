@@ -1,8 +1,9 @@
-jest.unmock('./AuthGateContext');
-
 import { renderHook, act } from '@testing-library/react';
 import React from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { AuthGateProvider, useAuthGate } from './AuthGateContext';
+
+jest.unmock('./AuthGateContext');
 
 jest.mock('../hooks/useClientFlags', () => ({
   useClientFlags: () => ({ flags: { auth_web_inapp_gates: true } }),
@@ -48,7 +49,9 @@ describe('useAuthGate', () => {
     mockSessionAuth.isAuthenticated = true;
     const run = jest.fn();
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <AuthGateProvider>{children}</AuthGateProvider>
+      <MemoryRouter>
+        <AuthGateProvider>{children}</AuthGateProvider>
+      </MemoryRouter>
     );
     const { result } = renderHook(() => useAuthGate(), { wrapper });
     await act(async () => {

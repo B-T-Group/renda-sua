@@ -1,3 +1,4 @@
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { ArrowForward, CheckCircle } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Typography } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -12,6 +13,7 @@ const HeroSection: React.FC = () => {
   const { t } = useTranslation();
   const shouldReduce = useReducedMotion();
   const { signupHref, trackCtaClick } = useForBusinessTracking();
+  const marketingCta = useMarketingCta();
 
   return (
     <Box
@@ -90,7 +92,7 @@ const HeroSection: React.FC = () => {
               >
                 <Button
                   component={RouterLink}
-                  to={signupHref()}
+                  to={marketingCta.business?.to ?? signupHref()}
                   onClick={() => trackCtaClick('hero')}
                   variant="contained"
                   size="large"
@@ -106,33 +108,36 @@ const HeroSection: React.FC = () => {
                     '&:hover': { bgcolor: 'grey.50' },
                   }}
                 >
-                  {t('forBusiness.cta.primary', 'Create my store for free')}
+                  {marketingCta.business?.label ??
+                    t('forBusiness.cta.primary', 'Create my store for free')}
                 </Button>
-                <Button
-                  component={RouterLink}
-                  to={signupHref('business_restaurant')}
-                  onClick={() => trackCtaClick('hero_restaurant')}
-                  variant="outlined"
-                  size="large"
-                  data-testid="for-business-hero-restaurant-cta"
-                  sx={{
-                    color: '#fff',
-                    borderColor: 'rgba(255,255,255,0.7)',
-                    fontWeight: 700,
-                    px: 3,
-                    py: 1.4,
-                    fontSize: '1.05rem',
-                    '&:hover': {
-                      borderColor: '#fff',
-                      bgcolor: 'rgba(255,255,255,0.08)',
-                    },
-                  }}
-                >
-                  {t(
-                    'forBusiness.cta.restaurant',
-                    'Get started as a restaurant'
-                  )}
-                </Button>
+                {!marketingCta.isAuthenticated && (
+                  <Button
+                    component={RouterLink}
+                    to={signupHref('business_restaurant')}
+                    onClick={() => trackCtaClick('hero_restaurant')}
+                    variant="outlined"
+                    size="large"
+                    data-testid="for-business-hero-restaurant-cta"
+                    sx={{
+                      color: '#fff',
+                      borderColor: 'rgba(255,255,255,0.7)',
+                      fontWeight: 700,
+                      px: 3,
+                      py: 1.4,
+                      fontSize: '1.05rem',
+                      '&:hover': {
+                        borderColor: '#fff',
+                        bgcolor: 'rgba(255,255,255,0.08)',
+                      },
+                    }}
+                  >
+                    {t(
+                      'forBusiness.cta.restaurant',
+                      'Get started as a restaurant'
+                    )}
+                  </Button>
+                )}
               </Stack>
               <Stack
                 direction="row"

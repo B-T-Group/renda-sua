@@ -22,6 +22,7 @@ import { useApiClient } from '../../hooks/useApiClient';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import { validateReturnTo } from '../../utils/returnToValidator';
+import { postLoginDestination } from '../../utils/marketingRoutes';
 import { activePersonaAuthField } from '../../utils/activePersonaStorage';
 import { clearSignupDraft, loadSignupDraft } from '../signup/wizard/useSignupDraft';
 import { legacyUserTypeFromPersonas } from '../signup/wizard/types';
@@ -363,7 +364,9 @@ const OtpAuthPage: React.FC = () => {
   }) => {
     setPasswordlessSession(data);
     clearLoginSession();
-    navigate(validateReturnTo(returnTo), { replace: true });
+    navigate(postLoginDestination(validateReturnTo(returnTo)), {
+      replace: true,
+    });
   };
 
   const handleVerify = async (code: string = otp) => {

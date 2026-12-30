@@ -13692,5 +13692,15 @@
     "useAnyway": "Utiliser quand même",
     "unsupported": "Ce type de fichier n’est pas pris en charge. Utilisez une photo JPEG, PNG ou WebP.",
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
+  },
+  "marketingAccount": {
+    "goToDashboard": "Accéder à mon espace",
+    "goToMarketplace": "Accéder au marché",
+    "goToAgentDashboard": "Accéder à mon espace agent",
+    "completeProfile": "Compléter mon profil",
+    "chooseAccount": "Choisir mon compte",
+    "openBusiness": "Ouvrir une boutique avec mon compte",
+    "becomeAgent": "Devenir agent de livraison",
+    "aboutRendasua": "À propos de Rendasua"
   }
 }

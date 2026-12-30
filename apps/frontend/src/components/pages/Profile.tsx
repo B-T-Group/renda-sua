@@ -228,6 +228,39 @@ const Profile: React.FC = () => {
   >(null);
   const [profileEditError, setProfileEditError] = useState<string | null>(null);
 
+  // Open the existing role-onboarding confirmation from a marketing page.
+  const addPersonaParam = new URLSearchParams(location.search).get(
+    'addPersona'
+  );
+  useEffect(() => {
+    if (loading || !profile) return;
+    if (addPersonaParam !== 'business' && addPersonaParam !== 'agent') return;
+    if (!personas.includes(addPersonaParam)) {
+      setPersonaConfirmTarget(addPersonaParam);
+    }
+    const params = new URLSearchParams(location.search);
+    params.delete('addPersona');
+    const search = params.toString();
+    navigate(
+      {
+        pathname: location.pathname,
+        search: search ? '?' + search : '',
+        hash: location.hash,
+      },
+      { replace: true, state: location.state }
+    );
+  }, [
+    addPersonaParam,
+    loading,
+    profile,
+    personas,
+    location.pathname,
+    location.search,
+    location.hash,
+    location.state,
+    navigate,
+  ]);
+
   // Ref to access AccountManager's refresh function
   const accountManagerRef = useRef<AccountManagerRef | null>(null);
 
