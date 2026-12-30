@@ -23,6 +23,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import { capturePostHogEvent } from '../../utils/posthog';
+import { loadPresignup } from '../signup/presignup/presignupStorage';
 
 const COUNTRIES = [
   { code: 'CM', labelEn: 'Cameroon', labelFr: 'Cameroun' },
@@ -98,11 +99,17 @@ export const SocialAuthResultPage: React.FC = () => {
   const [countryCode, setCountryCode] = useState('CM');
   const [addPhoneOpen, setAddPhoneOpen] = useState(false);
   const [pendingReturnTo, setPendingReturnTo] = useState<string | null>(null);
-  const [persona, setPersona] = useState<'client' | 'business' | 'agent'>(() =>
-    intentToPersona(initial.intent)
+  const [persona, setPersona] = useState<'client' | 'business' | 'agent'>(
+    () => loadPresignup()?.role ?? intentToPersona(initial.intent)
   );
-  const [businessName, setBusinessName] = useState('');
-  const [referralCode, setReferralCode] = useState(initial.referralCode || '');
+  const roleKnown = Boolean(loadPresignup() || initial.intent);
+  const presignup = useMemo(() => loadPresignup(), []);
+  const [businessName, setBusinessName] = useState(
+    () => loadPresignup()?.businessName || ''
+  );
+  const [referralCode, setReferralCode] = useState(
+    initial.referralCode || loadPresignup()?.referralCode || ''
+  );
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -190,6 +197,11 @@ export const SocialAuthResultPage: React.FC = () => {
         lastName: lastName.trim(),
         countryCode,
         persona,
+        intent: initial.intent || undefined,
+        businessActivities:
+          persona === 'business' && presignup?.activities.length
+            ? presignup.activities
+            : undefined,
         businessName: persona === 'business' ? businessName.trim() || undefined : undefined,
         referralCode: referralCode.trim() || undefined,
         acceptedTerms: true,
@@ -381,6 +393,7 @@ export const SocialAuthResultPage: React.FC = () => {
               </Select>
             </FormControl>
 
+            {!roleKnown && (
             <FormControl fullWidth>
               <InputLabel>{isFr ? 'Je souhaite' : 'I want to'}</InputLabel>
               <Select
@@ -401,6 +414,7 @@ export const SocialAuthResultPage: React.FC = () => {
                 </MenuItem>
               </Select>
             </FormControl>
+            )}
 
             {persona === 'business' && (
               <TextField

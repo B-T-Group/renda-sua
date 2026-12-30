@@ -1,4 +1,5 @@
 import ArrowForward from '@mui/icons-material/ArrowForward';
+import ChevronRight from '@mui/icons-material/ChevronRight';
 import FmdGood from '@mui/icons-material/FmdGood';
 import Key from '@mui/icons-material/Key';
 import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
@@ -11,7 +12,7 @@ import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import Storefront from '@mui/icons-material/Storefront';
 import TwoWheeler from '@mui/icons-material/TwoWheeler';
-import { alpha, Box, Button, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { alpha, Box, Button, ButtonBase, Typography, useMediaQuery, useTheme } from '@mui/material';
 import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import rendasuaLogo from '../../assets/rendasua.svg';
@@ -21,12 +22,15 @@ import {
   BRAND_INTRO_SLIDE_COUNT,
   BRAND_INTRO_WHO,
   BRAND_INTRO_WHY,
+  type BrandIntroAudience,
   type BrandIntroChip,
 } from './brandIntroSlides';
 
 type Props = {
   onDone: () => void;
   initialIndex?: number;
+  /** When set, the Businesses / Agents / Shoppers cards open signup with that intent. */
+  onSelectAudience?: (audience: BrandIntroAudience) => void;
 };
 
 const ICONS: Record<string, React.ElementType> = {
@@ -103,13 +107,20 @@ const cardSx = {
   borderColor: 'divider',
 } as const;
 
-function WhoCards() {
+function WhoCards({ onSelectAudience }: { onSelectAudience?: (audience: BrandIntroAudience) => void }) {
   const { t } = useTranslation();
   return (
     <Box sx={{ display: 'grid', gap: { xs: 1.5, md: 2 }, [SHORT]: { gap: 1 } }}>
       {BRAND_INTRO_WHO.rows.map((row) => (
         <Box
           key={row.id}
+          {...(onSelectAudience
+            ? {
+                component: ButtonBase,
+                onClick: () => onSelectAudience(row.id),
+                'aria-label': `${t(row.titleKey, row.title)}. ${t(row.bodyKey, row.body)}`,
+              }
+            : {})}
           data-testid={`brand-intro-row-${row.id}`}
           sx={{
             ...cardSx,
@@ -117,6 +128,17 @@ function WhoCards() {
             alignItems: 'center',
             gap: 2,
             p: { xs: 2, md: 2.5 },
+            textAlign: 'left',
+            width: '100%',
+            ...(onSelectAudience
+              ? {
+                  cursor: 'pointer',
+                  transition: 'border-color 120ms, background-color 120ms',
+                  '&:hover': { borderColor: 'primary.main' },
+                  '&:active': { bgcolor: 'action.selected' },
+                  '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+                }
+              : {}),
             [SHORT]: { p: 1.25, gap: 1.5 },
           }}
         >
@@ -129,6 +151,7 @@ function WhoCards() {
               {t(row.bodyKey, row.body)}
             </Typography>
           </Box>
+  {onSelectAudience ? <ChevronRight sx={{ ml: 'auto', color: 'primary.main' }} /> : null}
         </Box>
       ))}
     </Box>
@@ -168,7 +191,7 @@ function WhyCards() {
 }
 
 /** Two pre-chooser slides: who Rendasua is, then why us. Once per device. */
-export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
+export function BrandIntro({ onDone, initialIndex = 0, onSelectAudience }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
@@ -189,7 +212,11 @@ export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
     <Box
       data-testid="brand-intro"
       sx={{
-        minHeight: '100dvh',
+        // Fill the viewport below the site header so the pinned footer stays on screen.
+        // Do not also set minHeight 100dvh: that wins over height and pushes the footer below the fold.
+        minHeight: { xs: 'calc(100dvh - 64px)', sm: 'calc(100dvh - 68px)', md: '100dvh' },
+        height: { xs: 'calc(100dvh - 64px)', sm: 'calc(100dvh - 68px)', md: 'auto' },
+        overflow: { xs: 'hidden', md: 'visible' },
         display: 'flex',
         flexDirection: 'column',
         bgcolor: 'background.default',
@@ -208,6 +235,8 @@ export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
       <Box
         sx={{
           flex: 1,
+          minHeight: 0,
+          overflowY: { xs: 'auto', md: 'visible' },
           display: 'flex',
           flexDirection: { xs: 'column', md: 'row' },
           gap: { xs: 2, md: 10 },
@@ -256,12 +285,21 @@ export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
         </Box>
 
         <Box sx={{ flex: { md: '1 1 54%' }, width: '100%', maxWidth: { md: 520 } }}>
-          {index === 0 ? <WhoCards /> : <WhyCards />}
+          {index === 0 ? <WhoCards onSelectAudience={onSelectAudience} /> : <WhyCards />}
         </Box>
       </Box>
 
       {isDesktop ? null : (
-        <Box sx={{ pt: 1.5, pb: 1, [SHORT]: { pt: 0.5, pb: 0.5 } }}>
+        <Box
+          data-testid="brand-intro-footer"
+          sx={{
+            flexShrink: 0,
+            pt: 1.5,
+            pb: 'max(12px, env(safe-area-inset-bottom, 0px))',
+            bgcolor: 'background.default',
+            [SHORT]: { pt: 0.5 },
+          }}
+        >
           <Dots index={index} />
           <NextButton isLast={isLast} onClick={next} />
         </Box>

@@ -1,124 +1,122 @@
-import { Button } from '@mui/material';
-import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { hasSeenRoleIntro, markRoleIntroSeen } from '../../../utils/roleIntroStorage';
+import React, { useCallback, useMemo, useState } from 'react';
 import { hasSeenBrandIntro, markBrandIntroSeen } from '../../../utils/brandIntroStorage';
 import { BrandIntro } from '../../brandIntro/BrandIntro';
-import LoginMethodDialog from '../../auth/LoginMethodDialog';
-import { RoleIntroDialog } from '../../roleIntro/RoleIntroDialog';
+import type { BrandIntroAudience } from '../../brandIntro/brandIntroSlides';
+import { useSearchParams } from 'react-router-dom';
 import { loadSignupDraft } from '../wizard/useSignupDraft';
-import { parseSignupIntent } from '../wizard/types';
 import { SignupWizard } from '../wizard/SignupWizard';
-import { SignupIntentChooser } from './SignupIntentChooser';
+import PreSignupFlow from '../presignup/PreSignupFlow';
 import {
-  choiceForIntent,
-  signupPathForChoice,
-  type SignupIntentChoice,
-} from './signupIntentChoices';
+  loadPresignup,
+  intentForChoice,
+  resolveDeepLink,
+  savePresignup,
+  type PresignupChoice,
+} from '../presignup/presignupStorage';
+
+const EMPTY: PresignupChoice = { role: 'client', activities: [], businessName: '', referralCode: '' };
 
 /**
- * `/signup` front door.
- * - No `?intent=` and no draft: show the brand intro once per device, then ask "What would you like to do today?", then that role's
- *   3 slides, then the wizard with the role preselected.
- * - Links that already carry an intent (landing pages) skip the chooser (the role is known)
- *   but still show that role's 3 slides once per role per device, then the wizard.
- * - People resuming a draft with no intent go straight to the wizard.
+ * `/signup` front door: the redesigned pre-signup flow.
+ * - No intent: "What would you like to do?" (Buy or rent / Sell / Deliver and earn).
+ * - Sell: "What do you offer?" (multi-select), then the business name, then "Create your account".
+ * - Buy or rent / Deliver and earn: straight to "Create your account".
+ * - Deep links with a specific intent skip ahead with the choice preselected; `intent=business` opens the activities step.
+ * - "Continue with email or phone" opens the existing signup form (`?start=details`) with the choices prefilled.
+ * - Intro slides are no longer shown before signup; the role intro is offered after signup.
  */
 export const SignupEntry: React.FC = () => {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [search] = useSearchParams();
-  const intent = parseSignupIntent(search.get('intent'));
-  const intentChoice = choiceForIntent(intent);
+  const [search, setSearch] = useSearchParams();
+  const intentRaw = search.get('intent');
+  const deepLink = useMemo(() => resolveDeepLink(intentRaw), [intentRaw]);
+  const startDetails = search.get('start') === 'details';
+  const backToAccount = search.get('step') === 'account';
   const hasDraft = useMemo(() => loadSignupDraft() !== null, []);
-  const [intro, setIntro] = useState<SignupIntentChoice | null>(() =>
-    intentChoice && !hasSeenRoleIntro(intentChoice.persona) ? intentChoice : null
-  );
-  // Brand intro only in front of the chooser, never in front of ?intent= role slides.
+  const stored = loadPresignup();
+
+  const initial = useMemo((): { stage: 'role' | 'activities' | 'businessName' | 'account'; choice: PresignupChoice } => {
+    if (backToAccount && stored) return { stage: 'account', choice: stored };
+    if (deepLink?.kind === 'seller') {
+      return { stage: 'activities', choice: { ...(stored ?? EMPTY), role: 'business' } };
+    }
+    if (deepLink?.kind === 'role') {
+      // A link that matches the activities already chosen (for example
+      // intent=business_sell after picking store + rentals) keeps the full selection.
+      const keepStored =
+        deepLink.role === 'business' &&
+        stored?.role === 'business' &&
+        stored.activities.length > 0 &&
+        intentForChoice(stored) === intentForChoice({ role: 'business', activities: deepLink.activities });
+      const choice: PresignupChoice = {
+        ...(stored ?? EMPTY),
+        role: deepLink.role,
+        activities: keepStored ? stored?.activities ?? [] : deepLink.activities,
+      };
+      if (deepLink.role !== 'business') return { stage: 'account', choice };
+      // Sellers coming from a specific link still give the business name before the account step.
+      return { stage: choice.businessName.trim() ? 'account' : 'businessName', choice };
+    }
+    if (stored) {
+      if (stored.role === 'business' && stored.activities.length === 0) return { stage: 'activities', choice: stored };
+      if (stored.role === 'business' && !stored.businessName.trim()) return { stage: 'businessName', choice: stored };
+      return { stage: 'account', choice: stored };
+    }
+    return { stage: 'role', choice: EMPTY };
+  }, [deepLink, stored, backToAccount]);
+
+  const [emailFlow, setEmailFlow] = useState(startDetails || (hasDraft && !intentRaw && !stored));
+  // Welcome slides once per device, only in front of the chooser (no intent, no draft).
   const [brandIntro, setBrandIntro] = useState(
-    () => !intent && !hasDraft && !hasSeenBrandIntro()
-  );
-  const [loginOpen, setLoginOpen] = useState(false);
-
-  // Intro slides live in the same document as the site header/footer, so the page
-  // can be mid-scroll when the chooser mounts. Reset so every step starts at the top.
-  useLayoutEffect(() => {
-    window.scrollTo(0, 0);
-  }, [brandIntro, intro, intent]);
-
-  const startSignup = useCallback(
-    (choice: SignupIntentChoice) => navigate(signupPathForChoice(choice), { replace: true }),
-    [navigate]
+    () => !intentRaw && !hasDraft && !stored && !startDetails && !hasSeenBrandIntro()
   );
 
-  const finishIntro = useCallback(
-    (choice: SignupIntentChoice) => {
-      // Seen now, so the same slides are not shown again after the account is created.
-      markRoleIntroSeen(choice.persona);
-      setIntro(null);
-      // Already on /signup?intent=… (landing page, or the chooser just navigated here).
-      if (intent) return;
-      startSignup(choice);
+  const finishBrandIntro = useCallback(() => {
+    markBrandIntroSeen();
+    setBrandIntro(false);
+  }, []);
+
+  const chooseFromBrandIntro = useCallback(
+    (audience: BrandIntroAudience) => {
+      markBrandIntroSeen();
+      setBrandIntro(false);
+      const next = new URLSearchParams(search);
+      next.set('intent', audience === 'business' ? 'business' : audience === 'agent' ? 'agent' : 'client');
+      setSearch(next, { replace: false });
     },
-    [intent, startSignup]
+    [search, setSearch]
   );
 
-  const handleChoose = useCallback(
-    (choice: SignupIntentChoice) => {
-      if (hasSeenRoleIntro(choice.persona)) {
-        startSignup(choice);
-        return;
-      }
-      setIntro(choice);
+  const onEmailPhone = useCallback(
+    (choice: PresignupChoice) => {
+      savePresignup(choice);
+      const next = new URLSearchParams(search);
+      next.set('start', 'details');
+      next.set('intent', intentForChoice(choice));
+      setSearch(next, { replace: false });
+      setEmailFlow(true);
     },
-    [startSignup]
+    [search, setSearch]
   );
 
-  // Landing (or any visit) with ?intent=: slides first when that role has not been seen yet.
-  if (intent && intro) {
-    return (
-      <RoleIntroDialog
-        open
-        persona={intro.persona}
-        track={intro.track}
-        onDone={() => finishIntro(intro)}
-      />
-    );
+  if (brandIntro && !emailFlow) {
+    return <BrandIntro onDone={finishBrandIntro} onSelectAudience={chooseFromBrandIntro} />;
   }
 
-  if (intent || hasDraft) return <SignupWizard />;
-
-  if (brandIntro) {
-    return (
-      <BrandIntro
-        onDone={() => {
-          markBrandIntroSeen();
-          setBrandIntro(false);
-        }}
-      />
-    );
-  }
+  if (emailFlow) return <SignupWizard onBackToAccount={() => {
+    const next = new URLSearchParams(search);
+    next.delete('start');
+    next.set('step', 'account');
+    setSearch(next, { replace: true });
+    setEmailFlow(false);
+  }} />;
 
   return (
-    <>
-      <SignupIntentChooser
-        onChoose={handleChoose}
-        footer={
-          <Button
-            color="inherit"
-            onClick={() => setLoginOpen(true)}
-            sx={{ textTransform: 'none', fontWeight: 600, minHeight: 44 }}
-          >
-            {t('signupPage.alreadyHaveAccount', 'Already have an account? Log in')}
-          </Button>
-        }
-      />
-      {intro ? (
-        <RoleIntroDialog open persona={intro.persona} track={intro.track} onDone={() => finishIntro(intro)} />
-      ) : null}
-      <LoginMethodDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
-    </>
+    <PreSignupFlow
+      key={intentRaw || 'none'}
+      initialStage={initial.stage}
+      initialChoice={initial.choice}
+      onEmailPhone={onEmailPhone}
+    />
   );
 };
 
