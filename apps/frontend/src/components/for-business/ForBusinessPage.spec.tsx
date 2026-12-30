@@ -274,7 +274,7 @@ describe('/for-business page', () => {
       expect(bar.getAttribute('aria-hidden')).toBe(String(!shown));
       expect(cta.getAttribute('tabindex')).toBe(String(shown ? 0 : -1));
       const style = window.getComputedStyle(bar);
-      expect(style.transform).toBe(shown ? 'translateY(0)' : 'translateY(calc(110% + 80px))');
+      expect(style.transform).toBe(shown ? 'translateY(0)' : 'translateY(calc(110% + var(--app-download-banner-height, 0px)))');
       expect(style.pointerEvents).toBe(shown ? 'auto' : 'none');
     };
 

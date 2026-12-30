@@ -4,8 +4,10 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { useForBusinessTracking } from '../../hooks/useForBusinessTracking';
-import { useAppDownloadBanner } from '../../hooks/useAppDownloadBanner';
-import { useSessionAuth } from '../../contexts/SessionAuthContext';
+import {
+  APP_DOWNLOAD_BANNER_HEIGHT_VAR,
+  useMobileBottomBar,
+} from '../../hooks/useMobileBottomBar';
 import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { FB_ACCENT, FB_ACCENT_DARK } from './forBusinessTheme';
 
@@ -16,11 +18,9 @@ const StickyMobileCTA: React.FC = () => {
   const [pastHero, setPastHero] = useState(false);
   const [endInView, setEndInView] = useState(false);
   const visible = pastHero && !endInView;
-  const { dismissed } = useAppDownloadBanner();
-  const { isAuthenticated } = useSessionAuth();
   const marketingCta = useMarketingCta();
-  // The app-download banner sits at the bottom on mobile; stack this CTA above it.
-  const bannerVisible = !dismissed && !isAuthenticated;
+  const barRef = useMobileBottomBar('cta', visible);
+  const bannerHeight = `var(${APP_DOWNLOAD_BANNER_HEIGHT_VAR}, 0px)`;
 
   useEffect(() => {
     const onScroll = () => setPastHero(window.scrollY > 480);
@@ -48,14 +48,17 @@ const StickyMobileCTA: React.FC = () => {
 
   return (
     <Box
+      ref={barRef}
       sx={{
         display: { xs: 'block', md: 'none' },
         position: 'fixed',
         left: 0,
         right: 0,
-        bottom: bannerVisible ? 'calc(66px + env(safe-area-inset-bottom))' : 0,
+        bottom: bannerHeight,
         zIndex: (theme) => theme.zIndex.appBar,
-        transform: visible ? 'translateY(0)' : 'translateY(calc(110% + 80px))',
+        transform: visible
+          ? 'translateY(0)'
+          : `translateY(calc(110% + ${bannerHeight}))`,
         transition: 'transform 200ms ease',
         pointerEvents: visible ? 'auto' : 'none',
       }}

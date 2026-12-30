@@ -1,6 +1,7 @@
 import { Box, CircularProgress } from '@mui/material';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FOR_BUSINESS_WHATSAPP_BOTTOM_VAR } from '../../hooks/useMobileBottomBar';
 
 const FloatingWhatsApp = lazy(() =>
   import(
@@ -49,13 +50,15 @@ export function DeferredFloatingWhatsApp({
 
   if (hidden || !mountWidget) return null;
 
+  const bottom = `max(${whatsappBottomOffset}px, var(${FOR_BUSINESS_WHATSAPP_BOTTOM_VAR}, 0px))`;
+
   return (
     <Suspense
       fallback={
         <Box
           sx={{
             position: 'fixed',
-            bottom: whatsappBottomOffset,
+            bottom,
             right: 24,
             zIndex: 1200,
           }}
@@ -79,7 +82,10 @@ export function DeferredFloatingWhatsApp({
         allowClickAway={true}
         allowEsc={true}
         notification={false}
-        buttonStyle={{ bottom: `${whatsappBottomOffset}px`, right: '24px' }}
+        buttonStyle={{ bottom, right: '24px' }}
+        chatboxStyle={{
+          bottom: `max(7rem, calc(var(${FOR_BUSINESS_WHATSAPP_BOTTOM_VAR}, 0px) + 68px))`,
+        }}
         darkMode={false}
       />
     </Suspense>
