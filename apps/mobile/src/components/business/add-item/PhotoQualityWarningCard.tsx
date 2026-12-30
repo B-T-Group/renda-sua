@@ -16,6 +16,8 @@ export interface PhotoQualityWarningCardProps {
   view: DraftSuggestionsView | null;
   /** Photos the seller chose to keep. */
   keptIds?: readonly string[];
+  /** Photos currently being cleaned up; their cleanup card replaces the warning. */
+  cleaningIds?: readonly string[];
   /** Photo currently being replaced. */
   replacingId?: string | null;
   disabled?: boolean;
@@ -27,6 +29,7 @@ export interface PhotoQualityWarningCardProps {
 export function PhotoQualityWarningCard({
   view,
   keptIds,
+  cleaningIds,
   replacingId,
   disabled,
   onRetake,
@@ -36,8 +39,13 @@ export function PhotoQualityWarningCard({
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const [localKept, setLocalKept] = useState<string[]>([]);
   const warnings = useMemo(
-    () => deriveUnifiedPhotoWarnings(view, [...(keptIds ?? []), ...localKept]),
-    [view, keptIds, localKept]
+    () =>
+      deriveUnifiedPhotoWarnings(view, [
+        ...(keptIds ?? []),
+        ...(cleaningIds ?? []),
+        ...localKept,
+      ]),
+    [view, keptIds, cleaningIds, localKept]
   );
   if (!warnings.length) return null;
 

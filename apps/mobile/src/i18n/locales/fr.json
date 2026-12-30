@@ -2802,6 +2802,9 @@
         "originalLabel": "Originale",
         "cleanedLabel": "Nettoyée",
         "useCleanedPhoto": "Utiliser la photo nettoyée",
+        "cleaningUp": "Nettoyage en cours…",
+        "cleaningUpBody": "La photo nettoyée s’affichera ici dès qu’elle sera prête.",
+        "useThis": "Utiliser cette photo",
         "keepOriginal": "Garder l’originale",
         "cleanupRunning": "Le nettoyage de la photo est toujours en cours. Vous pouvez publier maintenant et la mise en ligne se terminera automatiquement dès qu’il sera prêt."
       }

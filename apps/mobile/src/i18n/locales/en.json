@@ -2837,6 +2837,9 @@
         "originalLabel": "Original",
         "cleanedLabel": "Cleaned",
         "useCleanedPhoto": "Use cleaned photo",
+        "cleaningUp": "Cleaning up…",
+        "cleaningUpBody": "The cleaned photo will appear here when it’s ready.",
+        "useThis": "Use this",
         "keepOriginal": "Keep original",
         "cleanupRunning": "Photo cleanup is still running. You can publish now and your listing will finish automatically once it’s done."
       }
