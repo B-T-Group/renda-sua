@@ -712,6 +712,10 @@ const CheckoutPage: React.FC = () => {
   const [linkedPaymentPhoneE164, setLinkedPaymentPhoneE164] = useState<string | null>(null);
   const [momoPhoneError, setMomoPhoneError] = useState<string | null>(null);
   const [sendingToSomeoneElse, setSendingToSomeoneElse] = useState(false);
+  // Diaspora orders always go to a local recipient, so treat them as "someone else".
+  // Kept from the last preflight so the request itself can carry the recipient.
+  const [recipientRequired, setRecipientRequired] = useState(false);
+  const recipientActive = sendingToSomeoneElse || recipientRequired;
   const [recipient, setRecipient] = useState<RecipientDraft>(
     EMPTY_RECIPIENT_DRAFT
   );
@@ -786,8 +790,8 @@ const CheckoutPage: React.FC = () => {
   }, [addressesLoading]);
 
   const recipientPayload = useMemo(
-    () => buildRecipientPayload({ sendingToSomeoneElse, recipient }),
-    [sendingToSomeoneElse, recipient]
+    () => buildRecipientPayload({ sendingToSomeoneElse: recipientActive, recipient }),
+    [recipientActive, recipient]
   );
 
   const checkoutPreflightRequest = useMemo(() => {
@@ -809,7 +813,7 @@ const CheckoutPage: React.FC = () => {
         ? { delivery_address_id: selectedAddressId }
         : {}),
       // Omit timing so the server infers PAD when MoMo pay-now delivery is off.
-      ...(sendingToSomeoneElse ? { sending_to_someone_else: true } : {}),
+      ...(recipientActive ? { sending_to_someone_else: true } : {}),
       ...(recipientPayload ? { recipient: recipientPayload } : {}),
     };
   }, [
@@ -817,7 +821,7 @@ const CheckoutPage: React.FC = () => {
     fulfillment,
     selectedPaymentMethod,
     selectedAddressId,
-    sendingToSomeoneElse,
+    recipientActive,
     recipientPayload,
   ]);
 
@@ -835,6 +839,10 @@ const CheckoutPage: React.FC = () => {
   );
 
   const diaspora = checkoutPreflight?.diaspora ?? null;
+  useEffect(() => {
+    if (!checkoutPreflight) return;
+    setRecipientRequired(checkoutPreflight.diaspora?.is_diaspora === true);
+  }, [checkoutPreflight]);
   const crossBorderCheckout = isCrossBorderCheckout(diaspora);
   const diasporaNeedsRecipientAddress =
     diaspora?.is_diaspora === true && fulfillment === 'delivery';
@@ -887,7 +895,7 @@ const CheckoutPage: React.FC = () => {
   }, [selectableAddresses, selectedAddressId]);
 
   const recipientIncomplete = isRecipientDraftIncomplete({
-    sendingToSomeoneElse,
+    sendingToSomeoneElse: recipientActive,
     recipient,
   });
   const recipientBlockerMessage =
@@ -1221,7 +1229,7 @@ const CheckoutPage: React.FC = () => {
   // Set default address when addresses load (prefer linked recipient address when diaspora)
   useEffect(() => {
     if (addresses.length === 0 || selectedAddressId) return;
-    if (sendingToSomeoneElse && recipient.recipient_id) {
+    if (recipientActive && recipient.recipient_id) {
       const linkedId = recipient.address_id ?? null;
       if (linkedId && addresses.some((addr) => addr.address.id === linkedId)) {
         setSelectedAddressId(linkedId);
@@ -1237,7 +1245,7 @@ const CheckoutPage: React.FC = () => {
   }, [
     addresses,
     selectedAddressId,
-    sendingToSomeoneElse,
+    recipientActive,
     recipient.recipient_id,
     recipient.address_id,
   ]);
@@ -1264,7 +1272,7 @@ const CheckoutPage: React.FC = () => {
   const handleDeliveryAddressChange = useCallback(
     (addressId: string) => {
       setSelectedAddressId(addressId);
-      if (!sendingToSomeoneElse || !recipient.recipient_id || !addressId) return;
+      if (!recipientActive || !recipient.recipient_id || !addressId) return;
       void updateRecipientMutation
         .mutateAsync({
           id: recipient.recipient_id,
@@ -1274,7 +1282,7 @@ const CheckoutPage: React.FC = () => {
           console.error('Failed to link address to recipient:', error);
         });
     },
-    [sendingToSomeoneElse, recipient.recipient_id, updateRecipientMutation]
+    [recipientActive, recipient.recipient_id, updateRecipientMutation]
   );
 
   // Redirect if cart is empty
@@ -1293,13 +1301,12 @@ const CheckoutPage: React.FC = () => {
 
   // Merchant-currency total for the payer FX line. Preflight is authoritative;
   // the cart subtotal is only a fallback while preflight is still resolving.
+  // Preflight is authoritative. While it loads, show no amount rather than the
+  // raw item price, which leaves out fees and taxes.
   const merchantTotal =
     preflightGroups.length > 0
       ? preflightGroups.reduce((sum, g) => sum + (g.total ?? 0), 0)
-      : cartItems.reduce(
-          (sum, item) => sum + item.itemData.price * item.quantity,
-          0
-        );
+      : null;
 
   const handleSubmit = async () => {
     if (cartItems.length === 0) return;
@@ -1363,7 +1370,7 @@ const CheckoutPage: React.FC = () => {
         fulfillment,
         {
           payerCountry: diaspora?.payer_country ?? undefined,
-          sendingToSomeoneElse,
+          sendingToSomeoneElse: recipientActive,
           recipient: recipientPayload,
         },
         paymentPhoneId,
@@ -1567,12 +1574,13 @@ const CheckoutPage: React.FC = () => {
               preflightGroups[0]?.seller_country
             }
             crossBorder={crossBorderCheckout}
-            sendingToSomeoneElse={sendingToSomeoneElse}
+            sendingToSomeoneElse={recipientActive}
+            recipientRequired={recipientRequired}
             onSendingToSomeoneElseChange={setSendingToSomeoneElse}
             disabled={checkoutLoading || isCheckoutInProgress}
           />
 
-          {sendingToSomeoneElse && (
+          {recipientActive && (
             <RecipientDetailsSection
               recipient={recipient}
               onChange={handleRecipientChange}
@@ -2092,12 +2100,13 @@ const CheckoutPage: React.FC = () => {
             <Box sx={{ px: 2 }}>
               <PayerChargeSummary
                 estimate={diaspora?.payer_charge_estimate}
-                merchantPriceLabel={formatCurrency(
-                  merchantTotal,
-                  preflightGroups[0]?.currency
-                )}
+                merchantPriceLabel={
+                  merchantTotal == null
+                    ? null
+                    : formatCurrency(merchantTotal, preflightGroups[0]?.currency)
+                }
                 recipientName={
-                  sendingToSomeoneElse ? recipient.name : undefined
+                  recipientActive ? recipient.name : undefined
                 }
               />
             </Box>

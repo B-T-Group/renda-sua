@@ -1,0 +1,308 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
+import { SocialAuthService } from './social-auth.service';
+
+function makeFakeJwt(claims: Record<string, unknown>): string {
+  const h = Buffer.from(JSON.stringify({ alg: 'RS256' })).toString('base64url');
+  const p = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  return `${h}.${p}.sig`;
+}
+
+describe('SocialAuthService', () => {
+  const baseConfig = {
+    publicWebAppUrl: 'https://rendasua.com',
+    auth0: {
+      domain: 'rendasua.ca.auth0.com',
+      audience: 'https://rendasua.ca.auth0.com/api/v2/',
+      clientId: 'client-123',
+      clientSecret: 'secret-123',
+      social: {
+        googleConnection: 'google-oauth2',
+        appleConnection: 'apple',
+        googleWebClientId: 'google-web-id',
+        googleIosClientId: 'google-ios-id',
+        appleServicesId: 'com.rendasua.web',
+        appleTeamId: 'A289B23AXW',
+        appleKeyId: 'KEY123',
+        applePrivateKey: '',
+        callbackUrl: 'https://dev.api.rendasua.com/api/auth/social/callback',
+        stateSecret: 'test-social-secret-32-chars-minimum',
+      },
+    },
+  };
+
+  function buildService(overrides?: { social?: Partial<typeof baseConfig.auth0.social> }) {
+    const cfg = {
+      ...baseConfig,
+      auth0: {
+        ...baseConfig.auth0,
+        social: { ...baseConfig.auth0.social, ...overrides?.social },
+      },
+    };
+    const configService = {
+      get: jest.fn((key: string) => (cfg as any)[key]),
+    } as any;
+    const hasura = {
+      executeQuery: jest.fn(),
+      executeMutation: jest.fn().mockResolvedValue({}),
+    } as any;
+    const auth0 = {
+      exchangeAuthorizationCode: jest.fn(),
+      exchangeNativeSocialToken: jest.fn(),
+      decodeIdTokenClaims: jest.fn((t: string) =>
+        JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString('utf8'))
+      ),
+      startEmailOtp: jest.fn().mockResolvedValue(undefined),
+      startSmsOtp: jest.fn().mockResolvedValue(undefined),
+      verifyEmailOtp: jest.fn().mockResolvedValue({}),
+      verifySmsOtp: jest.fn().mockResolvedValue({}),
+      setRendasuaUserMetadata: jest.fn().mockResolvedValue(undefined),
+      refreshTokensForNewUser: jest.fn().mockResolvedValue({
+        access_token: 'refreshed-at',
+        refresh_token: 'refreshed-rt',
+        id_token: 'refreshed-id',
+        expires_in: 3600,
+        token_type: 'Bearer',
+      }),
+    } as any;
+    const sessionStore = {
+      createSession: jest.fn().mockResolvedValue('sess-123'),
+    } as any;
+    const lockout = {
+      isLockedOut: jest.fn().mockResolvedValue(false),
+      recordFailure: jest.fn().mockResolvedValue(undefined),
+      recordSuccess: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const sendLimiter = {
+      assertCanSend: jest.fn().mockResolvedValue(undefined),
+      recordSend: jest.fn().mockResolvedValue({ codeExpiresAt: '2026-12-30T20:00:00Z' }),
+    } as any;
+    const userProvisioning = {
+      createPendingUser: jest.fn().mockResolvedValue({
+        user: { id: 'new-user-1', email: 'new@example.com', first_name: 'Ana', last_name: 'B' },
+        entities: [{ id: 'ent-1', type: 'client' }],
+      }),
+    } as any;
+    const businessProvisioning = {
+      runPostCommitEffects: jest.fn().mockResolvedValue({ launchPromo: null }),
+    } as any;
+    const referralProvisioning = {
+      resolveSignupReferral: jest.fn().mockResolvedValue(null),
+      clientInsertFields: jest.fn().mockReturnValue({}),
+      getBusinessInsertReferralFields: jest.fn().mockReturnValue({}),
+      getAgentInsertReferralFields: jest.fn().mockReturnValue({}),
+      runPostCommitEffects: jest.fn().mockResolvedValue(undefined),
+    } as any;
+    const siteEvents = { trackEvent: jest.fn() } as any;
+
+    const service = new SocialAuthService(
+      configService,
+      hasura,
+      auth0,
+      sessionStore,
+      lockout,
+      sendLimiter,
+      userProvisioning,
+      businessProvisioning,
+      referralProvisioning,
+      siteEvents
+    );
+    return { service, hasura, auth0, sessionStore, userProvisioning, siteEvents };
+  }
+
+  it('hides providers when client IDs are unset', () => {
+    const { service } = buildService({
+      social: { googleWebClientId: '', appleServicesId: '' },
+    });
+    expect(service.getConfiguredProviders()).toEqual({ google: false, apple: false });
+  });
+
+  it('signs in immediately when (provider, provider_sub) is already linked', async () => {
+    const { service, hasura, auth0 } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'google-oauth2|111222',
+        email: 'ana@example.com',
+        email_verified: true,
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        user_auth_identities: [{ id: 'id-1', user_id: 'u-1', provider: 'google', provider_sub: '111222' }],
+      })
+      .mockResolvedValueOnce({
+        users_by_pk: { id: 'u-1', email: 'ana@example.com', account_status: 'active' },
+      });
+
+    const result = await service.handleNativeSocial(
+      { provider: 'google', idToken: 'google-id-tok' },
+      'mobile'
+    );
+    expect(result.status).toBe('signed_in');
+    expect((result as any).user.id).toBe('u-1');
+  });
+
+  it('NEVER auto-links when verified email matches existing user — returns link_required', async () => {
+    const { service, hasura, auth0 } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'google-oauth2|999888',
+        email: 'existing@example.com',
+        email_verified: true,
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ user_auth_identities: [] })
+      .mockResolvedValueOnce({
+        users: [{ id: 'u-existing', email: 'existing@example.com', phone_number: '+237690001234', account_status: 'active' }],
+      });
+
+    const result = await service.handleNativeSocial(
+      { provider: 'google', idToken: 'google-id-tok' },
+      'mobile'
+    );
+    expect(result.status).toBe('link_required');
+    expect((result as any).linkToken).toBeTruthy();
+    expect((result as any).availableChannels).toEqual(['email', 'sms']);
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does NOT match existing accounts on Apple private relay email — returns finish_required', async () => {
+    const { service, hasura, auth0 } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'apple|001234.abc',
+        email: 'xyz@privaterelay.appleid.com',
+        email_verified: true,
+        is_private_email: true,
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery.mockResolvedValueOnce({ user_auth_identities: [] });
+
+    const result = await service.handleNativeSocial(
+      { provider: 'apple', authorizationCode: 'apple-code-1', firstName: 'Sam', lastName: 'B' },
+      'mobile'
+    );
+    expect(result.status).toBe('finish_required');
+    expect((result as any).prefill.isPrivateRelay).toBe(true);
+    expect(hasura.executeQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it('links account only after valid OTP verification in confirmLinkVerification', async () => {
+    const { service, hasura, auth0 } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'google-oauth2|555',
+        email: 'existing@example.com',
+        email_verified: true,
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ user_auth_identities: [] })
+      .mockResolvedValueOnce({
+        users: [{ id: 'u-existing', email: 'existing@example.com', phone_number: null, account_status: 'active' }],
+      });
+    const nativeRes = await service.handleNativeSocial(
+      { provider: 'google', idToken: 'tok' },
+      'mobile'
+    );
+    expect(nativeRes.status).toBe('link_required');
+
+    hasura.executeQuery.mockResolvedValueOnce({
+      users_by_pk: { id: 'u-existing', email: 'existing@example.com', phone_number: null, account_status: 'active' },
+    });
+    const linked = await service.confirmLinkVerification(
+      { token: (nativeRes as any).linkToken, code: '1234', channel: 'email' },
+      'mobile',
+      {} as any,
+      {} as any
+    );
+    expect(linked.status).toBe('signed_in');
+    expect(auth0.verifyEmailOtp).toHaveBeenCalledWith('existing@example.com', '1234');
+    expect(hasura.executeMutation).toHaveBeenCalled();
+  });
+
+  it('finishes social signup without phone and emits user_signed_up with method=google', async () => {
+    const { service, hasura, auth0, userProvisioning, siteEvents } = buildService();
+    auth0.exchangeNativeSocialToken.mockResolvedValue({
+      access_token: 'at',
+      refresh_token: 'rt',
+      id_token: makeFakeJwt({
+        sub: 'google-oauth2|777',
+        email: 'brandnew@example.com',
+        email_verified: true,
+        given_name: 'Ana',
+      }),
+      expires_in: 3600,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ user_auth_identities: [] })
+      .mockResolvedValueOnce({ users: [] })
+      .mockResolvedValueOnce({ user_auth_identities: [] });
+
+    const nativeRes = await service.handleNativeSocial(
+      { provider: 'google', idToken: 'tok', referralCode: 'REF123' },
+      'mobile'
+    );
+    expect(nativeRes.status).toBe('finish_required');
+
+    const finished = await service.finishSocialSignup(
+      {
+        finishToken: (nativeRes as any).finishToken,
+        firstName: 'Ana',
+        lastName: 'B',
+        countryCode: 'CM',
+        persona: 'client',
+        acceptedTerms: true,
+      },
+      'mobile',
+      {} as any,
+      {} as any
+    );
+    expect(finished.status).toBe('signed_in');
+    expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phone_number: null,
+        phone_number_verified: false,
+        country: 'CM',
+        personas: ['client'],
+      })
+    );
+    expect(siteEvents.trackEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: 'user_signed_up',
+        metadata: expect.objectContaining({ method: 'google' }),
+      }),
+      expect.anything()
+    );
+  });
+
+  it('rejects finishSocialSignup if acceptedTerms is false', async () => {
+    const { service } = buildService();
+    await expect(
+      service.finishSocialSignup(
+        {
+          finishToken: 'any-token-value',
+          firstName: 'Ana',
+          countryCode: 'CM',
+          persona: 'client',
+          acceptedTerms: false,
+        },
+        'mobile',
+        {} as any,
+        {} as any
+      )
+    ).rejects.toThrow(HttpException);
+  });
+});

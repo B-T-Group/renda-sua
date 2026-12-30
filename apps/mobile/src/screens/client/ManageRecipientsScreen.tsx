@@ -38,7 +38,7 @@ export default function ManageRecipientsScreen() {
   const [recipientForm, setRecipientForm] = useState<Partial<RecipientContact>>({
     name: '',
     phone: '',
-    notify_whatsapp: false,
+    notify_whatsapp: true,
   });
   const [modalVisible, setModalVisible] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -48,7 +48,7 @@ export default function ManageRecipientsScreen() {
   const handleAddNew = useCallback(() => {
     setEditingRecipient(null);
     setFormCountry(isRecipientCountryCode(countryFilter) ? countryFilter : 'GA');
-    setRecipientForm({ name: '', phone: '', notify_whatsapp: false });
+    setRecipientForm({ name: '', phone: '', notify_whatsapp: true });
     setSaveError(null);
     setModalVisible(true);
   }, [countryFilter]);
@@ -71,7 +71,7 @@ export default function ManageRecipientsScreen() {
         const res = await agentApi.recipients.update(editingRecipient.id, {
           name,
           phone,
-          notify_whatsapp: recipientForm.notify_whatsapp ?? false,
+          notify_whatsapp: recipientForm.notify_whatsapp ?? true,
         });
         if (res.success) return true;
         setSaveError(res.error || t('diaspora.saveRecipientFailed', 'Failed to save recipient'));
@@ -81,7 +81,7 @@ export default function ManageRecipientsScreen() {
         name,
         phone,
         country: formCountry,
-        notify_whatsapp: recipientForm.notify_whatsapp ?? false,
+        notify_whatsapp: recipientForm.notify_whatsapp ?? true,
       });
       if (res.success) return true;
       setSaveError(res.error || t('diaspora.saveRecipientFailed', 'Failed to save recipient'));
@@ -364,6 +364,17 @@ export default function ManageRecipientsScreen() {
               defaultCountryCode={formCountry as CountryCode}
               disabled={saving}
             />
+
+            <Text
+              variant="bodySmall"
+              style={{ color: colors.text.primary, fontWeight: '600', marginTop: spacing.sm }}
+              testID="recipient-whatsapp-note"
+            >
+              {t(
+                'diaspora.recipientWhatsAppNote',
+                'The recipient should be on WhatsApp to receive order updates.'
+              )}
+            </Text>
 
             {saveError ? (
               <Text variant="bodySmall" style={{ color: colors.error.main, marginTop: spacing.sm }}>

@@ -201,7 +201,7 @@ export default observer(function CartCheckoutScreen() {
   const [recipient, setRecipient] = useState<Partial<RecipientContact>>({
     name: '',
     phone: '',
-    notify_whatsapp: false,
+    notify_whatsapp: true,
   });
   const [savedRecipientId, setSavedRecipientId] = useState<string | null>(null);
   /** When true, do not auto-pick a delivery address (recipient just changed). */
@@ -515,7 +515,7 @@ export default observer(function CartCheckoutScreen() {
       setRecipient({
         name: '',
         phone: '',
-        notify_whatsapp: false,
+        notify_whatsapp: true,
       });
       setSavedRecipientId(null);
       setSuppressAddressAutoSelect(true);

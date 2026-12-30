@@ -2173,7 +2173,7 @@
     }
   },
   "menuTab": {
-    "recipientsSubtitle": "Manage diaspora order recipients",
+    "recipientsSubtitle": "Manage the people who receive your orders",
     "opportunitiesTitle": "Opportunities",
     "opportunitiesSubtitle": "Dedicated store spots near you",
     "sections": {
@@ -11521,7 +11521,8 @@
   "diaspora": {
     "someoneElseReceiving": "Someone else is receiving this order",
     "someoneElseHelp": "Turn this on to choose who will receive the order. We will send them delivery updates.",
-    "checkoutHeader": "Diaspora checkout",
+    "checkoutHeader": "Order for someone back home",
+    "recipientWhatsAppNote": "The recipient should be on WhatsApp to receive order updates.",
     "eyebrow": "For someone special",
     "illustrationLabel": "A gift for someone special",
     "selectRecipientTitle": "Who is receiving this order?",
@@ -11542,7 +11543,7 @@
     "paymentNoticeDelivery": "Pay by card now. The order is complete once the recipient receives it.",
     "paymentNoticePickup": "Pay by card now. The order is complete once the recipient picks it up.",
     "estimatedCharge": "Estimated charge (your bank)",
-    "fxDisclaimer": "Estimate only. Your bank sets the final exchange rate.",
+    "fxDisclaimer": "Estimate only. Your card is charged in the merchant currency and your bank sets the final rate.",
     "selectSavedRecipient": "Select saved recipient",
     "addNewRecipient": "Add new recipient",
     "saveRecipient": "Save recipient",
