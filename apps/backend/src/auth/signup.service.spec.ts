@@ -387,6 +387,63 @@ describe('SignupService', () => {
       );
     });
 
+    it('rejects a javascript website before creating an attempt', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
+
+      await expect(
+        service.startSignup({
+          ...basePayload,
+          email: 'biz@example.com',
+          personas: ['business'],
+          profile: { name: 'Acme' },
+          website: 'javascript:alert(1)',
+        })
+      ).rejects.toThrow('Website must be a valid http(s) URL');
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalledWith(
+        expect.stringContaining('InsertSignupAttempt'),
+        expect.anything()
+      );
+    });
+
+    it('stores a bare business website as https before the signup attempt', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
+      hasuraSystemService.executeMutation.mockImplementation(
+        async (mutation: string, variables?: Record<string, unknown>) => {
+          if (mutation.includes('CleanupExpiredSignupAttempts')) {
+            return { update_signup_attempts: { affected_rows: 0 } };
+          }
+          if (mutation.includes('InsertSignupAttempt')) {
+            return {
+              insert_signup_attempts_one: {
+                ...pendingAttempt,
+                channel: variables?.channel || 'email',
+                email: variables?.email ?? pendingAttempt.email,
+                phone_number: variables?.phone_number ?? pendingAttempt.phone_number,
+              },
+            };
+          }
+          return {};
+        }
+      );
+
+      await service.startSignup({
+        ...basePayload,
+        email: 'biz@example.com',
+        personas: ['business'],
+        profile: { name: 'Acme' },
+        website: '  myremih.com ',
+      });
+
+      const insert = hasuraSystemService.executeMutation.mock.calls.find(([mutation]) =>
+        String(mutation).includes('InsertSignupAttempt')
+      );
+      expect(insert?.[1]).toEqual(
+        expect.objectContaining({
+          payload: expect.objectContaining({ website: 'https://myremih.com/' }),
+        })
+      );
+    });
+
     it('rejects store_location without country', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
 
