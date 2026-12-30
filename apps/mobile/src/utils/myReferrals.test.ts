@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
-import { appendHistory, historyPayout, otherReferrals, type BonusHistory, type BonusHistoryCampaign } from './referralBonus';
+import { BONUS_REJECTION_CODES, bonusRejectionLines, bonusRejectionText, appendHistory, historyPayout, otherReferrals, type BonusHistory, type BonusHistoryCampaign } from './referralBonus';
 
 const get = vi.fn();
 vi.mock('../services/apiClient', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
@@ -36,5 +36,25 @@ describe('my referrals', () => {
     expect(fr.myReferrals.title).toBe('Mes parrainages');
     for (const v of [...Object.values(en.myReferrals), ...Object.values(fr.myReferrals)]) expect(v).not.toMatch(/10\s?%|commission|agent/i);
     for (const v of Object.values(fr.myReferrals)) expect(v).not.toMatch(/'| [:?!]|[^\u00a0][:?!]/);
+  });
+});
+
+describe('rejection reasons', () => {
+  const tr = (k: string) => (fr.referralBonus as Record<string, string>)[k.replace('referralBonus.', '')];
+  it('has every reason in both languages', () => {
+    for (const c of BONUS_REJECTION_CODES) {
+      expect((en.referralBonus as Record<string, string>)['rj_' + c]).toBeTruthy();
+      expect(tr('rj_' + c)).toBeTruthy();
+    }
+  });
+  it('translates codes and keeps the note', () => {
+    const lines = bonusRejectionLines({ rejectionReason: 'x', rejectionCodes: ['images_blurry'], rejectionNote: 'Photo 2' }, tr);
+    expect(lines).toEqual(['Images floues', 'Photo 2']);
+    expect(bonusRejectionText(lines)).toBe('• Images floues\n• Photo 2');
+  });
+  it('falls back to the summary', () => {
+    expect(bonusRejectionLines({ rejectionReason: 'Old' }, tr)).toEqual(['Old']);
+    expect(bonusRejectionLines({ rejectionReason: 'Sum', rejectionCodes: ['future'] }, tr)).toEqual(['Sum']);
+    expect(bonusRejectionText(bonusRejectionLines({ rejectionReason: null }, tr))).toBe('');
   });
 });
