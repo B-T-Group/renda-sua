@@ -26,6 +26,7 @@ import {
 } from './types';
 import { loadSignupDraft, useSignupDraft } from './useSignupDraft';
 import { useMarket } from '../../../contexts/MarketContext';
+import { resolveTypedStoreAddress } from '../../../utils/resolveTypedStoreAddress';
 
 function isValidEmailFormat(email: string): boolean {
   const s = email.trim();
@@ -252,6 +253,37 @@ export function useSignupWizard({
       const ok = await form.trigger(['personas', 'business.name']);
       if (!ok) return false;
     } else if (step.id === 'storeLocation') {
+      // Typed an address without picking a suggestion: resolve it instead of
+      // failing validation on city/region fields that are not on screen.
+      const typedStreet = form.getValues('storeLocation.street').trim();
+      const needsResolve =
+        Boolean(typedStreet) &&
+        (!form.getValues('storeLocation.city').trim() ||
+          !form.getValues('storeLocation.region').trim() ||
+          (postalCodeRequired &&
+            !form.getValues('storeLocation.postalCode').trim()));
+      if (needsResolve) {
+        const resolved = await resolveTypedStoreAddress(
+          typedStreet,
+          form.getValues('country') || ''
+        );
+        if (resolved) {
+          form.setValue('storeLocation.street', resolved.street, { shouldDirty: true });
+          form.setValue('storeLocation.region', resolved.region, { shouldDirty: true });
+          form.setValue('storeLocation.city', resolved.city, { shouldDirty: true });
+          if (resolved.postalCode) {
+            form.setValue('storeLocation.postalCode', resolved.postalCode, {
+              shouldDirty: true,
+            });
+          }
+          form.clearErrors([
+            'storeLocation.street',
+            'storeLocation.city',
+            'storeLocation.region',
+            'storeLocation.postalCode',
+          ]);
+        }
+      }
       const fields: Array<
         | 'storeLocation.street'
         | 'storeLocation.city'
@@ -264,12 +296,25 @@ export function useSignupWizard({
       ];
       if (postalCodeRequired) fields.push('storeLocation.postalCode');
       const ok = await form.trigger(fields);
-      if (!ok) return false;
-      if (
+      const postalMissing =
         postalCodeRequired &&
-        !form.getValues('storeLocation.postalCode').trim()
-      ) {
-        form.setError('storeLocation.postalCode', { message: 'Required' });
+        !form.getValues('storeLocation.postalCode').trim();
+      if (!ok || postalMissing) {
+        if (typedStreet) {
+          // City/region inputs are hidden until an address is picked or manual
+          // entry is opened, so explain on the visible search field.
+          form.setError('storeLocation.street', {
+            message:
+              'storeAddressNotFound',
+          });
+        } else {
+          form.setError('storeLocation.street', {
+            message: 'storeAddressRequired',
+          });
+        }
+        if (postalMissing) {
+          form.setError('storeLocation.postalCode', { message: 'Required' });
+        }
         return false;
       }
     } else if (step.id === 'restaurant') {
