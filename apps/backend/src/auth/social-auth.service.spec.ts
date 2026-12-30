@@ -76,6 +76,9 @@ describe('SocialAuthService', () => {
     } as any;
     const sessionStore = {
       createSession: jest.fn().mockResolvedValue('sess-123'),
+      putSocialPending: jest.fn().mockResolvedValue(undefined),
+      getSocialPending: jest.fn().mockResolvedValue(null),
+      deleteSocialPending: jest.fn().mockResolvedValue(undefined),
     } as any;
     const lockout = {
       isLockedOut: jest.fn().mockResolvedValue(false),
@@ -610,5 +613,53 @@ describe('SocialAuthService', () => {
       expect(auth0.refreshNativeSocialTokens).not.toHaveBeenCalled();
       expect(sessionStore.createSession).toHaveBeenCalled();
     });
+  });
+});
+
+
+describe('social redirect URLs', () => {
+  it('never puts a JWT, signed token, or raw email in the result URL', async () => {
+    const stored: Record<string, string> = {};
+    const sessionStore = {
+      putSocialPending: jest.fn(async (code: string, value: string) => {
+        stored[code] = value;
+      }),
+      getSocialPending: jest.fn(async (code: string) => stored[code] || null),
+      deleteSocialPending: jest.fn(async (code: string) => {
+        delete stored[code];
+      }),
+    };
+    const service = new SocialAuthService(
+      { get: jest.fn() } as any,
+      {} as any,
+      {} as any,
+      sessionStore as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    const signed =
+      'eyJraW5kIjoibGluayIsImFjY2Vzc1Rva2VuIjoiZXlKaGJHY2lPaUpTVXpJMU5pSjkuabc.signature';
+    const code = await (service as any).storePendingSocialToken(signed);
+    expect(code).not.toContain('.');
+    expect(code.startsWith('eyJ')).toBe(false);
+    const url = (service as any).buildWebResultRedirect('https://dev-app.rendasua.com', {
+      status: 'link_required',
+      provider: 'google',
+      linkToken: code,
+      maskedEmail: 'be***@gmail.com',
+      email: 'person@example.com',
+      reason: signed,
+    });
+    expect(url).toContain('/auth/social-result#');
+    expect(url).toContain('linkToken=' + code);
+    expect(url).not.toContain('eyJ');
+    expect(url).not.toContain(signed);
+    expect(url).not.toContain('person@example.com');
+    expect(url).not.toMatch(/accessToken|refreshToken|idToken/);
+    const redeemed = await (service as any).resolvePendingSocialToken(code);
+    expect(redeemed.signed).toBe(signed);
   });
 });

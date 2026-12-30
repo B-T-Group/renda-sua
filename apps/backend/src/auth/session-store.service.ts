@@ -242,6 +242,57 @@ export class SessionStoreService implements OnModuleDestroy {
     return decrypted;
   }
 
+  private readonly pendingMemory = new Map<string, { value: string; expiresAt: number }>();
+
+  /** Store a short-lived social pending payload under an opaque code. */
+  async putSocialPending(code: string, value: string, ttlSeconds: number): Promise<void> {
+    const encrypted = this.encrypt(value);
+    await this.withStore(
+      async () => {
+        await this.redisClient!.setEx(`social-pending:${code}`, ttlSeconds, encrypted);
+      },
+      () => {
+        this.pendingMemory.set(code, {
+          value: encrypted,
+          expiresAt: Date.now() + ttlSeconds * 1000,
+        });
+      }
+    );
+  }
+
+  async getSocialPending(code: string): Promise<string | null> {
+    const encrypted = await this.withStore(
+      () => this.redisClient!.get(`social-pending:${code}`),
+      () => {
+        const row = this.pendingMemory.get(code);
+        if (!row) return null;
+        if (row.expiresAt <= Date.now()) {
+          this.pendingMemory.delete(code);
+          return null;
+        }
+        return row.value;
+      }
+    );
+    if (!encrypted) return null;
+    try {
+      return this.decrypt(encrypted);
+    } catch {
+      await this.deleteSocialPending(code);
+      return null;
+    }
+  }
+
+  async deleteSocialPending(code: string): Promise<void> {
+    await this.withStore(
+      async () => {
+        await this.redisClient!.del(`social-pending:${code}`);
+      },
+      () => {
+        this.pendingMemory.delete(code);
+      }
+    );
+  }
+
   async createSession(
     sessionId: string,
     data: SessionData
