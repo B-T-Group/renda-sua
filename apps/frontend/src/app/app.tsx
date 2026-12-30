@@ -16,6 +16,7 @@ import { isStorePosterRoute } from '../utils/storeQr';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
 import ItemEditRedirect from '../components/routing/ItemEditRedirect';
 import { AddPhoneBanner } from '../components/auth/AddPhoneBanner';
+import { PhoneGateDialog } from '../components/auth/PhoneGateDialog';
 import { DeferredFloatingWhatsApp } from '../components/common/DeferredFloatingWhatsApp';
 import { DeferredAssistantLauncher } from '../components/assistant/DeferredAssistantLauncher';
 import { assistantScreenName } from '../components/assistant/assistantLauncherRoutes';
@@ -31,6 +32,7 @@ import GuestBottomNav from '../components/layout/GuestBottomNav';
 import Header from '../components/layout/Header';
 import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import AppRedirect from '../components/pages/AppRedirect';
+import { SocialAuthResultPage } from '../components/pages/SocialAuthResultPage';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 import { useAgentOnboarding } from '../hooks/useAgentOnboarding';
 
