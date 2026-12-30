@@ -13,7 +13,7 @@ import { StorefrontOutlined } from '@mui/icons-material';
 import { alpha } from '@mui/material/styles';
 import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { PERSONA_HEADER_COLORS } from '../../constants/personaTheme';
 import {
   useUserProfileContext,
@@ -34,6 +34,8 @@ type Picking =
 const SelectPersonaPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const choosing = new URLSearchParams(location.search).get('choose') === '1';
   const {
     personas,
     delegations,
@@ -116,7 +118,7 @@ const SelectPersonaPage: React.FC = () => {
 
   const hasAnyContext = orderedPersonas.length > 0 || delegations.length > 0;
   const compactTrio = orderedPersonas.length >= 3;
-  if (!needsContextSelection && hasAnyContext) {
+  if (!choosing && !needsContextSelection && hasAnyContext) {
     if (activeContext?.kind === 'delegation') {
       navigate('/delegate/orders', { replace: true });
       return null;

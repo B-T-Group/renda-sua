@@ -1,3 +1,4 @@
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { ArrowForward, EventAvailable, ShoppingBag } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Typography, alpha } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -82,6 +83,7 @@ const PhoneMockupIllustration: React.FC<{ ariaLabel: string }> = ({ ariaLabel })
 
 const HeroSection: React.FC = () => {
   const { t } = useTranslation();
+  const marketingCta = useMarketingCta();
   const shouldReduce = useReducedMotion();
 
   const fadeProps = (delay = 0) => ({
@@ -200,6 +202,23 @@ const HeroSection: React.FC = () => {
                   spacing={1.5}
                   sx={{ justifyContent: { xs: 'center', md: 'flex-start' } }}
                 >
+                  {marketingCta.dashboard && (
+                    <Button
+                      component={RouterLink}
+                      to={marketingCta.dashboard.to}
+                      variant="contained"
+                      endIcon={<ArrowForward />}
+                      data-testid="home-hero-dashboard"
+                      sx={{
+                        bgcolor: '#fff',
+                        color: 'primary.dark',
+                        fontWeight: 700,
+                        '&:hover': { bgcolor: 'grey.100' },
+                      }}
+                    >
+                      {marketingCta.dashboard.label}
+                    </Button>
+                  )}
                   <Button
                     component={RouterLink}
                     to="/items"
@@ -230,15 +249,17 @@ const HeroSection: React.FC = () => {
                   >
                     {t('home.hero.browseRentals', 'Browse Rentals')}
                   </Button>
-                  <Button
-                    component={RouterLink}
-                    to="/signup?intent=business_sell"
-                    variant="text"
-                    endIcon={<ArrowForward />}
-                    sx={{ color: 'rgba(255,255,255,0.8)', fontWeight: 600, '&:hover': { color: '#fff', bgcolor: 'transparent' } }}
-                  >
-                    {t('home.hero.sellOnRendasua', 'Sell on Rendasua')}
-                  </Button>
+                  {(!marketingCta.dashboard || marketingCta.business?.to !== marketingCta.dashboard.to) && (
+                      <Button
+                        component={RouterLink}
+                        to={marketingCta.business?.to ?? '/signup?intent=business_sell'}
+                        variant="text"
+                        endIcon={<ArrowForward />}
+                        sx={{ color: 'rgba(255,255,255,0.8)', fontWeight: 600, '&:hover': { color: '#fff', bgcolor: 'transparent' } }}
+                      >
+                        {marketingCta.business?.label ?? t('home.hero.sellOnRendasua', 'Sell on Rendasua')}
+                      </Button>
+                  )}
                 </Stack>
               </motion.div>
             </Box>

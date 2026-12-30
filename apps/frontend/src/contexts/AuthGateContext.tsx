@@ -14,6 +14,11 @@ import { useClientFlags } from '../hooks/useClientFlags';
 import { useAuthFunnelTracking } from '../hooks/useAuthFunnelTracking';
 import { completeAuthIntentFromPendingStorage } from '../utils/authFunnelTracking';
 import AuthGate from '../components/auth/AuthGate';
+import { useNavigate } from 'react-router-dom';
+import {
+  isMarketingPath,
+  postLoginDestination,
+} from '../utils/marketingRoutes';
 import type {
   AuthGateAuthSuccessMeta,
   AuthGateIntent,
@@ -41,6 +46,7 @@ export const AuthGateProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const { isAuthenticated, setPasswordlessSession, user } = useSessionAuth();
+  const navigate = useNavigate();
   const { flags } = useClientFlags();
   const flagOn = flags.auth_web_inapp_gates ?? false;
   const funnel = useAuthFunnelTracking('auth_gate');
@@ -92,14 +98,21 @@ export const AuthGateProvider: React.FC<{ children: ReactNode }> = ({
 
   const completeSuccess = useCallback(
     async (active: AuthGateIntent | null) => {
+      const startedAt = window.location.pathname + window.location.search;
+      const startedOnMarketing = isMarketingPath(window.location.pathname);
       await runIntentOnce(active);
+      const stillThere =
+        window.location.pathname + window.location.search === startedAt;
+      if (startedOnMarketing && stillThere && !active?.run) {
+        navigate(postLoginDestination(startedAt), { replace: true });
+      }
       void completeAuthIntentFromPendingStorage(user?.sub);
       setOpen(false);
       setIntent(null);
       setStep('identifier');
       settle(true);
     },
-    [runIntentOnce, settle, user?.sub]
+    [navigate, runIntentOnce, settle, user?.sub]
   );
 
   const requireAuth = useCallback(

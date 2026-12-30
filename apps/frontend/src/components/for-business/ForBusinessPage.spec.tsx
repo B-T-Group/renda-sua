@@ -6,6 +6,17 @@ import { theme } from '../../theme/theme';
 import ForBusinessPage from '../pages/ForBusinessPage';
 import { resetForBusinessPageViewGuard } from '../../utils/forBusinessTracking';
 
+// These tests cover the public page as seen by a signed-out visitor.
+jest.mock('../../contexts/SessionAuthContext', () => {
+  const session = () => ({
+    isAuthenticated: false,
+    isSessionReady: true,
+    isLoading: false,
+    user: null,
+  });
+  return { useSessionAuth: session, useOptionalSessionAuth: session };
+});
+
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, defaultValue?: string) => (typeof defaultValue === 'string' ? defaultValue : key),

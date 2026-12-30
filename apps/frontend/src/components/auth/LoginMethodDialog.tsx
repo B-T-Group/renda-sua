@@ -31,6 +31,10 @@ import { lockoutMinutesFromMs } from '../../utils/authGateLockoutStorage';
 import { useLoginPhoneEntry } from '../../hooks/useLoginPhoneEntry';
 import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
 import { validateReturnTo } from '../../utils/returnToValidator';
+import {
+  postLoginDestination,
+  isMarketingPath,
+} from '../../utils/marketingRoutes';
 import Logo from '../common/Logo';
 import { getAuthOtpCodeLength } from '../../config/authConfig';
 import {
@@ -608,10 +612,16 @@ const LoginMethodDialog: React.FC<LoginMethodDialogProps> = (props) => {
     if (!open || !gateOn || !gateRef.current) return;
     onCloseRef.current();
     const target = returnTo ? validateReturnTo(returnTo) : '';
+    let destination = target ? postLoginDestination(target) : '';
+    if (!destination && isMarketingPath(window.location.pathname)) {
+      destination = postLoginDestination(
+        window.location.pathname + window.location.search
+      );
+    }
     void gateRef.current.requireAuth({
       context: 'generic',
       entry: 'login_dialog',
-      run: target ? () => navigate(target) : undefined,
+      run: destination ? () => navigate(destination) : undefined,
     });
   }, [gateOn, navigate, open, returnTo]);
 

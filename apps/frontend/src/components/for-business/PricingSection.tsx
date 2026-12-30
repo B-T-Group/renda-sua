@@ -1,3 +1,4 @@
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { CheckCircleOutline, RestaurantOutlined, StorefrontOutlined } from '@mui/icons-material';
 import {
   Box,
@@ -23,6 +24,7 @@ const PricingSection: React.FC = () => {
   const { t } = useTranslation();
 
   const { signupHref, trackCtaClick } = useForBusinessTracking();
+  const marketingCta = useMarketingCta();
   const { market: selectedMarket, countryCode, resolved } = useForBusinessMarket();
   const { pricing: fetchedPricing, loading: pricingLoading } =
     usePublicBusinessPricing(countryCode, {
@@ -160,11 +162,12 @@ const PricingSection: React.FC = () => {
           variant="contained"
           size="large"
           component={RouterLink}
-          to={signupHref()}
+          to={marketingCta.business?.to ?? signupHref()}
           onClick={() => trackCtaClick('pricing')}
           sx={{ fontWeight: 700, px: 4 }}
         >
-          {t('forBusiness.plans.cta', 'Create your store for free')}
+          {marketingCta.business?.label ??
+            t('forBusiness.plans.cta', 'Create your store for free')}
         </Button>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2, maxWidth: 560, mx: 'auto' }}>
           {t(

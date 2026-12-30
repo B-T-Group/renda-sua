@@ -20,6 +20,17 @@ const mockApi = { get: mockGet };
 let mockLanguage: 'en' | 'fr' = 'en';
 const mockGeo = { ready: true, country_code: 'CM' };
 
+// These tests cover the public page as seen by a signed-out visitor.
+jest.mock('../../contexts/SessionAuthContext', () => {
+  const session = () => ({
+    isAuthenticated: false,
+    isSessionReady: true,
+    isLoading: false,
+    user: null,
+  });
+  return { useSessionAuth: session, useOptionalSessionAuth: session };
+});
+
 jest.mock('../../hooks/useApiClient', () => ({ useApiClient: () => mockApi }));
 jest.mock('../../contexts/MarketContext', () => ({
   useMarket: () => ({

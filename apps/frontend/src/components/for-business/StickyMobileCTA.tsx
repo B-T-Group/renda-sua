@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useForBusinessTracking } from '../../hooks/useForBusinessTracking';
 import { useAppDownloadBanner } from '../../hooks/useAppDownloadBanner';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { FB_ACCENT, FB_ACCENT_DARK } from './forBusinessTheme';
 
 /** Mobile-only sticky join CTA, shown after the visitor scrolls past the hero. */
@@ -15,6 +16,7 @@ const StickyMobileCTA: React.FC = () => {
   const [visible, setVisible] = useState(false);
   const { dismissed } = useAppDownloadBanner();
   const { isAuthenticated } = useSessionAuth();
+  const marketingCta = useMarketingCta();
   // The app-download banner sits at the bottom on mobile; stack this CTA above it.
   const bannerVisible = !dismissed && !isAuthenticated;
 
@@ -47,7 +49,7 @@ const StickyMobileCTA: React.FC = () => {
       >
         <Button
           component={RouterLink}
-          to={signupHref()}
+          to={marketingCta.business?.to ?? signupHref()}
           onClick={() => trackCtaClick('sticky_mobile')}
           variant="contained"
           size="large"
@@ -62,7 +64,8 @@ const StickyMobileCTA: React.FC = () => {
             '&:hover': { bgcolor: FB_ACCENT_DARK },
           }}
         >
-          {t('forBusiness.cta.primary', 'Create my store for free')}
+          {marketingCta.business?.label ??
+            t('forBusiness.cta.primary', 'Create my store for free')}
         </Button>
       </Paper>
     </Box>

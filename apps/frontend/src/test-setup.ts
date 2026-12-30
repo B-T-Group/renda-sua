@@ -1,3 +1,5 @@
+import { clearDashboardDataCache } from './utils/dashboardDataCache';
+
 (globalThis as typeof globalThis & {
   IS_REACT_ACT_ENVIRONMENT?: boolean;
 }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -111,9 +113,8 @@ jest.mock('./contexts/AuthGateContext', () => ({
   }),
 }));
 
-jest.mock('./contexts/SessionAuthContext', () => ({
-  SessionAuthProvider: ({ children }: { children: unknown }) => children,
-  useSessionAuth: () => ({
+jest.mock('./contexts/SessionAuthContext', () => {
+  const useSessionAuth = () => ({
     isAuthenticated: true,
     isSessionReady: true,
     isLoading: false,
@@ -122,10 +123,13 @@ jest.mock('./contexts/SessionAuthContext', () => ({
     logout: jest.fn().mockResolvedValue(undefined),
     setPasswordlessSession: jest.fn(),
     clearPasswordlessSession: jest.fn(),
-  }),
-}));
-
-import { clearDashboardDataCache } from './utils/dashboardDataCache';
+  });
+  return {
+    SessionAuthProvider: ({ children }: { children: unknown }) => children,
+    useSessionAuth,
+    useOptionalSessionAuth: useSessionAuth,
+  };
+});
 
 // Module-level dashboard cache must not leak between tests.
 afterEach(() => clearDashboardDataCache());

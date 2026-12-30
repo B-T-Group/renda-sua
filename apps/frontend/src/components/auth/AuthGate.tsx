@@ -1,3 +1,4 @@
+import { postLoginDestination } from '../../utils/marketingRoutes';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import FavoriteBorderRounded from '@mui/icons-material/FavoriteBorderRounded';
 import LockOutlined from '@mui/icons-material/LockOutlined';
@@ -198,7 +199,9 @@ const AuthGate: React.FC<AuthGateProps> = ({
     await loginWithRedirect({
       authorizationParams: authorizationParamsWithActivePersona(),
       appState: {
-        returnTo: window.location.pathname + window.location.search,
+        returnTo: postLoginDestination(
+          window.location.pathname + window.location.search
+        ),
       },
     });
   }, [funnel, intent?.entry, loginWithRedirect]);

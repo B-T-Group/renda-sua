@@ -1,3 +1,4 @@
+import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { ArrowForward, AutoAwesome, BarChart, Inventory, LocalShipping, People } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Typography, alpha } from '@mui/material';
 import { motion } from 'framer-motion';
@@ -16,6 +17,7 @@ const businessFeatures = [
 
 const BusinessGrowthSection: React.FC = () => {
   const { t } = useTranslation();
+  const marketingCta = useMarketingCta();
 
   return (
     <Box
@@ -107,13 +109,16 @@ const BusinessGrowthSection: React.FC = () => {
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                 <Button
                   component={RouterLink}
-                  to="/signup?intent=business_sell"
+                  to={
+                    marketingCta.business?.to ?? '/signup?intent=business_sell'
+                  }
                   variant="contained"
                   size="large"
                   endIcon={<ArrowForward />}
                   sx={{ bgcolor: HOME_ACCENTS.business, fontWeight: 700, px: 3, '&:hover': { bgcolor: HOME_ACCENTS.businessDark } }}
                 >
-                  {t('home.businessGrowth.cta', 'Create Business Account')}
+                  {marketingCta.business?.label ??
+                    t('home.businessGrowth.cta', 'Create Business Account')}
                 </Button>
                 <Button
                   component={RouterLink}
