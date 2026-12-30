@@ -8,7 +8,6 @@ import {
   APP_DOWNLOAD_BANNER_HEIGHT_VAR,
   useMobileBottomBar,
 } from '../../hooks/useMobileBottomBar';
-import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { FB_ACCENT, FB_ACCENT_DARK } from './forBusinessTheme';
 
 /** Mobile-only sticky join CTA, shown after the visitor scrolls past the hero. */
@@ -18,7 +17,6 @@ const StickyMobileCTA: React.FC = () => {
   const [pastHero, setPastHero] = useState(false);
   const [endInView, setEndInView] = useState(false);
   const visible = pastHero && !endInView;
-  const marketingCta = useMarketingCta();
   const barRef = useMobileBottomBar('cta', visible);
   const bannerHeight = `var(${APP_DOWNLOAD_BANNER_HEIGHT_VAR}, 0px)`;
 
@@ -71,7 +69,7 @@ const StickyMobileCTA: React.FC = () => {
       >
         <Button
           component={RouterLink}
-          to={marketingCta.business?.to ?? signupHref()}
+          to={signupHref()}
           onClick={() => trackCtaClick('sticky_mobile')}
           variant="contained"
           size="large"
@@ -86,8 +84,7 @@ const StickyMobileCTA: React.FC = () => {
             '&:hover': { bgcolor: FB_ACCENT_DARK },
           }}
         >
-          {marketingCta.business?.label ??
-            t('forBusiness.cta.primary', 'Create my store for free')}
+          {t('forBusiness.cta.primary', 'Create my store for free')}
         </Button>
       </Paper>
     </Box>

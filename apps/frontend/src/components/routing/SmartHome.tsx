@@ -3,32 +3,42 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import LoadingPage from '../common/LoadingPage';
-import {
-  getPersonaHomePath,
-  isAppHomeEntry,
-  stripAppEntry,
-} from '../../utils/marketingRoutes';
+import { getPersonaHomePath, stripAppEntry } from '../../utils/marketingRoutes';
+import { getSiteHostRole } from '../../utils/siteHosts';
 
 const HomePage = lazy(() => import('../pages/HomePage'));
 
+const homeFallback = (
+  <LoadingPage message="Loading" subtitle="Please wait" showProgress />
+);
+
 /**
- * Root path: everyone sees the marketing homepage.
- * The explicit app entry (after sign-in, or when launching the installed app)
- * sends signed-in users to their persona's home.
+ * Root path `/`.
+ * - Marketing host: always the marketing homepage; the session is not read.
+ * - App host: the app entry. Signed-in users go to their persona home;
+ *   visitors go to the marketplace (/items).
+ * - Localhost and unknown hosts (one host serves everything): the marketing
+ *   homepage for visitors, the persona home for signed-in users.
  */
 const SmartHome: React.FC = () => {
   const location = useLocation();
+  const role = getSiteHostRole();
   const { isAuthenticated, isSessionReady } = useSessionAuth();
   const profileState = useUserProfileContext();
-  const openApp = isAppHomeEntry(location.pathname, location.search);
 
-  if (!isSessionReady || (openApp && isAuthenticated && profileState.loading)) {
+  if (role === 'marketing') {
     return (
-      <LoadingPage message="Loading" subtitle="Please wait" showProgress />
+      <Suspense fallback={homeFallback}>
+        <HomePage />
+      </Suspense>
     );
   }
 
-  if (openApp && isAuthenticated) {
+  if (!isSessionReady || (isAuthenticated && profileState.loading)) {
+    return homeFallback;
+  }
+
+  if (isAuthenticated) {
     return (
       <Navigate
         to={getPersonaHomePath(profileState, stripAppEntry(location.search))}
@@ -37,12 +47,17 @@ const SmartHome: React.FC = () => {
     );
   }
 
+  if (role === 'app') {
+    return (
+      <Navigate
+        to={{ pathname: '/items', search: stripAppEntry(location.search) }}
+        replace
+      />
+    );
+  }
+
   return (
-    <Suspense
-      fallback={
-        <LoadingPage message="Loading" subtitle="Please wait" showProgress />
-      }
-    >
+    <Suspense fallback={homeFallback}>
       <HomePage />
     </Suspense>
   );

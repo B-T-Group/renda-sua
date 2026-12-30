@@ -1,3 +1,4 @@
+import { canonicalOriginForPath } from '../../utils/siteHosts';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -32,7 +33,7 @@ const SEOHead: React.FC<SEOHeadProps> = ({
   description = 'Buy or rent from verified local shops and restaurants on Rendasua. Track your order on a live map and pay with Mobile Money, card, or Cash at Pickup.',
   keywords = 'local marketplace, buy locally, rent locally, tracked delivery, mobile money shopping, Rendasua',
   image = 'https://rendasua.com/og-image.jpg',
-  url = 'https://rendasua.com',
+  url,
   type = 'website',
   structuredData,
   noindex = false,
@@ -41,6 +42,8 @@ const SEOHead: React.FC<SEOHeadProps> = ({
   const { i18n } = useTranslation();
   const normalizedPathname =
     typeof window !== 'undefined' ? window.location.pathname : '/';
+  // Host split: marketing pages are canonical on rendasua.com, app pages on app.rendasua.com.
+  url = url || canonicalOriginForPath(normalizedPathname);
   const fullUrl = canonical || `${url}${normalizedPathname}`;
   const fullImageUrl = image.startsWith('http') ? image : `${url}${image}`;
   const { htmlLang, language, ogLocale } = seoLocaleFromLanguage(i18n.language);

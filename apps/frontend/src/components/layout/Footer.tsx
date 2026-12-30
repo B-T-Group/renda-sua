@@ -1,3 +1,4 @@
+import { getSiteHostRole } from '../../utils/siteHosts';
 import {
   Box,
   Container,
@@ -18,7 +19,9 @@ const Footer: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const currentYear = new Date().getFullYear();
-  const { isAuthenticated } = useSessionAuth();
+  const { isAuthenticated: hasSession } = useSessionAuth();
+  // Marketing host never reads the session: always the guest view.
+  const isAuthenticated = getSiteHostRole() !== 'marketing' && hasSession;
   const showBlogLink = useBlogHasArticles();
 
   return (

@@ -154,12 +154,12 @@ const DealsPage: React.FC = () => {
           'Shop discounted products and limited-time deals from verified local businesses on Rendasua with live tracked delivery.'
         )}
         keywords={t('seo.deals.keywords', 'deals, discounts, local offers, Rendasua')}
-        canonical="https://rendasua.com/deals"
+        canonical="https://app.rendasua.com/deals"
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: t('seo.deals.title', 'Local Deals & Discounts Near You — Rendasua'),
-          url: 'https://rendasua.com/deals',
+          url: 'https://app.rendasua.com/deals',
         }}
       />
 

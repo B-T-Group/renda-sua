@@ -16,6 +16,7 @@ import {
   postLoginDestination,
   withInstalledAppEntry,
 } from './utils/marketingRoutes';
+import { applyCrossHostRedirect } from './utils/siteHosts';
 import { AnalyticsInit } from './components/analytics/AnalyticsInit';
 import AuthSessionObservedTracker from './components/analytics/AuthSessionObservedTracker';
 import PostHogIdentityTracker from './components/analytics/PostHogIdentityTracker';
@@ -86,6 +87,9 @@ const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({
 };
 
 async function bootstrap() {
+  // Host split: send app routes on the marketing host (and marketing
+  // pages on the app host) to the right host before anything renders.
+  if (applyCrossHostRedirect()) return;
   withInstalledAppEntry();
   await i18nInitPromise;
   // The root index.html is also served for other routes through a hosting fallback.

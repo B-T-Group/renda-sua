@@ -200,12 +200,12 @@ const RentalsLegacyCatalog: React.FC = () => {
           'rentals.metaDescription',
           'Rent tools, event gear, and everyday equipment from verified local hosts on Rendasua. Browse availability and book in minutes.'
         )}
-        canonical="https://rendasua.com/rentals"
+        canonical="https://app.rendasua.com/rentals"
         structuredData={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: t('rentals.seo.title', 'Local Rentals — Rent Tools, Gear & Equipment on Rendasua'),
-          url: 'https://rendasua.com/rentals',
+          url: 'https://app.rendasua.com/rentals',
         }}
       />
       <Box
@@ -326,7 +326,7 @@ const RentalsLegacyCatalog: React.FC = () => {
                 </Alert>
               ) : null}
               <Grid container spacing={2} alignItems="flex-end">
-                <Grid item xs={12} sm={6} md={4} sx={{ minWidth: { xs: 0, sm: 240, md: 220 }, maxWidth: '100%' }}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} sx={{ minWidth: { xs: 0, sm: 240, md: 220 }, maxWidth: '100%' }}>
                   <FormControl fullWidth size="small" sx={rentalFilterFormControlSx}>
                     <InputLabel id="rental-filter-category">
                       {t('rentals.catalog.filterCategory', 'Category')}
@@ -348,7 +348,7 @@ const RentalsLegacyCatalog: React.FC = () => {
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid item xs={12} sm={6} md={4} sx={{ minWidth: { xs: 0, sm: 240, md: 220 }, maxWidth: '100%' }}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} sx={{ minWidth: { xs: 0, sm: 240, md: 220 }, maxWidth: '100%' }}>
                   <FormControl fullWidth size="small" sx={rentalFilterFormControlSx}>
                     <InputLabel id="rental-filter-mode">
                       {t('rentals.catalog.filterMode', 'Mode')}
@@ -373,7 +373,7 @@ const RentalsLegacyCatalog: React.FC = () => {
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid item xs={12} sm={6} md={4} display="flex" alignItems="flex-end">
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} display="flex" alignItems="flex-end">
                   <Button
                     variant="text"
                     color="inherit"
@@ -420,7 +420,7 @@ const RentalsLegacyCatalog: React.FC = () => {
           {loading && listings.length === 0 ? (
             <Grid container spacing={{ xs: 2, sm: 2.5, md: 3 }}>
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Grid item xs={12} sm={6} md={4} key={i}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i}>
                   <RentalCardSkeleton />
                 </Grid>
               ))}
@@ -457,7 +457,7 @@ const RentalsLegacyCatalog: React.FC = () => {
             <>
               <Grid container spacing={{ xs: 2, sm: 2.5, md: 3 }}>
                 {listings.map((row) => (
-                  <Grid item xs={12} sm={6} md={4} key={row.id}>
+                  <Grid size={{ xs: 12, sm: 6, md: 4 }} key={row.id}>
                     <RentalItemCard
                       listing={row}
                       onViewDetails={() => navigate(`/rentals/${row.id}`)}

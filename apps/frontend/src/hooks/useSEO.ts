@@ -1,3 +1,4 @@
+import { canonicalOriginForPath } from '../utils/siteHosts';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -143,7 +144,8 @@ export const useSEO = (config: PageSEOConfig = {}): SEOHeadProps => {
       ...defaultSEO,
       ...config,
       url: 'https://rendasua.com',
-      canonical: config.canonical || `https://rendasua.com${location.pathname}`,
+      canonical:
+        config.canonical || `${canonicalOriginForPath(location.pathname)}${location.pathname}`,
       image: config.image || 'https://rendasua.com/og-image.jpg',
     }),
     [defaultSEO, config, location.pathname]

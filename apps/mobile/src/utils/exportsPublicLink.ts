@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 
 /** Canonical host of the public origin page (/exports/{cc}). */
-export const EXPORTS_CANONICAL_ORIGIN = 'https://rendasua.com';
+export const EXPORTS_CANONICAL_ORIGIN = 'https://app.rendasua.com';
 
 export function exportsOriginPath(code: string): string {
   return `/exports/${code.trim().toLowerCase()}`;

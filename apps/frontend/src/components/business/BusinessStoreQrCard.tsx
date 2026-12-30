@@ -47,7 +47,7 @@ export const BusinessStoreQrCard: React.FC<BusinessStoreQrCardProps> = ({ busine
   const location = rows.find((l) => l.id === pickedId) ?? rows[0];
   if (!loading && !location) return null;
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://rendasua.com';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://app.rendasua.com';
   const link = location ? storeLinkFor(origin, location.id) : '';
   const name = location?.name ?? '';
 

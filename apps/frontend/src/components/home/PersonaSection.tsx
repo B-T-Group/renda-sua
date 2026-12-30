@@ -1,4 +1,3 @@
-import { useMarketingCta } from '../../hooks/useMarketingCta';
 import { ArrowForward, CheckCircle } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Tab, Tabs, Typography, alpha } from '@mui/material';
 import { motion } from 'framer-motion';
@@ -70,7 +69,6 @@ const PersonaIllustration: React.FC<{ id: 'client' | 'business' | 'agent'; color
 
 const PersonaSection: React.FC = () => {
   const { t } = useTranslation();
-  const marketingCta = useMarketingCta();
   const [activeTab, setActiveTab] = useState(0);
   const { trackSiteEvent } = useTrackSiteEvent();
 
@@ -211,11 +209,7 @@ const PersonaSection: React.FC = () => {
                   ) : (
                     <Button
                       component={RouterLink}
-                      to={
-                        marketingCta.business?.to ??
-                        activePersona.primaryCtaPath ??
-                        '/signup'
-                      }
+                      to={activePersona.primaryCtaPath ?? '/signup'}
                       variant="contained"
                       endIcon={<ArrowForward />}
                       sx={{
@@ -225,7 +219,7 @@ const PersonaSection: React.FC = () => {
                         '&:hover': { bgcolor: activePersona.accentColor, filter: 'brightness(0.9)' },
                       }}
                     >
-                      {marketingCta.business?.label ?? t(activePersona.primaryCtaKey, activePersona.defaultPrimaryCta)}
+                      {t(activePersona.primaryCtaKey, activePersona.defaultPrimaryCta)}
                     </Button>
                   )}
                   {activePersona.secondaryCtaPath && (

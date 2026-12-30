@@ -1,7 +1,7 @@
 import { environment } from '../config/environment';
 
 /** Canonical (indexed) URL of the public origin page. Always the production host. */
-export const EXPORTS_CANONICAL_ORIGIN = 'https://rendasua.com';
+export const EXPORTS_CANONICAL_ORIGIN = 'https://app.rendasua.com';
 
 export function exportsOriginPath(code: string): string {
   return `/exports/${code.toLowerCase()}`;
