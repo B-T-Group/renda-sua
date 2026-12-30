@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { TFunction } from 'i18next';
 import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
 import {
@@ -86,7 +87,7 @@ describe('checkout blocker localization', () => {
     ]) {
       const copy = getCashAtPickupBlockerCopy(
         { code, message: 'English backend message' },
-        t
+        t as unknown as TFunction
       );
       expect(copy?.body).toBeTruthy();
       expect(copy?.body).not.toBe('English backend message');

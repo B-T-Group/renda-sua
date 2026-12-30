@@ -129,8 +129,16 @@ export function formatCashPickupBlockerMessage(
         'checkout.cashAtPickup.blockers.pickupOnly',
         'Cash at Pickup is only available for store pickup and eat-in orders.'
       );
+    case 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED':
+      return t(
+        'checkoutBlockers.CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED',
+        'Cash at Pickup is not available for orders sent to someone else abroad.'
+      );
     default:
-      return blocker.message;
+      return t(
+        'checkoutBlockers.CHECKOUT_BLOCKED',
+        'Checkout could not proceed. Please review your order and try again.'
+      );
   }
 }
 
