@@ -5,9 +5,7 @@ import { lightColors as brand } from '../../theme/colors';
 
 const NAVY = brand.secondary.main;
 const BLUE = brand.primary.main;
-const BLUE_LIGHT = brand.primary.light;
 const GOLD = brand.accent.main;
-const TEAL = brand.success.main;
 const SKY = brand.primaryTint;
 
 /**
@@ -65,17 +63,6 @@ export function SignupBackdrop() {
           <Rect x="0" y="8" width="44" height="36" rx="4" fill={GOLD} />
           <Rect x="0" y="8" width="44" height="12" rx="3" fill={'#C9930A'} opacity={0.55} />
           <Rect x="18" y="8" width="8" height="36" fill="#FFFFFF" opacity={0.7} />
-        </G>
-
-        <G transform="translate(22 690)" opacity={0.45}>
-          <Rect x="4" y="20" width="52" height="34" rx="3" fill={BLUE_LIGHT} />
-          <Path d="M0 20 L8 4 H52 L60 20 Z" fill={NAVY} />
-          <Rect x="22" y="32" width="16" height="22" rx="2" fill="#FFFFFF" opacity={0.8} />
-        </G>
-
-        <G transform="translate(318 676)" opacity={0.5}>
-          <Path d="M0 22 L52 0 L38 46 L26 30 Z" fill={TEAL} />
-          <Path d="M26 30 L52 0 L30 34 Z" fill={brand.success.dark} />
         </G>
 
         <G fill={GOLD} opacity={0.8}>

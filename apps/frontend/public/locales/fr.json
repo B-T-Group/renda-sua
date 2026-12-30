@@ -2957,7 +2957,9 @@
     "enterAddressManually": "Saisir l’adresse manuellement",
     "businessWebsite": "Site web (facultatif)",
     "businessWebsiteHint": "Facultatif. Les clients peuvent le voir dans les infos de votre boutique. Vous pourrez l’ajouter plus tard.",
-    "businessWebsiteInvalid": "Entrez un site web valide, par exemple myremih.com"
+    "businessWebsiteInvalid": "Entrez un site web valide, par exemple myremih.com",
+    "storeAddressNotFound": "Nous n’avons pas trouvé cette adresse. Choisissez une adresse dans les suggestions ou touchez « Saisir l’adresse manuellement ».",
+    "storeAddressRequired": "Saisissez l’adresse de votre commerce."
   },
   "signup": {
     "benefits": {
