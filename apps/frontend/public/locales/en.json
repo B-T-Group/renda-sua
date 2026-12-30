@@ -4322,7 +4322,14 @@
         "sell": "Sell",
         "rent": "Rent"
       },
-      "title": "Home"
+      "title": "Home",
+      "stats": {
+        "title": "Stats",
+        "range7d": "7 days",
+        "rangeToday": "Today",
+        "views": "Views",
+        "likesAllTime": "Likes, all time"
+      }
     },
     "adminHub": {
       "button": "Admin",
@@ -4997,6 +5004,7 @@
           "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout."
         },
         "processing": {
+          "failedBody": "Check your connection and try again. Your photos are still here.",
           "title": "Preparing your listing",
           "body": "We handle uploads, thumbnails, and AI details for you — keep this screen open.",
           "doneBody": "Ready — review the details we filled in.",
@@ -5030,6 +5038,7 @@
           "label": "Listing quality"
         },
         "review": {
+          "body": "We filled this in from your photo. Change anything that’s off.",
           "analyzing": "Filled from your photos — finishing details…",
           "filledBanner": "Filled from your photos — edit anything",
           "manualFill": "Fill in the details below, then continue to publish.",
@@ -5053,6 +5062,7 @@
           "create": "Product details",
           "review": "Review",
           "publish": "Publish",
+          "checkAndPublish": "Check and publish",
           "location": "Location",
           "done": "Done"
         },
@@ -5132,9 +5142,11 @@
           "viewItem": "View product",
           "publishFromItem": "Open product to publish",
           "addAnother": "Add another product",
-          "liveTitle": "Your product is live",
-          "liveBody": "{{name}} is live in your store and ready for buyers.",
-          "liveBodyWithLocation": "{{name}} is stocked at {{locationName}} and live in your store."
+          "liveTitle": "Live now",
+          "liveBody": "Buyers can see and order it right away.",
+          "liveBodyWithLocation": "Buyers can see and order it right away.",
+          "inReviewTitle": "In review",
+          "inReviewBody": "We’ll email you when it’s approved."
         },
         "draftSuggestions": {
           "title": "Suggestions before you publish",
@@ -5145,8 +5157,9 @@
           "cleanupPhotoTitle": "Optional photo cleanup",
           "cleanupPhotoBody": "Clean up the background and lighting on this photo (optional, uses an AI token).",
           "cleanPhotoOptional": "Clean photo (optional)",
-          "replacePhotoTitle": "Replace photo for instant approval",
-          "replacePhotoBody": "This photo needs to be replaced before the listing can be approved automatically.",
+          "replacePhotoTitle": "Use a clearer photo to get approved faster",
+          "replacePhotoBody": "Show the whole product, well lit, on a plain background.",
+          "replacePhoto": "Replace photo",
           "cleanedPhotoReady": "Cleaned photo ready",
           "originalLabel": "Original",
           "cleanedLabel": "Cleaned",

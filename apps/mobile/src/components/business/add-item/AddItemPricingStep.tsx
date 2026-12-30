@@ -40,7 +40,7 @@ export function AddItemPricingStep({ form, busy, onSubmit }: AddItemPricingStepP
         {pricingMode === 'included_in_price'
           ? t(
               'business.itemEdit.price.includedPriceHint',
-              'Price buyers will see (includes Rendasua’s commission).'
+              'Enter the price buyers will see (includes Rendasua’s commission).'
             )
           : t(
               'business.itemEdit.price.priceHint',

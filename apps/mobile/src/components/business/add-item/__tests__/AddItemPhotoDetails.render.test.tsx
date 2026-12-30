@@ -32,12 +32,12 @@ describe('Add item photo details', () => {
   it.each([
     {
       lang: 'en',
-      tip: 'Tip: show the product name and brand for best results. Not visible?',
+      tip: 'Clear, well-lit photos of the product work best. Want to help our AI?',
       action: 'Add details →',
     },
     {
       lang: 'fr',
-      tip: 'Astuce : montrez le nom et la marque pour de meilleurs résultats. Pas visibles ?',
+      tip: 'Des photos nettes et bien éclairées du produit donnent les meilleurs résultats. Vous voulez aider notre IA ?',
       action: 'Ajouter des détails →',
     },
   ])(

@@ -18,7 +18,7 @@ import {
   NON_SALE_ORDER_STATUSES,
   RETURN_BOOKING_STATUSES,
   finiteAggregate,
-  todayWindow,
+  last7DaysWindow,
 } from './dashboard-today.util';
 
 export interface TopViewedProductDto {
@@ -88,6 +88,27 @@ export interface DashboardAggregatesDto {
   salesToday: number;
   /** Count of the orders behind salesToday. */
   ordersToday: number;
+  /**
+   * Same as salesToday, over the last 7 calendar days including today in the
+   * owner's time zone (the Orders screen "7 days" period).
+   */
+  salesLast7d: number;
+  /** Count of the orders behind salesLast7d. */
+  ordersLast7d: number;
+  /**
+   * Product view rows (item x viewer) whose last view is today in the owner's
+   * time zone, across active inventory.
+   */
+  productViewsToday: number;
+  /**
+   * Product view rows whose last view is in the last 7 calendar days including
+   * today, in the owner's time zone.
+   */
+  productViews7d: number;
+  /** Shopper likes created today in the owner's time zone, on the business's active sale items. */
+  itemLikesToday: number;
+  /** Shopper likes created in the last 7 calendar days including today, on the business's active sale items. */
+  itemLikesLast7d: number;
   /** Rental bookings starting today that still need a hand-over. */
   rentalHandoversToday: number;
   /** Rental bookings ending today that still need a return. */
@@ -176,7 +197,7 @@ export class DashboardService {
       pendingFailedDeliveriesCount,
       uniqueClientCount,
       productViewStats,
-      totalItemLikes,
+      itemLikes,
       topViewed,
       readiness,
       today,
@@ -192,8 +213,8 @@ export class DashboardService {
       this.getInventoryCount(businessId),
       this.getPendingFailedDeliveriesCount(businessId),
       this.getUniqueClientCount(businessId),
-      this.getProductViewStats(businessId),
-      this.getTotalItemLikes(businessId),
+      this.getProductViewStats(businessId, user.timezone),
+      this.getItemLikes(businessId, user.timezone),
       this.getTopViewedProducts(businessId),
       this.getStoreReadinessSignals(businessId),
       this.getTodayStats(businessId, user.timezone),
@@ -222,7 +243,11 @@ export class DashboardService {
       uniqueClientCount,
       totalProductViews: productViewStats.totalProductViews,
       productViewsLast7d: productViewStats.productViewsLast7d,
-      totalItemLikes,
+      productViewsToday: productViewStats.productViewsToday,
+      productViews7d: productViewStats.productViews7d,
+      totalItemLikes: itemLikes.totalItemLikes,
+      itemLikesToday: itemLikes.itemLikesToday,
+      itemLikesLast7d: itemLikes.itemLikesLast7d,
       topViewedProducts: topViewed.products,
       ...readiness,
       ...today,
@@ -244,6 +269,9 @@ export class DashboardService {
   /**
    * "Today" on Home: order sales and count (rentals excluded) plus rental
    * hand-overs and returns due, all bounded by the owner's calendar day.
+   * Also the same sales and order count over the last 7 calendar days, in the
+   * same Hasura request (two more aggregates on orders by business_id +
+   * created_at, covered by idx on orders (business_id, created_at DESC)).
    */
   private async getTodayStats(
     businessId: string,
@@ -252,14 +280,17 @@ export class DashboardService {
   ): Promise<{
     salesToday: number;
     ordersToday: number;
+    salesLast7d: number;
+    ordersLast7d: number;
     rentalHandoversToday: number;
     rentalReturnsToday: number;
   }> {
-    const { startIso, endIso } = todayWindow(timezone, now);
+    const { startIso, endIso, todayStartIso } = last7DaysWindow(timezone, now);
     const query = `
       query DashboardToday(
         $businessId: uuid!
         $start: timestamptz!
+        $start7: timestamptz!
         $end: timestamptz!
         $nonSale: [order_status!]!
         $handover: [rental_booking_status_enum!]!
@@ -288,6 +319,22 @@ export class DashboardService {
             status: { _in: $handover }
           }
         ) { aggregate { count } }
+        orders_7d: orders_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            created_at: { _gte: $start7, _lt: $end }
+            current_status: { _nin: $nonSale }
+            pricing_version: { _lt: 2 }
+          }
+        ) { aggregate { count sum { subtotal } } }
+        orders_7d_net: orders_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            created_at: { _gte: $start7, _lt: $end }
+            current_status: { _nin: $nonSale }
+            pricing_version: { _gte: 2 }
+          }
+        ) { aggregate { count sum { merchant_items_subtotal } } }
         returns_today: rental_bookings_aggregate(
           where: {
             business_id: { _eq: $businessId }
@@ -299,7 +346,8 @@ export class DashboardService {
     `;
     const res = await this.hasuraSystemService.executeQuery<any>(query, {
       businessId,
-      start: startIso,
+      start: todayStartIso,
+      start7: startIso,
       end: endIso,
       nonSale: [...NON_SALE_ORDER_STATUSES],
       handover: [...HANDOVER_BOOKING_STATUSES],
@@ -317,6 +365,17 @@ export class DashboardService {
       ordersToday:
         finiteAggregate(res?.orders_today?.aggregate?.count) +
         finiteAggregate(res?.orders_today_net?.aggregate?.count),
+      salesLast7d:
+        Math.round(
+          (finiteAggregate(res?.orders_7d?.aggregate?.sum?.subtotal) +
+            finiteAggregate(
+              res?.orders_7d_net?.aggregate?.sum?.merchant_items_subtotal
+            )) *
+            100
+        ) / 100,
+      ordersLast7d:
+        finiteAggregate(res?.orders_7d?.aggregate?.count) +
+        finiteAggregate(res?.orders_7d_net?.aggregate?.count),
       rentalHandoversToday: finiteAggregate(
         res?.handovers_today?.aggregate?.count
       ),
@@ -1075,13 +1134,27 @@ export class DashboardService {
   }
 
   private async getProductViewStats(
-    businessId: string
-  ): Promise<{ totalProductViews: number; productViewsLast7d: number }> {
+    businessId: string,
+    timezone?: string | null,
+    now: Date = new Date()
+  ): Promise<{
+    totalProductViews: number;
+    productViewsLast7d: number;
+    productViewsToday: number;
+    productViews7d: number;
+  }> {
     const since7 = new Date(
-      Date.now() - 7 * 24 * 60 * 60 * 1000
+      now.getTime() - 7 * 24 * 60 * 60 * 1000
     ).toISOString();
+    const week = last7DaysWindow(timezone, now);
     const query = `
-      query DashboardProductViewStats($businessId: uuid!, $since7: timestamptz!) {
+      query DashboardProductViewStats(
+        $businessId: uuid!
+        $since7: timestamptz!
+        $todayStart: timestamptz!
+        $weekStart: timestamptz!
+        $end: timestamptz!
+      ) {
         total: item_view_events_aggregate(
           where: {
             business_inventory: {
@@ -1103,26 +1176,70 @@ export class DashboardService {
         ) {
           aggregate { count }
         }
+        today: item_view_events_aggregate(
+          where: {
+            last_viewed_at: { _gte: $todayStart, _lt: $end }
+            business_inventory: {
+              is_active: { _eq: true }
+              business_location: { business_id: { _eq: $businessId } }
+            }
+          }
+        ) {
+          aggregate { count }
+        }
+        calendar7d: item_view_events_aggregate(
+          where: {
+            last_viewed_at: { _gte: $weekStart, _lt: $end }
+            business_inventory: {
+              is_active: { _eq: true }
+              business_location: { business_id: { _eq: $businessId } }
+            }
+          }
+        ) {
+          aggregate { count }
+        }
       }
     `;
     const result = await this.hasuraSystemService.executeQuery(query, {
       businessId,
       since7,
+      todayStart: week.todayStartIso,
+      weekStart: week.startIso,
+      end: week.endIso,
     });
     return {
       totalProductViews: Number(result?.total?.aggregate?.count ?? 0),
       productViewsLast7d: Number(result?.last7d?.aggregate?.count ?? 0),
+      productViewsToday: Number(result?.today?.aggregate?.count ?? 0),
+      productViews7d: Number(result?.calendar7d?.aggregate?.count ?? 0),
     };
   }
 
   /**
-   * All-time shopper likes on the business's active sale items. One aggregate
-   * over items by business_id (idx_items_business_id), using the trigger-cached
-   * likes_count, so no scan of user_item_likes is needed.
+   * Shopper likes on the business's active sale items: all time, today, and the
+   * last 7 calendar days including today (owner's time zone), in one Hasura
+   * request. All time sums the trigger-cached items.likes_count by business_id
+   * (idx_items_business_id). The windowed counts read user_item_likes through
+   * the item's business_id and created_at, backed by
+   * idx_user_item_likes_item_created (item_id, created_at).
    */
-  private async getTotalItemLikes(businessId: string): Promise<number> {
+  private async getItemLikes(
+    businessId: string,
+    timezone: string | null | undefined,
+    now: Date = new Date()
+  ): Promise<{
+    totalItemLikes: number;
+    itemLikesToday: number;
+    itemLikesLast7d: number;
+  }> {
+    const week = last7DaysWindow(timezone, now);
     const query = `
-      query DashboardTotalItemLikes($businessId: uuid!) {
+      query DashboardItemLikes(
+        $businessId: uuid!
+        $todayStart: timestamptz!
+        $weekStart: timestamptz!
+        $end: timestamptz!
+      ) {
         items_aggregate(
           where: {
             business_id: { _eq: $businessId }
@@ -1135,19 +1252,46 @@ export class DashboardService {
             }
           }
         }
+        likes_today: user_item_likes_aggregate(
+          where: {
+            created_at: { _gte: $todayStart, _lt: $end }
+            item: { business_id: { _eq: $businessId }, status: { _eq: active } }
+          }
+        ) {
+          aggregate { count }
+        }
+        likes_7d: user_item_likes_aggregate(
+          where: {
+            created_at: { _gte: $weekStart, _lt: $end }
+            item: { business_id: { _eq: $businessId }, status: { _eq: active } }
+          }
+        ) {
+          aggregate { count }
+        }
       }
     `;
     try {
       const result = await this.hasuraSystemService.executeQuery(query, {
         businessId,
+        todayStart: week.todayStartIso,
+        weekStart: week.startIso,
+        end: week.endIso,
       });
-      return Number(result?.items_aggregate?.aggregate?.sum?.likes_count ?? 0);
+      return {
+        totalItemLikes: Number(
+          result?.items_aggregate?.aggregate?.sum?.likes_count ?? 0
+        ),
+        itemLikesToday: finiteAggregate(
+          result?.likes_today?.aggregate?.count
+        ),
+        itemLikesLast7d: finiteAggregate(result?.likes_7d?.aggregate?.count),
+      };
     } catch (error) {
       new Logger(DashboardService.name).warn(
         'Could not load item likes: ' +
           (error instanceof Error ? error.message : String(error))
       );
-      return 0;
+      return { totalItemLikes: 0, itemLikesToday: 0, itemLikesLast7d: 0 };
     }
   }
 

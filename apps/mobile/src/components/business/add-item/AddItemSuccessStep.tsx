@@ -60,9 +60,10 @@ export function AddItemSuccessStep({
   const insets = useSafeAreaInsets();
   const lottieRef = useRef<LottieView>(null);
 
+  const displayPrice = item.buyerPrice ?? item.price;
   const formattedPrice =
-    item.price != null && item.currency
-      ? formatMoney(item.price, item.currency)
+    displayPrice != null && item.currency
+      ? formatMoney(displayPrice, item.currency)
       : null;
   const storeLine = [businessName, locationName].filter(Boolean).join(' · ');
 
@@ -75,8 +76,8 @@ export function AddItemSuccessStep({
   const heroLabel = savedAsDraft
     ? t('business.onboarding.firstSale.success.draftTitle', 'Draft saved')
     : isLiveNow
-      ? t('business.addItem.done.liveTitle', 'Your item is live')
-      : t('business.addItem.done.title', 'It’s in your store');
+      ? t('business.addItem.done.liveTitle', 'Live now')
+      : t('business.addItem.done.title', 'In review');
 
   return (
     <ScrollView
@@ -115,16 +116,16 @@ export function AddItemSuccessStep({
         {savedAsDraft
           ? t(
               'business.addItem.done.draftBody',
-              'Find it in your items when you’re ready to publish.'
+              'Resume it from Home anytime, or find it in Items › Drafts when you’re ready to publish.'
             )
           : isLiveNow
             ? t(
                 'business.addItem.done.liveBody',
-                'Buyers can find and order it right away.'
+                'Buyers can see and order it right away.'
               )
             : t(
                 'business.addItem.done.body',
-                'Buyers can find it once our team approves it.'
+                'We’ll email you when it’s approved.'
               )}
       </Text>
 
@@ -224,9 +225,21 @@ export function AddItemSuccessStep({
             </Text>
           </>
         ) : null}
+        {savedAsDraft ? (
+          <Button
+            testID="add-item-open-draft"
+            mode="contained"
+            icon="file-document-edit-outline"
+            onPress={onViewItem}
+            style={swiftRadius.button}
+            contentStyle={styles.btn}
+          >
+            {t('business.addItem.done.openDraft', 'Open draft')}
+          </Button>
+        ) : null}
         {onAddAnother ? (
           <Button
-            mode={savedAsDraft || !onMakeReel ? 'contained' : 'outlined'}
+            mode={!savedAsDraft && !onMakeReel ? 'contained' : 'outlined'}
             icon="plus"
             onPress={onAddAnother}
             style={swiftRadius.button}
@@ -235,18 +248,20 @@ export function AddItemSuccessStep({
             {t('business.addItem.done.addAnother', 'Add another item')}
           </Button>
         ) : null}
-        <Button
-          mode="outlined"
-          icon="package-variant-closed"
-          onPress={onViewItem}
-          style={swiftRadius.button}
-          contentStyle={styles.btn}
-        >
-          {t(
-            'business.onboarding.firstSale.success.openDetails',
-            'Open product details'
-          )}
-        </Button>
+        {!savedAsDraft ? (
+          <Button
+            mode="outlined"
+            icon="package-variant-closed"
+            onPress={onViewItem}
+            style={swiftRadius.button}
+            contentStyle={styles.btn}
+          >
+            {t(
+              'business.onboarding.firstSale.success.openDetails',
+              'Open product details'
+            )}
+          </Button>
+        ) : null}
         <View style={styles.inlineButtons}>
           <Button mode="text" onPress={onBackToDashboard}>
             {t('business.addItem.done.home', 'Back to Home')}

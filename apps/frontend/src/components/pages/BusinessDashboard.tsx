@@ -37,6 +37,7 @@ import {
   type BusinessHomeTrack,
 } from '../../utils/businessHomeMode';
 import { splitHomeOrders } from '../../utils/businessHomeOrders';
+import { ordersPeriodForRange } from '../../utils/businessHomeStats';
 import { isSetupMode, markGoLiveCelebrated, shouldShowGoLiveCelebration } from '../../utils/businessSetup';
 import { hasAnyItemForFocus, mobileMoneyBlockers } from '../../utils/businessTodoChecklist';
 import { brandTokens } from '../../theme/brandTokens';
@@ -272,15 +273,14 @@ const BusinessDashboard: React.FC = () => {
   ) : null;
   const todayNode = !sellEmpty ? (
     <BusinessTodayBlock
-      salesToday={aggregates?.salesToday}
-      ordersToday={aggregates?.ordersToday}
-      views7d={aggregates?.totalProductViews}
-      likes={aggregates?.totalItemLikes}
+      aggregates={aggregates}
       currency={currency}
       loading={aggregatesLoading && !aggregates}
       onClick={() => navigate('/business/analytics')}
-      onSalesClick={() => navigate('/orders?period=today&view=items')}
-      onOrdersClick={() => navigate('/orders?period=today&view=orders')}
+      onSalesClick={(range) => navigate(`/orders?period=${ordersPeriodForRange(range)}&view=items`)}
+      onOrdersClick={(range) => navigate(`/orders?period=${ordersPeriodForRange(range)}&view=orders`)}
+      onViewsClick={() => navigate('/business/analytics')}
+      onLikesClick={() => navigate('/business/items')}
     />
   ) : null;
   const exceptionsNode = (

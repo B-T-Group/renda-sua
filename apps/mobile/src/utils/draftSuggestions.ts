@@ -147,8 +147,14 @@ export function deriveDraftSuggestionItems(
   };
 }
 
-export function isPublishApproved(
-  moderationStatus?: string | null
+/** ready_for_review is an open job, but the cleanup itself has finished. */
+export function isDraftCleanupRunning(
+  view: DraftSuggestionsView | null | undefined
 ): boolean {
+  const status = view?.openCleanupJobStatus?.trim();
+  return status === 'queued' || status === 'processing';
+}
+
+export function isPublishApproved(moderationStatus?: string | null): boolean {
   return moderationStatus === 'approved';
 }

@@ -3991,7 +3991,14 @@
         "sell": "Vendre",
         "rent": "Louer"
       },
-      "title": "Accueil"
+      "title": "Accueil",
+      "stats": {
+        "title": "Stats",
+        "range7d": "7 jours",
+        "rangeToday": "Aujourd’hui",
+        "views": "Vues",
+        "likesAllTime": "J’aime, depuis le début"
+      }
     },
     "adminHub": {
       "button": "Admin",
@@ -4637,6 +4644,7 @@
           "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement."
         },
         "processing": {
+          "failedBody": "Vérifiez votre connexion et réessayez. Vos photos sont toujours là.",
           "title": "Préparation de votre fiche",
           "body": "Nous gérons l’envoi, les miniatures et les détails IA pour vous — laissez cet écran ouvert.",
           "doneBody": "Prêt — vérifiez les détails que nous avons remplis.",
@@ -4670,6 +4678,7 @@
           "label": "Qualité de la fiche"
         },
         "review": {
+          "body": "Nous avons rempli ceci à partir de votre photo. Corrigez ce qui ne va pas.",
           "analyzing": "Rempli à partir de vos photos — finalisation…",
           "filledBanner": "Rempli à partir de vos photos — modifiez si besoin",
           "manualFill": "Remplissez les détails ci-dessous, puis continuez pour publier.",
@@ -4693,6 +4702,7 @@
           "create": "Détails du produit",
           "review": "Vérification",
           "publish": "Publication",
+          "checkAndPublish": "Vérifier et publier",
           "location": "Emplacement",
           "done": "Terminé"
         },
@@ -4772,9 +4782,11 @@
           "viewItem": "Voir le produit",
           "publishFromItem": "Ouvrir le produit pour publier",
           "addAnother": "Ajouter un autre produit",
-          "liveTitle": "Votre produit est en ligne",
-          "liveBody": "{{name}} est en ligne dans votre boutique et prêt pour les acheteurs.",
-          "liveBodyWithLocation": "{{name}} est en stock à {{locationName}} et visible dans votre boutique."
+          "liveTitle": "En ligne maintenant",
+          "liveBody": "Les clients peuvent le voir et le commander dès maintenant.",
+          "liveBodyWithLocation": "Les clients peuvent le voir et le commander dès maintenant.",
+          "inReviewTitle": "En cours de vérification",
+          "inReviewBody": "Nous vous enverrons un e-mail dès qu’il sera approuvé."
         },
         "draftSuggestions": {
           "title": "Suggestions avant de publier",
@@ -4785,8 +4797,9 @@
           "cleanupPhotoTitle": "Nettoyage photo facultatif",
           "cleanupPhotoBody": "Améliorez l’arrière-plan et l’éclairage de cette photo (facultatif, utilise un jeton IA).",
           "cleanPhotoOptional": "Nettoyer la photo (facultatif)",
-          "replacePhotoTitle": "Remplacez la photo pour une approbation immédiate",
-          "replacePhotoBody": "Cette photo doit être remplacée avant que l’article puisse être approuvé automatiquement.",
+          "replacePhotoTitle": "Utilisez une photo plus nette pour une approbation plus rapide",
+          "replacePhotoBody": "Montrez le produit en entier, bien éclairé, sur un fond uni.",
+          "replacePhoto": "Remplacer la photo",
           "cleanedPhotoReady": "Photo nettoyée prête",
           "originalLabel": "Originale",
           "cleanedLabel": "Nettoyée",

@@ -274,6 +274,8 @@ export interface CreatedSaleItemSummary {
   id: string;
   name: string;
   price?: number;
+  /** Computed buyer-facing price (equals price in included_in_price mode; price + commission in added_to_price mode). */
+  buyerPrice?: number;
   currency?: string;
   /** Location the item was published to (restaurant prompt). */
   locationId?: string;
