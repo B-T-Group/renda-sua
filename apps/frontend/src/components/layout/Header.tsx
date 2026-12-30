@@ -180,6 +180,17 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const authMobileBreakpoint = theme.breakpoints.down('md');
   const isMobile = useMediaQuery(isAuthenticated ? authMobileBreakpoint : guestMobileBreakpoint);
   const isGuestDesktop = !isMobile && !isAuthenticated;
+  // Marketing pages add a dashboard action to the signed-in header.
+  // Keep business navigation fully visible on a separate row until 1280px.
+  const isSmallDesktop = useMediaQuery(
+    '(min-width:900px) and (max-width:1279.95px)'
+  );
+  const isBusinessMarketingTwoRow =
+    !isMobile &&
+    isAuthenticated &&
+    userType === 'business' &&
+    isMarketingPath(location.pathname) &&
+    isSmallDesktop;
   const marketCatalogContext = catalogContextFromPath(location.pathname);
   const marketLane = activeBrowseLane(location.pathname, marketCatalogContext);
 
@@ -803,6 +814,58 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     </Drawer>
   );
 
+  const authenticatedNavigation = (
+    <Stack
+      direction="row"
+      spacing={0}
+      sx={{
+        flex: 1,
+        justifyContent: 'center',
+        mx: 2,
+        overflow: 'hidden',
+        ...(isBusinessMarketingTwoRow
+          ? {
+              justifyContent: 'flex-start',
+              mx: 0,
+              overflow: 'visible',
+              flexWrap: 'wrap',
+            }
+          : {}),
+      }}
+    >
+      {getMainNavigationItems().map((item) => (
+        <NavigationButton key={item.path} item={item} />
+      ))}
+
+      {/* Submenu Button */}
+      {getSubmenuItems().length > 0 && (
+        <Button
+          onClick={handleSubmenuOpen}
+          startIcon={<MoreVert />}
+          sx={{
+            color: '#ffffff',
+            textTransform: 'none',
+            fontWeight: 400,
+            fontSize: '0.875rem',
+            fontFamily:
+              'inherit',
+            px: 2,
+            py: 1,
+            minWidth: 'auto',
+            borderRadius: 0,
+            transition: 'color 0.2s ease-in-out',
+            '&:hover': {
+              color: '#ffffff',
+              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+            },
+          }}
+        >
+          More
+        </Button>
+      )}
+    </Stack>
+  );
+
   return (
     <>
       <PersonaSwitchOverlay
@@ -845,50 +908,8 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
               </RouterLink>
             </Box>
 
-            {/* Authenticated desktop: role nav stays centered on a single row. */}
-            {!isMobile && isAuthenticated && (
-              <Stack
-                direction="row"
-                spacing={0}
-                sx={{
-                  flex: 1,
-                  justifyContent: 'center',
-                  mx: 2,
-                  overflow: 'hidden',
-                }}
-              >
-                {getMainNavigationItems().map((item) => (
-                  <NavigationButton key={item.path} item={item} />
-                ))}
-
-                {/* Submenu Button */}
-                {getSubmenuItems().length > 0 && (
-                  <Button
-                    onClick={handleSubmenuOpen}
-                    startIcon={<MoreVert />}
-                    sx={{
-                      color: '#ffffff',
-                      textTransform: 'none',
-                      fontWeight: 400,
-                      fontSize: '0.875rem',
-                      fontFamily:
-                        'inherit',
-                      px: 2,
-                      py: 1,
-                      minWidth: 'auto',
-                      borderRadius: 0,
-                      transition: 'color 0.2s ease-in-out',
-                      '&:hover': {
-                        color: '#ffffff',
-                        backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                      },
-                    }}
-                  >
-                    More
-                  </Button>
-                )}
-              </Stack>
-            )}
+            {/* Authenticated desktop navigation; separate row on smaller marketing viewports. */}
+            {!isMobile && isAuthenticated && !isBusinessMarketingTwoRow && authenticatedNavigation}
 
             {/* Right Section */}
             <Stack
@@ -1400,6 +1421,23 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 </Button>
               </Box>
             )}
+
+          {isBusinessMarketingTwoRow && (
+            <Toolbar
+              component="nav"
+              disableGutters
+              sx={{
+                minHeight: { xs: 40, md: 42 },
+                px: { xs: 2, md: 4 },
+                display: 'flex',
+                alignItems: 'center',
+                borderTop: '1px solid rgba(255, 255, 255, 0.12)',
+                backgroundColor: 'rgba(0, 0, 0, 0.15)',
+              }}
+            >
+              {authenticatedNavigation}
+            </Toolbar>
+          )}
 
           {isGuestDesktop && (
             <Toolbar
