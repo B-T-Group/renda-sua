@@ -112,6 +112,8 @@ export type InventorySortMode =
 export type { InventoryListingPromotion } from './listing-promotion.util';
 export interface InventoryItem {
   id: string;
+  /** Item page only: the business or this location is temporarily not accepting orders. */
+  orders_paused?: boolean;
   business_location_id: string;
   item_id: string;
   computed_available_quantity: number;
@@ -4551,6 +4553,8 @@ export class InventoryItemsService implements OnModuleInit {
             is_restaurant
             hours_confirmed
             operating_hours
+            accepting_orders
+            paused_until
             mobile_payment_phone {
               is_verified
             }
@@ -4560,6 +4564,8 @@ export class InventoryItemsService implements OnModuleInit {
               is_verified
               can_accept_orders
               is_storefront_visible
+              accepting_orders
+              paused_until
             }
             address {
               id
@@ -4624,6 +4630,38 @@ export class InventoryItemsService implements OnModuleInit {
         );
       }
 
+      // Same combined rule as checkout preflight. Expose only the resulting boolean.
+      let ordersPaused = false;
+      if (item.business_location) {
+        const {
+          accepting_orders: locationAccepting,
+          paused_until: locationPausedUntil,
+          ...locationRest
+        } = item.business_location as typeof item.business_location & {
+          accepting_orders?: boolean | null;
+          paused_until?: string | null;
+        };
+        const business = item.business_location.business as
+          | (typeof item.business_location.business & {
+              accepting_orders?: boolean | null;
+              paused_until?: string | null;
+            })
+          | null
+          | undefined;
+        ordersPaused =
+          pauseSwitchBlocks(business?.accepting_orders, business?.paused_until) ||
+          pauseSwitchBlocks(locationAccepting, locationPausedUntil);
+        if (business) {
+          const {
+            accepting_orders: _businessAccepting,
+            paused_until: _businessPausedUntil,
+            ...businessRest
+          } = business;
+          locationRest.business = businessRest;
+        }
+        item = { ...item, business_location: locationRest };
+      }
+
       item = this.mapItemTagsToTags(item);
       const [itemWithPayments] = await this.attachPaymentsEnabledToItemsAsync([
         item,
@@ -4663,7 +4701,10 @@ export class InventoryItemsService implements OnModuleInit {
       }
       const [withLike] = await this.attachLikeState([enriched]);
       const [withFood] = this.attachFoodAvailability([withLike]);
-      return await this.attachStoreFulfillment(withFood, ownerPreview);
+      return await this.attachStoreFulfillment(
+        { ...withFood, orders_paused: ordersPaused },
+        ownerPreview
+      );
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;

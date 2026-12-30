@@ -1,7 +1,11 @@
 import { ConfigService } from '@nestjs/config';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { SmsService } from '../sms/sms.service';
-import { OrderRecipientNotificationsService } from './order-recipient-notifications.service';
+import {
+  OrderRecipientNotificationsService,
+  recipientUnreachableCopy,
+} from './order-recipient-notifications.service';
+import { NotificationOrchestrator } from './orchestration/notification-orchestrator.service';
 import { WhatsAppChannel } from './orchestration/channels/whatsapp.channel';
 
 const THIRD_PARTY_ORDER = {
@@ -18,19 +22,52 @@ const THIRD_PARTY_ORDER = {
   business: { name: 'Chez Nkoghe' },
 };
 
+function bindCallsFrom(mock: jest.Mock) {
+  return mock.mock.calls.filter(([mutation]) =>
+    String(mutation).includes('BindRecipientComplete')
+  );
+}
+
 describe('OrderRecipientNotificationsService', () => {
   let hasura: { executeQuery: jest.Mock; executeMutation: jest.Mock };
   let sms: { sendSms: jest.Mock };
   let whatsApp: { send: jest.Mock };
+  let orchestrator: { notify: jest.Mock };
   let service: OrderRecipientNotificationsService;
 
+  /** In-memory stand-in for notification_events dedupe rows. */
+  let dedupeRows: Set<string>;
+  let warnedOrders: Set<string>;
+
   function build(order: unknown = THIRD_PARTY_ORDER, smsEnabled = true) {
+    dedupeRows = new Set();
+    warnedOrders = new Set();
     hasura = {
-      executeQuery: jest.fn().mockResolvedValue({ orders_by_pk: order }),
-      executeMutation: jest.fn().mockResolvedValue({}),
+      executeQuery: jest.fn().mockImplementation(async (query: string, vars: any) => {
+        if (query.includes('RecipientSendDedupe')) {
+          return {
+            notification_events: dedupeRows.has(vars.key) ? [{ id: 'evt' }] : [],
+          };
+        }
+        return { orders_by_pk: order };
+      }),
+      executeMutation: jest.fn().mockImplementation(async (mutation: string, vars: any) => {
+        if (mutation.includes('RecordRecipientSend')) {
+          dedupeRows.add(vars.object.dedupe_key);
+          return {};
+        }
+        if (mutation.includes('InsertRecipientUnreachableNotice')) {
+          const key = vars.object.notice_idempotency_key;
+          if (warnedOrders.has(key)) return { insert_user_messages_one: null };
+          warnedOrders.add(key);
+          return { insert_user_messages_one: { id: 'msg-1' } };
+        }
+        return {};
+      }),
     };
     sms = { sendSms: jest.fn().mockResolvedValue({ success: true }) };
     whatsApp = { send: jest.fn().mockResolvedValue({ status: 'sent' }) };
+    orchestrator = { notify: jest.fn().mockResolvedValue({ attempts: [] }) };
     const configService = {
       get: (key: string) => (key === 'sms' ? { enabled: smsEnabled } : undefined),
     } as unknown as ConfigService;
@@ -39,7 +76,8 @@ describe('OrderRecipientNotificationsService', () => {
       hasura as unknown as HasuraSystemService,
       sms as unknown as SmsService,
       whatsApp as unknown as WhatsAppChannel,
-      configService
+      configService,
+      orchestrator as unknown as NotificationOrchestrator
     );
   }
 
@@ -151,7 +189,7 @@ describe('OrderRecipientNotificationsService', () => {
       expect(whatsApp.send.mock.calls[0][0].payload.templateKey).toBe(
         'recipient_order_ready'
       );
-      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(bindCallsFrom(hasura.executeMutation)).toHaveLength(0);
     });
 
     it('binds a paid diaspora pickup and skips delivery even when paid', async () => {
@@ -193,7 +231,7 @@ describe('OrderRecipientNotificationsService', () => {
       expect(whatsApp.send.mock.calls[0][0].payload.templateKey).toBe(
         'recipient_order_ready'
       );
-      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(bindCallsFrom(hasura.executeMutation)).toHaveLength(0);
     });
 
     it('does not bind without a provider id, and a bind failure still counts as sent', async () => {
@@ -207,7 +245,7 @@ describe('OrderRecipientNotificationsService', () => {
       whatsApp.send.mockResolvedValue({ status: 'sent' });
 
       await service.notifyStatusChange('order-1', 'ready_for_pickup');
-      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(bindCallsFrom(hasura.executeMutation)).toHaveLength(0);
       expect(sms.sendSms).not.toHaveBeenCalled();
 
       build({
@@ -243,7 +281,7 @@ describe('OrderRecipientNotificationsService', () => {
       expect(whatsApp.send.mock.calls[0][0].payload.templateKey).toBe(
         'recipient_order_ready'
       );
-      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(bindCallsFrom(hasura.executeMutation)).toHaveLength(0);
     });
 
     it('uses the recipient update template for confirmed/delivered/cancelled', async () => {
@@ -373,6 +411,60 @@ describe('OrderRecipientNotificationsService', () => {
       await service.notifyDeliveryPin('order-1', '4821');
 
       expect(sms.sendSms).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('payer warning when the recipient cannot be reached', () => {
+    const PAYER_ORDER = {
+      ...THIRD_PARTY_ORDER,
+      client: {
+        user_id: 'payer-user-1',
+        user: { preferred_language: 'en', email: 'marie@example.com' },
+      },
+    };
+
+    it('warns the payer once when SMS is off and WhatsApp is not opted in', async () => {
+      build(PAYER_ORDER, false);
+
+      await service.notifyStatusChange('order-1', 'pending');
+      await service.notifyStatusChange('order-1', 'confirmed');
+
+      const notices = hasura.executeMutation.mock.calls.filter(([m]) =>
+        String(m).includes('InsertRecipientUnreachableNotice')
+      );
+      expect(notices).toHaveLength(2);
+      expect(notices[0][1].object).toEqual(
+        expect.objectContaining({
+          user_id: 'payer-user-1',
+          notice_idempotency_key: 'order.recipient.unreachable:order-1',
+        })
+      );
+      expect(orchestrator.notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not warn the payer when the recipient SMS was sent', async () => {
+      build(PAYER_ORDER, true);
+
+      await service.notifyStatusChange('order-1', 'pending');
+
+      expect(orchestrator.notify).not.toHaveBeenCalled();
+    });
+
+    it('does not warn the payer when WhatsApp reached the recipient', async () => {
+      build({ ...PAYER_ORDER, recipient_notify_whatsapp: true }, false);
+
+      await service.notifyStatusChange('order-1', 'pending');
+
+      expect(orchestrator.notify).not.toHaveBeenCalled();
+    });
+
+    it('writes payer copy without held/protected wording', () => {
+      expect(recipientUnreachableCopy('en', 'Awa', 'ORD-1').body).toBe(
+        'We couldn’t send order updates for order ORD-1 to Awa. Please contact them so they know about their order.'
+      );
+      expect(recipientUnreachableCopy('fr', null, 'ORD-1').title).toBe(
+        'Nous n’avons pas pu joindre le destinataire'
+      );
     });
   });
 });
