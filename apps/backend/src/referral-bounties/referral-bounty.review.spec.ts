@@ -59,6 +59,7 @@ function setup(opts: {
   campaign?: CampaignRow | null;
   facts?: ReferralFacts | null;
   paid?: boolean;
+  reserveOutcome?: string;
 } = {}) {
   const inserts: unknown[][] = [];
   const q = jest.fn(async (sql: string, params: unknown[] = []) => {
@@ -77,6 +78,7 @@ function setup(opts: {
   const db = { transaction: async (fn: (query: typeof q) => Promise<unknown>) => fn(q), query: jest.fn() };
   const engine = {
     reserve: jest.fn(async () => 'reserved'),
+    reserveWithQuery: jest.fn(async (..._args: unknown[]) => opts.reserveOutcome ?? 'reserved'),
     settleBusiness: jest.fn(async () => undefined),
   };
   const notifier = { notifyRejected: jest.fn(async () => undefined) };
@@ -101,7 +103,7 @@ describe('ReferralBountyService.review', () => {
     await expect(service.review('camp-1', 'biz-1', true, undefined, 'owner-1')).rejects.toThrow(
       'own referral'
     );
-    expect(engine.reserve).not.toHaveBeenCalled();
+    expect(engine.reserveWithQuery).not.toHaveBeenCalled();
   });
 
   it('refuses a second payout after the business already earned a bonus', async () => {
@@ -110,7 +112,7 @@ describe('ReferralBountyService.review', () => {
       ConflictException
     );
     expect(inserts).toHaveLength(0);
-    expect(engine.reserve).not.toHaveBeenCalled();
+    expect(engine.reserveWithQuery).not.toHaveBeenCalled();
   });
 
   it('refuses approval after the campaign has stopped', async () => {
@@ -118,7 +120,7 @@ describe('ReferralBountyService.review', () => {
     await expect(service.review('camp-1', 'biz-1', true, undefined, 'admin-1')).rejects.toThrow(
       'not running'
     );
-    expect(engine.reserve).not.toHaveBeenCalled();
+    expect(engine.reserveWithQuery).not.toHaveBeenCalled();
   });
 
   it('does not pay a duplicate-identity referral even if an admin approves it', async () => {
@@ -127,7 +129,7 @@ describe('ReferralBountyService.review', () => {
       'duplicate_identity'
     );
     expect(inserts).toHaveLength(0);
-    expect(engine.reserve).not.toHaveBeenCalled();
+    expect(engine.reserveWithQuery).not.toHaveBeenCalled();
   });
 
   it('does not pay a business that is still waiting on activation', async () => {
@@ -137,7 +139,7 @@ describe('ReferralBountyService.review', () => {
     await expect(service.review('camp-1', 'biz-1', true, undefined, 'admin-1')).rejects.toThrow(
       'has not completed every step'
     );
-    expect(engine.reserve).not.toHaveBeenCalled();
+    expect(engine.reserveWithQuery).not.toHaveBeenCalled();
   });
 
   it('records approval and reserves the bonus for a qualified referral', async () => {
@@ -146,8 +148,20 @@ describe('ReferralBountyService.review', () => {
       outcome: 'reserved',
     });
     expect(inserts[0]?.[2]).toBe('approved');
-    expect(engine.reserve).toHaveBeenCalledWith('camp-1', 'biz-1');
+    expect(engine.reserveWithQuery).toHaveBeenCalledWith(expect.any(Function), 'camp-1', 'biz-1');
+    expect(engine.reserve).not.toHaveBeenCalled();
     expect(engine.settleBusiness).toHaveBeenCalledWith('biz-1');
+  });
+
+  it('takes the reserve lock first and drops the approval when the bonus cannot be reserved', async () => {
+    const { service, engine, q } = setup({ reserveOutcome: 'budget_exhausted' });
+    await expect(service.review('camp-1', 'biz-1', true, undefined, 'admin-1')).resolves.toEqual({
+      outcome: 'budget_exhausted',
+    });
+    const sqls = q.mock.calls.map((c) => String(c[0]));
+    expect(sqls[0]).toContain('pg_advisory_xact_lock');
+    expect(sqls.some((sql) => sql.includes('DELETE FROM public.referral_bounty_reviews'))).toBe(true);
+    expect(engine.settleBusiness).not.toHaveBeenCalled();
   });
 
   it('accepts a codes-only rejection and notifies the referrer', async () => {
