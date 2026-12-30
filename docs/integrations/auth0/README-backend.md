@@ -31,6 +31,7 @@ Optional (used only when the backend needs to call Auth0 APIs directly):
 - `AUTH0_CLIENT_SECRET`
 - `AUTH0_MGMT_CLIENT_ID`
 - `AUTH0_MGMT_CLIENT_SECRET`
+- `AUTH0_NATIVE_CLIENT_ID` (public Auth0 Native app; required for mobile native Google and Apple sign-in, no client secret)
 
 ## What can break
 

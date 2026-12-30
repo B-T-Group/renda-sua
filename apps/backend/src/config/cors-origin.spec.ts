@@ -35,6 +35,11 @@ describe('parseCorsOrigins', () => {
     expect(apexCount).toBe(1);
   });
 
+  it('always includes the app subdomain so the web app can call the API', () => {
+    const actual = parseCorsOrigins('https://www.rendasua.com,https://rendasua.com');
+    expect(actual).toContain('https://app.rendasua.com');
+  });
+
   it('keeps a wildcard token as a single entry', () => {
     const actual = parseCorsOrigins('*');
     expect(actual).toContain('*');
