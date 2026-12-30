@@ -34,6 +34,7 @@ import { UpdateBusinessWebsiteDto } from './dto/update-business-website.dto';
 import { normalizeBusinessWebsite } from './business-website.util';
 import { UpdateBusinessTaxProfileDto } from './dto/update-business-tax-profile.dto';
 import { checkTaxProfilePatch } from './business-tax-profile.util';
+import { normalizeBusinessActivities } from '../auth/business-activities.util';
 
 @ApiTags('businesses')
 @Controller('businesses')
@@ -194,6 +195,42 @@ export class BusinessesController {
       );
     }
     return businessId;
+  }
+
+  @Get('me/signup-activities')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get the business activities chosen before signup',
+    description:
+      'Owner only. Returns signupActivities (any of store, restaurant, rentals) or null when none were saved, plus mainInterest. restaurantOnly is true when restaurant was the only activity; restaurantMixed is true when restaurant was picked with store and/or rentals, in which case business setup keeps the restaurant confirmation for the first location.',
+  })
+  @ApiResponse({ status: 200, description: 'Saved signup activities' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async getMySignupActivities(@ReqContext() ctx: RequestContext) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const result = await this.hasuraSystemService.executeQuery<{
+      businesses_by_pk: {
+        signup_activities: string[] | null;
+        main_interest: string | null;
+      } | null;
+    }>(
+      'query BusinessSignupActivities($id: uuid!) { businesses_by_pk(id: $id) { signup_activities main_interest } }',
+      { id: businessId }
+    );
+    if (!result.businesses_by_pk) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    const activities =
+      normalizeBusinessActivities(result.businesses_by_pk.signup_activities) ??
+      null;
+    const hasRestaurant = !!activities?.includes('restaurant');
+    return {
+      success: true,
+      signupActivities: activities,
+      mainInterest: result.businesses_by_pk.main_interest ?? 'sell_items',
+      restaurantOnly: hasRestaurant && activities?.length === 1,
+      restaurantMixed: hasRestaurant && (activities?.length ?? 0) > 1,
+    };
   }
 
   @Get('me/website')

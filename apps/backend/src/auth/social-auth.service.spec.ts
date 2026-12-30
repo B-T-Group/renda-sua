@@ -678,6 +678,145 @@ describe('SocialAuthService', () => {
       expect(sessionStore.createSession).toHaveBeenCalled();
     });
   });
+
+  describe('business activities chosen before signup', () => {
+    const savedActivities = (hasura: any) => {
+      const call = hasura.executeMutation.mock.calls.find(
+        (c: any[]) =>
+          typeof c[0] === 'string' && c[0].includes('SaveBusinessSignupActivities')
+      );
+      return call?.[1]?.activities;
+    };
+
+    const newIdentity = (hasura: any, auth0: any, userProvisioning: any) => {
+      userProvisioning.createPendingUser.mockResolvedValue({
+        user: { id: 'new-user-1', email: 'seller@example.com', first_name: 'Sam', last_name: '' },
+        entities: [{ id: 'biz-1', type: 'business' }],
+      });
+      auth0.exchangeNativeSocialToken.mockResolvedValue({
+        access_token: 'at',
+        refresh_token: 'rt',
+        id_token: makeFakeJwt({
+          sub: 'google-oauth2|4242',
+          email: 'seller@example.com',
+          email_verified: true,
+          given_name: 'Sam',
+        }),
+        expires_in: 3600,
+      });
+      hasura.executeQuery
+        .mockResolvedValueOnce({ user_auth_identities: [] })
+        .mockResolvedValueOnce({ users: [] })
+        .mockResolvedValueOnce({ user_auth_identities: [] });
+    };
+
+    const finish = (
+      service: any,
+      finishToken: string,
+      extra: Record<string, unknown>
+    ) =>
+      service.finishSocialSignup(
+        {
+          finishToken,
+          firstName: 'Sam',
+          countryCode: 'CM',
+          persona: 'business',
+          acceptedTerms: true,
+          ...extra,
+        },
+        'mobile',
+        {} as any,
+        {} as any
+      );
+
+    it('saves store + rentals as main_interest both and keeps the activity list', async () => {
+      const { service, hasura, auth0, userProvisioning } = buildService();
+      newIdentity(hasura, auth0, userProvisioning);
+      const pending: any = await service.handleNativeSocial(
+        {
+          provider: 'google',
+          idToken: 'tok',
+          businessActivities: ['store', 'rentals'],
+        } as any,
+        'mobile'
+      );
+      expect(pending.status).toBe('finish_required');
+      expect(pending.businessActivities).toEqual(['store', 'rentals']);
+      await finish(service, pending.finishToken, {});
+      expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          personas: ['business'],
+          main_interest: 'both',
+          main_interest_confirmed: true,
+        })
+      );
+      expect(savedActivities(hasura)).toEqual(['store', 'rentals']);
+    });
+
+    it('derives a restaurant business from the intent=restaurant alias', async () => {
+      const { service, hasura, auth0, userProvisioning } = buildService();
+      newIdentity(hasura, auth0, userProvisioning);
+      const pending: any = await service.handleNativeSocial(
+        { provider: 'google', idToken: 'tok', intent: 'restaurant' } as any,
+        'mobile'
+      );
+      expect(pending.intent).toBe('business_restaurant');
+      expect(pending.businessActivities).toEqual(['restaurant']);
+      await finish(service, pending.finishToken, {});
+      expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          main_interest: 'sell_items',
+        })
+      );
+      expect(savedActivities(hasura)).toEqual(['restaurant']);
+    });
+
+    it('lets activities sent at finish override the carried ones and saves restaurant + rentals as both', async () => {
+      const { service, hasura, auth0, userProvisioning } = buildService();
+      newIdentity(hasura, auth0, userProvisioning);
+      const pending: any = await service.handleNativeSocial(
+        { provider: 'google', idToken: 'tok', intent: 'business_sell' } as any,
+        'mobile'
+      );
+      await finish(service, pending.finishToken, {
+        businessActivities: ['restaurant', 'rentals'],
+      });
+      expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+        expect.objectContaining({
+          main_interest: 'both',
+        })
+      );
+      expect(savedActivities(hasura)).toEqual(['restaurant', 'rentals']);
+    });
+
+    it('does not save activities for non-business personas or when none were chosen', async () => {
+      const { service, hasura, auth0, userProvisioning } = buildService();
+      newIdentity(hasura, auth0, userProvisioning);
+      const pending: any = await service.handleNativeSocial(
+        {
+          provider: 'google',
+          idToken: 'tok',
+          businessActivities: ['store'],
+        } as any,
+        'mobile'
+      );
+      await finish(service, pending.finishToken, { persona: 'client' });
+      const arg = userProvisioning.createPendingUser.mock.calls[0][0];
+      expect(savedActivities(hasura)).toBeUndefined();
+      expect(arg.main_interest).toBeUndefined();
+    });
+
+    it('carries activities and normalized intent through the web state', () => {
+      const { service } = buildService();
+      const redirect = service.buildWebAuthorizeRedirect({
+        provider: 'google',
+        intent: 'restaurant',
+        businessActivities: 'restaurant,rentals',
+        returnTo: '/app',
+      });
+      expect(redirect.authorizeUrl).toContain('state=');
+    });
+  });
 });
 
 

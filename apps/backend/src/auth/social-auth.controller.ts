@@ -51,6 +51,7 @@ export class SocialAuthController {
   startWebSocial(
     @Query('provider') provider: string,
     @Query('intent') intent: string | undefined,
+    @Query('activities') activities: string | undefined,
     @Query('referralCode') referralCode: string | undefined,
     @Query('returnTo') returnTo: string | undefined,
     @Query('surface') surface: string | undefined,
@@ -68,6 +69,7 @@ export class SocialAuthController {
       this.socialAuthService.buildWebAuthorizeRedirect({
         provider,
         intent,
+        businessActivities: activities,
         referralCode,
         returnTo,
         surface,
