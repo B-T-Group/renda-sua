@@ -63,12 +63,17 @@ describe('catalog index rollout', () => {
     expect(catalogIndexSort({ ...base, page: 202, limit: 25 }, ON)).toBeNull();
   });
 
-  it('caps located requests at offset 1000 so the distance merge stays bounded', () => {
-    const located = { ...base, query: { origin_lat: 4.05 } };
-    expect(catalogIndexSort({ ...located, page: 41, limit: 25 }, ON)).toBe('recommended');
-    expect(catalogIndexSort({ ...located, page: 42, limit: 25 }, ON)).toBeNull();
-    expect(catalogIndexSort({ ...base, query: { origin_lat: 0 }, page: 42, limit: 25 }, ON)).toBeNull();
-    expect(catalogIndexSort({ ...base, query: { origin_lng: 9.7 }, page: 42, limit: 25 }, ON)).toBe('recommended');
+  it('keeps located requests on the index past offset 1000, through offset 5000', () => {
+    const located = { ...base, query: { origin_lat: 4.05, origin_lng: 9.7 } };
+    expect(catalogIndexSort({ ...located, page: 42, limit: 25 }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...located, page: 22, limit: 50 }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...located, page: 101, limit: 50 }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...located, page: 201, limit: 25 }, ON)).toBe('recommended');
+    expect(catalogIndexSort({ ...located, page: 202, limit: 25 }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...located, page: 102, limit: 50 }, ON)).toBeNull();
+    expect(catalogIndexSort({ ...base, query: { origin_lat: 0 }, page: 42, limit: 25 }, ON)).toBe('recommended');
+    // Markets that are not switched stay on the original path at every depth.
+    expect(catalogIndexSort({ ...located, country: 'CA', page: 42, limit: 25 }, ON)).toBeNull();
   });
 
   it('keeps blank search on the index and rejects null bytes or non-finite prices', () => {
