@@ -9,9 +9,9 @@ import { businessApi } from '../../services/businessApi';
 import { useDraftSuggestions } from './useDraftSuggestions';
 import { useSellerCommissionRate } from './useSellerCommissionRate';
 import {
-  computePriceEntryBreakdown,
-  resolveLocationPricingMode,
-} from '../../utils/buyerPrice';
+  donePricingMode,
+  serverBuyerPriceFromResponse,
+} from '../../utils/addItemDonePrice';
 import { swapDraftPhoto, type PhotoQualityWarning } from '../../utils/photoQuality';
 import { uploadSingleBusinessImage } from '../../services/businessImageUpload';
 import type { BusinessRootStackParamList } from '../../navigation/types';
@@ -1220,7 +1220,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     async (values: AiReviewFormValues) => {
       const itemId = createdItemIdRef.current;
       if (!itemId) return;
-      await businessApi.catalog.updateItem(
+      return await businessApi.catalog.updateItem(
         itemId,
         saleItemUpdatePayload(values, currency, isFoodItem)
       );
@@ -1303,7 +1303,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     const price = Number.parseFloat(form.price.replace(',', '.'));
     setBusy(true);
     try {
-      await persistFormToServer({ ...form, price: String(price) });
+      const saved = await persistFormToServer({ ...form, price: String(price) });
       const qty = Math.max(0, Number.parseInt(form.quantity, 10) || 0);
       const res = await businessApi.catalog.quickPublish(itemId, {
         locationId: form.locationId,
@@ -1314,15 +1314,16 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
       setLocationName(locations.find((l) => l.id === form.locationId)?.name);
       void writeLastUsedLocationId(businessId, form.locationId);
       setSavedAsDraft(false);
-      const pricingMode = resolveLocationPricingMode(locations, form.locationId);
+      const pricingMode = donePricingMode(locations, form.locationId);
       const buyerPrice =
-        computePriceEntryBreakdown(price, commissionRate, currency, pricingMode)
-          ?.buyerPrice ?? price;
+        serverBuyerPriceFromResponse(res, form.locationId) ??
+        serverBuyerPriceFromResponse(saved, form.locationId);
       setCreatedItem({
         id: itemId,
         name: form.name.trim(),
         price,
         buyerPrice,
+        pricingMode,
         currency,
         locationId: form.locationId,
         isCookedFood: isFoodItem || isFoodCategoryName(form.categoryName),
@@ -1382,19 +1383,14 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
           )
         );
       }
-      await persistFormToServer(form);
+      const saved = await persistFormToServer(form);
       const price = Number.parseFloat(form.price.replace(',', '.'));
       setLocationName(locations.find((l) => l.id === form.locationId)?.name);
       const validPrice = !Number.isNaN(price) && price > 0 ? price : undefined;
-      const pricingMode = resolveLocationPricingMode(locations, form.locationId);
+      const pricingMode = donePricingMode(locations, form.locationId);
       const buyerPrice =
         validPrice != null
-          ? (computePriceEntryBreakdown(
-              validPrice,
-              commissionRate,
-              currency,
-              pricingMode
-            )?.buyerPrice ?? validPrice)
+          ? serverBuyerPriceFromResponse(saved, form.locationId)
           : undefined;
       // Keep the local draft resumable so Home shows "Finish your item · Resume"
       // consistently whether the seller tapped "Finish later" or left mid-flow.
@@ -1434,6 +1430,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
           t('business.addItem.untitled', 'Untitled product'),
         price: validPrice,
         buyerPrice,
+        pricingMode,
         currency,
       });
       setSavedAsDraft(true);
@@ -1583,12 +1580,25 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     initialLocationId,
   ]);
 
-  // Cleaned photos only replace the hero after the business reviews them, so
-  // the looks step shows the original; no polling for an enhanced preview.
+  // Cleaned photos only replace the hero after the business reviews them.
 
   const draftItemId = createdItem?.id ?? createdItemIdRef.current;
+  const cleanupImageIds = useMemo(
+    () => buildCleanupSelections(imageIds, cleanupKinds).map((c) => c.imageId),
+    [cleanupKinds, imageIds]
+  );
+  const draftPhotoUris = useMemo(() => {
+    const uris: Record<string, string> = {};
+    imageIds.forEach((id, i) => {
+      if (id && assets[i]?.uri) uris[id] = assets[i].uri;
+    });
+    return uris;
+  }, [assets, imageIds]);
   const draftSuggestions = useDraftSuggestions({
     itemId: draftItemId,
+    navigation,
+    initialCleanupImageIds: cleanupImageIds,
+    photoUris: draftPhotoUris,
     enabled: step === SALE_STEP.looks && Boolean(draftItemId),
     refreshKey: lastProcessedKey,
     onAppliedField: (field, value) => {
@@ -1773,6 +1783,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     applySuggestedPrice,
     locations,
     locationsLoading,
+    commissionRate,
     currency,
     previewImageUri,
     previewIsEnhanced,

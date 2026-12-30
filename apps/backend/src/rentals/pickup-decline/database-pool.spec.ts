@@ -1,6 +1,11 @@
 import { EventEmitter } from 'events';
 import { Logger } from '@nestjs/common';
-import { DB_CONNECT_TIMEOUT_MS, DB_POOL_MAX, DatabaseService } from '../../database/database.service';
+import {
+  DB_CONNECT_TIMEOUT_MS,
+  DB_KEEPALIVE,
+  DB_POOL_MAX,
+  DatabaseService,
+} from '../../database/database.service';
 
 jest.mock('pg', () => {
   const { EventEmitter } = require('events');
@@ -56,9 +61,11 @@ describe('shared Postgres pool', () => {
       connectionString: 'postgresql://user:pass@db.example/rendasua',
       max: DB_POOL_MAX,
       connectionTimeoutMillis: DB_CONNECT_TIMEOUT_MS,
+      keepAlive: DB_KEEPALIVE,
     });
     expect(DB_POOL_MAX).toBe(8);
     expect(DB_CONNECT_TIMEOUT_MS).toBe(5_000);
+    expect(DB_KEEPALIVE).toBe(true);
     await service.onModuleDestroy();
   });
 
@@ -111,6 +118,22 @@ describe('shared Postgres pool', () => {
     opened.query.mockRejectedValueOnce(new Error('connection reset'));
     await expect(opened.service.query('SELECT id')).rejects.toThrow('connection reset');
     await opened.service.onModuleDestroy();
+  });
+
+  it('retries a connect timeout on query then returns rows', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const opened = openPool();
+    opened.query
+      .mockRejectedValueOnce(new Error('Connection terminated due to connection timeout'))
+      .mockResolvedValueOnce({ rows: [{ id: 'ok' }] });
+    try {
+      await expect(opened.service.query('SELECT 1')).resolves.toEqual([{ id: 'ok' }]);
+      expect(opened.query).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      await opened.service.onModuleDestroy();
+    }
   });
 
   it('handles a client error during a transaction instead of crashing', async () => {

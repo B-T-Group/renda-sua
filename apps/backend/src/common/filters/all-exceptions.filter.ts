@@ -21,6 +21,10 @@ import {
   isWrappedTransientHasuraHttpException,
   remapHasuraDataException,
 } from '../../hasura/hasura-request.util';
+import {
+  POSTGRES_UNAVAILABLE_MESSAGE,
+  isTransientPostgresConnectError,
+} from '../../database/postgres-error.util';
 import { httpExceptionFromMetaError } from '../../meta-marketing/meta-http-error';
 import { getRequestLogContext } from '../request-context-log.util';
 import { redactSensitivePath } from '../redact-sensitive-path.util';
@@ -59,10 +63,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (metaException) {
       return metaException.getStatus();
     }
-    if (isTransientHasuraNetworkError(exception)) {
-      return HttpStatus.SERVICE_UNAVAILABLE;
-    }
-    if (isTransientRedisError(exception)) {
+    if (this.isTransientUnavailable(exception)) {
       return HttpStatus.SERVICE_UNAVAILABLE;
     }
     return HttpStatus.INTERNAL_SERVER_ERROR;
@@ -98,25 +99,32 @@ export class AllExceptionsFilter implements ExceptionFilter {
   }
 
   private fallbackBody(exception: unknown, status: number): object {
-    if (isTransientHasuraNetworkError(exception)) {
-      return {
-        success: false,
-        statusCode: status,
-        message: HASURA_UNAVAILABLE_MESSAGE,
-      };
-    }
-    if (isTransientRedisError(exception)) {
-      return {
-        success: false,
-        statusCode: status,
-        message: REDIS_UNAVAILABLE_MESSAGE,
-      };
+    const message = this.unavailableMessage(exception);
+    if (message) {
+      return { success: false, statusCode: status, message };
     }
     return {
       success: false,
       statusCode: status,
       message: 'Internal server error',
     };
+  }
+
+  private isTransientUnavailable(exception: unknown): boolean {
+    return (
+      isTransientHasuraNetworkError(exception) ||
+      isTransientRedisError(exception) ||
+      isTransientPostgresConnectError(exception)
+    );
+  }
+
+  private unavailableMessage(exception: unknown): string | null {
+    if (isTransientHasuraNetworkError(exception)) return HASURA_UNAVAILABLE_MESSAGE;
+    if (isTransientRedisError(exception)) return REDIS_UNAVAILABLE_MESSAGE;
+    if (isTransientPostgresConnectError(exception)) {
+      return POSTGRES_UNAVAILABLE_MESSAGE;
+    }
+    return null;
   }
 
   private logException(

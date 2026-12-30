@@ -20,14 +20,13 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
-import { useBusinessLocations } from '../../../../hooks/useBusinessLocations';
 import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggestions';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import FirstSaleItemProcessingStep from './FirstSaleItemProcessingStep';
 import FirstSaleItemPublishStep from './FirstSaleItemPublishStep';
-import FirstSaleItemReviewStep, {
-  type ReviewFormValues,
-} from './FirstSaleItemReviewStep';
+import type { ReviewFormValues } from './FirstSaleItemReviewStep';
+import { FOOD_CATEGORY_NAME } from '../../../../constants/food';
+import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import FirstSaleItemSuccessStep from './FirstSaleItemSuccessStep';
 import FirstSaleItemUploadStep from './FirstSaleItemUploadStep';
 import AddItemMethodChooser from '../../url-import/AddItemMethodChooser';
@@ -38,10 +37,11 @@ export type { SaleItemFromImageIntent } from './saleItemFromImageIntent';
 const STEP = {
   photos: 0,
   processing: 1,
-  review: 2,
-  publish: 3,
-  done: 4,
+  checkAndPublish: 2,
+  done: 3,
 } as const;
+
+const VISIBLE_STEP_COUNT = 2;
 
 export interface FirstSaleItemFlowProps {
   intent?: SaleItemFromImageIntent;
@@ -58,11 +58,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
-  const { locations: businessLocations } = useBusinessLocations(profile?.business?.id);
-  const targetLocation = initialLocationId
-    ? businessLocations.find((loc) => loc.id === initialLocationId)
-    : businessLocations.find((loc) => loc.is_primary) ?? businessLocations[0];
-  const targetPricingMode = targetLocation?.commission_pricing_mode ?? null;
   const isFirst = intent === 'first';
   const itemsPath = initialLocationId
     ? `/business/items?location=${encodeURIComponent(initialLocationId)}`
@@ -98,17 +93,16 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
     return <Navigate to="/dashboard" replace />;
   }
 
-  const labels = [
-    t('business.onboarding.firstSale.steps.upload', 'Photos'),
-    t('business.onboarding.firstSale.steps.processing', 'Processing'),
-    t('business.onboarding.firstSale.steps.review', 'Review'),
-    t('business.onboarding.firstSale.steps.publish', 'Publish'),
-    t('business.onboarding.firstSale.steps.done', 'Done'),
-  ];
-  const stepCount = labels.length;
-  const progressPct = ((step + 1) / stepCount) * 100;
+  const visibleStep =
+    step === STEP.photos ? 1 : step === STEP.checkAndPublish ? 2 : null;
+  const visibleStepLabel =
+    step === STEP.photos
+      ? t('business.onboarding.firstSale.steps.upload', 'Photos')
+      : t('business.onboarding.firstSale.steps.checkAndPublish', 'Check and publish');
+  const progressPct = visibleStep ? (visibleStep / VISIBLE_STEP_COUNT) * 100 : 0;
   const showChrome = step < STEP.done;
-  const canGoPrevious = step === STEP.review || step === STEP.publish;
+  const showStepProgress = visibleStep !== null;
+  const canGoPrevious = step === STEP.checkAndPublish;
   const isFoodItem = suggestions?.isFoodItem === true;
 
   const filesMatch = (a: File[], b: File[]) =>
@@ -118,13 +112,9 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
     );
 
   const handlePrevious = () => {
-    if (step === STEP.review) {
+    if (step === STEP.checkAndPublish) {
       // Skip processing so we do not re-queue cleanup / re-analyze.
       setStep(STEP.photos);
-      return;
-    }
-    if (step === STEP.publish) {
-      setStep(STEP.review);
     }
   };
 
@@ -183,7 +173,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
         <AddItemMethodChooser active="photos" locationId={initialLocationId} />
       )}
 
-      {showChrome && (
+      {showStepProgress && visibleStep !== null && (
         <Box sx={{ mb: { xs: 2, sm: 3 } }}>
           <Typography
             variant="caption"
@@ -194,7 +184,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
             {t(
               'business.onboarding.firstSale.stepProgress',
               'Step {{current}} of {{total}}',
-              { current: step + 1, total: stepCount }
+              { current: visibleStep, total: VISIBLE_STEP_COUNT }
             )}
           </Typography>
           <Typography
@@ -206,7 +196,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               fontSize: { xs: '1rem', sm: '1.25rem' },
             }}
           >
-            {labels[step]}
+            {visibleStepLabel}
           </Typography>
           <LinearProgress
             variant="determinate"
@@ -221,14 +211,14 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               'business.onboarding.firstSale.stepProgressLabel',
               'Step {{current}} of {{total}}: {{label}}',
               {
-                current: step + 1,
-                total: stepCount,
-                label: labels[step],
+                current: visibleStep,
+                total: VISIBLE_STEP_COUNT,
+                label: visibleStepLabel,
               }
             )}
-            aria-valuenow={step + 1}
+            aria-valuenow={visibleStep}
             aria-valuemin={1}
-            aria-valuemax={stepCount}
+            aria-valuemax={VISIBLE_STEP_COUNT}
           />
         </Box>
       )}
@@ -294,32 +284,42 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               setItemId(payload.itemId);
               setSuggestions(payload.suggestions);
               setProcessedCleanup(payload.cleanupQueued);
+              const nextHint =
+                payload.merchantHint !== undefined
+                  ? payload.merchantHint
+                  : merchantHint;
               if (payload.merchantHint !== undefined) {
                 setMerchantHint(payload.merchantHint);
               }
-              setReviewForm(null);
-              setStep(STEP.review);
+              const s = payload.suggestions;
+              const food = s?.isFoodItem === true;
+              setReviewForm((prev) =>
+                prev ?? {
+                  name: s?.name?.trim() || nextHint.trim() || '',
+                  description: s?.descriptionSuggestion?.trim() || '',
+                  categoryName: food
+                    ? FOOD_CATEGORY_NAME
+                    : s?.categoryName?.trim() || '',
+                  subCategoryName: food
+                    ? cookedDishSubcategory(s?.subCategoryName)
+                    : s?.subCategoryName?.trim() || '',
+                  brandName: s?.brandName?.trim() || '',
+                  price: s?.price != null ? String(s.price) : '',
+                  currency: s?.currency || 'XAF',
+                  isUsed: s?.isUsed === true,
+                  dimensions: s?.dimensions?.trim() || '',
+                  preparationMinutes: '',
+                }
+              );
+              setStep(STEP.checkAndPublish);
             }}
           />
         )}
-        {step === STEP.review && itemId && (
-          <FirstSaleItemReviewStep
-            pricingMode={targetPricingMode}
-            imagePreviewUrls={imagePreviewUrls}
-            merchantHint={merchantHint}
-            isFoodItem={isFoodItem}
-            suggestions={suggestions}
-            initialValues={reviewForm}
-            onContinue={(values) => {
-              setReviewForm(values);
-              setStep(STEP.publish);
-            }}
-          />
-        )}
-        {step === STEP.publish && itemId && reviewForm && (
+        {step === STEP.checkAndPublish && itemId && reviewForm && (
           <FirstSaleItemPublishStep
             itemId={itemId}
             imageIds={imageIds}
+            imagePreviewUrls={imagePreviewUrls}
             form={reviewForm}
             onFormChange={setReviewForm}
             onPhotoReplaced={(oldId, newId, file) => {
@@ -332,6 +332,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               );
             }}
             merchantHint={merchantHint}
+            suggestions={suggestions}
             isFoodItem={isFoodItem}
             qualityScore={suggestions?.listingQuality?.score}
             initialLocationId={initialLocationId}
