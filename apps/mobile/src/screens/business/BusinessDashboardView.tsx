@@ -58,6 +58,7 @@ import {
   BusinessHomeTodoCard,
 } from '../../components/business/home/BusinessHomeExtras';
 import { BusinessStoreQrCard } from '../../components/business/home/BusinessStoreQrCard';
+import { BusinessSellingTipsCard } from '../../components/business/home/BusinessSellingTipsCard';
 import { BusinessBoostHomeCard } from '../../components/business/boosts/BusinessBoostHomeCard';
 import { shouldSuggestBoost } from '../../utils/boostEligibility';
 import { BusinessAiReviewSection } from '../../components/business/home/BusinessAiReviewSection';
@@ -507,6 +508,10 @@ export function BusinessDashboardView(props: Props) {
     <BusinessFirstReelCta visible onPress={onCreateFirstReel} onDismiss={onDismissFirstReelCta} />
   ) : null;
   const shareNode = showPreviewStoreCta ? <BusinessStoreQrCard /> : null;
+  // Selling tips: below the orders and stats blocks, next to the other growth cards.
+  const sellingTipsNode = showPreviewStoreCta ? (
+    <BusinessSellingTipsCard aggregates={aggregates} mainInterest={mainInterest} />
+  ) : null;
   // Boost ads: only for eligible businesses (5+ items, payments supported), plus history for past boosts.
   const boostEligibility = aggregates?.boostEligibility ?? null;
   const boostNode =
@@ -538,6 +543,7 @@ export function BusinessDashboardView(props: Props) {
       {firstReelNode}
       {reelsNode}
       {previewNode}
+      {sellingTipsNode}
       {shareNode}
     </>
   ) : null;
@@ -552,6 +558,7 @@ export function BusinessDashboardView(props: Props) {
           firstReelNode,
           reelsNode,
           previewNode,
+          sellingTipsNode,
           shareNode,
           showSell ? todayNode : null,
           showSell ? addNode : null,
