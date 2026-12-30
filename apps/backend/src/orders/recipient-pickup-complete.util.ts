@@ -48,8 +48,8 @@ const REPLIES: Record<RecipientCompleteOutcome, Record<ReplyLocale, string>> = {
     fr: "La commande {{orderNumber}} n'a pas pu être terminée. Demandez à la personne qui l'a passée de la terminer dans l'application.",
   },
   reported: {
-    en: 'Thanks. Order {{orderNumber}} is on hold while support reviews the problem.',
-    fr: 'Merci. La commande {{orderNumber}} est en attente pendant que le support examine le problème.',
+    en: 'Thanks. Our support team is reviewing the problem with order {{orderNumber}}.',
+    fr: 'Merci. Notre équipe support examine le problème de la commande {{orderNumber}}.',
   },
 };
 

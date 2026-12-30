@@ -79,8 +79,8 @@ export function smsRecipientOrderCancelled(ctx: RecipientSmsContext): string {
 /** Gift recipient: confirm they received a delivery (no PIN). */
 export function smsRecipientConfirmDelivery(ctx: RecipientSmsContext): string {
   return ctx.locale === 'fr'
-    ? `Rendasua: ${sender(ctx)} vous a envoyé la commande ${ctx.orderNumber}. L'avez-vous reçue ? Répondez 1 Reçu, 2 Problème.`
-    : `Rendasua: ${sender(ctx)} sent you order ${ctx.orderNumber}. Did you receive it? Reply 1 Received, 2 Problem.`;
+    ? `Rendasua: ${sender(ctx)} vous a envoyé la commande ${ctx.orderNumber}. Si vous ne l’avez pas reçue ou en cas de problème, contactez ${sender(ctx)}.`
+    : `Rendasua: ${sender(ctx)} sent you order ${ctx.orderNumber}. If you did not receive it or there is a problem, contact ${sender(ctx)}.`;
 }
 
 /** Carries the delivery PIN to a recipient who has no Rendasua account. */

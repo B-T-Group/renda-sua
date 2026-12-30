@@ -7,8 +7,10 @@ import {
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import type { RequestContext } from '../auth/request-context';
 import {
+  DIASPORA_ERROR_CODES,
   normalizeCountryCode,
   normalizeRecipientPhone,
+  recipientPhoneCountryMismatch,
 } from '../diaspora/diaspora-order.util';
 import type {
   CreateRecipientDto,
@@ -347,6 +349,16 @@ export class RecipientsService {
           success: false,
           error: 'INVALID_PHONE',
           message: `Phone number is not valid for country ${country}`,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (recipientPhoneCountryMismatch(normalized, country)) {
+      throw new HttpException(
+        {
+          success: false,
+          error: DIASPORA_ERROR_CODES.recipientPhoneCountryMismatch,
+          message: `Phone number must be a ${country} number`,
         },
         HttpStatus.BAD_REQUEST
       );
