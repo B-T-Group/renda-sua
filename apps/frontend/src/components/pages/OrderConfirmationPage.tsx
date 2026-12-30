@@ -152,10 +152,11 @@ const OrderConfirmationPage: React.FC = () => {
     !hasPayAfterMerchantConfirm &&
     orders.some((o) => o.payment_timing === 'pay_at_pickup');
   // Diaspora orders name the person receiving them, not the person who paid.
-  const recipientName =
-    orders
-      .find((o) => o.is_third_party_recipient && o.recipient_name?.trim())
-      ?.recipient_name?.trim() ?? null;
+  const recipientOrder = orders.find(
+    (o) => o.is_third_party_recipient && o.recipient_name?.trim()
+  );
+  const recipientName = recipientOrder?.recipient_name?.trim() ?? null;
+  const recipientPickup = recipientOrder?.fulfillment_method === 'pickup';
   const showMobilePaymentConfirmation =
     !hasPayAfterMerchantConfirm &&
     (isMultipleOrders
@@ -326,9 +327,15 @@ const OrderConfirmationPage: React.FC = () => {
           {recipientName && (
             <Chip
               icon={<CardGiftcard />}
-              label={t('orders.outForRecipient', 'Out for {{name}}', {
-                name: recipientName,
-              })}
+              label={
+                recipientPickup
+                  ? t('orders.pickupForRecipient', 'Pickup for {{name}}', {
+                      name: recipientName,
+                    })
+                  : t('orders.outForRecipient', 'Out for {{name}}', {
+                      name: recipientName,
+                    })
+              }
               color="primary"
               variant="outlined"
             />
@@ -339,7 +346,7 @@ const OrderConfirmationPage: React.FC = () => {
           <Typography variant="body2" color="text.secondary">
             {t(
               'orders.recipientNotifiedNotice',
-              '{{name}} gets tracking updates by text. They do not need your login.',
+              '{{name}} gets order updates on WhatsApp, or by text if WhatsApp is not available. They do not need your login.',
               { name: recipientName }
             )}
           </Typography>

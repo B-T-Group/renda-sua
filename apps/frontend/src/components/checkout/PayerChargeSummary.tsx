@@ -1,5 +1,5 @@
 import { CreditCard, Lock } from '@mui/icons-material';
-import { Box, Divider, Stack, Typography } from '@mui/material';
+import { Box, Divider, Skeleton, Stack, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,8 +9,8 @@ import {
 
 interface PayerChargeSummaryProps {
   estimate?: PayerChargeEstimate | null;
-  /** Merchant-side total, already formatted in the merchant currency. */
-  merchantPriceLabel: string;
+  /** Order total in the merchant currency, already formatted. Null while loading. */
+  merchantPriceLabel: string | null;
   /** Recipient name, shown so the payer can confirm who receives the order. */
   recipientName?: string | null;
 }
@@ -41,11 +41,15 @@ const PayerChargeSummary: React.FC<PayerChargeSummaryProps> = ({
           </Typography>
         </Stack>
       )}
-      <Typography variant="caption" color="text.secondary" display="block">
-        {t('checkout.diaspora.merchantPrice', 'Merchant price {{amount}}', {
-          amount: merchantPriceLabel,
-        })}
-      </Typography>
+      {merchantPriceLabel == null ? (
+        <Skeleton variant="text" width={140} data-testid="order-total-skeleton" />
+      ) : (
+        <Typography variant="caption" color="text.secondary" display="block">
+          {t('checkout.diaspora.orderTotal', 'Order total {{amount}}', {
+            amount: merchantPriceLabel,
+          })}
+        </Typography>
+      )}
       {estimateLabel && (
         <Typography variant="caption" color="text.secondary" display="block">
           {t(

@@ -92,7 +92,7 @@ export function buildRecipientPayload(
   return {
     name: recipient.name!.trim(),
     phone: recipient.phone!.trim(),
-    notify_whatsapp: recipient.notify_whatsapp ?? false,
+    notify_whatsapp: recipient.notify_whatsapp ?? true,
   };
 }
 
