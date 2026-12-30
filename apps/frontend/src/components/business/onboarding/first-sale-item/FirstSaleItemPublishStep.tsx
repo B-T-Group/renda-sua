@@ -26,7 +26,7 @@ import { ProductTitleField } from '../../../common/ProductTitleField';
 import { isProductTitleBlocked } from '../../../../utils/items/productTitle';
 import { deriveDraftSuggestionItems } from '../../../../utils/draftSuggestions';
 import {
-  computePriceEntryBreakdown,
+  priceBreakdownForMode,
   normalizeCommissionPricingMode,
 } from '../../../../utils/buyerPrice';
 import { useSellerCommissionRate } from '../../../../hooks/useSellerCommissionRate';
@@ -302,7 +302,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
       const validPrice = priceNum > 0 ? priceNum : undefined;
       const buyerPrice =
         validPrice != null
-          ? (computePriceEntryBreakdown(
+          ? (priceBreakdownForMode(
               validPrice,
               commissionRate,
               currentForm.currency,
