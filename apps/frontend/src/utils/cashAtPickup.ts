@@ -100,12 +100,9 @@ export function formatCashPickupBlockerMessage(
         'You already have 2 open Cash at Pickup orders. Complete or cancel an existing order before placing another.'
       );
     case 'CASH_PICKUP_COOLDOWN':
-      return (
-        blocker.message ||
-        t(
-          'checkout.cashAtPickup.blockers.cooldown',
-          'Cash at Pickup is temporarily paused on your account due to missed pickups.'
-        )
+      return t(
+        'checkout.cashAtPickup.blockers.cooldown',
+        'Cash at Pickup is temporarily paused on your account due to missed pickups.'
       );
     case 'CASH_PICKUP_DISABLED':
       return t(
@@ -113,12 +110,9 @@ export function formatCashPickupBlockerMessage(
         'Cash at Pickup is disabled on your account due to repeated missed pickups. You can still pay online where available.'
       );
     case 'CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED':
-      return (
-        blocker.message ||
-        t(
-          'checkout.cashAtPickup.blockers.maxAmountExceeded',
-          'This order exceeds this store’s Cash at Pickup limit. Pay online or reduce the order amount.'
-        )
+      return t(
+        'checkout.cashAtPickup.blockers.maxAmountExceeded',
+        'This order exceeds this store’s Cash at Pickup limit. Pay online or reduce the order amount.'
       );
     case 'CASH_ONLY_MARKET_PICKUP_ONLY':
       return t(

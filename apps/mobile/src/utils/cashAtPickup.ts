@@ -87,12 +87,10 @@ export function getCashAtPickupBlockerCopy(
           'cashAtPickup.blockers.cooldownTitle',
           'Cash at Pickup temporarily paused'
         ),
-        body:
-          blocker.message ||
-          t(
-            'cashAtPickup.blockers.cooldownBody',
-            'Cash at Pickup is paused on your account for 14 days following recent no-shows.'
-          ),
+        body: t(
+          'cashAtPickup.blockers.cooldownBody',
+          'Cash at Pickup is paused on your account for 14 days following recent no-shows.'
+        ),
       };
     case 'CASH_PICKUP_DISABLED':
       return {
@@ -111,12 +109,10 @@ export function getCashAtPickupBlockerCopy(
           'cashAtPickup.blockers.maxAmountTitle',
           'Order exceeds store cash limit'
         ),
-        body:
-          blocker.message ||
-          t(
-            'cashAtPickup.blockers.maxAmountBody',
-            'This store sets a maximum amount for Cash at Pickup orders. Reduce your cart or pay online.'
-          ),
+        body: t(
+          'cashAtPickup.blockers.maxAmountBody',
+          'This store sets a maximum amount for Cash at Pickup orders. Reduce your cart or pay online.'
+        ),
       };
     case 'CASH_ONLY_MARKET_PICKUP_ONLY':
       return {
@@ -146,12 +142,10 @@ export function getCashAtPickupBlockerCopy(
           'cashAtPickup.blockers.notEnabledTitle',
           'Cash at Pickup not accepted here'
         ),
-        body:
-          blocker.message ||
-          t(
-            'cashAtPickup.blockers.notEnabledBody',
-            'This store does not accept Cash at Pickup. Choose online payment to continue.'
-          ),
+        body: t(
+          'cashAtPickup.blockers.notEnabledBody',
+          'This store does not accept Cash at Pickup. Choose online payment to continue.'
+        ),
       };
     case 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED':
       return {

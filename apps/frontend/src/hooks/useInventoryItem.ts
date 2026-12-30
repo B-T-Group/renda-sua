@@ -10,6 +10,8 @@ import { useApiClient } from './useApiClient';
 
 export interface InventoryItem {
   id: string;
+  /** Item detail only: business or location is temporarily not accepting orders. */
+  orders_paused?: boolean;
   presence?: MerchantPresence | null;
   business_location_id: string;
   item_id: string;

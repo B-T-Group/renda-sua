@@ -37,6 +37,7 @@ export interface CatalogProductCarouselProps {
   ) => void;
   isPublicView: boolean;
   canOrder: boolean;
+  ordersPaused?: boolean;
   showCartButtons: boolean;
   loginButtonText: string;
   orderButtonText: string;
@@ -56,6 +57,7 @@ export function CatalogProductCarousel({
   onAddToCart,
   isPublicView,
   canOrder,
+  ordersPaused = false,
   showCartButtons,
   loginButtonText,
   orderButtonText,
@@ -130,6 +132,7 @@ export function CatalogProductCarousel({
                   estimatedDistance={inventoryItem.distance_text}
                   isPublicView={isPublicView}
                   canOrder={canOrder}
+                  ordersPaused={ordersPaused}
                   showCartButtons={showCartButtons}
                   loginButtonText={loginButtonText}
                   orderButtonText={orderButtonText}

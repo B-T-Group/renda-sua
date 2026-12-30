@@ -1,3 +1,4 @@
+import { preflightBlockerText, translateCheckoutBlocker } from '../../utils/checkoutBlockerText';
 import { CheckoutDelayNotes } from '../../components/store/MerchantPresenceLine';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { payAfterCopyVariantForPreflight, resolveCreatedPayAfter } from '../../utils/payAfterConfirm';
@@ -1337,7 +1338,9 @@ export default function PlaceOrderScreen() {
     recipientAddressMissing: captureRecipientAddress && !deliveryAddressId,
     momoMissing: needsLinkedMoMoPhone && !linkedMoMo.selectedPhoneId,
     blockerCode: checkoutBlocker?.code,
-    blockerMessage: checkoutBlocker?.message,
+    blockerMessage:
+      getCashAtPickupBlockerCopy(checkoutBlocker, t)?.body ??
+      preflightBlockerText(checkoutBlocker, t, item?.business_location?.business?.name),
     addressMissing: deliveryAddressMissing && !captureRecipientAddress && !locatingDelivery,
     windowMissing: fulfillmentNeedsWindow(fulfillment) && !deliveryScheduleOk,
     loading: Boolean(preflightRequest && preflightLoading) || currentLocation.status === 'resolving',
@@ -1533,20 +1536,18 @@ export default function PlaceOrderScreen() {
       }
       if (
         outcome.code === 'MERCHANT_PAUSED' ||
+        outcome.code === 'MERCHANT_NOT_ACCEPTING_ORDERS' ||
         outcome.code === 'MERCHANT_CLOSED' ||
         /merchant is (currently )?closed/i.test(outcome.message || '')
       ) {
         setSnack(
-          outcome.message ||
-            (outcome.code === 'MERCHANT_PAUSED'
-              ? t(
-                  'client.placeOrder.merchantPaused',
-                  'This merchant is temporarily not accepting orders. Please try again later.'
-                )
-              : t(
-                  'client.placeOrder.merchantClosed',
-                  'This merchant is closed right now. Choose a delivery or pickup time when they are open.'
-                ))
+          translateCheckoutBlocker(
+            outcome.code === 'MERCHANT_PAUSED' ||
+              outcome.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
+              ? outcome.code
+              : 'MERCHANT_CLOSED',
+            t, item?.business_location?.business?.name
+          ) ?? t('client.placeOrder.error', 'Could not place order.')
         );
         return;
       }
@@ -1559,7 +1560,10 @@ export default function PlaceOrderScreen() {
         );
         return;
       }
-      setSnack(outcome.message || t('client.placeOrder.error', 'Could not place order.'));
+      setSnack(
+        translateCheckoutBlocker(outcome.code, t) ??
+          (outcome.message || t('client.placeOrder.error', 'Could not place order.'))
+      );
       return;
     }
 
@@ -1760,6 +1764,17 @@ export default function PlaceOrderScreen() {
           ]}
           currentStep={checkoutStep === 'review' ? 'pay' : 'checkout'}
         />
+
+        {checkoutStep === 'receive' &&
+        (checkoutBlocker?.code === 'MERCHANT_PAUSED' ||
+          checkoutBlocker?.code === 'MERCHANT_NOT_ACCEPTING_ORDERS') ? (
+          <NoticeBanner
+            tone="warning"
+            icon="pause-circle-outline"
+            message={preflightBlockerText(checkoutBlocker, t, item?.business_location?.business?.name) ?? ''}
+            style={{ marginVertical: spacing.sm }}
+          />
+        ) : null}
 
         {checkoutStep === 'receive' ? (
           <>
@@ -2283,7 +2298,8 @@ export default function PlaceOrderScreen() {
                 icon="alert-circle-outline"
                 message={
                   getCashAtPickupBlockerCopy(checkoutBlocker, t)?.body ??
-                  checkoutBlocker.message
+                  preflightBlockerText(checkoutBlocker, t, item?.business_location?.business?.name) ??
+                  ''
                 }
                 style={{ marginTop: spacing.sm }}
               />
@@ -2296,7 +2312,7 @@ export default function PlaceOrderScreen() {
         {checkoutBlocker?.code === 'COOKED_FOOD_STORE_CLOSED' ? (
           <KitchenClosedStickyPanel
             details={checkoutBlocker.details}
-            message={checkoutBlocker.message}
+            message={preflightBlockerText(checkoutBlocker, t)}
           />
         ) : checkoutStep === 'receive' ? (
           <CheckoutStickyActionBar

@@ -1,3 +1,4 @@
+import { preflightBlockerText, translateCheckoutBlocker } from '../utils/checkoutBlockerText';
 import { useSnackbar } from 'notistack';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -124,37 +125,17 @@ export function parseCheckoutApiError(
   t: (key: string, defaultValue: string) => string
 ): string {
   const data = err?.response?.data;
-  if (data?.error === 'MERCHANT_NOT_ACCEPTING_ORDERS') {
-    return (
-      data.message ||
-      t(
-        'checkout.merchantNotAcceptingOrders',
-        'This merchant is currently completing account setup and is not yet accepting orders.'
-      )
+  if (data?.error !== 'MIXED_COMMISSION_PRICING_MODES') {
+    const localized = translateCheckoutBlocker(
+      data?.blockerCode || data?.error,
+      t
     );
-  }
-  if (data?.error === 'MERCHANT_PAUSED') {
-    return (
-      data.message ||
-      t(
-        'checkout.merchantPaused',
-        'This merchant is temporarily not accepting orders. Please try again later.'
-      )
-    );
+    if (localized) return localized;
   }
   if (data?.error === 'MIXED_COMMISSION_PRICING_MODES') {
     return t(
       'checkout.mixedCommissionPricingModes',
       'Items from store locations with different pricing models cannot be combined in the same order. Please place separate orders for each location.'
-    );
-  }
-  if (data?.error === 'MERCHANT_CLOSED') {
-    return (
-      data.message ||
-      t(
-        'checkout.merchantClosed',
-        'This merchant is closed right now. Choose a delivery or pickup time when they are open.'
-      )
     );
   }
   if (typeof data?.message === 'string' && data.message.trim()) {
@@ -271,18 +252,19 @@ export const useCheckout = () => {
           (b: { code?: string }) => b.code === 'MIXED_COMMISSION_PRICING_MODES'
         );
         if (paymentsBlocker || merchantBlocker || mixedModeBlocker || preflight?.can_proceed === false) {
+          const activeBlocker =
+            paymentsBlocker || merchantBlocker || preflight?.blocking_errors?.[0];
           const message = mixedModeBlocker
             ? t(
                 'checkout.mixedCommissionPricingModes',
                 'Items from store locations with different pricing models cannot be combined in the same order. Please place separate orders for each location.'
               )
-            : paymentsBlocker?.message ||
-              merchantBlocker?.message ||
-              preflight?.blocking_errors?.[0]?.message ||
+            : preflightBlockerText(activeBlocker, t) ||
               t('checkout.error', 'Checkout could not proceed');
           throw Object.assign(new Error(message), {
             response: {
               data: {
+                blockerCode: (mixedModeBlocker || activeBlocker)?.code,
                 error:
                   mixedModeBlocker?.code ||
                   paymentsBlocker?.code ||

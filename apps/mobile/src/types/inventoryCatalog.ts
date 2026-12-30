@@ -13,6 +13,8 @@ export type SortControlState = 'enabled' | 'disabled' | 'hidden';
 
 export interface CatalogInventoryItem {
   id: string;
+  /** Item detail only: business or location is temporarily not accepting orders. */
+  orders_paused?: boolean;
   business_location_id: string;
   item_id: string;
   computed_available_quantity: number;
