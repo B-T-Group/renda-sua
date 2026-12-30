@@ -13635,5 +13635,23 @@
       "title": "Blog — Rendasua",
       "description": "Guides and updates from Rendasua on local shopping, rentals, delivery, and selling."
     }
+  },
+  "photoQuality": {
+    "title": "Check this photo",
+    "blurry": "This photo looks blurry. Retake it?",
+    "dark": "This photo looks dark. Retake it in better light?",
+    "low_resolution": "This photo is small and may look pixelated. Use a larger photo?",
+    "washed_out": "The product looks too bright and washed out. Retake it with less glare?",
+    "screenshot": "This looks like a screenshot. Use a real photo of the product.",
+    "text_overlay": "Use a photo of the product without added text.",
+    "collage": "Use one photo per image instead of a collage.",
+    "product_small": "Move closer so the product fills the photo.",
+    "busy_background": "The background is busy. A plain background shows the product better.",
+    "product_cropped": "Part of the product is cut off. Keep the whole product in the photo.",
+    "off_center": "Center the product in the photo.",
+    "retake": "Choose another",
+    "useAnyway": "Use anyway",
+    "unsupported": "This file type isn’t supported. Please use a JPEG, PNG or WebP photo.",
+    "replaceFailed": "Couldn’t replace this photo. Please try again."
   }
 }

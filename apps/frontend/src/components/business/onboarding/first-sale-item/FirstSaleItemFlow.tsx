@@ -322,6 +322,15 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
             imageIds={imageIds}
             form={reviewForm}
             onFormChange={setReviewForm}
+            onPhotoReplaced={(oldId, newId, file) => {
+              const index = imageIds.indexOf(oldId);
+              if (index < 0) return;
+              setImageIds((prev) => prev.map((id) => (id === oldId ? newId : id)));
+              setFiles((prev) => prev.map((f, i) => (i === index ? file : f)));
+              setImagePreviewUrls((prev) =>
+                prev.map((u, i) => (i === index ? URL.createObjectURL(file) : u))
+              );
+            }}
             merchantHint={merchantHint}
             isFoodItem={isFoodItem}
             qualityScore={suggestions?.listingQuality?.score}

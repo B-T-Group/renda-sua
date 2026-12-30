@@ -26,6 +26,11 @@ import { useDraftSuggestions } from '../../../../hooks/useDraftSuggestions';
 import { useItems } from '../../../../hooks/useItems';
 import { isPublishApproved } from '../../../../utils/draftSuggestions';
 import FirstSaleItemDraftSuggestionsCard from './FirstSaleItemDraftSuggestionsCard';
+import PhotoQualityWarningCard from './PhotoQualityWarningCard';
+import { useAws } from '../../../../hooks/useAws';
+import { isSupportedImageFile } from '../../../../constants/supportedImageFormats';
+import { swapDraftPhoto, type PhotoQualityWarning } from '../../../../utils/photoQuality';
+import { presignUploadLibraryImage } from '../onboardingPresignedUpload';
 import { FOOD_CATEGORY_NAME, isFoodCategoryName } from '../../../../constants/food';
 import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import { trackProductCreateEvent } from '../../../../utils/productCreateAnalytics';
@@ -50,6 +55,7 @@ export interface FirstSaleItemPublishStepProps {
   imageIds: string[];
   form: ReviewFormValues;
   onFormChange?: (next: ReviewFormValues) => void;
+  onPhotoReplaced?: (oldId: string, newId: string, file: File) => void;
   merchantHint: string;
   /** Merchant toggled "This is a cooked food item" on the description step. */
   isFoodItem?: boolean;
@@ -69,6 +75,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
   imageIds,
   form,
   onFormChange,
+  onPhotoReplaced,
   merchantHint,
   isFoodItem = false,
   initialDepositEnabled = false,
@@ -87,7 +94,10 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
   const { updateItem, quickPublishItem } = useItems(profile?.business?.id, {
     skipInitialItemsFetch: true,
   });
-  const { associateImageToItem } = useBusinessImages();
+  const { associateImageToItem, bulkCreateImages } = useBusinessImages();
+  const { generateImageUploadUrl } = useAws();
+  const [replacingId, setReplacingId] = useState<string | null>(null);
+  const [replacedIds, setReplacedIds] = useState<Record<string, string>>({});
   const {
     locations,
     loading: locationsLoading,
@@ -150,11 +160,61 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     !Number.isNaN(priceNum) &&
     priceNum > 0 &&
     !!locationId &&
-    !busy;
+    !busy &&
+    !replacingId;
+
+  const replacePhoto = async (warning: PhotoQualityWarning, file: File) => {
+    if (!businessId || replacingId) return;
+    const failed = t('photoQuality.replaceFailed', 'Couldn’t replace this photo. Please try again.');
+    if (!isSupportedImageFile(file)) {
+      enqueueSnackbar(
+        t('photoQuality.unsupported', 'This file type isn’t supported. Please use a JPEG, PNG or WebP photo.'),
+        { variant: 'error' }
+      );
+      return;
+    }
+    setReplacingId(warning.imageId);
+    try {
+      const payload = await presignUploadLibraryImage(
+        file,
+        process.env.REACT_APP_S3_BUCKET_NAME || 'rendasua-uploads',
+        `businesses/${businessId}/images`,
+        generateImageUploadUrl,
+        failed
+      );
+      const newId = (await bulkCreateImages({ images: [payload] }, { skipRefetch: true }))[0]?.id;
+      if (!newId) throw new Error(failed);
+      await swapDraftPhoto(
+        {
+          associate: (id, item) => associateImageToItem(id, item, { skipRefetch: true }),
+          setAsMain: (id) => apiClient.post(`/business-images/${id}/set-as-main`),
+          disassociate: (id) => apiClient.post(`/business-images/${id}/disassociate-item`),
+        },
+        itemId,
+        warning.imageId,
+        newId,
+        warning.isMain
+      );
+      setReplacedIds((prev) => ({ ...prev, [warning.imageId]: newId }));
+      onPhotoReplaced?.(warning.imageId, newId, file);
+      // The new photo is checked by the server now and reviewed by moderation on publish.
+      await draftSuggestions.refresh();
+    } catch {
+      enqueueSnackbar(failed, { variant: 'error' });
+    } finally {
+      setReplacingId(null);
+    }
+  };
+  const currentImageIds = imageIds.map((id) => {
+    let next = id;
+    while (replacedIds[next]) next = replacedIds[next];
+    return next;
+  });
 
   const persistAndFinish = async (asDraft: boolean) => {
     if (!canPublish && !asDraft) return;
     if (asDraft && !currentForm.name.trim()) return;
+    if (replacingId) return;
     setBusy(true);
     try {
       const treatAsCookedFood =
@@ -189,7 +249,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
       }
       await updateItem(itemId, patch as any);
 
-      for (const extra of imageIds.slice(1)) {
+      for (const extra of currentImageIds.slice(1)) {
         try {
           await associateImageToItem(extra, itemId, { skipRefetch: true });
         } catch {
@@ -270,6 +330,13 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
           'Choose where this product is sold and how many you have in stock.'
         )}
       </Typography>
+
+      <PhotoQualityWarningCard
+        view={draftSuggestions.view}
+        replacingId={replacingId}
+        disabled={busy}
+        onReplace={(warning, file) => void replacePhoto(warning, file)}
+      />
 
       <FirstSaleItemDraftSuggestionsCard
         draftSuggestions={draftSuggestions}

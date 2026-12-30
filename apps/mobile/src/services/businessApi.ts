@@ -934,6 +934,9 @@ export const businessApi = {
     associateItem: (imageId: string, itemId: string): Promise<{ success: boolean }> =>
       api.post(`/business-images/${imageId}/associate-item`, { item_id: itemId }),
 
+    disassociateItem: (imageId: string): Promise<{ success: boolean }> =>
+      api.post(`/business-images/${imageId}/disassociate-item`, {}),
+
     setAsMain: (imageId: string): Promise<{ success: boolean }> =>
       api.post(`/business-images/${imageId}/set-as-main`, {}),
 

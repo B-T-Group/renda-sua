@@ -197,6 +197,7 @@ export default function BusinessAddItemFromImageScreen() {
           sellerKept={wizard.sellerKept}
           sellerPriceKept={wizard.sellerPriceKept}
           draftSuggestions={wizard.draftSuggestions}
+          photoQuality={wizard.photoQuality}
         />
       ) : null}
 
