@@ -406,7 +406,7 @@ export class BoostInsightsService {
         businessId,
       });
       const byId = new Map((res?.business_inventory ?? []).map((row) => [row.id, row]));
-      const origin = this.config?.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+      const origin = this.config?.get('publicAppUrl', { infer: true }) || 'https://app.rendasua.com';
       const out: BoostTopViewedItem[] = [];
       for (const r of ranked) {
         const row = byId.get(r.id);

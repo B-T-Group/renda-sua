@@ -25,6 +25,8 @@ export const USER_UPLOADS_CORS_ORIGINS = [
   'https://www.rendasua.com',
   'https://rendasua.com',
   'https://dev.rendasua.com',
+  'https://app.rendasua.com',
+  'https://dev-app.rendasua.com',
   'http://localhost:4200',
   'http://127.0.0.1:4200',
 ] as const;

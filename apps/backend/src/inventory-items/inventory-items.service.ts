@@ -4904,8 +4904,8 @@ export class InventoryItemsService implements OnModuleInit {
     id: string
   ): Promise<{ statusCode: number; html: string }> {
     const web =
-      this.configService.get<string>('publicWebAppUrl')?.replace(/\/$/, '') ||
-      'https://rendasua.com';
+      this.configService.get<string>('publicAppUrl')?.replace(/\/$/, '') ||
+      'https://app.rendasua.com';
     try {
       const inv = await this.getInventoryItemById(id);
       return {

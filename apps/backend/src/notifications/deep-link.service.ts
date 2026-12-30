@@ -130,7 +130,7 @@ export class DeepLinkService {
   }
 
   private webOrigin(): string {
-    const url = this.configService.get<string>('publicWebAppUrl');
-    return (url || 'https://rendasua.com').replace(/\/$/, '');
+    const url = this.configService.get<string>('publicAppUrl');
+    return (url || 'https://app.rendasua.com').replace(/\/$/, '');
   }
 }

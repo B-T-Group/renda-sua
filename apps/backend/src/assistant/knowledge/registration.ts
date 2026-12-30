@@ -3,7 +3,7 @@ import type { KnowledgeLocale } from './types';
 const APP_STORE = 'https://apps.apple.com/ca/app/rendasua/id6760085423';
 const PLAY_STORE =
   'https://play.google.com/store/apps/details?id=com.rendasua.agent';
-const WEB_SIGNUP = 'https://www.rendasua.com/signup';
+const WEB_SIGNUP = 'https://app.rendasua.com/signup';
 const FOR_BUSINESS = 'https://www.rendasua.com/for-business';
 const BECOME_AGENT = 'https://www.rendasua.com/become-a-delivery-agent';
 

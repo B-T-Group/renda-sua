@@ -28,14 +28,14 @@ describe('BoostMetaService (catalog ads)', () => {
   const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn().mockResolvedValue({}) };
   const boosts = { transition: jest.fn().mockResolvedValue(true) };
   const catalog = { alcoholRetailerIds: jest.fn().mockResolvedValue(['inv-beer']) };
-  const config = { get: jest.fn((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : META_CONFIG)) };
+  const config = { get: jest.fn((k: string) => (k === 'publicAppUrl' ? 'https://rendasua.com' : META_CONFIG)) };
   let service: BoostMetaService;
 
   let boostNotify: { notifyApproved: jest.Mock };
   beforeEach(() => {
     boostNotify = { notifyApproved: jest.fn().mockResolvedValue(undefined) };
     jest.clearAllMocks();
-    config.get.mockImplementation((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : META_CONFIG));
+    config.get.mockImplementation((k: string) => (k === 'publicAppUrl' ? 'https://rendasua.com' : META_CONFIG));
     meta = new StubMetaMarketingClient();
     service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never, boostNotify as never);
   });
@@ -103,7 +103,7 @@ describe('BoostMetaService (catalog ads)', () => {
 
   const withInstagram = () =>
     config.get.mockImplementation((k: string) =>
-      k === 'publicWebAppUrl' ? 'https://rendasua.com' : { ...META_CONFIG, instagramUserId: 'ig1' }
+      k === 'publicAppUrl' ? 'https://rendasua.com' : { ...META_CONFIG, instagramUserId: 'ig1' }
     );
 
   it('keeps the default Facebook + Instagram (Advantage+) placements when an Instagram account is configured', async () => {

@@ -11,7 +11,7 @@ function makeFakeJwt(claims: Record<string, unknown>): string {
 
 describe('SocialAuthService', () => {
   const baseConfig = {
-    publicWebAppUrl: 'https://rendasua.com',
+    publicAppUrl: 'https://app.rendasua.com',
     auth0: {
       domain: 'rendasua.ca.auth0.com',
       audience: 'https://rendasua.ca.auth0.com/api/v2/',
