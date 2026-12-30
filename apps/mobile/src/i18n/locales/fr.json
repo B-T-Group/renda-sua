@@ -12748,5 +12748,24 @@
       "hoursConfirmedNote": "Horaires locaux confirmés",
       "createCta": "Créer le point de vente"
     }
+  },
+  "photoQuality": {
+    "title": "Vérifiez cette photo",
+    "blurry": "Cette photo semble floue. La reprendre ?",
+    "dark": "Cette photo semble sombre. La reprendre avec plus de lumière ?",
+    "low_resolution": "Cette photo est petite et pourrait être pixellisée. Utiliser une photo plus grande ?",
+    "washed_out": "Le produit semble trop clair et surexposé. Reprendre la photo avec moins de reflets ?",
+    "screenshot": "Cette image ressemble à une capture d’écran. Utilisez une vraie photo du produit.",
+    "text_overlay": "Utilisez une photo du produit sans texte ajouté.",
+    "collage": "Utilisez une seule photo par image plutôt qu’un montage.",
+    "product_small": "Rapprochez-vous pour que le produit remplisse la photo.",
+    "busy_background": "L’arrière-plan est chargé. Un fond uni met mieux le produit en valeur.",
+    "product_cropped": "Une partie du produit est coupée. Gardez le produit entier dans la photo.",
+    "off_center": "Centrez le produit dans la photo.",
+    "retake": "Reprendre",
+    "useAnyway": "Utiliser quand même",
+    "takePhoto": "Prendre une photo",
+    "chooseFromLibrary": "Choisir dans la galerie",
+    "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   }
 }

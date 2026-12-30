@@ -1,4 +1,5 @@
 import { isDifferentSuggestion } from './aiSuggestionText';
+import type { DraftPhotoQuality } from './photoQuality';
 export type DraftSuggestionImageActionKind =
   | 'keep'
   | 'cleanup'
@@ -47,6 +48,8 @@ export interface DraftSuggestionsView {
   expiresAt: string | null;
   readyCleanedPhotos: DraftReadyCleanedPhoto[];
   openCleanupJobStatus: string | null;
+  /** Server photo-quality result per image; absent on older servers. */
+  photoQuality?: DraftPhotoQuality[];
 }
 
 export interface DerivedDraftSuggestions {
