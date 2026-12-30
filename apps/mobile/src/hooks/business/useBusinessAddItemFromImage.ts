@@ -1583,12 +1583,25 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     initialLocationId,
   ]);
 
-  // Cleaned photos only replace the hero after the business reviews them, so
-  // the looks step shows the original; no polling for an enhanced preview.
+  // Cleaned photos only replace the hero after the business reviews them.
 
   const draftItemId = createdItem?.id ?? createdItemIdRef.current;
+  const cleanupImageIds = useMemo(
+    () => buildCleanupSelections(imageIds, cleanupKinds).map((c) => c.imageId),
+    [cleanupKinds, imageIds]
+  );
+  const draftPhotoUris = useMemo(() => {
+    const uris: Record<string, string> = {};
+    imageIds.forEach((id, i) => {
+      if (id && assets[i]?.uri) uris[id] = assets[i].uri;
+    });
+    return uris;
+  }, [assets, imageIds]);
   const draftSuggestions = useDraftSuggestions({
     itemId: draftItemId,
+    navigation,
+    initialCleanupImageIds: cleanupImageIds,
+    photoUris: draftPhotoUris,
     enabled: step === SALE_STEP.looks && Boolean(draftItemId),
     refreshKey: lastProcessedKey,
     onAppliedField: (field, value) => {
