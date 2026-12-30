@@ -32,6 +32,7 @@ import {
   mainInterestFromActivities,
   normalizeBusinessActivities,
   normalizeSignupIntent,
+  saveBusinessSignupActivities,
   type BusinessActivity,
 } from './business-activities.util';
 import { sessionCookieOptions } from './session-cookie';
@@ -771,13 +772,22 @@ export class SocialAuthService {
         ? {
             main_interest: mainInterestFromActivities(businessActivities),
             main_interest_confirmed: true,
-            signup_activities: businessActivities,
           }
         : {}),
       ...this.referralProvisioning.clientInsertFields(referral),
       ...this.referralProvisioning.getBusinessInsertReferralFields(referral),
       ...this.referralProvisioning.getAgentInsertReferralFields(referral),
     });
+
+    if (businessActivities) {
+      await saveBusinessSignupActivities(
+        this.hasura,
+        provisioned.entities.find((e) => e.type === 'business')?.id,
+        businessActivities,
+        (message) =>
+          this.logger.warn('signup activities not saved: ' + message)
+      );
+    }
 
     if (persona === 'business') {
       await this.businessProvisioning

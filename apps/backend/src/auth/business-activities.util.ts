@@ -111,3 +111,35 @@ export function isRestaurantOnly(
     !!activities && activities.length === 1 && activities[0] === 'restaurant'
   );
 }
+
+interface BusinessActivitiesWriter {
+  executeMutation<T = unknown>(
+    mutation: string,
+    variables?: Record<string, unknown>
+  ): Promise<T>;
+}
+
+/**
+ * Saves the pre-signup activities on a newly created business.
+ * Best effort: a failure (for example the column not yet migrated) is logged
+ * and never blocks account creation. main_interest is written in the same
+ * user insert, so the core choice is kept even if this write fails.
+ */
+export async function saveBusinessSignupActivities(
+  hasura: BusinessActivitiesWriter,
+  businessId: string | undefined,
+  activities: BusinessActivity[] | undefined,
+  onError?: (message: string) => void
+): Promise<void> {
+  if (!businessId || !activities?.length) return;
+  try {
+    await hasura.executeMutation(
+      `mutation SaveBusinessSignupActivities($id: uuid!, $activities: _text) {
+        update_businesses_by_pk(pk_columns: { id: $id }, _set: { signup_activities: $activities }) { id }
+      }`,
+      { id: businessId, activities: `{${activities.join(',')}}` }
+    );
+  } catch (err) {
+    onError?.(err instanceof Error ? err.message : String(err));
+  }
+}

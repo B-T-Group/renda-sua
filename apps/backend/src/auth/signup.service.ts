@@ -1,5 +1,8 @@
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
-import { normalizeBusinessActivities } from './business-activities.util';
+import {
+  normalizeBusinessActivities,
+  saveBusinessSignupActivities,
+} from './business-activities.util';
 import { normalizeBusinessWebsite } from '../businesses/business-website.util';
 import {
   HttpException,
@@ -2086,9 +2089,6 @@ export class SignupService {
           main_interest_confirmed: isBusinessMainInterest(
             payload.profile?.main_interest
           ),
-          signup_activities: normalizeBusinessActivities(
-            payload.profile?.signup_activities
-          ),
           ...businessReferralFields,
           ...agentReferralFields,
           ...this.referralProvisioning.clientInsertFields(
@@ -2124,6 +2124,13 @@ export class SignupService {
     });
     await this.publishSignupCampaign(user.id, personas, normalizedAddress?.country, signupReferral);
     await this.saveSignupWebsite(payload, entities);
+    await saveBusinessSignupActivities(
+      this.hasuraSystemService,
+      entities.find((e) => e.type === 'business')?.id,
+      normalizeBusinessActivities(payload.profile?.signup_activities),
+      (message) =>
+        this.logger.warn('signup activities not saved: ' + message)
+    );
     await this.businessProvisioning.scheduleEnsureContractForUser(user.id);
     this.agentContracts?.scheduleForUser(user.id);
     this.emitCompleteRegistration(user, payload);

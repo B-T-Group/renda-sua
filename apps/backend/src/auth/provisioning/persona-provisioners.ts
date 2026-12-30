@@ -9,8 +9,6 @@ export interface PersonaInsertContext {
   main_interest?: 'sell_items' | 'rent_items' | 'both';
   /** True when the signup form sent main_interest explicitly (stamps main_interest_confirmed_at). */
   main_interest_confirmed?: boolean;
-  /** Activities picked before signup (store, restaurant, rentals). */
-  signup_activities?: string[];
   business_referral_agent_id?: string;
   business_referral_business_id?: string;
   business_referral_code_used?: string;
@@ -155,13 +153,6 @@ function buildBusinessFragment(
     'ai_tokens_nongiftable: $ai_tokens_nongiftable',
     'ai_reel_tokens: $ai_reel_tokens',
   ];
-  if (ctx.signup_activities?.length) {
-    varDecls.push('$signup_activities: _text');
-    // Postgres array literal for _text input.
-    vars.signup_activities = '{' + ctx.signup_activities.join(',') + '}';
-    businessDataFields.push('signup_activities: $signup_activities');
-  }
-
   if (ctx.main_interest_confirmed) {
     // The signup form asked; don't ask again on first Home.
     varDecls.push('$main_interest_confirmed_at: timestamptz!');
