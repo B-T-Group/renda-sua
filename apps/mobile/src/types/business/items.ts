@@ -274,8 +274,10 @@ export interface CreatedSaleItemSummary {
   id: string;
   name: string;
   price?: number;
-  /** Computed buyer-facing price (equals price in included_in_price mode; price + commission in added_to_price mode). */
+  /** Buyer-facing price computed by the server, only when a publish or item response returned one. */
   buyerPrice?: number;
+  /** Commission mode of the location chosen on the Check and publish step. */
+  pricingMode?: import('../../utils/buyerPrice').CommissionPricingMode;
   currency?: string;
   /** Location the item was published to (restaurant prompt). */
   locationId?: string;
