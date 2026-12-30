@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import type { RecipientDraft } from '../../utils/diasporaCheckout';
 import RecipientPickerDialog from '../dialogs/RecipientPickerDialog';
 import RecipientFormDialog from '../dialogs/RecipientFormDialog';
-import type { SavedRecipient, CreateRecipientDto } from '../../hooks/useRecipients';
+import type { SavedRecipient, CreateRecipientDto, UpdateRecipientDto } from '../../hooks/useRecipients';
 import { useCreateRecipient } from '../../hooks/useRecipients';
 
 interface RecipientDetailsSectionProps {
@@ -62,8 +62,12 @@ const RecipientDetailsSection: React.FC<RecipientDetailsSectionProps> = ({
     }
   };
 
-  const handleSaveNewRecipient = async (data: CreateRecipientDto) => {
+  const handleSaveNewRecipient = async (
+    data: CreateRecipientDto | UpdateRecipientDto
+  ) => {
     setSaveError(null);
+    // This dialog only adds a recipient here, so the payload is a create.
+    if (!('country' in data)) return;
     try {
       const saved = await createMutation.mutateAsync(data);
       onChange({
