@@ -391,6 +391,9 @@ export class Auth0DirectService {
 
   async getRefreshClientId(): Promise<string> {
     const { auth0Config } = getEnv();
+    if (!this.activeRefreshTokenKey) {
+      await this.hydrateActiveRefreshTokenKey();
+    }
     const stored = await AsyncStorage.getItem(issuingClientStorageKey(this.activeRefreshTokenKey));
     if (stored && stored === auth0Config.nativeClientId) return auth0Config.nativeClientId;
     return auth0Config.clientId;
