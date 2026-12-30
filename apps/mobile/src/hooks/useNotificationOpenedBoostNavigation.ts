@@ -4,9 +4,14 @@ import { CommonActions } from '@react-navigation/native';
 import { loadExpoNotifications } from '../services/expoNotificationsLoader';
 import { rootNavigationRef } from '../navigation/rootNavigationRef';
 import { useStore } from '../stores/RootStore';
-import { boostIdFromNotificationPayload } from '../utils/boostNotification';
+import {
+  boostIdFromNotificationPayload,
+  isPromoteNudgePayload,
+} from '../utils/boostNotification';
 
 let pendingBoostId: string | null = null;
+/** Promote nudge tap waiting for the business shell. */
+let pendingBoostCreate = false;
 /** Response identifiers already handled, so a tap (live or cold start) never opens twice. */
 const handledResponseIds = new Set<string>();
 const MAX_HANDLED_IDS = 50;
@@ -32,6 +37,27 @@ function navigateToBoost(boostId: string): boolean {
   return true;
 }
 
+function navigateToBoostCreate(): boolean {
+  if (!rootNavigationRef.isReady()) return false;
+  const routeNames = rootNavigationRef.getRootState()?.routeNames ?? [];
+  if (!routeNames.includes('BusinessBoostCreate')) return false;
+  rootNavigationRef.dispatch(CommonActions.navigate({ name: 'BusinessBoostCreate' }));
+  return true;
+}
+
+function navigateCreateWhenReady(maxAttempts = 24): void {
+  let attempts = 0;
+  const tryNavigate = () => {
+    attempts += 1;
+    if (navigateToBoostCreate()) {
+      pendingBoostCreate = false;
+      return;
+    }
+    if (attempts < maxAttempts) setTimeout(tryNavigate, 250);
+  };
+  tryNavigate();
+}
+
 function navigateWhenReady(boostId: string, maxAttempts = 24): void {
   let attempts = 0;
   const tryNavigate = () => {
@@ -54,7 +80,7 @@ type NotificationResponseLike = {
 
 /**
  * Opens BusinessBoostDetail when the user taps a boost push
- * (boost approved, or a boost gifted by Rendasua). Switches to the business persona when needed.
+ * (boost approved, or a boost gifted by Rendasua), or BusinessBoostCreate for a promote nudge. Switches to the business persona when needed.
  */
 export function useNotificationOpenedBoostNavigation(navReady: boolean): void {
   const { auth, persona } = useStore();
@@ -92,6 +118,16 @@ export function useNotificationOpenedBoostNavigation(navReady: boolean): void {
       const data = response.notification.request.content.data as
         | Record<string, unknown>
         | undefined;
+      if (isPromoteNudgePayload(data)) {
+        if (!markHandled(response.notification.request.identifier)) return;
+        if (canOpenBusinessApp) {
+          navigateCreateWhenReady();
+          return;
+        }
+        pendingBoostCreate = true;
+        if (canSwitchToBusiness) void persona.selectPersona('business');
+        return;
+      }
       const boostId = boostIdFromNotificationPayload(data);
       if (!boostId) return;
       if (!markHandled(response.notification.request.identifier)) return;
@@ -114,7 +150,7 @@ export function useNotificationOpenedBoostNavigation(navReady: boolean): void {
         const data = last.notification.request.content.data as
           | Record<string, unknown>
           | undefined;
-        if (!boostIdFromNotificationPayload(data)) return;
+        if (!boostIdFromNotificationPayload(data) && !isPromoteNudgePayload(data)) return;
         openFromResponse(last as NotificationResponseLike);
         if (
           typeof notificationsMod.clearLastNotificationResponseAsync ===
@@ -140,9 +176,17 @@ export function useNotificationOpenedBoostNavigation(navReady: boolean): void {
   }, [navReady, canOpenBusinessApp, persona.activePersona]);
 
   useEffect(() => {
+    if (!navReady || !canOpenBusinessApp || !pendingBoostCreate) return;
+    navigateCreateWhenReady();
+  }, [navReady, canOpenBusinessApp, persona.activePersona]);
+
+  useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && canOpenBusinessApp && pendingBoostId) {
         navigateWhenReady(pendingBoostId);
+      }
+      if (state === 'active' && canOpenBusinessApp && pendingBoostCreate) {
+        navigateCreateWhenReady();
       }
     });
     return () => sub.remove();
@@ -153,4 +197,5 @@ export function useNotificationOpenedBoostNavigation(navReady: boolean): void {
 export function resetHandledBoostNotificationResponses(): void {
   handledResponseIds.clear();
   pendingBoostId = null;
+  pendingBoostCreate = false;
 }

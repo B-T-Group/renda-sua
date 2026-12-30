@@ -8252,6 +8252,7 @@
       "unreadBadge": "{{count}} unread",
       "noNavTarget": "This update can't be opened here.",
       "navLabel": {
+        "boostCreate": "Promote my business",
         "referralBonus": "View referral bonus",
         "orderDetail": "View order",
         "itemDetail": "View item",

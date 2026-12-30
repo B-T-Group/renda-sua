@@ -13,7 +13,10 @@ import type { BroadcastActionType } from '../types/adminBroadcast';
 import { referralBonusUrl } from '../utils/referralBonus';
 import { enqueueAppDeepLink } from './useAppDeepLinkNavigation';
 import type { PersonaSlug } from '../types/persona';
-import { boostIdFromNotificationPayload } from '../utils/boostNotification';
+import {
+  boostIdFromNotificationPayload,
+  isPromoteNudgePayload,
+} from '../utils/boostNotification';
 
 export interface NotificationNavTarget {
   /** Call this to navigate to the entity detail screen. */
@@ -289,6 +292,15 @@ export function useNotificationNavigation(): (msg: UserMessage) => NotificationN
         case 'business': {
           if (!enrolled.includes('business')) return null;
           // Boost approved / boost gifted by Rendasua: open that boost, not the dashboard.
+          // Promote nudge: open the boost creation screen.
+          if (isPromoteNudgePayload(msg.message_payload)) {
+            return {
+              label: 'boostCreate',
+              navigate: withPersona('business', () =>
+                navigation.navigate('BusinessBoostCreate', undefined)
+              ),
+            };
+          }
           const boostId = boostIdFromNotificationPayload(msg.message_payload);
           if (boostId) {
             return {
