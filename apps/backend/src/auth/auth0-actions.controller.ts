@@ -126,9 +126,10 @@ export class Auth0ActionsController {
     this.verifySharedSecret(actionSecret);
 
     const email = body.email?.trim().toLowerCase();
+    const auth0Sub = ((body as any)?.auth0_sub || (body as any)?.sub || '').trim();
     const phoneNumber = body.phone_number?.trim();
 
-    if (!email && !phoneNumber) {
+    if (!auth0Sub && !email && !phoneNumber) {
       this.logger.warn('Auth0 Action resolve-user-id: no email or phone provided');
       return { user_id: null, found: false };
     }
@@ -140,6 +141,13 @@ export class Auth0ActionsController {
     }
 
     try {
+      if (auth0Sub) {
+        const bySub = await this.getUserByAuth0Sub(auth0Sub);
+        if (bySub) {
+          this.logger.debug(`Auth0 Action resolved user ${bySub.id} by auth0_sub`);
+          return { user_id: bySub.id, found: true };
+        }
+      }
       if (email) {
         const user = await this.getUserByEmail(email);
         if (user) {
@@ -213,5 +221,20 @@ export class Auth0ActionsController {
       { phone: phoneNumber }
     );
     return result.users?.[0] || null;
+  }
+
+  private async getUserByAuth0Sub(auth0Sub: string): Promise<{ id: string } | null> {
+    const result = await this.hasuraSystemService.executeQuery<{
+      user_auth_identities: Array<{ user_id: string }>;
+    }>(
+      `query ResolveUserIdByAuth0Sub($sub: String!) {
+        user_auth_identities(where: { auth0_user_id: { _eq: $sub } }, limit: 1) {
+          user_id
+        }
+      }`,
+      { sub: auth0Sub }
+    );
+    const userId = result.user_auth_identities?.[0]?.user_id;
+    return userId ? { id: userId } : null;
   }
 }
