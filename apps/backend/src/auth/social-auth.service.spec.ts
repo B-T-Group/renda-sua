@@ -79,6 +79,7 @@ describe('SocialAuthService', () => {
       putSocialPending: jest.fn().mockResolvedValue(undefined),
       getSocialPending: jest.fn().mockResolvedValue(null),
       deleteSocialPending: jest.fn().mockResolvedValue(undefined),
+      takeSocialPending: jest.fn().mockResolvedValue(null),
     } as any;
     const lockout = {
       isLockedOut: jest.fn().mockResolvedValue(false),
@@ -625,6 +626,11 @@ describe('social redirect URLs', () => {
         stored[code] = value;
       }),
       getSocialPending: jest.fn(async (code: string) => stored[code] || null),
+      takeSocialPending: jest.fn(async (code: string) => {
+        const value = stored[code] || null;
+        delete stored[code];
+        return value;
+      }),
       deleteSocialPending: jest.fn(async (code: string) => {
         delete stored[code];
       }),

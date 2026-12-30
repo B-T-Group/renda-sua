@@ -282,6 +282,26 @@ export class SessionStoreService implements OnModuleDestroy {
     }
   }
 
+
+  /** Atomically read and delete a pending social payload (single use). */
+  async takeSocialPending(code: string): Promise<string | null> {
+    const encrypted = await this.withStore(
+      () => this.redisClient!.getDel(`social-pending:${code}`),
+      () => {
+        const row = this.pendingMemory.get(code);
+        this.pendingMemory.delete(code);
+        if (!row || row.expiresAt <= Date.now()) return null;
+        return row.value;
+      }
+    );
+    if (!encrypted) return null;
+    try {
+      return this.decrypt(encrypted);
+    } catch {
+      return null;
+    }
+  }
+
   async deleteSocialPending(code: string): Promise<void> {
     await this.withStore(
       async () => {

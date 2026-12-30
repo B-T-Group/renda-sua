@@ -605,8 +605,8 @@ export class SocialAuthService {
       );
     }
 
+    await this.claimPendingSocialCode(resolved.pendingCode);
     await this.upsertUserIdentity(resolved.targetUser.id, resolved.identity);
-    await this.consumePendingSocialCode(resolved.pendingCode);
     const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
       resolved.targetUser.id,
       resolved.identity.auth0UserId,
@@ -677,6 +677,13 @@ export class SocialAuthService {
     }
 
     if (payload.identity.native) platform = 'mobile';
+    if (!payload.identity?.providerSub) {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Social sign-up session expired. Please try again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    await this.claimPendingSocialCode(pendingFinish.code);
 
     const existingId = await this.findIdentity(
       payload.identity.provider,
@@ -690,7 +697,6 @@ export class SocialAuthService {
           payload.identity.auth0UserId,
           payload.identity
         );
-        await this.consumePendingSocialCode(pendingFinish.code);
         if (platform === 'web') {
           await this.attachWebSessionCookie(existingUser.id, refreshed, req, res);
           return {
@@ -808,7 +814,6 @@ export class SocialAuthService {
       { viewerType: 'authenticated', viewerId: provisioned.user.id , jwtVerified: true }
     );
 
-    await this.consumePendingSocialCode(pendingFinish.code);
 
     const promptAddPhone =
       (await this.phoneRequired?.shouldPromptAddPhoneAfterSocialSignup(
@@ -1286,6 +1291,18 @@ export class SocialAuthService {
     if (value.includes('.')) return { signed: value, code: null };
     const signed = await this.sessionStore.getSocialPending(value);
     return { signed: signed || '', code: value };
+  }
+
+
+  private async claimPendingSocialCode(code: string | null): Promise<void> {
+    if (!code) return;
+    const signed = await this.sessionStore.takeSocialPending(code);
+    if (!signed) {
+      throw new HttpException(
+        { success: false, code: 'TOKEN_EXPIRED', error: 'Link session expired. Please sign in again.' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
   }
 
   private async consumePendingSocialCode(code: string | null): Promise<void> {
