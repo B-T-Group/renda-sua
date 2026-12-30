@@ -534,7 +534,7 @@ const FirstSaleItemProcessingStep: React.FC<
       {failed ? (
         <Alert severity="error" data-testid="processing-friendly-error">
           {t(
-            'business.addItem.building.failedBody',
+            'business.onboarding.firstSale.processing.failedBody',
             'Check your connection and try again. Your photos are still here.'
           )}
         </Alert>

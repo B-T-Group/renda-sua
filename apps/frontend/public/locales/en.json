@@ -5004,6 +5004,7 @@
           "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout."
         },
         "processing": {
+          "failedBody": "Check your connection and try again. Your photos are still here.",
           "title": "Preparing your listing",
           "body": "We handle uploads, thumbnails, and AI details for you — keep this screen open.",
           "doneBody": "Ready — review the details we filled in.",
@@ -5037,6 +5038,7 @@
           "label": "Listing quality"
         },
         "review": {
+          "body": "We filled this in from your photo. Change anything that’s off.",
           "analyzing": "Filled from your photos — finishing details…",
           "filledBanner": "Filled from your photos — edit anything",
           "manualFill": "Fill in the details below, then continue to publish.",

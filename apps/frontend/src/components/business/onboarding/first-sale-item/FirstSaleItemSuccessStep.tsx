@@ -46,7 +46,7 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
 
   const isLiveNow = !savedAsDraft && isPublishApproved(item.moderationStatus);
 
-  const displayPrice = item.buyerPrice ?? item.price;
+  const displayPrice = item.buyerPrice;
   const formattedPrice =
     displayPrice != null && item.currency
       ? new Intl.NumberFormat(undefined, {

@@ -96,8 +96,9 @@ export function useDraftSuggestions({
   useEffect(() => {
     if (!itemId || !hasPendingPhotoQuality(view)) return;
     if (recheckedItemIdRef.current === itemId) return;
-    recheckedItemIdRef.current = itemId;
     const timer = setTimeout(() => {
+      // Mark as done only when it runs, so a view change before then reschedules it.
+      recheckedItemIdRef.current = itemId;
       void refresh();
     }, PHOTO_QUALITY_RECHECK_DELAY_MS);
     return () => clearTimeout(timer);

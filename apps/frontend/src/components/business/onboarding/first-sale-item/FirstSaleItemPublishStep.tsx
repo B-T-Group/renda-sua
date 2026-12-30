@@ -2,6 +2,7 @@ import { maybePromptRestaurantAfterCookedFoodAdd } from '../../../../utils/resta
 import useGraphQLClient from '../../../../hooks/useGraphQLClient';
 import { useBusinessCatalogScope } from '../../../../hooks/useBusinessCatalogScope';
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -20,6 +21,10 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import { ContentCopy as DuplicateIcon } from '@mui/icons-material';
+import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggestions';
+import { useSupportedCountries } from '../../../../hooks/useSupportedCountries';
+import { resolveCurrencyForCountry } from '../../../../utils/resolveCurrencyForCountry';
 import { BuyerPriceHint } from '../../BuyerPriceHint';
 import ItemCategoryNamePickers from '../../ItemCategoryNamePickers';
 import { ProductTitleField } from '../../../common/ProductTitleField';
@@ -28,6 +33,7 @@ import { deriveDraftSuggestionItems } from '../../../../utils/draftSuggestions';
 import {
   priceBreakdownForMode,
   normalizeCommissionPricingMode,
+  COMMISSION_PRICING_MODE_INCLUDED,
 } from '../../../../utils/buyerPrice';
 import { useSellerCommissionRate } from '../../../../hooks/useSellerCommissionRate';
 import { useSnackbar } from 'notistack';
@@ -76,6 +82,7 @@ export interface FirstSaleItemPublishStepProps {
   merchantHint: string;
   /** Merchant toggled "This is a cooked food item" on the description step. */
   isFoodItem?: boolean;
+  suggestions?: ImageItemSuggestions | null;
   initialDepositEnabled?: boolean;
   initialDepositPercent?: string;
   qualityScore?: number;
@@ -96,6 +103,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
   onPhotoReplaced,
   merchantHint,
   isFoodItem = false,
+  suggestions = null,
   initialDepositEnabled = false,
   initialDepositPercent = '',
   qualityScore,
@@ -118,6 +126,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
   const [replacedIds, setReplacedIds] = useState<Record<string, string>>({});
   const {
     locations,
+    primaryAddressCountry,
     loading: locationsLoading,
     fetchLocations,
   } = useBusinessLocations(profile?.business?.id);
@@ -170,6 +179,9 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     [locationId, locations]
   );
   const commissionRate = useSellerCommissionRate();
+  // Reuse the locations response already loaded for this step to lock the currency.
+  const { countries } = useSupportedCountries();
+  const currency = resolveCurrencyForCountry(primaryAddressCountry, countries);
   const pricingMode = normalizeCommissionPricingMode(
     selectedLocation?.commission_pricing_mode
   );
@@ -198,6 +210,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     !isProductTitleBlocked(currentForm.name) &&
     !Number.isNaN(priceNum) &&
     priceNum > 0 &&
+    (!suggestions?.isSizeRequired || !!currentForm.dimensions.trim()) &&
     !!locationId &&
     !busy &&
     !replacingId;
@@ -264,7 +277,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
       const patch: Record<string, unknown> = {
         name: currentForm.name.trim(),
         price: priceNum > 0 ? priceNum : undefined,
-        currency: currentForm.currency,
+        currency,
         categoryName: treatAsCookedFood
           ? FOOD_CATEGORY_NAME
           : currentForm.categoryName.trim() || undefined,
@@ -305,16 +318,19 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
           ? (priceBreakdownForMode(
               validPrice,
               commissionRate,
-              currentForm.currency,
+              currency,
               pricingMode
-            )?.buyerPrice ?? validPrice)
+            )?.buyerPrice ??
+                (pricingMode === COMMISSION_PRICING_MODE_INCLUDED
+                  ? validPrice
+                  : undefined))
           : undefined;
       const summary: CreatedSaleItemSummary = {
         id: itemId,
         name: currentForm.name.trim(),
         price: validPrice,
         buyerPrice,
-        currency: currentForm.currency,
+        currency,
       };
 
       if (asDraft) {
@@ -381,7 +397,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
           {t(
             'business.onboarding.firstSale.review.body',
-            'Review the details we filled in from your photos, choose stock and location, then publish.'
+            'We filled this in from your photo. Change anything that’s off.'
           )}
         </Typography>
       </Box>
@@ -406,6 +422,31 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
             />
           ))}
         </Stack>
+      ) : null}
+
+      {suggestions?.duplicateCandidates?.[0] ? (
+        <Alert
+          severity="info"
+          icon={<DuplicateIcon fontSize="small" />}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => {
+                const duplicate = suggestions.duplicateCandidates?.[0];
+                if (duplicate) navigate('/business/items/' + duplicate.itemId);
+              }}
+            >
+              {t('business.onboarding.firstSale.review.addStockInstead', 'Add stock instead')}
+            </Button>
+          }
+        >
+          {t(
+            'business.onboarding.firstSale.review.duplicateBody',
+            '"{{name}}" may already be in your store.',
+            { name: suggestions.duplicateCandidates[0].name }
+          )}
+        </Alert>
       ) : null}
 
       <PhotoQualityWarningCard
@@ -433,6 +474,16 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
           onChange={(name) => patchForm({ name })}
           required
           fullWidth
+          InputProps={{
+            endAdornment:
+              suggestions?.confidence?.name === 'low' ? (
+                <Chip
+                  size="small"
+                  color="warning"
+                  label={t('business.onboarding.firstSale.review.confirm', 'Confirm')}
+                />
+              ) : null,
+          }}
         />
         {inlineSuggestions.pendingTitle ? (
           <Paper
@@ -472,30 +523,41 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
       <Box>
         <TextField
           label={t('business.onboarding.firstSale.create.price', 'Price ({{currency}})', {
-            currency: currentForm.currency,
+            currency,
           })}
           value={currentForm.price}
           onChange={(e) => patchForm({ price: e.target.value })}
           type="number"
           inputProps={{ min: 0, step: 'any' }}
+          InputProps={{
+            startAdornment: <Typography sx={{ mr: 1 }}>{currency}</Typography>,
+          }}
           required
           fullWidth
         />
         <BuyerPriceHint
           price={currentForm.price}
-          currency={currentForm.currency}
+          currency={currency}
           pricingMode={pricingMode}
         />
       </Box>
 
-      {!isFoodItem ? (
-        <ItemCategoryNamePickers
-          categoryName={currentForm.categoryName}
-          subCategoryName={currentForm.subCategoryName}
-          onCategoryNameChange={(categoryName) => patchForm({ categoryName })}
-          onSubCategoryNameChange={(subCategoryName) => patchForm({ subCategoryName })}
+      {isFoodItem ? (
+        <TextField
+          label={t('business.items.preparationMinutes', 'Preparation time (minutes)')}
+          value={currentForm.preparationMinutes ?? ''}
+          onChange={(e) => patchForm({ preparationMinutes: e.target.value })}
+          type="number"
+          fullWidth
+          inputProps={{ min: 0, max: 1440, step: 5 }}
         />
       ) : null}
+      <ItemCategoryNamePickers
+        categoryName={currentForm.categoryName}
+        subCategoryName={currentForm.subCategoryName}
+        onCategoryNameChange={(categoryName) => patchForm({ categoryName })}
+        onSubCategoryNameChange={(subCategoryName) => patchForm({ subCategoryName })}
+      />
 
       <TextField
         label={t('business.onboarding.firstSale.create.brand', 'Brand')}
@@ -503,6 +565,18 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         onChange={(e) => patchForm({ brandName: e.target.value })}
         fullWidth
       />
+
+      {suggestions?.isSizeRequired ? (
+        <TextField
+          required
+          label={t('business.onboarding.firstSale.review.size', 'Size')}
+          value={currentForm.dimensions ?? ''}
+          onChange={(e) => patchForm({ dimensions: e.target.value })}
+          fullWidth
+          helperText={t('business.onboarding.firstSale.review.sizeHelper', 'e.g. M, 42, 50ml')}
+          placeholder="M, 42, 50ml"
+        />
+      ) : null}
 
       <Box>
         <TextField

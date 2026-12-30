@@ -25,7 +25,6 @@ import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import FirstSaleItemProcessingStep from './FirstSaleItemProcessingStep';
 import FirstSaleItemPublishStep from './FirstSaleItemPublishStep';
 import type { ReviewFormValues } from './FirstSaleItemReviewStep';
-import { useBusinessLockedCurrency } from '../../../../hooks/useBusinessLockedCurrency';
 import { FOOD_CATEGORY_NAME } from '../../../../constants/food';
 import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import FirstSaleItemSuccessStep from './FirstSaleItemSuccessStep';
@@ -59,7 +58,6 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
   const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
-  const { lockedCurrency } = useBusinessLockedCurrency(profile?.business?.id);
   const isFirst = intent === 'first';
   const itemsPath = initialLocationId
     ? `/business/items?location=${encodeURIComponent(initialLocationId)}`
@@ -307,7 +305,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
                     : s?.subCategoryName?.trim() || '',
                   brandName: s?.brandName?.trim() || '',
                   price: s?.price != null ? String(s.price) : '',
-                  currency: lockedCurrency || s?.currency || 'XAF',
+                  currency: s?.currency || 'XAF',
                   isUsed: s?.isUsed === true,
                   dimensions: s?.dimensions?.trim() || '',
                   preparationMinutes: '',
@@ -334,6 +332,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
               );
             }}
             merchantHint={merchantHint}
+            suggestions={suggestions}
             isFoodItem={isFoodItem}
             qualityScore={suggestions?.listingQuality?.score}
             initialLocationId={initialLocationId}

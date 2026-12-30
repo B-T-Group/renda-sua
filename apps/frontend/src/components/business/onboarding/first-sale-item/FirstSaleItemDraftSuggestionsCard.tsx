@@ -88,13 +88,14 @@ const FirstSaleItemDraftSuggestionsCard: React.FC<
     !hideFieldSuggestions && Boolean(derived.pendingDescription);
 
   if (
-    !derived.hasAnyContent ||
+    !error &&
+    (!derived.hasAnyContent ||
     (visibleReplaceActions.length === 0 &&
       !showTitle &&
       !showDescription &&
       derived.pendingCleanupActions.length === 0 &&
       derived.readyCleanedPhotos.length === 0 &&
-      !derived.openCleanupJobStatus)
+      !derived.openCleanupJobStatus))
   ) {
     return null;
   }

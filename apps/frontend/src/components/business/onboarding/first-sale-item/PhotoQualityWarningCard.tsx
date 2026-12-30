@@ -1,6 +1,7 @@
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
 import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { brandTokens } from '../../../../theme/brandTokens';
 import { SUPPORTED_IMAGE_ACCEPT } from '../../../../constants/supportedImageFormats';
 import type { DraftSuggestionsView } from '../../../../utils/draftSuggestions';
 import {
@@ -66,7 +67,17 @@ const PhotoQualityWarningCard: React.FC<PhotoQualityWarningCardProps> = ({
           issue: isReplace ? 'blurry' : w.issue,
         };
         return (
-          <Alert key={w.imageId} severity="warning" icon={false} data-testid={`photo-quality-${w.imageId}`}>
+          <Alert
+            key={w.imageId}
+            severity="warning"
+            icon={false}
+            data-testid={`photo-quality-${w.imageId}`}
+            sx={{
+              bgcolor: brandTokens.warning.soft,
+              color: 'text.primary',
+              borderLeftColor: brandTokens.warning.main,
+            }}
+          >
             <Stack direction="row" spacing={1.5} alignItems="flex-start">
               {w.imageUrl ? (
                 <Box
@@ -77,10 +88,12 @@ const PhotoQualityWarningCard: React.FC<PhotoQualityWarningCardProps> = ({
                 />
               ) : null}
               <Box>
-                <Typography variant="subtitle2" fontWeight={600}>
+                <Typography variant="subtitle2" fontWeight={600} color="text.primary">
                   {title}
                 </Typography>
-                <Typography variant="body2">{body}</Typography>
+                <Typography variant="body2" fontWeight={400} sx={{ color: brandTokens.text.secondary }}>
+                  {body}
+                </Typography>
                 <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
                   <Button
                     size="small"
