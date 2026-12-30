@@ -40,6 +40,7 @@ import type { UseDraftSuggestionsResult } from '../../../hooks/business/useDraft
 import { AddItemDraftSuggestionsCard } from './AddItemDraftSuggestionsCard';
 import { PhotoQualityWarningCard, type PhotoQualityWarningCardProps } from './PhotoQualityWarningCard';
 import type { PhotoQualityWarning } from '../../../utils/photoQuality';
+import { deriveDraftSuggestionItems } from '../../../utils/draftSuggestions';
 import { ItemFulfillmentMethods } from '../ItemFulfillmentMethods';
 import {
   ItemFormOptionDialog,
@@ -248,6 +249,18 @@ export function AddItemLooksRightStep({
     .filter(Boolean)
     .join(' · ');
 
+  const inlineSuggestions = useMemo(
+    () =>
+      draftSuggestions
+        ? deriveDraftSuggestionItems(draftSuggestions.view, {
+            title: values.name,
+            description: values.description,
+          })
+        : null,
+    [draftSuggestions, values.name, values.description]
+  );
+  const draftBusy = Boolean(draftSuggestions?.busyKey);
+
   const row = (
     icon: IconName,
     label: string,
@@ -397,29 +410,6 @@ export function AddItemLooksRightStep({
           />
         ) : null}
 
-        {draftSuggestions && photoQuality ? (
-          <PhotoQualityWarningCard
-            {...photoQuality}
-            view={draftSuggestions.view}
-            disabled={busy}
-          />
-        ) : null}
-
-        {draftSuggestions ? (
-          <AddItemDraftSuggestionsCard
-            draftSuggestions={draftSuggestions}
-            currentTitle={values.name}
-            currentDescription={values.description}
-            onReplacePhoto={
-              photoQuality
-                ? (photo) => photoQuality.onRetake(photo as PhotoQualityWarning)
-                : undefined
-            }
-            replacingPhotoId={photoQuality?.replacingId}
-            disabled={busy}
-          />
-        ) : null}
-
         <View
           testID="looks-right-card"
           style={[
@@ -522,6 +512,35 @@ export function AddItemLooksRightStep({
             </View>
           </View>
 
+          {draftSuggestions && photoQuality ? (
+            <View style={{ paddingHorizontal: spacing.md }}>
+              <PhotoQualityWarningCard
+                {...photoQuality}
+                view={draftSuggestions.view}
+                disabled={busy}
+              />
+            </View>
+          ) : null}
+
+          {draftSuggestions ? (
+            <View style={{ paddingHorizontal: spacing.md }}>
+              <AddItemDraftSuggestionsCard
+                draftSuggestions={draftSuggestions}
+                currentTitle={values.name}
+                currentDescription={values.description}
+                hideReplaceActions
+                hideFieldSuggestions
+                onReplacePhoto={
+                  photoQuality
+                    ? (photo) => photoQuality.onRetake(photo as PhotoQualityWarning)
+                    : undefined
+                }
+                replacingPhotoId={photoQuality?.replacingId}
+                disabled={busy}
+              />
+            </View>
+          ) : null}
+
           <View style={{ padding: spacing.md, paddingBottom: spacing.sm }}>
             <ProductTitleInput
               {...keyboard('name')}
@@ -574,6 +593,64 @@ export function AddItemLooksRightStep({
                     'Your name is kept unless you tap the suggestion.'
                   )}
                 </Text>
+              </View>
+            ) : null}
+            {draftSuggestions && inlineSuggestions?.pendingTitle ? (
+              <View
+                testID="inline-title-suggestion"
+                style={[
+                  styles.inlineSuggestionBox,
+                  {
+                    backgroundColor: colors.primaryHover,
+                    borderColor: colors.primary.main + '33',
+                    marginTop: spacing.sm,
+                    padding: spacing.sm,
+                  },
+                ]}
+              >
+                <Text
+                  variant="labelSmall"
+                  style={{ color: colors.text.secondary }}
+                >
+                  {t(
+                    'business.addItem.draftSuggestions.proposedTitle',
+                    'Suggested title'
+                  )}
+                </Text>
+                <Text
+                  variant="bodyMedium"
+                  style={{ color: colors.text.primary, marginTop: 2 }}
+                >
+                  {inlineSuggestions.pendingTitle}
+                </Text>
+                <View style={styles.inlineSuggestionActions}>
+                  <Chip
+                    testID="inline-title-suggestion-apply"
+                    compact
+                    icon="check"
+                    mode="flat"
+                    disabled={busy || draftBusy}
+                    onPress={() => void draftSuggestions.applyField('title')}
+                    style={{ backgroundColor: colors.primary.main }}
+                    textStyle={{
+                      color: colors.primary.contrast,
+                      fontFamily: fontFamily.semibold,
+                    }}
+                  >
+                    {t('business.addItem.draftSuggestions.apply', 'Apply')}
+                  </Chip>
+                  <Button
+                    testID="inline-title-suggestion-dismiss"
+                    mode="text"
+                    compact
+                    disabled={busy || draftBusy}
+                    onPress={() =>
+                      void draftSuggestions.dismissSuggestion('title')
+                    }
+                  >
+                    {t('business.addItem.draftSuggestions.dismiss', 'Dismiss')}
+                  </Button>
+                </View>
               </View>
             ) : null}
             {!sellerKept && confidence?.name === 'low' && values.name.trim() ? (
@@ -836,6 +913,70 @@ export function AddItemLooksRightStep({
               muted: morePreview.isPlaceholder,
             }
           )}
+          {!moreOpen &&
+          draftSuggestions &&
+          inlineSuggestions?.pendingDescription ? (
+            <View
+              testID="inline-description-suggestion"
+              style={[
+                styles.inlineSuggestionBox,
+                {
+                  backgroundColor: colors.primaryHover,
+                  borderColor: colors.primary.main + '33',
+                  marginHorizontal: spacing.md,
+                  marginBottom: spacing.md,
+                  padding: spacing.sm,
+                },
+              ]}
+            >
+              <Text
+                variant="labelSmall"
+                style={{ color: colors.text.secondary }}
+              >
+                {t(
+                  'business.addItem.draftSuggestions.proposedDescription',
+                  'Suggested description'
+                )}
+              </Text>
+              <Text
+                variant="bodySmall"
+                numberOfLines={3}
+                style={{ color: colors.text.primary, marginTop: 2 }}
+              >
+                {inlineSuggestions.pendingDescription}
+              </Text>
+              <View style={styles.inlineSuggestionActions}>
+                <Chip
+                  testID="inline-description-suggestion-apply"
+                  compact
+                  icon="check"
+                  mode="flat"
+                  disabled={busy || draftBusy}
+                  onPress={() =>
+                    void draftSuggestions.applyField('description')
+                  }
+                  style={{ backgroundColor: colors.primary.main }}
+                  textStyle={{
+                    color: colors.primary.contrast,
+                    fontFamily: fontFamily.semibold,
+                  }}
+                >
+                  {t('business.addItem.draftSuggestions.apply', 'Apply')}
+                </Chip>
+                <Button
+                  testID="inline-description-suggestion-dismiss"
+                  mode="text"
+                  compact
+                  disabled={busy || draftBusy}
+                  onPress={() =>
+                    void draftSuggestions.dismissSuggestion('description')
+                  }
+                >
+                  {t('business.addItem.draftSuggestions.dismiss', 'Dismiss')}
+                </Button>
+              </View>
+            </View>
+          ) : null}
           {moreOpen ? (
             <View
               style={{
@@ -866,6 +1007,68 @@ export function AddItemLooksRightStep({
                 onChangeText={(description) => patch({ description })}
                 style={{ backgroundColor: colors.surface }}
               />
+              {draftSuggestions && inlineSuggestions?.pendingDescription ? (
+                <View
+                  testID="inline-description-suggestion"
+                  style={[
+                    styles.inlineSuggestionBox,
+                    {
+                      backgroundColor: colors.primaryHover,
+                      borderColor: colors.primary.main + '33',
+                      padding: spacing.sm,
+                    },
+                  ]}
+                >
+                  <Text
+                    variant="labelSmall"
+                    style={{ color: colors.text.secondary }}
+                  >
+                    {t(
+                      'business.addItem.draftSuggestions.proposedDescription',
+                      'Suggested description'
+                    )}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    style={{ color: colors.text.primary, marginTop: 2 }}
+                  >
+                    {inlineSuggestions.pendingDescription}
+                  </Text>
+                  <View style={styles.inlineSuggestionActions}>
+                    <Chip
+                      testID="inline-description-suggestion-apply"
+                      compact
+                      icon="check"
+                      mode="flat"
+                      disabled={busy || draftBusy}
+                      onPress={() =>
+                        void draftSuggestions.applyField('description')
+                      }
+                      style={{ backgroundColor: colors.primary.main }}
+                      textStyle={{
+                        color: colors.primary.contrast,
+                        fontFamily: fontFamily.semibold,
+                      }}
+                    >
+                      {t('business.addItem.draftSuggestions.apply', 'Apply')}
+                    </Chip>
+                    <Button
+                      testID="inline-description-suggestion-dismiss"
+                      mode="text"
+                      compact
+                      disabled={busy || draftBusy}
+                      onPress={() =>
+                        void draftSuggestions.dismissSuggestion('description')
+                      }
+                    >
+                      {t(
+                        'business.addItem.draftSuggestions.dismiss',
+                        'Dismiss'
+                      )}
+                    </Button>
+                  </View>
+                </View>
+              ) : null}
               <View style={styles.switchRow}>
                 <Text
                   variant="bodyMedium"
@@ -1059,6 +1262,8 @@ const styles = StyleSheet.create({
   },
   hintRow: { alignItems: 'flex-start' },
   suggestionChip: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: 999 },
+  inlineSuggestionBox: { borderWidth: 1, borderRadius: 10 },
+  inlineSuggestionActions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
