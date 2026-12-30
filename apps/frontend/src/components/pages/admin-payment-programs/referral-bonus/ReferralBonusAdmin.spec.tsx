@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { copyError, fromZoned, newForm, setupError, toInput, toZoned } from './model';
+import { canReject, copyError, fromZoned, newForm, setupError, toInput, toZoned } from './model';
 import { ReferralBonusAdmin } from './ReferralBonusAdmin';
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' }, t: (k: string) => k }) }));
@@ -32,6 +32,12 @@ describe('referral bonus model', () => {
     const only = { ...f, personas: ['business' as const], pushBodyEn: '', cap: '' };
     expect(copyError(only)).toBeNull();
     expect(toInput(only, 'Africa/Douala', setup.defaults)).toMatchObject({ pushBodyEn: setup.defaults.pushBodyEn, maxBountiesPerReferrer: null, bountyAmount: 5000 });
+  });
+  it('does not allow rejecting an approved referral', () => {
+    const campaign = detail.campaign as any;
+    const pending = { ...detail.referrals[3], payoutStatus: null, reviewStatus: null };
+    expect(canReject(campaign, pending as any)).toBe(true);
+    expect(canReject(campaign, { ...pending, reviewStatus: 'approved', stage: 'qualified' } as any)).toBe(false);
   });
 });
 

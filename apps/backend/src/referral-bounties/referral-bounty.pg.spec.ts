@@ -279,6 +279,7 @@ suite('referral bounties (real Postgres)', () => {
     expect(await engine.qualifyCampaign(await one('SELECT * FROM referral_bounty_campaigns'))).toBe(0);
     await expect(service.review(id, b.id, true, undefined, ref.userId)).rejects.toThrow('own referral');
     const no = await business({ business: ref.id });
+    await q('DELETE FROM referral_bounty_reviews WHERE business_id = $1', [no.id]);
     expect(await service.review(id, no.id, false, 'Unclear photos', actor)).toEqual({ outcome: 'rejected' });
     expect((await service.forUser(id, ref.userId)).referrals.find((r) => r.businessId === no.id))
       .toMatchObject({ stage: 'ineligible', reason: 'rejected', rejectionReason: 'Unclear photos', rejectionCodes: [], rejectionNote: 'Unclear photos' });
@@ -392,6 +393,7 @@ it('returns only the caller’s history, with outcomes and payout status', async
     const missed = await business({ agent: a.id }, phone(), 2);
     const theirs = await business({ agent: other.id });
     const viaBiz = await business({ business: biz.id });
+    await q('DELETE FROM referral_bounty_reviews WHERE business_id = $1', [rejected.id]);
     await service.review(id, rejected.id, false, 'Fake shop', actor);
     for (const b of [paid, failed, theirs, viaBiz]) await engine.reserve(id, b.id);
     await engine.settleOpen();
@@ -459,5 +461,46 @@ it('returns only the caller’s history, with outcomes and payout status', async
     expect(second.campaigns.map((c) => c.campaign.id)).toEqual(ids.slice(2));
     expect(second.nextOffset).toBeNull();
     expect((await service.history(biz.userId)).campaigns).toEqual([]);
+  });
+
+  it('does not keep an approval when the bonus cannot be reserved', async () => {
+    const id = await launch({ maxBountiesPerReferrer: 1 });
+    const a = await agent();
+    const first = await business({ agent: a.id });
+    expect(await engine.reserve(id, first.id)).toBe('reserved');
+    const second = await business({ agent: a.id });
+    await q('DELETE FROM referral_bounty_reviews WHERE business_id = $1', [second.id]);
+    expect(await service.review(id, second.id, true, undefined, actor)).toEqual({ outcome: 'referrer_cap' });
+    expect(await q('SELECT status FROM referral_bounty_reviews WHERE business_id = $1', [second.id])).toEqual([]);
+    expect(await q('SELECT 1 FROM referral_bounties WHERE business_id = $1', [second.id])).toEqual([]);
+  });
+
+  it('does not approve two referrals past the last budget slot', async () => {
+    const id = await launch({ budgetAmount: 5000 });
+    const a = await agent();
+    const oneBiz = await business({ agent: a.id });
+    const twoBiz = await business({ agent: a.id });
+    await q('DELETE FROM referral_bounty_reviews WHERE business_id = ANY ($1::uuid[])', [[oneBiz.id, twoBiz.id]]);
+    const out = await Promise.allSettled([
+      service.review(id, oneBiz.id, true, undefined, actor),
+      service.review(id, twoBiz.id, true, undefined, actor),
+    ]);
+    const reserved = out.filter((r) => r.status === 'fulfilled' && r.value.outcome === 'reserved');
+    expect(reserved).toHaveLength(1);
+    expect(await bounties()).toHaveLength(1);
+    const unpaidApproved = await q(
+      `SELECT r.business_id FROM referral_bounty_reviews r
+       WHERE r.status = 'approved' AND NOT EXISTS (
+         SELECT 1 FROM referral_bounties b WHERE b.business_id = r.business_id)`
+    );
+    expect(unpaidApproved).toEqual([]);
+  });
+
+  it('refuses to reject a referral that is already approved', async () => {
+    const id = await launch();
+    const a = await agent();
+    const b = await business({ agent: a.id });
+    await expect(service.review(id, b.id, false, 'Too late', actor)).rejects.toThrow('already approved');
+    expect(await one('SELECT status FROM referral_bounty_reviews WHERE business_id = $1', [b.id])).toMatchObject({ status: 'approved' });
   });
 });

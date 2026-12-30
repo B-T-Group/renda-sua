@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService, type DatabaseQuery } from '../database/database.service';
 import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
 import { listingBuyerPrice, merchantUnitPriceFromListed, normalizeCommissionPricingMode } from '../order-pricing/order-pricing.util';
 import { ReferralBountyEngine, loadFacts, type BountyRow } from './referral-bounty.engine';
@@ -26,7 +26,7 @@ import {
   type CampaignRow,
   type ReferralFacts,
 } from './referral-bounty.policy';
-import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, HISTORY_BOUNTIES, HISTORY_CAMPAIGNS, HISTORY_FACTS, LOCK_CAMPAIGN, PAYOUT_PHONE, REFERRER_PROFILE, REVIEW_BUSINESS, REVIEW_ITEMS } from './referral-bounty.sql';
+import { BOUNTY_COLUMNS, CAMPAIGN_COLUMNS, COUNT_AUDIENCE, GET_CAMPAIGN, HISTORY_BOUNTIES, HISTORY_CAMPAIGNS, HISTORY_FACTS, LOCK_CAMPAIGN, LOCK_RESERVE, PAYOUT_PHONE, REFERRER_PROFILE, REVIEW_BUSINESS, REVIEW_ITEMS } from './referral-bounty.sql';
 
 type HistoryCampaign = CampaignRow & { closed_at: Date | string };
 type HistoryBounty = Pick<BountyRow, 'id' | 'campaign_id' | 'business_id' | 'referrer_user_id' | 'referrer_persona' | 'amount' | 'currency' | 'status' | 'payout_note' | 'payout_phone_e164' | 'attempts' | 'settled_at'> & {
@@ -400,51 +400,105 @@ export class ReferralBountyService {
     const note = approve ? null : reason?.trim() || null;
     const codes = approve ? [] : normalizeRejectionCodes(reasonCodes);
     if (!approve && !note && !codes.length) throw new BadRequestException('A reason is required to reject');
-    const rejected = await this.db.transaction(async (q) => {
-      const [c] = await q<CampaignRow>(LOCK_CAMPAIGN, [id]);
-      if (!c) throw new NotFoundException('Campaign not found');
-      if (!isCampaignOpen(c, new Date())) throw new ConflictException('Campaign is not running');
-      const [f] = await loadFacts(q, c, { businessId });
-      if (!f) throw new NotFoundException('Referral not found');
-      if (f.referrer_user_id === actorId || f.owner_user_id === actorId) {
-        throw new BadRequestException('You cannot review your own referral');
-      }
-      const paid = await q('SELECT 1 FROM public.referral_bounties WHERE business_id = $1', [businessId]);
-      if (paid.length) throw new ConflictException('This referral already earned a bonus');
-      if (f.review_status === 'rejected') throw new ConflictException('This referral was already rejected');
-      if (approve) {
-        const e = evaluateReferral(c, { ...f, review_status: 'approved' });
-        if (e.stage !== 'qualified') {
-          throw new BadRequestException(e.reason ? `Referral is not eligible (${e.reason})` : 'The business has not completed every step');
-        }
-      }
-      const [ref] = approve ? [] : await q<{ preferred_language: string | null }>(
-        'SELECT preferred_language FROM public.users WHERE id = $1', [f.referrer_user_id]
-      );
-      const language = ref?.preferred_language ?? null;
-      await q(
-        `INSERT INTO public.referral_bounty_reviews
-           (campaign_id, business_id, status, rejection_reason, reviewed_by_user_id, rejection_codes, rejection_note)
-         VALUES ($1, $2, $3, $4, $5, $6::text[], $7)
-         ON CONFLICT (campaign_id, business_id) DO UPDATE SET status = EXCLUDED.status,
-           rejection_reason = EXCLUDED.rejection_reason, reviewed_by_user_id = EXCLUDED.reviewed_by_user_id,
-           rejection_codes = EXCLUDED.rejection_codes, rejection_note = EXCLUDED.rejection_note,
-           reviewed_at = now()`,
-        [c.id, businessId, approve ? 'approved' : 'rejected',
-          approve ? null : rejectionText(codes, note, bountyLocale(language)), actorId, codes, note]
-      );
-      return approve ? null : {
-        campaign: c, userId: f.referrer_user_id, persona: f.referrer_persona,
-        businessId, businessName: f.business_name, language, codes, note,
-      };
-    });
-    if (rejected) {
-      this.background(this.notifier.notifyRejected(rejected));
+    const decided = await this.db.transaction((q) =>
+      this.decideReview(q, { id, businessId, approve, actorId, note, codes })
+    );
+    if (decided.rejected) {
+      this.background(this.notifier.notifyRejected(decided.rejected));
       return { outcome: 'rejected' };
     }
-    const outcome = await this.engine.reserve(id, businessId);
-    if (outcome === 'reserved') this.background(this.engine.settleBusiness(businessId));
-    return { outcome };
+    if (decided.outcome === 'reserved') this.background(this.engine.settleBusiness(businessId));
+    return { outcome: decided.outcome };
+  }
+
+  private async decideReview(
+    q: DatabaseQuery,
+    input: { id: string; businessId: string; approve: boolean; actorId: string; note: string | null; codes: ReturnType<typeof normalizeRejectionCodes> }
+  ) {
+    await q(LOCK_RESERVE);
+    const { c, f } = await this.reviewable(q, input);
+    const language = await this.reviewLanguage(q, input.approve, f.referrer_user_id);
+    await this.writeReview(q, c.id, input, language);
+    if (!input.approve) {
+      return {
+        outcome: 'rejected' as const,
+        rejected: {
+          campaign: c, userId: f.referrer_user_id, persona: f.referrer_persona,
+          businessId: input.businessId, businessName: f.business_name, language, codes: input.codes, note: input.note,
+        },
+      };
+    }
+    const outcome = await this.engine.reserveWithQuery(q, c.id, input.businessId);
+    if (outcome !== 'reserved' && outcome !== 'duplicate') await this.dropApproval(q, c.id, input.businessId);
+    return { outcome, rejected: null };
+  }
+
+  private async reviewable(
+    q: DatabaseQuery,
+    input: { id: string; businessId: string; approve: boolean; actorId: string }
+  ) {
+    const [c] = await q<CampaignRow>(LOCK_CAMPAIGN, [input.id]);
+    if (!c) throw new NotFoundException('Campaign not found');
+    if (!isCampaignOpen(c, new Date())) throw new ConflictException('Campaign is not running');
+    const [f] = await loadFacts(q, c, { businessId: input.businessId });
+    if (!f) throw new NotFoundException('Referral not found');
+    this.assertReviewActor(f, input.actorId);
+    const paid = await q('SELECT 1 FROM public.referral_bounties WHERE business_id = $1', [input.businessId]);
+    if (paid.length) throw new ConflictException('This referral already earned a bonus');
+    if (f.review_status === 'rejected') throw new ConflictException('This referral was already rejected');
+    if (!input.approve && f.review_status === 'approved') throw new ConflictException('This referral was already approved');
+    if (input.approve) this.assertApprovable(c, f);
+    return { c, f };
+  }
+
+  private assertReviewActor(f: ReferralFacts, actorId: string) {
+    if (f.referrer_user_id === actorId || f.owner_user_id === actorId) {
+      throw new BadRequestException('You cannot review your own referral');
+    }
+  }
+
+  private assertApprovable(c: CampaignRow, f: ReferralFacts) {
+    const e = evaluateReferral(c, { ...f, review_status: 'approved' });
+    if (e.stage !== 'qualified') {
+      throw new BadRequestException(e.reason ? `Referral is not eligible (${e.reason})` : 'The business has not completed every step');
+    }
+  }
+
+  private async reviewLanguage(q: DatabaseQuery, approve: boolean, userId: string) {
+    if (approve) return null;
+    const [ref] = await q<{ preferred_language: string | null }>(
+      'SELECT preferred_language FROM public.users WHERE id = $1', [userId]
+    );
+    return ref?.preferred_language ?? null;
+  }
+
+  private async writeReview(
+    q: DatabaseQuery,
+    campaignId: string,
+    input: { businessId: string; approve: boolean; actorId: string; note: string | null; codes: ReturnType<typeof normalizeRejectionCodes> },
+    language: string | null
+  ) {
+    await q(
+      `INSERT INTO public.referral_bounty_reviews
+         (campaign_id, business_id, status, rejection_reason, reviewed_by_user_id, rejection_codes, rejection_note)
+       VALUES ($1, $2, $3, $4, $5, $6::text[], $7)
+       ON CONFLICT (campaign_id, business_id) DO UPDATE SET status = EXCLUDED.status,
+         rejection_reason = EXCLUDED.rejection_reason, reviewed_by_user_id = EXCLUDED.reviewed_by_user_id,
+         rejection_codes = EXCLUDED.rejection_codes, rejection_note = EXCLUDED.rejection_note,
+         reviewed_at = now()`,
+      [campaignId, input.businessId, input.approve ? 'approved' : 'rejected',
+        input.approve ? null : rejectionText(input.codes, input.note, bountyLocale(language)),
+        input.actorId, input.codes, input.note]
+    );
+  }
+
+  /** Approval is durable only when a bounty row exists. */
+  private async dropApproval(q: DatabaseQuery, campaignId: string, businessId: string) {
+    await q(
+      `DELETE FROM public.referral_bounty_reviews
+       WHERE campaign_id = $1 AND business_id = $2 AND status = 'approved'`,
+      [campaignId, businessId]
+    );
   }
 
   // ---------- referrer ----------

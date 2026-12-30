@@ -49,6 +49,8 @@ export const CAMPAIGN_COLUMNS = `id, name, country_code, timezone, personas, cur
 
 export const GET_CAMPAIGN = `SELECT ${CAMPAIGN_COLUMNS} FROM public.referral_bounty_campaigns WHERE id = $1`;
 export const LOCK_CAMPAIGN = `${GET_CAMPAIGN} FOR UPDATE`;
+/** Taken before LOCK_CAMPAIGN so review and reserve share one lock order. */
+export const LOCK_RESERVE = `SELECT pg_advisory_xact_lock(hashtext('referral-bounty-reserve'))`;
 
 /**
  * One referrer identity per user. Signup attribution prefers an active agent
