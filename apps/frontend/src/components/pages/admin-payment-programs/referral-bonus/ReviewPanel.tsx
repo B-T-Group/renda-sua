@@ -178,7 +178,7 @@ export function ReviewPanel({ c, r, approveBody, onClose, onDecide }: {
                   {rejectionLines(d.review, tr).map((line, i) => <Typography key={i} variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{line}</Typography>)}
                 </Alert>
               ) : null}
-              <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
+              <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(auto-fill, minmax(200px, 1fr))' }, overflowWrap: 'anywhere' }}>
                 {facts.map(([k, v]) => (
                   <Box key={k}>
                     <Typography variant="caption" color="text.secondary">{k}</Typography>
