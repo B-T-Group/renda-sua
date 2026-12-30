@@ -1,4 +1,5 @@
 import { AI_REVIEW_IMAGE_QUALITY_RULES } from '../common/ai-review-image-quality.prompt';
+import { AI_PHOTO_QUALITY_PROMPT_RULES } from '../image-thumbnails/photo-quality-ai.util';
 import { PRODUCT_TITLE_MAX_LENGTH } from '../common/product-title';
 import { PROMPT_VERSION } from './item-ai-review.types';
 
@@ -17,6 +18,7 @@ export const ITEM_AI_REVIEW_RUBRIC_RULES = [
   'proposedTitle MUST be null when the current title is already good, and proposedDescription MUST be null when the current description is already good; never return a proposedTitle or proposedDescription identical to the current title or description.',
   'Keep the language of the listing: proposedTitle and proposedDescription MUST be written in the same language as the current title and description (a French listing stays French, an English listing stays English). Never translate valid copy into another language, and never propose a rewrite whose only change is a translation.',
   AI_REVIEW_IMAGE_QUALITY_RULES,
+  AI_PHOTO_QUALITY_PROMPT_RULES,
   `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
 ].join(' ');
 
@@ -88,6 +90,9 @@ export function buildAiReviewUserPrompt(input: {
       proposedPrice: 'number|null',
       imageActions: [
         { imageId: 'uuid', action: 'keep|cleanup|replace_required', note: 'string' },
+      ],
+      photoQuality: [
+        { imageId: 'uuid', contentScore: 0, productFraming: 'good|small|off_center|cropped', background: 'clean|busy|distracting', imageKind: 'real_photo|screenshot|text_overlay|collage|illustration', issues: ['string'], reason: 'string' },
       ],
       alignmentScore: 0.0,
       rubric: {

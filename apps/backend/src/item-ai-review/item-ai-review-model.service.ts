@@ -1,3 +1,4 @@
+import { parseAiPhotoQuality } from '../image-thumbnails/photo-quality-ai.util';
 import { Injectable } from '@nestjs/common';
 import { shortenProductTitle } from '../common/product-title';
 import { ConfigService } from '@nestjs/config';
@@ -35,7 +36,7 @@ export class ItemAiReviewModelService {
         { role: 'system', content: buildAiReviewSystemPrompt() },
         { role: 'user', content },
       ],
-      maxTokens: 1200,
+      maxTokens: 1800,
       temperature: 0,
       jsonObject: true,
       reasoningEffort: 'low',
@@ -125,6 +126,7 @@ export class ItemAiReviewModelService {
         raw.rubric && typeof raw.rubric === 'object'
           ? (raw.rubric as Record<string, unknown>)
           : undefined,
+      photoQuality: parseAiPhotoQuality(raw.photoQuality),
     };
   }
 }

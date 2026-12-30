@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { parseAiPhotoQuality, type AiPhotoQualityVerdict } from '../image-thumbnails/photo-quality-ai.util';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import FormData from 'form-data';
@@ -147,6 +148,8 @@ export interface UnifiedListingReviewResult {
   alignmentScore?: number;
   rubric?: Record<string, unknown>;
   promptVersion: string;
+  /** AI content verdict per image, folded into the Recommended photo score. */
+  photoQuality?: AiPhotoQualityVerdict[];
 }
 
 /** AI refinement for an existing catalog item (price/currency excluded). */
@@ -827,7 +830,7 @@ Add these fields to the returned JSON object:
         { role: 'system', content: visionSystem },
         { role: 'user', content: visionUserContent },
       ],
-      max_tokens: 1400,
+      max_tokens: 2200,
       temperature: 0.1,
       response_format: { type: 'json_object' },
     };
@@ -1209,6 +1212,10 @@ Add these fields to the returned JSON object:
       alignmentScore: stripped.alignmentScore,
       rubric: stripped.rubric,
       promptVersion: UNIFIED_LISTING_PROMPT_VERSION,
+      photoQuality: parseAiPhotoQuality(
+        obj.photoQuality,
+        (opts.imageMetadata ?? []).map((m) => m.id)
+      ),
     };
   }
 
@@ -1589,7 +1596,10 @@ Return ONLY a single JSON object with this exact shape:
       "descriptionOk": boolean,
       "imagesOk": boolean,
       "appropriate": boolean
-    }
+    },
+    "photoQuality": [
+      { "imageId": string, "contentScore": number (0 to 100), "productFraming": "good" | "small" | "off_center" | "cropped", "background": "clean" | "busy" | "distracting", "imageKind": "real_photo" | "screenshot" | "text_overlay" | "collage" | "illustration", "issues": string[], "reason": string }
+    ]
   }
 }
 

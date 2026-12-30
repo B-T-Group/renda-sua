@@ -1,3 +1,5 @@
+import { toSellerPhotoQuality, type SellerPhotoQuality, type SellerPhotoQualityRow } from '../image-thumbnails/photo-quality-seller';
+import { CATALOG_PHOTO_QUEUE } from '../inventory-items/catalog-index/catalog-index.queries';
 import {
   HttpException,
   HttpStatus,
@@ -77,6 +79,8 @@ export interface DraftSuggestionsView {
   expiresAt: string | null;
   readyCleanedPhotos: ReadyCleanedPhotoView[];
   openCleanupJobStatus: string | null;
+  /** Server photo-quality result per image (technical issues + AI content verdict). */
+  photoQuality?: SellerPhotoQuality[];
 }
 
 export interface FastPathItemRow extends ItemForAiReview {
@@ -293,7 +297,21 @@ export class ItemAiListingAttestationService {
       expiresAt: activeAtt?.expires_at ?? null,
       readyCleanedPhotos: cleanup.readyCleanedPhotos,
       openCleanupJobStatus: cleanup.openJobStatus,
+      photoQuality: await this.loadSellerPhotoQuality(item.id),
     };
+  }
+
+  /** Photo quality rows for this draft's images. Never throws: the card stays usable. */
+  private async loadSellerPhotoQuality(itemId: string): Promise<SellerPhotoQuality[]> {
+    try {
+      const res = await this.hasura.executeMutation<{ catalog_photo_queue: Array<{ result: { rows: SellerPhotoQualityRow[] } }> }>(
+        CATALOG_PHOTO_QUEUE,
+        { args: { op: 'seller_view', item_id: itemId } }
+      );
+      return toSellerPhotoQuality(res.catalog_photo_queue?.[0]?.result?.rows ?? []);
+    } catch {
+      return [];
+    }
   }
 
   /**
