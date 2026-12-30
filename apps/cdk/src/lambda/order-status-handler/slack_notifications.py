@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from typing import Any, Dict, List, Optional
 
@@ -12,6 +13,28 @@ _MAX_RETRIES = 4
 _BASE_SLEEP_SEC = 0.5
 _TIMEOUT_SEC = 10
 
+
+
+_APP_HOST_BY_MARKETING_HOST = {
+    "rendasua.com": "app.rendasua.com",
+    "www.rendasua.com": "app.rendasua.com",
+    "dev.rendasua.com": "dev-app.rendasua.com",
+}
+
+
+def _public_app_base() -> str:
+    """App host origin: admin and order pages live on app.rendasua.com (dev-app on DEV)."""
+    explicit = (os.environ.get("PUBLIC_APP_WEB_URL") or "").strip().rstrip("/")
+    if explicit:
+        return explicit
+    base = (os.environ.get("PUBLIC_WEB_APP_URL") or "").strip().rstrip("/")
+    match = re.match(r"^(https?://)([^/]+)(.*)$", base)
+    if not match:
+        return base
+    app_host = _APP_HOST_BY_MARKETING_HOST.get(match.group(2).lower())
+    if not app_host:
+        return base
+    return f"{match.group(1)}{app_host}{match.group(3)}"
 
 def _slack_log_info(msg: str, **kwargs: Any) -> None:
     ctx = " ".join(f"{k}={v}" for k, v in kwargs.items())
@@ -105,7 +128,7 @@ def _title_block(event_kind: str) -> Dict[str, Any]:
 
 
 def _manage_order_link_block(order_id: str) -> Optional[Dict[str, Any]]:
-    base = (os.environ.get("PUBLIC_WEB_APP_URL") or "").strip().rstrip("/")
+    base = _public_app_base()
     if not base or not order_id:
         return None
     href = f"{base}/orders/{order_id}"
@@ -322,7 +345,7 @@ def send_slack_for_order_event(
 
 
 def _export_admin_link_block(export_order_id: str) -> Optional[Dict[str, Any]]:
-    base = (os.environ.get("PUBLIC_WEB_APP_URL") or "").strip().rstrip("/")
+    base = _public_app_base()
     if not base or not export_order_id:
         return None
     href = f"{base}/admin/export-orders/{export_order_id}"

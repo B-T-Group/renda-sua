@@ -1,3 +1,4 @@
+import { resolvePublicAppUrl, toAppOrigin } from './public-app-url';
 import { Logger } from '@nestjs/common';
 import {
   DEFAULT_TEST_PHONE_SUFFIX,
@@ -715,6 +716,8 @@ export interface Configuration {
   GOOGLE_CACHE_TTL: number;
   /** Public web app origin (no trailing slash); OG canonical URLs and share HTML. */
   publicWebAppUrl: string;
+  /** Public app origin (app.rendasua.com / dev-app.rendasua.com); links into the app. */
+  publicAppUrl: string;
   /** Shared secret for Auth0 Actions to authenticate API calls. */
   AUTH0_ACTIONS_SHARED_SECRET: string;
   mobileApp: MobileAppConfig;
@@ -858,6 +861,7 @@ export default (): Configuration => {
     publicWebAppUrl: (
       process.env.PUBLIC_WEB_APP_URL || 'https://rendasua.com'
     ).replace(/\/$/, ''),
+    publicAppUrl: resolvePublicAppUrl(),
     AUTH0_ACTIONS_SHARED_SECRET: process.env.AUTH0_ACTIONS_SHARED_SECRET || '',
     mobileApp: {
       minVersion: (process.env.MOBILE_APP_MIN_VERSION || '').trim(),
@@ -954,11 +958,9 @@ export default (): Configuration => {
         process.env.STRIPE_CONNECT_CLIENT_ID ||
         'ca_UlqXfWRsY9mhe2wRVzdnvLLB7LlCjqx4',
       apiVersion: process.env.STRIPE_API_VERSION || '2024-06-20',
-      appBaseUrl: (
-        process.env.STRIPE_APP_BASE_URL ||
-        process.env.PUBLIC_WEB_APP_URL ||
-        'https://rendasua.com'
-      ).replace(/\/$/, ''),
+      appBaseUrl: process.env.STRIPE_APP_BASE_URL
+        ? toAppOrigin(process.env.STRIPE_APP_BASE_URL)
+        : resolvePublicAppUrl(),
       enabledCountries: (process.env.STRIPE_ENABLED_COUNTRIES || 'CA,US,PH')
         .split(',')
         .map((c) => c.trim().toUpperCase())

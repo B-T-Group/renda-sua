@@ -86,7 +86,7 @@ export class CommerceConnectionService {
     state?: string;
   }): Promise<{ redirectUrl: string }> {
     const frontendUrl =
-      this.configService.get('publicWebAppUrl') ||
+      this.configService.get('publicAppUrl') ||
       process.env.FRONTEND_URL ||
       'http://localhost:4200';
 

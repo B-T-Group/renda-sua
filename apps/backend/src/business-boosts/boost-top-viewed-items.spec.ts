@@ -102,7 +102,7 @@ describe('BoostInsightsService top viewed items', () => {
     expect(String(call?.[0])).toContain('item_images(order_by: [{ display_order: asc }], limit: 1)');
     expect(stats.top_viewed_items).toEqual([
       { inventory_item_id: 'inv-b1', item_id: 'item-inv-b1', name: 'B1', image_url: null, views_since_start: 9 },
-      { inventory_item_id: 'inv-b6', item_id: 'item-inv-b6', name: 'B6', image_url: 'https://rendasua.com/photos/b6.jpg', views_since_start: 7 },
+      { inventory_item_id: 'inv-b6', item_id: 'item-inv-b6', name: 'B6', image_url: 'https://app.rendasua.com/photos/b6.jpg', views_since_start: 7 },
       // Tie at 4 views: inv-a1 < inv-b2-sold-out by id. Sold-out rows still count.
       { inventory_item_id: 'inv-a1', item_id: 'item-inv-a1', name: 'A1', image_url: 'https://cdn.example/a1-thumb.webp', views_since_start: 4 },
       { inventory_item_id: 'inv-b2-sold-out', item_id: 'item-inv-b2-sold-out', name: 'B2', image_url: 'https://cdn.example/b2.jpg', views_since_start: 4 },

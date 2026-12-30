@@ -4,7 +4,7 @@ const EN = `Exports on Rendasua (how cross-border goods work):
 
 What exports are:
 - Some goods listed from Canada are available for export into Cameroon (CM), Côte d'Ivoire (CI), Togo (TG), Congo-Brazzaville (CG), Gabon (GA), the Philippines (PH), and the Democratic Republic of the Congo (RDC, CD).
-- Those goods appear only on the Exports menu (https://www.rendasua.com/exports), not in the local Shop cart.
+- Those goods appear only on the Exports menu (https://app.rendasua.com/exports), not in the local Shop cart.
 - Cooked restaurant meals stay on Food. Local non-export goods stay on Shop.
 - The Democratic Republic of the Congo (RDC, CD) is open for export interest / export orders only. Local shopping, delivery, pickup, and local payment are not available there yet. RDC is not Congo-Brazzaville (CG).
 
@@ -33,7 +33,7 @@ const FR = `Exports sur Rendasua (biens transfrontaliers) :
 
 Ce que sont les exports :
 - Certains produits listés depuis le Canada sont disponibles à l'export vers le Cameroun (CM), la Côte d'Ivoire (CI), le Togo (TG), le Congo-Brazzaville (CG), le Gabon (GA), les Philippines (PH) et la République démocratique du Congo (RDC, CD).
-- Ces produits n'apparaissent que dans le menu Export (https://www.rendasua.com/exports), pas dans le panier Shop local.
+- Ces produits n'apparaissent que dans le menu Export (https://app.rendasua.com/exports), pas dans le panier Shop local.
 - Les plats de restaurant restent dans Food. Les articles locaux non export restent dans Shop.
 - La République démocratique du Congo (RDC, CD) est ouverte uniquement pour l'intérêt / les commandes export. L'achat local, la livraison, le retrait et le paiement local n'y sont pas encore disponibles. La RDC n'est pas le Congo-Brazzaville (CG).
 

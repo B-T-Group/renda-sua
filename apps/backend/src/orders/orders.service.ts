@@ -4986,7 +4986,7 @@ export class OrdersService {
     });
 
     const publicWebAppUrl =
-      this.configService.get('publicWebAppUrl') || 'https://rendasua.com';
+      this.configService.get('publicAppUrl') || 'https://app.rendasua.com';
     const orderUrl = `${String(publicWebAppUrl).replace(/\/$/, '')}/orders/${order.id}`;
     const user = order.client?.user;
     if (!user) return;
