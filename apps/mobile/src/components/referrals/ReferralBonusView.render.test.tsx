@@ -15,10 +15,10 @@ const base = {"campaign":{"id":"11111111-2222-4333-8444-555555555555","countryCo
 const referrals = [{"businessId":"b1","businessName":"Boutique Étoile","signedUpAt":"2027-01-06T10:00:00Z","stage":"items","reason":null,"rejectionReason":null,"contractSigned":true,"approvedItems":3,"payoutStatus":null,"settledAt":null,"reminderPhone":"+237670000000"},{"businessId":"b2","businessName":"Chez Mama Rose","signedUpAt":"2027-01-06T10:00:00Z","stage":"contract","reason":null,"rejectionReason":null,"contractSigned":false,"approvedItems":0,"payoutStatus":null,"settledAt":null,"reminderPhone":"+237670000000"},{"businessId":"b3","businessName":"Marché Akwa","signedUpAt":"2027-01-06T10:00:00Z","stage":"qualified","reason":null,"rejectionReason":null,"contractSigned":true,"approvedItems":6,"payoutStatus":"paid","settledAt":null,"reminderPhone":null}] as BonusReferral[];
 const now = Date.parse('2027-01-12T08:00:00Z');
 
-async function show(detail: BonusDetail) {
+async function show(detail: BonusDetail, viewingAs?: 'agent' | 'business') {
   const fns = { onCopy: jest.fn(), onShareWhatsapp: jest.fn(), onShare: jest.fn(), onRemind: jest.fn(), onEditPhone: jest.fn() };
   const view = await renderWithProviders(
-    <ThemeProvider><ReferralBonusView detail={detail} now={now} copied={false} {...fns} /></ThemeProvider>
+    <ThemeProvider><ReferralBonusView detail={detail} now={now} copied={false} viewingAs={viewingAs} {...fns} /></ThemeProvider>
   );
   return { view, fns };
 }
@@ -44,6 +44,28 @@ describe('ReferralBonusView', () => {
     expect(view.queryByTestId('bonus-agent-extra')).toBeNull();
     expect(view.queryByText(/10\s?%/)).toBeNull();
     expect(view.getByText(/Recommandez Rendasua/)).toBeTruthy();
+  });
+
+  describe.each([
+    ['en', 'On top of your 10% of Rendasua’s net profit on completed sales.', 'Does this replace my 10% commission?'],
+    ['fr', 'En plus de vos 10\u00a0% du bénéfice net de Rendasua sur les ventes terminées.', 'Ce bonus remplace-t-il ma commission de 10\u00a0%\u00a0?'],
+  ] as const)('dual-persona user whose API persona is agent (%s)', (lang, extra, q5) => {
+    beforeEach(async () => { await i18n.changeLanguage(lang); });
+
+    it('still sees the 10% commission when viewing as an agent', async () => {
+      const { view } = await show(base, 'agent');
+      expect(view.getByTestId('bonus-agent-extra')).toBeTruthy();
+      expect(view.getByText(extra)).toBeTruthy();
+      await fireEvent.press(view.getByText(q5));
+      expect(view.getAllByText(/10\s?%/).length).toBeGreaterThan(1);
+    });
+
+    it('does not see the 10% commission when viewing as a business', async () => {
+      const { view } = await show(base, 'business');
+      expect(view.queryByTestId('bonus-agent-extra')).toBeNull();
+      expect(view.queryByText(q5)).toBeNull();
+      expect(view.queryByText(/10\s?%/)).toBeNull();
+    });
   });
 
   it('tracks referrals', async () => {
