@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-30 (branch `fix/pe408-paused-store-item-api`, backend only, no migration, no feature flag). **Item detail returns pause state.** GET /inventory-items/:id returns additive orders_paused, computed from the business and location pause switches in the existing primary-key query, using the same rule as checkout (MERCHANT_PAUSED). See §2.2.
+
 > **Last verified:** 2026-12-30 (branch `fix/for-business-sticky-cta-final`, web client-only, no migration, no feature flag). **For Business mobile sticky CTA.** The bar appears after the hero and hides while the final signup section, the related-pages section below it, or the site footer is in view. See §2.2.
 
 > **Last verified:** 2026-12-30 (branch `fix/marketing-pages-signed-in`, web client-only, no migration, no feature flag). **Marketing pages for signed-in users.** Signed-in users can view the web landing, business, blog and legal pages; sign-in still opens the persona's app home or the intended return page. See §2.0.
@@ -470,6 +472,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| Item detail returns pause state | – | **Item detail returns pause state.** GET /inventory-items/:id returns additive orders_paused, computed from the business and location pause switches in the existing primary-key query, using the same rule as checkout (MERCHANT_PAUSED). | §2.2 |
 | For Business mobile sticky CTA | – | **The mobile sticky CTA hides near the end of `/for-business`.** It is hidden while the final CTA, related pages or site footer are visible. | §2.2 |
 | For Business product preview images | – | **Whole product photos on `/for-business`.** Square, uncropped images scoped to this section. | §2.2 |
 | For Business product preview tuning | – | **Stricter product preview selection and single-currency fallback.** Excludes weak titles and commonly counterfeited brands; breaks photo-score ties by likes and views. | §2.11.1 |
