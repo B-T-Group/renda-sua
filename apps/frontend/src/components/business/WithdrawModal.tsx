@@ -22,7 +22,7 @@ import {
   pickMobileMoneyDefaultCountry,
 } from '../../utils/mobileMoneyCountry';
 import PhoneInput from '../common/PhoneInput';
-import { useApiClient } from '../../hooks/useApiClient';
+import { environment } from '../../config/environment';
 import { useOptionalUserProfileContext } from '../../contexts/UserProfileContext';
 
 type PaymentMethod = 'mtn-momo' | 'airtel-money' | 'moov-money' | 'credit-card';
@@ -66,12 +66,11 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
   mode = 'mobile_money',
 }) => {
   const { t } = useTranslation();
-  const apiClient = useApiClient();
   const profileCtx = useOptionalUserProfileContext();
   const profilePhone = (profileCtx?.profile?.phone_number || '').trim();
   const [accountPhone, setAccountPhone] = useState('');
   const [accountPhoneSaving, setAccountPhoneSaving] = useState(false);
-  const needsAccountPhone = !profilePhone;
+  const needsAccountPhone = Boolean(profileCtx?.profile) && !profilePhone;
   const [phoneNumber, setPhoneNumber] = useState<string>('');
   const [amount, setAmount] = useState('');
   const [pin, setPin] = useState('');
@@ -278,9 +277,19 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
                     setAccountPhoneSaving(true);
                     setError('');
                     try {
-                      await apiClient.post('/users/me/phone', {
-                        phoneNumber: accountPhone.trim(),
-                      });
+                      const response = await fetch(
+                        `${environment.apiUrl.replace(/\/$/, '')}/users/me/phone`,
+                        {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ phoneNumber: accountPhone.trim() }),
+                        }
+                      );
+                      if (!response.ok) {
+                        const data = await response.json().catch(() => ({}));
+                        throw new Error(data?.error || 'save failed');
+                      }
                       await profileCtx?.refetch?.();
                     } catch (err: unknown) {
                       const data = (err as { response?: { data?: { error?: string } } })
