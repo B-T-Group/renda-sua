@@ -15,6 +15,7 @@ import { randomBytes } from 'crypto';
 import { emitAuthSiteEvent } from './auth-site-events.helper';
 import type { ClientPlatform } from './platform.decorator';
 import { Auth0Service, type Auth0TokenResponse } from './auth0.service';
+import { PhoneAutoVerificationService } from '../users/phone-auto-verification.service';
 import { LockoutService } from './lockout.service';
 import { maskEmailForOtp, maskPhoneForOtp } from './otp-channel.util';
 import {
@@ -221,7 +222,9 @@ export class SocialAuthService {
     private readonly userProvisioning: UserProvisioningService,
     private readonly businessProvisioning: BusinessProvisioningService,
     private readonly referralProvisioning: ReferralProvisioningService,
-    @Optional() private readonly siteEvents?: SiteEventsService
+    @Optional() private readonly siteEvents?: SiteEventsService,
+    @Optional()
+    private readonly phoneAutoVerification?: PhoneAutoVerificationService
   ) {}
 
   getConfiguredProviders(): SocialProvidersStatus {
@@ -592,6 +595,13 @@ export class SocialAuthService {
       );
     }
     await this.lockout.recordSuccess(lockoutKey);
+
+    if (resolved.channel === 'sms') {
+      await this.phoneAutoVerification?.markVerifiedFromSmsOtp(
+        resolved.targetUser.id,
+        resolved.destination
+      );
+    }
 
     await this.upsertUserIdentity(resolved.targetUser.id, resolved.identity);
     const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
