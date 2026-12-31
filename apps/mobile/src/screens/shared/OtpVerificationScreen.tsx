@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
 import {
@@ -15,7 +16,7 @@ import { ActivityIndicator, Text } from 'react-native-paper';
 import { OtpInput, type OtpInputHandle } from '../../components/OtpInput';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
-import { GhostButton } from '../../components/common/AppButton';
+import { GhostButton, PrimaryButton } from '../../components/common/AppButton';
 import { getEnv } from '../../config/auth0';
 import {
   startLoginOtpEmail,
@@ -257,7 +258,9 @@ function OtpVerificationScreen() {
       : null;
 
   const isPhone = deliveryChannel === 'sms';
-  const masked = isPhone ? maskedPhone : maskedEmail;
+  const masked = isPhone
+    ? formatOtpDestination(params.phoneE164 || maskedPhone)
+    : params.email || maskedEmail;
   const subtitleKey = isPhone ? 'auth.otp.subtitle' : 'auth.otp.subtitleEmail';
   const subtitleParams = isPhone ? { phone: masked } : { email: masked };
   const alternateChannel = availableChannels.find((c) => c !== deliveryChannel);
@@ -320,7 +323,9 @@ function OtpVerificationScreen() {
             value={otp}
             onChange={handleOtpChange}
             disabled={auth.isLoading || isLocked}
-            hasError={wrongCode}
+            hasError={
+              wrongCode || (!!displayError && !isVerifying && !isLocked)
+            }
             autoFocus
           />
           {displayError && !isVerifying && !isLocked ? (
@@ -334,6 +339,16 @@ function OtpVerificationScreen() {
             </Text>
           ) : null}
         </View>
+
+        {!isLocked && !isVerifying ? (
+          <PrimaryButton
+            label={t('auth.otp.verify', 'Verify')}
+            onPress={() => void runVerify(otp)}
+            disabled={otp.length !== otpLength || auth.isLoading || resendBusy}
+            fullWidth
+            style={{ marginBottom: 16 }}
+          />
+        ) : null}
 
         {isVerifying ? (
           <View style={styles.verifyingRow}>

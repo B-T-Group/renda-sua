@@ -1,4 +1,5 @@
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import PhoneAndroidRounded from '@mui/icons-material/PhoneAndroidRounded';
 import {
   Alert,
@@ -75,6 +76,7 @@ export function AddPhoneBanner() {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const confirmingRef = useRef(false);
 
   const phoneE164 = useMemo(() => {
     const dial = getDialCodeForActiveCountry(phoneCountry);
@@ -177,6 +179,8 @@ export function AddPhoneBanner() {
 
   const confirmCode = useCallback(
     async (value: string) => {
+      if (confirmingRef.current) return;
+      confirmingRef.current = true;
       setError(null);
       setBusy(true);
       try {
@@ -192,6 +196,7 @@ export function AddPhoneBanner() {
         setError(mapError(err));
         setCode('');
       } finally {
+        confirmingRef.current = false;
         setBusy(false);
       }
     },
@@ -290,9 +295,13 @@ export function AddPhoneBanner() {
           ) : (
             <Stack spacing={2} sx={{ pt: 1 }}>
               <Typography variant="body2" color="text.secondary">
-                {t('auth.addPhoneBanner.codeSent', 'Enter the code we sent to {{phone}}.', {
-                  phone: maskedPhone,
-                })}
+                {t(
+                  'auth.addPhoneBanner.codeSent',
+                  'Enter the code we sent to {{phone}}.',
+                  {
+                    phone: formatOtpDestination(phoneE164 || maskedPhone),
+                  }
+                )}
               </Typography>
               <PinCodeFields
                 value={code}
@@ -301,6 +310,7 @@ export function AddPhoneBanner() {
                 disabled={busy}
                 autoFocus
                 autoCompleteOneTimeCode
+                error={!!error}
               />
               {error && (
                 <Alert severity="error" role="alert">

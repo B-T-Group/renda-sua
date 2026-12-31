@@ -1,4 +1,9 @@
 import { isoToFlagEmoji } from '../../../types/market';
+import { useIdentifierEntry } from '../../../utils/identifierEntry';
+import { IdentifierEntryField } from './IdentifierEntryField';
+import { PinCodeFields } from '../../common/PinCodeFields';
+import { formatOtpDestination } from '../../../utils/otpDestination';
+import { getAuthOtpCodeLength } from '../../../config/authConfig';
 import { ArrowBack, ArrowForward, Check } from '@mui/icons-material';
 import DirectionsBikeOutlined from '@mui/icons-material/DirectionsBikeOutlined';
 import EmailOutlined from '@mui/icons-material/EmailOutlined';
@@ -218,6 +223,8 @@ export const PreSignupFlow: React.FC<Props> = ({
 
   const [identifier, setIdentifier] = useState(initialChoice.typedEmail || '');
   const [code, setCode] = useState('');
+  const codeVerifyRef = React.useRef(false);
+  const otpLength = getAuthOtpCodeLength();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [manualMode, setManualMode] = useState<'new_account' | 'existing_account'>(
@@ -230,6 +237,7 @@ export const PreSignupFlow: React.FC<Props> = ({
   const [addBizBusy, setAddBizBusy] = useState(false);
 
   const selectedCountry = choice.country || marketCountryCode || 'CM';
+  const identifierEntry = useIdentifierEntry(selectedCountry, initialChoice.typedEmail || '');
   useEffect(() => {
     if (stage === 'role') return;
     const persistStage: PresignupStage =
@@ -385,13 +393,10 @@ export const PreSignupFlow: React.FC<Props> = ({
 
   const handleManualIdentifySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = identifier.trim();
-    if (!trimmed) {
-      setManualError(
-        t('presignup.enterEmailOrPhone', 'Enter your email or phone number.')
-      );
-      return;
-    }
+    identifierEntry.markSubmitted();
+    const trimmed = identifierEntry.resolved;
+    if (!trimmed || manualBusy) return;
+    setIdentifier(trimmed);
     setManualBusy(true);
     setManualError(null);
     try {
@@ -419,9 +424,14 @@ export const PreSignupFlow: React.FC<Props> = ({
     }
   };
 
-  const handleManualCodeSubmit = async (e: React.FormEvent) => {
+  const handleManualCodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (code.trim().length < 4) return;
+    return verifyManualCode(code.trim());
+  };
+
+  const verifyManualCode = async (submittedCode: string) => {
+    if (codeVerifyRef.current || submittedCode.length !== otpLength) return;
+    codeVerifyRef.current = true;
     setManualBusy(true);
     setManualError(null);
     try {
@@ -429,8 +439,8 @@ export const PreSignupFlow: React.FC<Props> = ({
         const trimmedId = identifier.trim();
         await verifyExistingLoginOtp(
           trimmedId.includes('@')
-            ? { email: trimmedId, otp: code.trim() }
-            : { phone_number: trimmedId, otp: code.trim() }
+            ? { email: trimmedId, otp: submittedCode }
+            : { phone_number: trimmedId, otp: submittedCode }
         );
         await getAccessToken({ refresh: true, force: true }).catch(() => null);
         clearPresignup();
@@ -449,7 +459,7 @@ export const PreSignupFlow: React.FC<Props> = ({
           setManualError(t('presignup.codeExpired', 'Code session expired. Try again.'));
           return;
         }
-        const verified = await verifyManualSignupCode(attemptId, code.trim());
+        const verified = await verifyManualSignupCode(attemptId, submittedCode);
         setFlowId(verified.flowId);
         setStage('manualName');
       }
@@ -463,6 +473,7 @@ export const PreSignupFlow: React.FC<Props> = ({
         t('presignup.invalidCode', 'Invalid or expired code.');
       setManualError(msg);
     } finally {
+      codeVerifyRef.current = false;
       setManualBusy(false);
     }
   };
@@ -1107,10 +1118,10 @@ export const PreSignupFlow: React.FC<Props> = ({
           )}
 
           {stage === 'manualIdentifier' && (
-            <Box component="form" onSubmit={handleManualIdentifySubmit}>
-              {title(
-                t('presignup.manualIdentifierTitle', 'Your email or phone')
-              )}
+            <Box component="form" noValidate onSubmit={handleManualIdentifySubmit}>
+              {title(identifierEntry.method === 'phone'
+                ? (isFr ? 'Votre numéro de téléphone' : 'Your phone number')
+                : (isFr ? 'Votre adresse e-mail' : 'Your email address'))}
               <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
                 {t(
                   'presignup.manualIdentifierHelper',
@@ -1122,21 +1133,17 @@ export const PreSignupFlow: React.FC<Props> = ({
                   {manualError}
                 </Alert>
               )}
-              <TextField
-                fullWidth
-                autoFocus
-                label={t('presignup.emailOrPhoneLabel', 'Email or phone number')}
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                inputProps={{ 'data-testid': 'presignup-manual-identifier' }}
-                sx={{ bgcolor: 'background.paper' }}
+              <IdentifierEntryField
+                entry={identifierEntry}
+                disabled={manualBusy}
+                onChange={() => setManualError(null)}
               />
               <Button
                 type="submit"
                 variant="contained"
                 size="large"
                 fullWidth
-                disabled={manualBusy}
+                disabled={manualBusy || !identifierEntry.isValid}
                 data-testid="presignup-manual-send-code"
                 sx={{
                   mt: 2.5,
@@ -1160,12 +1167,22 @@ export const PreSignupFlow: React.FC<Props> = ({
                   ? t(
                       'presignup.existingAccountCodeSent',
                       'You already have an account. We sent a code to {{identifier}}.',
-                      { identifier }
+                      {
+                        identifier: formatOtpDestination(
+                          identifier,
+                          selectedCountry
+                        ),
+                      }
                     )
                   : t(
                       'presignup.newAccountCodeSent',
                       'We sent a code to {{identifier}}.',
-                      { identifier }
+                      {
+                        identifier: formatOtpDestination(
+                          identifier,
+                          selectedCountry
+                        ),
+                      }
                     )}
               </Typography>
               {manualError && (
@@ -1173,27 +1190,30 @@ export const PreSignupFlow: React.FC<Props> = ({
                   {manualError}
                 </Alert>
               )}
-              <TextField
-                fullWidth
-                autoFocus
-                label={t('presignup.codeLabel', 'Verification code')}
+              <PinCodeFields
                 value={code}
-                onChange={(e) =>
-                  setCode(e.target.value.replace(/\D/g, '').slice(0, 8))
-                }
-                inputProps={{
-                  inputMode: 'numeric',
-                  maxLength: 8,
-                  'data-testid': 'presignup-manual-code',
+                onChange={(v) => {
+                  setCode(v);
+                  setManualError(null);
                 }}
-                sx={{ bgcolor: 'background.paper' }}
+                onComplete={(v) => void verifyManualCode(v)}
+                length={otpLength}
+                disabled={manualBusy}
+                error={!!manualError}
+                autoFocus
+                autoCompleteOneTimeCode
+                accessibilityLabel={t(
+                  'presignup.codeLabel',
+                  'Verification code'
+                )}
+                testId="presignup-manual-code"
               />
               <Button
                 type="submit"
                 variant="contained"
                 size="large"
                 fullWidth
-                disabled={manualBusy || code.length < 4}
+                disabled={manualBusy || code.length !== otpLength}
                 data-testid="presignup-manual-verify-code"
                 sx={{
                   mt: 2.5,

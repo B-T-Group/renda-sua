@@ -61,7 +61,7 @@ it('asks for WhatsApp first and says the code was sent on WhatsApp', async () =>
   await renderDialog();
   await fireEvent.press(await screen.findByText('Send verification code'));
   expect(
-    await screen.findByText('We sent a code on WhatsApp to ***0000.')
+    await screen.findByText('We sent a code on WhatsApp to +237 6 70 00 00 00.')
   ).toBeTruthy();
   expect(start).toHaveBeenCalledWith({
     phone_number: '+237670000000',
@@ -74,7 +74,7 @@ it('says it was a text message, and why, when WhatsApp fell back to SMS', async 
   await renderDialog();
   await fireEvent.press(await screen.findByText('Send verification code'));
   expect(
-    await screen.findByText('We sent a code by text message to ***0000.')
+    await screen.findByText('We sent a code by text message to +237 6 70 00 00 00.')
   ).toBeTruthy();
   expect(
     screen.getByText(

@@ -43,8 +43,9 @@ function typeNational(digits: string) {
 const sendButton = () => screen.getByRole('button', { name: 'Send code' }) as HTMLButtonElement;
 
 function typeCode(code: string) {
-  code.split('').forEach((d, i) => {
-    fireEvent.change(screen.getByLabelText(`Digit ${i + 1}`), { target: { value: d } });
+  const input = screen.getByLabelText('Verification code, 4 digits');
+  code.split('').forEach((_d, i) => {
+    fireEvent.change(input, { target: { value: code.slice(0, i + 1) } });
   });
 }
 
