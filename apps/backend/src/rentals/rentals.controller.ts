@@ -1,7 +1,5 @@
-import { HasuraUserService } from '../hasura/hasura-user.service';
 import {
   Body,
-  Optional,
   Controller,
   Delete,
   Get,
@@ -72,8 +70,7 @@ export class RentalsController {
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly pickupDecline: RentalPickupDeclineService,
     private readonly conditionPhotos: RentalConditionPhotosService,
-    private readonly buffersConfig: RentalBuffersConfigService,
-    private readonly hasuraUserService: HasuraUserService
+    private readonly buffersConfig: RentalBuffersConfigService
   ) {}
 
   @Public()
