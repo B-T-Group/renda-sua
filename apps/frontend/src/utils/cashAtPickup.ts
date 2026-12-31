@@ -4,7 +4,6 @@ export type CheckoutPaymentMethodChoice = 'online' | 'cash_at_pickup';
 export const CASH_AT_PICKUP_DISPUTE_WINDOW_HOURS = 24;
 
 export const CASH_PICKUP_BLOCKER_CODES = new Set<string>([
-  'CASH_PICKUP_PHONE_UNVERIFIED',
   'CASH_PICKUP_MAX_OPEN_ORDERS',
   'CASH_PICKUP_COOLDOWN',
   'CASH_PICKUP_DISABLED',
@@ -89,11 +88,6 @@ export function formatCashPickupBlockerMessage(
   t: (key: string, defaultValue: string, options?: Record<string, unknown>) => string
 ): string {
   switch (blocker.code) {
-    case 'CASH_PICKUP_PHONE_UNVERIFIED':
-      return t(
-        'checkout.cashAtPickup.blockers.phoneUnverified',
-        'Verify your phone number to place Cash at Pickup orders.'
-      );
     case 'CASH_PICKUP_MAX_OPEN_ORDERS':
       return t(
         'checkout.cashAtPickup.blockers.maxOpenOrders',

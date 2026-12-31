@@ -35,7 +35,6 @@
     "CASH_AT_PICKUP_NOT_ENABLED": "Ce magasin n’accepte pas le paiement en espèces au retrait pour cette commande.",
     "CASH_ONLY_MARKET_PICKUP_ONLY": "Le paiement en ligne pour la livraison n’est pas encore disponible ici. Choisissez le retrait en magasin ou la consommation sur place avec paiement en espèces.",
     "CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED": "Cette commande dépasse la limite de paiement en espèces au retrait de ce magasin. Payez en ligne ou réduisez le montant de la commande.",
-    "CASH_PICKUP_PHONE_UNVERIFIED": "Vérifiez votre numéro de téléphone pour passer des commandes avec paiement en espèces au retrait.",
     "CASH_PICKUP_MAX_OPEN_ORDERS": "Vous avez déjà atteint le nombre maximal de commandes en cours avec paiement en espèces au retrait.",
     "CASH_PICKUP_COOLDOWN": "Le paiement en espèces au retrait est temporairement suspendu sur votre compte en raison de retraits manqués.",
     "CASH_PICKUP_DISABLED": "Le paiement en espèces au retrait est désactivé sur votre compte après plusieurs absences. Vous pouvez toujours payer en ligne si cette option est disponible.",
@@ -12746,8 +12745,6 @@
       "noShowReminder": "Veuillez récupérer votre commande à temps. Les absences répétées peuvent suspendre temporairement le paiement en espèces au retrait."
     },
     "blockers": {
-      "phoneUnverifiedTitle": "Vérifiez votre téléphone pour payer en espèces",
-      "phoneUnverifiedBody": "Confirmez votre numéro de téléphone pour passer des commandes avec paiement en espèces au retrait.",
       "maxOpenOrdersTitle": "Limite de commandes espèces actives atteinte",
       "maxOpenOrdersBody": "Vous pouvez avoir jusqu’à 2 commandes actives avec paiement en espèces au retrait. Récupérez ou terminez une commande existante d’abord.",
       "cooldownTitle": "Paiement en espèces temporairement suspendu",

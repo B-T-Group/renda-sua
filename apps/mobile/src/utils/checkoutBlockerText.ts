@@ -44,8 +44,6 @@ export const CHECKOUT_BLOCKER_MESSAGES = {
     'Online delivery payment is not yet available here. Choose Store Pickup or Eat-In with Cash at Pickup.',
   CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED:
     'This order exceeds this store’s Cash at Pickup limit. Pay online or reduce the order amount.',
-  CASH_PICKUP_PHONE_UNVERIFIED:
-    'Verify your phone number to place Cash at Pickup orders.',
   CASH_PICKUP_MAX_OPEN_ORDERS:
     'You already have the maximum number of open Cash at Pickup orders.',
   CASH_PICKUP_COOLDOWN:
