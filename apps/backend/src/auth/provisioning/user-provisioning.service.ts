@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { normalizeSignupLanguage } from '../signup-language.util';
 import { HasuraSystemService } from '../../hasura/hasura-system.service';
 import type { PersonaId } from '../../users/persona.types';
 import { legacyUserTypeIdForPersonas } from '../../users/persona.util';
@@ -46,6 +47,8 @@ export interface UserProvisioningInput {
   /** ISO 3166-1 alpha-2 country code persisted on the users row. */
   country?: string | null;
   personas: PersonaId[];
+  /** Active client language; omitted values keep the database default. */
+  preferred_language?: string | null;
   vehicle_type_id?: string;
   agent_focus?: 'delivery' | 'commercial' | 'both';
   business_name?: string;
@@ -141,6 +144,12 @@ export class UserProvisioningService {
       'country: $country',
       'user_type_id: $user_type_id',
     ];
+    const preferredLanguage = normalizeSignupLanguage(input.preferred_language);
+    if (preferredLanguage) {
+      varDecls.push('$preferred_language: String!');
+      vars.preferred_language = preferredLanguage;
+      objectFields.push('preferred_language: $preferred_language');
+    }
     const returnSel = [
       'id',
       'email',

@@ -1,3 +1,4 @@
+import { normalizeSignupLanguage } from '../signup-language.util';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   normalizeBusinessActivities,
@@ -188,6 +189,11 @@ class SignupStoreLocationDto {
 }
 
 export class SignupStartDto {
+  @ApiPropertyOptional({ enum: ['en', 'fr'], description: 'Active language of the client creating the account' })
+  @IsOptional()
+  @Transform(({ value }) => normalizeSignupLanguage(value))
+  preferred_language?: 'en' | 'fr';
+
   @ApiProperty()
   @IsString()
   @MinLength(1)
