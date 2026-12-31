@@ -1,4 +1,9 @@
 import { environment } from '../../../config/environment';
+import {
+  AddressCooldownError,
+  parseAddressRetryAfter,
+  withAddressCooldown,
+} from '../../../utils/addressRateLimit';
 import { isAfricanMarketCountry } from '../../../constants/marketCountries';
 
 export interface SignupPlacePrediction {
@@ -29,14 +34,24 @@ async function getPublic<T>(
   params: Record<string, string>,
   signal?: AbortSignal
 ): Promise<T> {
-  const query = new URLSearchParams(params).toString();
-  const base = environment.apiUrl.replace(/\/$/, '');
-  const res = await fetch(base + path + (query ? '?' + query : ''), {
-    headers: { Accept: 'application/json', 'X-Client-Platform': 'web' },
-    signal,
+  return withAddressCooldown(path, async () => {
+    const query = new URLSearchParams(params).toString();
+    const base = environment.apiUrl.replace(/\/$/, '');
+    const res = await fetch(base + path + (query ? '?' + query : ''), {
+      headers: { Accept: 'application/json', 'X-Client-Platform': 'web' },
+      signal,
+    });
+    if (res.status === 429) {
+      throw new AddressCooldownError(
+        parseAddressRetryAfter(
+          res.headers?.get('Retry-After'),
+          res.headers?.get('Retry-After-short')
+        )
+      );
+    }
+    if (!res.ok) throw new Error('Address lookup failed');
+    return (await res.json()) as T;
   });
-  if (!res.ok) throw new Error('Address lookup failed');
-  return (await res.json()) as T;
 }
 
 export async function fetchSignupPredictions(
