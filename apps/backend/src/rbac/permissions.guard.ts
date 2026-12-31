@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -61,7 +62,7 @@ export class PermissionsGuard implements CanActivate {
       return true;
     }
 
-    throw new UnauthorizedException(
+    throw new ForbiddenException(
       'Access denied. Required privileges missing.'
     );
   }

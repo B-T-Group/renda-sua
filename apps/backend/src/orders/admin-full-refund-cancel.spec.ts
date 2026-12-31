@@ -8,7 +8,7 @@
 jest.mock('../notifications/notifications.service', () => ({ NotificationsService: class NotificationsService {} }));
 jest.mock('../common/utils/money-alert.util', () => ({ reportMoneyAnomaly: jest.fn() }));
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
-import { HttpException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, HttpException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
 import { AdminOrdersController } from './admin-orders.controller';
@@ -708,8 +708,8 @@ describe('POST /admin/orders/:orderId/full-refund-cancel', () => {
   it('auth: superuser or platform.financial.refunds only; the controller-wide orders permission is not enough', async () => {
     await expect(guardFor({ isSuperuser: true })).resolves.toBe(true);
     await expect(guardFor({ permissions: ['platform.financial.refunds'] })).resolves.toBe(true);
-    await expect(guardFor({ permissions: ['platform.orders.cross_business'] })).rejects.toBeInstanceOf(UnauthorizedException);
-    await expect(guardFor({ roles: ['support'] })).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(guardFor({ permissions: ['platform.orders.cross_business'] })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(guardFor({ roles: ['support'] })).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   const controller = (cancel: jest.Mock) => {

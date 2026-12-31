@@ -70,7 +70,7 @@ export function resolveSessionPersona(
   if (!role || !isPersonaId(role)) {
     throw new HttpException(
       'Missing or invalid x-hasura-default-role in JWT',
-      HttpStatus.UNAUTHORIZED
+      HttpStatus.FORBIDDEN
     );
   }
   if (!isAllowedSessionRole(role, ctx.jwtAllowedRoles)) {

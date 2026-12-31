@@ -44,6 +44,16 @@ describe('persona.util (JWT session persona)', () => {
     expect(() => resolveSessionPersona(multiUser, {})).toThrow(HttpException);
   });
 
+  it('returns forbidden rather than unauthorized when the session has no persona role', () => {
+    try {
+      resolveSessionPersona(multiUser, { activePersona: 'business' });
+      throw new Error('Expected persona resolution to fail');
+    } catch (e) {
+      expect(e).toBeInstanceOf(HttpException);
+      expect((e as HttpException).getStatus()).toBe(HttpStatus.FORBIDDEN);
+    }
+  });
+
   it('JWT agent wins over DB user_type_id client', () => {
     expect(resolveSessionPersona(multiUser, agentCtx)).toBe('agent');
     const user = { ...multiUser, active_persona: 'agent' as const };
