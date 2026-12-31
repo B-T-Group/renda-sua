@@ -2267,6 +2267,9 @@
   },
   "persona": {
     "selectLoading": "Chargement du compte",
+    "loadSessionMissing": "Votre session a expiré. Déconnectez-vous, puis reconnectez-vous.",
+    "loadTimeoutBody": "Le chargement de votre compte prend plus de temps que prévu. Réessayez ou déconnectez-vous.",
+    "signOut": "Se déconnecter",
     "selectLoadingSubtitle": "Veuillez patienter",
     "selectKicker": "Bon retour",
     "selectTitle": "Comment souhaitez-vous utiliser Rendasua ?",
@@ -7182,6 +7185,9 @@
     }
   },
   "auth": {
+    "newToRendasua": "Nouveau sur Rendasua ?",
+    "createAccountLink": "Créer un compte",
+    "welcomeBack": "Bon retour",
     "login": "Connexion",
     "loginSubtitle": "Saisissez votre numéro et nous vous enverrons un code.",
     "loginSubtitlePhone": "Saisissez votre numéro et nous vous enverrons un code.",

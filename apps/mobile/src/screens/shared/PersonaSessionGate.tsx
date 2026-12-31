@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -14,6 +14,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
+import {
+  PERSONA_LOAD_TIMEOUT,
+  PERSONA_LOAD_TIMEOUT_MS,
+  PERSONA_SESSION_MISSING,
+} from '../../stores/PersonaStore';
 import { PERSONA_ACCENT } from '../../constants/personaTheme';
 import type { PersonaSlug } from '../../types/persona';
 import { orderedSupportedAppPersonas } from '../../utils/personaFromMe';
@@ -39,7 +44,29 @@ const PERSONA_LINES: Record<PickerPersona, { key: string; fallback: string }> = 
 function PersonaLoadingView() {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
+  const { persona } = useStore();
   const insets = useSafeAreaInsets();
+  const [timedOut, setTimedOut] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  // Also covers fallback states where the persona loader never started.
+  useEffect(() => {
+    const timer = setTimeout(() => setTimedOut(true), PERSONA_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [attempt]);
+
+  if (timedOut) {
+    return (
+      <PersonaErrorView
+        timedOut
+        onRetry={() => {
+          setTimedOut(false);
+          setAttempt((n) => n + 1);
+          void persona.retryAfterError();
+        }}
+      />
+    );
+  }
   return (
     <View
       style={[
@@ -68,11 +95,36 @@ function PersonaLoadingView() {
   );
 }
 
-function PersonaErrorView({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation();
+function PersonaErrorView({
+  onRetry,
+  timedOut = false,
+}: {
+  onRetry: () => void;
+  timedOut?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
   const { colors, typography, borderRadius } = useTheme();
   const { auth, persona } = useStore();
   const insets = useSafeAreaInsets();
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
+  const isTimeout = timedOut || persona.loadError === PERSONA_LOAD_TIMEOUT;
+  const missingSession = persona.loadError === PERSONA_SESSION_MISSING;
+  const detail =
+    persona.loadError && !isTimeout && !missingSession ? persona.loadError : null;
+  const body = missingSession
+    ? t('persona.loadSessionMissing', {
+        defaultValue: isFr
+          ? 'Votre session a expiré. Déconnectez-vous, puis reconnectez-vous.'
+          : 'Your session has expired. Sign out and sign in again.',
+      })
+    : isTimeout
+      ? t('persona.loadTimeoutBody', {
+          defaultValue: isFr
+            ? 'Le chargement de votre compte prend plus de temps que prévu. Réessayez ou déconnectez-vous.'
+            : 'Loading your account is taking longer than expected. Try again or sign out.',
+        })
+      : t('persona.loadErrorBody', 'Check your connection and try again.');
+
   return (
     <View
       style={[
@@ -94,9 +146,9 @@ function PersonaErrorView({ onRetry }: { onRetry: () => void }) {
           { color: colors.text.secondary, textAlign: 'center', marginBottom: 8 },
         ]}
       >
-        {t('persona.loadErrorBody', 'Check your connection and try again.')}
+        {body}
       </Text>
-      {!!persona.loadError && (
+      {!!detail && (
         <Text
           style={[
             typography.caption,
@@ -104,24 +156,34 @@ function PersonaErrorView({ onRetry }: { onRetry: () => void }) {
           ]}
           selectable
         >
-          {persona.loadError}
+          {detail}
         </Text>
       )}
-      {!persona.loadError && <View style={{ marginBottom: 20 }} />}
+      {!detail && <View style={{ marginBottom: 20 }} />}
+      {!missingSession && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onRetry}
+          style={[
+            styles.primaryBtn,
+            { backgroundColor: colors.primary.main, borderRadius: borderRadius.md },
+          ]}
+        >
+          <Text style={[typography.button, { color: colors.primary.contrast }]}>
+            {t('common.retry', 'Retry')}
+          </Text>
+        </Pressable>
+      )}
       <Pressable
-        onPress={onRetry}
-        style={[
-          styles.primaryBtn,
-          { backgroundColor: colors.primary.main, borderRadius: borderRadius.md },
-        ]}
+        accessibilityRole="button"
+        onPress={() => {
+          persona.reset();
+          void auth.logout();
+        }}
+        style={styles.secondaryPress}
       >
-        <Text style={[typography.button, { color: colors.primary.contrast }]}>
-          {t('common.retry', 'Retry')}
-        </Text>
-      </Pressable>
-      <Pressable onPress={() => void auth.logout()} style={styles.secondaryPress}>
         <Text style={[typography.body2, { color: colors.text.secondary }]}>
-          {t('persona.logout', 'Log out')}
+          {t('persona.signOut', isFr ? 'Se déconnecter' : 'Sign out')}
         </Text>
       </Pressable>
     </View>
