@@ -530,6 +530,7 @@ const WebCompletedLocation: React.FC<{
 };
 
 interface BannerProps {
+  onManageLocation?: (locationId: string) => void;
   status: StoreSetupStatus;
   onOpen: (locationId?: string) => void;
   onAddAddress?: () => void;
@@ -539,9 +540,9 @@ export const FinishStoreSetupBanner: React.FC<BannerProps> = ({
   status,
   onOpen,
   onAddAddress,
+  onManageLocation,
 }) => {
   const { t, i18n } = useTranslation();
-  const navigate = useNavigate();
   const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
 
   if (status.missingLocation) {
@@ -629,11 +630,8 @@ export const FinishStoreSetupBanner: React.FC<BannerProps> = ({
                 key={loc.locationId}
                 data-testid={'finish-store-location-' + loc.locationId}
                 onClick={() => {
-                  if (loc.completed) {
-                    navigate(
-                      '/business/location-settings?location=' +
-                        encodeURIComponent(loc.locationId)
-                    );
+                  if (loc.completed && onManageLocation) {
+                    onManageLocation(loc.locationId);
                   } else {
                     onOpen(loc.locationId);
                   }

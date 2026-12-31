@@ -795,6 +795,7 @@ const BusinessDashboard: React.FC = () => {
           <Box sx={{ minWidth: 0 }}>
             {storeSetupStatus && !storeSetupStatus.completed ? (
               <FinishStoreSetupBanner
+                onManageLocation={(id) => navigate('/business/location-settings?location=' + encodeURIComponent(id))}
                 status={storeSetupStatus}
                 onOpen={(locationId?: string) => {
                   setFinishStoreLocationId(locationId ?? null);
@@ -817,6 +818,7 @@ const BusinessDashboard: React.FC = () => {
         <>
           {storeSetupStatus && !storeSetupStatus.completed ? (
             <FinishStoreSetupBanner
+                onManageLocation={(id) => navigate('/business/location-settings?location=' + encodeURIComponent(id))}
               status={storeSetupStatus}
               onOpen={(locationId?: string) => {
                 setFinishStoreLocationId(locationId ?? null);

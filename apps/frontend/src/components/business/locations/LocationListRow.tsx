@@ -1,6 +1,5 @@
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Avatar, Box, Chip, Paper, Stack, Typography } from '@mui/material';
-import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { LocationTypeChip } from './BusinessLocationSelector';
 import type { BusinessLocation } from '../../../hooks/useBusinessLocations';
