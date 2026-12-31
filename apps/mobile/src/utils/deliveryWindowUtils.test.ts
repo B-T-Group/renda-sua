@@ -1,7 +1,9 @@
+import { checkoutEtaLine } from './checkoutWindowSummary';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DeliveryTimeSlot } from '../types/deliveryWindow';
 import {
   buildDayOptionYmDs,
+  formatCheckoutClock,
   formatCheckoutEtaRange,
   formatSlotTimeRange,
   formatWindowChoiceLabel,
@@ -126,5 +128,30 @@ describe('formatCheckoutEtaRange', () => {
     expect(formatCheckoutEtaRange(ready, ready)).toBe(formatCheckoutEtaRange(ready, null));
     expect(formatCheckoutEtaRange('not-a-date', 'also-bad')).toBeNull();
     expect(formatCheckoutEtaRange('not-a-date', ready)).toBe(formatCheckoutEtaRange(ready, null));
+  });
+});
+
+describe('localized checkout times', () => {
+  const start = new Date(2026, 11, 31, 11, 4).toISOString();
+  const end = new Date(2026, 11, 31, 12, 4).toISOString();
+  const nextDay = new Date(2027, 0, 1, 0, 0).toISOString();
+  const normalize = (value: string | null) => value?.replace(/\u00a0|\u202f/g, ' ') ?? null;
+
+  it('formats French pickup windows in 24-hour time and omits the repeated day', () => {
+    expect(normalize(formatCheckoutEtaRange(start, end, 'fr'))).toBe('jeu. 11 h 04–12 h 04');
+    expect(normalize(formatCheckoutEtaRange(start, null, 'fr-CA'))).toBe('jeu. 11 h 04');
+    expect(normalize(formatCheckoutClock(start, 'fr'))).toBe('jeu. 11 h 04');
+  });
+
+  it('includes both days when a French window crosses midnight', () => {
+    expect(normalize(formatCheckoutEtaRange(start, nextDay, 'fr'))).toBe('jeu. 11 h 04–ven. 0 h');
+  });
+
+  it('uses English when the app language is English', () => {
+    expect(normalize(formatCheckoutEtaRange(start, end, 'en'))).toBe('Thu 11:04 AM–Thu 12:04 PM');
+  });
+
+  it('localizes the sticky checkout summary', () => {
+    expect(normalize(checkoutEtaLine(start, end, (eta) => eta, 'fr'))).toBe('jeu. 11 h 04–12 h 04');
   });
 });

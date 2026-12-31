@@ -112,5 +112,7 @@ export type SocialRoleDetails = {
     city: string;
     region: string;
     postal_code?: string;
+    latitude?: number;
+    longitude?: number;
   };
 };

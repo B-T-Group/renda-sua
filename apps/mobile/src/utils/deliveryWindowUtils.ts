@@ -1,4 +1,5 @@
 import type { DeliveryTimeSlot } from '../types/deliveryWindow';
+import { formatFrenchClock } from './orderReadyReminder';
 
 export function toYmd(d: Date): string {
   const y = d.getFullYear();
@@ -59,25 +60,39 @@ export function formatPreferredDate(ymd: string, locale: string): string {
   });
 }
 
-export function formatCheckoutClock(iso: string): string {
+export function formatCheckoutClock(iso: string, language?: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString(undefined, {
+  if (language?.toLowerCase().startsWith('fr')) {
+    const weekday = d.toLocaleDateString('fr-FR', { weekday: 'short' });
+    return weekday + ' ' + formatFrenchClock(d.getHours(), d.getMinutes());
+  }
+  return d.toLocaleString(language ? 'en-US' : undefined, {
     weekday: 'short',
     hour: 'numeric',
     minute: '2-digit',
   });
 }
 
-/** "Fri 10:07 AM–Fri 10:37 AM", or a single clock when only one bound exists. */
+/** "Fri 10:07 AM–Fri 10:37 AM", French "ven. 10 h 07–10 h 37", or a single clock when only one bound exists. */
 export function formatCheckoutEtaRange(
   readyAt?: string | null,
-  fulfillBy?: string | null
+  fulfillBy?: string | null,
+  language?: string
 ): string | null {
   if (!readyAt && !fulfillBy) return null;
-  const ready = readyAt ? formatCheckoutClock(readyAt) : '';
-  const fulfill = fulfillBy ? formatCheckoutClock(fulfillBy) : '';
-  if (ready && fulfill && ready !== fulfill) return `${ready}–${fulfill}`;
+  const ready = readyAt ? formatCheckoutClock(readyAt, language) : '';
+  let fulfill = fulfillBy ? formatCheckoutClock(fulfillBy, language) : '';
+  if (ready && fulfill && ready !== fulfill) {
+    if (readyAt && fulfillBy && language?.toLowerCase().startsWith('fr')) {
+      const start = new Date(readyAt);
+      const end = new Date(fulfillBy);
+      if (toYmd(start) === toYmd(end)) {
+        fulfill = formatFrenchClock(end.getHours(), end.getMinutes());
+      }
+    }
+    return ready + '–' + fulfill;
+  }
   return ready || fulfill || null;
 }
 
