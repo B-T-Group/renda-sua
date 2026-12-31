@@ -151,6 +151,45 @@ export class BusinessItemsController {
     return { success: true, data: { items } };
   }
 
+  @Get('store-setup-status')
+  @ApiOperation({
+    summary: 'Get Finish your store checklist completion status for the primary location',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  async getStoreSetupStatus(@Query('businessId') businessId?: string) {
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const status = await this.businessItemsService.getStoreSetupStatus(
+      ctx.targetBusinessId
+    );
+    return { success: true, data: status };
+  }
+
+  @Post('locations/:locationId/complete-store-setup')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Complete the in-app Finish your store checklist (restaurant type if mixed, commission pricing, working hours)',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  async completeStoreSetup(
+    @Param('locationId') locationId: string,
+    @Query('businessId') businessId: string | undefined,
+    @Body()
+    body: {
+      is_restaurant?: boolean;
+      commission_pricing_mode?: 'included_in_price' | 'added_to_price';
+      operating_hours?: Record<string, unknown>;
+    }
+  ) {
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const location = await this.businessItemsService.completeStoreSetup(
+      ctx.targetBusinessId,
+      locationId,
+      body
+    );
+    return { success: true, data: { location } };
+  }
+
   @Patch('locations/:locationId')
   // Whitelist: unknown properties (business_id, address_id, id, ...) are stripped (UAT S-9).
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))

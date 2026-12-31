@@ -128,6 +128,7 @@ select_permissions:
         - mobile_payment_phone_id
         - operating_hours
         - hours_confirmed
+        - store_setup_completed
         - accepting_orders
         - paused_until
         - rendasua_item_commission_percentage
@@ -156,6 +157,7 @@ select_permissions:
         - mobile_payment_phone_id
         - operating_hours
         - hours_confirmed
+        - store_setup_completed
         - accepting_orders
         - paused_until
         - rendasua_item_commission_percentage
@@ -185,6 +187,7 @@ select_permissions:
         - mobile_payment_phone_id
         - operating_hours
         - hours_confirmed
+        - store_setup_completed
         - accepting_orders
         - paused_until
         - rendasua_item_commission_percentage
@@ -221,6 +224,7 @@ select_permissions:
         - mobile_payment_phone_id
         - operating_hours
         - hours_confirmed
+        - store_setup_completed
         - accepting_orders
         - paused_until
         - rendasua_item_commission_percentage
@@ -250,6 +254,7 @@ select_permissions:
         - mobile_payment_phone_id
         - operating_hours
         - hours_confirmed
+        - store_setup_completed
         - accepting_orders
         - paused_until
         - rendasua_item_commission_percentage

@@ -3031,6 +3031,38 @@ export class RentalsService {
     return id;
   }
 
+  private async assertBusinessStoreSetupCompleted(businessId: string): Promise<void> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      business_locations: Array<{ id: string; store_setup_completed: boolean }>;
+    }>(
+      `query CheckRentalStoreSetup($businessId: uuid!) {
+        business_locations(
+          where: { business_id: { _eq: $businessId }, is_active: { _eq: true } }
+          order_by: [{ is_primary: desc }, { created_at: asc }]
+          limit: 1
+        ) {
+          id
+          store_setup_completed
+        }
+      }`,
+      { businessId }
+    );
+    const loc = res?.business_locations?.[0];
+    if (loc && loc.store_setup_completed === false) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'STORE_SETUP_INCOMPLETE',
+          error: 'STORE_SETUP_INCOMPLETE',
+          message:
+            'Complete your Finish your store checklist before publishing your first listing.',
+          locationId: loc.id,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+  }
+
   async publishBusinessRentalListing(
     listingId: string,
     takeHomeAcknowledged?: boolean
@@ -3049,6 +3081,7 @@ export class RentalsService {
         HttpStatus.BAD_REQUEST
       );
     }
+    await this.assertBusinessStoreSetupCompleted(businessId);
     await this.assertTakeHomePublish(listing, takeHomeAcknowledged);
     const result = await this.hasuraSystemService.executeMutation<{
       update_rental_location_listings: {

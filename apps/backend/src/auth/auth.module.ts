@@ -28,6 +28,8 @@ import { LoginController } from './login.controller';
 import { LoginService } from './login.service';
 import { PermissionService } from './permission.service';
 import { SignupController } from './signup.controller';
+import { SignupDraftController } from './signup-draft.controller';
+import { SignupDraftService } from './signup-draft.service';
 import { SignupService } from './signup.service';
 import { SignupAttemptCleanupService } from './signup-attempt-cleanup.service';
 import { SessionStoreService } from './session-store.service';
@@ -59,6 +61,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
   ],
   controllers: [
     SignupController,
+    SignupDraftController,
     LoginController,
     Auth0ActionsController,
     PhoneVerificationController,
@@ -79,6 +82,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     SocialAuthService,
     PermissionService,
     SignupService,
+    SignupDraftService,
     SignupAttemptCleanupService,
     UserProvisioningService,
     BusinessProvisioningService,
@@ -90,6 +94,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
   ],
   exports: [
     AuthGuard,
+    SignupDraftService,
     PermissionService,
     Auth0Service,
     SignupService,

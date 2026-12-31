@@ -313,6 +313,57 @@ export class SessionStoreService implements OnModuleDestroy {
     );
   }
 
+  private readonly signupDraftMemory = new Map<string, { value: string; expiresAt: number }>();
+
+  /** Store an encrypted server-side signup draft under an opaque id (24 h TTL). */
+  async putSignupDraft(id: string, value: string, ttlSeconds: number): Promise<void> {
+    const encrypted = this.encrypt(value);
+    await this.withStore(
+      async () => {
+        await this.redisClient!.setEx(`signup-draft:${id}`, ttlSeconds, encrypted);
+      },
+      () => {
+        this.signupDraftMemory.set(id, {
+          value: encrypted,
+          expiresAt: Date.now() + ttlSeconds * 1000,
+        });
+      }
+    );
+  }
+
+  async getSignupDraft(id: string): Promise<string | null> {
+    const encrypted = await this.withStore(
+      () => this.redisClient!.get(`signup-draft:${id}`),
+      () => {
+        const row = this.signupDraftMemory.get(id);
+        if (!row) return null;
+        if (row.expiresAt <= Date.now()) {
+          this.signupDraftMemory.delete(id);
+          return null;
+        }
+        return row.value;
+      }
+    );
+    if (!encrypted) return null;
+    try {
+      return this.decrypt(encrypted);
+    } catch {
+      await this.deleteSignupDraft(id);
+      return null;
+    }
+  }
+
+  async deleteSignupDraft(id: string): Promise<void> {
+    await this.withStore(
+      async () => {
+        await this.redisClient!.del(`signup-draft:${id}`);
+      },
+      () => {
+        this.signupDraftMemory.delete(id);
+      }
+    );
+  }
+
   async createSession(
     sessionId: string,
     data: SessionData
