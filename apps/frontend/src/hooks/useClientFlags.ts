@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { readBootstrapCountryCode } from '../utils/marketStorage';
 import { DEFAULT_MARKET_CODE } from '../types/market';
+import { waitForCountryDetection } from '../utils/countryDetectionReady';
 import { useApiClient } from './useApiClient';
 
 export type ClientFlagKey =
@@ -113,7 +114,9 @@ function clientFlagsPath(): string {
   } catch {
     // Storage can be unavailable in private browsing.
   }
-  return `/app-config/client-flags?country=${encodeURIComponent((country || DEFAULT_MARKET_CODE).toUpperCase())}`;
+  return `/app-config/client-flags?country=${encodeURIComponent(
+    (country || DEFAULT_MARKET_CODE).toUpperCase()
+  )}`;
 }
 
 function cachedClientFlags(path: string): ClientFlags | null {
@@ -163,19 +166,32 @@ export function useClientFlags() {
   useEffect(() => {
     if (!apiClient) return;
     let cancelled = false;
-    const path = clientFlagsPath();
     const apply = (flags: ClientFlags) => {
       if (cancelled) return;
       setState((prev) =>
         prev.settled && prev.flags === flags ? prev : { flags, settled: true }
       );
     };
-    const cached = cachedClientFlags(path);
-    if (cached) {
-      apply(cached);
+    const load = () => {
+      if (cancelled) return;
+      const path = clientFlagsPath();
+      const cached = cachedClientFlags(path);
+      if (cached) {
+        apply(cached);
+      } else {
+        // A failure keeps the defaults (and is not cached, so the next mount retries).
+        fetchClientFlags(apiClient, path).then(apply, () =>
+          apply(DEFAULT_FLAGS)
+        );
+      }
+    };
+    // On a first visit, wait briefly for IP detection even if MarketProvider
+    // has already stored its default market.
+    const pending = waitForCountryDetection();
+    if (pending) {
+      void pending.then(load);
     } else {
-      // A failure keeps the defaults (and is not cached, so the next mount retries).
-      fetchClientFlags(apiClient, path).then(apply, () => apply(DEFAULT_FLAGS));
+      load();
     }
     return () => {
       cancelled = true;
