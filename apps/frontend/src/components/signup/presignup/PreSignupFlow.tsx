@@ -10,13 +10,10 @@ import {
   Box,
   Button,
   ButtonBase,
-  Checkbox,
   Container,
   FormControl,
-  FormControlLabel,
   IconButton,
   InputLabel,
-  Link,
   MenuItem,
   Paper,
   Select,
@@ -26,6 +23,7 @@ import {
 } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import SignupConsentNotice from '../../auth/SignupConsentNotice';
 import { useNavigate } from 'react-router-dom';
 import { useMarket } from '../../../contexts/MarketContext';
 import { useSessionAuth } from '../../../contexts/SessionAuthContext';
@@ -212,7 +210,6 @@ export const PreSignupFlow: React.FC<Props> = ({
   }));
   const [nameError, setNameError] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
-  const [termsError, setTermsError] = useState(false);
   const [referralOpen, setReferralOpen] = useState(
     Boolean(initialChoice.referralCode)
   );
@@ -290,6 +287,8 @@ export const PreSignupFlow: React.FC<Props> = ({
         });
         if (res.draftId && res.draftId !== choice.draftId) {
           setChoice((prev) => ({ ...prev, ...override, draftId: res.draftId }));
+        } else if (override?.acceptedTerms) {
+          setChoice((prev) => ({ ...prev, acceptedTerms: true }));
         }
         return res.draftId;
       } catch {
@@ -431,21 +430,12 @@ export const PreSignupFlow: React.FC<Props> = ({
   };
 
   const handleBeforeSocialStart = async (): Promise<string | null> => {
-    if (!choice.acceptedTerms) {
-      setTermsError(true);
-      return null;
-    }
-    setTermsError(false);
+    savePresignup({ ...choice, acceptedTerms: true, stage: 'account' });
     const id = await syncServerDraft({ acceptedTerms: true });
     return id ?? '';
   };
 
   const handleStartManual = async () => {
-    if (!choice.acceptedTerms) {
-      setTermsError(true);
-      return;
-    }
-    setTermsError(false);
     setManualError(null);
     await syncServerDraft({ acceptedTerms: true });
     setStage('manualIdentifier');
@@ -1099,45 +1089,6 @@ export const PreSignupFlow: React.FC<Props> = ({
                 <Box sx={{ mb: 2 }}>{countrySelect}</Box>
               )}
 
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={Boolean(choice.acceptedTerms)}
-                    onChange={(e) => {
-                      setChoice((c) => ({
-                        ...c,
-                        acceptedTerms: e.target.checked,
-                      }));
-                      if (e.target.checked) setTermsError(false);
-                    }}
-                    inputProps={{
-                      'data-testid': 'presignup-terms-checkbox',
-                    } as React.InputHTMLAttributes<HTMLInputElement>}
-                  />
-                }
-                label={
-                  <Typography variant="body2" color="text.secondary">
-                    {t('presignup.agreePrefix', 'I agree to the')}{' '}
-                    <Link href="/terms" target="_blank" rel="noopener">
-                      {t('presignup.termsLink', 'Terms')}
-                    </Link>{' '}
-                    {t('presignup.and', 'and')}{' '}
-                    <Link href="/privacy" target="_blank" rel="noopener">
-                      {t('presignup.privacyLink', 'Privacy Policy')}
-                    </Link>
-                  </Typography>
-                }
-                sx={{ mb: termsError ? 0.5 : 2, alignItems: 'flex-start' }}
-              />
-              {termsError && (
-                <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
-                  {t(
-                    'presignup.termsRequired',
-                    'Please accept the Terms and Privacy Policy to continue.'
-                  )}
-                </Alert>
-              )}
-
               <SocialAuthButtons
                 surface="signup"
                 intent={intentForChoice(choice)}
@@ -1162,6 +1113,8 @@ export const PreSignupFlow: React.FC<Props> = ({
               >
                 {t('presignup.emailPhone', 'Continue with email or phone')}
               </Button>
+
+              <SignupConsentNotice />
 
               {!seller && !agent && referralDisclosure}
 

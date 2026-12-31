@@ -13813,6 +13813,16 @@
     "replaceFailed": "Couldn’t replace this photo. Please try again."
   },
   "presignup": {
+    "roleBuy": "Buy or rent",
+    "roleDeliver": "Deliver and earn",
+    "roleSell": "Sell",
+    "actRentals": "Item rentals",
+    "actRentalsSub": "Cars, equipment, event gear",
+    "actRestaurant": "Restaurant or meals",
+    "actRestaurantSub": "Prepared food and takeaway",
+    "actStore": "Store items",
+    "actStoreSub": "Products, fashion, electronics, groceries",
+    "haveAccount": "Already have an account?",
     "roleTitle": "What would you like to do?",
     "roleSubtitle": "Choose an option to get started.",
     "buy": "Buy or rent",

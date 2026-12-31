@@ -86,7 +86,8 @@ function submitSignup(container: HTMLElement) {
 }
 
 function acceptTerms() {
-  fireEvent.click(screen.getByRole('checkbox'));
+  expect(screen.queryByRole('checkbox')).toBeNull();
+  expect(screen.getByTestId('signup-consent-notice')).toBeTruthy();
 }
 
 describe('SocialAuthResultPage', () => {
