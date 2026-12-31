@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
 import type { BusinessFocus } from '../../../types/businessFocus';
+import { BusinessChoiceCard } from './BusinessChoiceCard';
 
 const OPTIONS: Array<{ id: BusinessFocus; icon: string; key: string }> = [
   { id: 'sell_items', icon: 'storefront-outline', key: 'sell' },
@@ -24,7 +24,7 @@ type Props = {
 /** "What does your business do?" — asked once, before the first tailored Home. */
 export function BusinessFocusChoice({ initial, saving, error, onContinue }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
+  const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   // Follows the pre-selection (it can change once the catalog counts load) until the user taps.
   const [touched, setTouched] = useState<BusinessFocus | null>(null);
@@ -45,41 +45,16 @@ export function BusinessFocusChoice({ initial, saving, error, onContinue }: Prop
         {OPTIONS.map((opt) => {
           const selected = picked === opt.id;
           return (
-            <Pressable
+            <BusinessChoiceCard
               key={opt.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
-              testID={`business-focus-choice-${opt.id}`}
+              icon={opt.icon}
+              title={t(`business.focus.choice.${opt.key}Title`)}
+              description={t(`business.focus.choice.${opt.key}Body`)}
+              selected={selected}
               disabled={saving}
               onPress={() => setTouched(opt.id)}
-              style={[
-                styles.option,
-                {
-                  ...swiftRadius.card,
-                  borderColor: selected ? colors.primary.main : colors.divider,
-                  borderWidth: selected ? 2 : 1,
-                  backgroundColor: selected ? colors.primaryTint : colors.surface,
-                  padding: selected ? spacing.md - 1 : spacing.md,
-                },
-              ]}
-            >
-              <View style={[styles.icon, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.icon }]}>
-                <MaterialCommunityIcons name={opt.icon as never} size={24} color={colors.primary.main} />
-              </View>
-              <View style={styles.flex}>
-                <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
-                  {t(`business.focus.choice.${opt.key}Title`)}
-                </Text>
-                <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginTop: 4 }}>
-                  {t(`business.focus.choice.${opt.key}Body`)}
-                </Text>
-              </View>
-              <MaterialCommunityIcons
-                name={selected ? 'radiobox-marked' : 'radiobox-blank'}
-                size={24}
-                color={selected ? colors.primary.main : colors.text.disabled}
-              />
-            </Pressable>
+              testID={`business-focus-choice-${opt.id}`}
+            />
           );
         })}
       </ScrollView>
@@ -112,6 +87,4 @@ export function BusinessFocusChoice({ initial, saving, error, onContinue }: Prop
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   title: { fontWeight: '700' },
-  option: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
-  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,3 +1,5 @@
+import { getProfileMeEpoch, recordBusinessOnboardingFocus } from './dashboardDataCache';
+import { needsBusinessFocusChoice } from './businessHomeMode';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   clearDashboardDataCache,
@@ -148,5 +150,61 @@ describe('dashboardDataCache', () => {
     markVerificationStatusOutdated();
     clearDashboardDataCache();
     expect(isVerificationStatusOutdated()).toBe(false);
+  });
+});
+
+describe('business onboarding focus cache', () => {
+  it.each([
+    [['store'], 'sell_items'],
+    [['restaurant'], 'sell_items'],
+    [['store', 'restaurant'], 'sell_items'],
+    [['rentals'], 'rent_items'],
+    [['store', 'rentals'], 'both'],
+    [['restaurant', 'rentals'], 'both'],
+  ] as const)('derives %j as %s and never restores the unconfirmed prompt', (activities, expected) => {
+    const stale: ProfileMeCache = {
+      me: {
+        id: 'user-1',
+        business: { id: 'biz-1', main_interest: 'sell_items', main_interest_confirmed_at: null },
+      } as MeUser,
+      auth0User: undefined,
+    };
+    setProfileMeCache(stale);
+    const epoch = getProfileMeEpoch();
+    recordBusinessOnboardingFocus('biz-1', activities);
+    expect(getProfileMeCache()).toBeNull();
+    expect(getProfileMeEpoch()).toBeGreaterThan(epoch);
+
+    setProfileMeCache(stale);
+    const business = getProfileMeCache()?.value.me.business;
+    expect(business?.main_interest).toBe(expected);
+    expect(needsBusinessFocusChoice(business)).toBe(false);
+  });
+
+  it('keeps a later confirmed choice and clears onboarding data on logout', () => {
+    recordBusinessOnboardingFocus('biz-1', ['rentals']);
+    const later: ProfileMeCache = {
+      me: {
+        id: 'user-1',
+        business: {
+          id: 'biz-1',
+          main_interest: 'sell_items',
+          main_interest_confirmed_at: '2026-12-31T20:00:00Z',
+        },
+      } as MeUser,
+      auth0User: undefined,
+    };
+    setProfileMeCache(later);
+    expect(getProfileMeCache()?.value.me.business?.main_interest).toBe('sell_items');
+
+    clearDashboardDataCache();
+    setProfileMeCache({
+      ...later,
+      me: {
+        ...later.me,
+        business: { ...later.me.business, main_interest_confirmed_at: null },
+      },
+    });
+    expect(needsBusinessFocusChoice(getProfileMeCache()?.value.me.business)).toBe(true);
   });
 });
