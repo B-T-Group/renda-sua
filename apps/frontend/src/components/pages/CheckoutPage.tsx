@@ -43,6 +43,7 @@ import { useApiClient } from '../../hooks/useApiClient';
 import { useCheckout } from '../../hooks/useCheckout';
 import { useCheckoutPreflight } from '../../hooks/useCheckoutPreflight';
 import { CashAtPickupPaymentSelector } from '../checkout/CashAtPickupPaymentSelector';
+import { CashAtDeliveryPaymentSelector } from '../checkout/CashAtDeliveryPaymentSelector';
 import {
   type CheckoutPaymentMethodChoice,
   findCashPickupBlocker,
@@ -963,6 +964,21 @@ const CheckoutPage: React.FC = () => {
   const cashOnlyMarket = checkoutPreflight?.cash_only_market === true;
   const hasActiveOnlineRail = checkoutPreflight?.has_active_online_rail !== false;
   const cashAtPickupEligible = checkoutPreflight?.cash_at_pickup_eligible === true;
+  const firstPreflightGroup = checkoutPreflight?.groups?.[0];
+  const cashAtDeliveryEligible =
+    checkoutPreflight?.cash_at_delivery_eligible === true ||
+    firstPreflightGroup?.cash_at_delivery_eligible === true;
+  const cashAtDeliveryMaxExceeded =
+    checkoutPreflight?.cash_at_delivery_max_exceeded === true ||
+    firstPreflightGroup?.cash_at_delivery_max_exceeded === true;
+  const cashAtDeliveryMaxOrderAmount =
+    checkoutPreflight?.cash_at_delivery_max_order_amount ??
+    firstPreflightGroup?.cash_at_delivery_max_order_amount ??
+    null;
+  const cashAtDeliveryActive =
+    fulfillment === 'delivery' &&
+    cashAtDeliveryEligible &&
+    selectedPaymentMethod === 'cash_at_delivery';
   const effectivePaymentMethod = resolveCheckoutPaymentMethodChoice({
     fulfillment,
     selected: selectedPaymentMethod,
@@ -1405,7 +1421,11 @@ const CheckoutPage: React.FC = () => {
         paymentPhoneId,
         eatIn && isPickup && eatInAvailable,
         ageConfirmationRequired && ageConfirmed,
-        isPickup ? effectivePaymentMethod : 'online'
+        isPickup
+          ? effectivePaymentMethod
+          : cashAtDeliveryActive
+          ? 'cash_at_delivery'
+          : 'online'
       );
 
       if (isPickup) {
@@ -1415,8 +1435,10 @@ const CheckoutPage: React.FC = () => {
         });
       }
 
-      const isCashAtPickupSubmit = isPickup && effectivePaymentMethod === 'cash_at_pickup';
-      if (!isCashAtPickupSubmit) {
+      const isCashSubmit =
+        (isPickup && effectivePaymentMethod === 'cash_at_pickup') ||
+        cashAtDeliveryActive;
+      if (!isCashSubmit) {
         // Stripe-currency single order: redirect to hosted Checkout.
         const redirected = await maybeRedirectToStripeCheckout(orders);
         if (redirected) return;
@@ -1425,7 +1447,7 @@ const CheckoutPage: React.FC = () => {
       // Navigate on the create response (authoritative), not the possibly stale preflight.
       const createdPayAfter = resolveCreatedPayAfter(orders);
       const momoAwaiting =
-        !isCashAtPickupSubmit &&
+        !isCashSubmit &&
         checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
         !createdPayAfter &&
         paymentTiming === 'pay_now' &&
@@ -1980,6 +2002,21 @@ const CheckoutPage: React.FC = () => {
               <Typography variant="h6" sx={{ mb: 3 }}>
                 {t('checkout.paymentInformation', 'Payment Information')}
               </Typography>
+
+              {/* Cash at Delivery / Online selector on Delivery when internal agent available */}
+              {fulfillment === 'delivery' && (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded) ? (
+                <CashAtDeliveryPaymentSelector
+                  value={cashAtDeliveryActive ? 'cash_at_delivery' : 'online'}
+                  onChange={setSelectedPaymentMethod}
+                  eligible={cashAtDeliveryEligible}
+                  maxExceeded={cashAtDeliveryMaxExceeded}
+                  maxOrderAmount={cashAtDeliveryMaxOrderAmount}
+                  currency={preflightGroups[0]?.currency}
+                  hasActiveOnlineRail={hasActiveOnlineRail}
+                  onlineMethod={checkoutPreflight?.checkout_method}
+                  disabled={checkoutLoading || isCheckoutInProgress}
+                />
+              ) : null}
 
               {/* Cash at Pickup / Online selector on Store Pickup & Eat-In */}
               {fulfillment === 'pickup' && (cashAtPickupEligible || cashOnlyMarket || cashPickupBlocker) ? (

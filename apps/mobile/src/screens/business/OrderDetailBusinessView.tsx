@@ -1,4 +1,5 @@
 import { isEatInOrder } from '../../utils/orderTable';
+import { CashAtDeliveryMerchantCard } from '../../components/business/CashAtDeliveryMerchantCard';
 import { useCallback, useState, type ComponentProps } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -193,6 +194,7 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           />
         }
       >
+        <CashAtDeliveryMerchantCard order={order as any} onUpdated={() => { void refetch(); }} />
         <OrderArrivedBanner order={order} />
         <BusinessOrderHeroCard order={order} locale={locale} onRefetch={() => void refetch()} />
         <BusinessOrderTimingCard order={order} locale={locale} />

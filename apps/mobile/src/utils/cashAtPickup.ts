@@ -43,6 +43,13 @@ export function resolveEffectivePaymentMethod(params: {
   selectedMethod: CheckoutPaymentMethod;
 }): CheckoutPaymentMethod {
   const { fulfillment, config, selectedMethod } = params;
+  if (fulfillment === 'delivery') {
+    if (selectedMethod === 'cash_at_delivery') {
+      if (config && config.cash_at_delivery_eligible === false) return 'online';
+      return 'cash_at_delivery';
+    }
+    return 'online';
+  }
   if (fulfillment !== 'pickup') return 'online';
   if (config?.cash_only_market) return 'cash_at_pickup';
   if (selectedMethod === 'cash_at_pickup') {

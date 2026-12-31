@@ -14,7 +14,7 @@ export interface CheckoutPreflightRequest {
   delivery_address_id?: string;
   fulfillment_method?: 'delivery' | 'pickup';
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
-  payment_method?: 'online' | 'cash_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup' | 'cash_at_delivery';
   phone_number?: string;
   mobile_payment_phone_id?: string;
   /** ISO 3166-1 alpha-2 billing country of the payer. */
@@ -73,6 +73,10 @@ export interface CheckoutPreflightGroup {
   pay_after_merchant_confirm_eligible?: boolean;
   cash_at_pickup_eligible?: boolean;
   cash_at_pickup_active?: boolean;
+  cash_at_delivery_eligible?: boolean;
+  cash_at_delivery_active?: boolean;
+  cash_at_delivery_max_order_amount?: number | null;
+  cash_at_delivery_max_exceeded?: boolean;
   cash_only_market?: boolean;
   has_active_online_rail?: boolean;
   max_cash_order_amount?: number | null;
@@ -105,6 +109,10 @@ export interface CheckoutPreflightResult {
   requires_age_confirmation?: boolean;
   cash_at_pickup_eligible?: boolean;
   cash_at_pickup_active?: boolean;
+  cash_at_delivery_eligible?: boolean;
+  cash_at_delivery_active?: boolean;
+  cash_at_delivery_max_order_amount?: number | null;
+  cash_at_delivery_max_exceeded?: boolean;
   cash_only_market?: boolean;
   has_active_online_rail?: boolean;
   max_cash_order_amount?: number | null;

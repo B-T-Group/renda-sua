@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useAccountInfo } from '../../../hooks';
 import { useApiClient } from '../../../hooks/useApiClient';
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
+import { CashAtDeliveryOrderCard } from '../CashAtDeliveryOrderCard';
 import type { OrderData } from '../../../hooks/useOrderById';
 import { resolveUsesLegacyPin } from '../../../utils/deliveryConfirmationUi';
 import { buildDeliveryOrderViewModel } from '../model/buildDeliveryOrderViewModel';
@@ -132,6 +133,7 @@ export const DeliveryOrderDetails: React.FC<DeliveryOrderDetailsProps> = ({
 
   return (
     <Box>
+      <CashAtDeliveryOrderCard order={order as any} role="agent" onUpdated={onRefresh} />
       <AgentOrderKeyFacts
         order={order}
         statusLabel={vm.statusMessage}

@@ -19,7 +19,7 @@ export function isCashOrderForMmPhoneGate(
   if (!order) return false;
   const method = String(order.payment_method ?? '').trim().toLowerCase();
   const source = String(order.payment_source ?? '').trim().toLowerCase();
-  return method === 'cash_at_pickup' || method === 'cash' || source === 'cash';
+  return method === 'cash_at_pickup' || method === 'cash_at_delivery' || method === 'cash' || source === 'cash';
 }
 
 export function orderNeedsMmPhoneBeforeConfirm(

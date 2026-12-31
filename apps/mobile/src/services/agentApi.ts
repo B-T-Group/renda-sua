@@ -1,3 +1,33 @@
+export interface AgentCashBalanceItem {
+  agent_id: string;
+  currency: string;
+  owed_balance: number;
+  owed_limit: number;
+  blocked: boolean;
+  reimbursement_due: number;
+  updated_at: string | null;
+}
+
+export interface AgentCashLedgerEntryItem {
+  id: string;
+  agent_id: string;
+  order_id: string | null;
+  currency: string;
+  entry_type: string;
+  amount: number;
+  reference: string | null;
+  notes: string | null;
+  created_at: string;
+  order?: { id: string; order_number: string } | null;
+}
+
+export interface AgentCashLedgerResponse {
+  success: boolean;
+  is_internal: boolean;
+  balances: AgentCashBalanceItem[];
+  entries: AgentCashLedgerEntryItem[];
+}
+
 import { activeSignupLanguage } from '../utils/signupLanguage';
 /**
  * Appels API côté agent – utilise apiClient (fetch + Bearer).
@@ -526,6 +556,23 @@ const orders = {
 
   markDelivered: (orderId: string): Promise<OrderActionResponse> =>
     api.post<OrderActionResponse>(`/orders/${orderId}/mark-delivered`, {}),
+
+  confirmMerchantCashPaidByAgent: (orderId: string): Promise<any> =>
+    api.post(`/orders/${orderId}/cash-delivery/agent-confirm-merchant-paid`, {}),
+
+  confirmMerchantCashReceived: (orderId: string): Promise<any> =>
+    api.post(`/orders/${orderId}/cash-delivery/merchant-confirm-cash-received`, {}),
+
+  collectClientCashAndCompleteDelivery: (orderId: string, notes?: string): Promise<any> =>
+    api.post(`/orders/${orderId}/cash-delivery/collect-and-complete`, { notes }),
+
+  getAgentCashLedger: (currency?: string, limit = 20): Promise<AgentCashLedgerResponse> => {
+    const qs = new URLSearchParams();
+    if (currency) qs.set('currency', currency);
+    if (limit) qs.set('limit', String(limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return api.get<AgentCashLedgerResponse>(`/agents/me/cash-ledger${suffix}`);
+  },
 
   getDeliveryConfirmation: (orderId: string): Promise<DeliveryConfirmationState> =>
     api.get<DeliveryConfirmationState>(`/orders/${orderId}/delivery-confirmation`),

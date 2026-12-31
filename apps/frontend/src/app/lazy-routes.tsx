@@ -171,6 +171,10 @@ export const BusinessRefundRequestsPage = lazy(() =>
 export const DeliveryConfirmPage = lazy(() =>
   import('../components/pages/DeliveryConfirmPage')
 );
+export const AdminCashDeliveryPage = lazy(() =>
+  import('../components/pages/admin/AdminCashDeliveryPage')
+);
+
 export const AdminDeliveryDisputesPage = lazy(() =>
   import('../components/pages/AdminDeliveryDisputesPage')
 );
