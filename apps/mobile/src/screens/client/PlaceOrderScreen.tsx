@@ -169,7 +169,7 @@ function unitPrice(item: CatalogInventoryItem, variantId: string | null): number
 }
 
 export default function PlaceOrderScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, typography, borderRadius, spacing } = useTheme();
   const keyboardVerticalOffset = useKeyboardVerticalOffset();
   const navigation = useNavigation<NativeStackNavigationProp<ClientRootStackParamList>>();
@@ -1415,7 +1415,8 @@ export default function PlaceOrderScreen() {
     etaLine: checkoutEtaLine(
       preflightConfig?.estimated_ready_at,
       preflightConfig?.estimated_fulfill_by,
-      (eta) => t('client.placeOrder.deliveryWindow.asapEta', 'Usually ready {{eta}}', { eta })
+      (eta) => t('client.placeOrder.deliveryWindow.asapEta', 'Usually ready {{eta}}', { eta }),
+      i18n.language
     ),
     missingLabel: t('client.placeOrder.deliveryWindow.pickSlot', 'Select a time slot'),
   });
@@ -2199,7 +2200,7 @@ export default function PlaceOrderScreen() {
               </GuidedCheckoutCard>
             ) : null}
 
-            {fulfillmentConfirmed && preflightConfig ? (
+            {fulfillmentConfirmed && preflightConfig && !cashAtPickupActive ? (
               <>
                 <View
                   style={[
