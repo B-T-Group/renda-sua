@@ -1,5 +1,5 @@
 import { HttpException } from '@nestjs/common';
-import { PhoneRequiredService } from './phone-required.service';
+import { assertOrderPurchasePhone, PhoneRequiredService } from './phone-required.service';
 
 function service(query: jest.Mock, enabledCountries: string[] = ['CA', 'US']) {
   return new PhoneRequiredService(
@@ -60,3 +60,31 @@ describe('PhoneRequiredService', () => {
 });
 
 void HttpException;
+
+describe('assertOrderPurchasePhone', () => {
+  it.each(['credit_card', 'wallet', 'cash'])(
+    'does not require a phone for %s orders',
+    (paymentSource) => {
+      expect(() =>
+        assertOrderPurchasePhone({ paymentSource, profilePhone: null, paymentPhone: '' })
+      ).not.toThrow();
+    }
+  );
+
+  it('requires a phone for Mobile Money orders', () => {
+    expect(() =>
+      assertOrderPurchasePhone({
+        paymentSource: 'mobile_payment',
+        profilePhone: null,
+        paymentPhone: '',
+      })
+    ).toThrow(HttpException);
+    expect(() =>
+      assertOrderPurchasePhone({
+        paymentSource: 'mobile_payment',
+        profilePhone: '+237670000000',
+        paymentPhone: '+237670000000',
+      })
+    ).not.toThrow();
+  });
+});

@@ -555,6 +555,16 @@ function App() {
               }
             />
 
+            {/* Legacy business dashboard links from earlier signups and referrals */}
+            <Route
+              path="/business/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Navigate to="/app" replace />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Smart dashboard route */}
             <Route
               path="/dashboard"

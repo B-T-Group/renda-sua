@@ -1,4 +1,3 @@
-import { PhoneRequiredService } from '../users/phone-required.service';
 import { Module, forwardRef } from '@nestjs/common';
 import { AgentContractsModule } from '../agent-contracts/agent-contracts.module';
 import { AdminModule } from '../admin/admin.module';
@@ -164,7 +163,6 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
   ],
   providers: [
     OrdersService,
-    PhoneRequiredService,
     BusinessOrderSalesService,
     OrderReorderService,
     OrderStatusService,

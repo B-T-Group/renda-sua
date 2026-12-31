@@ -195,9 +195,7 @@ describe('SocialAuthResultPage', () => {
     openResult('error', '&returnTo=%2Fbusiness%2Fdashboard');
     mockAuthenticated = true;
     render(<App />);
-    expect((await screen.findByTestId('location')).textContent).toBe(
-      '/business/dashboard'
-    );
+    expect((await screen.findByTestId('location')).textContent).toBe('/app');
     expect(screen.queryByText('Sign-in could not be completed')).toBeNull();
   });
 
@@ -227,5 +225,23 @@ describe('SocialAuthResultPage', () => {
     submitSignup(view.container);
     expect((await screen.findByTestId('location')).textContent).toBe('/app');
     expect(mockPost).toHaveBeenCalledTimes(2);
+  });
+  it('sends a legacy business social sign-in destination to the app', async () => {
+    openResult(
+      'signed_in',
+      '&returnTo=' + encodeURIComponent('/business/dashboard/')
+    );
+    mockAuthenticated = true;
+    render(<App />);
+    expect((await screen.findByTestId('location')).textContent).toBe('/app');
+  });
+
+  it('keeps existing business dashboard subpages as social destinations', async () => {
+    openResult('signed_in', '&returnTo=%2Fbusiness%2Fdashboard%2Ftodo');
+    mockAuthenticated = true;
+    render(<App />);
+    expect((await screen.findByTestId('location')).textContent).toBe(
+      '/business/dashboard/todo'
+    );
   });
 });
