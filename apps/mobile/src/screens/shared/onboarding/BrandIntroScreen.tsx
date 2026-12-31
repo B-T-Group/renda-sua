@@ -14,6 +14,12 @@ import { ParallaxLayer } from '../../../components/ftue/FtuePager';
 import { useSettleIn } from '../../../components/ftue/moments/primitives';
 import { BRAND_INTRO_WHO, type BrandIntroAudience } from '../../../constants/brandIntro';
 import {
+  trackWelcomeLanguage,
+  trackWelcomeOption,
+  useWelcomeView,
+  type WelcomeOption,
+} from '../../../utils/welcomeAnalytics';
+import {
   loadFirstLaunchWelcome,
   markFirstLaunchWelcomeSeen,
   peekFirstLaunchWelcome,
@@ -57,13 +63,13 @@ function IconTile({ icon, accent, size }: { icon: string; accent?: boolean; size
   );
 }
 
-function Hero({ height, topInset, compact, reduced }: { height: number; topInset: number; compact: boolean; reduced: boolean }) {
+function Hero({ height, topInset, compact, reduced, onHowItWorks }: { height: number; topInset: number; compact: boolean; reduced: boolean; onHowItWorks: () => void }) {
   return (
     <View style={[styles.hero, { height }]}>
       <View style={[styles.orbit, styles.orbitA]} />
       <View style={[styles.orbit, styles.orbitB]} />
       <ParallaxLayer depth={0.28} style={[styles.heroInner, { paddingTop: topInset }]}>
-        <WelcomeStoryCarousel compact={compact} reduced={reduced} />
+        <WelcomeStoryCarousel compact={compact} reduced={reduced} onHowItWorks={onHowItWorks} />
       </ParallaxLayer>
     </View>
   );
@@ -169,6 +175,15 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
       active = false;
     };
   }, [signedIn]);
+  useWelcomeView(firstLaunch, i18n?.language);
+  const trackOption = (option: WelcomeOption) => {
+    if (firstLaunch !== null) {
+      trackWelcomeOption(option, firstLaunch, i18n?.language);
+      return;
+    }
+    const language = i18n?.language;
+    void loadFirstLaunchWelcome().then((first) => trackWelcomeOption(option, first, language));
+  };
   const compact = height < COMPACT_HEIGHT;
   const roomy = height >= ROOMY_HEIGHT;
   const topInset = insets.top + 52;
@@ -178,6 +193,7 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
     <View style={[styles.root, { backgroundColor: colors.surface }]} testID="brand-intro">
       <View style={styles.slide} testID="brand-intro-page-who">
         <Hero
+          onHowItWorks={() => trackOption('how_it_works')}
           height={hero}
           topInset={topInset - (compact ? 8 : 0)}
           compact={compact}
@@ -200,7 +216,14 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
             roomy={roomy}
             active
             reduced={reduced}
-            onSelectAudience={onSelectAudience}
+            onSelectAudience={
+              onSelectAudience
+                ? (audience) => {
+                    trackOption(audience);
+                    onSelectAudience(audience);
+                  }
+                : undefined
+            }
             firstLaunch={firstLaunch}
           />
         </ScrollView>
@@ -220,10 +243,10 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
               <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
             </Pressable>
           ) : null}
-          <LanguageFlagToggle emphasized={firstLaunch === true} />
+          <LanguageFlagToggle emphasized={firstLaunch === true} onLanguageChange={trackWelcomeLanguage} />
         </View>
         {!onBack && !signedIn ? (
-          <Pressable onPress={onLogin} hitSlop={12} accessibilityRole="button" testID="intent-login">
+          <Pressable onPress={() => { trackOption('log_in'); onLogin(); }} hitSlop={12} accessibilityRole="button" testID="intent-login">
             <Text style={[styles.skip, { color: '#FFFFFF' }]}>
               {t('ftue.brandIntro.logIn', isFr ? 'Se connecter' : 'Log in')}
             </Text>
@@ -245,7 +268,10 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
         >
           <Pressable
             accessibilityRole="link"
-            onPress={onSkip}
+            onPress={() => {
+              trackOption('browse_first');
+              onSkip();
+            }}
             testID="brand-intro-skip"
             style={styles.login}
             hitSlop={8}

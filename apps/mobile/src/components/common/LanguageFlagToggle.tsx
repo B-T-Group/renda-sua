@@ -9,6 +9,7 @@ export interface LanguageFlagToggleProps {
   style?: StyleProp<ViewStyle>;
   /** Mild emphasis on the first welcome screen. */
   emphasized?: boolean;
+  onLanguageChange?: (from: string, to: string) => void;
 }
 
 /**
@@ -20,6 +21,7 @@ export interface LanguageFlagToggleProps {
 export function LanguageFlagToggle({
   style,
   emphasized = false,
+  onLanguageChange,
 }: LanguageFlagToggleProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing, borderRadius, shadows } = useTheme();
@@ -58,7 +60,10 @@ export function LanguageFlagToggle({
           <Pressable
             key={lang.code}
             onPress={() => {
-              if (!selected && !switching) void handleSelect(lang.code);
+              if (!selected && !switching) {
+                onLanguageChange?.(currentLanguage ?? '', lang.code);
+                void handleSelect(lang.code);
+              }
             }}
             accessibilityRole="button"
             accessibilityLabel={lang.name}
