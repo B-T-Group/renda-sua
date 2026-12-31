@@ -48,6 +48,15 @@ import { FirstPaidOrderMomoCard } from '../business/home/FirstPaidOrderMomoCard'
 import { OptionalIdVerificationCard } from '../business/home/OptionalIdVerificationCard';
 import { resolveDashboardSetupState } from '../../utils/businessDashboardSetup';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
+import {
+  FinishStoreSetupBanner,
+  FinishStoreSetupDialog,
+} from '../business/location-setup/FinishStoreSetupDialog';
+import { useApiClient } from '../../hooks/useApiClient';
+import {
+  fetchStoreSetupStatus,
+  type StoreSetupStatus,
+} from '../../utils/signupDraftApi';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
 import { BusinessSellingTipsCard } from '../business/home/BusinessSellingTipsCard';
@@ -88,6 +97,21 @@ const BusinessDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { profile, loading: profileLoading } = useUserProfileContext();
   const businessId = profile?.business?.id;
+  const apiClient = useApiClient();
+  const [storeSetupStatus, setStoreSetupStatus] = useState<StoreSetupStatus | null>(null);
+  const [finishStoreOpen, setFinishStoreOpen] = useState(false);
+  useEffect(() => {
+    if (!businessId) return;
+    let active = true;
+    void fetchStoreSetupStatus(apiClient)
+      .then((res) => {
+        if (active) setStoreSetupStatus(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [apiClient, businessId]);
   const {
     aggregates,
     loading: aggregatesLoading,
@@ -414,7 +438,7 @@ const BusinessDashboard: React.FC = () => {
     return (
       <Container maxWidth="sm" sx={{ mt: 4, mb: 4, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress />
-      </Container>
+      {storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupDialog open={finishStoreOpen} status={storeSetupStatus} onClose={() => setFinishStoreOpen(false)} onCompleted={() => { setFinishStoreOpen(false); setStoreSetupStatus((prev) => (prev ? { ...prev, completed: true } : prev)); }} />) : null}</Container>
     );
   }
   if (!profile?.business) {
@@ -680,7 +704,7 @@ const BusinessDashboard: React.FC = () => {
           data-testid="home-two-column"
           sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: 2, alignItems: 'start' }}
         >
-          <Box sx={{ minWidth: 0 }}>{tabViews}</Box>
+          <Box sx={{ minWidth: 0 }}>{storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} />) : null}{tabViews}</Box>
           <Box data-testid="home-side-column" sx={{ minWidth: 0 }}>
             {firstLoad ? (
               <BusinessHomeSideSkeleton testId="home-side-loading" />
@@ -691,7 +715,7 @@ const BusinessDashboard: React.FC = () => {
         </Box>
       ) : (
         <>
-          {!firstLoad && boostNudge ? boostNode : null}
+          {storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} />) : null}{!firstLoad && boostNudge ? boostNode : null}
           {tabViews}
           {!firstLoad ? (
             <>

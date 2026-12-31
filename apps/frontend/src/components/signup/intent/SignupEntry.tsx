@@ -4,23 +4,21 @@ import { loadSignupDraft } from '../wizard/useSignupDraft';
 import { SignupWizard } from '../wizard/SignupWizard';
 import PreSignupFlow from '../presignup/PreSignupFlow';
 import {
-  loadPresignup,
   intentForChoice,
+  loadPresignup,
   resolveDeepLink,
   savePresignup,
   type PresignupChoice,
+  type PresignupStage,
 } from '../presignup/presignupStorage';
 
-const EMPTY: PresignupChoice = { role: 'client', activities: [], businessName: '', referralCode: '' };
+const EMPTY: PresignupChoice = {
+  role: 'client',
+  activities: [],
+  businessName: '',
+  referralCode: '',
+};
 
-/**
- * `/signup` front door: the redesigned pre-signup flow.
- * - No intent: the welcome screen ("Your market, in one app.") is step 1; its cards are the role choice.
- * - Sell: "What do you offer?" (multi-select), then the business name, then "Create your account".
- * - Buy or rent / Deliver and earn: straight to "Create your account".
- * - Deep links with a specific intent skip ahead with the choice preselected; `intent=business` opens the activities step.
- * - "Continue with email or phone" opens the existing signup form (`?start=details`) with the choices prefilled.
- */
 export const SignupEntry: React.FC = () => {
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
@@ -28,40 +26,64 @@ export const SignupEntry: React.FC = () => {
   const deepLink = useMemo(() => resolveDeepLink(intentRaw), [intentRaw]);
   const startDetails = search.get('start') === 'details';
   const backToAccount = search.get('step') === 'account';
-  const hasDraft = useMemo(() => loadSignupDraft() !== null, []);
+  const hasLegacyDraft = useMemo(() => loadSignupDraft() !== null, []);
   const stored = loadPresignup();
 
-  const initial = useMemo((): { stage: 'role' | 'activities' | 'businessName' | 'account'; choice: PresignupChoice } => {
-    if (backToAccount && stored) return { stage: 'account', choice: stored };
+  const initial = useMemo((): {
+    stage: PresignupStage;
+    choice: PresignupChoice;
+    resumeDraft: PresignupChoice | null;
+  } => {
+    if (backToAccount && stored) {
+      return { stage: 'account', choice: stored, resumeDraft: null };
+    }
     if (deepLink?.kind === 'seller') {
-      return { stage: 'activities', choice: { ...(stored ?? EMPTY), role: 'business' } };
+      return {
+        stage: 'activities',
+        choice: { ...(stored ?? EMPTY), role: 'business' },
+        resumeDraft: null,
+      };
     }
     if (deepLink?.kind === 'role') {
-      // A link that matches the activities already chosen (for example
-      // intent=business_sell after picking store + rentals) keeps the full selection.
       const keepStored =
         deepLink.role === 'business' &&
         stored?.role === 'business' &&
         stored.activities.length > 0 &&
-        intentForChoice(stored) === intentForChoice({ role: 'business', activities: deepLink.activities });
+        intentForChoice(stored) ===
+          intentForChoice({ role: 'business', activities: deepLink.activities });
       const choice: PresignupChoice = {
         ...(stored ?? EMPTY),
         role: deepLink.role,
         activities: keepStored ? stored?.activities ?? [] : deepLink.activities,
       };
-      if (deepLink.role !== 'business') return { stage: 'account', choice };
-      // Sellers coming from a specific link still give the business name before the account step.
-      return { stage: choice.businessName.trim() ? 'account' : 'businessName', choice };
+      if (deepLink.role === 'agent') {
+        return {
+          stage: choice.agentFocus ? 'account' : 'agentFocus',
+          choice,
+          resumeDraft: null,
+        };
+      }
+      if (deepLink.role !== 'business') {
+        return { stage: 'account', choice, resumeDraft: null };
+      }
+      if (!choice.businessName.trim()) {
+        return { stage: 'businessName', choice, resumeDraft: null };
+      }
+      if (!choice.storeLocation?.street?.trim()) {
+        return { stage: 'storeAddress', choice, resumeDraft: null };
+      }
+      return { stage: 'account', choice, resumeDraft: null };
     }
     if (stored) {
-      if (stored.role === 'business' && stored.activities.length === 0) return { stage: 'activities', choice: stored };
-      if (stored.role === 'business' && !stored.businessName.trim()) return { stage: 'businessName', choice: stored };
-      return { stage: 'account', choice: stored };
+      return { stage: 'role', choice: EMPTY, resumeDraft: stored };
     }
-    return { stage: 'role', choice: EMPTY };
+    return { stage: 'role', choice: EMPTY, resumeDraft: null };
   }, [deepLink, stored, backToAccount]);
 
-  const [emailFlow, setEmailFlow] = useState(startDetails || (hasDraft && !intentRaw && !stored));
+  const [emailFlow, setEmailFlow] = useState(
+    startDetails || (hasLegacyDraft && !intentRaw && !stored)
+  );
+
   const returnToWelcome = useCallback(() => {
     if (!search.get('intent') && !search.get('step')) return;
     const next = new URLSearchParams(search);
@@ -82,19 +104,26 @@ export const SignupEntry: React.FC = () => {
     [search, setSearch]
   );
 
-  if (emailFlow) return <SignupWizard onBackToAccount={() => {
-    const next = new URLSearchParams(search);
-    next.delete('start');
-    next.set('step', 'account');
-    setSearch(next, { replace: true });
-    setEmailFlow(false);
-  }} />;
+  if (emailFlow) {
+    return (
+      <SignupWizard
+        onBackToAccount={() => {
+          const next = new URLSearchParams(search);
+          next.delete('start');
+          next.set('step', 'account');
+          setSearch(next, { replace: true });
+          setEmailFlow(false);
+        }}
+      />
+    );
+  }
 
   return (
     <PreSignupFlow
       key={intentRaw || 'none'}
       initialStage={initial.stage}
       initialChoice={initial.choice}
+      resumeDraft={initial.resumeDraft}
       onEmailPhone={onEmailPhone}
       onReturnToWelcome={returnToWelcome}
       onSkip={() => navigate('/items')}
