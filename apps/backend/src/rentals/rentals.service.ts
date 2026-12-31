@@ -3032,7 +3032,10 @@ export class RentalsService {
     return id;
   }
 
-  private async assertBusinessStoreSetupCompleted(businessId: string): Promise<void> {
+  private async assertBusinessStoreSetupCompleted(
+    businessId: string,
+    locationId?: string
+  ): Promise<void> {
     const res = await this.hasuraSystemService.executeQuery<{
       business_locations: Array<{ id: string; store_setup_completed: boolean }>;
     }>(
@@ -3040,7 +3043,6 @@ export class RentalsService {
         business_locations(
           where: { business_id: { _eq: $businessId }, is_active: { _eq: true } }
           order_by: [{ is_primary: desc }, { created_at: asc }]
-          limit: 1
         ) {
           id
           store_setup_completed
@@ -3048,8 +3050,30 @@ export class RentalsService {
       }`,
       { businessId }
     );
-    const loc = res?.business_locations?.[0];
-    if (loc && loc.store_setup_completed === false) {
+    const locations = res?.business_locations ?? [];
+    if (locations.length === 0) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'STORE_SETUP_INCOMPLETE',
+          error: 'STORE_SETUP_INCOMPLETE',
+          message:
+            'Add your store address and complete the Finish your store checklist before publishing your first listing.',
+          missingLocation: true,
+          locationId: null,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const target = locationId
+      ? locations.find((l) => l.id === locationId)
+      : undefined;
+    const incomplete = target
+      ? target.store_setup_completed === false
+        ? target
+        : undefined
+      : locations.find((l) => l.store_setup_completed === false);
+    if (incomplete) {
       throw new HttpException(
         {
           success: false,
@@ -3057,7 +3081,7 @@ export class RentalsService {
           error: 'STORE_SETUP_INCOMPLETE',
           message:
             'Complete your Finish your store checklist before publishing your first listing.',
-          locationId: loc.id,
+          locationId: incomplete.id,
         },
         HttpStatus.BAD_REQUEST
       );
@@ -3082,7 +3106,7 @@ export class RentalsService {
         HttpStatus.BAD_REQUEST
       );
     }
-    await this.assertBusinessStoreSetupCompleted(businessId);
+    await this.assertBusinessStoreSetupCompleted(businessId, (listing as { business_location_id?: string }).business_location_id);
     await this.assertTakeHomePublish(listing, takeHomeAcknowledged);
     const result = await this.hasuraSystemService.executeMutation<{
       update_rental_location_listings: {

@@ -324,6 +324,7 @@ describe('v1 pilot listing and take-home gates', () => {
     s.requireBusinessId = jest.fn().mockResolvedValue('biz-1');
     s.hasuraSystemService = {
       executeQuery: jest.fn().mockResolvedValue({
+        business_locations: [{ id: 'loc-1', store_setup_completed: true }],
         rental_location_listings_by_pk: {
           deleted_at: null,
           moderation_status: 'draft',
