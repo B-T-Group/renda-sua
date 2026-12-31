@@ -1,3 +1,4 @@
+import { firstSignupLanguage, normalizeSignupLanguage, type SignupLanguage } from './signup-language.util';
 import {
   HttpException,
   HttpStatus,
@@ -64,6 +65,7 @@ export interface SocialProvidersStatus {
 
 interface WebStatePayload extends Record<string, unknown> {
   kind: 'web_state';
+  preferredLanguage?: SignupLanguage;
   provider: SocialProvider;
   intent?: string;
   referralCode?: string;
@@ -103,6 +105,7 @@ interface LinkTokenPayload extends Record<string, unknown> {
 
 interface FinishTokenPayload extends Record<string, unknown> {
   kind: 'finish';
+  preferredLanguage?: SignupLanguage;
   intent?: string;
   referralCode?: string;
   returnTo?: string;
@@ -280,6 +283,7 @@ export class SocialAuthService {
     returnTo?: string;
     surface?: string;
     draftId?: string;
+    preferredLanguage?: string;
   }): { authorizeUrl: string; codeVerifier: string } {
     this.assertProviderConfigured(input.provider);
     const auth0 = this.configService.get('auth0', { infer: true });
@@ -305,6 +309,9 @@ export class SocialAuthService {
         returnTo: safeReturnTo,
         surface: input.surface?.trim() || 'web',
         ...(input.draftId?.trim() ? { draftId: input.draftId.trim() } : {}),
+        ...(normalizeSignupLanguage(input.preferredLanguage)
+          ? { preferredLanguage: normalizeSignupLanguage(input.preferredLanguage) }
+          : {}),
       },
       this.getStateSecret(),
       STATE_TOKEN_TTL_SECONDS
@@ -422,6 +429,7 @@ export class SocialAuthService {
         referralCode: statePayload.referralCode,
         returnTo: statePayload.returnTo,
         draftId: statePayload.draftId,
+        preferredLanguage: statePayload.preferredLanguage,
         platform: 'web',
         surface: statePayload.surface || 'web',
       });
@@ -598,6 +606,7 @@ export class SocialAuthService {
       businessActivities: dto.businessActivities,
       referralCode: dto.referralCode,
       draftId: dto.draftId,
+      preferredLanguage: normalizeSignupLanguage(dto.preferred_language),
       platform,
       native: true,
       surface: dto.surface || 'mobile',
@@ -939,6 +948,11 @@ export class SocialAuthService {
       email_verified: payload.identity.emailVerified,
       phone_number_verified: false,
       country: countryCode,
+      preferred_language: firstSignupLanguage(
+        dto.preferred_language,
+        payload.preferredLanguage,
+        draft?.language
+      ),
       personas: [persona],
       business_name: businessName,
       ...(persona === 'agent' && draft?.agentFocus
@@ -1090,6 +1104,7 @@ export class SocialAuthService {
     referralCode?: string;
     returnTo?: string;
     draftId?: string;
+    preferredLanguage?: SignupLanguage;
     platform: ClientPlatform;
     surface: string;
     native?: boolean;
@@ -1317,6 +1332,7 @@ export class SocialAuthService {
         const mismatchToken = signSocialToken<FinishTokenPayload>(
           {
             kind: 'finish',
+            preferredLanguage: input.preferredLanguage,
             draftId: draft.id,
             intent: normalizeSignupIntent(input.intent),
             businessActivities: draft.activities,
@@ -1339,6 +1355,7 @@ export class SocialAuthService {
       return this.provisionDirectFromDraft({
         draft,
         identity,
+        preferredLanguage: input.preferredLanguage,
         platform: input.platform,
         surface: input.surface,
         returnTo: input.returnTo,
@@ -1353,6 +1370,7 @@ export class SocialAuthService {
     const finishToken = signSocialToken<FinishTokenPayload>(
       {
         kind: 'finish',
+        preferredLanguage: input.preferredLanguage,
         intent: finishIntent,
         businessActivities: finishActivities,
         referralCode: input.referralCode,
@@ -1535,6 +1553,7 @@ export class SocialAuthService {
   private async provisionDirectFromDraft(input: {
     draft: SignupDraftData;
     identity: SocialPendingIdentity;
+    preferredLanguage?: SignupLanguage;
     platform: ClientPlatform;
     surface: string;
     returnTo?: string;
@@ -1598,6 +1617,10 @@ export class SocialAuthService {
       email_verified: identity.emailVerified,
       phone_number_verified: false,
       country: countryCode,
+      preferred_language: firstSignupLanguage(
+        input.preferredLanguage,
+        draft.language
+      ),
       personas: [persona],
       business_name: businessName,
       ...(persona === 'agent' && draft.agentFocus

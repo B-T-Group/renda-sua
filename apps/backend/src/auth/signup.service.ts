@@ -1,3 +1,4 @@
+import { firstSignupLanguage, normalizeSignupLanguage } from './signup-language.util';
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
 import {
   mainInterestFromActivities,
@@ -81,6 +82,7 @@ const SUPERSEDE_OPEN_ATTEMPTS = `
 `;
 
 interface SignupStartPayload {
+  preferred_language?: string;
   first_name: string;
   last_name: string;
   email?: string | null;
@@ -599,7 +601,7 @@ export class SignupService {
   }
 
   async verifySignupOtp(
-    body: { attemptId: string; otp: string },
+    body: { attemptId: string; otp: string; preferred_language?: string },
     platform: ClientPlatform,
     ipAddress?: string,
     userAgent?: string
@@ -682,6 +684,13 @@ export class SignupService {
       };
     }
     this.assertAttemptVerifiable(attempt, platform);
+    const verificationLanguage = firstSignupLanguage(
+      body.preferred_language,
+      attempt.payload.preferred_language
+    );
+    if (verificationLanguage) {
+      attempt.payload = { ...attempt.payload, preferred_language: verificationLanguage };
+    }
     if (attempt.status === 'otp_verified' || attempt.status === 'provisioning') {
       const result = await this.provisionFromVerifiedAttempt(attempt);
       if (platform === 'web') {
@@ -1218,6 +1227,10 @@ export class SignupService {
       ...input,
       email: attempt.email,
       phone_number: attempt.phone_number,
+      preferred_language: firstSignupLanguage(
+        input.preferred_language,
+        attempt.payload.preferred_language
+      ),
       profile: {
         ...(attempt.payload.profile || {}),
         ...(input.profile || {}),
@@ -2086,6 +2099,7 @@ export class SignupService {
           phone_number: phoneNumber || null,
           email_verified: channel === 'email',
           country: normalizedAddress?.country ?? null,
+          preferred_language: normalizeSignupLanguage(payload.preferred_language),
           personas,
           vehicle_type_id: payload.profile?.vehicle_type_id,
           agent_focus: payload.profile?.agent_focus,

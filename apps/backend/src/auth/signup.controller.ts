@@ -1,3 +1,4 @@
+import { firstSignupLanguage } from './signup-language.util';
 import {
   Body,
   Controller,
@@ -199,6 +200,7 @@ export class SignupController {
         accept_terms: body.accept_terms,
         first_name: body.first_name,
         last_name: body.last_name,
+        preferred_language: firstSignupLanguage(body.preferred_language),
         user_type_id: body.user_type_id,
         personas: body.personas,
         country: body.country,
@@ -360,6 +362,7 @@ export class SignupController {
         flowId: body.flowId,
         accept_terms: body.accept_terms,
         first_name: body.first_name.trim(),
+        preferred_language: firstSignupLanguage(body.preferred_language, draft.language),
         last_name: (body.last_name || '').trim(),
         user_type_id: draft.persona,
         personas: [draft.persona],
