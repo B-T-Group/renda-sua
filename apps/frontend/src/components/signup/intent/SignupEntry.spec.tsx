@@ -52,8 +52,9 @@ describe('SignupEntry welcome intro', () => {
     renderAt('/signup');
     expect(screen.getByTestId('brand-intro')).toBeTruthy();
     fireEvent.click(screen.getByTestId('brand-intro-row-business'));
-    expect(screen.getByTestId('where').textContent).toBe('/signup?intent=business');
     expect(screen.getByTestId('presignup-activities')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
   });
 
   it('Shoppers card opens the account step for Buy or rent', () => {
@@ -86,24 +87,28 @@ describe('SignupEntry pre-signup redesign', () => {
     Object.defineProperty(window, 'scrollTo', { writable: true, value: jest.fn() });
   });
 
-  it('opens on the three role cards with no intro slides and no social buttons', () => {
+  it('always opens on the combined welcome screen, even if the welcome was seen before', () => {
     renderAt('/signup');
-    expect(screen.getByTestId('presignup-role')).toBeTruthy();
-    for (const id of ['buy', 'sell', 'deliver']) expect(screen.getByTestId(`presignup-${id}`)).toBeTruthy();
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
+    for (const id of ['business', 'agent', 'shopper']) expect(screen.getByTestId('brand-intro-row-' + id)).toBeTruthy();
+    expect(screen.getByText('Your market, in one app.')).toBeTruthy();
+    expect(screen.getByTestId('brand-intro-login')).toBeTruthy();
+    expect(screen.queryByTestId('brand-intro-next')).toBeNull();
+    expect(screen.queryByText('What would you like to do?')).toBeNull();
     expect(screen.queryByTestId('social')).toBeNull();
     expect(screen.queryByTestId('wizard')).toBeNull();
   });
 
   it('Buy or rent goes straight to the account step', () => {
     renderAt('/signup');
-    fireEvent.click(screen.getByTestId('presignup-buy'));
+    fireEvent.click(screen.getByTestId('brand-intro-row-shopper'));
     expect(screen.getByTestId('presignup-account')).toBeTruthy();
     expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('client');
   });
 
   it('Sell asks activities, then the business name, then the account step', () => {
     renderAt('/signup');
-    fireEvent.click(screen.getByTestId('presignup-sell'));
+    fireEvent.click(screen.getByTestId('brand-intro-row-business'));
     expect(screen.getByTestId('presignup-activities')).toBeTruthy();
     expect((screen.getByTestId('presignup-activities-continue') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId('presignup-activity-store'));
@@ -144,5 +149,30 @@ describe('SignupEntry pre-signup redesign', () => {
   it('start=details opens the existing signup form', () => {
     renderAt('/signup?intent=client&start=details');
     expect(screen.getByTestId('wizard')).toBeTruthy();
+  });
+
+  it('Skip browses the marketplace', () => {
+    renderAt('/signup');
+    fireEvent.click(screen.getByTestId('brand-intro-skip'));
+    expect(screen.getByTestId('where').textContent).toBe('/items');
+  });
+
+  it.each([
+    ['sell', 'presignup-businessName'],
+    ['deliver', 'presignup-account'],
+    ['buy', 'presignup-account'],
+    ['restaurant', 'presignup-businessName'],
+  ])('deep link intent=%s skips the welcome screen', (intent, testId) => {
+    renderAt('/signup?intent=' + intent);
+    expect(screen.queryByTestId('brand-intro')).toBeNull();
+    expect(screen.getByTestId(testId)).toBeTruthy();
+  });
+
+  it.each(['deliver', 'buy'])('Back from the %s account step returns to the welcome cards', (intent) => {
+    renderAt('/signup?intent=' + intent + '&ref=ABC123');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
+    expect(screen.getByTestId('where').textContent).toBe('/signup?ref=ABC123');
+    expect(sessionStorage.getItem('signupPresignup.v1')).toBeNull();
   });
 });

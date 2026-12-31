@@ -134,7 +134,7 @@ export async function saveBusinessSignupActivities(
   if (!businessId || !activities?.length) return;
   try {
     await hasura.executeMutation(
-      `mutation SaveBusinessSignupActivities($id: uuid!, $activities: _text) {
+      `mutation SaveBusinessSignupActivities($id: uuid!, $activities: [String!]) {
         update_businesses_by_pk(pk_columns: { id: $id }, _set: { signup_activities: $activities }) { id }
       }`,
       { id: businessId, activities: [...activities] }

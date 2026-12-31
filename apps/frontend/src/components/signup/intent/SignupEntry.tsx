@@ -1,8 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { hasSeenBrandIntro, markBrandIntroSeen } from '../../../utils/brandIntroStorage';
-import { BrandIntro } from '../../brandIntro/BrandIntro';
-import type { BrandIntroAudience } from '../../brandIntro/brandIntroSlides';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { loadSignupDraft } from '../wizard/useSignupDraft';
 import { SignupWizard } from '../wizard/SignupWizard';
 import PreSignupFlow from '../presignup/PreSignupFlow';
@@ -18,15 +15,15 @@ const EMPTY: PresignupChoice = { role: 'client', activities: [], businessName: '
 
 /**
  * `/signup` front door: the redesigned pre-signup flow.
- * - No intent: "What would you like to do?" (Buy or rent / Sell / Deliver and earn).
+ * - No intent: the welcome screen ("Your market, in one app.") is step 1; its cards are the role choice.
  * - Sell: "What do you offer?" (multi-select), then the business name, then "Create your account".
  * - Buy or rent / Deliver and earn: straight to "Create your account".
  * - Deep links with a specific intent skip ahead with the choice preselected; `intent=business` opens the activities step.
  * - "Continue with email or phone" opens the existing signup form (`?start=details`) with the choices prefilled.
- * - The welcome slides show once per device before the chooser; their cards open the matching step.
  */
 export const SignupEntry: React.FC = () => {
   const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
   const intentRaw = search.get('intent');
   const deepLink = useMemo(() => resolveDeepLink(intentRaw), [intentRaw]);
   const startDetails = search.get('start') === 'details';
@@ -65,26 +62,13 @@ export const SignupEntry: React.FC = () => {
   }, [deepLink, stored, backToAccount]);
 
   const [emailFlow, setEmailFlow] = useState(startDetails || (hasDraft && !intentRaw && !stored));
-  // Welcome slides once per device, only in front of the chooser (no intent, no draft).
-  const [brandIntro, setBrandIntro] = useState(
-    () => !intentRaw && !hasDraft && !stored && !startDetails && !hasSeenBrandIntro()
-  );
-
-  const finishBrandIntro = useCallback(() => {
-    markBrandIntroSeen();
-    setBrandIntro(false);
-  }, []);
-
-  const chooseFromBrandIntro = useCallback(
-    (audience: BrandIntroAudience) => {
-      markBrandIntroSeen();
-      setBrandIntro(false);
-      const next = new URLSearchParams(search);
-      next.set('intent', audience === 'business' ? 'business' : audience === 'agent' ? 'agent' : 'client');
-      setSearch(next, { replace: false });
-    },
-    [search, setSearch]
-  );
+  const returnToWelcome = useCallback(() => {
+    if (!search.get('intent') && !search.get('step')) return;
+    const next = new URLSearchParams(search);
+    next.delete('intent');
+    next.delete('step');
+    setSearch(next, { replace: true });
+  }, [search, setSearch]);
 
   const onEmailPhone = useCallback(
     (choice: PresignupChoice) => {
@@ -97,10 +81,6 @@ export const SignupEntry: React.FC = () => {
     },
     [search, setSearch]
   );
-
-  if (brandIntro && !emailFlow) {
-    return <BrandIntro onDone={finishBrandIntro} onSelectAudience={chooseFromBrandIntro} />;
-  }
 
   if (emailFlow) return <SignupWizard onBackToAccount={() => {
     const next = new URLSearchParams(search);
@@ -116,6 +96,8 @@ export const SignupEntry: React.FC = () => {
       initialStage={initial.stage}
       initialChoice={initial.choice}
       onEmailPhone={onEmailPhone}
+      onReturnToWelcome={returnToWelcome}
+      onSkip={() => navigate('/items')}
     />
   );
 };
