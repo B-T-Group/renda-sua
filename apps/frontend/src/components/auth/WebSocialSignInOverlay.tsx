@@ -3,6 +3,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
+import { useOptionalAuthGate } from '../../contexts/AuthGateContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   useWebSocialSignIn,
@@ -19,6 +20,7 @@ export default function WebSocialSignInOverlay() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, isLoading } = useSessionAuth();
+  const gateOn = useOptionalAuthGate()?.flagOn === true;
 
   useEffect(() => {
     if (!state.error || state.showedError || isLoading) return;
@@ -49,7 +51,13 @@ export default function WebSocialSignInOverlay() {
   if (state.error && state.showedError && !isAuthenticated) {
     return (
       <Suspense fallback={null}>
-        <LoginMethodDialog open onClose={() => webSocialSignIn.clearError()} />
+        <LoginMethodDialog
+          open
+          onClose={() => {
+            // The gated version closes this wrapper and shows AuthGate instead.
+            if (!gateOn) webSocialSignIn.clearError();
+          }}
+        />
       </Suspense>
     );
   }
