@@ -1,3 +1,4 @@
+import { withAddressCooldown } from '../services/addressRateLimit';
 import { publicApiGet } from '../services/publicApiClient';
 import type { GeocodeApiResult, PlacePrediction } from '../types/googleMapsApi';
 import { alignGeocodeToCscFields } from './addressRegionMatch';
@@ -15,19 +16,19 @@ export async function resolveTypedSignupAddress(
   if (text.length < 3) return null;
   const country = (value.country || '').trim().toUpperCase();
   try {
-    const pred = await publicApiGet<{
+    const pred = await withAddressCooldown('/google/places-autocomplete', () => publicApiGet<{
       success: boolean;
       predictions?: PlacePrediction[];
     }>('/google/places-autocomplete', {
       input: text,
       ...(country.length === 2 ? { country } : {}),
-    });
+    }));
     const placeId = pred?.predictions?.[0]?.place_id;
     if (!placeId) return null;
-    const det = await publicApiGet<{ success: boolean; result?: GeocodeApiResult }>(
+    const det = await withAddressCooldown('/google/place-details', () => publicApiGet<{ success: boolean; result?: GeocodeApiResult }>(
       '/google/place-details',
       { place_id: placeId }
-    );
+    ));
     if (!det?.success || !det.result) return null;
     const result = det.result;
     const aligned = await alignGeocodeToCscFields(result);

@@ -1,3 +1,4 @@
+import { parseAddressRetryAfter } from './addressRateLimit';
 import { emitPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
 /**
  * Client API REST Rendasua Agent – NestJS backend.
@@ -106,7 +107,12 @@ export function resolveApiUrl(endpoint: string): string {
   return `${baseUrl()}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 }
 
-function throwApiError(status: number, statusText: string, text: string): never {
+function throwApiError(
+  status: number,
+  statusText: string,
+  text: string,
+  headers?: { get(name: string): string | null }
+): never {
   const errorBody = extractApiErrorBody(text);
   const errorMessage = errorBody.message ?? `API ${status}: ${statusText}`;
   const error = new Error(errorMessage) as Error & {
@@ -132,6 +138,12 @@ function throwApiError(status: number, statusText: string, text: string): never 
     ) {
       error.retryAfterSeconds = retryAfterSeconds;
     }
+  }
+  if (status === 429 && !error.retryAfterSeconds && headers) {
+    error.retryAfterSeconds = parseAddressRetryAfter(
+      headers.get('Retry-After'),
+      headers.get('Retry-After-short')
+    );
   }
   throw error;
 }
@@ -167,7 +179,7 @@ export async function apiRequest<T = unknown>(
         // ignore JSON parse failure
       }
     }
-    throwApiError(res.status, res.statusText, text);
+    throwApiError(res.status, res.statusText, text, res.headers);
   }
   if (!text) return undefined as T;
   return applyBuyerPrices(JSON.parse(text)) as T;

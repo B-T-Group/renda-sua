@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hideSignupPostalCode, signupAddressCopy } from './signupAddress';
 import {
   fetchPlaceDetails,
   fetchPlacePredictions,
+  reverseGeocode,
   reverseGeocodePublic,
 } from '../services/googleMapsApi';
 
@@ -96,5 +97,58 @@ describe('pre-signup address lookup', () => {
       'saisir votre adresse manuellement'
     );
     expect(signupAddressCopy(false).denied).toContain('manually');
+  });
+});
+
+describe('address lookup rate limits', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    mocks.get.mockReset();
+    mocks.publicGet.mockReset();
+  });
+
+  it('stops requesting suggestions until the retry period ends', async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    mocks.publicGet.mockReset();
+    mocks.publicGet.mockRejectedValueOnce(
+      Object.assign(new Error('Too many requests'), {
+        status: 429,
+        retryAfterSeconds: 20,
+      })
+    );
+    await expect(fetchPlacePredictions('100 Queen', 'CA', true)).rejects.toMatchObject({ status: 429 });
+    await expect(fetchPlacePredictions('200 King', 'CA', true)).rejects.toMatchObject({ status: 429 });
+    expect(mocks.publicGet).toHaveBeenCalledTimes(1);
+
+    clock.mockReturnValue(now + 20001);
+    mocks.publicGet.mockResolvedValueOnce({ success: true, predictions: [] });
+    await expect(fetchPlacePredictions('200 King', 'CA', true)).resolves.toEqual([]);
+    expect(mocks.publicGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not fall back to another request when reverse geocoding is rate limited', async () => {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    mocks.get.mockReset();
+    mocks.publicGet.mockReset();
+    mocks.get.mockRejectedValueOnce(
+      Object.assign(new Error('Too many requests'), { status: 429 })
+    );
+    await expect(reverseGeocode(45.5, -73.5)).rejects.toMatchObject({ status: 429 });
+    await expect(reverseGeocodePublic(45.5, -73.5)).rejects.toMatchObject({ status: 429 });
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    expect(mocks.publicGet).not.toHaveBeenCalled();
+  });
+
+  it('pauses place detail lookups after a rate limit', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+    mocks.get.mockReset();
+    mocks.get.mockRejectedValueOnce(
+      Object.assign(new Error('Too many requests'), { status: 429 })
+    );
+    await expect(fetchPlaceDetails('p1')).rejects.toMatchObject({ status: 429 });
+    await expect(fetchPlaceDetails('p2')).rejects.toMatchObject({ status: 429 });
+    expect(mocks.get).toHaveBeenCalledTimes(1);
   });
 });
