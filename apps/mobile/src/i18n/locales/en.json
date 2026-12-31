@@ -2302,6 +2302,9 @@
   },
   "persona": {
     "selectLoading": "Loading your account",
+    "loadSessionMissing": "Your session has expired. Sign out and sign in again.",
+    "loadTimeoutBody": "Loading your account is taking longer than expected. Try again or sign out.",
+    "signOut": "Sign out",
     "selectLoadingSubtitle": "Please wait",
     "selectKicker": "Welcome back",
     "selectTitle": "How do you want to use Rendasua?",

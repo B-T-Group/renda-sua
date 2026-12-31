@@ -113,6 +113,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
       await auth.applySocialSessionTokens({
         accessToken: outcome.accessToken,
         refreshToken: outcome.refreshToken,
+        idToken: outcome.idToken,
         expiresIn: outcome.expiresIn,
         user: outcome.user,
         pendingDraftId: outcome.pendingDraftId,
