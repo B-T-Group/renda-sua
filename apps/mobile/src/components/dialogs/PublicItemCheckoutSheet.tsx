@@ -1,3 +1,4 @@
+import { SignupConsentNotice } from '../signup/SignupConsentNotice';
 import { MerchantDelayNote } from '../store/MerchantPresenceLine';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -609,6 +610,7 @@ function PublicItemCheckoutSheetComponent({
                     }
                   }}
                 />
+                <SignupConsentNotice disabled={submitting} />
 
                 {error ? (
                   <Text variant="bodySmall" style={{ color: colors.error.main, marginBottom: 8 }}>

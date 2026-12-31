@@ -177,3 +177,5 @@ jest.mock('react-native-webview', () => {
     default: (props: Record<string, unknown>) => ReactMock.createElement(View, props),
   };
 });
+// expo-web-browser is a native module; tests override this per suite when needed.
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));

@@ -22,6 +22,8 @@ import {
   type MobileAgentFocus,
 } from '../../../services/signupDraftService';
 import type { SignupParams } from '../../../navigation/types';
+import { tryResolveDeviceCountryCode } from '../../../utils/deviceDefaultCountry';
+import { SignupConsentNotice } from '../../../components/signup/SignupConsentNotice';
 import {
   SignupCountryPicker,
   initialSignupCountry,
@@ -98,7 +100,7 @@ function PreSignupFlowContent({
   );
   const [activities, setActivities] = useState<BusinessActivity[]>(initialActivities);
   const [businessName, setBusinessName] = useState('');
-  const [country, setCountry] = useState(() => initialSignupCountry(postSignup?.country));
+  const [country, setCountry] = useState(() => initialSignupCountry(postSignup ? postSignup.country : tryResolveDeviceCountryCode()));
   const [street, setStreet] = useState('');
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
@@ -106,12 +108,12 @@ function PreSignupFlowContent({
   const [agentFocus, setAgentFocus] = useState<MobileAgentFocus>('both');
   const [referralCode, setReferralCode] = useState(postSignup?.referralCode ?? '');
   const [referralOpen, setReferralOpen] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [countryError, setCountryError] = useState(false);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
   const latestDraftId = useRef<string | undefined>(undefined);
   const [nameError, setNameError] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
-  const [termsError, setTermsError] = useState(false);
+
 
   const postalRequired = POSTAL_REQUIRED.has(country);
   const [completing, setCompleting] = useState(false);
@@ -121,8 +123,8 @@ function PreSignupFlowContent({
 
   const syncDraftNow = useCallback(
     async (overrideAcceptedTerms?: boolean): Promise<string | undefined> => {
-      if (isPostSignup) return undefined;
-      const terms = overrideAcceptedTerms ?? acceptedTerms;
+      if (isPostSignup || !country) return undefined;
+      const terms = overrideAcceptedTerms ?? false;
       const storeLocation =
         seller && street.trim() && city.trim() && region.trim()
           ? {
@@ -171,7 +173,6 @@ function PreSignupFlowContent({
     },
     [
       isPostSignup,
-      acceptedTerms,
       activities,
       agent,
       agentFocus,
@@ -326,7 +327,22 @@ function PreSignupFlowContent({
   ];
 
   const countryPicker = (
-    <SignupCountryPicker value={country} onChange={setCountry} disabled={completing} />
+    <View>
+      <SignupCountryPicker
+        value={country}
+        onChange={(code) => {
+          setCountry(code);
+          setCountryError(false);
+        }}
+        disabled={completing}
+        error={countryError}
+      />
+      {countryError ? (
+        <Text accessibilityRole="alert" style={styles.errorText}>
+          {isFr ? 'Sélectionnez votre pays pour continuer.' : 'Select your country to continue.'}
+        </Text>
+      ) : null}
+    </View>
   );
 
   const referralDisclosure = (
@@ -475,6 +491,10 @@ function PreSignupFlowContent({
               onPress={() => {
                 if (!businessName.trim()) {
                   setNameError(true);
+                  return;
+                }
+                if (!country) {
+                  setCountryError(true);
                   return;
                 }
                 void syncDraft();
@@ -632,6 +652,10 @@ function PreSignupFlowContent({
               loading={completing}
               disabled={completing}
               onPress={() => {
+                if (!country) {
+                  setCountryError(true);
+                  return;
+                }
                 if (postSignup) {
                   void completePostSignup();
                   return;
@@ -657,29 +681,6 @@ function PreSignupFlowContent({
 
             {!seller && !agent && countryPicker}
 
-            <Pressable
-              onPress={() => {
-                setAcceptedTerms((prev) => !prev);
-                setTermsError(false);
-              }}
-              style={styles.termsRow}
-              testID="presignup-terms-checkbox"
-            >
-              <Icon
-                source={acceptedTerms ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                size={24}
-                color={acceptedTerms ? colors.primary.main : colors.text.secondary}
-              />
-              <Text style={{ color: colors.text.primary, flex: 1 }}>
-                {t('presignup.agreeTerms', 'I agree to the Terms and Privacy Policy')}
-              </Text>
-            </Pressable>
-            {termsError ? (
-              <Text style={styles.errorText}>
-                {t('presignup.termsRequired', 'Please accept the Terms and Privacy Policy to continue.')}
-              </Text>
-            ) : null}
-
             <MobileSocialAuthButtons
               surface="signup"
               intent={intentForPresignup(role, activities)}
@@ -694,11 +695,10 @@ function PreSignupFlowContent({
               }}
               onCancel={() => onLogin()}
               onBeforeStart={async () => {
-                if (!acceptedTerms) {
-                  setTermsError(true);
+                if (!country) {
+                  setCountryError(true);
                   return null;
                 }
-                setTermsError(false);
                 const id = await syncDraft(true);
                 return id ?? '';
               }}
@@ -708,11 +708,10 @@ function PreSignupFlowContent({
               mode="outlined"
               icon="email-outline"
               onPress={async () => {
-                if (!acceptedTerms) {
-                  setTermsError(true);
+                if (!country) {
+                  setCountryError(true);
                   return;
                 }
-                setTermsError(false);
                 await syncDraft(true);
                 onEmailPhone({
                   role,
@@ -726,6 +725,8 @@ function PreSignupFlowContent({
             >
               {t('presignup.emailPhone', 'Continue with email or phone')}
             </Button>
+
+            <SignupConsentNotice />
 
             {!seller && !agent && referralDisclosure}
 
