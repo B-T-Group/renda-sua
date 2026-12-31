@@ -144,4 +144,36 @@ describe('SignupDraftService', () => {
       service.applyBusinessDraftToUser('user-1', 'nonexistent_draft_id_12345')
     ).rejects.toThrow(HttpException);
   });
+
+  it('persists checkoutIntent and drops unsafe returnTo URLs', async () => {
+    const saved = await service.saveDraft({
+      persona: 'client',
+      country: 'CM',
+      acceptedTerms: true,
+      checkoutIntent: {
+        inventoryItemId: 'inv-123',
+        quantity: 2,
+        variantId: 'var-9',
+        returnTo: '/items/inv-123/place_order?anon=1&quantity=2',
+      },
+    });
+    const loaded = await service.getDraft(saved.draftId);
+    expect(loaded?.checkoutIntent).toEqual({
+      inventoryItemId: 'inv-123',
+      quantity: 2,
+      variantId: 'var-9',
+      returnTo: '/items/inv-123/place_order?anon=1&quantity=2',
+    });
+
+    const unsafe = await service.saveDraft({
+      persona: 'client',
+      country: 'CM',
+      checkoutIntent: {
+        inventoryItemId: 'inv-123',
+        returnTo: 'https://evil.example.com/phish',
+      },
+    });
+    const loadedUnsafe = await service.getDraft(unsafe.draftId);
+    expect(loadedUnsafe?.checkoutIntent?.returnTo).toBeUndefined();
+  });
 });
