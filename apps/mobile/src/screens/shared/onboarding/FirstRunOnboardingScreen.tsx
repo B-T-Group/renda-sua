@@ -1,4 +1,5 @@
 import React from 'react';
+import SignupErrorBoundary from '../../../components/common/SignupErrorBoundary';
 import { observer } from 'mobx-react-lite';
 import { useStore } from '../../../stores/RootStore';
 import {
@@ -47,5 +48,12 @@ function FirstRunOnboardingScreenBase({ onFinished, revisit, onLogin }: Props) {
   );
 }
 
-export const FirstRunOnboardingScreen = observer(FirstRunOnboardingScreenBase);
+const ObservedFirstRun = observer(FirstRunOnboardingScreenBase);
+export function FirstRunOnboardingScreen(props: Props) {
+  return (
+    <SignupErrorBoundary onBack={props.onLogin}>
+      <ObservedFirstRun {...props} />
+    </SignupErrorBoundary>
+  );
+}
 export default FirstRunOnboardingScreen;

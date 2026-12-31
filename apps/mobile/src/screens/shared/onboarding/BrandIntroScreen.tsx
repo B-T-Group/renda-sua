@@ -230,7 +230,13 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   login: { paddingVertical: 8 },
   slide: { flex: 1 },
-  panelScroll: { flex: 1 },
+  panelScroll: {
+    flex: 1,
+    marginTop: -28,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 10,
+    overflow: 'hidden',
+  },
   rowPressed: { opacity: 0.72 },
   topBar: {
     position: 'absolute',
@@ -255,7 +261,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 12 },
     elevation: 10,
   },
-  panel: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 10 },
+  panel: { flexGrow: 1 },
   headline: {
     fontFamily: fontFamily.displayBold,
     fontWeight: '700',

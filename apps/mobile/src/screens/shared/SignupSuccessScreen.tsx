@@ -87,7 +87,7 @@ function SignupSuccessScreen() {
       style={[
         styles.root,
         {
-          backgroundColor: colors.background,
+          backgroundColor: colors.pageBackground,
           paddingTop: insets.top + spacing.lg,
           paddingBottom: Math.max(insets.bottom, spacing.lg),
         },
