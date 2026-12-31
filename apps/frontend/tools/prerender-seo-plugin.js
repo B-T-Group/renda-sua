@@ -262,6 +262,21 @@ class PrerenderSeoPlugin {
             if (compilation.getAsset(name)) compilation.updateAsset(name, new sources.RawSource(html));
             else compilation.emitAsset(name, new sources.RawSource(html));
           }
+          // Allow direct visits and refreshes on the location settings page.
+          // This route is not covered by an existing hosting rewrite.
+          const locationSettingsName = outputName('/business/location-settings');
+          if (!compilation.getAsset(locationSettingsName)) {
+            let shell = indexHtml;
+            const start = shell.indexOf(START);
+            const end = shell.indexOf(END);
+            if (start >= 0 && end >= start) {
+              shell = shell.slice(0, start) + shell.slice(end + END.length);
+            }
+            shell = shell.replace(/<meta\s+name="robots"[^>]*>/, '<meta name="robots" content="noindex, nofollow" />');
+            shell = shell.replace(/<link rel="canonical"[^>]*>/, '');
+            compilation.emitAsset(locationSettingsName, new sources.RawSource(shell));
+          }
+
           const notFound = new sources.RawSource(render404(indexHtml));
           if (compilation.getAsset('404.html')) compilation.updateAsset('404.html', notFound);
           else compilation.emitAsset('404.html', notFound);

@@ -416,8 +416,8 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
                 ? isRestaurant
                 : activeLocation?.isRestaurant ?? status.isRestaurant
             }
-            countryCode={status.country}
-            countryName={status.country}
+            countryCode={activeLocation?.country || status.country}
+            countryName={activeLocation?.country || status.country}
             currencyCode={null}
           />
         )}
@@ -466,35 +466,49 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
           </Stack>
         )}
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        {stepIdx > 0 ? (
-          <Button
-            onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-            disabled={saving}
-            sx={{ textTransform: 'none' }}
-          >
-            {t('common.back', 'Back')}
-          </Button>
-        ) : (
-          <Button
-            onClick={onClose}
-            disabled={saving}
-            sx={{ textTransform: 'none' }}
-          >
-            {t('common.cancel', 'Cancel')}
-          </Button>
-        )}
+      <DialogActions
+        sx={{
+          px: { xs: 2, sm: 3 },
+          pb: 2.5,
+          flexDirection: 'column',
+          alignItems: 'stretch',
+          gap: 1,
+          '& > :not(style) ~ :not(style)': { ml: 0 },
+          '& .MuiButton-root': {
+            width: '100%',
+            minHeight: 44,
+            whiteSpace: 'normal',
+            overflow: 'visible',
+            textOverflow: 'clip',
+            overflowWrap: 'anywhere',
+            textTransform: 'none',
+          },
+        }}
+      >
         {!activeDone && (
           <Button
             variant="contained"
             disabled={saving}
             onClick={() => void handleNext()}
             data-testid="finish-store-setup-next"
-            sx={{ textTransform: 'none', fontWeight: 700 }}
+            sx={{ fontWeight: 700 }}
           >
             {isLast
               ? t('presignup.saveAndContinue', 'Save and continue')
               : t('common.next', 'Next')}
+          </Button>
+        )}
+        {stepIdx > 0 ? (
+          <Button
+            variant="outlined"
+            onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
+            disabled={saving}
+          >
+            {t('common.back', 'Back')}
+          </Button>
+        ) : (
+          <Button variant="outlined" onClick={onClose} disabled={saving}>
+            {t('common.cancel', 'Cancel')}
           </Button>
         )}
       </DialogActions>

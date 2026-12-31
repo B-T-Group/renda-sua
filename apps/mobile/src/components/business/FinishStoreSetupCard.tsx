@@ -56,6 +56,7 @@ import {
   LocationTypeChip,
 } from './locations/BusinessLocationSelector';
 import { WorkingHoursSetupStep } from './location-setup/WorkingHoursSetupStep';
+import { CommissionModeChoices } from './CommissionModeChoices';
 
 interface Draft {
   isRestaurant: boolean | null;
@@ -641,52 +642,25 @@ export const FinishStoreSetupCard: React.FC<Props> = observer(
                 >
                   {isFr ? 'Modèle de commission' : 'Commission pricing'}
                 </Text>
-                <View style={{ gap: 8 }}>
-                  {(
-                    [
-                      [
-                        'added_to_price',
-                        isFr
-                          ? 'Prix net + commission'
-                          : 'Net price + commission',
-                      ],
-                      [
-                        'included_in_price',
-                        isFr ? 'Commission incluse' : 'Commission included',
-                      ],
-                    ] as Array<[CommissionPricingMode, string]>
-                  ).map(([mode, label]) => (
-                    <Pressable
-                      key={mode}
-                      testID={'finish-store-commission-' + mode}
-                      accessibilityRole="radio"
-                      accessibilityState={{
-                        checked: draft.commissionMode === mode,
-                      }}
-                      disabled={saving}
-                      onPress={() => updateDraft({ commissionMode: mode })}
-                      style={[
-                        styles.option,
-                        {
-                          borderColor:
-                            draft.commissionMode === mode
-                              ? colors.primary.main
-                              : colors.divider,
-                          backgroundColor: colors.surface,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontWeight: '700',
-                          color: colors.text.primary,
-                        }}
-                      >
-                        {label}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
+                <CommissionModeChoices
+                  value={draft.commissionMode}
+                  onChange={(commissionMode) => updateDraft({ commissionMode })}
+                  country={
+                    activeLocation.country ||
+                    readLocationsCache()?.find(
+                      (l) => l.id === activeLocation.locationId
+                    )?.address?.country ||
+                    status.country
+                  }
+                  isRestaurant={
+                    draft.isRestaurant ?? activeLocation.isRestaurant
+                  }
+                  disabled={saving}
+                  testIDs={{
+                    added_to_price: 'finish-store-commission-added_to_price',
+                    included_in_price: 'finish-store-commission-included_in_price',
+                  }}
+                />
               </View>
 
               <View style={styles.section}>
@@ -752,25 +726,52 @@ export const FinishStoreSetupCard: React.FC<Props> = observer(
                 </View>
               ) : null}
 
-              <View style={styles.rowGap}>
-                <Button
-                  mode="outlined"
-                  onPress={closeSetup}
-                  disabled={saving}
-                  style={{ flex: 1 }}
-                >
-                  {t('common.cancel', 'Cancel')}
-                </Button>
-                <Button
-                  mode="contained"
-                  loading={saving}
+              <View style={{ gap: 10, alignSelf: 'stretch' }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: saving, busy: saving }}
                   disabled={saving}
                   onPress={() => void handleSave()}
                   testID="finish-store-setup-save"
-                  style={{ flex: 1 }}
+                  style={({ pressed }) => [
+                    styles.action,
+                    {
+                      backgroundColor: colors.primary.main,
+                      borderColor: colors.primary.main,
+                      opacity: saving ? 0.6 : pressed ? 0.85 : 1,
+                    },
+                  ]}
                 >
-                  {t('presignup.saveAndContinue', 'Save and continue')}
-                </Button>
+                  {saving ? (
+                    <ActivityIndicator size="small" color={colors.primary.contrast} />
+                  ) : null}
+                  <Text
+                    style={[styles.actionLabel, { color: colors.primary.contrast }]}
+                  >
+                    {t('presignup.saveAndContinue', 'Save and continue')}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: saving }}
+                  disabled={saving}
+                  onPress={closeSetup}
+                  testID="finish-store-setup-cancel"
+                  style={({ pressed }) => [
+                    styles.action,
+                    {
+                      borderColor: colors.primary.main,
+                      backgroundColor: colors.surface,
+                      opacity: saving ? 0.6 : pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[styles.actionLabel, { color: colors.primary.main }]}
+                  >
+                    {t('common.cancel', 'Cancel')}
+                  </Text>
+                </Pressable>
               </View>
             </>
           )}
@@ -933,7 +934,24 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 22, fontWeight: '700', marginBottom: 16 },
   section: { marginBottom: 18 },
   sectionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 8 },
-  option: { borderWidth: 1.2, borderRadius: 10, padding: 12 },
+  action: {
+    width: '100%',
+    minHeight: 48,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  actionLabel: {
+    flexShrink: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   standalone: {
     flex: 1,
     alignItems: 'center',
