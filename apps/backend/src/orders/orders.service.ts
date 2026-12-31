@@ -21010,11 +21010,12 @@ export class OrdersService {
     }
 
     const nowIso = new Date().toISOString();
-    await this.hasuraSystemService.executeMutation(
-      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!) {
+    const stampResult = await this.hasuraSystemService.executeMutation(
+      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!, $allowed: [String!]!) {
         update_orders(
-          where: { id: { _eq: $id } }
+          where: { id: { _eq: $id }, current_status: { _in: $allowed } }
           _set: {
+            current_status: "complete"
             payment_status: "paid"
             cash_collected_at: $at
             cash_collected_by_user_id: $userId
@@ -21029,20 +21030,16 @@ export class OrdersService {
         id: order.id,
         at: nowIso,
         userId: user.id,
+        allowed: completableStatuses,
       }
     );
-
-    let lostCompletionRace = false;
-    const updatedOrder = await this.updateOrderStatusWithSingleRetry(
-      order.id,
-      'complete',
-      {
-        viaCompleteDelivery: true,
-        onSameStatusReplay: () => {
-          lostCompletionRace = true;
-        },
-      }
-    );
+    const affectedRows = Number(stampResult?.update_orders?.affected_rows ?? 0);
+    const lostCompletionRace = affectedRows === 0;
+    const updatedOrder = (await this.getOrderDetails(order.id)) ?? {
+      ...order,
+      current_status: 'complete',
+      payment_status: 'paid',
+    };
 
     if (this.agentCashLedgerService) {
       await this.agentCashLedgerService.recordDeliveryOwed({
