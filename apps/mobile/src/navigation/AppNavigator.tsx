@@ -7,12 +7,6 @@ import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
-import { BrandIntroScreen } from '../screens/shared/onboarding/BrandIntroScreen';
-import type { BrandIntroAudience } from '../constants/brandIntro';
-import {
-  trackOnboardingCompleted,
-  trackPersonaIntentSelected,
-} from '../utils/ftueAnalytics';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
 import {
@@ -153,22 +147,6 @@ function AppNavigatorContent() {
     [ftue, goToSignup, preSignup]
   );
 
-  /** Welcome-slide card: same tracking as the chooser, then the matching pre-signup step. */
-  const handleBrandIntroAudience = useCallback(
-    (audience: BrandIntroAudience) => {
-      const intent: PersonaIntent = audience === 'business' ? 'sell' : audience === 'agent' ? 'deliver' : 'buy';
-      trackPersonaIntentSelected(intent, { source: 'brand_intro' });
-      trackOnboardingCompleted({ persona_intent: intent, outcome: 'completed' });
-      void ftue.markBrandIntroSeen();
-      void ftue.completeOnboarding('completed', intent);
-      void saveFtueSignupPrefill(null);
-      setChooserAgain(false);
-      if (intent === 'sell') setPresignupRole({ role: 'business' });
-      else setPresignupRole({ role: intent === 'deliver' ? 'agent' : 'client' });
-    },
-    [ftue]
-  );
-
   if (!auth.isAuthenticated) {
     if (presignupRole && !guestLaunch) {
       const role = presignupRole.role;
@@ -255,14 +233,6 @@ function AppNavigatorContent() {
 
     // FTUE first (including upgrades), even when Continue-as accounts exist.
     if (!guestLaunch && ftue.shouldShowOnboarding) {
-      if (ftue.shouldShowBrandIntro) {
-        return (
-          <BrandIntroScreen
-            onDone={() => void ftue.markBrandIntroSeen()}
-            onSelectAudience={handleBrandIntroAudience}
-          />
-        );
-      }
       return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} onLogin={() => {
             setChooserAgain(false);
             setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });

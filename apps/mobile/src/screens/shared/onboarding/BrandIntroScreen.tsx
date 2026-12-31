@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import React from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,18 +9,9 @@ import { LanguageFlagToggle } from '../../../components/common/LanguageFlagToggl
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import { useReducedMotion } from '../../../theme/motionHooks';
-import { haptics } from '../../../services/haptics';
-import { CheetahTrail } from '../../../components/ftue/CheetahTrail';
-import { FtueCta } from '../../../components/ftue/FtueCta';
-import { FtuePager, ParallaxLayer } from '../../../components/ftue/FtuePager';
+import { ParallaxLayer } from '../../../components/ftue/FtuePager';
 import { useSettleIn } from '../../../components/ftue/moments/primitives';
-import {
-  BRAND_INTRO_SLIDE_IDS,
-  BRAND_INTRO_WHO,
-  BRAND_INTRO_WHY,
-  type BrandIntroAudience,
-  type BrandIntroChip,
-} from '../../../constants/brandIntro';
+import { BRAND_INTRO_WHO, type BrandIntroAudience } from '../../../constants/brandIntro';
 
 /** The official Rendasua logo: the shipped app icon / splash (blue cheetah, green RendaSua). Used as-is. */
 const logoAsset = require('../../../../assets/rendasua.png');
@@ -28,10 +19,10 @@ const logoAsset = require('../../../../assets/rendasua.png');
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 type Props = {
-  onDone: () => void;
-  initialIndex?: number;
-  /** Tap on a Businesses / Agents / Shoppers card: continue into signup with that intent. */
-  onSelectAudience?: (audience: BrandIntroAudience) => void;
+  /** Skip signup and browse without an account. */
+  onSkip: () => void;
+  onLogin: () => void;
+  onSelectAudience: (audience: BrandIntroAudience) => void;
 };
 
 /** Phones this short (iPhone SE class) get tighter spacing so nothing scrolls. */
@@ -55,21 +46,6 @@ function IconTile({ icon, accent, size }: { icon: string; accent?: boolean; size
         size={Math.round(size * 0.55)}
         color={accent ? colors.accent.ink : colors.primary.contrast}
       />
-    </View>
-  );
-}
-
-function Chip({ chip, compact }: { chip: BrandIntroChip; compact: boolean }) {
-  const { t } = useTranslation();
-  const { colors, swiftRadius } = useTheme();
-  const bg = chip.accent ? colors.accent.main : colors.primaryTint;
-  const fg = chip.accent ? colors.accent.ink : colors.primary.dark;
-  return (
-    <View style={[styles.chip, compact && styles.chipCompact, swiftRadius.button, { backgroundColor: bg }]}>
-      <MaterialCommunityIcons name={chip.icon as IconName} size={compact ? 13 : 17} color={fg} />
-      <Text style={[styles.chipLabel, compact && styles.chipLabelCompact, { color: fg }]}>
-        {t(chip.key, chip.label)}
-      </Text>
     </View>
   );
 }
@@ -170,105 +146,25 @@ function WhoSlide({
   );
 }
 
-function WhySlide({ compact, active, reduced }: { compact: boolean; active: boolean; reduced: boolean }) {
-  const { t } = useTranslation();
-  const { colors, swiftRadius, spacing } = useTheme();
-  let chipN = 0;
-  return (
-    <>
-      <Text
-        accessibilityRole="header"
-        style={[styles.headline, compact && styles.headlineCompact, { color: colors.text.primary }]}
-      >
-        {t(BRAND_INTRO_WHY.titleKey, BRAND_INTRO_WHY.title)}
-      </Text>
-      <View style={[styles.goldBar, { backgroundColor: colors.accent.main }]} />
-      <View style={{ gap: compact ? spacing.xs : spacing.sm, marginTop: compact ? spacing.sm : spacing.md }}>
-        {BRAND_INTRO_WHY.groups.map((group, n) => (
-          <SettleRow key={group.id} n={n} active={active} reduced={reduced} base={250} step={120}>
-            <View
-              testID={`brand-intro-group-${group.id}`}
-              style={[
-                styles.group,
-                compact && styles.groupCompact,
-                swiftRadius.card,
-                { backgroundColor: colors.surface, borderColor: colors.divider },
-              ]}
-            >
-              <View style={styles.groupHead}>
-                <IconTile icon={group.icon} accent={group.accent} size={compact ? 24 : 28} />
-                <Text style={[styles.rowTitle, { color: colors.text.primary }]}>{t(group.titleKey, group.title)}</Text>
-              </View>
-              <View style={styles.chips}>
-                {group.chips.map((chip) => (
-                  <SettleRow key={chip.key} n={chipN++} active={active} reduced={reduced} base={300} step={70}>
-                    <Chip chip={chip} compact={compact} />
-                  </SettleRow>
-                ))}
-              </View>
-            </View>
-          </SettleRow>
-        ))}
-      </View>
-      <Text style={[styles.note, { color: colors.text.secondary }]}>{t(BRAND_INTRO_WHY.noteKey, BRAND_INTRO_WHY.note)}</Text>
-    </>
-  );
-}
-
-/** Two pre-chooser slides: who Rendasua is, then why us. Once per device. */
-export function BrandIntroScreen({ onDone, initialIndex = 0, onSelectAudience }: Props) {
+/** Step 1 of signup: one welcome screen whose cards open the matching flow. */
+export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience }: Props) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
   const compact = height < COMPACT_HEIGHT;
   const roomy = height >= ROOMY_HEIGHT;
-  const count = BRAND_INTRO_SLIDE_IDS.length;
-  const [index, setIndex] = useState(Math.min(initialIndex, count - 1));
-  const isLast = index === count - 1;
   const topInset = insets.top + 52;
-  const whoHero = compact ? 218 + insets.top * 0.4 : roomy ? 300 + insets.top * 0.4 : 262 + insets.top * 0.4;
-  const whyHero = compact ? 150 + insets.top * 0.4 : 188 + insets.top * 0.4;
+  const hero = compact ? 218 + insets.top * 0.4 : roomy ? 300 + insets.top * 0.4 : 262 + insets.top * 0.4;
 
-  const goTo = useCallback((next: number) => setIndex(Math.min(Math.max(0, next), count - 1)), [count]);
-
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    void haptics.selection();
-  }, [index]);
-
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (index > 0) {
-        goTo(index - 1);
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [goTo, index]);
-
-  const handleNext = useCallback(() => {
-    if (isLast) {
-      onDone();
-      return;
-    }
-    goTo(index + 1);
-  }, [goTo, index, isLast, onDone]);
-
-  const renderSlide = (k: number, active: boolean) => {
-    const who = BRAND_INTRO_SLIDE_IDS[k] === 'who';
-    return (
-      <View style={styles.slide} testID={`brand-intro-page-${BRAND_INTRO_SLIDE_IDS[k]}`}>
+  return (
+    <View style={[styles.root, { backgroundColor: colors.surface }]} testID="brand-intro">
+      <View style={styles.slide} testID="brand-intro-page-who">
         <Hero
-          height={who ? whoHero : whyHero}
+          height={hero}
           topInset={topInset - (compact ? 8 : 0)}
-          logo={who ? (compact ? 92 : roomy ? 132 : 112) : compact ? 52 : 64}
+          logo={compact ? 92 : roomy ? 132 : 112}
         />
         <ScrollView
           style={styles.panelScroll}
@@ -278,56 +174,51 @@ export function BrandIntroScreen({ onDone, initialIndex = 0, onSelectAudience }:
               backgroundColor: colors.surface,
               paddingHorizontal: spacing.lg,
               paddingTop: compact ? spacing.md : spacing.lg,
+              paddingBottom: spacing.md,
             },
           ]}
         >
-          {who ? (
-            <WhoSlide
-              compact={compact}
-              roomy={roomy}
-              active={active}
-              reduced={reduced}
-              onSelectAudience={onSelectAudience}
-            />
-          ) : (
-            <WhySlide compact={compact} active={active} reduced={reduced} />
-          )}
+          <WhoSlide
+            compact={compact}
+            roomy={roomy}
+            active
+            reduced={reduced}
+            onSelectAudience={onSelectAudience}
+          />
         </ScrollView>
-      </View>
-    );
-  };
-
-  return (
-    <View style={[styles.root, { backgroundColor: colors.surface }]} testID="brand-intro">
-      <View style={styles.flex}>
-        <FtuePager count={count} index={index} width={width} reduced={reduced} onIndexChange={goTo} renderSlide={renderSlide} />
       </View>
 
       <View style={[styles.topBar, { paddingTop: insets.top + 6, paddingHorizontal: spacing.md }]} pointerEvents="box-none">
         <LanguageFlagToggle />
-        <Pressable onPress={onDone} hitSlop={12} accessibilityRole="button" testID="brand-intro-skip">
+        <Pressable onPress={onSkip} hitSlop={12} accessibilityRole="button" testID="brand-intro-skip">
           <Text style={[styles.skip, { color: '#FFFFFF' }]}>{t('ftue.brandIntro.skip', 'Skip')}</Text>
         </Pressable>
       </View>
 
       <View
+        testID="brand-intro-footer"
         style={{
           paddingHorizontal: spacing.lg,
           paddingTop: 4,
           paddingBottom: insets.bottom + (compact ? spacing.sm : spacing.lg),
-          gap: compact ? spacing.sm : spacing.md,
           backgroundColor: colors.surface,
         }}
       >
-        <CheetahTrail count={count} index={index} reduced={reduced} />
-        <FtueCta
-          label={isLast ? t('ftue.brandIntro.continue', 'Continue') : t('ftue.brandIntro.next', 'Next')}
-          arrow
-          onPress={handleNext}
-          reduced={reduced}
-          compact={compact}
-          testID="brand-intro-next"
-        />
+        <Pressable
+          onPress={onLogin}
+          hitSlop={8}
+          accessibilityRole="link"
+          accessibilityLabel={
+            t('presignup.alreadyAccount', 'Already have an account?') + ' ' + t('presignup.logIn', 'Log in')
+          }
+          testID="intent-login"
+          style={styles.login}
+        >
+          <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
+            {t('presignup.alreadyAccount', 'Already have an account?')}{' '}
+            <Text style={{ color: colors.primary.main, fontWeight: '700' }}>{t('presignup.logIn', 'Log in')}</Text>
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -337,7 +228,7 @@ export default BrandIntroScreen;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  flex: { flex: 1 },
+  login: { paddingVertical: 8 },
   slide: { flex: 1 },
   panelScroll: { flex: 1 },
   rowPressed: { opacity: 0.72 },
@@ -364,7 +255,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 12 },
     elevation: 10,
   },
-  panel: { flex: 1, marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 10 },
+  panel: { flexGrow: 1, marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 10 },
   headline: {
     fontFamily: fontFamily.displayBold,
     fontWeight: '700',
@@ -390,13 +281,4 @@ const styles = StyleSheet.create({
   rowBodyCompact: { fontSize: 13, lineHeight: 17 },
   rowBodyRoomy: { fontSize: 15.5, lineHeight: 21 },
   rowTitleRoomy: { fontSize: 17, lineHeight: 22 },
-  group: { padding: 12, borderWidth: 1, gap: 8 },
-  groupCompact: { paddingVertical: 7, paddingHorizontal: 10, gap: 5 },
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6 },
-  chipCompact: { gap: 4, paddingHorizontal: 8, paddingVertical: 4 },
-  chipLabel: { fontFamily: fontFamily.semibold, fontWeight: '600', fontSize: 13 },
-  chipLabelCompact: { fontSize: 12 },
-  note: { fontFamily: fontFamily.regular, fontSize: 12, lineHeight: 16, marginTop: 8 },
 });
