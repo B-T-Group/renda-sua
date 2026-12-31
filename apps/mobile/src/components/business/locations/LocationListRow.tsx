@@ -1,4 +1,5 @@
 import React from 'react';
+import { LocationTypeChip } from './BusinessLocationSelector';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
@@ -55,6 +56,7 @@ export function LocationListRow({
           <Text variant="titleSmall" numberOfLines={1} style={{ flexShrink: 1, color: colors.text.primary }}>
             {location.name}
           </Text>
+          <LocationTypeChip isRestaurant={location.is_restaurant} />
           {location.is_primary ? (
             <StatusPill
               compact
@@ -101,5 +103,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   body: { flex: 1, minWidth: 0, gap: 2 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
 });

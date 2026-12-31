@@ -1,14 +1,14 @@
 import {
   CheckCircleOutline,
+  ChevronRight,
   LocationOnOutlined,
-  RadioButtonUnchecked,
 } from '@mui/icons-material';
 import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   Checkbox,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -18,7 +18,8 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
 import {
@@ -39,39 +40,50 @@ import {
   type WorkingHoursChoice,
 } from './locationSetupPresets';
 import { RestaurantSetupStep } from './RestaurantSetupStep';
+import BusinessLocationSelector, {
+  LocationTypeChip,
+} from '../locations/BusinessLocationSelector';
+import {
+  copiedIdsFromSetupResponse,
+  formatSetupStatus,
+  normalizeStoreSetupStatus,
+  setupLocationName,
+} from '../../../utils/storeSetupLocations';
+import { publishStoreSetupChange } from '../../../utils/storeSetupEvents';
 import { WorkingHoursSetupStep } from './WorkingHoursSetupStep';
 
 interface DialogProps {
   open: boolean;
   status: StoreSetupStatus;
+  initialLocationId?: string | null;
   onClose: () => void;
   onCompleted: () => void;
+  closeAfterSave?: boolean;
 }
 
-function getNormalizedLocations(status: StoreSetupStatus): StoreSetupLocationSummary[] {
-  if (status.locations && status.locations.length > 0) {
-    return status.locations;
-  }
-  if (!status.locationId) return [];
-  return [
-    {
-      locationId: status.locationId,
-      locationName: status.locationName || '',
-      isRestaurant: status.isRestaurant,
-      isPrimary: true,
-      completed: status.completed,
-      needsRestaurantChoice: status.needsRestaurantChoice,
-      commissionPricingMode: status.commissionPricingMode,
-      hoursConfirmed: status.hoursConfirmed,
-    },
-  ];
+type HoursChoice = Exclude<WorkingHoursChoice, 'same_as_primary' | 'skip'>;
+interface Draft {
+  stepIdx: number;
+  isRestaurant: boolean | null;
+  commissionMode: CommissionPricingMode;
+  hoursChoice: HoursChoice;
+  customHours: ServiceHoursValue;
+  copyToOther: boolean;
+}
+
+function getNormalizedLocations(
+  status: StoreSetupStatus
+): StoreSetupLocationSummary[] {
+  return normalizeStoreSetupStatus(status).locations ?? [];
 }
 
 export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
   open,
   status,
+  initialLocationId,
   onClose,
   onCompleted,
+  closeAfterSave = false,
 }) => {
   const { t, i18n } = useTranslation();
   const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
@@ -91,7 +103,14 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
     [allLocations, completedIds]
   );
 
-  const activeLocation = incompleteLocations[0] ?? allLocations[0] ?? null;
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialLocationId ?? null
+  );
+  const activeLocation =
+    allLocations.find((l) => l.locationId === selectedId) ??
+    incompleteLocations[0] ??
+    allLocations[0] ??
+    null;
   const siblingIncompleteIds = useMemo(
     () =>
       incompleteLocations
@@ -126,16 +145,65 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const drafts = useRef<Record<string, Draft>>({});
+  const loadDraft = (
+    location: StoreSetupLocationSummary | null,
+    allowCopy: boolean
+  ) => {
+    if (!location) return;
+    const d: Draft = drafts.current[location.locationId] ?? {
+      stepIdx: 0,
+      isRestaurant: location.needsRestaurantChoice
+        ? null
+        : location.isRestaurant,
+      commissionMode:
+        location.commissionPricingMode || NEW_LOCATION_COMMISSION_PRICING_MODE,
+      hoursChoice: 'mon_sat',
+      customHours: createDefaultCustomHoursValue(),
+      copyToOther: allowCopy,
+    };
+    setSelectedId(location.locationId);
+    setStepIdx(d.stepIdx);
+    setIsRestaurant(d.isRestaurant);
+    setCommissionMode(d.commissionMode);
+    setHoursChoice(d.hoursChoice);
+    setCustomHours(d.customHours);
+    setCopyToOther(d.copyToOther);
+    setError(null);
+  };
+  const rememberDraft = () => {
     if (!activeLocation) return;
-    setStepIdx(0);
-    setIsRestaurant(
-      activeLocation.needsRestaurantChoice ? null : activeLocation.isRestaurant
-    );
-    setCommissionMode(
-      activeLocation.commissionPricingMode || NEW_LOCATION_COMMISSION_PRICING_MODE
-    );
-  }, [activeLocation?.locationId]);
+    drafts.current[activeLocation.locationId] = {
+      stepIdx,
+      isRestaurant,
+      commissionMode,
+      hoursChoice,
+      customHours,
+      copyToOther,
+    };
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    drafts.current = {};
+    const initial =
+      allLocations.find((l) => l.locationId === initialLocationId) ??
+      allLocations.find((l) => !l.completed) ??
+      allLocations[0] ??
+      null;
+    loadDraft(initial, !initialLocationId);
+    // Initialize only when the dialog opens or is opened for another location.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialLocationId]);
+
+  const selectLocation = (id: string) => {
+    if (saving) return;
+    rememberDraft();
+    loadDraft(allLocations.find((l) => l.locationId === id) ?? null, false);
+  };
+  const activeDone = Boolean(
+    activeLocation && completedIds.includes(activeLocation.locationId)
+  );
 
   const active = steps[stepIdx] ?? 'commission';
   const isLast = stepIdx === steps.length - 1;
@@ -187,6 +255,7 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
       }
     }
 
+    if (activeDone || saving) return;
     const targetId = activeLocation?.locationId || status.locationId;
     if (!targetId) {
       setError(
@@ -207,7 +276,7 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
         copyToOther && siblingIncompleteIds.length > 0
           ? siblingIncompleteIds
           : undefined;
-      await completeStoreSetup(apiClient, targetId, {
+      const response = await completeStoreSetup(apiClient, targetId, {
         ...(activeLocation?.needsRestaurantChoice
           ? { is_restaurant: resolvedRestaurant }
           : {}),
@@ -215,11 +284,35 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
         operating_hours: operatingHours ?? {},
         ...(copyIds ? { copyToLocationIds: copyIds } : {}),
       });
-      const newlyCompleted = [targetId, ...(copyIds ?? [])];
-      const nextCompleted = Array.from(new Set([...completedIds, ...newlyCompleted]));
+      const copied = copiedIdsFromSetupResponse(response);
+      const newlyCompleted = [targetId, ...copied];
+      const nextCompleted = Array.from(
+        new Set([...completedIds, ...newlyCompleted])
+      );
       setCompletedIds(nextCompleted);
-      if (nextCompleted.length >= allLocations.length) {
+      newlyCompleted.forEach((id) => delete drafts.current[id]);
+      publishStoreSetupChange({
+        completed: [
+          {
+            locationId: targetId,
+            isRestaurant: resolvedRestaurant,
+            commissionPricingMode: commissionMode,
+          },
+          ...copied.map((locationId) => ({
+            locationId,
+            commissionPricingMode: commissionMode,
+          })),
+        ],
+      });
+      const nextLocation = allLocations.find(
+        (l) => !nextCompleted.includes(l.locationId)
+      );
+      if (!nextLocation) {
         onCompleted();
+      } else if (closeAfterSave) {
+        onClose();
+      } else {
+        loadDraft(nextLocation, false);
       }
     } catch (err: unknown) {
       const msg =
@@ -251,52 +344,43 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
           )}
         </Typography>
 
-        {allLocations.length > 1 && (
-          <Stack spacing={1} sx={{ mb: 2 }} data-testid="finish-store-location-list">
-            {allLocations.map((loc) => {
-              const done = completedIds.includes(loc.locationId);
-              const isCurrent = activeLocation?.locationId === loc.locationId;
-              return (
-                <Paper
-                  key={loc.locationId}
-                  variant="outlined"
-                  sx={{
-                    px: 1.5,
-                    py: 1,
-                    borderRadius: 2,
-                    borderColor: isCurrent ? 'primary.main' : 'divider',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" spacing={1}>
-                    {done ? (
-                      <CheckCircleOutline fontSize="small" color="success" />
-                    ) : (
-                      <RadioButtonUnchecked
-                        fontSize="small"
-                        color={isCurrent ? 'primary' : 'action'}
-                      />
-                    )}
-                    <Typography variant="body2" fontWeight={isCurrent ? 700 : 500}>
-                      {loc.locationName}
-                    </Typography>
-                  </Stack>
-                  <Chip
-                    size="small"
-                    color={loc.isRestaurant ? 'warning' : 'primary'}
-                    variant="outlined"
-                    label={
-                      loc.isRestaurant ? 'Restaurant' : isFr ? 'Boutique' : 'Store'
-                    }
-                  />
-                </Paper>
-              );
-            })}
+        {allLocations.length > 1 ? (
+          <Box data-testid="finish-store-location-list">
+            <BusinessLocationSelector
+              testId="finish-store-location-selector"
+              locations={allLocations.map((l) => ({
+                id: l.locationId,
+                name: setupLocationName(
+                  l,
+                  status.locationId === l.locationId
+                    ? status.locationName
+                    : null,
+                  isFr
+                ),
+                is_restaurant: l.isRestaurant,
+              }))}
+              value={activeLocation?.locationId ?? ''}
+              onChange={selectLocation}
+              disabled={saving}
+              details={Object.fromEntries(
+                allLocations.map((l) => [
+                  l.locationId,
+                  formatSetupStatus(
+                    { ...l, completed: completedIds.includes(l.locationId) },
+                    isFr
+                  ),
+                ])
+              )}
+            />
+          </Box>
+        ) : activeLocation ? (
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
+            <Typography fontWeight={700}>
+              {setupLocationName(activeLocation, status.locationName, isFr)}
+            </Typography>
+            <LocationTypeChip isRestaurant={activeLocation.isRestaurant} />
           </Stack>
-        )}
+        ) : null}
 
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
@@ -304,7 +388,14 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
           </Alert>
         )}
 
-        {active === 'restaurant' && (
+        {activeDone ? (
+          <WebCompletedLocation
+            locationId={activeLocation!.locationId}
+            onClose={onClose}
+          />
+        ) : null}
+
+        {!activeDone && active === 'restaurant' && (
           <RestaurantSetupStep
             value={isRestaurant}
             onChange={(next) => {
@@ -316,7 +407,7 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
           />
         )}
 
-        {active === 'commission' && (
+        {!activeDone && active === 'commission' && (
           <CommissionModelSetupStep
             value={commissionMode}
             onChange={setCommissionMode}
@@ -331,7 +422,7 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
           />
         )}
 
-        {active === 'hours' && (
+        {!activeDone && active === 'hours' && (
           <Stack spacing={2}>
             <WorkingHoursSetupStep
               choice={hoursChoice}
@@ -362,8 +453,12 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
                   />
                 }
                 label={
-                  isFr
-                    ? 'Copier les horaires et la tarification vers l’autre boutique'
+                  siblingIncompleteIds.length > 1
+                    ? isFr
+                      ? 'Copier les horaires et la tarification vers les autres points de vente'
+                      : 'Copy hours and pricing to the other locations'
+                    : isFr
+                    ? 'Copier les horaires et la tarification vers l’autre point de vente'
                     : 'Copy hours and pricing to the other location'
                 }
               />
@@ -389,25 +484,55 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
             {t('common.cancel', 'Cancel')}
           </Button>
         )}
-        <Button
-          variant="contained"
-          disabled={saving}
-          onClick={() => void handleNext()}
-          data-testid="finish-store-setup-next"
-          sx={{ textTransform: 'none', fontWeight: 700 }}
-        >
-          {isLast
-            ? t('presignup.saveAndContinue', 'Save and continue')
-            : t('common.next', 'Next')}
-        </Button>
+        {!activeDone && (
+          <Button
+            variant="contained"
+            disabled={saving}
+            onClick={() => void handleNext()}
+            data-testid="finish-store-setup-next"
+            sx={{ textTransform: 'none', fontWeight: 700 }}
+          >
+            {isLast
+              ? t('presignup.saveAndContinue', 'Save and continue')
+              : t('common.next', 'Next')}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );
 };
 
+const WebCompletedLocation: React.FC<{
+  locationId: string;
+  onClose: () => void;
+}> = ({ locationId, onClose }) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <Stack spacing={2} alignItems="flex-start">
+      <Alert severity="success" sx={{ width: '100%' }}>
+        {t('locationPicker.ready', 'This location is ready.')}
+      </Alert>
+      <Button
+        variant="contained"
+        onClick={() => {
+          onClose();
+          navigate(
+            '/business/location-settings?location=' +
+              encodeURIComponent(locationId)
+          );
+        }}
+      >
+        {t('locationPicker.manage', 'Manage location settings')}
+      </Button>
+    </Stack>
+  );
+};
+
 interface BannerProps {
+  onManageLocation?: (locationId: string) => void;
   status: StoreSetupStatus;
-  onOpen: () => void;
+  onOpen: (locationId?: string) => void;
   onAddAddress?: () => void;
 }
 
@@ -415,6 +540,7 @@ export const FinishStoreSetupBanner: React.FC<BannerProps> = ({
   status,
   onOpen,
   onAddAddress,
+  onManageLocation,
 }) => {
   const { t, i18n } = useTranslation();
   const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
@@ -450,7 +576,7 @@ export const FinishStoreSetupBanner: React.FC<BannerProps> = ({
             <Button
               variant="contained"
               color="warning"
-              onClick={onAddAddress ?? onOpen}
+              onClick={onAddAddress ?? (() => onOpen())}
               data-testid="add-store-address-cta"
               sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
             >
@@ -465,6 +591,8 @@ export const FinishStoreSetupBanner: React.FC<BannerProps> = ({
   if (status.completed) return null;
 
   const locations = getNormalizedLocations(status);
+  const incomplete = locations.filter((l) => !l.completed);
+  if (locations.length > 0 && incomplete.length === 0) return null;
 
   return (
     <Paper
@@ -489,40 +617,87 @@ export const FinishStoreSetupBanner: React.FC<BannerProps> = ({
           )}
         </Typography>
         {locations.length > 0 && (
-          <Stack spacing={0.75}>
-            {locations.map((loc) => (
-              <Stack
+          <Box
+            sx={{
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 2,
+              overflow: 'hidden',
+            }}
+          >
+            {locations.map((loc, index) => (
+              <ButtonBase
                 key={loc.locationId}
-                direction="row"
-                alignItems="center"
-                spacing={1}
-              >
-                {loc.completed ? (
-                  <CheckCircleOutline fontSize="small" color="success" />
-                ) : (
-                  <RadioButtonUnchecked fontSize="small" color="action" />
-                )}
-                <Typography variant="body2">{loc.locationName}</Typography>
-                <Chip
-                  size="small"
-                  color={loc.isRestaurant ? 'warning' : 'primary'}
-                  variant="outlined"
-                  label={
-                    loc.isRestaurant ? 'Restaurant' : isFr ? 'Boutique' : 'Store'
+                data-testid={'finish-store-location-' + loc.locationId}
+                onClick={() => {
+                  if (loc.completed && onManageLocation) {
+                    onManageLocation(loc.locationId);
+                  } else {
+                    onOpen(loc.locationId);
                   }
-                />
-              </Stack>
+                }}
+                sx={{
+                  display: 'flex',
+                  width: '100%',
+                  minHeight: 64,
+                  px: 1.5,
+                  py: 1.25,
+                  gap: 1.25,
+                  textAlign: 'left',
+                  borderTop: index > 0 ? 1 : 0,
+                  borderColor: 'divider',
+                  '&:hover': { bgcolor: 'action.hover' },
+                }}
+              >
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography
+                    variant="body2"
+                    fontWeight={600}
+                    sx={{ overflowWrap: 'anywhere' }}
+                  >
+                    {setupLocationName(
+                      loc,
+                      locations.find((l) => l.locationName)?.locationName ||
+                        status.locationName,
+                      isFr
+                    )}
+                  </Typography>
+                  <Stack
+                    direction="row"
+                    spacing={0.5}
+                    alignItems="center"
+                    sx={{ mt: 0.25 }}
+                  >
+                    {loc.completed && (
+                      <CheckCircleOutline
+                        color="success"
+                        sx={{ fontSize: 16 }}
+                      />
+                    )}
+                    <Typography
+                      variant="caption"
+                      color={loc.completed ? 'success.main' : 'text.secondary'}
+                    >
+                      {formatSetupStatus(loc, isFr)}
+                    </Typography>
+                  </Stack>
+                </Box>
+                <LocationTypeChip isRestaurant={loc.isRestaurant} />
+                <ChevronRight color="action" fontSize="small" />
+              </ButtonBase>
             ))}
-          </Stack>
+          </Box>
         )}
         <Box>
           <Button
             variant="contained"
-            onClick={onOpen}
+            onClick={() => onOpen()}
             data-testid="finish-store-setup-open"
             sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2 }}
           >
-            {t('presignup.finishStoreTitle', 'Finish your store')}
+            {incomplete.length > 1
+              ? t('common.continue', 'Continue')
+              : t('presignup.finishStoreTitle', 'Finish your store')}
           </Button>
         </Box>
       </Stack>

@@ -4,6 +4,7 @@ import { DEFAULT_OPERATING_HOURS, type DayName } from './operatingHours';
 
 export type LocationSettingId =
   | 'hours'
+  | 'commission-pricing'
   | 'visibility'
   | 'alerts'
   | 'address'
@@ -18,6 +19,7 @@ export type LocationSettingId =
 
 const SETTINGS = new Set<LocationSettingId>([
   'hours',
+  'commission-pricing',
   'visibility',
   'alerts',
   'address',
@@ -50,6 +52,10 @@ export function locationOverviewPath(locationId: string, search = ''): string {
 }
 
 const SETTING_TITLES: Record<LocationSettingId, [string, string]> = {
+  'commission-pricing': [
+    'business.locations.commissionMode.title',
+    'Commission pricing model',
+  ],
   hours: ['business.locations.openClosed.hoursTitle', 'Opening hours'],
   visibility: ['business.locations.hub.visibility', 'Store visibility'],
   alerts: ['business.locations.hub.alerts', 'Order alerts'],

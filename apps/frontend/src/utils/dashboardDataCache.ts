@@ -47,6 +47,13 @@ export function invalidateDashboardCache(key: string): void {
   if (hit) entries.set(key, { ...hit, updatedAt: 0 });
 }
 
+export function invalidateAllLocationsCache(): void {
+  for (const [key, value] of entries) {
+    if (key.startsWith('locations:'))
+      entries.set(key, { ...value, updatedAt: 0 });
+  }
+}
+
 export function isDashboardCacheFresh(
   key: string,
   maxAgeMs = DASHBOARD_CACHE_FRESH_MS

@@ -132,6 +132,17 @@ export function useBusinessDashboardModules({
         path: '/business/locations',
       },
       {
+        title: t('locationPicker.settingsTitle', 'Location settings'),
+        description: t(
+          'locationPicker.settingsSubtitle',
+          'Hours, pricing, and details for each location'
+        ),
+        icon: <LocationsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.info.main,
+        path: '/business/location-settings',
+      },
+      {
         title: t('delegation.team.title', 'Team'),
         description: t(
           'delegation.team.dashboardDescription',

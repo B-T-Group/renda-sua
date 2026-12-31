@@ -416,6 +416,11 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
           icon: <Assignment />,
         },
         {
+          label: t('locationPicker.settingsTitle', 'Location settings'),
+          path: '/business/location-settings',
+          icon: <Assignment />,
+        },
+        {
           label: t('delegation.team.title', 'Team'),
           path: '/business/team',
           icon: <Assignment />,
@@ -726,6 +731,27 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 <ListItemText primary={t('auth.profile', 'Profile')} />
               </ListItemButton>
             </ListItem>
+            {userType === 'business' && profile?.business && (
+              <ListItem disablePadding>
+                <ListItemButton
+                  component={RouterLink}
+                  to="/business/location-settings"
+                  onClick={handleDrawerToggle}
+                  sx={{ borderRadius: 1, mx: 1 }}
+                  data-testid="drawer-location-settings"
+                >
+                  <ListItemIcon>
+                    <Storefront />
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={t(
+                      'locationPicker.settingsTitle',
+                      'Location settings'
+                    )}
+                  />
+                </ListItemButton>
+              </ListItem>
+            )}
             {userType === 'client' && (
               <ListItem disablePadding>
                 <ListItemButton
@@ -1182,6 +1208,21 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                       </ListItemIcon>
                       {t('auth.profile')}
                     </MenuItem>
+
+                    {userType === 'business' && profile?.business && (
+                      <MenuItem
+                        component={RouterLink}
+                        to="/business/location-settings"
+                        onClick={handleUserMenuClose}
+                        sx={{ py: 1.5 }}
+                        data-testid="account-menu-location-settings"
+                      >
+                        <ListItemIcon>
+                          <Storefront fontSize="small" />
+                        </ListItemIcon>
+                        {t('locationPicker.settingsTitle', 'Location settings')}
+                      </MenuItem>
+                    )}
 
                     {userType === 'client' && (
                       <MenuItem

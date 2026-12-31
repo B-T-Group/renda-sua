@@ -2,6 +2,10 @@ import { activeSignupLanguage } from '../utils/signupLanguage';
 import { getApiUrl } from '../config/auth0';
 import { api } from './apiClient';
 import storage from './storage/StorageService';
+import type { OperatingHours } from '../utils/operatingHours';
+import type { CommissionPricingMode } from '../utils/buyerPrice';
+import { normalizeStoreSetupStatus } from '../utils/storeSetupLocations';
+import { rememberStoreSetupStatus } from '../utils/storeSetupEvents';
 
 export type MobileBusinessActivity = 'store' | 'restaurant' | 'rentals';
 export type MobilePresignupRole = 'client' | 'business' | 'agent';
@@ -37,7 +41,7 @@ export interface MobileStoreSetupLocationSummary {
   isPrimary: boolean;
   completed: boolean;
   needsRestaurantChoice: boolean;
-  commissionPricingMode: 'net_plus_commission' | 'commission_included';
+  commissionPricingMode: CommissionPricingMode;
   hoursConfirmed: boolean;
 }
 
@@ -49,7 +53,7 @@ export interface MobileStoreSetupStatus {
   locationName: string | null;
   needsRestaurantChoice: boolean;
   isRestaurant: boolean;
-  commissionPricingMode: 'net_plus_commission' | 'commission_included';
+  commissionPricingMode: CommissionPricingMode;
   hoursConfirmed: boolean;
   signupActivities: string[] | null;
   country: string | null;
@@ -270,18 +274,24 @@ export function completeManualSignupDraftMobile(input: {
 }
 
 export async function fetchMobileStoreSetupStatus(): Promise<MobileStoreSetupStatus | null> {
-  const res = await api.get<{ success: boolean; data?: MobileStoreSetupStatus }>(
-    '/business-items/store-setup-status'
-  );
-  return res?.data ?? null;
+  const res = await api.get<{
+    success: boolean;
+    data?: MobileStoreSetupStatus;
+  }>('/business-items/store-setup-status');
+  if (!res?.data) return null;
+  const normalized = normalizeStoreSetupStatus(res.data);
+  rememberStoreSetupStatus(normalized.locations ?? []);
+  return normalized;
 }
 
 export function completeMobileStoreSetup(
   locationId: string,
   body: {
     is_restaurant?: boolean;
-    commission_pricing_mode: 'net_plus_commission' | 'commission_included';
-    operating_hours: Record<string, { open: string; close: string; closed?: boolean }>;
+    commission_pricing_mode: CommissionPricingMode;
+    operating_hours:
+      | Record<string, { open?: string; close?: string; closed?: boolean }>
+      | OperatingHours;
     copyToLocationIds?: string[];
   }
 ) {

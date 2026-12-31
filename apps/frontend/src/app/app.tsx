@@ -1025,6 +1025,14 @@ function App() {
               }
             />
             <Route
+              path="/business/location-settings"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessLocationMenuSettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/locations"
               element={
                 <ProtectedRoute>

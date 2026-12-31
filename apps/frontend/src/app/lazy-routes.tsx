@@ -210,6 +210,9 @@ export const UrlProductImportPage = lazy(() =>
 export const BusinessLocationsPage = lazy(() =>
   import('../components/pages/BusinessLocationsPage')
 );
+export const BusinessLocationMenuSettingsPage = lazy(
+  () => import('../components/pages/BusinessLocationMenuSettingsPage')
+);
 export const BusinessLocationSettingsPage = lazy(() =>
   import('../components/pages/BusinessLocationSettingsPage')
 );

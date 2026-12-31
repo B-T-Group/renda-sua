@@ -4,6 +4,12 @@ import { environment } from '../config/environment';
 import type { BusinessActivity } from '../components/signup/presignup/presignupStorage';
 import type { OperatingHours } from './operatingHours';
 import type { CommissionPricingMode } from './buyerPrice';
+import { normalizeStoreSetupStatus } from './storeSetupLocations';
+import {
+  getDashboardCacheGeneration,
+  invalidateAllLocationsCache,
+} from './dashboardDataCache';
+import { rememberStoreSetupStatus } from './storeSetupEvents';
 
 export interface SignupDraftStoreLocation {
   street: string;
@@ -237,10 +243,16 @@ export function completeManualSignupDraft(input: {
 export async function fetchStoreSetupStatus(
   apiClient: AxiosInstance
 ): Promise<StoreSetupStatus | null> {
-  const { data } = await apiClient.get<{ success: boolean; data?: StoreSetupStatus }>(
-    '/business-items/store-setup-status'
-  );
-  return data?.data ?? null;
+  const generation = getDashboardCacheGeneration();
+  const { data } = await apiClient.get<{
+    success: boolean;
+    data?: StoreSetupStatus;
+  }>('/business-items/store-setup-status');
+  if (!data?.data) return null;
+  const status = normalizeStoreSetupStatus(data.data);
+  if (generation === getDashboardCacheGeneration())
+    rememberStoreSetupStatus(status);
+  return status;
 }
 
 export async function completeStoreSetup(
@@ -257,6 +269,7 @@ export async function completeStoreSetup(
     `/business-items/locations/${encodeURIComponent(locationId)}/complete-store-setup`,
     body
   );
+  invalidateAllLocationsCache();
   return data;
 }
 

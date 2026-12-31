@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { invalidateLocationsCache } from '../../utils/locationsListCache';
 import {
   fetchLocationRestaurant,
   saveLocationRestaurant,
@@ -48,6 +49,7 @@ export function useLocationRestaurant(locationId: string | undefined, enabled = 
       setError(null);
       try {
         setSettings(await saveLocationRestaurant(locationId, next));
+        invalidateLocationsCache();
         return true;
       } catch (e: unknown) {
         setError(ownerOnly(e) ? 'owner_only' : 'failed');
