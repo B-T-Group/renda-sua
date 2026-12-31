@@ -12953,6 +12953,10 @@
     "commissionIncluded": "Inclure la commission dans mon prix",
     "hoursMonSat": "Du lundi au samedi (08:00–18:00)",
     "hoursEveryDay": "Tous les jours (08:00–20:00)",
-    "saveAndContinue": "Enregistrer et continuer"
+    "saveAndContinue": "Enregistrer et continuer",
+    "haveAccount": "Vous avez déjà un compte ?",
+    "actStore": "Articles en boutique",
+    "actRestaurant": "Restaurant ou repas",
+    "actRentals": "Location d’articles"
   }
 }
