@@ -67,7 +67,6 @@ import {
 } from '../client-confirm-delivery/dto/client-confirm-delivery.dto';
 import { OFFER_DECLINE_REASONS } from '../dedicated-agents/dedicated-agents.constants';
 import { ReqContext } from '../auth/req-context.decorator';
-import { PhoneRequiredService } from '../users/phone-required.service';
 import type { RequestContext } from '../auth/request-context';
 import { isActivePersona } from '../users/persona.util';
 import { requireUuid } from '../common/uuid.util';
@@ -102,7 +101,6 @@ export class OrdersController {
     private readonly clientConfirmDelivery: ClientConfirmDeliveryService,
     private readonly businessOrderSalesService: BusinessOrderSalesService,
     @Optional() private readonly presence?: MerchantPresenceService,
-    @Optional() private readonly phoneRequired?: PhoneRequiredService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -321,20 +319,9 @@ export class OrdersController {
     @Body() orderData: CreateOrderRequest,
     @Request() req?: any,
     @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
-    @ReqContext() reqCtx?: RequestContext,
     @Headers('accept-language') acceptLanguage?: string
   ) {
     try {
-      const buyerId = reqCtx
-        ? this.hasuraUserService.getUserId(reqCtx)
-        : undefined;
-      if (buyerId && buyerId !== 'anonymous') {
-        await this.phoneRequired?.assertHasPhoneNumber(
-          buyerId,
-          'purchase',
-          acceptLanguage
-        );
-      }
       const isPickup = orderData.fulfillment_method === 'pickup';
       if (!isPickup && !orderData.delivery_address_id) {
         throw new HttpException(
@@ -343,9 +330,12 @@ export class OrdersController {
         );
       }
 
-      const order = await this.ordersService.createOrder(
-        this.withRequestMetaCapi(orderData, req, platform)
-      );
+      // The service resolves the payment source and requires a phone only
+      // when that source is Mobile Money.
+      const orderDataWithMeta = this.withRequestMetaCapi(orderData, req, platform);
+      const order = acceptLanguage
+        ? await this.ordersService.createOrder(orderDataWithMeta, acceptLanguage)
+        : await this.ordersService.createOrder(orderDataWithMeta);
 
       return {
         success: true,

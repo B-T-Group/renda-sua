@@ -19,6 +19,7 @@ import { geoStateKey } from '../rbac/geo-state.util';
 import { listingsInIdOrder, marketFromQuery, pickStoredMarket, type SearchMarket } from './rental-search-id-cache';
 import { DeliveryPinService } from '../delivery-pin/delivery-pin.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { phoneRequiredException } from '../users/phone-required.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CreateBusinessRentalItemDto } from './dto/create-business-rental-item.dto';
@@ -3713,6 +3714,24 @@ export class RentalsService {
     const existing = rowBooking ?? nested;
     const clientId = user.client.id;
     const userId = user.id;
+    if (!String(user.phone_number || '').trim()) {
+      const listingCountry = resolveItemCountry(
+        req.rental_location_listing?.business_location?.address?.country
+      );
+      const rail = listingCountry
+        ? await this.paymentRoutingService.resolveRailForCountry(listingCountry)
+        : await this.paymentRoutingService.resolveRailForUser(userId);
+      if (rail !== 'stripe') {
+        const snap = req.rental_pricing_snapshot as RentalPricingSnapshotDto;
+        const total = Number(snap.total);
+        const account = await this.hasuraSystemService.getAccount(userId, snap.currency);
+        const covered =
+          total <= 0 || Number(account?.available_balance ?? 0) >= total;
+        if (!covered) {
+          throw phoneRequiredException('purchase', user.preferred_language);
+        }
+      }
+    }
     if (existing?.status === 'proposed' && existing.id) {
       req.rental_booking = {
         id: existing.id,
@@ -4488,10 +4507,7 @@ export class RentalsService {
     entityId?: string;
   }): Promise<void> {
     if (!params.phoneNumber.trim()) {
-      throw new HttpException(
-        'Phone number is required for payment',
-        HttpStatus.BAD_REQUEST
-      );
+      throw phoneRequiredException('purchase');
     }
 
     const provider = params.itemCountry
