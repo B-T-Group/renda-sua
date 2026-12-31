@@ -4,6 +4,7 @@ import { agentApi } from '../services/agentApi';
 import {
   DASHBOARD_CACHE_KEYS,
   getDashboardCacheGeneration,
+  getProfileMeEpoch,
   setProfileMeCache,
   shareInflight,
 } from '../utils/dashboardDataCache';
@@ -13,7 +14,11 @@ type IdDocumentResponse = { hasIdDocument: boolean; idDocumentStatus?: IdDocumen
 /** Same /users/me request (and cache) as useProfileMe, so Home asks once. */
 async function loadMe() {
   const gen = getDashboardCacheGeneration();
+  const epoch = getProfileMeEpoch();
   const res = await shareInflight(DASHBOARD_CACHE_KEYS.profileMe, () => agentApi.users.getMe());
+  if (gen === getDashboardCacheGeneration() && epoch !== getProfileMeEpoch()) {
+    return loadMe();
+  }
   if (res?.success && res.user && gen === getDashboardCacheGeneration()) {
     setProfileMeCache({ me: res.user, auth0User: res.auth0User });
   }

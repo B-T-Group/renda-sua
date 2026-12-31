@@ -1,4 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  getOnboardingBusinessFocus,
+  subscribeOnboardingBusinessFocus,
+} from '../utils/onboardingBusinessFocus';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 import { normalizeBusinessFocus, type BusinessFocus } from '../utils/businessFocus';
 import { needsBusinessFocusChoice } from '../utils/businessHomeMode';
@@ -10,9 +14,23 @@ export function useBusinessFocus() {
   const apiClient = useApiClient();
   const [saving, setSaving] = useState(false);
   const known = Boolean(profile?.business);
+  const onboarding = useSyncExternalStore(
+    subscribeOnboardingBusinessFocus,
+    getOnboardingBusinessFocus,
+    getOnboardingBusinessFocus
+  );
+  const derived =
+    onboarding &&
+    profile?.business?.id === onboarding.businessId &&
+    profile.business.main_interest_confirmed_at === null
+      ? onboarding.focus
+      : null;
   const focus: BusinessFocus | null = useMemo(
-    () => (known ? normalizeBusinessFocus(profile?.business?.main_interest) : null),
-    [known, profile?.business?.main_interest]
+    () =>
+      known
+        ? normalizeBusinessFocus(derived ?? profile?.business?.main_interest)
+        : null,
+    [known, derived, profile?.business?.main_interest]
   );
 
   /** Save a pick (choice screen, switch dialog); the backend stamps main_interest_confirmed_at. */
@@ -33,7 +51,8 @@ export function useBusinessFocus() {
   return {
     focus,
     userId: profile?.id ?? null,
-    needsChoice: needsBusinessFocusChoice(profile?.business),
+    needsChoice:
+      !derived && needsBusinessFocusChoice(profile?.business),
     loading,
     saving,
     saveFocus,

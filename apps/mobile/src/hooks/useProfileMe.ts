@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { agentApi } from '../services/agentApi';
 import type { MeResponse, MeUser } from '../types/me';
 import {
+  applyOnboardingFocusToProfile,
   DASHBOARD_CACHE_KEYS,
+  getProfileMeEpoch,
   getDashboardCacheGeneration,
   getProfileMeCache,
   setProfileMeCache,
@@ -27,17 +29,24 @@ export function useProfileMe(enabled = true) {
     }
     const gen = getDashboardCacheGeneration();
     try {
-      const res = await shareInflight(DASHBOARD_CACHE_KEYS.profileMe, () =>
-        agentApi.users.getMe()
-      );
-      if (getDashboardCacheGeneration() !== gen) return;
-      if (!res.success || !res.user) {
-        throw new Error(res.message || 'Failed to load profile');
+      // Onboarding may invalidate the profile while a request is in flight.
+      // Drop that response and load the profile created by onboarding.
+      for (;;) {
+        const epoch = getProfileMeEpoch();
+        const res = await shareInflight(DASHBOARD_CACHE_KEYS.profileMe, () =>
+          agentApi.users.getMe()
+        );
+        if (getDashboardCacheGeneration() !== gen) return;
+        if (getProfileMeEpoch() !== epoch) continue;
+        if (!res.success || !res.user) {
+          throw new Error(res.message || 'Failed to load profile');
+        }
+        const user = applyOnboardingFocusToProfile(res.user);
+        setProfileMeCache({ me: user, auth0User: res.auth0User });
+        setMe(user);
+        setAuth0User(res.auth0User);
+        return user === res.user ? res : { ...res, user };
       }
-      setProfileMeCache({ me: res.user, auth0User: res.auth0User });
-      setMe(res.user);
-      setAuth0User(res.auth0User);
-      return res;
     } catch (e: unknown) {
       if (getDashboardCacheGeneration() !== gen) return;
       if (!silent) {

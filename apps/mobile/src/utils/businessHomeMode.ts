@@ -4,6 +4,17 @@ import {
 } from '../types/businessFocus';
 import type { DashboardAggregates } from '../types/business/dashboard';
 
+/** Derive Home focus from the activities chosen during business onboarding. */
+export function mainInterestFromOnboardingActivities(
+  activities: readonly string[]
+): BusinessFocus {
+  const rents = activities.includes('rentals');
+  const sells = activities.includes('store') || activities.includes('restaurant');
+  if (rents && sells) return 'both';
+  if (rents) return 'rent_items';
+  return 'sell_items';
+}
+
 export type BusinessHomeTrack = 'sell' | 'rent';
 export type BusinessTutorialTrack = BusinessHomeTrack;
 

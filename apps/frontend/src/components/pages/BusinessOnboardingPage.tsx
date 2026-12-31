@@ -1,8 +1,9 @@
+import { rememberOnboardingBusinessFocus } from '../../utils/onboardingBusinessFocus';
+import { BusinessChoiceCard } from '../business/home/BusinessChoiceCard';
 import { isoToFlagEmoji } from '../../types/market';
 import {
   ArrowBack,
   ArrowForward,
-  Check,
   CheckCircleOutline,
   KeyOutlined,
   RestaurantOutlined,
@@ -12,7 +13,6 @@ import {
   Alert,
   Box,
   Button,
-  ButtonBase,
   Chip,
   CircularProgress,
   Container,
@@ -71,24 +71,26 @@ const ACTIVITIES: Array<{
     id: 'store',
     titleEn: 'Store items',
     titleFr: 'Articles en boutique',
-    subEn: 'Products, fashion, electronics, groceries',
-    subFr: 'Produits, mode, électronique, épicerie',
+    subEn:
+      'Add your products, receive orders and hand them over for delivery or pickup.',
+    subFr:
+      'Ajoutez vos produits, recevez des commandes et remettez-les pour la livraison ou le retrait.',
     Icon: StorefrontOutlined,
   },
   {
     id: 'restaurant',
     titleEn: 'Restaurant or meals',
     titleFr: 'Restaurant ou repas',
-    subEn: 'Prepared food and takeaway',
-    subFr: 'Plats préparés et à emporter',
+    subEn: 'Prepared meals, for takeaway or delivery.',
+    subFr: 'Plats préparés, à emporter ou livrés.',
     Icon: RestaurantOutlined,
   },
   {
     id: 'rentals',
     titleEn: 'Item rentals',
     titleFr: 'Location d’articles',
-    subEn: 'Cars, equipment, event gear',
-    subFr: 'Voitures, équipement, matériel événementiel',
+    subEn: 'List the items you rent out and track handovers and returns.',
+    subFr: 'Proposez ce que vous louez et suivez les remises et retours.',
     Icon: KeyOutlined,
   },
 ];
@@ -193,7 +195,13 @@ export const BusinessOnboardingPage: React.FC = () => {
     setSaving(true);
     setError(null);
     try {
-      await saveBusinessOnboardingActivities(apiClient, { activities });
+      const saved = await saveBusinessOnboardingActivities(apiClient, {
+        activities,
+      });
+      rememberOnboardingBusinessFocus(
+        saved?.businessId,
+        saved?.activities?.length ? saved.activities : activities
+      );
       setStep('name');
     } catch (err) {
       setError(
@@ -265,6 +273,7 @@ export const BusinessOnboardingPage: React.FC = () => {
         longitude: storeLocation.longitude,
         name: businessName.trim() || undefined,
       });
+      rememberOnboardingBusinessFocus(res.businessId, activities);
       setCreatedLocations(res.locations);
       void userProfileCtx?.refetch().catch(() => undefined);
       setStep('success');
@@ -294,11 +303,20 @@ export const BusinessOnboardingPage: React.FC = () => {
   }
 
   return (
-    <Container maxWidth="sm" sx={{ py: { xs: 3, sm: 5 } }}>
+    <Container
+      maxWidth="sm"
+      sx={{
+        py: { xs: step === 'activities' ? 1.5 : 3, sm: 5 },
+        ...(step === 'activities' ? { px: { xs: 1, sm: 3 } } : {}),
+      }}
+    >
       <Paper
         elevation={0}
         variant="outlined"
-        sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: 4 }}
+        sx={{
+          p: { xs: step === 'activities' ? 2 : 2.5, sm: 4 },
+          borderRadius: 4,
+        }}
       >
         {step !== 'success' && (
           <Stack
@@ -335,7 +353,11 @@ export const BusinessOnboardingPage: React.FC = () => {
         )}
 
         {step === 'activities' && (
-          <Stack spacing={2.5} data-testid="business-onboarding-step-activities">
+          <Stack
+            spacing={2.5}
+            data-testid="business-onboarding-step-activities"
+            sx={{ minHeight: { xs: 'calc(100dvh - 126px)', sm: 'auto' } }}
+          >
             <Box>
               <Typography variant="h5" fontWeight={700} gutterBottom>
                 {isFr ? 'Que proposez-vous ?' : 'What do you offer?'}
@@ -347,54 +369,59 @@ export const BusinessOnboardingPage: React.FC = () => {
               </Typography>
             </Box>
 
-            <Stack spacing={1.5}>
+            <Stack spacing={1.5} role="group">
               {ACTIVITIES.map((item) => {
-                const selected = activities.includes(item.id);
                 const IconComp = item.Icon;
                 return (
-                  <ButtonBase
+                  <BusinessChoiceCard
                     key={item.id}
+                    testId={`onboarding-activity-${item.id}`}
+                    icon={<IconComp />}
+                    title={isFr ? item.titleFr : item.titleEn}
+                    description={isFr ? item.subFr : item.subEn}
+                    selected={activities.includes(item.id)}
+                    disabled={saving}
                     onClick={() => toggleActivity(item.id)}
-                    data-testid={`onboarding-activity-${item.id}`}
-                    sx={{
-                      width: '100%',
-                      textAlign: 'left',
-                      p: 2,
-                      borderRadius: 3,
-                      border: '1.5px solid',
-                      borderColor: selected ? 'primary.main' : 'divider',
-                      bgcolor: selected ? 'action.selected' : 'background.paper',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 2,
-                    }}
-                  >
-                    <IconComp color={selected ? 'primary' : 'action'} />
-                    <Box sx={{ flex: 1 }}>
-                      <Typography variant="subtitle1" fontWeight={700}>
-                        {isFr ? item.titleFr : item.titleEn}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {isFr ? item.subFr : item.subEn}
-                      </Typography>
-                    </Box>
-                    {selected && <Check color="primary" />}
-                  </ButtonBase>
+                    multiple
+                  />
                 );
               })}
             </Stack>
 
-            <Button
-              variant="contained"
-              size="large"
-              disabled={saving || activities.length === 0}
-              endIcon={<ArrowForward />}
-              onClick={() => void handleSaveActivities()}
-              data-testid="business-onboarding-activities-next"
-              sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2.5 }}
+            <Box
+              data-testid="business-onboarding-activities-footer"
+              sx={{
+                position: 'sticky',
+                bottom: 0,
+                zIndex: 1,
+                mt: 'auto !important',
+                pt: 1.5,
+                pb: 'env(safe-area-inset-bottom, 0px)',
+                bgcolor: 'background.paper',
+              }}
             >
-              {isFr ? 'Continuer' : 'Continue'}
-            </Button>
+              <Button
+                fullWidth
+                variant="contained"
+                size="large"
+                disabled={saving || activities.length === 0}
+                onClick={() => void handleSaveActivities()}
+                data-testid="business-onboarding-activities-next"
+                sx={{ py: 1.5, textTransform: 'none', fontWeight: 700 }}
+              >
+                {isFr ? 'Continuer' : 'Continue'}
+              </Button>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                textAlign="center"
+                sx={{ mt: 1.5 }}
+              >
+                {isFr
+                  ? 'Vous pourrez changer plus tard depuis l’accueil.'
+                  : 'You can change this later from home.'}
+              </Typography>
+            </Box>
           </Stack>
         )}
 

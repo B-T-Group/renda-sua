@@ -1,9 +1,9 @@
-import { CheckCircle, Key, Storefront, SwapHoriz } from '@mui/icons-material';
-import { Alert, Box, Button, Card, CardActionArea, Stack, Typography } from '@mui/material';
+import { Key, Storefront, SwapHoriz } from '@mui/icons-material';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BusinessFocus } from '../../../utils/businessFocus';
-import { swiftRadius } from '../../../theme/themeUtils';
+import { BusinessChoiceCard } from './BusinessChoiceCard';
 
 const OPTIONS: Array<{ value: BusinessFocus; icon: React.ReactNode; key: 'sell' | 'rent' | 'both' }> = [
   { value: 'sell_items', icon: <Storefront />, key: 'sell' },
@@ -31,50 +31,16 @@ export const BusinessFocusOptionList: React.FC<BusinessFocusOptionListProps> = (
       {OPTIONS.map((opt) => {
         const selected = value === opt.value;
         return (
-          <Card
+          <BusinessChoiceCard
             key={opt.value}
-            variant="outlined"
-            data-testid={`${testIdPrefix}-${opt.value}`}
-            sx={{
-              borderWidth: 2,
-              borderColor: selected ? 'primary.main' : 'divider',
-              bgcolor: selected ? 'rgba(10,79,181,0.06)' : 'background.paper',
-              borderRadius: swiftRadius.card,
-            }}
-          >
-            <CardActionArea
-              role="radio"
-              aria-checked={selected}
-              disabled={disabled}
-              onClick={() => onChange(opt.value)}
-              sx={{ p: 2, display: 'flex', alignItems: 'flex-start', gap: 1.5 }}
-            >
-              <Box
-                sx={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  bgcolor: 'rgba(10,79,181,0.1)',
-                  color: 'primary.main',
-                  flexShrink: 0,
-                }}
-              >
-                {opt.icon}
-              </Box>
-              <Box sx={{ flex: 1 }}>
-                <Typography variant="subtitle1" fontWeight={700}>
-                  {t(`business.focus.choice.${opt.key}Title`)}
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  {t(`business.focus.choice.${opt.key}Body`)}
-                </Typography>
-              </Box>
-              {selected ? <CheckCircle color="primary" /> : null}
-            </CardActionArea>
-          </Card>
+            testId={`${testIdPrefix}-${opt.value}`}
+            icon={opt.icon}
+            title={t(`business.focus.choice.${opt.key}Title`)}
+            description={t(`business.focus.choice.${opt.key}Body`)}
+            selected={selected}
+            disabled={disabled}
+            onClick={() => onChange(opt.value)}
+          />
         );
       })}
     </Stack>

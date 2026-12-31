@@ -15,7 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { BusinessChoiceCard } from '../../../components/business/home/BusinessChoiceCard';
 import { useStore } from '../../../stores/RootStore';
+import { recordBusinessOnboardingFocus } from '../../../utils/dashboardDataCache';
 import {
   fetchMobileBusinessOnboardingStatus,
   saveMobileBusinessOnboardingActivities,
@@ -44,7 +46,7 @@ const ORDER: MobileBusinessActivity[] = ['store', 'restaurant', 'rentals'];
 function BusinessOnboardingScreen() {
   const { t, i18n } = useTranslation();
   const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { auth, persona } = useStore();
   const addressCopy = signupAddressCopy(isFr);
@@ -158,12 +160,16 @@ function BusinessOnboardingScreen() {
       const pendingReferral = await AsyncStorage.getItem(
         PENDING_ONBOARDING_REFERRAL_KEY
       ).catch(() => null);
-      await saveMobileBusinessOnboardingActivities({
+      const saved = await saveMobileBusinessOnboardingActivities({
         activities,
         ...(pendingReferral?.trim()
           ? { referralCode: pendingReferral.trim() }
           : {}),
       });
+      recordBusinessOnboardingFocus(
+        saved.businessId,
+        saved.activities?.length ? saved.activities : activities
+      );
       if (pendingReferral) {
         await AsyncStorage.removeItem(PENDING_ONBOARDING_REFERRAL_KEY).catch(
           () => undefined
@@ -309,6 +315,9 @@ function BusinessOnboardingScreen() {
         ...(coordinates ?? {}),
         name: businessName.trim() || undefined,
       });
+      if (activities.length > 0) {
+        recordBusinessOnboardingFocus(res.businessId, activities);
+      }
       if (persona) {
         await persona.refreshPersonasFromServer().catch(() => undefined);
         if (persona.personas.includes('business')) {
@@ -326,7 +335,7 @@ function BusinessOnboardingScreen() {
     } finally {
       setSaving(false);
     }
-  }, [auth, businessName, city, coordinates, country, hidePostal, isFr, postalCode, region, street]);
+  }, [activities, auth, businessName, city, coordinates, country, hidePostal, isFr, postalCode, region, street]);
 
   const activityCards: Array<{
     id: MobileBusinessActivity;
@@ -339,20 +348,24 @@ function BusinessOnboardingScreen() {
       icon: 'storefront-outline',
       title: isFr ? 'Articles en boutique' : 'Store items',
       sub: isFr
-        ? 'Produits, mode, électronique, épicerie'
-        : 'Products, fashion, electronics, groceries',
+        ? 'Ajoutez vos produits, recevez des commandes et remettez-les pour la livraison ou le retrait.'
+        : 'Add your products, receive orders and hand them over for delivery or pickup.',
     },
     {
       id: 'restaurant',
       icon: 'silverware-fork-knife',
       title: isFr ? 'Restaurant ou repas' : 'Restaurant or meals',
-      sub: isFr ? 'Plats préparés et à emporter' : 'Prepared food and takeaway',
+      sub: isFr
+        ? 'Plats préparés, à emporter ou livrés.'
+        : 'Prepared meals, for takeaway or delivery.',
     },
     {
       id: 'rentals',
       icon: 'key-outline',
       title: isFr ? 'Location d’articles' : 'Item rentals',
-      sub: isFr ? 'Voitures, équipement, matériel' : 'Cars, equipment, event gear',
+      sub: isFr
+        ? 'Proposez ce que vous louez et suivez les remises et retours.'
+        : 'List the items you rent out and track handovers and returns.',
     },
   ];
 
@@ -429,50 +442,21 @@ function BusinessOnboardingScreen() {
                 ? 'Sélectionnez une ou plusieurs options.'
                 : 'Select one or more options.'}
             </Text>
-            {activityCards.map((item) => {
-              const selected = activities.includes(item.id);
-              return (
-                <Pressable
+            <View style={styles.activityList}>
+              {activityCards.map((item) => (
+                <BusinessChoiceCard
                   key={item.id}
                   testID={`onboarding-activity-${item.id}`}
+                  icon={item.icon}
+                  title={item.title}
+                  description={item.sub}
+                  selected={activities.includes(item.id)}
+                  disabled={saving}
                   onPress={() => toggleActivity(item.id)}
-                  style={[
-                    styles.card,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: selected ? colors.primary.main : colors.divider,
-                    },
-                  ]}
-                >
-                  <Icon
-                    source={item.icon}
-                    size={24}
-                    color={selected ? colors.primary.main : colors.text.secondary}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.cardTitle, { color: colors.text.primary }]}>
-                      {item.title}
-                    </Text>
-                    <Text style={{ color: colors.text.secondary, fontSize: 13 }}>
-                      {item.sub}
-                    </Text>
-                  </View>
-                  {selected ? (
-                    <Icon source="check-circle" size={22} color={colors.primary.main} />
-                  ) : null}
-                </Pressable>
-              );
-            })}
-            <Button
-              mode="contained"
-              loading={saving}
-              disabled={saving || activities.length === 0}
-              onPress={() => void handleSaveActivities()}
-              style={styles.cta}
-              testID="business-onboarding-activities-next"
-            >
-              {isFr ? 'Continuer' : 'Continue'}
-            </Button>
+                  multiple
+                />
+              ))}
+            </View>
           </View>
         )}
 
@@ -642,6 +626,41 @@ function BusinessOnboardingScreen() {
           </View>
         )}
       </ScrollView>
+      {step === 'activities' && (
+        <View
+          testID="business-onboarding-activities-footer"
+          style={[
+            styles.activityFooter,
+            {
+              backgroundColor: colors.pageBackground,
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.sm,
+              paddingBottom: insets.bottom + spacing.md,
+            },
+          ]}
+        >
+          <Button
+            mode="contained"
+            loading={saving}
+            disabled={saving || activities.length === 0}
+            onPress={() => void handleSaveActivities()}
+            contentStyle={{ height: 48 }}
+            style={{ borderRadius: borderRadius?.button ?? 12 }}
+            labelStyle={{ fontWeight: '700', fontSize: 16 }}
+            testID="business-onboarding-activities-next"
+          >
+            {isFr ? 'Continuer' : 'Continue'}
+          </Button>
+          <Text
+            variant="bodySmall"
+            style={{ color: colors.text.secondary, textAlign: 'center' }}
+          >
+            {isFr
+              ? 'Vous pourrez changer plus tard depuis l’accueil.'
+              : 'You can change this later from home.'}
+          </Text>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -660,6 +679,8 @@ const styles = StyleSheet.create({
   stepCounter: { fontSize: 13, fontWeight: '600' },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 8 },
   subtitle: { fontSize: 14, lineHeight: 20, marginBottom: 20 },
+  activityList: { gap: 12 },
+  activityFooter: { gap: 8 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
