@@ -23,6 +23,7 @@ function createRedisApi() {
     set: jest.fn().mockResolvedValue('OK'),
     exists: jest.fn().mockResolvedValue(0),
     get: jest.fn().mockResolvedValue(null),
+    getDel: jest.fn().mockResolvedValue(null),
     setEx: jest.fn().mockResolvedValue('OK'),
     del: jest.fn().mockResolvedValue(1),
     sAdd: jest.fn().mockResolvedValue(1),
@@ -257,6 +258,46 @@ describe('SessionStoreService', () => {
     await expect(store.rotateSession('sid-old')).resolves.toBeNull();
     await expect(store.getSession('sid-old')).resolves.toBeNull();
     await expect(store.getSession(newId!)).resolves.toBeNull();
+  });
+
+  it('lets a pending social code be read once, then rejects a replay', async () => {
+    const store = memoryStore();
+    await store.putSocialPending('code-1', 'signed-token', 60);
+    await expect(store.getSocialPending('code-1')).resolves.toBe('signed-token');
+    await expect(store.takeSocialPending('code-1')).resolves.toBe('signed-token');
+    await expect(store.takeSocialPending('code-1')).resolves.toBeNull();
+    await expect(store.getSocialPending('code-1')).resolves.toBeNull();
+  });
+
+  it('drops an expired pending social code instead of returning it', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-31T10:00:00.000Z'));
+    const store = memoryStore();
+    await store.putSocialPending('code-exp', 'signed-token', 5);
+    jest.setSystemTime(new Date('2026-12-31T10:00:06.000Z'));
+    await expect(store.takeSocialPending('code-exp')).resolves.toBeNull();
+    jest.useRealTimers();
+  });
+
+  it('redeems a Redis pending social code with GETDEL so a second take misses', async () => {
+    const pending = new Map<string, string>();
+    const redisApi = createRedisApi();
+    redisApi.setEx.mockImplementation(async (key: string, _ttl: number, value: string) => {
+      pending.set(key, value);
+      return 'OK';
+    });
+    redisApi.get.mockImplementation(async (key: string) => pending.get(key) ?? null);
+    redisApi.getDel.mockImplementation(async (key: string) => {
+      const value = pending.get(key) ?? null;
+      pending.delete(key);
+      return value;
+    });
+    const { store } = await redisStore(redisApi);
+
+    await store.putSocialPending('code-redis', 'signed-token', 60);
+    await expect(store.takeSocialPending('code-redis')).resolves.toBe('signed-token');
+    await expect(store.takeSocialPending('code-redis')).resolves.toBeNull();
+    expect(redisApi.getDel).toHaveBeenCalledWith('social-pending:code-redis');
   });
 
   it('falls back to memory in development when Redis SET aborts', async () => {

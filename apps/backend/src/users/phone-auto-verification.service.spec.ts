@@ -52,6 +52,39 @@ describe('PhoneAutoVerificationService', () => {
     );
   });
 
+  it('marks a phone verified when the stored verified flag is still null', async () => {
+    const { service, hasura } = build();
+    hasura.executeQuery.mockResolvedValue({
+      accounts_by_pk: {
+        user_id: 'u-1',
+        user: {
+          id: 'u-1',
+          phone_number: '+237690001234',
+          phone_number_verified: null,
+          account_status: 'active',
+        },
+      },
+    });
+    await expect(service.markVerifiedFromMobileMoneyPayment(payment)).resolves.toBe(true);
+    expect(hasura.executeMutation).toHaveBeenCalledWith(
+      expect.stringContaining('phone_number_verified: { _is_null: true }'),
+      { id: 'u-1', phone: '+237690001234' }
+    );
+  });
+
+  it('marks a null verified flag after an SMS OTP to the same phone', async () => {
+    const { service, hasura } = build();
+    hasura.executeQuery.mockResolvedValue({
+      users_by_pk: {
+        id: 'u-1',
+        phone_number: '+237690001234',
+        phone_number_verified: null,
+      },
+    });
+    await expect(service.markVerifiedFromSmsOtp('u-1', '+237690001234')).resolves.toBe(true);
+    expect(hasura.executeMutation).toHaveBeenCalled();
+  });
+
   it('does not verify when the payer number differs, the payment is a payout, or it is Stripe', async () => {
     const { service, hasura } = build();
     hasura.executeQuery.mockResolvedValue({

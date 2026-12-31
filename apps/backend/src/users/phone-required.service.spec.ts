@@ -57,6 +57,54 @@ describe('PhoneRequiredService', () => {
     ).resolves.toBe(false);
     expect(query).not.toHaveBeenCalled();
   });
+
+  it('prompts after social signup when a mobile-money country account has no phone', async () => {
+    const query = jest.fn().mockResolvedValue({
+      supported_payment_systems: [{ name: 'mypvit' }],
+    });
+    await expect(
+      service(query).shouldPromptAddPhoneAfterSocialSignup('CM', null)
+    ).resolves.toBe(true);
+  });
+
+  it('requires a phone number for a withdrawal and returns the withdrawal copy', async () => {
+    const query = jest.fn().mockResolvedValue({
+      users_by_pk: { phone_number: '   ' },
+    });
+    await expect(
+      service(query).assertHasPhoneNumber('user-1', 'withdrawal', 'en')
+    ).rejects.toMatchObject({
+      response: {
+        code: 'PHONE_NUMBER_REQUIRED',
+        action: 'withdrawal',
+        error: 'Add a phone number to request a withdrawal.',
+      },
+    });
+  });
+
+  it('skips the phone lookup when no user id is present', async () => {
+    const query = jest.fn();
+    await expect(
+      service(query).assertHasPhoneNumber(undefined, 'purchase')
+    ).resolves.toBeUndefined();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a Stripe-primary country as a mobile-money rail even if MoMo is also listed', async () => {
+    const query = jest.fn().mockResolvedValue({
+      supported_payment_systems: [{ name: 'stripe' }, { name: 'mypvit' }],
+    });
+    await expect(service(query).isMobileMoneyRailCountry('CA')).resolves.toBe(false);
+  });
+
+  it('treats a dual-rail country as mobile money when Stripe is not the primary rail', async () => {
+    const query = jest.fn().mockResolvedValue({
+      supported_payment_systems: [{ name: 'stripe' }, { name: 'mypvit' }],
+    });
+    await expect(
+      service(query, ['US']).isMobileMoneyRailCountry('CM')
+    ).resolves.toBe(true);
+  });
 });
 
 void HttpException;
@@ -86,5 +134,22 @@ describe('assertOrderPurchasePhone', () => {
         paymentPhone: '+237670000000',
       })
     ).not.toThrow();
+  });
+
+  it('requires both the profile phone and the Mobile Money payment phone', () => {
+    expect(() =>
+      assertOrderPurchasePhone({
+        paymentSource: 'mobile_payment',
+        profilePhone: '+237670000000',
+        paymentPhone: '',
+      })
+    ).toThrow(HttpException);
+    expect(() =>
+      assertOrderPurchasePhone({
+        paymentSource: 'mobile_payment',
+        profilePhone: '  ',
+        paymentPhone: '+237670000000',
+      })
+    ).toThrow(HttpException);
   });
 });
