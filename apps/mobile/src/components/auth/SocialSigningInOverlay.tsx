@@ -34,6 +34,7 @@ export const SocialSigningInOverlay = observer(function SocialSigningInOverlay({
   const handedOff =
     auth.isAuthenticated &&
     (auth.hasSocialSignupOnboarding ||
+      auth.businessOnboardingPending ||
       auth.signupWelcomePending ||
       auth.signupCreditsPending ||
       persona.showMainApp ||

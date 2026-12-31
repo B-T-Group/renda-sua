@@ -5,7 +5,11 @@ import {
   tryResolveDeviceCountryCode,
 } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
-import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
+import {
+  finishSocialAddPhonePrompt,
+  markSocialAddPhonePrompt,
+  prepareSocialAddPhonePrompt,
+} from '../../utils/phoneNumberRequiredEvents';
 import React, { useEffect, useRef, useState } from 'react';
 import { socialSignInTransition } from '../../utils/socialSignInTransition';
 import { SocialSigningInOverlay } from './SocialSigningInOverlay';
@@ -184,28 +188,41 @@ export const MobileSocialAuthButtons: React.FC<
     onboarding?: Omit<SocialSignupState, 'userId'>
   ) => {
     if (outcome.status === 'signed_in') {
-      if (outcome.promptAddPhone && !onboarding) markSocialAddPhonePrompt();
-      await auth.applySocialSessionTokens({
-        accessToken: outcome.accessToken,
-        refreshToken: outcome.refreshToken,
-        idToken: outcome.idToken,
-        expiresIn: outcome.expiresIn,
-        user: outcome.user,
-        pendingDraftId: outcome.pendingDraftId,
-        pendingBusinessName: outcome.pendingBusinessName,
-        fromLogin: surface === 'login',
-        isNewAccount: isNewAccount || outcome.isNewAccount === true,
-        needsBusinessOnboarding: outcome.needsBusinessOnboarding === true,
-        welcomeBack: outcome.welcomeBack === true,
-        ...(onboarding
-          ? {
-              socialOnboarding: {
-                ...onboarding,
-                promptAddPhone: Boolean(outcome.promptAddPhone),
-              },
-            }
-          : {}),
-      });
+      // Show the optional prompt only after the session is applied, so it does
+      // not overlap the signup modal and the switch to authenticated screens.
+      const wantsPhonePrompt = Boolean(outcome.promptAddPhone && !onboarding);
+      if (wantsPhonePrompt) prepareSocialAddPhonePrompt();
+      let applied = false;
+      try {
+        applied = await auth.applySocialSessionTokens({
+          accessToken: outcome.accessToken,
+          refreshToken: outcome.refreshToken,
+          idToken: outcome.idToken,
+          expiresIn: outcome.expiresIn,
+          user: outcome.user,
+          pendingDraftId: outcome.pendingDraftId,
+          pendingBusinessName: outcome.pendingBusinessName,
+          fromLogin: surface === 'login',
+          isNewAccount: isNewAccount || outcome.isNewAccount === true,
+          needsBusinessOnboarding: outcome.needsBusinessOnboarding === true,
+          welcomeBack: outcome.welcomeBack === true,
+          ...(onboarding
+            ? {
+                socialOnboarding: {
+                  ...onboarding,
+                  promptAddPhone: Boolean(outcome.promptAddPhone),
+                },
+              }
+            : {}),
+        });
+      } finally {
+        if (wantsPhonePrompt) {
+          // The session may already be active if a later persistence step fails.
+          if (auth.isAuthenticated) markSocialAddPhonePrompt();
+          else finishSocialAddPhonePrompt();
+        }
+      }
+
       setLinkState(null);
       setFinishState(null);
       setManualLinkMode(false);

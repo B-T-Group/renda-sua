@@ -1,7 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { observer } from 'mobx-react-lite';
 import { InteractionManager, View, StyleSheet } from 'react-native';
 import { useStore } from '../stores/RootStore';
+import {
+  isSocialAddPhonePromptActive,
+  subscribeSocialAddPhonePromptActive,
+} from '../utils/phoneNumberRequiredEvents';
 
 import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
@@ -63,6 +72,11 @@ type PreSignupFlow = {
 function AppNavigatorContent() {
   const { auth, persona, savedAccounts, ftue } = useStore();
   const [enablingBio, setEnablingBio] = useState(false);
+  const socialPhonePromptActive = useSyncExternalStore(
+    subscribeSocialAddPhonePromptActive,
+    isSocialAddPhonePromptActive,
+    isSocialAddPhonePromptActive
+  );
   const [guestLaunch, setGuestLaunch] = useState<GuestLaunch | null>(null);
   /**
    * Before signup: the one-question personalise step for the chosen role, then that role's
@@ -286,7 +300,11 @@ function AppNavigatorContent() {
     <>
       {mainContent}
       <EnableBiometricSheet
-        visible={auth.biometricPromptPending && auth.isAuthenticated}
+        visible={
+          auth.biometricPromptPending &&
+          auth.isAuthenticated &&
+          !socialPhonePromptActive
+        }
         onEnable={() => void handleEnableBiometric()}
         onDismiss={handleDismissBiometric}
         loading={enablingBio}
