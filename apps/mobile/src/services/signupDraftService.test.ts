@@ -1,3 +1,4 @@
+vi.mock(../config/auth0, () => ({ getApiUrl: () => https://api.example.com }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearMobilePresignupDraft,
