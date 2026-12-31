@@ -26,6 +26,8 @@ import { STORAGE_KEYS as APP_STORAGE_KEYS } from '../constants/storageKeys';
 import { clearDashboardDataCache } from '../utils/dashboardDataCache';
 import { invalidateLocationsCache } from '../utils/locationsListCache';
 import { clearFailedDeliveryReturnCache } from '../utils/failedDeliveryReturnCache';
+import { setPendingBusinessDraft } from '../utils/pendingBusinessDraft';
+import type { PendingBusinessLogin } from '../services/pendingBusinessDraftService';
 
 const STORAGE_PREFIX = '@RendasuaAgent:';
 const STORAGE_KEYS = {
@@ -365,7 +367,25 @@ export class AuthStore {
     };
   }
 
-  private async finalizeSuccessfulLogin(user: User, tokens: AuthTokens): Promise<void> {
+  private async queuePendingBusinessDraft(userId: string, login: PendingBusinessLogin): Promise<void> {
+    try {
+      const { preparePendingBusinessDraft } = await import('../services/pendingBusinessDraftService');
+      await preparePendingBusinessDraft(
+        userId,
+        login,
+        () => this.isAuthenticated && this.user?.id === userId
+      );
+    } catch {
+      // A local draft error must not fail an otherwise successful sign-in.
+    }
+  }
+
+  private async finalizeSuccessfulLogin(
+    user: User,
+    tokens: AuthTokens,
+    draftLogin: PendingBusinessLogin = { kind: 'manual' }
+  ): Promise<void> {
+    setPendingBusinessDraft(null);
     runInAction(() => {
       this.user = user;
       this.tokens = tokens;
@@ -382,6 +402,7 @@ export class AuthStore {
     this.schedulePushTokenRegistration();
     this.flushPendingLike();
     this.flushPendingFollow();
+    await this.queuePendingBusinessDraft(user.id, draftLogin);
   }
 
   private flushPendingLike(): void {
@@ -413,6 +434,8 @@ export class AuthStore {
   }
 
   async establishSession(user: User, tokens: AuthTokens): Promise<void> {
+    const wasAuthenticated = this.isAuthenticated;
+    setPendingBusinessDraft(null);
     runInAction(() => {
       this.user = user;
       this.tokens = tokens;
@@ -437,9 +460,13 @@ export class AuthStore {
     await this.persistAuth();
     this.flushPendingLike();
     this.flushPendingFollow();
+    if (!wasAuthenticated) {
+      await this.queuePendingBusinessDraft(user.id, { kind: 'manual' });
+    }
   }
 
   async clearSessionOnly(): Promise<void> {
+    setPendingBusinessDraft(null);
     clearDashboardDataCache();
     invalidateLocationsCache();
     clearFailedDeliveryReturnCache();
@@ -571,6 +598,10 @@ export class AuthStore {
     refreshToken?: string;
     expiresIn: number;
     user: Record<string, unknown>;
+    pendingDraftId?: string;
+    pendingBusinessName?: string;
+    fromLogin?: boolean;
+    isNewAccount?: boolean;
   }): Promise<boolean> {
     const user = this.mapAuth0UserToUser(input.user as any);
     const tokens: AuthTokens = {
@@ -578,7 +609,19 @@ export class AuthStore {
       refreshToken: input.refreshToken,
       expiresAt: Date.now() + (input.expiresIn || 86400) * 1000,
     };
-    await this.finalizeSuccessfulLogin(user, tokens);
+    await this.finalizeSuccessfulLogin(
+      user,
+      tokens,
+      input.isNewAccount
+        ? { kind: 'new_signup' }
+        : {
+            kind: 'social',
+            pendingDraftId: input.pendingDraftId,
+            pendingBusinessName: input.pendingBusinessName,
+            fromLogin: input.fromLogin,
+            isNewAccount: input.isNewAccount,
+          }
+    );
     await Auth0DirectService.markSocialIssuingClient();
     return true;
   }
@@ -677,7 +720,7 @@ export class AuthStore {
           refreshToken: result.tokens.refresh_token,
           expiresAt: Date.now() + result.tokens.expires_in * 1000,
         };
-        await this.finalizeSuccessfulLogin(user, tokens);
+        await this.finalizeSuccessfulLogin(user, tokens, { kind: 'new_signup' });
         return { ok: true };
       }
 

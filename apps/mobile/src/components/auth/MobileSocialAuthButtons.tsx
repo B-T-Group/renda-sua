@@ -3,7 +3,6 @@ import PhoneNumberInput from '../PhoneNumberInput';
 import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
-import { applyServerSignupDraftMobile, clearMobilePresignupDraft } from '../../services/signupDraftService';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -71,7 +70,6 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const [addPhone, setAddPhone] = useState('');
   const [addPhoneCountry, setAddPhoneCountry] = useState<CountryCode>(() => pickDefaultPhoneCountry());
   const [error, setError] = useState<string | null>(null);
-  const [pendingBiz, setPendingBiz] = useState<{ draftId: string; name: string } | null>(null);
   const [confirmState, setConfirmState] = useState<Extract<SocialAuthOutcome, { status: 'confirm_required' }> | null>(null);
 
   // Pending link / finish modals
@@ -109,7 +107,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     return null;
   }
 
-  const handleOutcome = async (outcome: SocialAuthOutcome) => {
+  const handleOutcome = async (outcome: SocialAuthOutcome, isNewAccount = false) => {
     if (outcome.status === 'signed_in') {
       if (outcome.promptAddPhone) markSocialAddPhonePrompt();
       await auth.applySocialSessionTokens({
@@ -117,6 +115,10 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         refreshToken: outcome.refreshToken,
         expiresIn: outcome.expiresIn,
         user: outcome.user,
+        pendingDraftId: outcome.pendingDraftId,
+        pendingBusinessName: outcome.pendingBusinessName,
+        fromLogin: surface === 'login',
+        isNewAccount: isNewAccount || outcome.isNewAccount === true,
       });
       setLinkState(null);
       setFinishState(null);
@@ -253,7 +255,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         referralCode: refCodeInput.trim() || undefined,
         acceptedTerms: true,
       });
-      await handleOutcome(signedIn);
+      await handleOutcome(signedIn, true);
     } catch (e: any) {
       setError(e?.message || 'Could not complete sign-up');
     } finally {
@@ -528,50 +530,6 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         </View>
       </Modal>
     
-      <Modal visible={pendingBiz !== null} animationType="slide" transparent>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.45)' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 8 }}>
-              {isFr
-                ? 'Ajouter ' + (pendingBiz?.name || '') + ' à votre compte ?'
-                : 'Add ' + (pendingBiz?.name || '') + ' to your account?'}
-            </Text>
-            <Text style={{ color: '#4B5563', marginBottom: 16 }}>
-              {isFr
-                ? 'Vous êtes connecté. Souhaitez-vous ajouter ce commerce à votre compte existant ?'
-                : 'You are signed in. Would you like to add this business to your existing account?'}
-            </Text>
-            <Pressable
-              onPress={async () => {
-                if (!pendingBiz) return;
-                setBusy(true);
-                try {
-                  await applyServerSignupDraftMobile(pendingBiz.draftId);
-                  setPendingBiz(null);
-                } catch (e: any) {
-                  setError(e?.message || 'Failed to add business');
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              style={{ backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 8 }}
-            >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>
-                {isFr ? 'Ajouter le commerce' : 'Add business'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setPendingBiz(null)}
-              style={{ borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
-            >
-              <Text style={{ color: '#4B5563', fontWeight: '600' }}>
-                {isFr ? 'Pas maintenant' : 'Not now'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-
       <Modal visible={confirmState !== null} animationType="slide" transparent>
         <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.45)' }}>
           <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
