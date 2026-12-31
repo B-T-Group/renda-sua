@@ -31,6 +31,19 @@ export interface SignupDraftStoreLocation {
   longitude?: number;
 }
 
+export interface SignupDraftCheckoutIntent {
+  inventoryItemId: string;
+  quantity?: number;
+  variantId?: string;
+  returnTo?: string;
+}
+
+function sanitizeCheckoutReturnTo(value?: string): string | undefined {
+  const v = value?.trim();
+  if (!v || !v.startsWith('/') || v.startsWith('//') || v.includes(String.fromCharCode(92))) return undefined;
+  return v;
+}
+
 export interface SignupDraftData {
   id: string;
   persona: PersonaId;
@@ -43,6 +56,7 @@ export interface SignupDraftData {
   referralCode?: string;
   acceptedTerms?: boolean;
   typedEmail?: string;
+  checkoutIntent?: SignupDraftCheckoutIntent;
   createdAt: number;
   updatedAt: number;
   completedUserId?: string;
@@ -111,6 +125,20 @@ export class SignupDraftService {
         dto.acceptedTerms !== undefined
           ? dto.acceptedTerms
           : existing?.acceptedTerms,
+      checkoutIntent: dto.checkoutIntent
+        ? {
+            inventoryItemId: dto.checkoutIntent.inventoryItemId.trim(),
+            ...(typeof dto.checkoutIntent.quantity === 'number'
+              ? { quantity: dto.checkoutIntent.quantity }
+              : {}),
+            ...(dto.checkoutIntent.variantId?.trim()
+              ? { variantId: dto.checkoutIntent.variantId.trim() }
+              : {}),
+            ...(sanitizeCheckoutReturnTo(dto.checkoutIntent.returnTo)
+              ? { returnTo: sanitizeCheckoutReturnTo(dto.checkoutIntent.returnTo) }
+              : {}),
+          }
+        : existing?.checkoutIntent,
       typedEmail:
         dto.typedEmail !== undefined
           ? dto.typedEmail.trim().toLowerCase() || undefined
