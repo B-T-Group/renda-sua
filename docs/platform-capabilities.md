@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-30 (branch `fix/hasura-cors-app-hosts`, infrastructure + docs, no migration, no feature flag). **Hasura CORS for app hosts.** The CDK defaults already included the app hosts, but EC2 user data runs only on first boot. DEV Hasura now allows `https://dev-app.rendasua.com` on the running instance through an in-place SSM update. Production still needs the same SSM step at promotion to allow `https://app.rendasua.com`. See C.3 and `docs/runbooks/hasura-cors.md`.
+
 > **Last verified:** 2026-12-30 (branch fix/checkout-pickup-display, web, client only, no migration, no feature flag). **Web pickup details.** The first Buy Now checkout step shows the card payment explanation for Stripe store pickup. The review step displays the selected calendar date in the checkout language, regardless of the browser time zone.
 
 > **Last verified:** 2026-12-30 (branch fix/checkout-stripe-pickup-timing, web, client only, no migration, no feature flag). **Web pickup payment timing.** Buy Now uses the checkout method returned by the server preflight to send pay_now for Stripe store pickup, with the supported payment systems list as a fallback before preflight responds.
@@ -531,6 +533,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| Hasura app-host CORS | – | **DEV Hasura allows dev-app.rendasua.com.** Production app.rendasua.com is applied through SSM at approved promotion; see [runbook](runbooks/hasura-cors.md). | - |
 | Phone verification gate removed | – | **Users are not blocked on phone verification.** The gate is removed from orders, listings, and delivery acceptance. Phones are auto-verified after a matching Mobile Money payment or an SMS OTP. | Appendix C.3 |
 | Native social sign-in client | – | **Native Google & Apple sign-in uses the Auth0 Native app.** `AUTH0_NATIVE_CLIENT_ID` is required for native exchange; web sign-in keeps the Regular Web client. | Appendix C.3, Appendix D |
 | Paused stores are shown before checkout in English and French | – | **Paused stores are shown before checkout in English and French.** Mobile and web item pages show that the store is temporarily not accepting orders and prevent buying or adding to cart; web store cards and the mobile restaurant menu also disable purchasing. Buyers can still browse. Checkout screens show merchant pause and account-setup blockers at the start, and map preflight blocker codes to EN/FR copy. Backend checkout enforcement is unchanged. | §2.2 |
@@ -1672,6 +1675,8 @@ Notes: client cancellation via `POST /orders/cancel` (`pending_payment…ready_f
 
 ### C.3 Environment gates
 
+Hasura CORS: `HASURA_GRAPHQL_CORS_DOMAIN` defaults are set in `apps/cdk/src/main.ts`. DEV includes `https://dev.rendasua.com`, `https://dev-app.rendasua.com`, local ports and the DEV Hasura host. Production includes `https://rendasua.com`, `https://www.rendasua.com`, `https://app.rendasua.com` and the production Hasura host. Existing EC2 instances need `scripts/apply-hasura-cors.py` because user data only runs on first boot; production is applied only at promotion with approval. See `docs/runbooks/hasura-cors.md`.
+
 Phone verification: there is no phone-verification gate on ordering, listing, or delivery acceptance. Auto-verification writes the existing `users.phone_number_verified` flag. Mobile Money success is observed in `MobilePaymentsDatabaseService.updateTransaction` and `updateTransactionIfStatus`. SMS OTP login and signup already set the flag; social account linking by SMS now does too when the OTP destination matches the account phone.
 
 
@@ -1689,6 +1694,7 @@ HeyCatch blog: `HEYCATCH_API_KEY` is a publishable read-only key stored in backe
 ## Appendix D — Key file index
 | Topic | Files |
 |---|---|
+| Hasura CORS | `apps/cdk/src/main.ts`, `scripts/apply-hasura-cors.py`, `docs/runbooks/hasura-cors.md` |
 | Native social sign-in | `apps/backend/src/auth/auth0.service.ts`, `apps/backend/src/auth/social-auth.service.ts`, `apps/mobile/src/services/socialAuthService.ts` |
 | Merchant presence | `apps/backend/src/merchant-presence/`, web and mobile `utils/merchantPresence.ts` and `components/store/MerchantPresenceLine.tsx`, `apps/hasura/migrations/Rendasua/20261229180000_merchant_presence`, `apps/hasura/metadata/databases/Rendasua/tables/public_merchant_presence.yaml` |
 | Catalog read model | `apps/backend/src/inventory-items/catalog-index/`, `apps/hasura/migrations/Rendasua/20261229060000_catalog_listings_read_model`, `20261229070000_catalog_page_function`, `20261229080000_catalog_parity_inputs`, `20261229140000_catalog_store_diversity`, `apps/backend/src/inventory-items/discovery/store-diversity.ts`, `apps/backend/src/scripts/catalog-parity.ts` |
