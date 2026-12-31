@@ -155,7 +155,7 @@ describe('full-page social signup', () => {
     expect(screen.getByText('Create your account as amina@example.com')).toBeTruthy();
     expect(screen.getByTestId('social-signup-first-name').props.value).toBe('Amina');
     expect(screen.getByTestId('social-signup-last-name').props.value).toBe('Ngo');
-    expect(screen.getByText('Cameroon')).toBeTruthy();
+    expect(screen.getByText('United States')).toBeTruthy();
     expect(screen.queryByText('Referral code (optional)')).toBeNull();
     expect(screen.queryByText('Agent')).toBeNull();
     expect(screen.queryByText('Finish setting up your account')).toBeNull();
@@ -165,13 +165,12 @@ describe('full-page social signup', () => {
     finish.mockResolvedValue(signedIn);
     mockApply.mockResolvedValue(true);
     await open();
-    await fireEvent.press(screen.getByTestId('social-signup-create'));
-    expect(finish).not.toHaveBeenCalled();
-    expect(screen.getByText(/Please accept the Terms/)).toBeTruthy();
+    expect(screen.queryByTestId('social-signup-terms')).toBeNull();
+    expect(screen.getByTestId('signup-consent-notice')).toBeTruthy();
 
     await fireEvent.changeText(screen.getByTestId('social-signup-first-name'), 'Aminata');
+    await fireEvent.press(screen.getByTestId('signup-country-select'));
     await fireEvent.press(screen.getByTestId('signup-country-GA'));
-    await fireEvent.press(screen.getByTestId('social-signup-terms'));
     await fireEvent.press(screen.getByTestId('social-signup-create'));
     await waitFor(() => expect(mockApply).toHaveBeenCalled());
     expect(finish).toHaveBeenCalledWith(expect.objectContaining({
@@ -216,6 +215,6 @@ describe('full-page social signup', () => {
     await open();
     expect(screen.getByText('Nouveau sur Rendasua ?')).toBeTruthy();
     expect(screen.getByText('Créer mon compte')).toBeTruthy();
-    expect(screen.getByText('Cameroun')).toBeTruthy();
+    expect(screen.queryByTestId('signup-country-select')).toBeTruthy();
   });
 });

@@ -12888,6 +12888,13 @@
     "replaceFailed": "Couldn’t replace this photo. Please try again."
   },
   "presignup": {
+    "haveAccount": "Already have an account?",
+    "actRentalsSub": "Cars, equipment, event gear",
+    "actRentals": "Item rentals",
+    "actRestaurantSub": "Prepared food and takeaway",
+    "actRestaurant": "Restaurant or meals",
+    "actStoreSub": "Products, fashion, electronics, groceries",
+    "actStore": "Store items",
     "errorTitle": "Couldn’t show this step",
     "errorBody": "Try again or go back to continue signing up.",
     "addBusinessTitle": "Add {{name}} to your account?",

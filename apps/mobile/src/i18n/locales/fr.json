@@ -12906,6 +12906,9 @@
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   },
   "presignup": {
+    "actRentalsSub": "Voitures, équipements, matériel événementiel",
+    "actRestaurantSub": "Plats préparés et à emporter",
+    "actStoreSub": "Produits, mode, électronique, courses alimentaires",
     "errorTitle": "Impossible d’afficher cette étape",
     "errorBody": "Réessayez ou revenez en arrière pour continuer votre inscription.",
     "addBusinessTitle": "Ajouter {{name}} à votre compte ?",
