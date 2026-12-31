@@ -93,6 +93,7 @@ describe('OrdersService', () => {
   const mockClientUser = {
     id: 'client-456',
     email: 'client@example.com',
+    phone_number: '+237670000000',
     first_name: 'Client',
     last_name: 'User',
     user_type_id: 'client',
@@ -2674,11 +2675,21 @@ describe('OrdersService', () => {
       offered?: Array<{ slot_id: string; date: string }>;
       /** Let the insert succeed and fail the window insert (QA #605 N2). */
       windowFails?: boolean;
+      phoneCheck?: {
+        rail: 'stripe' | 'mobile_money';
+        profilePhone: string | null;
+        balance?: number;
+        timing?: 'pay_now' | 'pay_at_pickup';
+      };
     }) {
       // Private collaborators are swapped the same way as the rest of this file.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const loose = service as any;
-      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.getUser.mockResolvedValue(
+        opts.phoneCheck
+          ? { ...mockClientUser, phone_number: opts.phoneCheck.profilePhone }
+          : mockClientUser
+      );
       hasuraUserService.sessionPersonaContext.mockReturnValue({
         jwtDefaultRole: 'client',
         jwtAllowedRoles: ['client'],
@@ -2686,13 +2697,22 @@ describe('OrdersService', () => {
       hasuraSystemService.getAllUserAddresses.mockResolvedValue([
         { id: 'address-ded', address_line_1: '1 Rue', city: 'Douala', state: 'Littoral', postal_code: '00237', country: 'CM', latitude: 4.06, longitude: 9.71 },
       ] as never);
-      hasuraSystemService.getAccount.mockResolvedValue({ id: 'acc-ded', available_balance: 0 } as never);
+      hasuraSystemService.getAccount.mockResolvedValue({ id: 'acc-ded', available_balance: opts.phoneCheck?.balance ?? 0 } as never);
       loose.paymentRoutingService = {
         resolveOrderRail: jest.fn().mockResolvedValue({ rail: 'mobile_money', isDiaspora: false }),
         getUserCountryCode: jest.fn().mockResolvedValue('CM'),
         getBusinessCountryCode: jest.fn().mockResolvedValue('CM'),
         resolveTrustedPayerCountry: jest.fn().mockResolvedValue('CM'),
       };
+      if (opts.phoneCheck) {
+        loose.paymentRoutingService.resolveOrderRail.mockResolvedValue({
+          rail: opts.phoneCheck.rail,
+          isDiaspora: false,
+        });
+        jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue(
+          opts.phoneCheck.profilePhone || ''
+        );
+      }
       const isEnabled = jest.fn(async (country?: string | null) => opts.flag && country === 'CM');
       loose.dedicatedAgentsConfig = { isEnabled };
       const coveredSlots = jest.fn(async () => opts.offered ?? [{ slot_id: WINDOW.slot_id, date: WINDOW.preferred_date }]);
@@ -2752,7 +2772,13 @@ describe('OrdersService', () => {
       });
       let error: unknown = null;
       try {
-        await service.createOrder({
+        if (opts.phoneCheck) {
+          await service.createOrder({
+            fulfillment_method: 'pickup',
+            payment_timing: opts.phoneCheck.timing ?? 'pay_now',
+            items: [{ business_inventory_id: 'inventory-ded-1', quantity: 2 }],
+          }, 'fr-CA');
+        } else await service.createOrder({
           fulfillment_method: 'delivery',
           payment_timing: 'pay_at_delivery',
           phone_number: '+237670000000',
@@ -2774,6 +2800,60 @@ describe('OrdersService', () => {
         compensate,
       };
     }
+
+    describe('phone requirement by payment source', () => {
+      it.each([
+        { name: 'Stripe card pickup', rail: 'stripe' as const, balance: 0 },
+        { name: 'wallet-paid pickup', rail: 'mobile_money' as const, balance: 1000000 },
+      ])('creates $name without a phone number', async ({ rail, balance }) => {
+        const r = await place({
+          flag: true,
+          evaluate: () => NEARBY,
+          phoneCheck: { rail, profilePhone: null, balance },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(
+          expect.objectContaining({
+            paymentSource: rail === 'stripe' ? 'credit_card' : 'wallet',
+          })
+        );
+      });
+
+      it.each(['pay_now', 'pay_at_pickup'] as const)(
+        'requires an unverified phone for Mobile Money %s',
+        async (timing) => {
+          const r = await place({
+            flag: true,
+            evaluate: () => NEARBY,
+            phoneCheck: { rail: 'mobile_money', profilePhone: null, timing },
+          });
+          expect(r.insertVars).toBeNull();
+          expect(r.error?.getStatus?.()).toBe(403);
+          expect(r.error?.getResponse?.()).toEqual(
+            expect.objectContaining({
+              code: 'PHONE_NUMBER_REQUIRED',
+              error: 'Ajoutez un numéro de téléphone pour passer votre commande.',
+            })
+          );
+        }
+      );
+
+      it('creates a Mobile Money pickup with a saved unverified phone', async () => {
+        const r = await place({
+          flag: true,
+          evaluate: () => NEARBY,
+          phoneCheck: {
+            rail: 'mobile_money',
+            profilePhone: '+237670000000',
+            timing: 'pay_at_pickup',
+          },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(
+          expect.objectContaining({ paymentSource: 'mobile_payment' })
+        );
+      });
+    });
 
     const isCoveredCtx = (ctx: EvalCtx) =>
       ctx.dedicated?.slotId === WINDOW.slot_id && ctx.dedicated?.preferredDate === WINDOW.preferred_date;

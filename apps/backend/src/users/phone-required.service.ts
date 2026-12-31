@@ -17,6 +17,42 @@ const MESSAGES: Record<PhoneRequiredAction, { en: string; fr: string }> = {
   },
 };
 
+export function phoneRequiredException(
+  action: PhoneRequiredAction,
+  acceptLanguage?: string | null
+): HttpException {
+  const fr = String(acceptLanguage || '').toLowerCase().startsWith('fr');
+  const copy = MESSAGES[action];
+  return new HttpException(
+    {
+      success: false,
+      code: 'PHONE_NUMBER_REQUIRED',
+      action,
+      error: fr ? copy.fr : copy.en,
+      message: fr ? copy.fr : copy.en,
+      message_en: copy.en,
+      message_fr: copy.fr,
+    },
+    HttpStatus.FORBIDDEN
+  );
+}
+
+/** Enforce the purchase phone rule using the server-resolved payment source. */
+export function assertOrderPurchasePhone(params: {
+  paymentSource: string;
+  profilePhone?: string | null;
+  paymentPhone?: string | null;
+  language?: string | null;
+}): void {
+  if (params.paymentSource !== 'mobile_payment') return;
+  if (
+    !String(params.profilePhone || '').trim() ||
+    !String(params.paymentPhone || '').trim()
+  ) {
+    throw phoneRequiredException('purchase', params.language);
+  }
+}
+
 @Injectable()
 export class PhoneRequiredService {
   constructor(
@@ -82,19 +118,7 @@ export class PhoneRequiredService {
     );
     const phone = String(res.users_by_pk?.phone_number || '').trim();
     if (phone) return;
-    const fr = String(acceptLanguage || '').toLowerCase().startsWith('fr');
-    const copy = MESSAGES[action];
-    throw new HttpException(
-      {
-        success: false,
-        code: 'PHONE_NUMBER_REQUIRED',
-        action,
-        error: fr ? copy.fr : copy.en,
-        message_en: copy.en,
-        message_fr: copy.fr,
-      },
-      HttpStatus.FORBIDDEN
-    );
+    throw phoneRequiredException(action, acceptLanguage);
   }
 
   private async isStripeCountry(code: string): Promise<boolean> {

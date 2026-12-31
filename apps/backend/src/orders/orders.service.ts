@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { assertOrderPurchasePhone, phoneRequiredException } from '../users/phone-required.service';
 import { clientOrderTotals } from './client-order-totals.util';
 import { withBusinessItemsAmount } from './business-items-amount.util';
 import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
@@ -16651,7 +16652,7 @@ export class OrdersService {
   /**
    * Create a new order with validation and fund withholding
    */
-  async createOrder(orderData: any): Promise<any> {
+  async createOrder(orderData: any, acceptLanguage?: string): Promise<any> {
     // Get the current user
     const user = await this.hasuraUserService.getUser();
 
@@ -17715,21 +17716,18 @@ export class OrdersService {
       }
     }
 
+    // Cash pickup is never a Mobile Money payment. Stripe deferred-payment
+    // requests are rejected below as unsupported for card payment sellers.
     if (
+      !isCashAtPickup &&
+      railResolution.rail !== 'stripe' &&
       (paymentTiming === 'pay_at_delivery' ||
         paymentTiming === 'pay_at_pickup') &&
       !phoneNumber.trim()
     ) {
-      throw new HttpException(
-        {
-          success: false,
-          message:
-            paymentTiming === 'pay_at_pickup'
-              ? 'Phone number is required for pay at pickup'
-              : 'Phone number is required for pay at delivery',
-          error: 'PHONE_NUMBER_REQUIRED',
-        },
-        HttpStatus.BAD_REQUEST
+      throw phoneRequiredException(
+        'purchase',
+        acceptLanguage || user.preferred_language
       );
     }
 
@@ -17953,6 +17951,13 @@ export class OrdersService {
           : payment_source === 'wallet'
             ? 'wallet'
             : 'mobile_money';
+    assertOrderPurchasePhone({
+      paymentSource: payment_source,
+      profilePhone: user.phone_number,
+      paymentPhone: phoneNumber,
+      language: acceptLanguage || user.preferred_language,
+    });
+
     // Display-only conversion for the payer; settlement stays in `currency`.
     const fxEstimate = railResolution.isDiaspora
       ? this.fxEstimateService.estimate({
