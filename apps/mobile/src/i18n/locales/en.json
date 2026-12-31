@@ -1943,7 +1943,8 @@
       "pay": "Money",
       "agentOrders": "Orders",
       "dashboard": "Home"
-    }
+    },
+    "privacy": "Privacy Policy"
   },
   "public": {
     "items": {
@@ -2188,8 +2189,37 @@
     "opportunitiesTitle": "Opportunities",
     "opportunitiesSubtitle": "Dedicated store spots near you",
     "sections": {
-      "work": "Work"
-    }
+      "work": "Work",
+      "catalog": "Catalog",
+      "settings": "Settings",
+      "account": "Account",
+      "support": "Support",
+      "legal": "Legal",
+      "payments": "Payments"
+    },
+    "walletSection": "Wallet",
+    "profile": "Profile",
+    "profileSubtitle": "Personal info and addresses",
+    "documents": "Documents",
+    "documentsSubtitle": "ID verification documents",
+    "accountsTitle": "My wallet",
+    "accountsSubtitle": "Top up and withdraw",
+    "messages": "Messages",
+    "messagesSubtitle": "Message center",
+    "support": "Support",
+    "supportTicketsSubtitle": "Support and complaints",
+    "faq": "FAQ",
+    "checkUpdates": "Check for updates",
+    "earningsSubtitle": "Earnings and withdrawals",
+    "switchPersonaSection": "Switch mode",
+    "languageSubtitle": "App display language",
+    "viewProfile": "View profile",
+    "updateUnavailableWeb": "Over-the-air updates are only available in the installed app (iOS or Android).",
+    "updateUnavailableDev": "Updates cannot be checked in development mode. Use a production build.",
+    "updateUnavailableDisabled": "Updates are not enabled for this build.",
+    "updateUpToDate": "You are on the latest version.",
+    "updateReloading": "Update downloaded. Restarting…",
+    "updateCheckFailed": "Could not check for updates."
   },
   "documents": {
     "title": "My documents",
