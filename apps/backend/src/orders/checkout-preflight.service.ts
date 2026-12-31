@@ -117,7 +117,6 @@ import {
   isCashAtPickupRequested,
   isLocationCashAtPickupEnabled,
 } from './cash-at-pickup.util';
-import { isPhoneSigninCapable } from '../users/phone-signin-capable.util';
 
 const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   query GetInventoryForPreflight($ids: [uuid!]!) {
@@ -688,12 +687,10 @@ export class CheckoutPreflightService {
 
     for (const [businessId, group] of businessMap) {
       const rail = groupRails.get(businessId) ?? 'mobile_money';
-      const requiresPhone =
+      const railRequiresPhone =
         rail === 'mobile_money' ||
         dto.payment_timing === 'pay_at_delivery' ||
         dto.payment_timing === 'pay_at_pickup';
-
-      if (requiresPhone) requiresPaymentPhoneOverall = true;
 
       const currency: string = group.inventoryRows[0]?.item?.currency ?? 'XAF';
 
@@ -748,6 +745,10 @@ export class CheckoutPreflightService {
         (cashAtPickupRequested || (cashOnlyMarket && fulfillment === 'pickup')) &&
         fulfillment === 'pickup' &&
         !isDiaspora;
+
+      if (!cashAtPickupActive && railRequiresPhone) {
+        requiresPaymentPhoneOverall = true;
+      }
 
       if (cashAtPickupRequested && fulfillment !== 'pickup') {
         blockers.push({
@@ -1161,7 +1162,7 @@ export class CheckoutPreflightService {
         currency,
         payment_rail: rail,
         allowed_payment_timings: allowedPaymentTimings,
-        requires_payment_phone: requiresPhone,
+        requires_payment_phone: !cashAtPickupActive && railRequiresPhone,
         seller_country: group.sellerCountry,
         seller_state: group.sellerState || undefined,
         business_location_id: group.businessLocationId || undefined,
@@ -1307,7 +1308,6 @@ export class CheckoutPreflightService {
             const standing = await this.cashAtPickupService.getBuyerCashStanding({
               userId: user.id,
               clientId: user.client.id,
-              hasVerifiedPhone: isPhoneSigninCapable(user),
             });
             cashAtPickupStanding = {
               eligible: standing.eligible,
