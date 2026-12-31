@@ -73,6 +73,7 @@ import { RecipientPicker } from '../../components/checkout/RecipientPicker';
 import { PayerChargeSummary } from '../../components/checkout/PayerChargeSummary';
 import { CheckoutChoiceSummary } from '../../components/checkout/CheckoutChoiceSummary';
 import { CashAtPickupSelectorCard } from '../../components/checkout/CashAtPickupSelectorCard';
+import { CashAtDeliveryOptionCard } from '../../components/checkout/CashAtDeliveryOptionCard';
 import type { CheckoutPaymentMethod } from '../../types/checkout';
 import {
   getCashAtPickupBlockerCopy,
@@ -312,13 +313,20 @@ export default observer(function CartCheckoutScreen() {
     (preflightConfig?.cash_at_pickup_active === true ||
       cashOnlyMarket ||
       (cashAtPickupEligible && selectedPaymentMethod === 'cash_at_pickup'));
+  const cashAtDeliveryEligible = preflightConfig?.cash_at_delivery_eligible === true;
+  const cashAtDeliveryMaxExceeded = preflightConfig?.cash_at_delivery_max_exceeded === true;
+  const cashAtDeliveryActive =
+    fulfillment === 'delivery' &&
+    !isDiaspora &&
+    cashAtDeliveryEligible &&
+    selectedPaymentMethod === 'cash_at_delivery';
   useEffect(() => {
     if (cashOnlyMarket && fulfillment === 'pickup' && selectedPaymentMethod !== 'cash_at_pickup') {
       setSelectedPaymentMethod('cash_at_pickup');
     }
   }, [cashOnlyMarket, fulfillment, selectedPaymentMethod]);
   const needsLinkedMoMoPhone =
-    fulfillmentConfirmed && !isDiaspora && !resolvedIsStripeRail && !cashAtPickupActive;
+    fulfillmentConfirmed && !isDiaspora && !resolvedIsStripeRail && !cashAtPickupActive && !cashAtDeliveryActive;
   const linkedMoMo = useCheckoutLinkedMoMoPhone(needsLinkedMoMoPhone);
   const someoneElseReceiving = isDiaspora;
   const captureRecipientAddress = needsRecipientDeliveryAddress(
@@ -1298,9 +1306,13 @@ export default observer(function CartCheckoutScreen() {
       ...(preflightConfig?.requires_age_confirmation && ageConfirmed
         ? { alcohol_age_confirmed: true }
         : {}),
-      payment_timing: payTiming,
-      ...(cashAtPickupActive ? { payment_method: 'cash_at_pickup' as const } : {}),
-      ...(!cashAtPickupActive && !resolvedIsStripeRail
+      payment_timing: cashAtDeliveryActive ? 'pay_at_delivery' : payTiming,
+      ...(cashAtPickupActive
+        ? { payment_method: 'cash_at_pickup' as const }
+        : cashAtDeliveryActive
+          ? { payment_method: 'cash_at_delivery' as const }
+          : {}),
+      ...(!cashAtPickupActive && !cashAtDeliveryActive && !resolvedIsStripeRail
         ? inlinePhone.phonePayload ??
           (linkedMoMo.selectedPhoneId
             ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
@@ -1827,6 +1839,21 @@ export default observer(function CartCheckoutScreen() {
               />
             ) : null}
 
+            {fulfillmentConfirmed &&
+            fulfillment === 'delivery' &&
+            !isDiaspora &&
+            (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded) ? (
+              <CashAtDeliveryOptionCard
+                value={cashAtDeliveryActive ? 'cash_at_delivery' : selectedPaymentMethod}
+                onChange={setSelectedPaymentMethod}
+                eligible={cashAtDeliveryEligible}
+                maxExceeded={cashAtDeliveryMaxExceeded}
+                maxOrderAmount={preflightConfig?.cash_at_delivery_max_order_amount}
+                currency={currency}
+                hasActiveOnlineRail={hasActiveOnlineRail}
+              />
+            ) : null}
+
             {fulfillmentConfirmed && fulfillment === 'shipping' ? (
               <NoticeBanner
                 style={{ marginBottom: spacing.sm }}
@@ -1957,7 +1984,7 @@ export default observer(function CartCheckoutScreen() {
               />
             ) : null}
 
-            {fulfillmentConfirmed && preflightConfig && !cashAtPickupActive ? (
+            {fulfillmentConfirmed && preflightConfig && !cashAtPickupActive && !cashAtDeliveryActive ? (
               <>
                 <View
                   style={[

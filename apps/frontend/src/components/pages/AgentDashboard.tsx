@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useAgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
+import { AgentCashLedgerPanel } from '../agent/AgentCashLedgerPanel';
 import { useAgentOrders } from '../../hooks/useAgentOrders';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
@@ -257,6 +258,7 @@ const AgentDashboard: React.FC = () => {
                   </CardContent>
                 </Card>
               ) : null}
+              <AgentCashLedgerPanel />
             </Box>
           ) : null}
           {(mode === 'both' || showBusinessesView) ? (

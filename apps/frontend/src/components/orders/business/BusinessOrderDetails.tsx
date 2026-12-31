@@ -14,6 +14,7 @@ import {
 } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
 import { CashAtPickupMerchantCard } from './CashAtPickupMerchantCard';
+import { CashAtDeliveryOrderCard } from '../CashAtDeliveryOrderCard';
 import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
 import { BusinessEarningsCard, hasBusinessEarnings } from './BusinessEarningsCard';
 
@@ -70,6 +71,7 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
 
   return (
     <Box>
+      <CashAtDeliveryOrderCard order={order as any} role="business" onUpdated={onRefresh} />
       <OrderHeader
         orderNumber={vm.orderNumber}
         status={vm.status}

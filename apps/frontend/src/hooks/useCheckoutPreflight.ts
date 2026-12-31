@@ -73,6 +73,10 @@ export interface CheckoutPreflightGroup {
   pay_after_merchant_confirm_eligible?: boolean;
   cash_at_pickup_eligible?: boolean;
   cash_at_pickup_active?: boolean;
+  cash_at_delivery_eligible?: boolean;
+  cash_at_delivery_active?: boolean;
+  cash_at_delivery_max_order_amount?: number | null;
+  cash_at_delivery_max_exceeded?: boolean;
   cash_only_market?: boolean;
   has_active_online_rail?: boolean;
   max_cash_order_amount?: number | null;
@@ -105,6 +109,10 @@ export interface CheckoutPreflightResult {
   requires_age_confirmation?: boolean;
   cash_at_pickup_eligible?: boolean;
   cash_at_pickup_active?: boolean;
+  cash_at_delivery_eligible?: boolean;
+  cash_at_delivery_active?: boolean;
+  cash_at_delivery_max_order_amount?: number | null;
+  cash_at_delivery_max_exceeded?: boolean;
   cash_only_market?: boolean;
   has_active_online_rail?: boolean;
   max_cash_order_amount?: number | null;

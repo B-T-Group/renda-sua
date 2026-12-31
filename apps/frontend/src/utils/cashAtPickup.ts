@@ -1,5 +1,5 @@
 export const CASH_AT_PICKUP_PAYMENT_METHOD = 'cash_at_pickup' as const;
-export type CheckoutPaymentMethodChoice = 'online' | 'cash_at_pickup';
+export type CheckoutPaymentMethodChoice = 'online' | 'cash_at_pickup' | 'cash_at_delivery';
 
 export const CASH_AT_PICKUP_DISPUTE_WINDOW_HOURS = 24;
 

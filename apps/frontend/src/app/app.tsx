@@ -723,6 +723,10 @@ function App() {
                 element={<LazyPages.AdminDeliveryDisputesPage />}
               />
               <Route
+                path="/admin/cash-delivery"
+                element={<LazyPages.AdminCashDeliveryPage />}
+              />
+              <Route
                 path="/admin/refunds"
                 element={<LazyPages.AdminRefundsPage />}
               />

@@ -16,6 +16,7 @@ import { useMyOrdersLive } from '../../../hooks/useMyOrdersLive';
 import { AppModal } from '../../../components/common/AppModal';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { CashAtDeliveryAgentCard } from '../../../components/agent/CashAtDeliveryAgentCard';
 import { useMainTabContentBottomPadding, useTabBarOverlayHeight } from '../../../hooks/useMainTabContentBottomPadding';
 import { useOrderDetail } from '../../../hooks/useOrderDetail';
 import { useAgentOrders } from '../../../hooks/useAgentOrders';
@@ -857,6 +858,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <CashAtDeliveryAgentCard order={order as any} onUpdated={() => { void refetch(); }} />
         <AgentOrderKeyFacts
           order={order}
           statusLabel={statusLabel}
