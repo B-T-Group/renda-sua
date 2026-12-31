@@ -11,6 +11,11 @@ import LanguageSwitcher from '../common/LanguageSwitcher';
 import { swiftRadius } from '../../theme/themeUtils';
 import { BRAND_INTRO_WHO, type BrandIntroAudience } from './brandIntroSlides';
 import { isFirstVisitWelcome, markFirstVisitWelcomeSeen } from './firstVisitWelcome';
+import {
+  trackWelcomeLanguage,
+  trackWelcomeOption,
+  useWelcomeView,
+} from '../../utils/welcomeAnalytics';
 
 type Props = {
   onSelectAudience: (audience: BrandIntroAudience) => void;
@@ -110,6 +115,8 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
     if (firstVisit) markFirstVisitWelcomeSeen();
   }, [firstVisit]);
 
+  useWelcomeView(firstVisit, i18n?.language);
+
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -141,10 +148,10 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
               <ArrowBack />
             </IconButton>
           ) : null}
-          <LanguageSwitcher emphasized={firstVisit} />
+          <LanguageSwitcher emphasized={firstVisit} onLanguageChange={trackWelcomeLanguage} />
         </Box>
         {!onBack ? (
-          <Button onClick={onLogin} sx={{ textTransform: 'none', fontWeight: 700 }} data-testid="brand-intro-login">
+          <Button onClick={() => { trackWelcomeOption('log_in', firstVisit, i18n?.language); onLogin(); }} sx={{ textTransform: 'none', fontWeight: 700 }} data-testid="brand-intro-login">
             {t('presignup.logIn', isFr ? 'Se connecter' : 'Log in')}
           </Button>
         ) : null}
@@ -167,7 +174,7 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
         }}
       >
         <Box sx={{ flex: { xs: 'none', md: '1 1 46%' }, maxWidth: { md: 460 } }}>
-          <WelcomeStoryCarousel />
+          <WelcomeStoryCarousel onHowItWorks={() => trackWelcomeOption('how_it_works', firstVisit, i18n?.language)} />
           <Typography
             component="h1"
             sx={{
@@ -192,7 +199,12 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
           <Typography color="text.secondary" sx={{ mb: 1.5, [SHORT]: { mb: 1 } }}>
             {t('presignup.roleSubtitle', 'Choose an option to get started.')}
           </Typography>
-          <WhoCards onSelectAudience={onSelectAudience} />
+          <WhoCards
+              onSelectAudience={(audience) => {
+                trackWelcomeOption(audience, firstVisit, i18n?.language);
+                onSelectAudience(audience);
+              }}
+            />
         </Box>
       </Box>
 
@@ -209,7 +221,7 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
         }}
       >
         <Button
-          onClick={onSkip}
+          onClick={() => { trackWelcomeOption('browse_first', firstVisit, i18n?.language); onSkip(); }}
           data-testid="brand-intro-skip"
           sx={{ textTransform: 'none', fontWeight: 400, fontSize: 14, color: 'text.secondary', textDecoration: 'underline' }}
         >

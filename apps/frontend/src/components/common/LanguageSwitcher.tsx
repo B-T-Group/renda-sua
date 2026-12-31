@@ -11,9 +11,10 @@ interface LanguageSwitcherProps {
   inverted?: boolean;
   /** Mild emphasis on the first welcome screen. */
   emphasized?: boolean;
+  onLanguageChange?: (from: string, to: string) => void;
 }
 
-const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted, emphasized = false }) => {
+const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted, emphasized = false, onLanguageChange }) => {
   const { i18n } = useTranslation();
   const apiClient = useApiClient();
   const { profile, refetch } = useUserProfileContext();
@@ -29,6 +30,7 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted, emphasize
 
   const changeLanguage = useCallback(
     async (lng: string) => {
+      onLanguageChange?.(i18n.language, lng);
       i18n.changeLanguage(lng);
       handleClose();
       if (apiClient && profile && (lng === 'en' || lng === 'fr')) {
@@ -45,7 +47,7 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted, emphasize
         }
       }
     },
-    [i18n, apiClient, profile, refetch]
+    [i18n, apiClient, profile, refetch, onLanguageChange]
   );
 
   const getCurrentLanguageName = () => {

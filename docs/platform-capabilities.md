@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-31 (branch feat/web-first-visit-welcome, client only, no migration, no feature flag). **Web welcome screen analytics.** The welcome screen sends PostHog events through the existing wrapper: welcome_viewed and welcome_option_selected with first_launch, language (en/fr) and platform (web); options are business, agent, shopper, browse_first, log_in and how_it_works. welcome_language_changed records from and to, and welcome_story_swiped records the zero-based destination slide_index only for manual swipes. These events contain no personal information.
+
 > **Last verified:** 2026-12-31 (branch feat/web-first-visit-welcome, web client only, no migration, no feature flag). **Web welcome story controls.** The small Rendasua logo beside the welcome story dots was removed; the page dots and How Rendasua works link remain.
 
 > **Last verified:** 2026-12-31 (branch feat/web-first-visit-welcome, web client only, no migration, no feature flag). **Web first-visit welcome.** The first welcome screen shows Welcome to Rendasua and emphasizes the language switch. Later visits show Your market, in one app. The web has no launch splash.
