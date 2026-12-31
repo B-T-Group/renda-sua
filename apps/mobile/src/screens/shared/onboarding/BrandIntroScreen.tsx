@@ -1,10 +1,11 @@
 import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { WelcomeStoryCarousel } from '../../../components/ftue/WelcomeStoryCarousel';
 import { LanguageFlagToggle } from '../../../components/common/LanguageFlagToggle';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
@@ -12,9 +13,6 @@ import { useReducedMotion } from '../../../theme/motionHooks';
 import { ParallaxLayer } from '../../../components/ftue/FtuePager';
 import { useSettleIn } from '../../../components/ftue/moments/primitives';
 import { BRAND_INTRO_WHO, type BrandIntroAudience } from '../../../constants/brandIntro';
-
-/** The official Rendasua logo: the shipped app icon / splash (blue cheetah, green RendaSua). Used as-is. */
-const logoAsset = require('../../../../assets/rendasua.png');
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -52,30 +50,13 @@ function IconTile({ icon, accent, size }: { icon: string; accent?: boolean; size
   );
 }
 
-/** Official logo tile on the blue hero (the app icon, unmodified). */
-function BrandLogo({ size }: { size: number }) {
-  return (
-    <View style={[styles.logoShadow, { width: size, height: size, borderRadius: size * 0.22 }]}>
-      <Image
-        source={typeof logoAsset === 'string' ? { uri: logoAsset } : logoAsset}
-        style={{ width: size, height: size }}
-        resizeMode="contain"
-        accessibilityLabel="Rendasua"
-        accessibilityRole="image"
-        testID="brand-intro-logo"
-      />
-    </View>
-  );
-}
-
-function Hero({ height, topInset, logo, children }: { height: number; topInset: number; logo: number; children?: React.ReactNode }) {
+function Hero({ height, topInset, compact, reduced }: { height: number; topInset: number; compact: boolean; reduced: boolean }) {
   return (
     <View style={[styles.hero, { height }]}>
       <View style={[styles.orbit, styles.orbitA]} />
       <View style={[styles.orbit, styles.orbitB]} />
       <ParallaxLayer depth={0.28} style={[styles.heroInner, { paddingTop: topInset }]}>
-        <BrandLogo size={logo} />
-        {children}
+        <WelcomeStoryCarousel compact={compact} reduced={reduced} />
       </ParallaxLayer>
     </View>
   );
@@ -167,7 +148,8 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack }: 
         <Hero
           height={hero}
           topInset={topInset - (compact ? 8 : 0)}
-          logo={compact ? 92 : roomy ? 132 : 112}
+          compact={compact}
+          reduced={reduced}
         />
         <ScrollView
           style={styles.panelScroll}
@@ -278,13 +260,6 @@ const styles = StyleSheet.create({
   orbit: { position: 'absolute', borderRadius: 999, borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(245,185,30,0.45)' },
   orbitA: { width: 420, height: 420, left: -170, top: -250, opacity: 0.55 },
   orbitB: { width: 300, height: 300, right: -150, bottom: -190, opacity: 0.4 },
-  logoShadow: {
-    shadowColor: '#05143C',
-    shadowOpacity: 0.35,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 12 },
-    elevation: 10,
-  },
   panel: { flexGrow: 1 },
   headline: {
     fontFamily: fontFamily.displayBold,
