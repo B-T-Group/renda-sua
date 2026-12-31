@@ -1,9 +1,11 @@
+import { buildSchema, parse, validate } from 'graphql';
 import {
   activitiesFromSignupIntent,
   isRestaurantOnly,
   mainInterestFromActivities,
   normalizeBusinessActivities,
   normalizeSignupIntent,
+  saveBusinessSignupActivities,
 } from './business-activities.util';
 
 describe('business activities', () => {
@@ -57,5 +59,55 @@ describe('business activities', () => {
     expect(activitiesFromSignupIntent('business_rent')).toEqual(['rentals']);
     expect(activitiesFromSignupIntent('business_sell')).toEqual(['store']);
     expect(activitiesFromSignupIntent('agent')).toBeUndefined();
+  });
+});
+
+describe('saveBusinessSignupActivities', () => {
+  // Hasura exposes PostgreSQL text[] as [String!] in businesses_set_input.
+  const schema = buildSchema(
+    `
+    scalar uuid
+    input businesses_pk_columns_input {
+      id: uuid!
+    }
+    input businesses_set_input {
+      signup_activities: [String!]
+    }
+    type businesses {
+      id: uuid!
+    }
+    type Query {
+      businesses_by_pk(id: uuid!): businesses
+    }
+    type Mutation {
+      update_businesses_by_pk(
+        pk_columns: businesses_pk_columns_input!
+        _set: businesses_set_input
+      ): businesses
+    }
+    `
+  );
+
+  it('sends a mutation whose variable types are valid for the Hasura schema', async () => {
+    const executeMutation = jest.fn().mockResolvedValue({
+      update_businesses_by_pk: { id: 'business-1' },
+    });
+    const onError = jest.fn();
+
+    await saveBusinessSignupActivities(
+      { executeMutation },
+      'business-1',
+      ['store', 'restaurant'],
+      onError
+    );
+
+    expect(executeMutation).toHaveBeenCalledTimes(1);
+    const [mutation, variables] = executeMutation.mock.calls[0];
+    expect(validate(schema, parse(mutation)).map((e) => e.message)).toEqual([]);
+    expect(variables).toEqual({
+      id: 'business-1',
+      activities: ['store', 'restaurant'],
+    });
+    expect(onError).not.toHaveBeenCalled();
   });
 });
