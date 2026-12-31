@@ -24,6 +24,8 @@ import AdminToolsNav from './AdminToolsNav';
 import AdminScopeChip from './AdminScopeChip';
 import { rentsItems } from '../../utils/businessFocus';
 import NoPermission from '../auth/NoPermission';
+import { usePermission } from '../../hooks/usePermissions';
+import { PlatformPermissions } from '../../constants/platformPermissions';
 
 /** Wide enough for FR admin labels without ellipsis on a single line. */
 const NAV_WIDTH = 300;
@@ -142,7 +144,8 @@ const AdminToolsLayout: React.FC = () => {
   const [search, setSearch] = useState('');
 
   const { aggregates } = useDashboardAggregates(profile?.business?.id);
-  const appealCounts = useItemAppealsCount();
+  const canModerateItems = usePermission(PlatformPermissions.MODERATE_ITEMS);
+  const appealCounts = useItemAppealsCount(canModerateItems);
   const isRentalFocused = rentsItems(profile?.business?.main_interest);
   const { adminModules, hasAdminAccess } = useBusinessDashboardModules({
     aggregates,
