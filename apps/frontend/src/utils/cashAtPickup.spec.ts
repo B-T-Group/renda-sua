@@ -63,11 +63,14 @@ describe('cashAtPickup utils', () => {
     expect(blocker?.code).toBe('CASH_PICKUP_MAX_OPEN_ORDERS');
     expect(formatCashPickupBlockerMessage(blocker!, t)).toContain('2 open Cash at Pickup orders');
     expect(
+      findCashPickupBlocker([{ code: 'CASH_PICKUP_PHONE_UNVERIFIED', message: '' }])
+    ).toBeNull();
+    expect(
       formatCashPickupBlockerMessage(
-        { code: 'CASH_PICKUP_PHONE_UNVERIFIED', message: '' },
+        { code: 'CASH_PICKUP_COOLDOWN', message: '' },
         t
       )
-    ).toContain('Verify your phone number');
+    ).toContain('temporarily paused');
     expect(
       formatCashPickupBlockerMessage(
         { code: 'CASH_ONLY_MARKET_PICKUP_ONLY', message: '' },

@@ -57,7 +57,6 @@ describe('cashAtPickup utilities', () => {
 
   it('returns localized blocker copy for every Cash at Pickup blocker code', () => {
     const codes = [
-      'CASH_PICKUP_PHONE_UNVERIFIED',
       'CASH_PICKUP_MAX_OPEN_ORDERS',
       'CASH_PICKUP_COOLDOWN',
       'CASH_PICKUP_DISABLED',
@@ -75,6 +74,7 @@ describe('cashAtPickup utilities', () => {
       expect(copy!.body.length).toBeGreaterThan(5);
     }
     expect(isCashAtPickupBlockerCode('OTHER_ERROR')).toBe(false);
+    expect(isCashAtPickupBlockerCode('CASH_PICKUP_PHONE_UNVERIFIED')).toBe(false);
   });
 
   it('resolves buyer reliability badge tones cleanly', () => {

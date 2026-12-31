@@ -11,7 +11,6 @@ export const CASH_AT_PICKUP_PAYMENT_METHOD = 'cash_at_pickup' as const;
 export const CASH_AT_PICKUP_DISPUTE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export const CASH_AT_PICKUP_BLOCKER_CODES = new Set<string>([
-  'CASH_PICKUP_PHONE_UNVERIFIED',
   'CASH_PICKUP_MAX_OPEN_ORDERS',
   'CASH_PICKUP_COOLDOWN',
   'CASH_PICKUP_DISABLED',
@@ -59,17 +58,6 @@ export function getCashAtPickupBlockerCopy(
 ): { title: string; body: string } | null {
   if (!blocker) return null;
   switch (blocker.code) {
-    case 'CASH_PICKUP_PHONE_UNVERIFIED':
-      return {
-        title: t(
-          'cashAtPickup.blockers.phoneUnverifiedTitle',
-          'Verify your phone for Cash at Pickup'
-        ),
-        body: t(
-          'cashAtPickup.blockers.phoneUnverifiedBody',
-          'Confirm your phone number to place Cash at Pickup orders.'
-        ),
-      };
     case 'CASH_PICKUP_MAX_OPEN_ORDERS':
       return {
         title: t(
