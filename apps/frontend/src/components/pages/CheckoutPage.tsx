@@ -1421,7 +1421,11 @@ const CheckoutPage: React.FC = () => {
         paymentPhoneId,
         eatIn && isPickup && eatInAvailable,
         ageConfirmationRequired && ageConfirmed,
-        isPickup ? effectivePaymentMethod : 'online'
+        isPickup
+          ? effectivePaymentMethod
+          : cashAtDeliveryActive
+          ? 'cash_at_delivery'
+          : 'online'
       );
 
       if (isPickup) {
@@ -1431,8 +1435,10 @@ const CheckoutPage: React.FC = () => {
         });
       }
 
-      const isCashAtPickupSubmit = isPickup && effectivePaymentMethod === 'cash_at_pickup';
-      if (!isCashAtPickupSubmit) {
+      const isCashSubmit =
+        (isPickup && effectivePaymentMethod === 'cash_at_pickup') ||
+        cashAtDeliveryActive;
+      if (!isCashSubmit) {
         // Stripe-currency single order: redirect to hosted Checkout.
         const redirected = await maybeRedirectToStripeCheckout(orders);
         if (redirected) return;

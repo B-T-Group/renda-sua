@@ -14,7 +14,7 @@ export interface CheckoutPreflightRequest {
   delivery_address_id?: string;
   fulfillment_method?: 'delivery' | 'pickup';
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
-  payment_method?: 'online' | 'cash_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup' | 'cash_at_delivery';
   phone_number?: string;
   mobile_payment_phone_id?: string;
   /** ISO 3166-1 alpha-2 billing country of the payer. */

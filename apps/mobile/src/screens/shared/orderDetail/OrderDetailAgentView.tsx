@@ -858,7 +858,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <CashAtDeliveryAgentCard order={order as any} onUpdated={() => { void refetch(); }} />
+        <CashAtDeliveryAgentCard order={order as any} onUpdated={() => { void refreshAfterOrderAction(); }} />
         <AgentOrderKeyFacts
           order={order}
           statusLabel={statusLabel}

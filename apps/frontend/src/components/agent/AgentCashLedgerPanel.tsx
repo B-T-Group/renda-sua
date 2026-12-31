@@ -28,7 +28,7 @@ export const AgentCashLedgerPanel: React.FC = () => {
         if (active) setData(res.data);
       })
       .catch(() => {
-        if (!cancelled) setBalances([]);
+        if (active) setData(null);
       });
     return () => {
       active = false;

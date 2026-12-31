@@ -35,7 +35,7 @@ interface CreateOrderRequest {
   requires_fast_delivery?: boolean;
   discount_code?: string;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
-  payment_method?: 'online' | 'cash_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup' | 'cash_at_delivery';
   eat_in?: boolean;
   delivery_window?: {
     slot_id: string;
@@ -194,7 +194,7 @@ export const useCheckout = () => {
       mobilePaymentPhoneId?: string,
       eatIn?: boolean,
       alcoholAgeConfirmed?: boolean,
-      paymentMethod?: 'online' | 'cash_at_pickup'
+      paymentMethod?: 'online' | 'cash_at_pickup' | 'cash_at_delivery'
     ): Promise<OrderResult[]> => {
       if (!apiClient) {
         throw new Error('API client not available');
