@@ -79,6 +79,7 @@ export class SignupDraftController {
 
   @Public()
   @Delete(':id')
+  @Throttle({ short: { limit: 30, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Delete a server-side signup draft (Start over)' })
   async deleteDraft(@Param('id') id: string) {
