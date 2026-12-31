@@ -13,6 +13,7 @@ import { Button, Icon, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
+import SignupErrorBoundary from '../../../components/common/SignupErrorBoundary';
 import { MobileSocialAuthButtons } from '../../../components/auth/MobileSocialAuthButtons';
 import {
   saveMobilePresignupDraft,
@@ -75,7 +76,7 @@ export function restaurantAnswerForActivities(activities: BusinessActivity[]): b
   return activities.length === 1 ? true : null;
 }
 
-export function PreSignupFlowScreen({
+function PreSignupFlowContent({
   role,
   initialStage,
   initialActivities = [],
@@ -229,7 +230,8 @@ export function PreSignupFlowScreen({
       : { step: 2, total: 2 };
 
   const titleStyle = {
-    fontSize: typography.fontSize['2xl'] ?? 26,
+    fontSize: typography.h1.fontSize,
+    lineHeight: typography.h1.lineHeight,
     fontWeight: '700' as const,
     color: colors.text.primary,
     marginBottom: spacing.xs,
@@ -334,7 +336,7 @@ export function PreSignupFlowScreen({
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.background }}
+      style={{ flex: 1, backgroundColor: colors.pageBackground }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View
@@ -741,5 +743,13 @@ const styles = StyleSheet.create({
   },
   errorText: { color: '#DC2626', marginTop: 6, marginBottom: 8, fontWeight: '600' },
 });
+
+export function PreSignupFlowScreen(props: Props) {
+  return (
+    <SignupErrorBoundary onBack={props.onBackToChooser}>
+      <PreSignupFlowContent {...props} />
+    </SignupErrorBoundary>
+  );
+}
 
 export default PreSignupFlowScreen;

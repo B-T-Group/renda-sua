@@ -12886,6 +12886,8 @@
     "replaceFailed": "Couldn’t replace this photo. Please try again."
   },
   "presignup": {
+    "errorTitle": "Couldn’t show this step",
+    "errorBody": "Try again or go back to continue signing up.",
     "addBusinessTitle": "Add {{name}} to your account?",
     "addBusinessFallbackName": "your business",
     "addBusinessSubtitle": "You are signed in. Would you like to add this business to your existing account?",

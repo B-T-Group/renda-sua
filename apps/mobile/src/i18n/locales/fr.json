@@ -12904,6 +12904,8 @@
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   },
   "presignup": {
+    "errorTitle": "Impossible d’afficher cette étape",
+    "errorBody": "Réessayez ou revenez en arrière pour continuer votre inscription.",
     "addBusinessTitle": "Ajouter {{name}} à votre compte ?",
     "addBusinessFallbackName": "votre commerce",
     "addBusinessSubtitle": "Vous êtes connecté. Souhaitez-vous ajouter ce commerce à votre compte existant ?",
