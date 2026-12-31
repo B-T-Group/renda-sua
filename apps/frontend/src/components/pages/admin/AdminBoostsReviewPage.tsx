@@ -1,4 +1,5 @@
 import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
+import NoPermission from '../../auth/NoPermission';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import {
   Alert,
@@ -221,11 +222,7 @@ const AdminBoostsReviewPage: React.FC = () => {
   };
 
   if (!allowed) {
-    return (
-      <Box sx={{ py: 4 }}>
-        <Typography>{t('admin.itemAppeals.accessDenied', 'Access denied')}</Typography>
-      </Box>
-    );
+    return <NoPermission />;
   }
 
   const money = (v: number | string | null | undefined, cur: string) => formatBoostMoney(v, cur, lang);

@@ -27,7 +27,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from 'notistack';
 import { Link as RouterLink } from 'react-router-dom';
-import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import {
@@ -36,6 +35,7 @@ import {
   type AiReviewAuditStatus,
 } from '../../hooks/useRentalListingAiReviews';
 import RentalListingModerationStatusChip from '../rentals/RentalListingModerationStatusChip';
+import NoPermission from '../auth/NoPermission';
 
 function apiErrorMessage(error: unknown, fallback: string): string {
   const err = error as { response?: { data?: { message?: string | string[] } }; message?: string };
@@ -49,7 +49,6 @@ function apiErrorMessage(error: unknown, fallback: string): string {
 const AdminRentalAiReviewsPage: React.FC = () => {
   const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
-  const { profile } = useUserProfileContext();
   const isAdmin = usePermission(PlatformPermissions.MODERATE_RENTALS);
   const {
     reviews,
@@ -168,13 +167,7 @@ const AdminRentalAiReviewsPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('admin.rentalAiReviews.accessDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

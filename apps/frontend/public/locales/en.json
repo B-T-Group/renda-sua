@@ -2591,6 +2591,10 @@
       "previousPage": "Previous page",
       "firstPage": "First page",
       "lastPage": "Last page"
+    },
+    "accessDenied": "Access denied",
+    "countryOnboarding": {
+      "unauthorized": "You are not authorized to access the country onboarding page"
     }
   },
   "referrals": {
@@ -3107,7 +3111,20 @@
     "loginNoAccount": "We couldn’t find an account with that email or phone. Check it or sign up.",
     "signupFlow": {
       "attemptMissing": "Your verification session has expired. Please start signing up again."
-    }
+    },
+    "signInRequired": {
+      "title": "Sign in required",
+      "description": "Sign in to view this page. We’ll bring you back here afterwards.",
+      "cta": "Sign in"
+    },
+    "noPermission": {
+      "title": "You don’t have access to this page",
+      "description": "Your account doesn’t have permission to view this page. Switch to another account or go to the home page.",
+      "switchAccount": "Switch account",
+      "goHome": "Go to home page"
+    },
+    "signingOut": "Signing out…",
+    "checkingSession": "Checking your session…"
   },
   "signupPage": {
     "title": "Create your account",

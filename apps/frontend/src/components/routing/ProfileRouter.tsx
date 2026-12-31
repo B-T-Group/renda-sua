@@ -4,9 +4,13 @@ import { useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import LoadingPage from '../common/LoadingPage';
 import ErrorPage from '../pages/ErrorPage';
+import SignedOutPrompt from '../auth/SignedOutPrompt';
+import { useTranslation } from 'react-i18next';
 
 const ProfileRouter: React.FC = () => {
-  const { isAuthenticated, user } = useSessionAuth();
+  const { isAuthenticated, user, isSessionReady, isLoading, isLoggingOut } =
+    useSessionAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const {
     loading,
@@ -22,7 +26,6 @@ const ProfileRouter: React.FC = () => {
 
   useEffect(() => {
     if (!isAuthenticated) {
-      navigate('/');
       return;
     }
 
@@ -87,6 +90,17 @@ const ProfileRouter: React.FC = () => {
     navigate,
     user,
   ]);
+
+  if (!isAuthenticated) {
+    if (!isSessionReady || isLoading || isLoggingOut) {
+      return (
+        <LoadingPage
+          message={t('auth.checkingSession', 'Checking your session…')}
+        />
+      );
+    }
+    return <SignedOutPrompt />;
+  }
 
   if (loading) {
     return (
