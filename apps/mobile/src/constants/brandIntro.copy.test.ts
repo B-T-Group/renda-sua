@@ -64,4 +64,20 @@ describe('brand intro copy', () => {
     const text = `${JSON.stringify(en.ftue.brandIntro)} ${JSON.stringify(fr.ftue.brandIntro)}`;
     expect(text).not.toMatch(FORBIDDEN);
   });
+
+  it('asks what the user wants to do in English and French', () => {
+    expect(en.ftue.brandIntro.who.question).toBe('What would you like to do today?');
+    expect(fr.ftue.brandIntro.who.question).toBe('Que voulez-vous faire aujourd’hui\u00a0?');
+    expect(BRAND_INTRO_WHO.rows.map((r) => [lookup(en, r.titleKey), lookup(en, r.bodyKey)])).toEqual([
+      ['Sell my products', 'Put your shop online'],
+      ['Deliver and earn', 'Take delivery jobs near you'],
+      ['Shop or rent', 'Find what you need nearby'],
+    ]);
+    expect(BRAND_INTRO_WHO.rows.map((r) => [lookup(fr, r.titleKey), lookup(fr, r.bodyKey)])).toEqual([
+      ['Vendre mes produits', 'Mettez votre boutique en ligne'],
+      ['Livrer et gagner', 'Prenez des livraisons près de chez vous'],
+      ['Acheter ou louer', 'Trouvez ce qu’il vous faut près de chez vous'],
+    ]);
+    expect(en.ftue.brandIntro.who.business).toBe('Bring your business online.');
+  });
 });

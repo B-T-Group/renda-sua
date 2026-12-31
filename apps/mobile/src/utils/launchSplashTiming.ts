@@ -1,8 +1,11 @@
 export function launchSplashTiming(options: {
   signedIn: boolean;
   reduced: boolean;
+  firstLaunch?: boolean;
 }) {
   if (options.reduced) return { intro: 0, fade: 180 };
-  if (options.signedIn) return { intro: 300, fade: 200 };
-  return { intro: 750, fade: 250 };
+  // Same first-launch rule as the welcome heading.
+  if (options.firstLaunch && !options.signedIn)
+    return { intro: 1650, fade: 350 };
+  return { intro: 950, fade: 250 };
 }

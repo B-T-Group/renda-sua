@@ -193,12 +193,12 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
               : t(slide.titleKey, slide.title)}
           </Typography>
           <Box sx={{ width: 56, height: 5, borderRadius: 3, bgcolor: 'accent.main', mt: 1.5, [SHORT]: { mt: 1 } }} />
+          <Typography sx={{ mt: 1.25, fontSize: { xs: 16, md: 20 }, lineHeight: 1.35, color: 'text.secondary', [SHORT]: { mt: 0.75, fontSize: 14 } }}>
+            {t('brandIntro.who.question', 'What would you like to do today?')}
+          </Typography>
         </Box>
 
         <Box sx={{ flex: { xs: 'none', md: '1 1 54%' }, width: '100%', maxWidth: { md: 520 } }}>
-          <Typography color="text.secondary" sx={{ mb: 1.5, [SHORT]: { mb: 1 } }}>
-            {t('presignup.roleSubtitle', 'Choose an option to get started.')}
-          </Typography>
           <WhoCards
               onSelectAudience={(audience) => {
                 trackWelcomeOption(audience, firstVisit, i18n?.language);
