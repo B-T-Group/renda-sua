@@ -154,4 +154,49 @@ describe('PreSignupAddressStep', () => {
     expect(latest?.street).toBe('Rue 1');
     expect(screen.getByTestId('presignup-store-city')).toBeTruthy();
   });
+it('pauses suggestions after a rate limit and keeps manual entry available', async () => {
+    const original = global.fetch as jest.Mock;
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+    global.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/google/places-autocomplete')) {
+        return {
+          ok: false,
+          status: 429,
+          headers: { get: (name: string) => (name === 'Retry-After' ? '30' : null) },
+          json: async () => ({ message: 'Too many requests' }),
+        } as unknown as Response;
+      }
+      return original(input);
+    }) as jest.Mock;
+
+    try {
+      render(<Harness country="CA" />);
+      const input = screen.getByTestId('presignup-store-street');
+      fireEvent.change(input, { target: { value: '100 Queen' } });
+      expect(
+        await screen.findByText(
+          'Address suggestions are temporarily unavailable. You can enter your address manually.'
+        )
+      ).toBeTruthy();
+      expect(screen.queryByText(address.formatted_address)).toBeNull();
+      expect(screen.getByTestId('presignup-store-city')).toBeTruthy();
+
+      fireEvent.change(input, { target: { value: '200 King Street' } });
+      fireEvent.change(screen.getByTestId('presignup-store-city'), {
+        target: { value: 'Toronto' },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      expect(autocompleteCalls()).toHaveLength(1);
+      expect(latest?.street).toBe('200 King Street');
+      expect(latest?.city).toBe('Toronto');
+
+      clock.mockReturnValue(now + 31000);
+      global.fetch = original;
+      fireEvent.change(input, { target: { value: '100 Queen Street' } });
+      expect(await screen.findByText(address.formatted_address)).toBeTruthy();
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });

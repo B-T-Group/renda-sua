@@ -4,6 +4,7 @@
  */
 
 import { getEnv } from '../config/auth0';
+import { parseAddressRetryAfter } from './addressRateLimit';
 import { applyBuyerPrices } from '../utils/buyerPrices';
 import { CLIENT_PLATFORM_HEADERS } from './clientPlatformHeaders';
 
@@ -56,7 +57,18 @@ export async function publicApiGet<T>(
     } catch {
       /* ignore */
     }
-    throw new Error(message || `HTTP ${res.status}`);
+    const error = new Error(message || `HTTP ${res.status}`) as Error & {
+      status?: number;
+      retryAfterSeconds?: number;
+    };
+    if (res.status === 429) {
+      error.status = 429;
+      error.retryAfterSeconds = parseAddressRetryAfter(
+        res.headers?.get('Retry-After'),
+        res.headers?.get('Retry-After-short')
+      );
+    }
+    throw error;
   }
   if (!text) return undefined as T;
   // Clients see the buyer price (see utils/buyerPrices.ts).
