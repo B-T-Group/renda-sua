@@ -3,6 +3,11 @@ import {
   findMatchedCityName,
   findMatchedStateNameForCountry,
 } from './locationAddressMatch';
+import {
+  AddressCooldownError,
+  parseAddressRetryAfter,
+  withAddressCooldown,
+} from './addressRateLimit';
 import { getCountryStateCity } from './countryStateCityLoader';
 
 export interface ResolvedStoreAddress {
@@ -28,6 +33,21 @@ interface PlaceDetailsResult {
  * then its place details, aligned to the state/city dropdown values.
  * Returns null when nothing usable was found.
  */
+function fetchAddress(path: string, url: string): Promise<Response> {
+  return withAddressCooldown(path, async () => {
+    const res = await fetch(url);
+    if (res.status === 429) {
+      throw new AddressCooldownError(
+        parseAddressRetryAfter(
+          res.headers?.get('Retry-After'),
+          res.headers?.get('Retry-After-short')
+        )
+      );
+    }
+    return res;
+  });
+}
+
 export async function resolveTypedStoreAddress(
   text: string,
   country: string
@@ -38,7 +58,8 @@ export async function resolveTypedStoreAddress(
   try {
     const q = new URLSearchParams({ input: query });
     if (cc) q.set('country', cc);
-    const predRes = await fetch(
+    const predRes = await fetchAddress(
+      '/google/places-autocomplete',
       `${environment.apiUrl}/google/places-autocomplete?${q.toString()}`
     );
     const pred = (await predRes.json()) as {
@@ -47,7 +68,8 @@ export async function resolveTypedStoreAddress(
     };
     const placeId = pred?.predictions?.[0]?.place_id;
     if (!placeId) return null;
-    const detRes = await fetch(
+    const detRes = await fetchAddress(
+      '/google/place-details',
       `${environment.apiUrl}/google/place-details?place_id=${encodeURIComponent(
         placeId
       )}`
@@ -67,8 +89,9 @@ export async function resolveTypedStoreAddress(
     const { State } = await getCountryStateCity();
     const stateIso =
       targetCountry && stateName
-        ? State.getStatesOfCountry(targetCountry).find((s) => s.name === stateName)
-            ?.isoCode || ''
+        ? State.getStatesOfCountry(targetCountry).find(
+            (s) => s.name === stateName
+          )?.isoCode || ''
         : '';
     const cityName =
       targetCountry && stateIso

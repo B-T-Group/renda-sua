@@ -11,6 +11,10 @@ import {
   fetchPlacePredictions,
 } from '../../services/googleMapsApi';
 import type { GeocodeApiResult, PlacePrediction } from '../../types/googleMapsApi';
+import {
+  addressSearchPaused,
+  isAddressRateLimited,
+} from '../../services/addressRateLimit';
 
 const MIN_QUERY_LENGTH = 3;
 const DEBOUNCE_MS = 350;
@@ -58,7 +62,9 @@ export function AddressAutocompleteInput({
   resetSignal = 0,
   onSelectionStart,
 }: AddressAutocompleteInputProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
+  const [rateLimited, setRateLimited] = useState(false);
   const { colors, borderRadius } = useTheme();
   const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
   const [loading, setLoading] = useState(false);
@@ -100,6 +106,14 @@ export function AddressAutocompleteInput({
       setLoading(false);
       return;
     }
+    if (addressSearchPaused()) {
+      setPredictions([]);
+      setOpen(false);
+      setLoading(false);
+      setRateLimited(true);
+      return;
+    }
+    setRateLimited(false);
     let active = true;
     setLoading(true);
     const handle = setTimeout(() => {
@@ -111,8 +125,14 @@ export function AddressAutocompleteInput({
           setPredictions(rows);
           setOpen(rows.length > 0);
         })
-        .catch(() => {
-          if (active) setPredictions([]);
+        .catch((error: unknown) => {
+          if (active) {
+            setPredictions([]);
+            if (isAddressRateLimited(error)) {
+              setOpen(false);
+              setRateLimited(true);
+            }
+          }
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -165,8 +185,11 @@ export function AddressAutocompleteInput({
         } else {
           onChangeText(prediction.description);
         }
-      } catch {
-        if (isCurrent()) onChangeText(prediction.description);
+      } catch (error: unknown) {
+        if (isCurrent()) {
+          onChangeText(prediction.description);
+          if (isAddressRateLimited(error)) setRateLimited(true);
+        }
       } finally {
         if (isCurrent()) setResolving(false);
       }
@@ -265,6 +288,17 @@ export function AddressAutocompleteInput({
             </Pressable>
           ))}
         </View>
+      ) : null}
+      {rateLimited ? (
+        <Text
+          variant="bodySmall"
+          accessibilityLiveRegion="polite"
+          style={{ color: colors.text.secondary, marginTop: 4 }}
+        >
+          {isFr
+            ? 'Les suggestions d’adresse sont temporairement indisponibles. Vous pouvez saisir votre adresse manuellement.'
+            : 'Address suggestions are temporarily unavailable. You can enter your address manually.'}
+        </Text>
       ) : null}
       {open && !loading && predictions.length === 0 && value.trim().length >= MIN_QUERY_LENGTH ? (
         <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 4 }}>

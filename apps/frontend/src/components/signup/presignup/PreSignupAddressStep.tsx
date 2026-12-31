@@ -34,6 +34,10 @@ import {
   type SignupPostalCountry,
 } from './presignupAddressApi';
 import type { PresignupStoreLocation } from './presignupStorage';
+import {
+  addressSearchPaused,
+  isAddressRateLimited,
+} from '../../../utils/addressRateLimit';
 
 interface Props {
   country: string;
@@ -62,6 +66,7 @@ export const PreSignupAddressStep: React.FC<Props> = ({
   const [resolving, setResolving] = useState(false);
   const [countries, setCountries] = useState<SignupPostalCountry[]>([]);
   const revision = useRef(0);
+  const [rateLimited, setRateLimited] = useState(false);
 
   const street = value?.street || '';
   const city = value?.city || '';
@@ -97,6 +102,13 @@ export const PreSignupAddressStep: React.FC<Props> = ({
       setSearching(false);
       return;
     }
+    if (addressSearchPaused()) {
+      setPredictions([]);
+      setSearching(false);
+      setRateLimited(true);
+      return;
+    }
+    setRateLimited(false);
     const controller = new AbortController();
     setSearching(true);
     const timer = setTimeout(() => {
@@ -104,8 +116,14 @@ export const PreSignupAddressStep: React.FC<Props> = ({
         .then((rows) => {
           if (!controller.signal.aborted) setPredictions(rows);
         })
-        .catch(() => {
-          if (!controller.signal.aborted) setPredictions([]);
+        .catch((err: unknown) => {
+          if (isAddressRateLimited(err)) {
+            setRateLimited(true);
+            setManualMode(true);
+            setPredictions([]);
+          } else if (!controller.signal.aborted) {
+            setPredictions([]);
+          }
         })
         .finally(() => {
           if (!controller.signal.aborted) setSearching(false);
@@ -241,6 +259,11 @@ export const PreSignupAddressStep: React.FC<Props> = ({
       if (current !== revision.current) return;
       const message = err instanceof Error ? err.message : '';
       const denied = /denied|not supported|permission/i.test(message);
+      if (isAddressRateLimited(err)) {
+        setRateLimited(true);
+        setManualMode(true);
+        return;
+      }
       setBanner(
         denied
           ? isFr
@@ -264,6 +287,13 @@ export const PreSignupAddressStep: React.FC<Props> = ({
       {banner && (
         <Alert severity="info" sx={{ borderRadius: 2 }}>
           {banner}
+        </Alert>
+      )}
+      {rateLimited && (
+        <Alert severity="info" sx={{ borderRadius: 2 }}>
+          {isFr
+            ? 'Les suggestions d’adresse sont temporairement indisponibles. Vous pouvez saisir votre adresse manuellement.'
+            : 'Address suggestions are temporarily unavailable. You can enter your address manually.'}
         </Alert>
       )}
 
