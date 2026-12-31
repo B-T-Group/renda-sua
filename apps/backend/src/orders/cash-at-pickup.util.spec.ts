@@ -55,16 +55,16 @@ describe('cash-at-pickup.util', () => {
   describe('evaluateBuyerCashStanding (rolling 90-day 3-strike ladder & caps)', () => {
     const now = new Date('2026-12-24T12:00:00.000Z');
 
-    it('blocks buyers without a verified phone number', () => {
+    it('allows a buyer based only on account standing, without a phone requirement', () => {
       const res = evaluateBuyerCashStanding({
         activeStrikes90d: [],
         openCashOrdersCount: 0,
         completedCashOrdersCount: 0,
-        hasVerifiedPhone: false,
         now,
       });
-      expect(res.eligible).toBe(false);
-      expect(res.blockerCode).toBe('CASH_PICKUP_PHONE_UNVERIFIED');
+      expect(res.eligible).toBe(true);
+      expect(res.blockerCode).toBeNull();
+      expect(res.blockerMessage).toBeNull();
     });
 
     it('blocks buyers who already have 2 open Cash at Pickup orders', () => {
@@ -72,7 +72,6 @@ describe('cash-at-pickup.util', () => {
         activeStrikes90d: [],
         openCashOrdersCount: CASH_AT_PICKUP_MAX_OPEN_ORDERS,
         completedCashOrdersCount: 4,
-        hasVerifiedPhone: true,
         now,
       });
       expect(res.eligible).toBe(false);
@@ -84,7 +83,6 @@ describe('cash-at-pickup.util', () => {
         activeStrikes90d: [{ created_at: '2026-12-20T12:00:00.000Z' }],
         openCashOrdersCount: 1,
         completedCashOrdersCount: 2,
-        hasVerifiedPhone: true,
         now,
       });
       expect(res.eligible).toBe(true);
@@ -101,7 +99,6 @@ describe('cash-at-pickup.util', () => {
         ],
         openCashOrdersCount: 0,
         completedCashOrdersCount: 2,
-        hasVerifiedPhone: true,
         now,
       });
       expect(res.eligible).toBe(false);
@@ -119,7 +116,6 @@ describe('cash-at-pickup.util', () => {
         ],
         openCashOrdersCount: 0,
         completedCashOrdersCount: 2,
-        hasVerifiedPhone: true,
         now,
       });
       expect(res.eligible).toBe(true);
@@ -135,7 +131,6 @@ describe('cash-at-pickup.util', () => {
         ],
         openCashOrdersCount: 0,
         completedCashOrdersCount: 1,
-        hasVerifiedPhone: true,
         now,
       });
       expect(res.eligible).toBe(false);
@@ -152,7 +147,6 @@ describe('cash-at-pickup.util', () => {
         ],
         openCashOrdersCount: 0,
         completedCashOrdersCount: 0,
-        hasVerifiedPhone: true,
         now,
       });
       expect(res.eligible).toBe(true);
