@@ -23,6 +23,10 @@ jest.mock('@auth0/auth0-react', () => ({
 jest.mock('../../contexts/SessionAuthContext', () => ({
   useSessionAuth: () => mockSession,
 }));
+jest.mock('./LoginMethodDialog', () => () => <div>Sign in dialog</div>);
+jest.mock('../../hooks/useClientFlags', () => ({
+  useClientFlags: () => ({ loaded: true, flags: {} }),
+}));
 jest.mock('../common/LoadingPage', () => () => <div>loading</div>);
 jest.mock('../pages/EmailVerificationPage', () => () => <div>verify email</div>);
 

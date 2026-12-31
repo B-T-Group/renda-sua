@@ -10,19 +10,18 @@ import {
 } from '@mui/material';
 import React from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import { useAdminUserMessages } from '../../hooks/useAdminUserMessages';
 import { useUserDetails } from '../../hooks/useUserDetails';
 import AdminUserMessageList from '../common/AdminUserMessageList';
+import NoPermission from '../auth/NoPermission';
 
 const AdminUserMessagesPage: React.FC = () => {
   const { userType, userId } = useParams<{
     userType: string;
     userId: string;
   }>();
-  const { profile: currentUser } = useUserProfileContext();
   const { loading: userLoading, userName } = useUserDetails(userId || '');
   const {
     messages,
@@ -37,16 +36,7 @@ const AdminUserMessagesPage: React.FC = () => {
   const isAdmin = usePermission(PlatformPermissions.OPS_USER_MESSAGES);
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="xl">
-        <Box sx={{ py: 4 }}>
-          <Typography variant="h4" color="error">
-            Access Denied
-          </Typography>
-          <Typography>You don't have permission to view this page.</Typography>
-        </Box>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

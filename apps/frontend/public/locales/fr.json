@@ -2320,6 +2320,10 @@
       "previousPage": "Page précédente",
       "firstPage": "Première page",
       "lastPage": "Dernière page"
+    },
+    "accessDenied": "Accès refusé",
+    "countryOnboarding": {
+      "unauthorized": "Vous n’êtes pas autorisé à accéder à la page de configuration des pays"
     }
   },
   "referrals": {
@@ -2831,7 +2835,20 @@
     "loginNoAccount": "Aucun compte ne correspond à cet e-mail ou à ce numéro. Vérifiez-le ou inscrivez-vous.",
     "signupFlow": {
       "attemptMissing": "Votre session de vérification a expiré. Veuillez recommencer l’inscription."
-    }
+    },
+    "signInRequired": {
+      "title": "Connexion requise",
+      "description": "Connectez-vous pour voir cette page. Vous reviendrez ici ensuite.",
+      "cta": "Se connecter"
+    },
+    "noPermission": {
+      "title": "Vous n’avez pas accès à cette page",
+      "description": "Votre compte n’a pas l’autorisation de voir cette page. Changez de compte ou revenez à l’accueil.",
+      "switchAccount": "Changer de compte",
+      "goHome": "Revenir à l’accueil"
+    },
+    "signingOut": "Déconnexion en cours…",
+    "checkingSession": "Vérification de votre session…"
   },
   "signupPage": {
     "title": "Créer votre compte",

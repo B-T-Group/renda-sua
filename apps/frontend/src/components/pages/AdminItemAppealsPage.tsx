@@ -32,6 +32,7 @@ import {
 } from '../../utils/itemRejectionRecovery';
 import { AppealSlaBadge } from '../admin/AppealSlaBadge';
 import { RejectionCategorySelect } from '../admin/RejectionCategorySelect';
+import NoPermission from '../auth/NoPermission';
 
 const PAGE_SIZE = 50;
 
@@ -61,13 +62,7 @@ const AdminItemAppealsPage: React.FC = () => {
   }, [isAdmin, reload]);
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('admin.itemAppeals.accessDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

@@ -41,6 +41,11 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('../pages/HomePage', () => () => <div>Marketing homepage</div>);
+jest.mock('../auth/LoginMethodDialog', () => () => <div>Sign in dialog</div>);
+jest.mock('../../hooks/useClientFlags', () => ({
+  ...jest.requireActual('../../hooks/useClientFlags'),
+  useClientFlags: () => ({ loaded: true, flags: {} }),
+}));
 jest.mock('../common/LoadingPage', () => () => <div>Loading</div>);
 jest.mock('@auth0/auth0-react', () => ({
   useAuth0: () => ({ loginWithRedirect: jest.fn() }),
@@ -184,7 +189,7 @@ describe('root path on localhost (one host)', () => {
   it('still protects the dashboard', () => {
     mockSession.isAuthenticated = false;
     mount('/dashboard');
-    expect(screen.getByText('Access Denied')).toBeTruthy();
+    expect(screen.getByText('Sign in required')).toBeTruthy();
     expect(screen.queryByText('Dashboard')).toBeNull();
   });
 });

@@ -18,6 +18,7 @@ import {
   AdminMapKind,
   AdminMapPin,
 } from '../../admin/map/adminMap.types';
+import NoPermission from '../../auth/NoPermission';
 
 const AdminMapPage: React.FC = () => {
   const { can } = usePermissions();
@@ -28,9 +29,12 @@ const AdminMapPage: React.FC = () => {
 function Denied() {
   const { t } = useTranslation();
   return (
-    <Alert severity="error" sx={{ m: 2 }}>
-      {t('admin.map.accessDenied', 'You do not have access to the map.')}
-    </Alert>
+    <NoPermission
+      message={t(
+        'admin.map.accessDenied',
+        'You do not have access to the map.'
+      )}
+    />
   );
 }
 

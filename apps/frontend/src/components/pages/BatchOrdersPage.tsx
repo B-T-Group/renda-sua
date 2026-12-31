@@ -14,6 +14,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import NoPermission from '../auth/NoPermission';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
@@ -113,7 +114,7 @@ const BatchOrdersPage: React.FC = () => {
   );
 
   const handleActionChange = (
-    event: React.ChangeEvent<{ value: unknown }>
+    event: { target: { value: unknown } }
   ) => {
     const value = event.target.value as BatchAction | '';
     setSelectedAction(value);
@@ -218,12 +219,12 @@ const BatchOrdersPage: React.FC = () => {
         sx={{ mt: 4, mb: 4, px: { xs: 0, sm: 2 } }}
       >
         <SEOHead title={getPageTitle()} description={getPageSubtitle()} />
-        <Alert severity="info">
-          {t(
+        <NoPermission
+          message={t(
             'orders.batch.notSupported',
             'Batch processing is only available for business accounts.'
           )}
-        </Alert>
+        />
       </Container>
     );
   }

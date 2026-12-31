@@ -19,6 +19,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import NoPermission from '../auth/NoPermission';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import PhoneAndroidIcon from '@mui/icons-material/PhoneAndroid';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
@@ -155,13 +156,7 @@ const AdminAccountRechargePage: React.FC = () => {
   }
 
   if (!canAccess) {
-    return (
-      <Container maxWidth="md" sx={{ mt: 4 }}>
-        <Alert severity="error">
-          {t('admin.accountRecharge.unauthorized', 'You are not authorized to access this page')}
-        </Alert>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   const txStatus = polledTx?.status ?? (initiatedCtx ? 'pending' : null);

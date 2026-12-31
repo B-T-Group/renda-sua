@@ -3,11 +3,11 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 interface LoadingScreenProps {
-  open: boolean;
+  open?: boolean;
   message?: string;
 }
 
-const LoadingScreen: React.FC<LoadingScreenProps> = ({ open, message }) => {
+const LoadingScreen: React.FC<LoadingScreenProps> = ({ open = false, message }) => {
   const { t } = useTranslation();
 
   return (

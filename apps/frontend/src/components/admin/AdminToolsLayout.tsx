@@ -3,7 +3,6 @@ import {
   Menu as MenuIcon,
 } from '@mui/icons-material';
 import {
-  Alert,
   Box,
   Button,
   Drawer,
@@ -24,6 +23,7 @@ import { useItemAppealsCount } from '../../hooks/useItemAppealsAdmin';
 import AdminToolsNav from './AdminToolsNav';
 import AdminScopeChip from './AdminScopeChip';
 import { rentsItems } from '../../utils/businessFocus';
+import NoPermission from '../auth/NoPermission';
 
 /** Wide enough for FR admin labels without ellipsis on a single line. */
 const NAV_WIDTH = 300;
@@ -31,16 +31,12 @@ const NAV_WIDTH = 300;
 function AccessDenied() {
   const { t } = useTranslation();
   return (
-    <Box sx={{ mt: 2, mb: 4 }}>
-      <Alert severity="error">
-        <Typography variant="h6" color="text.secondary">
-          {t(
-            'business.dashboard.adminAccessDenied',
-            'You do not have access to admin tools.'
-          )}
-        </Typography>
-      </Alert>
-    </Box>
+    <NoPermission
+      message={t(
+        'business.dashboard.adminAccessDenied',
+        'You do not have access to admin tools.'
+      )}
+    />
   );
 }
 

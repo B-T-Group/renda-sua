@@ -1,4 +1,5 @@
 import { Refresh as RefreshIcon } from '@mui/icons-material';
+import NoPermission from '../auth/NoPermission';
 import {
   Alert,
   Box,
@@ -73,13 +74,7 @@ const AdminBusinessReliabilityPage: React.FC = () => {
   } = useAdminBusinessReliability();
 
   if (!canView) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Alert severity="error">
-          {t('common.unauthorized', 'You do not have permission to view this page')}
-        </Alert>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

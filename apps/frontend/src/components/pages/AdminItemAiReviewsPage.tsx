@@ -45,6 +45,7 @@ import type { RejectionCategory } from '../../types/itemRejectionRecovery';
 import { recoveryErrorI18n } from '../../utils/itemRejectionRecovery';
 import { RejectionCategorySelect } from '../admin/RejectionCategorySelect';
 import ItemModerationStatusChip from '../business/ItemModerationStatusChip';
+import NoPermission from '../auth/NoPermission';
 
 function apiErrorMessage(error: unknown, fallback: string): string {
   const err = error as {
@@ -289,13 +290,7 @@ const AdminItemAiReviewsPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('admin.itemAiReviews.accessDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (
