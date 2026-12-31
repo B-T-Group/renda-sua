@@ -1,6 +1,9 @@
 import type { CountryCode } from 'libphonenumber-js';
 import PhoneNumberInput from '../PhoneNumberInput';
-import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
+import {
+  pickDefaultPhoneCountry,
+  tryResolveDeviceCountryCode,
+} from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
 import React, { useEffect, useRef, useState } from 'react';
@@ -113,11 +116,12 @@ export const MobileSocialAuthButtons: React.FC<
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [countryCode, setCountryCode] = useState('CM');
+  const [countryCode, setCountryCode] = useState(() =>
+    initialSignupCountry(tryResolveDeviceCountryCode())
+  );
   const [refCodeInput, setRefCodeInput] = useState(
     referralCode || presignup?.referralCode || ''
   );
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const finishingRef = useRef(false);
   const cancellingRef = useRef(false);
 
@@ -234,7 +238,7 @@ export const MobileSocialAuthButtons: React.FC<
     );
     setFirstName(names.firstName);
     setLastName(names.lastName);
-    setCountryCode(initialSignupCountry(pickDefaultPhoneCountry()));
+    setCountryCode(initialSignupCountry(tryResolveDeviceCountryCode()));
     setRefCodeInput(
       (outcome.status === 'finish_required'
         ? outcome.referralCode
@@ -243,7 +247,6 @@ export const MobileSocialAuthButtons: React.FC<
         presignup?.referralCode ||
         ''
     );
-    setAcceptedTerms(false);
     setManualLinkMode(false);
     setManualIdentifier('');
     setLinkCodeSent(false);
@@ -339,7 +342,7 @@ export const MobileSocialAuthButtons: React.FC<
   const handleFinish = async () => {
     if (!finishState || finishingRef.current) return;
     const invalid = validateSocialSignup(
-      { firstName, country: countryCode, acceptedTerms },
+      { firstName, country: countryCode, acceptedTerms: true },
       SIGNUP_COUNTRIES.map((c) => c.code)
     );
     if (invalid) {
@@ -411,7 +414,6 @@ export const MobileSocialAuthButtons: React.FC<
     setLinkCode('');
     setFirstName('');
     setLastName('');
-    setAcceptedTerms(false);
     setRefCodeInput('');
     setError(null);
     setBusy(true);
@@ -602,13 +604,11 @@ export const MobileSocialAuthButtons: React.FC<
         firstName={firstName}
         lastName={lastName}
         country={countryCode}
-        acceptedTerms={acceptedTerms}
         busy={busy}
         error={error}
         onFirstName={setFirstName}
         onLastName={setLastName}
         onCountry={setCountryCode}
-        onTerms={setAcceptedTerms}
         onCreate={() => void handleFinish()}
         onLink={() => {
           setManualLinkMode(true);

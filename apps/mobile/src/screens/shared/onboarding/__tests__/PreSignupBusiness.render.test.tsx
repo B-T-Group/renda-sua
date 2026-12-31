@@ -116,6 +116,9 @@ describe('Business pre-signup', () => {
     await fireEvent.press(screen.getByTestId('presignup-activities-continue'));
     expect(screen.getByText('What is your business name?')).toBeTruthy();
 
+    await fireEvent.press(screen.getByTestId('signup-country-select'));
+    await fireEvent.press(screen.getByTestId('signup-country-CM'));
+
     await fireEvent.changeText(
       screen.getByTestId('presignup-business-name-input'),
       'Chez Mama'
