@@ -402,6 +402,15 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
           <Text variant="headlineMedium" style={[styles.title, { color: colors.text.primary }]}>
             {t('auth.login')}
           </Text>
+          <Text variant="bodyMedium" style={[styles.subtitle, { color: colors.text.secondary }]}>
+            {loginStep === 'channel'
+              ? t(
+                  'auth.otp.chooseChannelSubtitle',
+                  'Choose where we should send your login code.'
+                )
+              : t('auth.welcomeBack', 'Welcome back')}
+          </Text>
+
           <View style={styles.createAccountRow}>
             <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
               {t('auth.newToRendasua', 'New to Rendasua?')}
@@ -429,15 +438,6 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
               </Text>
             </Pressable>
           </View>
-          <Text variant="bodyMedium" style={[styles.subtitle, { color: colors.text.secondary }]}>
-            {loginStep === 'channel'
-              ? t(
-                  'auth.otp.chooseChannelSubtitle',
-                  'Choose where we should send your login code.'
-                )
-              : t('auth.welcomeBack', 'Welcome back')}
-          </Text>
-
           {loginStep !== 'channel' ? <MobileSocialAuthButtons surface="login" /> : null}
           {/* Error banner — always visible at top of form */}
           {displayError ? (
@@ -704,6 +704,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     columnGap: 4,
+    marginBottom: 16,
   },
   createAccountLink: {
     minHeight: 32,
@@ -716,7 +717,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     textAlign: 'center',
-    marginBottom: 16,
+    marginBottom: 8,
     paddingHorizontal: 16,
   },
   fieldHint: {

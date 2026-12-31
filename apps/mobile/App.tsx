@@ -48,6 +48,7 @@ import { useAppDeepLinkNavigation } from './src/hooks/useAppDeepLinkNavigation';
 import { useAuthForegroundRefresh } from './src/hooks/useAuthForegroundRefresh';
 import usePushTokenRegistration from './src/hooks/usePushTokenRegistration';
 import AppNavigator from './src/navigation/AppNavigator';
+import { SocialSigningInOverlay } from './src/components/auth/SocialSigningInOverlay';
 import MaintenanceScreen from './src/screens/shared/MaintenanceScreen';
 import { MAINTENANCE_MODE } from './src/config/maintenance';
 import { OrderOfferOverlay } from './src/components/orderOffer/OrderOfferOverlay';
@@ -179,6 +180,7 @@ function AppContentBase() {
               <PickupReminderOverlay />
               <StorePickupReminderOverlay />
               <PersonaSwitchOverlay />
+              <SocialSigningInOverlay root />
             </SafeAreaProvider>
           </AgentLocationProvider>
         </AgentActiveDeliveryProvider>
