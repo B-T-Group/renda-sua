@@ -1,0 +1,129 @@
+name: Deploy Mobile TestFlight (DEV backend)
+
+# Manual only. Builds the iOS app with the "testflight-dev" EAS profile (DEV API,
+# DEV Hasura, DEV Auth0, channel "testflight-dev") and uploads it to TestFlight.
+# It never submits for App Store review and never publishes an OTA update.
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: Upload the build to TestFlight after it finishes
+        type: boolean
+        default: true
+      submit_only:
+        description: Skip the build and upload an existing EAS build
+        type: boolean
+        default: false
+      build_id:
+        description: EAS build ID to upload when submit_only is true
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-testflight-dev
+  cancel-in-progress: false
+
+jobs:
+  ios-dev:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    outputs:
+      build_id: ${{ steps.build.outputs.build_id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'yarn'
+          cache-dependency-path: apps/mobile/yarn.lock
+
+      - name: Install dependencies
+        if: ${{ inputs.submit_only != true }}
+        run: yarn install --frozen-lockfile
+
+      - name: Run tests
+        if: ${{ inputs.submit_only != true }}
+        run: yarn test
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          working-directory: apps/mobile
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # The profile env in eas.json sets these too; exporting them here keeps the
+      # guard below meaningful even if the profile is edited later.
+      - name: Select DEV bundle environment
+        if: ${{ inputs.submit_only != true }}
+        run: |
+          {
+            echo "EXPO_PUBLIC_ENV=dev"
+            echo "EXPO_PUBLIC_API_URL=https://dev.api.rendasua.com/api"
+            echo "EXPO_PUBLIC_HASURA_URL=https://hasura-dev.rendasua.com/v1/graphql"
+            echo "EXPO_PUBLIC_AUTH0_DOMAIN=rendasua.ca.auth0.com"
+            echo "EXPO_PUBLIC_AUTH0_CLIENT_ID=KkXPODOPy753EuBeaFttZk148wyMkvJ4"
+            echo "EXPO_PUBLIC_AUTH0_AUDIENCE=https://rendasua.ca.auth0.com/api/v2/"
+            echo "EXPO_PUBLIC_WEB_APP_ORIGIN=https://dev-app.rendasua.com"
+          } >> "$GITHUB_ENV"
+
+      - name: Fail if the profile or exported config points at prod
+        if: ${{ inputs.submit_only != true }}
+        run: |
+          set -euo pipefail
+          node -e '
+            const p = require("./eas.json").build["testflight-dev"];
+            if (!p) throw new Error("missing testflight-dev profile");
+            if (p.channel !== "testflight-dev") throw new Error("testflight-dev must use its own channel");
+            if (p.distribution !== "store") throw new Error("testflight-dev must be a store build");
+            if ((p.env || {}).EXPO_PUBLIC_ENV !== "dev") throw new Error("testflight-dev must set EXPO_PUBLIC_ENV=dev");
+            console.log("profile ok", JSON.stringify({ channel: p.channel, distribution: p.distribution }));
+          '
+          npx expo config --type public > expo-public-config.json
+          if grep -q 'prod.api.rendasua.com' expo-public-config.json; then
+            echo "::error::Exported Expo config still points at prod.api.rendasua.com"
+            exit 1
+          fi
+          if grep -q 'rendasua-prod.ca.auth0.com' expo-public-config.json; then
+            echo "::error::Exported Expo config still points at the prod Auth0 tenant"
+            exit 1
+          fi
+          grep -q 'dev.api.rendasua.com' expo-public-config.json || { echo "::error::missing dev.api.rendasua.com"; exit 1; }
+          grep -q 'rendasua.ca.auth0.com' expo-public-config.json || { echo "::error::missing dev Auth0 tenant"; exit 1; }
+
+      - name: Build iOS (testflight-dev)
+        id: build
+        if: ${{ inputs.submit_only != true }}
+        run: |
+          set -euo pipefail
+          eas build --platform ios --profile testflight-dev --non-interactive --wait --json > build-result.json
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("build-result.json", "utf8"));
+            const b = Array.isArray(r) ? r[0] : r;
+            console.log("EAS build", b.id, "status", b.status, "version", b.appVersion, "build", b.appBuildVersion);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "build_id=" + b.id + "\n");
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, "EAS build: https://expo.dev/accounts/rendasua-org/projects/agent-mobile/builds/" + b.id + " (" + b.appVersion + " build " + b.appBuildVersion + ", " + b.status + ")\n");
+            if (b.status !== "FINISHED") process.exit(1);
+          '
+
+      - name: Upload to TestFlight
+        if: ${{ inputs.submit == true || inputs.submit_only == true }}
+        env:
+          BUILD_ID: ${{ inputs.submit_only == true && inputs.build_id || steps.build.outputs.build_id }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$BUILD_ID" | grep -Eq '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'; then
+            echo "::error::build id must be an EAS build UUID."
+            exit 1
+          fi
+          eas submit --platform ios --profile testflight-dev --id "$BUILD_ID" --non-interactive
