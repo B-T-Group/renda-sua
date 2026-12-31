@@ -28,6 +28,7 @@ import { CartProvider } from './contexts/CartContext';
 import { LoadingProvider } from './contexts/LoadingContext';
 import { MarketProvider } from './contexts/MarketContext';
 import { AuthGateProvider } from './contexts/AuthGateContext';
+import { restoreSwitchAccountRoute } from './utils/logoutNavigation';
 import { SessionAuthProvider } from './contexts/SessionAuthContext';
 import { UserProfileProvider } from './contexts/UserProfileContext';
 import { ImageEnhancementsProvider } from './hooks/useImageEnhancements';
@@ -87,6 +88,7 @@ const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({
 };
 
 async function bootstrap() {
+  restoreSwitchAccountRoute();
   // Host split: send app routes on the marketing host (and marketing
   // pages on the app host) to the right host before anything renders.
   if (applyCrossHostRedirect()) return;

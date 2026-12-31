@@ -25,7 +25,6 @@ import {
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
-import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import {
@@ -33,10 +32,10 @@ import {
   type RentalModerationQueueStatus,
 } from '../../hooks/useRentalListingModeration';
 import RentalListingModerationStatusChip from '../rentals/RentalListingModerationStatusChip';
+import NoPermission from '../auth/NoPermission';
 
 const AdminRentalListingsModerationPage: React.FC = () => {
   const { t } = useTranslation();
-  const { profile } = useUserProfileContext();
   const isAdmin = usePermission(PlatformPermissions.MODERATE_RENTALS);
   const {
     listings,
@@ -87,13 +86,7 @@ const AdminRentalListingsModerationPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('admin.rentalListingModeration.accessDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

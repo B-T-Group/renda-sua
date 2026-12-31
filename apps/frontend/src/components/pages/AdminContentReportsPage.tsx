@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import { useApiClient } from '../../hooks/useApiClient';
+import NoPermission from '../auth/NoPermission';
 
 type ContentReportRow = {
   id: string;
@@ -56,11 +57,7 @@ const AdminContentReportsPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Typography>{t('admin.accessDenied', 'Access denied')}</Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (
