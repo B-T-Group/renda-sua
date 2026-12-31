@@ -10828,6 +10828,8 @@
   "ftue": {
     "brandIntro": {
       "skip": "Passer",
+      "logIn": "Se connecter",
+      "browseFirst": "Explorer d’abord",
       "next": "Suivant",
       "continue": "Continuer",
       "audience": {

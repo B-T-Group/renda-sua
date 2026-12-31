@@ -10820,6 +10820,8 @@
   "ftue": {
     "brandIntro": {
       "skip": "Skip",
+      "logIn": "Log in",
+      "browseFirst": "Browse first",
       "next": "Next",
       "continue": "Continue",
       "audience": {

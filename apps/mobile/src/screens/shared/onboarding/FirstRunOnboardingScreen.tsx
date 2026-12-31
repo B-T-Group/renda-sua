@@ -14,10 +14,11 @@ type Props = {
   /** Shown again after Back from step 2: don't re-send started/completed events. */
   revisit?: boolean;
   onLogin: () => void;
+  onBack?: () => void;
 };
 
 /** Step 1 of signup: the welcome screen, whose cards choose the role. */
-function FirstRunOnboardingScreenBase({ onFinished, revisit, onLogin }: Props) {
+function FirstRunOnboardingScreenBase({ onFinished, revisit, onLogin, onBack }: Props) {
   const { ftue, market } = useStore();
   const { onSelectIntent } = useFirstRunOnboarding({ onFinished, revisit });
   const countryCode = market.selectedCountryCode;
@@ -40,6 +41,7 @@ function FirstRunOnboardingScreenBase({ onFinished, revisit, onLogin }: Props) {
     <BrandIntroScreen
       onSkip={onSkip}
       onLogin={onLogin}
+      onBack={onBack}
       onSelectAudience={(audience) => {
         void ftue.markBrandIntroSeen();
         onSelectIntent(audience === 'business' ? 'sell' : audience === 'agent' ? 'deliver' : 'buy');
