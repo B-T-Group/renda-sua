@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-31 (branch `cursor/automated-critical-bug-detection-a8f0`, backend only, no migration, no feature flag). **Completed signup-draft SSO replay.** After Google/Apple creates an account from a signup draft, a reload of the *same* identity may still sign into that user. A different Google/Apple identity that only has the `draftId` (for example `GET /auth/social/start?draftId=` in browser history during the 10-minute completed-draft window) gets its own new account instead of the original session or Auth0 metadata binding. `checkoutIntent.returnTo` is stored only when it passes the same relative-path validator as OAuth `returnTo`.
+
 > **Last verified:** 2026-12-31 (branch `fix/testflight-dev-ota-summary`, CI + docs only, no migration, no feature flag). **TestFlight DEV OTA summary.** The TestFlight DEV OTA workflow passes testflight-dev to .github/scripts/summarize-eas-update.js, so its post-publish summary verifies and reports that channel. The development OTA workflow keeps the default development branch.
 
 > **Last verified:** 2026-12-31 (branch `fix/mobile-pending-draft-prompt`, mobile client only, no migration, no feature flag). **Mobile pending business prompt.** The pre-signup screen persists the server draft id locally. When an existing user signs in with Google/Apple, password, email/phone OTP, or a saved account, the app-level `PendingBusinessDraftModal` asks “Add [Business name] to your account?” in English or French. Confirm calls `POST /auth/signup-drafts/:id/apply`, refreshes personas and selects business; “Not now” dismisses. New account creation does not show this prompt.
@@ -541,6 +543,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| Completed signup-draft SSO replay | – | **A completed signup draft signs in only the Google/Apple identity already linked to that user.** A different identity with the same `draftId` provisions a new account. Unsafe `checkoutIntent.returnTo` values are dropped. | Identity-last signup / guest checkout SSO |
 | Hasura app-host CORS | – | **DEV Hasura allows dev-app.rendasua.com.** Production app.rendasua.com is applied through SSM at approved promotion; see [runbook](runbooks/hasura-cors.md). | - |
 | Phone verification gate removed | – | **Users are not blocked on phone verification.** The gate is removed from orders, listings, and delivery acceptance. Phones are auto-verified after a matching Mobile Money payment or an SMS OTP. | Appendix C.3 |
 | Native social sign-in client | – | **Native Google & Apple sign-in uses the Auth0 Native app.** `AUTH0_NATIVE_CLIENT_ID` is required for native exchange; web sign-in keeps the Regular Web client. | Appendix C.3, Appendix D |
