@@ -23,6 +23,8 @@ type Props = {
   onSkip: () => void;
   onLogin: () => void;
   onSelectAudience: (audience: BrandIntroAudience) => void;
+  /** Present when the welcome screen was opened from inside the app. */
+  onBack?: () => void;
 };
 
 /** Phones this short (iPhone SE class) get tighter spacing so nothing scrolls. */
@@ -147,8 +149,9 @@ function WhoSlide({
 }
 
 /** Step 1 of signup: one welcome screen whose cards open the matching flow. */
-export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience }: Props) {
-  const { t } = useTranslation();
+export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack }: Props) {
+  const { t, i18n } = useTranslation();
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -189,37 +192,55 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience }: Props) {
       </View>
 
       <View style={[styles.topBar, { paddingTop: insets.top + 6, paddingHorizontal: spacing.md }]} pointerEvents="box-none">
-        <LanguageFlagToggle />
-        <Pressable onPress={onSkip} hitSlop={12} accessibilityRole="button" testID="brand-intro-skip">
-          <Text style={[styles.skip, { color: '#FFFFFF' }]}>{t('ftue.brandIntro.skip', 'Skip')}</Text>
-        </Pressable>
+        <View style={styles.topBarStart} pointerEvents="box-none">
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.back', isFr ? 'Retour' : 'Back')}
+              style={styles.back}
+              testID="brand-intro-back"
+            >
+              <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
+          <LanguageFlagToggle />
+        </View>
+        {!onBack ? (
+          <Pressable onPress={onLogin} hitSlop={12} accessibilityRole="button" testID="intent-login">
+            <Text style={[styles.skip, { color: '#FFFFFF' }]}>
+              {t('ftue.brandIntro.logIn', isFr ? 'Se connecter' : 'Log in')}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
 
-      <View
-        testID="brand-intro-footer"
-        style={{
-          paddingHorizontal: spacing.lg,
-          paddingTop: 4,
-          paddingBottom: insets.bottom + (compact ? spacing.sm : spacing.lg),
-          backgroundColor: colors.surface,
-        }}
-      >
-        <Pressable
-          onPress={onLogin}
-          hitSlop={8}
-          accessibilityRole="link"
-          accessibilityLabel={
-            t('presignup.alreadyAccount', 'Already have an account?') + ' ' + t('presignup.logIn', 'Log in')
-          }
-          testID="intent-login"
-          style={styles.login}
+      {onBack ? (
+        <View style={{ paddingBottom: insets.bottom, backgroundColor: colors.surface }} />
+      ) : (
+        <View
+          testID="brand-intro-footer"
+          style={{
+            paddingHorizontal: spacing.lg,
+            paddingTop: 4,
+            paddingBottom: insets.bottom + (compact ? spacing.sm : spacing.lg),
+            backgroundColor: colors.surface,
+          }}
         >
-          <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
-            {t('presignup.alreadyAccount', 'Already have an account?')}{' '}
-            <Text style={{ color: colors.primary.main, fontWeight: '700' }}>{t('presignup.logIn', 'Log in')}</Text>
-          </Text>
-        </Pressable>
-      </View>
+          <Pressable
+            accessibilityRole="link"
+            onPress={onSkip}
+            testID="brand-intro-skip"
+            style={styles.login}
+            hitSlop={8}
+          >
+            <Text style={[styles.browse, { color: colors.text.secondary }]}>
+              {t('ftue.brandIntro.browseFirst', isFr ? 'Explorer d’abord' : 'Browse first')}
+            </Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -228,7 +249,10 @@ export default BrandIntroScreen;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  login: { paddingVertical: 8 },
+  login: { paddingVertical: 8, alignItems: 'center' },
+  browse: { fontSize: 14, textDecorationLine: 'underline' },
+  topBarStart: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  back: { width: 40, height: 44, justifyContent: 'center', alignItems: 'flex-start' },
   slide: { flex: 1 },
   panelScroll: {
     flex: 1,

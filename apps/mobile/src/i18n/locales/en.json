@@ -2302,6 +2302,7 @@
   },
   "persona": {
     "selectLoading": "Loading your account",
+    "signingIn": "Signing you in…",
     "loadSessionMissing": "Your session has expired. Sign out and sign in again.",
     "loadTimeoutBody": "Loading your account is taking longer than expected. Try again or sign out.",
     "signOut": "Sign out",
@@ -10820,6 +10821,8 @@
   "ftue": {
     "brandIntro": {
       "skip": "Skip",
+      "logIn": "Log in",
+      "browseFirst": "Browse first",
       "next": "Next",
       "continue": "Continue",
       "audience": {

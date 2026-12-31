@@ -2267,6 +2267,7 @@
   },
   "persona": {
     "selectLoading": "Chargement du compte",
+    "signingIn": "Connexion en cours…",
     "loadSessionMissing": "Votre session a expiré. Déconnectez-vous, puis reconnectez-vous.",
     "loadTimeoutBody": "Le chargement de votre compte prend plus de temps que prévu. Réessayez ou déconnectez-vous.",
     "signOut": "Se déconnecter",
@@ -10828,6 +10829,8 @@
   "ftue": {
     "brandIntro": {
       "skip": "Passer",
+      "logIn": "Se connecter",
+      "browseFirst": "Explorer d’abord",
       "next": "Suivant",
       "continue": "Continuer",
       "audience": {

@@ -3,7 +3,9 @@ import PhoneNumberInput from '../PhoneNumberInput';
 import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { socialSignInTransition } from '../../utils/socialSignInTransition';
+import { SocialSigningInOverlay } from './SocialSigningInOverlay';
 import {
   Modal,
   Platform,
@@ -66,6 +68,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     apple: false,
   });
   const [busy, setBusy] = useState(false);
+  const attemptRef = useRef(0);
   const [addPhoneOpen, setAddPhoneOpen] = useState(false);
   const [addPhone, setAddPhone] = useState('');
   const [addPhoneCountry, setAddPhoneCountry] = useState<CountryCode>(() => pickDefaultPhoneCountry());
@@ -106,6 +109,41 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   if (!providers.google && !providers.apple) {
     return null;
   }
+
+  const createSocialAttempt = (retry: () => void) => {
+    const attempt = ++attemptRef.current;
+    let transition = null as number | null;
+    const current = () => attemptRef.current === attempt;
+    const show = () => {
+      if (!current()) return;
+      transition = socialSignInTransition.begin(retry, () => {
+        if (current()) attemptRef.current++;
+        setBusy(false);
+      });
+    };
+    const hide = () => {
+      if (transition !== null) socialSignInTransition.end(transition);
+    };
+    return {
+      current,
+      show,
+      hide,
+      complete: async (outcome: SocialAuthOutcome, isNewAccount = false) => {
+        if (!current()) return;
+        if (outcome.status !== 'signed_in') {
+          hide();
+          await handleOutcome(outcome, isNewAccount);
+          return;
+        }
+        if (transition === null) show();
+        await handleOutcome(outcome, isNewAccount);
+        if (!auth.isAuthenticated) hide();
+      },
+      finish: () => {
+        if (current()) setBusy(false);
+      },
+    };
+  };
 
   const handleOutcome = async (outcome: SocialAuthOutcome, isNewAccount = false) => {
     if (outcome.status === 'signed_in') {
@@ -164,16 +202,19 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const handleStart = async (provider: 'google' | 'apple') => {
     setError(null);
     setBusy(true);
+    const attempt = createSocialAttempt(() => void handleStart(provider));
     try {
       const beforeRes = await onBeforeStart?.();
       if (beforeRes === null) return;
       const resolvedDraftId = typeof beforeRes === 'string' && beforeRes ? beforeRes : draftId;
       const outcome =
         provider === 'google'
-          ? await signInWithGoogleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId })
-          : await signInWithAppleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId });
-      await handleOutcome(outcome);
+          ? await signInWithGoogleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId, onProviderSuccess: attempt.show })
+          : await signInWithAppleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId, onProviderSuccess: attempt.show });
+      await attempt.complete(outcome);
     } catch (e: any) {
+      if (!attempt.current()) return;
+      attempt.hide();
       setError(
         e?.message ||
           (isFr
@@ -181,7 +222,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
             : 'Sign-in failed. Please try again.')
       );
     } finally {
-      setBusy(false);
+      attempt.finish();
     }
   };
 
@@ -209,6 +250,8 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     if (!token || linkCode.trim().length < 4) return;
     setError(null);
     setBusy(true);
+    const attempt = createSocialAttempt(() => void handleConfirmLink());
+    attempt.show();
     try {
       const signedIn = await confirmSocialLinkOtp({
         token,
@@ -216,11 +259,13 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         channel: manualLinkMode ? undefined : linkChannel,
         identifier: manualLinkMode ? manualIdentifier.trim() : undefined,
       });
-      await handleOutcome(signedIn);
+      await attempt.complete(signedIn);
     } catch (e: any) {
+      if (!attempt.current()) return;
+      attempt.hide();
       setError(e?.message || 'Invalid code');
     } finally {
-      setBusy(false);
+      attempt.finish();
     }
   };
 
@@ -240,6 +285,8 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     }
     setError(null);
     setBusy(true);
+    const attempt = createSocialAttempt(() => void handleFinish());
+    attempt.show();
     try {
       const signedIn = await finishSocialSignupNative({
         finishToken: finishState.finishToken,
@@ -256,11 +303,13 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         referralCode: refCodeInput.trim() || undefined,
         acceptedTerms: true,
       });
-      await handleOutcome(signedIn, true);
+      await attempt.complete(signedIn, true);
     } catch (e: any) {
+      if (!attempt.current()) return;
+      attempt.hide();
       setError(e?.message || 'Could not complete sign-up');
     } finally {
-      setBusy(false);
+      attempt.finish();
     }
   };
 
@@ -421,6 +470,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
               <Text style={styles.cancelLabel}>{isFr ? 'Annuler' : 'Cancel'}</Text>
             </Pressable>
           </View>
+          <SocialSigningInOverlay />
         </View>
       </Modal>
 
@@ -528,6 +578,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
               </Text>
             </Pressable>
           </ScrollView>
+          <SocialSigningInOverlay />
         </View>
       </Modal>
     
