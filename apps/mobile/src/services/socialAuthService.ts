@@ -151,6 +151,7 @@ export async function signInWithGoogleNative(opts?: {
   surface?: string;
   businessActivities?: string[];
   draftId?: string;
+  onProviderSuccess?: () => void;
 }): Promise<SocialAuthOutcome> {
   const GoogleSignin = loadGoogleSigninModule();
   const { googleWebClientId, googleIosClientId } = getExtraConfig();
@@ -173,6 +174,7 @@ export async function signInWithGoogleNative(opts?: {
   if (!idToken) {
     throw new Error('Google sign-in was cancelled');
   }
+  opts?.onProviderSuccess?.();
   return postSocialJson<SocialAuthOutcome>('/auth/social/native', {
     provider: 'google',
     idToken,
@@ -192,6 +194,7 @@ export async function signInWithAppleNative(opts?: {
   surface?: string;
   businessActivities?: string[];
   draftId?: string;
+  onProviderSuccess?: () => void;
 }): Promise<SocialAuthOutcome> {
   if (Platform.OS !== 'ios') {
     throw new Error('Apple sign-in is only supported on iOS');
@@ -209,6 +212,7 @@ export async function signInWithAppleNative(opts?: {
   if (!cred?.authorizationCode) {
     throw new Error('Apple sign-in was cancelled');
   }
+  opts?.onProviderSuccess?.();
   return postSocialJson<SocialAuthOutcome>('/auth/social/native', {
     provider: 'apple',
     authorizationCode: cred.authorizationCode,
