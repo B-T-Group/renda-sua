@@ -96,7 +96,7 @@ describe('SignupEntry pre-signup redesign', () => {
     renderAt('/signup');
     expect(screen.getByTestId('brand-intro')).toBeTruthy();
     for (const id of ['business', 'agent', 'shopper']) expect(screen.getByTestId('brand-intro-row-' + id)).toBeTruthy();
-    expect(screen.getByText('Your market, in one app.')).toBeTruthy();
+    expect(screen.getByText('Welcome to Rendasua')).toBeTruthy();
     expect(screen.getByTestId('brand-intro-login')).toBeTruthy();
     expect(screen.queryByTestId('brand-intro-next')).toBeNull();
     expect(screen.queryByText('What would you like to do?')).toBeNull();
