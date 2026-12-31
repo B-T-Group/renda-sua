@@ -7,30 +7,36 @@ import {
   Autocomplete,
   Box,
   Button,
+  ButtonBase,
   CircularProgress,
   InputAdornment,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { environment } from '../../../config/environment';
-import { isAfricanMarketCountry } from '../../../constants/marketCountries';
 import { useCountryStateCity } from '../../../hooks/useCountryStateCity';
 import { useCurrentLocation } from '../../../hooks/useCurrentLocation';
-import { useGooglePlacesAutocomplete } from '../../../hooks/useGooglePlacesAutocomplete';
 import { getCountryStateCity } from '../../../utils/countryStateCityLoader';
 import {
+  findCountryCodeFromGeocodeName,
   findMatchedCityName,
   findMatchedStateNameForCountry,
 } from '../../../utils/locationAddressMatch';
-import { parseGooglePlaceAddress } from '../../../utils/parseGooglePlaceAddress';
+import {
+  fetchSignupPlace,
+  fetchSignupPredictions,
+  getSignupPostalCountries,
+  hideSignupPostalCode,
+  type SignupPlaceAddress,
+  type SignupPlacePrediction,
+  type SignupPostalCountry,
+} from './presignupAddressApi';
 import type { PresignupStoreLocation } from './presignupStorage';
 
 interface Props {
   country: string;
-  postalCodeRequired: boolean;
   value: PresignupStoreLocation | null | undefined;
   onChange: (next: PresignupStoreLocation) => void;
   error?: string | null;
@@ -38,47 +44,109 @@ interface Props {
 
 export const PreSignupAddressStep: React.FC<Props> = ({
   country,
-  postalCodeRequired,
   value,
   onChange,
   error,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const { module: countryStateCity } = useCountryStateCity();
-  const {
-    getCurrentLocation,
-    loading: locationLoading,
-    error: locationHookError,
-  } = useCurrentLocation();
-
+  const { getCurrentLocation } = useCurrentLocation();
   const [manualMode, setManualMode] = useState(
     Boolean(value?.street && value?.city && value?.region)
   );
   const [banner, setBanner] = useState<string | null>(null);
-  const [streetInputEl, setStreetInputEl] = useState<HTMLInputElement | null>(
-    null
-  );
+  const [search, setSearch] = useState('');
+  const [predictions, setPredictions] = useState<SignupPlacePrediction[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const [countries, setCountries] = useState<SignupPostalCountry[]>([]);
+  const revision = useRef(0);
 
   const street = value?.street || '';
   const city = value?.city || '';
   const region = value?.region || '';
   const postalCode = value?.postal_code || '';
-  const hidePostal = isAfricanMarketCountry(country);
+  const hidePostal = hideSignupPostalCode(country, countries);
 
-  const update = useCallback(
-    (patch: Partial<PresignupStoreLocation>) => {
-      onChange({
-        street,
-        city,
-        region,
-        postal_code: postalCode,
-        latitude: value?.latitude,
-        longitude: value?.longitude,
-        ...patch,
+  useEffect(() => {
+    let active = true;
+    void getSignupPostalCountries()
+      .then((list) => {
+        if (active) setCountries(list);
+      })
+      .catch(() => {
+        // The bundled country list remains the fallback.
+        return undefined;
       });
-    },
-    [city, onChange, postalCode, region, street, value?.latitude, value?.longitude]
-  );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      revision.current += 1;
+    };
+  }, [country]);
+
+  useEffect(() => {
+    const query = search.trim();
+    if (query.length < 3) {
+      setPredictions([]);
+      setSearching(false);
+      return;
+    }
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(() => {
+      void fetchSignupPredictions(query, country, controller.signal)
+        .then((rows) => {
+          if (!controller.signal.aborted) setPredictions(rows);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setPredictions([]);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [search, country]);
+
+  const cancelLookup = () => {
+    revision.current += 1;
+    setSearch('');
+    setPredictions([]);
+    setSearching(false);
+    setResolving(false);
+  };
+
+  const editField = (
+    field: 'street' | 'region' | 'city' | 'postal_code',
+    next: string,
+    reason?: string
+  ) => {
+    if (reason === 'reset' || next === (value?.[field] || '')) return;
+    cancelLookup();
+    setBanner(null);
+    onChange({
+      street,
+      city,
+      region,
+      postal_code: postalCode,
+      latitude: value?.latitude,
+      longitude: value?.longitude,
+      [field]: next,
+      ...(field === 'postal_code'
+        ? {}
+        : { latitude: undefined, longitude: undefined }),
+    });
+    if (field === 'street') setSearch(next);
+  };
 
   const addressStates = useMemo(
     () =>
@@ -87,113 +155,225 @@ export const PreSignupAddressStep: React.FC<Props> = ({
         : [],
     [countryStateCity, country]
   );
-
-  const selectedStateCode = useMemo(() => {
-    if (!region) return '';
-    return addressStates.find((s) => s.name === region)?.isoCode ?? '';
-  }, [addressStates, region]);
-
+  const selectedStateCode = useMemo(
+    () => addressStates.find((s) => s.name === region)?.isoCode ?? '',
+    [addressStates, region]
+  );
   const addressCities = useMemo(() => {
     if (!countryStateCity || !country || !selectedStateCode) return [];
     return countryStateCity.City.getCitiesOfState(country, selectedStateCode);
   }, [countryStateCity, country, selectedStateCode]);
 
-  const placesApiKey = environment.googleMapsBrowserApiKey;
+  const failed = isFr
+    ? 'Impossible de trouver cette adresse. Réessayez ou saisissez votre adresse manuellement.'
+    : 'Could not find this address. Try again or enter your address manually.';
 
-  useGooglePlacesAutocomplete(streetInputEl, {
-    apiKey: placesApiKey,
-    countryRestriction: country || null,
-    enabled: Boolean(placesApiKey),
-    onPlaceSelected: (place) => {
-      void (async () => {
-        const parsed = parseGooglePlaceAddress(place);
-        const stateName = country
-          ? await findMatchedStateNameForCountry(country, parsed.state)
-          : parsed.state;
+  const applyAddress = async (result: SignupPlaceAddress, current: number) => {
+    const selected = (country || '').toUpperCase();
+    let detected = (result.country_code || '').toUpperCase();
+    if (!detected && result.country) {
+      detected = await findCountryCodeFromGeocodeName(result.country).catch(
+        () => ''
+      );
+    }
+    if (current !== revision.current) return;
+    if (selected && detected && selected !== detected) {
+      setBanner(
+        isFr
+          ? 'Cette position se trouve dans un autre pays. Saisissez l’adresse de votre boutique ou revenez en arrière pour changer de pays.'
+          : 'This location is in another country. Enter your store address or go back to change the country.'
+      );
+      setManualMode(true);
+      return;
+    }
+    let stateName = result.state || '';
+    let cityName = result.city || '';
+    try {
+      if (selected) {
+        stateName =
+          (await findMatchedStateNameForCountry(selected, stateName)) ||
+          stateName;
         const csc = await getCountryStateCity();
-        const stateObj = country
-          ? csc.State.getStatesOfCountry(country).find(
-              (s) => s.name === stateName
-            )
-          : undefined;
-        const cityName =
-          country && stateObj
-            ? await findMatchedCityName(country, stateObj.isoCode, parsed.city)
-            : parsed.city;
-
-        onChange({
-          street: parsed.address_line_1 || street,
-          city: cityName || parsed.city || '',
-          region: stateName || parsed.state || '',
-          postal_code: parsed.postal_code || '',
-          latitude: parsed.latitude,
-          longitude: parsed.longitude,
-        });
-        setManualMode(true);
-        setBanner(null);
-      })();
-    },
-  });
-
-  const handleUseCurrentLocation = async () => {
-    setBanner(null);
-    const res = await getCurrentLocation();
-    if (!res) return;
-    const stateName = country
-      ? await findMatchedStateNameForCountry(country, res.state || '')
-      : res.state || '';
+        const stateObj = csc.State.getStatesOfCountry(selected).find(
+          (s) => s.name === stateName
+        );
+        if (stateObj) {
+          cityName =
+            (await findMatchedCityName(selected, stateObj.isoCode, cityName)) ||
+            cityName;
+        }
+      }
+    } catch {
+      // Keep the geocoded address; every field remains editable.
+    }
+    if (current !== revision.current) return;
     onChange({
-      street: res.address || street || res.city || '',
-      city: res.city || '',
-      region: stateName || res.state || '',
-      postal_code: res.postalCode || '',
-      latitude: res.latitude,
-      longitude: res.longitude,
+      street: (
+        result.address_line_1 ||
+        result.formatted_address ||
+        street
+      ).slice(0, 255),
+      city: cityName.slice(0, 120),
+      region: stateName.slice(0, 120),
+      postal_code: (result.postal_code || '').slice(0, 32),
+      latitude:
+        typeof result.latitude === 'number' ? result.latitude : undefined,
+      longitude:
+        typeof result.longitude === 'number' ? result.longitude : undefined,
     });
     setManualMode(true);
+    setBanner(null);
+  };
+
+  const runLookup = async (
+    lookup: () => Promise<SignupPlaceAddress | null>
+  ) => {
+    cancelLookup();
+    const current = revision.current;
+    setResolving(true);
+    setBanner(null);
+    try {
+      const result = await lookup();
+      if (current !== revision.current) return;
+      if (!result) throw new Error('No address');
+      await applyAddress(result, current);
+    } catch (err: unknown) {
+      if (current !== revision.current) return;
+      const message = err instanceof Error ? err.message : '';
+      const denied = /denied|not supported|permission/i.test(message);
+      setBanner(
+        denied
+          ? isFr
+            ? 'L’accès à votre position est désactivé. Vous pouvez saisir votre adresse manuellement.'
+            : 'Location access is off. You can enter your address manually.'
+          : failed
+      );
+      setManualMode(true);
+    } finally {
+      if (current === revision.current) setResolving(false);
+    }
   };
 
   return (
     <Stack spacing={2}>
-      {(error || banner || locationHookError) && (
+      {error && (
         <Alert severity="error" sx={{ borderRadius: 2 }}>
-          {error || banner || locationHookError}
+          {error}
+        </Alert>
+      )}
+      {banner && (
+        <Alert severity="info" sx={{ borderRadius: 2 }}>
+          {banner}
         </Alert>
       )}
 
-      <TextField
-        fullWidth
-        label={t('signupPage.searchStoreAddress', 'Search your store address')}
-        placeholder={t('signupPage.enterLocation', 'Enter a location')}
-        value={street}
-        inputRef={setStreetInputEl}
-        onChange={(e) => update({ street: e.target.value })}
-        inputProps={{ 'data-testid': 'presignup-store-street' }}
-        InputProps={{
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchIcon fontSize="small" color="action" />
-            </InputAdornment>
-          ),
-        }}
-        sx={{ bgcolor: 'background.paper' }}
-      />
+      <Box>
+        <TextField
+          fullWidth
+          label={t(
+            'signupPage.searchStoreAddress',
+            'Search your store address'
+          )}
+          placeholder={t('signupPage.enterLocation', 'Enter a location')}
+          value={street}
+          onChange={(e) => editField('street', e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setPredictions([]);
+          }}
+          inputProps={{
+            'data-testid': 'presignup-store-street',
+            autoComplete: 'off',
+            maxLength: 255,
+          }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" color="action" />
+              </InputAdornment>
+            ),
+            endAdornment: searching ? (
+              <InputAdornment position="end">
+                <CircularProgress size={18} />
+              </InputAdornment>
+            ) : undefined,
+          }}
+          sx={{ bgcolor: 'background.paper' }}
+        />
+        {predictions.length > 0 && (
+          <Box
+            component="ul"
+            aria-label={isFr ? 'Adresses suggérées' : 'Suggested addresses'}
+            sx={{
+              listStyle: 'none',
+              m: 0,
+              mt: 0.5,
+              p: 0,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 1,
+              bgcolor: 'background.paper',
+            }}
+          >
+            {predictions.map((prediction) => (
+              <Box component="li" key={prediction.place_id}>
+                <ButtonBase
+                  onClick={() =>
+                    void runLookup(() => fetchSignupPlace(prediction.place_id))
+                  }
+                  sx={{
+                    width: '100%',
+                    justifyContent: 'flex-start',
+                    textAlign: 'left',
+                    px: 1.5,
+                    py: 1.25,
+                  }}
+                >
+                  <Typography variant="body2">
+                    {prediction.description}
+                  </Typography>
+                </ButtonBase>
+              </Box>
+            ))}
+          </Box>
+        )}
+      </Box>
 
       <Button
         variant="outlined"
         fullWidth
-        disabled={locationLoading}
+        disabled={resolving}
         startIcon={
-          locationLoading ? (
-            <CircularProgress size={16} />
-          ) : (
-            <MyLocationIcon />
-          )
+          resolving ? <CircularProgress size={16} /> : <MyLocationIcon />
         }
-        onClick={() => void handleUseCurrentLocation()}
-        sx={{ height: 44, borderRadius: 2, textTransform: 'none', fontWeight: 600 }}
+        onClick={() =>
+          void runLookup(async () => {
+            const res = await getCurrentLocation(true);
+            if (
+              !res ||
+              (!res.street && !res.address && !res.city && !res.state)
+            )
+              return null;
+            return {
+              formatted_address: res.address || '',
+              address_line_1: res.street || res.address || '',
+              city: res.city || '',
+              state: res.state || '',
+              postal_code: res.postalCode || '',
+              country: res.country || '',
+              country_code: res.countryCode,
+              latitude: res.latitude,
+              longitude: res.longitude,
+            };
+          })
+        }
+        sx={{
+          height: 44,
+          borderRadius: 2,
+          textTransform: 'none',
+          fontWeight: 600,
+        }}
       >
-        {t('signupPage.useCurrentLocation', 'Use current location')}
+        {isFr ? 'Utiliser ma position actuelle' : 'Use my current location'}
       </Button>
 
       {!manualMode ? (
@@ -212,7 +392,9 @@ export const PreSignupAddressStep: React.FC<Props> = ({
             freeSolo
             options={addressStates.map((s) => s.name)}
             value={region}
-            onInputChange={(_, next) => update({ region: next })}
+            onInputChange={(_, next, reason) =>
+              editField('region', next, reason)
+            }
             renderInput={(params) => (
               <TextField
                 {...params}
@@ -231,7 +413,7 @@ export const PreSignupAddressStep: React.FC<Props> = ({
             freeSolo
             options={addressCities.map((c) => c.name)}
             value={city}
-            onInputChange={(_, next) => update({ city: next })}
+            onInputChange={(_, next, reason) => editField('city', next, reason)}
             renderInput={(params) => (
               <TextField
                 {...params}
@@ -249,31 +431,16 @@ export const PreSignupAddressStep: React.FC<Props> = ({
           {!hidePostal && (
             <TextField
               fullWidth
-              required={postalCodeRequired}
               label={
-                postalCodeRequired
-                  ? t('addresses.addressDialog.postalCode', 'Postal Code')
-                  : t(
-                      'addresses.addressDialog.postalCodeOptional',
-                      'Postal code (optional)'
-                    )
+                isFr ? 'Code postal (facultatif)' : 'Postal code (optional)'
               }
               value={postalCode}
-              onChange={(e) => update({ postal_code: e.target.value })}
+              onChange={(e) => editField('postal_code', e.target.value)}
               inputProps={{ 'data-testid': 'presignup-store-postal' }}
               sx={{ bgcolor: 'background.paper' }}
             />
           )}
         </Stack>
-      )}
-
-      {postalCodeRequired && (
-        <Typography variant="caption" color="text.secondary">
-          {t(
-            'presignup.postalRequiredNote',
-            'Postal code is required in this country.'
-          )}
-        </Typography>
       )}
     </Stack>
   );

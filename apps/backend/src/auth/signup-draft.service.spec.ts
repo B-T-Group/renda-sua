@@ -118,6 +118,50 @@ describe('SignupDraftService', () => {
     expect(sessionStore.deleteSignupDraft).toHaveBeenCalledWith(saved.draftId);
   });
 
+  it('persists selected coordinates into the applied business location without a postal code', async () => {
+    const saved = await service.saveDraft({
+      persona: 'business',
+      country: 'CM',
+      activities: ['store'],
+      businessName: 'Maison Amina',
+      storeLocation: {
+        street: 'Rue Joss',
+        city: 'Douala',
+        region: 'Littoral',
+        latitude: 4.0511,
+        longitude: 9.7061,
+      },
+    });
+    expect((await service.getDraft(saved.draftId))?.storeLocation).toEqual({
+      street: 'Rue Joss',
+      city: 'Douala',
+      region: 'Littoral',
+      latitude: 4.0511,
+      longitude: 9.7061,
+    });
+    hasura.executeQuery
+      .mockResolvedValueOnce({ businesses: [] })
+      .mockResolvedValueOnce({
+        users_by_pk: { client: null, agent: null, business: { id: 'b1' } },
+      });
+    hasura.executeMutation
+      .mockResolvedValueOnce({
+        insert_businesses_one: {
+          id: 'b1',
+          name: 'Maison Amina',
+          business_locations: [{ id: 'loc1', address_id: 'addr1' }],
+        },
+      });
+
+    const res = await service.applyBusinessDraftToUser('user-1', saved.draftId);
+    expect(res.success).toBe(true);
+    expect(hasura.executeMutation.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ lat: 4.0511, lng: 9.7061, postal: '' })
+    );
+    hasura.executeQuery.mockReset();
+    hasura.executeMutation.mockReset();
+  });
+
   it('never overwrites an existing business when applying a draft', async () => {
     const saved = await service.saveDraft({
       persona: 'business',

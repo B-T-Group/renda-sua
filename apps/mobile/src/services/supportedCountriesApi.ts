@@ -15,6 +15,7 @@ export interface SupportedCountry {
   /** When omitted (older backends), treat as signup-enabled. */
   signupEnabled?: boolean;
   postalCodeRequired?: boolean;
+  marketRegion?: 'africa' | 'other';
   verificationFlow?: string;
 }
 

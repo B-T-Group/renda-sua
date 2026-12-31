@@ -9,6 +9,8 @@ export interface Location {
   state?: string;
   country?: string;
   postalCode?: string;
+  street?: string;
+  countryCode?: string;
 }
 
 export interface CachedLocation extends Location {
@@ -75,6 +77,8 @@ export const useCurrentLocation = (
             state: result.state,
             country: result.country,
             postalCode: result.postal_code,
+            street: result.address_line_1 || result.formatted_address,
+            countryCode: result.country_code,
           };
         } else {
           throw new Error('Failed to reverse geocode location');
@@ -160,7 +164,10 @@ export const useCurrentLocation = (
           return basicLocation;
         }
       } catch (err: any) {
-        const errorMessage = err.message || 'Failed to get current location';
+        const errorMessage =
+          err?.code === 1
+            ? 'Location permission denied'
+            : err?.message || 'Failed to get current location';
         setError(errorMessage);
         throw new Error(errorMessage);
       } finally {
