@@ -29,7 +29,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useMarket } from '../../../contexts/MarketContext';
 import { useSessionAuth } from '../../../contexts/SessionAuthContext';
-import { useApiClient } from '../../../hooks/useApiClient';
 import { swiftRadius } from '../../../theme/themeUtils';
 import {
   applyServerSignupDraft,
@@ -194,7 +193,6 @@ export const PreSignupFlow: React.FC<Props> = ({
   const { t, i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const navigate = useNavigate();
-  const apiClient = useApiClient();
   const { getAccessToken } = useSessionAuth();
   const { selectedMarket } = useMarket();
   const marketCountryCode = selectedMarket?.countryCode;
@@ -294,7 +292,7 @@ export const PreSignupFlow: React.FC<Props> = ({
         return merged.draftId;
       }
     },
-    [apiClient, choice, selectedCountry]
+    [choice, isFr, selectedCountry]
   );
 
   const seller = choice.role === 'business';
@@ -574,7 +572,7 @@ export const PreSignupFlow: React.FC<Props> = ({
     setAddBizBusy(true);
     setManualError(null);
     try {
-      await applyServerSignupDraft(apiClient, choice.draftId);
+      await applyServerSignupDraft(null, choice.draftId);
       clearPresignup();
       navigate('/business/dashboard', { replace: true });
     } catch (err: unknown) {
@@ -782,7 +780,7 @@ export const PreSignupFlow: React.FC<Props> = ({
 
         <Box sx={{ maxWidth: 460, mx: 'auto', borderRadius: swiftRadius.card }}>
           {stage === 'activities' && (
-            <>
+            <Box data-testid="presignup-activities">
               {title(t('presignup.activitiesTitle', 'What do you offer?'))}
               <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
                 {t('presignup.activitiesSubtitle', 'Pick all that apply.')}
@@ -867,11 +865,12 @@ export const PreSignupFlow: React.FC<Props> = ({
               >
                 {t('presignup.continue', 'Continue')}
               </Button>
-            </>
+            </Box>
           )}
 
           {stage === 'businessName' && (
             <Box
+              data-testid="presignup-businessName"
               component="form"
               onSubmit={(e) => {
                 e.preventDefault();
@@ -942,7 +941,7 @@ export const PreSignupFlow: React.FC<Props> = ({
           )}
 
           {stage === 'storeAddress' && (
-            <>
+            <Box data-testid="presignup-storeAddress">
               {title(t('presignup.addressTitle', 'Where is your store?'))}
               <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
                 {t(
@@ -979,11 +978,11 @@ export const PreSignupFlow: React.FC<Props> = ({
               >
                 {t('presignup.continue', 'Continue')}
               </Button>
-            </>
+            </Box>
           )}
 
           {stage === 'agentFocus' && (
-            <>
+            <Box data-testid="presignup-agentFocus">
               {title(t('presignup.agentFocusTitle', 'How do you want to earn?'))}
               <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
                 {t(
@@ -1049,11 +1048,11 @@ export const PreSignupFlow: React.FC<Props> = ({
               >
                 {t('presignup.continue', 'Continue')}
               </Button>
-            </>
+            </Box>
           )}
 
           {stage === 'account' && (
-            <>
+            <Box data-testid="presignup-account">
               {title(t('presignup.accountTitle', 'Create your account'))}
               <Typography color="text.secondary" sx={{ mt: 1, mb: 2.5 }}>
                 {t(
@@ -1173,7 +1172,7 @@ export const PreSignupFlow: React.FC<Props> = ({
                 </Typography>
               ) : null}
               {loginLink}
-            </>
+            </Box>
           )}
 
           {stage === 'manualIdentifier' && (

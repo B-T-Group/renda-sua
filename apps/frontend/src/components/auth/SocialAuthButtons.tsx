@@ -65,6 +65,7 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
     google: false,
     apple: false,
   });
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -79,8 +80,6 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
   if (!providers.google && !providers.apple) {
     return null;
   }
-
-  const [starting, setStarting] = useState(false);
 
   const handleStart = async (provider: SocialProvider) => {
     if (starting) return;

@@ -105,12 +105,15 @@ export function deleteServerSignupDraft(draftId: string): Promise<{ success: boo
 }
 
 export async function applyServerSignupDraft(
-  apiClient: AxiosInstance,
+  apiClient: AxiosInstance | null,
   draftId: string
 ): Promise<
   | { success: true; business: { id: string; name: string }; locationId: string | null }
   | { success: false; code: 'BUSINESS_ALREADY_EXISTS'; existingBusiness: { id: string; name: string } }
 > {
+  if (!apiClient) {
+    return jsonRequest(`/auth/signup-drafts/${encodeURIComponent(draftId)}/apply`, { method: 'POST' });
+  }
   const { data } = await apiClient.post(
     `/auth/signup-drafts/${encodeURIComponent(draftId)}/apply`
   );
