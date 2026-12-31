@@ -1,6 +1,6 @@
 import './src/services/heycatch';
 import './src/i18n';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { ApolloProvider } from '@apollo/client';
 import { SystemBars } from 'react-native-edge-to-edge';
@@ -13,6 +13,8 @@ import { observer } from 'mobx-react-lite';
 import { StripeAppProvider } from './src/components/payments/StripeAppProvider';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { useBrandFonts } from './src/theme/useBrandFonts';
+import { LaunchSplashOverlay } from './src/components/common/LaunchSplashOverlay';
+import { loadFirstLaunchWelcome } from './src/utils/firstLaunchWelcome';
 import { useReducedMotion } from './src/theme/motionHooks';
 import { ClientFlagsProvider } from './src/contexts/ClientFlagsContext';
 import { RootStore, RootStoreProvider } from './src/stores/RootStore';
@@ -90,7 +92,7 @@ function currentPostHogScreen(): string | undefined {
   return undefined;
 }
 
-function AppContentBase() {
+function AppContentBase({ onLaunchReady }: { onLaunchReady: () => void }) {
   const [hydrated, setHydrated] = useState(false);
   const [navReady, setNavReady] = useState(false);
   const { navigationTheme } = useTheme();
@@ -132,6 +134,10 @@ function AppContentBase() {
     if (MAINTENANCE_MODE) return;
     rootStore.hydrate().then(() => setHydrated(true));
   }, []);
+
+  useEffect(() => {
+    if (MAINTENANCE_MODE || navReady) onLaunchReady();
+  }, [navReady, onLaunchReady]);
 
   if (MAINTENANCE_MODE) {
     return (
@@ -227,13 +233,17 @@ function ThemedProviders({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const fontsReady = useBrandFonts();
-  if (!fontsReady) return null;
+  const [launchReady, setLaunchReady] = useState(false);
+  const onLaunchReady = useCallback(() => setLaunchReady(true), []);
+  useEffect(() => {
+    void loadFirstLaunchWelcome();
+  }, []);
   const content = (
       <RootStoreProvider store={rootStore}>
         <ThemeProvider>
           <ApolloProvider client={client}>
             <ThemedProviders>
-              <AppContent />
+              <AppContent onLaunchReady={onLaunchReady} />
             </ThemedProviders>
           </ApolloProvider>
         </ThemeProvider>
@@ -241,12 +251,16 @@ export default function App() {
   );
   return (
     <GestureHandlerRootView style={styles.root}>
-      {isHeyCatchEnabled() ? (
+      {!fontsReady ? null : isHeyCatchEnabled() ? (
         // React Navigation reports screen changes above; capture taps only here.
         <HeyCatchProvider trackScreens={false}>{content}</HeyCatchProvider>
       ) : (
         content
       )}
+      <LaunchSplashOverlay
+        ready={fontsReady && launchReady}
+        signedIn={launchReady && rootStore.auth.isAuthenticated}
+      />
     </GestureHandlerRootView>
   );
 }
