@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { useBusinessDashboardScreen } from '../../hooks/business/useBusinessDashboardScreen';
 import { ReferralBonusEntryCard } from '../../components/referrals/ReferralBonusEntryCard';
+import { FinishStoreSetupCard } from '../../components/business/FinishStoreSetupCard';
 import { BusinessDashboardView } from './BusinessDashboardView';
 import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 
@@ -21,7 +22,7 @@ function BusinessDashboardScreenBase() {
   return (
     <BusinessDashboardView
       {...props}
-      referralBonusCard={<ReferralBonusEntryCard style={{ marginBottom: 16 }} />}
+      referralBonusCard={<><FinishStoreSetupCard /><ReferralBonusEntryCard style={{ marginBottom: 16 }} /></>}
       onOpenNotifications={onOpenNotifications}
       notificationsUnreadCount={unreadCount}
       onDismissAllActions={() => void props.dismissAllActionsNeeded()}

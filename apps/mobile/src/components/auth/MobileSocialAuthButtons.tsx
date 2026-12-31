@@ -3,6 +3,7 @@ import PhoneNumberInput from '../PhoneNumberInput';
 import { pickDefaultPhoneCountry } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents';
+import { applyServerSignupDraftMobile, clearMobilePresignupDraft } from '../../services/signupDraftService';
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
@@ -41,9 +42,10 @@ export interface MobileSocialAuthButtonsProps {
     businessName: string;
     referralCode: string;
   };
+  draftId?: string;
   disabled?: boolean;
-  /** Runs before the provider sheet, e.g. to remember where to resume after sign-in. */
-  onBeforeStart?: () => void | Promise<void>;
+  /** Runs before the provider sheet. Return null to cancel, or a draftId string to attach. */
+  onBeforeStart?: () => void | string | null | Promise<void | string | null>;
 }
 
 export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = ({
@@ -52,6 +54,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   referralCode,
   businessActivities,
   presignup,
+  draftId,
   disabled = false,
   onBeforeStart,
 }) => {
@@ -68,6 +71,8 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const [addPhone, setAddPhone] = useState('');
   const [addPhoneCountry, setAddPhoneCountry] = useState<CountryCode>(() => pickDefaultPhoneCountry());
   const [error, setError] = useState<string | null>(null);
+  const [pendingBiz, setPendingBiz] = useState<{ draftId: string; name: string } | null>(null);
+  const [confirmState, setConfirmState] = useState<Extract<SocialAuthOutcome, { status: 'confirm_required' }> | null>(null);
 
   // Pending link / finish modals
   const [linkState, setLinkState] = useState<
@@ -117,6 +122,19 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
       setFinishState(null);
       return;
     }
+    if (outcome.status === 'email_mismatch') {
+      setError(
+        isFr
+          ? 'L’e-mail de votre fournisseur diffère de celui saisi. Réessayez avec le même e-mail.'
+          : 'Your provider email differs from the email you entered. Please choose which email to use.'
+      );
+      return;
+    }
+    if (outcome.status === 'confirm_required') {
+      setConfirmState(outcome);
+      setError(null);
+      return;
+    }
     if (outcome.status === 'link_required') {
       setLinkState(outcome);
       setLinkChannel(outcome.availableChannels[0] || 'email');
@@ -144,11 +162,13 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     setError(null);
     setBusy(true);
     try {
-      await onBeforeStart?.();
+      const beforeRes = await onBeforeStart?.();
+      if (beforeRes === null) return;
+      const resolvedDraftId = typeof beforeRes === 'string' && beforeRes ? beforeRes : draftId;
       const outcome =
         provider === 'google'
-          ? await signInWithGoogleNative({ intent, referralCode, surface, businessActivities })
-          : await signInWithAppleNative({ intent, referralCode, surface, businessActivities });
+          ? await signInWithGoogleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId })
+          : await signInWithAppleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId });
       await handleOutcome(outcome);
     } catch (e: any) {
       setError(
@@ -507,7 +527,109 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
           </ScrollView>
         </View>
       </Modal>
-    </View>
+    
+      <Modal visible={pendingBiz !== null} animationType="slide" transparent>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.45)' }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 8 }}>
+              {isFr
+                ? 'Ajouter ' + (pendingBiz?.name || '') + ' à votre compte ?'
+                : 'Add ' + (pendingBiz?.name || '') + ' to your account?'}
+            </Text>
+            <Text style={{ color: '#4B5563', marginBottom: 16 }}>
+              {isFr
+                ? 'Vous êtes connecté. Souhaitez-vous ajouter ce commerce à votre compte existant ?'
+                : 'You are signed in. Would you like to add this business to your existing account?'}
+            </Text>
+            <Pressable
+              onPress={async () => {
+                if (!pendingBiz) return;
+                setBusy(true);
+                try {
+                  await applyServerSignupDraftMobile(pendingBiz.draftId);
+                  setPendingBiz(null);
+                } catch (e: any) {
+                  setError(e?.message || 'Failed to add business');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+              style={{ backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 8 }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '700' }}>
+                {isFr ? 'Ajouter le commerce' : 'Add business'}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setPendingBiz(null)}
+              style={{ borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#4B5563', fontWeight: '600' }}>
+                {isFr ? 'Pas maintenant' : 'Not now'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={confirmState !== null} animationType="slide" transparent>
+        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.45)' }}>
+          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 8 }}>
+              {isFr ? 'Nouveau sur Rendasua ?' : 'New to Rendasua?'}
+            </Text>
+            <Text style={{ color: '#4B5563', marginBottom: 16 }}>
+              {isFr
+                ? 'Créer votre compte avec ' + (confirmState?.prefill?.email || confirmState?.provider || '')
+                : 'Create your account as ' + (confirmState?.prefill?.email || confirmState?.provider || '')}
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (!confirmState) return;
+                const next = confirmState;
+                setConfirmState(null);
+                setFinishState({
+                  status: 'finish_required',
+                  provider: next.provider,
+                  finishToken: next.finishToken,
+                  prefill: next.prefill,
+                });
+                setFirstName(next.prefill.firstName || (next.prefill.name || '').split(' ')[0] || '');
+                setLastName(next.prefill.lastName || (next.prefill.name || '').split(' ').slice(1).join(' ') || '');
+                setAcceptedTerms(false);
+                setManualLinkMode(false);
+              }}
+              style={{ backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 8 }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '700' }}>
+                {isFr ? 'Continuer' : 'Continue'}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                if (!confirmState) return;
+                const next = confirmState;
+                setConfirmState(null);
+                setFinishState({
+                  status: 'finish_required',
+                  provider: next.provider,
+                  finishToken: next.finishToken,
+                  prefill: next.prefill,
+                });
+                setManualLinkMode(true);
+              }}
+              style={{ borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#2563EB', fontWeight: '600' }}>
+                {isFr
+                  ? 'J’ai déjà un compte avec mon téléphone'
+                  : 'I already have an account with my phone'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+</View>
   );
 };
 

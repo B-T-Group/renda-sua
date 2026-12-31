@@ -18,6 +18,26 @@ export type SocialAuthOutcome =
       expiresIn: number;
       user: Record<string, unknown>;
       promptAddPhone?: boolean;
+      pendingDraftId?: string;
+      pendingBusinessName?: string;
+    }
+  | {
+      status: 'confirm_required';
+      provider: SocialProvider;
+      finishToken: string;
+      prefill: {
+        name?: string;
+        firstName?: string;
+        lastName?: string;
+        email?: string;
+        isPrivateRelay?: boolean;
+      };
+    }
+  | {
+      status: 'email_mismatch';
+      provider: SocialProvider;
+      email?: string;
+      typedEmail?: string;
     }
   | {
       status: 'link_required';
@@ -129,6 +149,7 @@ export async function signInWithGoogleNative(opts?: {
   referralCode?: string;
   surface?: string;
   businessActivities?: string[];
+  draftId?: string;
 }): Promise<SocialAuthOutcome> {
   const GoogleSignin = loadGoogleSigninModule();
   const { googleWebClientId, googleIosClientId } = getExtraConfig();
@@ -160,6 +181,7 @@ export async function signInWithGoogleNative(opts?: {
       : undefined,
     referralCode: opts?.referralCode,
     surface: opts?.surface || 'mobile',
+    ...(opts?.draftId ? { draftId: opts.draftId } : {}),
   });
 }
 
@@ -168,6 +190,7 @@ export async function signInWithAppleNative(opts?: {
   referralCode?: string;
   surface?: string;
   businessActivities?: string[];
+  draftId?: string;
 }): Promise<SocialAuthOutcome> {
   if (Platform.OS !== 'ios') {
     throw new Error('Apple sign-in is only supported on iOS');
@@ -197,6 +220,7 @@ export async function signInWithAppleNative(opts?: {
       : undefined,
     referralCode: opts?.referralCode,
     surface: opts?.surface || 'mobile',
+    ...(opts?.draftId ? { draftId: opts.draftId } : {}),
   });
 }
 
