@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import Animated from 'react-native-reanimated';
@@ -13,6 +13,11 @@ import { useReducedMotion } from '../../../theme/motionHooks';
 import { ParallaxLayer } from '../../../components/ftue/FtuePager';
 import { useSettleIn } from '../../../components/ftue/moments/primitives';
 import { BRAND_INTRO_WHO, type BrandIntroAudience } from '../../../constants/brandIntro';
+import {
+  loadFirstLaunchWelcome,
+  markFirstLaunchWelcomeSeen,
+  peekFirstLaunchWelcome,
+} from '../../../utils/firstLaunchWelcome';
 
 type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
@@ -75,12 +80,14 @@ function WhoSlide({
   active,
   reduced,
   onSelectAudience,
+  firstLaunch,
 }: {
   compact: boolean;
   roomy: boolean;
   active: boolean;
   reduced: boolean;
   onSelectAudience?: (audience: BrandIntroAudience) => void;
+  firstLaunch: boolean | null;
 }) {
   const { t } = useTranslation();
   const { colors, swiftRadius, spacing } = useTheme();
@@ -88,9 +95,16 @@ function WhoSlide({
     <>
       <Text
         accessibilityRole="header"
-        style={[styles.headline, compact && styles.headlineCompact, { color: colors.text.primary }]}
+        style={[
+          styles.headline,
+          compact && styles.headlineCompact,
+          { color: colors.text.primary },
+          firstLaunch === null && { opacity: 0 },
+        ]}
       >
-        {t(BRAND_INTRO_WHO.titleKey, BRAND_INTRO_WHO.title)}
+        {firstLaunch
+          ? t('ftue.brandIntro.who.firstLaunchTitle', 'Welcome to Rendasua')
+          : t(BRAND_INTRO_WHO.titleKey, BRAND_INTRO_WHO.title)}
       </Text>
       <View style={[styles.goldBar, { backgroundColor: colors.accent.main }]} />
       <View style={{ gap: compact ? spacing.xs : roomy ? spacing.md : spacing.sm, marginTop: compact ? spacing.sm : spacing.md }}>
@@ -139,6 +153,22 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const [storedFirstLaunch, setStoredFirstLaunch] = useState<boolean | null>(
+    peekFirstLaunchWelcome
+  );
+  const firstLaunch = signedIn ? false : storedFirstLaunch;
+  useEffect(() => {
+    if (signedIn) return;
+    let active = true;
+    void loadFirstLaunchWelcome().then((first) => {
+      if (!active) return;
+      setStoredFirstLaunch(first);
+      if (first) markFirstLaunchWelcomeSeen();
+    });
+    return () => {
+      active = false;
+    };
+  }, [signedIn]);
   const compact = height < COMPACT_HEIGHT;
   const roomy = height >= ROOMY_HEIGHT;
   const topInset = insets.top + 52;
@@ -171,6 +201,7 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
             active
             reduced={reduced}
             onSelectAudience={onSelectAudience}
+            firstLaunch={firstLaunch}
           />
         </ScrollView>
       </View>
@@ -189,7 +220,7 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, si
               <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
             </Pressable>
           ) : null}
-          <LanguageFlagToggle />
+          <LanguageFlagToggle emphasized={firstLaunch === true} />
         </View>
         {!onBack && !signedIn ? (
           <Pressable onPress={onLogin} hitSlop={12} accessibilityRole="button" testID="intent-login">
