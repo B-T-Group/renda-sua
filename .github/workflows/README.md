@@ -146,6 +146,19 @@ A persisted Developer Options choice still selects the env name. The three endpo
 
 Production OTAs stay on `deploy-mobile-ota.yml` (push to `prod` only, branch `production`). This workflow does not modify that file.
 
+### 6. Deploy Mobile TestFlight DEV backend (`deploy-mobile-testflight-dev.yml`)
+
+**Trigger:** `workflow_dispatch` only, from `main` (the workflow file must be on the default branch to be dispatchable).
+**Purpose:** Build an iOS store build of the current app that talks to the DEV backend, and upload it to TestFlight so the new signup and social login can be tested on a real iPhone before anything goes to prod. It uses the repository `EXPO_TOKEN` secret, the same way `deploy-mobile-native.yml` does, because EAS is not logged in on the build box.
+
+**Profile:** `testflight-dev` in `apps/mobile/eas.json` extends `production`, sets `distribution: store`, `autoIncrement: true`, and its own channel `testflight-dev`. Nothing publishes to branch `testflight-dev`, so production OTA updates (branch `production`) never reach this build. Its `env` sets `EXPO_PUBLIC_ENV=dev` plus the DEV API, DEV Hasura, DEV Auth0 (domain, web client `KkXPODOPy753EuBeaFttZk148wyMkvJ4`, audience) and `EXPO_PUBLIC_WEB_APP_ORIGIN=https://dev-app.rendasua.com`. `EXPO_PUBLIC_ENV=dev` selects the dev preset, which carries the DEV native Auth0 client `uiLaDAksWSqilMiplYYdHyQiPY6OGtzF` used for Google/Apple sessions and the Stripe test key. The submit profile `testflight-dev` uploads to the same App Store Connect app (`ascAppId` 6760085423). Uploading to TestFlight does not submit the app for App Store review.
+
+**Inputs:** `submit` (default true), `submit_only`, `build_id`.
+
+**Guard:** before building, the job exports the public Expo config and fails if it still contains `prod.api.rendasua.com` or the prod Auth0 tenant, and checks the profile channel and `EXPO_PUBLIC_ENV`.
+
+**Marker:** when the app runs on the dev preset, the menu screens show the API host (`dev.api.rendasua.com`) under the version.
+
 ### Frontend CI (`frontend-ci.yml`)
 
 Runs on pull requests and pushes to `main` and `prod` that change the web frontend or its dependencies. Checks TypeScript errors in changed files (existing errors in untouched files are ignored), runs ESLint on changed frontend files, runs all frontend Jest tests, and builds the frontend for production.
