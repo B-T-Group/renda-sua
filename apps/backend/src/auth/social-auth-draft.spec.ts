@@ -156,6 +156,47 @@ describe('SocialAuthService identity-last draft flows', () => {
     );
   });
 
+  it('returns new business web signups and repeated callbacks to the app', async () => {
+    const { svc } = buildService();
+    const draft = {
+      id: 'draft_opaque_123456789012',
+      persona: 'business',
+      country: 'CA',
+      activities: ['store'],
+      businessName: 'Maison Amina',
+      acceptedTerms: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    const identity = {
+      provider: 'google',
+      providerSub: 'google-oauth2|sub-1',
+      auth0UserId: 'google-oauth2|sub-1',
+      email: 'amina@example.com',
+      emailVerified: true,
+      firstName: 'Amina',
+      lastName: 'Nkono',
+    };
+    const provision = (d: typeof draft & { completedUserId?: string }) =>
+      (svc as any).provisionDirectFromDraft({
+        draft: d,
+        identity,
+        platform: 'web',
+        surface: 'signup',
+      });
+
+    const created = await provision(draft);
+    expect(created.status).toBe('signed_in');
+    expect(created.destination).toBe('/app');
+
+    (svc as any).findUserById = jest.fn().mockResolvedValue({
+      id: 'u-new',
+      account_status: 'active',
+    });
+    const repeated = await provision({ ...draft, completedUserId: 'u-new' });
+    expect(repeated.destination).toBe('/app');
+  });
+
   it('returns confirm_required when logging in via SSO with no existing account', async () => {
     const { svc, userProvisioning } = buildService();
     const res = await svc.handleNativeSocial(
