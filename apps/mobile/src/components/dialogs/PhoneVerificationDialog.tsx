@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import { View, StyleSheet } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Modal, Portal, Button, Text } from 'react-native-paper';
@@ -103,12 +104,12 @@ export function PhoneVerificationDialog({
   const handleResend = () => void send(resendChannel(usedChannel), true);
   const handleSendSms = () => void send('sms', true);
 
-  const handleVerifyCode = async () => {
+  const handleVerifyCode = async (submittedCode: string = code) => {
     if (sendingRef.current) return;
     sendingRef.current = true;
     setInvalidCode(false);
     try {
-      const result = await verifyCode(phoneNumber, code);
+      const result = await verifyCode(phoneNumber, submittedCode);
       if (result.valid) {
         setStep('success');
         setTimeout(() => {
@@ -123,11 +124,6 @@ export function PhoneVerificationDialog({
     } finally {
       sendingRef.current = false;
     }
-  };
-
-  const maskPhoneNumber = (phone: string): string => {
-    if (phone.length < 4) return phone;
-    return `***${phone.slice(-4)}`;
   };
 
   const errorText = error
@@ -172,8 +168,11 @@ export function PhoneVerificationDialog({
                   'We will send a verification code by WhatsApp, or by text message if WhatsApp isn’t available, to:'
                 )}
               </Text>
-              <Text variant="bodyLarge" style={[styles.phoneNumber, { color: colors.text.primary }]}>
-                {phoneNumber}
+              <Text
+                variant="bodyLarge"
+                style={[styles.phoneNumber, { color: colors.text.primary }]}
+              >
+                {formatOtpDestination(phoneNumber)}
               </Text>
             </View>
           )}
@@ -186,8 +185,13 @@ export function PhoneVerificationDialog({
                   size={20}
                   color={onWhatsApp ? colors.success.main : colors.primary.main}
                 />
-                <Text variant="bodyMedium" style={[styles.sentText, { color: colors.text.primary }]}>
-                  {t(sentKey, sentDefault, { phone: maskPhoneNumber(phoneNumber) })}
+                <Text
+                  variant="bodyMedium"
+                  style={[styles.sentText, { color: colors.text.primary }]}
+                >
+                  {t(sentKey, sentDefault, {
+                    phone: formatOtpDestination(phoneNumber),
+                  })}
                 </Text>
               </View>
               {fallbackUsed ? (
@@ -198,15 +202,24 @@ export function PhoneVerificationDialog({
                   )}
                 </Text>
               ) : null}
-              <Text variant="bodyMedium" style={[styles.message, { color: colors.text.secondary }]}>
-                {t('profile.phoneVerifyEnterCode', 'Enter the 6-digit code.')}
+              <Text
+                variant="bodyMedium"
+                style={[styles.message, { color: colors.text.secondary }]}
+              >
+                {t('profile.phoneVerifyEnterCode', 'Enter the 4-digit code.')}
               </Text>
               <View style={styles.otpContainer}>
                 <OtpInput
                   value={code}
-                  onChange={setCode}
-                  length={6}
+                  onChange={(next) => {
+                    setCode(next);
+                    setInvalidCode(false);
+                  }}
+                  onComplete={(next) => void handleVerifyCode(next)}
+                  length={4}
                   disabled={loading}
+                  hasError={!!errorText}
+                  autoFocus
                 />
               </View>
               <Button
@@ -269,8 +282,8 @@ export function PhoneVerificationDialog({
             {step === 'code-entry' && (
               <Button
                 mode="contained"
-                onPress={handleVerifyCode}
-                disabled={code.length !== 6 || loading}
+                onPress={() => void handleVerifyCode()}
+                disabled={code.length !== 4 || loading}
                 loading={loading}
                 style={styles.button}
               >

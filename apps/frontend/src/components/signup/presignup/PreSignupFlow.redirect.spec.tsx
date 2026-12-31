@@ -103,7 +103,7 @@ async function submitCode() {
   });
   fireEvent.click(screen.getByTestId('presignup-manual-send-code'));
   fireEvent.change(await screen.findByTestId('presignup-manual-code'), {
-    target: { value: '123456' },
+    target: { value: '1234' },
   });
   fireEvent.click(screen.getByTestId('presignup-manual-verify-code'));
 }
@@ -119,7 +119,7 @@ describe('PreSignupFlow manual signup redirects (account-first)', () => {
   it('routes a newly created business account to /onboarding/business', async () => {
     start(false, 'business');
     await submitCode();
-    expect(verifyManualSignupCode).toHaveBeenCalledWith('attempt-1', '123456');
+    expect(verifyManualSignupCode).toHaveBeenCalledWith('attempt-1', '1234');
     fireEvent.change(await screen.findByTestId('presignup-manual-first-name'), {
       target: { value: 'Sam' },
     });

@@ -2994,7 +2994,8 @@
       "loginCodeSms": "We sent a {{count}}-digit code to {{phone}}.",
       "loginCodeEmail": "We sent a {{count}}-digit code to {{email}}.",
       "verificationTitle": "Enter verification code",
-      "digitLabel": "Digit {{n}}"
+      "inputLabel": "Verification code, {{count}} digits",
+      "pinInputLabel": "PIN, {{count}} digits"
     },
     "gate": {
       "favorites": {
@@ -10644,10 +10645,10 @@
     "verifyPhoneAction": "Verify phone number",
     "phoneVerifyDialogTitle": "Verify your phone number",
     "phoneVerifyConfirmMessage": "We will send a verification code by WhatsApp, or by text message if WhatsApp isn’t available, to:",
-    "phoneVerifyCodeMessage": "Enter the 6-digit code sent to",
+    "phoneVerifyCodeMessage": "Enter the 4-digit code sent to",
     "phoneVerifySendCode": "Send verification code",
     "phoneVerifyCodeLabel": "Verification code",
-    "phoneVerifyCodePlaceholder": "6-digit code",
+    "phoneVerifyCodePlaceholder": "4-digit code",
     "phoneVerifyResend": "Resend code",
     "phoneVerifyResendIn": "Resend in {{seconds}}s",
     "phoneVerifySubmit": "Verify",
@@ -10656,7 +10657,7 @@
     "phoneVerifySentWhatsApp": "We sent a code on WhatsApp to {{phone}}.",
     "phoneVerifySentSms": "We sent a code by text message to {{phone}}.",
     "phoneVerifySentSmsFallback": "WhatsApp isn’t available for this number, so we sent a text message instead.",
-    "phoneVerifyEnterCode": "Enter the 6-digit code.",
+    "phoneVerifyEnterCode": "Enter the 4-digit code.",
     "phoneVerifyTryAgainIn": "Try again in {{time}}",
     "phoneVerifySwitchToSms": "Send by text message instead",
     "phoneVerifyErrorMaxAttempts": "You’ve requested too many codes for this number. Please wait before trying again.",

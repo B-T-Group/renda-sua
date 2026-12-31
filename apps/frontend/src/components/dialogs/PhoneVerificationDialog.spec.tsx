@@ -52,7 +52,7 @@ describe('PhoneVerificationDialog', () => {
     renderDialog();
     fireEvent.click(screen.getByText('Send verification code'));
     expect(
-      await screen.findByText('We sent a code on WhatsApp to ***0000.')
+      await screen.findByText('We sent a code on WhatsApp to +237 6 70 00 00 00.')
     ).toBeTruthy();
     expect(mockPost).toHaveBeenCalledWith('/twilio-verify/start', {
       phone_number: '+237670000000',
@@ -67,7 +67,7 @@ describe('PhoneVerificationDialog', () => {
     renderDialog();
     fireEvent.click(screen.getByText('Send verification code'));
     expect(
-      await screen.findByText('We sent a code by text message to ***0000.')
+      await screen.findByText('We sent a code by text message to +237 6 70 00 00 00.')
     ).toBeTruthy();
     expect(
       screen.getByText(
