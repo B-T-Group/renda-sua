@@ -1,5 +1,5 @@
 import { Box, Button, ButtonBase, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import rendasuaLogo from '../../assets/rendasua.svg';
 import { WelcomeArt0, WelcomeArt1, WelcomeArt2 } from './WelcomeStoryArt';

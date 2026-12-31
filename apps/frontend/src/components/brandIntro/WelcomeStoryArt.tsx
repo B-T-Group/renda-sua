@@ -1,4 +1,3 @@
-import React from 'react';
 
 export function WelcomeArt0({ size = 64 }: { size?: number }) {
   const accent = '#0A4FB5';
