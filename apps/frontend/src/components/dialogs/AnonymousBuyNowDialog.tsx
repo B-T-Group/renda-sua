@@ -334,7 +334,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
           return;
         }
         await apiClient.post('/auth/signup/start', {
-        ...activeSignupLanguage(),
+          ...activeSignupLanguage(),
           first_name: firstNameTrimmed,
           last_name: lastNameTrimmed,
           email: null,

@@ -387,7 +387,8 @@ const OtpAuthPage: React.FC = () => {
           return;
         }
         const res = await apiClient.post('/auth/signup/verify-otp', {
-          ...activeSignupLanguage(),          attemptId,
+          ...activeSignupLanguage(),
+          attemptId,
           otp: code,
         });
         completeSignupVerify(res.data);

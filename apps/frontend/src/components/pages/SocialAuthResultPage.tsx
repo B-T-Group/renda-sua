@@ -523,7 +523,8 @@ export const SocialAuthResultPage: React.FC = () => {
       }
       const data = await redeemSocialOnce(flow, initial.finishToken, async () => {
         const response = await apiClient.post('/auth/social/finish', {
-          ...activeSignupLanguage(),          finishToken: initial.finishToken,
+          ...activeSignupLanguage(),
+          finishToken: initial.finishToken,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           countryCode,
@@ -871,9 +872,9 @@ export const SocialAuthResultPage: React.FC = () => {
                 {COUNTRIES.map((c) => (
                   <MenuItem key={c.code} value={c.code}>
                     <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>
-  {isoToFlagEmoji(c.code)}
-</Box>
-{isFr ? c.labelFr : c.labelEn}
+                      {isoToFlagEmoji(c.code)}
+                    </Box>
+                    {isFr ? c.labelFr : c.labelEn}
                   </MenuItem>
                 ))}
               </Select>

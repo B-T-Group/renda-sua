@@ -478,9 +478,9 @@ export const BusinessOnboardingPage: React.FC = () => {
                 {COUNTRIES.map((c) => (
                   <MenuItem key={c.code} value={c.code}>
                     <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>
-  {isoToFlagEmoji(c.code)}
-</Box>
-{isFr ? c.labelFr : c.labelEn}
+                      {isoToFlagEmoji(c.code)}
+                    </Box>
+                    {isFr ? c.labelFr : c.labelEn}
                   </MenuItem>
                 ))}
               </Select>
