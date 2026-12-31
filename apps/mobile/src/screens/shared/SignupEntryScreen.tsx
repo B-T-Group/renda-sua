@@ -56,6 +56,7 @@ function SignupEntryContent(props: SignupScreenProps) {
       <FirstRunOnboardingScreen
         revisit
         onLogin={goLogin}
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
         onFinished={(result) => {
           const next = presignupStartForIntent(result.intent);
           setStep(next ?? { kind: 'browse' });
