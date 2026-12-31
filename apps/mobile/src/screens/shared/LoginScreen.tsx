@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -13,10 +14,10 @@ import {
 import type { CountryCode } from 'libphonenumber-js';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { Icon, Text, TextInput } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
-import { AppButton, GhostButton } from '../../components/common/AppButton';
+import { AppButton } from '../../components/common/AppButton';
 import { AuthSettingsMenu } from '../../components/auth/AuthSettingsMenu';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
 import Logo from '../../components/Logo';
@@ -48,6 +49,33 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
   const tabBarHeight = useBottomTabBarHeight();
   const scrollBottomPad = tabBarHeight + spacing.lg;
   const keyboardVerticalOffset = useKeyboardVerticalOffset(12);
+  const scrollRef = useRef<ScrollView>(null);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  // The submit button is the last item, so scrolling to the end keeps it above the keyboard.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => {
+        setKeyboardVisible(true);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
+      }
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => {
+        if (timer) clearTimeout(timer);
+        setKeyboardVisible(false);
+      }
+    );
+    return () => {
+      if (timer) clearTimeout(timer);
+      show.remove();
+      hide.remove();
+    };
+  }, []);
   const { auth, savedAccounts } = useStore();
   const [loginMethod, setLoginMethod] = useState<LoginIdentifierMode>(
     () => getDefaultLoginMethod(getDeviceDefaultCountryCode())
@@ -325,34 +353,89 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={keyboardVerticalOffset}
     >
-      <AuthSettingsMenu onAboutPress={() => navigation.navigate('About')} />
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + 4,
+            paddingLeft: 8 + insets.left,
+            paddingRight: 8 + insets.right,
+          },
+        ]}
+      >
+        <View style={styles.topBarLeft}>
+          {savedAccounts.shouldShowContinueAs ? (
+            <Pressable
+              onPress={() => navigation.navigate('SavedAccounts', { mode: 'continue' })}
+              disabled={auth.isLoading}
+              style={styles.backLink}
+              accessibilityRole="button"
+              accessibilityLabel={t('savedAccounts.backToSavedAccounts', 'Back to saved accounts')}
+              testID="login-back-to-saved-accounts"
+            >
+              <Icon source="arrow-left" size={22} color={colors.primary.main} />
+              <Text variant="bodyMedium" style={{ color: colors.primary.main, flexShrink: 1 }}>
+                {t('savedAccounts.backToSavedAccounts', 'Back to saved accounts')}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        <AuthSettingsMenu inline onAboutPress={() => navigation.navigate('About')} />
+      </View>
 
       <ScrollView
         {...keyboardAwareScrollProps}
+        ref={scrollRef}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: scrollBottomPad, paddingTop: Math.max(32, insets.top + 8) },
+          { paddingBottom: keyboardVisible ? spacing.lg : scrollBottomPad },
         ]}
+        onLayout={() => {
+          if (keyboardVisible) scrollRef.current?.scrollToEnd({ animated: true });
+        }}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.form}>
           <View style={styles.logoWrap}>
-            <Logo />
+            <Logo variant="compact" />
           </View>
           <Text variant="headlineMedium" style={[styles.title, { color: colors.text.primary }]}>
             {t('auth.login')}
           </Text>
+          <View style={styles.createAccountRow}>
+            <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
+              {t('auth.newToRendasua', 'New to Rendasua?')}
+            </Text>
+            <Pressable
+              onPress={() =>
+                navigation.push('Signup', {
+                  presignup: undefined,
+                  preselectedPersona: undefined,
+                  preselectedMainInterest: undefined,
+                  preselectedRestaurant: undefined,
+                })
+              }
+              disabled={auth.isLoading}
+              accessibilityRole="link"
+              hitSlop={8}
+              style={styles.createAccountLink}
+              testID="login-create-account"
+            >
+              <Text
+                variant="bodyMedium"
+                style={[styles.createAccountText, { color: colors.primary.main }]}
+              >
+                {t('auth.createAccountLink', 'Create an account')}
+              </Text>
+            </Pressable>
+          </View>
           <Text variant="bodyMedium" style={[styles.subtitle, { color: colors.text.secondary }]}>
             {loginStep === 'channel'
               ? t(
                   'auth.otp.chooseChannelSubtitle',
                   'Choose where we should send your login code.'
                 )
-              : loginMethod === 'phone'
-                ? t('auth.loginSubtitlePhone', 'Enter your phone number and we’ll send you a code.')
-                : emailSignInMode === 'password'
-                  ? t('auth.loginSubtitlePassword', 'Enter your email and password.')
-                  : t('auth.loginSubtitleEmail', 'Enter your email and we’ll send you a code.')}
+              : t('auth.welcomeBack', 'Welcome back')}
           </Text>
 
           {loginStep !== 'channel' ? <MobileSocialAuthButtons surface="login" /> : null}
@@ -402,9 +485,11 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                 onNationalDigitsChange={handlePhoneNationalChange}
                 hasError={!!displayError}
                 disabled={auth.isLoading}
-                autoFocus={!route.params?.autoStartOtp}
                 onSubmitEditing={() => void handleLogin()}
               />
+              <Text variant="bodySmall" style={[styles.fieldHint, { color: colors.text.secondary }]}>
+                {t('auth.loginSubtitlePhone', 'Enter your phone number and we’ll send you a code.')}
+              </Text>
               <Pressable
                 onPress={switchToEmail}
                 disabled={auth.isLoading}
@@ -429,7 +514,6 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
-                autoFocus={!route.params?.autoStartOtp}
                 returnKeyType={emailSignInMode === 'password' ? 'next' : 'go'}
                 submitBehavior={emailSignInMode === 'password' ? 'submit' : 'blurAndSubmit'}
                 onSubmitEditing={() => {
@@ -441,6 +525,12 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                 style={styles.textInput}
                 accessibilityLabel={t('auth.email')}
               />
+
+              {emailSignInMode === 'otp' ? (
+                <Text variant="bodySmall" style={[styles.fieldHint, { color: colors.text.secondary }]}>
+                  {t('auth.loginSubtitleEmail', 'Enter your email and we’ll send you a code.')}
+                </Text>
+              ) : null}
 
               {/* OTP / Password sub-toggle */}
               <View style={[styles.methodToggleRow, { borderColor: colors.divider }]}>
@@ -564,35 +654,6 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
             style={styles.ctaButton}
           />
 
-          <View style={[styles.signupBlock, { borderTopColor: colors.divider }]}>
-            {savedAccounts.shouldShowContinueAs ? (
-              <Pressable
-                onPress={() => navigation.navigate('SavedAccounts', { mode: 'continue' })}
-                disabled={auth.isLoading}
-                style={styles.switchMethodLink}
-                accessibilityRole="button"
-              >
-                <Text variant="bodyMedium" style={{ color: colors.primary.main }}>
-                  {t('savedAccounts.backToSavedAccounts', 'Back to saved accounts')}
-                </Text>
-              </Pressable>
-            ) : null}
-            <Text
-              variant="bodyMedium"
-              style={[styles.signupPrompt, { color: colors.text.primary }]}
-            >
-              {t('auth.noAccount', 'No account yet?')}
-            </Text>
-            <Button
-              mode="outlined"
-              onPress={() => navigation.navigate('Signup')}
-              disabled={auth.isLoading}
-              style={styles.signupButton}
-              labelStyle={styles.signupButtonLabel}
-            >
-              {t('auth.signup', 'Sign up')}
-            </Button>
-          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -601,11 +662,27 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 52,
+    gap: 8,
+  },
+  topBarLeft: { flex: 1, alignItems: 'flex-start' },
+  backLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 44,
+    paddingHorizontal: 4,
+    maxWidth: '100%',
+  },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-    paddingVertical: 32,
+    justifyContent: 'flex-start',
+    paddingHorizontal: 24,
+    paddingTop: 0,
   },
   form: {
     maxWidth: 400,
@@ -613,18 +690,38 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   logoWrap: {
-    marginBottom: 24,
+    marginBottom: 8,
     alignItems: 'center',
   },
   title: {
-    marginBottom: 8,
+    marginBottom: 2,
     textAlign: 'center',
     fontWeight: '800',
   },
+  createAccountRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    columnGap: 4,
+  },
+  createAccountLink: {
+    minHeight: 32,
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  createAccountText: {
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
   subtitle: {
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
     paddingHorizontal: 16,
+  },
+  fieldHint: {
+    marginBottom: 8,
+    paddingHorizontal: 4,
   },
   errorBanner: {
     marginBottom: 16,
@@ -666,24 +763,6 @@ const styles = StyleSheet.create({
   },
   ctaButton: {
     marginTop: 8,
-  },
-  signupBlock: {
-    marginTop: 28,
-    paddingTop: 20,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    alignItems: 'stretch',
-    gap: 12,
-  },
-  signupPrompt: {
-    textAlign: 'center',
-    fontWeight: '600',
-  },
-  signupButton: {
-    alignSelf: 'stretch',
-  },
-  signupButtonLabel: {
-    fontSize: 16,
-    fontWeight: '700',
   },
 });
 
