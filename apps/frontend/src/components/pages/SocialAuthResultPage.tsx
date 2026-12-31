@@ -78,7 +78,12 @@ function safeSocialDestination(value?: string | null): string | null {
     return null;
   }
   const path = value.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
-  if (path === '/auth/social-result' || path === '/404.html') return '/app';
+  if (
+    path === '/auth/social-result' ||
+    path === '/404.html' ||
+    path === '/business/dashboard'
+  )
+    return '/app';
   return value;
 }
 
@@ -227,7 +232,7 @@ export const SocialAuthResultPage: React.FC = () => {
     try {
       await applyServerSignupDraft(apiClient, initial.draftId);
       clearPresignup();
-      navigate('/business/dashboard', { replace: true });
+      navigate('/app', { replace: true });
     } catch (err: any) {
       setError(
         err?.response?.data?.message ||

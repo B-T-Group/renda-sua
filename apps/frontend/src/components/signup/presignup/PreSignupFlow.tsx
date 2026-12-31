@@ -546,7 +546,7 @@ export const PreSignupFlow: React.FC<Props> = ({
       });
       await getAccessToken({ refresh: true, force: true }).catch(() => null);
       clearPresignup();
-      navigate(seller ? '/business/dashboard' : '/app', {
+      navigate('/app', {
         replace: true,
       });
     } catch (err: unknown) {
@@ -574,7 +574,7 @@ export const PreSignupFlow: React.FC<Props> = ({
     try {
       await applyServerSignupDraft(null, choice.draftId);
       clearPresignup();
-      navigate('/business/dashboard', { replace: true });
+      navigate('/app', { replace: true });
     } catch (err: unknown) {
       const msg =
         (err as { response?: { data?: { message?: string; error?: string } } })
