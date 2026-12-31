@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import SignupErrorBoundary from '../../components/common/SignupErrorBoundary';
 import SignupScreen from './SignupScreen';
 import { FirstRunOnboardingScreen } from './onboarding/FirstRunOnboardingScreen';
 import {
@@ -20,7 +21,7 @@ type Step = SignupEntryStart | { kind: 'browse' };
  * with Google/Apple first). The legacy details wizard only opens after
  * "Continue with email or phone".
  */
-function SignupEntryScreen(props: SignupScreenProps) {
+function SignupEntryContent(props: SignupScreenProps) {
   const { navigation, route } = props;
   const params = route.params;
   const [step, setStep] = useState<Step>(() => resolveSignupEntry(params));
@@ -90,4 +91,15 @@ function SignupEntryScreen(props: SignupScreenProps) {
   );
 }
 
-export default SignupEntryScreen;
+export default function SignupEntryScreen(props: SignupScreenProps) {
+  return (
+    <SignupErrorBoundary
+      onBack={() => {
+        if (props.navigation.canGoBack()) props.navigation.goBack();
+        else props.navigation.navigate('Login');
+      }}
+    >
+      <SignupEntryContent {...props} />
+    </SignupErrorBoundary>
+  );
+}

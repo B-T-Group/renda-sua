@@ -61,6 +61,8 @@ export interface SignupDraftData {
   updatedAt: number;
   completedUserId?: string;
   completedBusinessId?: string;
+  completedProvider?: string;
+  completedProviderSub?: string;
 }
 
 @Injectable()
@@ -84,6 +86,13 @@ export class SignupDraftService {
   ): Promise<{ draftId: string; expiresAt: string; draft: SignupDraftData }> {
     const now = Date.now();
     const existing = dto.draftId ? await this.getDraft(dto.draftId) : null;
+    if (existing?.completedUserId) {
+      return {
+        draftId: existing.id,
+        expiresAt: new Date(existing.updatedAt + 600_000).toISOString(),
+        draft: existing,
+      };
+    }
     const id = existing?.id || this.generateDraftId();
     const activities =
       dto.persona === 'business'
@@ -179,14 +188,19 @@ export class SignupDraftService {
   async markDraftCompleted(
     draftId: string,
     userId: string,
-    businessId?: string
+    businessId?: string,
+    identity?: { provider: string; providerSub: string }
   ): Promise<void> {
     const draft = await this.getDraft(draftId);
     if (!draft) return;
     draft.completedUserId = userId;
     if (businessId) draft.completedBusinessId = businessId;
+    if (identity?.provider && identity.providerSub) {
+      draft.completedProvider = identity.provider;
+      draft.completedProviderSub = identity.providerSub;
+    }
     draft.updatedAt = Date.now();
-    // Keep briefly (10 min) so page reloads right after callback stay idempotent.
+    // Keep briefly (10 min) so the same social identity can retry after callback.
     await this.sessionStore.putSignupDraft(draftId, JSON.stringify(draft), 600);
   }
 
@@ -233,7 +247,12 @@ export class SignupDraftService {
       }
   > {
     const draft = await this.getDraft(draftId);
-    if (!draft || draft.persona !== 'business' || !draft.businessName) {
+    if (
+      !draft ||
+      draft.completedUserId ||
+      draft.persona !== 'business' ||
+      !draft.businessName
+    ) {
       throw new HttpException(
         {
           success: false,
