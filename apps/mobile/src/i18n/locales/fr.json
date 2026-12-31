@@ -2267,6 +2267,9 @@
   },
   "persona": {
     "selectLoading": "Chargement du compte",
+    "loadSessionMissing": "Votre session a expiré. Déconnectez-vous, puis reconnectez-vous.",
+    "loadTimeoutBody": "Le chargement de votre compte prend plus de temps que prévu. Réessayez ou déconnectez-vous.",
+    "signOut": "Se déconnecter",
     "selectLoadingSubtitle": "Veuillez patienter",
     "selectKicker": "Bon retour",
     "selectTitle": "Comment souhaitez-vous utiliser Rendasua ?",
