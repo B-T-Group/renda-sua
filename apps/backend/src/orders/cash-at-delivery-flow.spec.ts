@@ -150,6 +150,19 @@ describe('Cash at Delivery flow (OrdersService)', () => {
     );
   });
 
+  it('types $allowed as [order_status!]! for current_status._in on collect-and-complete', async () => {
+    const { service, hasuraSystemService } = makeHarness({
+      order: { current_status: 'out_for_delivery', merchant_cash_paid_at: '2026-12-31T15:00:00Z' },
+    });
+    await service.collectClientCashAndCompleteDelivery('order-cod-1');
+    const [mutation, variables] = hasuraSystemService.executeMutation.mock
+      .calls[0] as unknown as [string, { allowed: string[] }];
+    expect(mutation).toContain('$allowed: [order_status!]!');
+    expect(mutation).not.toContain('$allowed: [String!]!');
+    expect(mutation).toContain('current_status: { _in: $allowed }');
+    expect(variables.allowed).toEqual(['out_for_delivery', 'awaiting_client_confirmation']);
+  });
+
   it('short-circuits processOrderPayment and processOrderDeliveryPayment so no double payout happens', async () => {
     const { service } = makeHarness();
     expect(await service.processOrderPayment('order-cod-1')).toBe('settled');

@@ -21011,7 +21011,7 @@ export class OrdersService {
 
     const nowIso = new Date().toISOString();
     const stampResult = await this.hasuraSystemService.executeMutation(
-      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!, $allowed: [String!]!) {
+      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!, $allowed: [order_status!]!) {
         update_orders(
           where: { id: { _eq: $id }, current_status: { _in: $allowed } }
           _set: {
