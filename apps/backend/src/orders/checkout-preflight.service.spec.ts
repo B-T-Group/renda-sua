@@ -66,6 +66,10 @@ function makeInventoryRow(overrides: {
   phoneVerified?: boolean;
   exportAvailable?: boolean;
   moderationStatus?: string;
+  businessAcceptingOrders?: boolean | null;
+  businessPausedUntil?: string | null;
+  locationAcceptingOrders?: boolean | null;
+  locationPausedUntil?: string | null;
 } = {}) {
   const sellerCountry = overrides.sellerCountry ?? 'CM';
   const isStripeCountry = sellerCountry === 'CA';
@@ -84,12 +88,16 @@ function makeInventoryRow(overrides: {
         id: overrides.businessId ?? 'biz-1',
         name: overrides.businessName ?? 'Test Business',
         can_accept_orders: overrides.canAcceptOrders ?? true,
+        accepting_orders: overrides.businessAcceptingOrders,
+        paused_until: overrides.businessPausedUntil,
         user: { id: overrides.ownerUserId ?? 'owner-1' },
       },
       address: { country: sellerCountry },
       mobile_payment_phone: isStripeCountry
         ? null
         : { is_verified: phoneVerified },
+      accepting_orders: overrides.locationAcceptingOrders,
+      paused_until: overrides.locationPausedUntil,
     },
     item: {
       id: 'item-1',
@@ -1754,6 +1762,71 @@ describe('CheckoutPreflightService', () => {
         (e) => e.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
       )
     ).toBe(true);
+  });
+
+  it('blocks checkout when the business pause switch is off', async () => {
+    mockInventory([
+      makeInventoryRow({
+        businessAcceptingOrders: false,
+        businessPausedUntil: null,
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')).toBe(
+      true
+    );
+  });
+
+  it('blocks checkout when only the listing location is paused', async () => {
+    mockInventory([
+      makeInventoryRow({
+        locationAcceptingOrders: false,
+        locationPausedUntil: '2099-01-01T00:00:00.000Z',
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')).toBe(
+      true
+    );
+  });
+
+  it('allows checkout after a timed merchant pause has expired', async () => {
+    mockInventory([
+      makeInventoryRow({
+        businessAcceptingOrders: false,
+        businessPausedUntil: '2020-01-01T00:00:00.000Z',
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(
+      result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')
+    ).toBe(false);
   });
 
   describe('food serving and sold-out blockers', () => {

@@ -176,4 +176,31 @@ describe('SignupDraftService', () => {
     const loadedUnsafe = await service.getDraft(unsafe.draftId);
     expect(loadedUnsafe?.checkoutIntent?.returnTo).toBeUndefined();
   });
+
+  it('rejects malformed draft ids without reading the store', async () => {
+    await expect(service.getDraft('../etc/passwd')).resolves.toBeNull();
+    await expect(service.getDraft('short')).resolves.toBeNull();
+    expect(sessionStore.getSignupDraft).not.toHaveBeenCalled();
+  });
+
+  it('keeps a completed draft for 10 minutes so a callback reload stays idempotent', async () => {
+    const saved = await service.saveDraft({
+      persona: 'business',
+      country: 'CA',
+      activities: ['store'],
+      businessName: 'Maison Amina',
+    });
+
+    await service.markDraftCompleted(saved.draftId, 'user-1', 'biz-1');
+    await service.markDraftCompleted(saved.draftId, 'user-1', 'biz-1');
+
+    expect(sessionStore.putSignupDraft).toHaveBeenLastCalledWith(
+      saved.draftId,
+      expect.any(String),
+      600
+    );
+    const loaded = await service.getDraft(saved.draftId);
+    expect(loaded?.completedUserId).toBe('user-1');
+    expect(loaded?.completedBusinessId).toBe('biz-1');
+  });
 });
