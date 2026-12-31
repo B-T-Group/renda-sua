@@ -1,8 +1,9 @@
+import ArrowBack from '@mui/icons-material/ArrowBack';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import TwoWheeler from '@mui/icons-material/TwoWheeler';
-import { Box, Button, ButtonBase, Typography } from '@mui/material';
+import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material';
 import React, { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import rendasuaLogo from '../../assets/rendasua.svg';
@@ -15,6 +16,7 @@ type Props = {
   /** Skip signup and browse the marketplace. */
   onSkip: () => void;
   onLogin: () => void;
+  onBack?: () => void;
 };
 
 const ICONS: Record<string, React.ElementType> = {
@@ -98,8 +100,9 @@ function WhoCards({ onSelectAudience }: { onSelectAudience: (audience: BrandIntr
 }
 
 /** Step 1 of signup: one welcome screen whose cards open the matching flow. */
-export function BrandIntro({ onSelectAudience, onSkip, onLogin }: Props) {
-  const { t } = useTranslation();
+export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props) {
+  const { t, i18n } = useTranslation();
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const slide = BRAND_INTRO_WHO;
 
   useLayoutEffect(() => {
@@ -122,10 +125,24 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin }: Props) {
       }}
     >
       <Box sx={{ display: 'flex', flexShrink: 0, alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
-        <LanguageSwitcher />
-        <Button onClick={onSkip} sx={{ textTransform: 'none', fontWeight: 700 }} data-testid="brand-intro-skip">
-          {t('brandIntro.skip', 'Skip')}
-        </Button>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          {onBack ? (
+            <IconButton
+              onClick={onBack}
+              edge="start"
+              aria-label={t('common.back', isFr ? 'Retour' : 'Back')}
+              data-testid="brand-intro-back"
+            >
+              <ArrowBack />
+            </IconButton>
+          ) : null}
+          <LanguageSwitcher />
+        </Box>
+        {!onBack ? (
+          <Button onClick={onLogin} sx={{ textTransform: 'none', fontWeight: 700 }} data-testid="brand-intro-login">
+            {t('presignup.logIn', isFr ? 'Se connecter' : 'Log in')}
+          </Button>
+        ) : null}
       </Box>
 
       <Box
@@ -182,6 +199,7 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin }: Props) {
         </Box>
       </Box>
 
+      {!onBack ? (
       <Box
         data-testid="brand-intro-footer"
         sx={{
@@ -189,20 +207,19 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin }: Props) {
           pt: 1.5,
           pb: 'max(12px, env(safe-area-inset-bottom, 0px))',
           bgcolor: 'background.default',
+          textAlign: 'center',
           [SHORT]: { pt: 0.5 },
         }}
       >
-        <Typography variant="body2" color="text.secondary" align="center">
-          {t('presignup.alreadyAccount', 'Already have an account?')}{' '}
-          <Button
-            onClick={onLogin}
-            data-testid="brand-intro-login"
-            sx={{ textTransform: 'none', fontWeight: 700, p: 0, minWidth: 0, verticalAlign: 'baseline' }}
-          >
-            {t('presignup.logIn', 'Log in')}
-          </Button>
-        </Typography>
+        <Button
+          onClick={onSkip}
+          data-testid="brand-intro-skip"
+          sx={{ textTransform: 'none', fontWeight: 400, fontSize: 14, color: 'text.secondary', textDecoration: 'underline' }}
+        >
+          {t('brandIntro.browseFirst', isFr ? 'Explorer d’abord' : 'Browse first')}
+        </Button>
       </Box>
+      ) : null}
     </Box>
   );
 }
