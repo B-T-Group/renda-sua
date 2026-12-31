@@ -1,19 +1,40 @@
 /**
- * Choices made in the pre-signup flow (role, seller activities, business name,
- * referral code) before the account method is chosen. Kept in sessionStorage so
- * the email/phone wizard and the Google/Apple return page can reuse them.
+ * Choices made in the identity-last signup flow before the account is created.
+ * Kept in localStorage (24 h TTL) alongside the server-side draft referenced by
+ * `draftId`, so the flow survives OAuth redirects and browser restarts.
  */
 export type BusinessActivity = 'store' | 'restaurant' | 'rentals';
 export type PresignupRole = 'client' | 'business' | 'agent';
+export type PresignupStage = 'role' | 'activities' | 'businessName' | 'storeAddress' | 'agentFocus' | 'account';
+export type PresignupAgentFocus = 'delivery' | 'commercial' | 'both' | '';
+
+export interface PresignupStoreLocation {
+  street: string;
+  city: string;
+  region: string;
+  postal_code?: string;
+  latitude?: number;
+  longitude?: number;
+}
 
 export interface PresignupChoice {
   role: PresignupRole;
   activities: BusinessActivity[];
   businessName: string;
   referralCode: string;
+  country?: string;
+  storeLocation?: PresignupStoreLocation | null;
+  agentFocus?: PresignupAgentFocus;
+  acceptedTerms?: boolean;
+  typedEmail?: string;
+  draftId?: string;
+  stage?: string;
+  savedAt?: number;
 }
 
-const KEY = 'signupPresignup.v1';
+const KEY = 'signupPresignup.v2';
+const LEGACY_KEY = 'signupPresignup.v1';
+export const PRESIGNUP_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 export const ACTIVITY_ORDER: BusinessActivity[] = ['store', 'restaurant', 'rentals'];
 
 export function normalizeActivities(raw: unknown): BusinessActivity[] {
@@ -30,12 +51,31 @@ export function normalizeActivities(raw: unknown): BusinessActivity[] {
   return ACTIVITY_ORDER.filter((a) => set.has(a));
 }
 
+function readRaw(): string | null {
+  try {
+    return localStorage.getItem(KEY) ?? sessionStorage.getItem(LEGACY_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function loadPresignup(): PresignupChoice | null {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = readRaw();
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PresignupChoice>;
-    if (parsed.role !== 'client' && parsed.role !== 'business' && parsed.role !== 'agent') {
+    if (
+      parsed.role !== 'client' &&
+      parsed.role !== 'business' &&
+      parsed.role !== 'agent'
+    ) {
+      return null;
+    }
+    if (
+      typeof parsed.savedAt === 'number' &&
+      Date.now() - parsed.savedAt > PRESIGNUP_TTL_MS
+    ) {
+      clearPresignup();
       return null;
     }
     return {
@@ -43,6 +83,19 @@ export function loadPresignup(): PresignupChoice | null {
       activities: normalizeActivities(parsed.activities),
       businessName: typeof parsed.businessName === 'string' ? parsed.businessName : '',
       referralCode: typeof parsed.referralCode === 'string' ? parsed.referralCode : '',
+      country: typeof parsed.country === 'string' ? parsed.country : undefined,
+      storeLocation: parsed.storeLocation ?? null,
+      agentFocus:
+        parsed.agentFocus === 'delivery' ||
+        parsed.agentFocus === 'commercial' ||
+        parsed.agentFocus === 'both'
+          ? parsed.agentFocus
+          : '',
+      acceptedTerms: Boolean(parsed.acceptedTerms),
+      typedEmail: typeof parsed.typedEmail === 'string' ? parsed.typedEmail : undefined,
+      draftId: typeof parsed.draftId === 'string' ? parsed.draftId : undefined,
+      stage: typeof parsed.stage === 'string' ? parsed.stage : undefined,
+      savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
     };
   } catch {
     return null;
@@ -51,7 +104,9 @@ export function loadPresignup(): PresignupChoice | null {
 
 export function savePresignup(choice: PresignupChoice): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(choice));
+    const toSave: PresignupChoice = { ...choice, savedAt: Date.now() };
+    localStorage.setItem(KEY, JSON.stringify(toSave));
+    sessionStorage.removeItem(LEGACY_KEY);
   } catch {
     // private mode: choices simply are not remembered
   }
@@ -59,7 +114,8 @@ export function savePresignup(choice: PresignupChoice): void {
 
 export function clearPresignup(): void {
   try {
-    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
+    sessionStorage.removeItem(LEGACY_KEY);
   } catch {
     // ignore
   }
@@ -85,11 +141,6 @@ export function mainInterestForActivities(
   return 'sell_items';
 }
 
-/**
- * Restaurant answer implied by the activities, or null when it must still be
- * asked: restaurant picked together with store and/or rentals (the flag is per
- * location and drives commission).
- */
 export function restaurantAnswerForActivities(
   activities: BusinessActivity[]
 ): boolean | null {
@@ -103,7 +154,6 @@ type DeepLink =
   | { kind: 'seller' }
   | null;
 
-/** Resolves `/signup?intent=`, including the short aliases. */
 export function resolveDeepLink(raw: string | null): DeepLink {
   const v = (raw || '').trim().toLowerCase();
   if (!v) return null;

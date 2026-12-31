@@ -39,6 +39,7 @@ export function buildWebSocialStartUrl(input: {
   referralCode?: string;
   returnTo?: string;
   surface?: string;
+  draftId?: string;
 }): string {
   const base = environment.apiUrl.replace(/\/$/, '');
   const params = new URLSearchParams({ provider: input.provider });
@@ -47,6 +48,7 @@ export function buildWebSocialStartUrl(input: {
   if (input.referralCode) params.set('referralCode', input.referralCode);
   if (input.returnTo) params.set('returnTo', input.returnTo);
   if (input.surface) params.set('surface', input.surface);
+  if (input.draftId) params.set('draftId', input.draftId);
   return `${base}/auth/social/start?${params.toString()}`;
 }
 

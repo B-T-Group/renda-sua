@@ -23,7 +23,8 @@ import { useNavigate } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import { capturePostHogEvent } from '../../utils/posthog';
-import { loadPresignup } from '../signup/presignup/presignupStorage';
+import { clearPresignup, loadPresignup } from '../signup/presignup/presignupStorage';
+import { applyServerSignupDraft } from '../../utils/signupDraftApi';
 
 const COUNTRIES = [
   { code: 'CM', labelEn: 'Cameroon', labelFr: 'Cameroun' },
@@ -203,6 +204,41 @@ export const SocialAuthResultPage: React.FC = () => {
   const [flow] = useState<SocialFlow>(() => captureSocialFlow());
   const initial = flow.fragment;
   const status = initial.status || 'error';
+  useEffect(() => {
+    if (status === 'signed_in') {
+      clearPresignup();
+      if (initial.promptAddPhone === '1') {
+        setPendingReturnTo(initial.returnTo || '/app');
+        setAddPhoneOpen(true);
+      } else {
+        navigate(initial.returnTo || '/app', { replace: true });
+      }
+    }
+  }, [status, initial.promptAddPhone, initial.returnTo, navigate]);
+
+  const handleApplyPendingBusiness = async () => {
+    if (!initial.draftId) {
+      clearPresignup();
+      navigate(initial.returnTo || '/app', { replace: true });
+      return;
+    }
+    setAddBizBusy(true);
+    setError(null);
+    try {
+      await applyServerSignupDraft(apiClient, initial.draftId);
+      clearPresignup();
+      navigate('/business/dashboard', { replace: true });
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ||
+          err?.response?.data?.error ||
+          (isFr ? 'Impossible d’ajouter ce commerce.' : 'Could not add this business.')
+      );
+    } finally {
+      setAddBizBusy(false);
+    }
+  };
+
   const [recovering, setRecovering] = useState(
     () => flow.record.completed || Boolean(flow.pending)
   );
@@ -271,6 +307,8 @@ export const SocialAuthResultPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const [recoveryFailed, setRecoveryFailed] = useState(false);
+  const [confirmStage, setConfirmStage] = useState<'confirm' | 'persona' | 'finish'>('confirm');
+  const [addBizBusy, setAddBizBusy] = useState(false);
 
   const getAccessTokenRef = useRef(getAccessToken);
   getAccessTokenRef.current = getAccessToken;
@@ -527,7 +565,7 @@ export const SocialAuthResultPage: React.FC = () => {
       <Paper elevation={2} sx={{ p: { xs: 3, sm: 4 }, borderRadius: 3 }}>
         {recovering ||
         ((isLoading || isAuthenticated) &&
-          (recoveryFailed || (status !== 'link_required' && status !== 'finish_required' && !manualLinkMode))) ? (
+          (recoveryFailed || (status !== 'link_required' && status !== 'finish_required' && status !== 'add_business' && status !== 'confirm_required' && status !== 'email_mismatch' && !manualLinkMode))) ? (
           <Typography role="status">
             {isFr ? 'Chargement…' : 'Loading…'}
           </Typography>
@@ -642,7 +680,137 @@ export const SocialAuthResultPage: React.FC = () => {
                 : 'Cancel'}
             </Button>
           </Stack>
-         ) : !recoveryFailed && status === 'finish_required' ? (
+         ) : !recoveryFailed && status === 'add_business' ? (
+          <Stack spacing={2.5} data-testid="social-add-business">
+            <Typography variant="h5" fontWeight={700}>
+              {isFr
+                ? 'Ajouter ' + (initial.businessName || 'votre commerce') + ' à votre compte ?'
+                : 'Add ' + (initial.businessName || 'your business') + ' to your account?'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {isFr
+                ? 'Vous êtes connecté. Souhaitez-vous ajouter ce commerce à votre compte existant ?'
+                : 'You are signed in. Would you like to add this business to your existing account?'}
+            </Typography>
+            {error && <Alert severity="error">{error}</Alert>}
+            <Button
+              variant="contained"
+              fullWidth
+              size="large"
+              disabled={addBizBusy}
+              onClick={() => void handleApplyPendingBusiness()}
+              data-testid="social-add-business-confirm"
+            >
+              {isFr ? 'Ajouter le commerce' : 'Add business'}
+            </Button>
+            <Button
+              variant="outlined"
+              fullWidth
+              disabled={addBizBusy}
+              onClick={() => {
+                clearPresignup();
+                navigate(initial.returnTo || '/app', { replace: true });
+              }}
+              data-testid="social-add-business-skip"
+            >
+              {isFr ? 'Pas maintenant' : 'Not now'}
+            </Button>
+          </Stack>
+        ) : !recoveryFailed && status === 'email_mismatch' ? (
+          <Stack spacing={2.5} data-testid="social-email-mismatch">
+            <Typography variant="h5" fontWeight={700}>
+              {isFr ? 'Quel e-mail voulez-vous utiliser ?' : 'Which email do you want to use?'}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {isFr
+                ? 'Vous avez saisi ' + (initial.typedEmail || '') + ', mais ' + providerLabel + ' a utilisé ' + (initial.email || '') + '.'
+                : 'You entered ' + (initial.typedEmail || '') + ', while ' + providerLabel + ' signed in with ' + (initial.email || '') + '.'}
+            </Typography>
+            <Button
+              variant="contained"
+              fullWidth
+              size="large"
+              onClick={() => navigate('/signup?step=account', { replace: true })}
+            >
+              {isFr ? 'Continuer avec ' + (initial.email || providerLabel) : 'Continue with ' + (initial.email || providerLabel)}
+            </Button>
+            <Button
+              variant="outlined"
+              fullWidth
+              onClick={() => navigate('/signup?step=account', { replace: true })}
+            >
+              {isFr ? 'Utiliser mon e-mail saisi' : 'Use my typed email'}
+            </Button>
+          </Stack>
+        ) : !recoveryFailed && status === 'confirm_required' && confirmStage !== 'finish' ? (
+          confirmStage === 'confirm' ? (
+            <Stack spacing={2.5} data-testid="social-confirm-required">
+              <Typography variant="h5" fontWeight={700}>
+                {isFr ? 'Nouveau sur Rendasua ?' : 'New to Rendasua?'}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                {isFr
+                  ? 'Créer votre compte avec ' + (initial.email || providerLabel)
+                  : 'Create your account as ' + (initial.email || providerLabel)}
+              </Typography>
+              <Button
+                variant="contained"
+                fullWidth
+                size="large"
+                onClick={() => setConfirmStage('persona')}
+                data-testid="social-confirm-create"
+              >
+                {isFr ? 'Continuer' : 'Continue'}
+              </Button>
+              <Button
+                variant="text"
+                fullWidth
+                onClick={() => setManualLinkMode(true)}
+                data-testid="social-confirm-link-phone"
+              >
+                {isFr
+                  ? 'J’ai déjà un compte avec mon téléphone'
+                  : 'I already have an account with my phone'}
+              </Button>
+            </Stack>
+          ) : (
+            <Stack spacing={2} data-testid="social-confirm-persona">
+              <Typography variant="h5" fontWeight={700}>
+                {isFr ? 'Comment voulez-vous utiliser Rendasua ?' : 'How do you want to use Rendasua?'}
+              </Typography>
+              <Button
+                variant="outlined"
+                fullWidth
+                size="large"
+                onClick={() => {
+                  setPersona('client');
+                  setConfirmStage('finish');
+                }}
+              >
+                {isFr ? 'Acheteurs — Acheter ou louer' : 'Shoppers — Buy or rent'}
+              </Button>
+              <Button
+                variant="outlined"
+                fullWidth
+                size="large"
+                onClick={() => navigate('/signup?intent=business', { replace: true })}
+              >
+                {isFr ? 'Entreprises — Vendre sur Rendasua' : 'Businesses — Sell on Rendasua'}
+              </Button>
+              <Button
+                variant="outlined"
+                fullWidth
+                size="large"
+                onClick={() => {
+                  setPersona('agent');
+                  setConfirmStage('finish');
+                }}
+              >
+                {isFr ? 'Agents — Livrer et gagner' : 'Agents — Deliver and earn'}
+              </Button>
+            </Stack>
+          )
+        ) : !recoveryFailed && (status === 'finish_required' || (status === 'confirm_required' && confirmStage === 'finish')) ? (
           <Stack spacing={2.5} component="form" onSubmit={handleFinishSubmit}>
             <Typography variant="h5" fontWeight={700}>
               {isFr ? 'Finalisez votre inscription' : 'Finish setting up your account'}
