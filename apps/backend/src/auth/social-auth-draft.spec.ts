@@ -193,8 +193,62 @@ describe('SocialAuthService identity-last draft flows', () => {
       id: 'u-new',
       account_status: 'active',
     });
+    (svc as any).findIdentity = jest.fn().mockResolvedValue({
+      id: 'id-1',
+      user_id: 'u-new',
+      provider: 'google',
+      provider_sub: 'google-oauth2|sub-1',
+    });
     const repeated = await provision({ ...draft, completedUserId: 'u-new' });
     expect(repeated.destination).toBe('/app');
+    expect(repeated.user.id).toBe('u-new');
+  });
+
+  it('does not sign a different SSO identity into a completed draft user', async () => {
+    const { svc, userProvisioning, signupDrafts } = buildService();
+    signupDrafts.getDraft.mockResolvedValueOnce({
+      id: 'draft_opaque_123456789012',
+      persona: 'client',
+      country: 'CM',
+      acceptedTerms: true,
+      completedUserId: 'u-victim',
+      checkoutIntent: { inventoryItemId: 'inv-1', returnTo: '/items/inv-1/place_order' },
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    (svc as any).findUserById = jest.fn().mockResolvedValue({
+      id: 'u-victim',
+      account_status: 'active',
+      email: 'victim@example.com',
+    });
+    (svc as any).findIdentity = jest.fn().mockResolvedValue(null);
+    (svc as any).findUserByEmail = jest.fn().mockResolvedValue(null);
+
+    const res = await svc.handleNativeSocial(
+      {
+        provider: 'google',
+        idToken: 'fake-id-token',
+        draftId: 'draft_opaque_123456789012',
+        surface: 'signup',
+      },
+      'mobile'
+    );
+
+    expect(res.status).toBe('signed_in');
+    expect((res as any).user.id).toBe('u-new');
+    expect((res as any).user.id).not.toBe('u-victim');
+    expect(userProvisioning.createPendingUser).toHaveBeenCalled();
+    expect((svc as any).syncAuth0MetadataAndRefresh).toHaveBeenCalledWith(
+      'u-new',
+      'google-oauth2|sub-1',
+      expect.anything(),
+      ['client']
+    );
+    expect((svc as any).syncAuth0MetadataAndRefresh).not.toHaveBeenCalledWith(
+      'u-victim',
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it('returns confirm_required when logging in via SSO with no existing account', async () => {

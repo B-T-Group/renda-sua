@@ -175,5 +175,15 @@ describe('SignupDraftService', () => {
     });
     const loadedUnsafe = await service.getDraft(unsafe.draftId);
     expect(loadedUnsafe?.checkoutIntent?.returnTo).toBeUndefined();
+
+    const headerInject = await service.saveDraft({
+      persona: 'client',
+      country: 'CM',
+      checkoutIntent: {
+        inventoryItemId: 'inv-123',
+        returnTo: '/app\r\nLocation: https://evil.example.com',
+      },
+    });
+    expect((await service.getDraft(headerInject.draftId))?.checkoutIntent?.returnTo).toBeUndefined();
   });
 });

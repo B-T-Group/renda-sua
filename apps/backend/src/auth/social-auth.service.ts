@@ -1375,30 +1375,30 @@ export class SocialAuthService {
     returnTo?: string;
   }) {
     const { draft, identity } = input;
-    // Idempotency: if this draft was already completed (e.g. callback reload), sign into that user.
-    if (draft.completedUserId) {
-      const existing = await this.findUserById(draft.completedUserId);
-      if (existing && existing.account_status !== 'deleted') {
-        const refreshed = await this.syncAuth0MetadataAndRefresh(
-          existing.id,
-          identity.auth0UserId,
-          identity
-        );
-        return {
-          status: 'signed_in' as const,
-          user: existing,
-          tokens: refreshed,
-          isNewAccount: true,
-          promptAddPhone: false,
-          destination:
-            draft.checkoutIntent?.returnTo ||
-            (draft.persona === 'business'
-              ? '/app'
-              : input.returnTo || '/app'),
-          pendingDraftId: undefined as string | undefined,
-          pendingBusinessName: undefined as string | undefined,
-        };
-      }
+    // Idempotency: a replay of the *same* Google/Apple identity may sign into
+    // the user this draft already created. A different identity that only knows
+    // the draftId must not inherit that session or Auth0 metadata binding.
+    const completedOwner = draft.completedUserId
+      ? await this.ownerIfIncomingIdentityMatches(draft.completedUserId, identity)
+      : null;
+    if (completedOwner) {
+      const refreshed = await this.syncAuth0MetadataAndRefresh(
+        completedOwner.id,
+        identity.auth0UserId,
+        identity
+      );
+      return {
+        status: 'signed_in' as const,
+        user: completedOwner,
+        tokens: refreshed,
+        isNewAccount: true,
+        promptAddPhone: false,
+        destination:
+          draft.checkoutIntent?.returnTo ||
+          (draft.persona === 'business' ? '/app' : input.returnTo || '/app'),
+        pendingDraftId: undefined as string | undefined,
+        pendingBusinessName: undefined as string | undefined,
+      };
     }
 
     const persona: PersonaId = draft.persona;
@@ -1739,6 +1739,17 @@ export class SocialAuthService {
       );
       return false;
     }
+  }
+
+  /** Same-provider identity already linked to this user; otherwise null. */
+  private async ownerIfIncomingIdentityMatches(
+    userId: string,
+    identity: SocialPendingIdentity
+  ): Promise<UserLookupRow | null> {
+    const existing = await this.findUserById(userId);
+    if (!existing || existing.account_status === 'deleted') return null;
+    const linked = await this.findIdentity(identity.provider, identity.providerSub);
+    return linked?.user_id === existing.id ? existing : null;
   }
 
   private async upsertUserIdentity(

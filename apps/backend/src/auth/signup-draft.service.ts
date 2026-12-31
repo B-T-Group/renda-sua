@@ -18,6 +18,7 @@ import {
 import type { SaveSignupDraftDto } from './dto/signup-draft.dto';
 import { BusinessProvisioningService } from './provisioning/business-provisioning.service';
 import { ReferralProvisioningService } from './provisioning/referral-provisioning.service';
+import { validateReturnTo } from './return-to-validator';
 import { SessionStoreService } from './session-store.service';
 
 export const SIGNUP_DRAFT_TTL_SECONDS = 24 * 60 * 60; // 24 hours
@@ -40,8 +41,12 @@ export interface SignupDraftCheckoutIntent {
 
 function sanitizeCheckoutReturnTo(value?: string): string | undefined {
   const v = value?.trim();
-  if (!v || !v.startsWith('/') || v.startsWith('//') || v.includes(String.fromCharCode(92))) return undefined;
-  return v;
+  if (!v) return undefined;
+  try {
+    return validateReturnTo(v);
+  } catch {
+    return undefined;
+  }
 }
 
 export interface SignupDraftData {
