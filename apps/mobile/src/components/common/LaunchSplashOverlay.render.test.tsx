@@ -1,3 +1,9 @@
+import { installedNativeSplashIsBlue } from '../../utils/launchSplashBackground';
+jest.mock('../../utils/launchSplashBackground', () => ({
+  ...jest.requireActual('../../utils/launchSplashBackground'),
+  installedNativeSplashIsBlue: jest.fn(() => false),
+}));
+
 import React from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
@@ -19,6 +25,7 @@ describe('launch splash overlay', () => {
     resetLaunchSplashForTests();
     resetFirstLaunchWelcomeForTests();
     await AsyncStorage.clear();
+    (installedNativeSplashIsBlue as jest.Mock).mockReturnValue(false);
     jest.useFakeTimers();
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -101,5 +108,17 @@ describe('launch splash overlay', () => {
     expect(tagline.color).toBe('#FFFFFF');
     expect(appConfig.expo.splash.backgroundColor).toBe('#0A4FB5');
     expect(appConfig.expo.splash.image).toBe('./assets/rendasua-splash-tile.png');
+  });
+  it('starts light on older native builds and directly blue on newer ones', async () => {
+    await render(<LaunchSplashOverlay ready={false} />);
+    expect(StyleSheet.flatten(screen.getByTestId('launch-splash').props.style).backgroundColor).toBe('#FAF9F7');
+    await cleanup();
+    resetLaunchSplashForTests();
+    (installedNativeSplashIsBlue as jest.Mock).mockReturnValue(true);
+    await render(<LaunchSplashOverlay ready={false} />);
+    expect(StyleSheet.flatten(screen.getByTestId('launch-splash').props.style).backgroundColor).toBe('#0A4FB5');
+    expect(
+      StyleSheet.flatten(screen.getByTestId('launch-splash-brand-background').props.style).opacity
+    ).toBe(1);
   });
 });

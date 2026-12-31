@@ -17,14 +17,14 @@ import {
   loadFirstLaunchWelcome,
   peekFirstLaunchWelcome,
 } from '../../utils/firstLaunchWelcome';
+import {
+  installedNativeSplashIsBlue,
+  LAUNCH_SPLASH_BRAND_BLUE as BRAND_BLUE,
+  LEGACY_NATIVE_SPLASH_BACKGROUND,
+} from '../../utils/launchSplashBackground';
 
 const logoAsset = require('../../../assets/rendasua.png');
 
-// Existing installed builds still have the light native splash. The blue native
-// splash in app.json applies to the next native build.
-const LEGACY_NATIVE_SPLASH_BACKGROUND = '#FAF9F7';
-// Same blue as the welcome screen header.
-const BRAND_BLUE = '#0A4FB5';
 const FINAL_LOGO_SCALE = 0.6;
 
 let shownThisLaunch = false;
@@ -46,6 +46,7 @@ export function LaunchSplashOverlay({
     () => Platform.OS !== 'web' && !shownThisLaunch
   );
   const [reduced, setReduced] = useState<boolean | null>(null);
+  const [nativeBlue] = useState(installedNativeSplashIsBlue);
   const [first, setFirst] = useState<boolean | null>(peekFirstLaunchWelcome);
   const startedAt = useRef(0);
   const background = useRef(new Animated.Value(0)).current;
@@ -172,7 +173,13 @@ export function LaunchSplashOverlay({
   const logoSize = android ? 200 : Math.min(width, height);
   const scale = reduced
     ? FINAL_LOGO_SCALE
-    : progress.interpolate({
+    : nativeBlue
+      ? progress.interpolate({
+          // Start exactly where the blue native splash ended, then move gently.
+          inputRange: [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1],
+          outputRange: [0.6, 0.608, 0.622, 0.63, 0.622, 0.608, FINAL_LOGO_SCALE],
+        })
+      : progress.interpolate({
         // A gradual settle that continues until the overlay starts to fade.
         inputRange: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1],
         outputRange: [1, 0.93, 0.82, 0.725, 0.665, 0.63, 0.612, FINAL_LOGO_SCALE],
@@ -182,12 +189,16 @@ export function LaunchSplashOverlay({
     <Animated.View
       testID="launch-splash"
       accessibilityViewIsModal
-      style={[styles.overlay, { opacity }]}
+      style={[
+        styles.overlay,
+        { backgroundColor: nativeBlue ? BRAND_BLUE : LEGACY_NATIVE_SPLASH_BACKGROUND },
+        { opacity },
+      ]}
     >
       <Animated.View
         pointerEvents="none"
         testID="launch-splash-brand-background"
-        style={[styles.brandBackground, { opacity: reduced ? 1 : background }]}
+        style={[styles.brandBackground, { opacity: reduced || nativeBlue ? 1 : background }]}
       />
       <Animated.View
         style={[
