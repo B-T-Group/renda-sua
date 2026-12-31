@@ -4,7 +4,12 @@ import {
   loadMobilePresignupDraft,
   PRESIGNUP_TTL_MS,
   saveMobilePresignupDraft,
+  saveServerSignupDraftMobile,
 } from './signupDraftService';
+
+vi.mock('../config/auth0', () => ({
+  getApiUrl: () => 'https://api.example.com',
+}));
 
 const mem = new Map<string, string>();
 
@@ -83,5 +88,41 @@ describe('signupDraftService local 24 h cache', () => {
     });
     await clearMobilePresignupDraft();
     expect(await loadMobilePresignupDraft()).toBeNull();
+  });
+});
+
+describe('saveServerSignupDraftMobile checkoutIntent', () => {
+  it('posts checkoutIntent to /auth/signup-drafts and returns opaque draftId', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        draftId: 'opaque_mob_checkout_1',
+        expiresAt: '2026-12-31T23:59:59.000Z',
+      }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await saveServerSignupDraftMobile({
+      persona: 'client',
+      country: 'CM',
+      acceptedTerms: true,
+      checkoutIntent: {
+        inventoryItemId: 'inv-88',
+        quantity: 2,
+        returnTo: '/items/inv-88/place_order?anon=1&quantity=2',
+      },
+    });
+    expect(res.draftId).toBe('opaque_mob_checkout_1');
+    const [, init] = fetchMock.mock.calls[0];
+    expect(JSON.parse(init.body)).toMatchObject({
+      persona: 'client',
+      country: 'CM',
+      acceptedTerms: true,
+      checkoutIntent: {
+        inventoryItemId: 'inv-88',
+        quantity: 2,
+      },
+    });
+    vi.unstubAllGlobals();
   });
 });

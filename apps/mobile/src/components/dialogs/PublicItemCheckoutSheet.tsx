@@ -30,6 +30,7 @@ import {
   postSignupStart,
 } from '../../services/publicAuthApi';
 import PublicCheckoutOtpStep, { type CheckoutOtpTarget } from './PublicCheckoutOtpStep';
+import { saveServerSignupDraftMobile } from '../../services/signupDraftService';
 import { MobileSocialAuthButtons } from '../auth/MobileSocialAuthButtons';
 import type { VerificationMethod } from '../../types/checkout';
 import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
@@ -584,10 +585,27 @@ function PublicItemCheckoutSheetComponent({
 
                 <MobileSocialAuthButtons
                   surface={sheetMode === 'login' ? 'login' : 'signup'}
+                  intent="client"
                   disabled={submitting}
-                  onBeforeStart={() =>
-                    auth.setPostAuthResumeForInventoryItem(inventoryItemId, quantity)
-                  }
+                  onBeforeStart={async () => {
+                    await auth.setPostAuthResumeForInventoryItem(inventoryItemId, quantity);
+                    try {
+                      const country = String(item.countryCode || phoneCountry || 'CM').toUpperCase();
+                      const saved = await saveServerSignupDraftMobile({
+                        persona: 'client',
+                        country,
+                        acceptedTerms: true,
+                        checkoutIntent: {
+                          inventoryItemId,
+                          quantity,
+                          returnTo: '/items/' + inventoryItemId + '/place_order?anon=1&quantity=' + quantity,
+                        },
+                      });
+                      return saved.draftId;
+                    } catch {
+                      return undefined;
+                    }
+                  }}
                 />
 
                 {error ? (

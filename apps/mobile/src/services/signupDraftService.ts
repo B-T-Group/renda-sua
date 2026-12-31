@@ -99,6 +99,12 @@ export function saveServerSignupDraftMobile(payload: {
   referralCode?: string;
   acceptedTerms?: boolean;
   typedEmail?: string;
+  checkoutIntent?: {
+    inventoryItemId: string;
+    quantity?: number;
+    variantId?: string;
+    returnTo?: string;
+  };
 }): Promise<{ success: boolean; draftId: string; expiresAt: string }> {
   return postPublicJson('/auth/signup-drafts', payload, 'POST');
 }
