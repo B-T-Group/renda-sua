@@ -1,4 +1,9 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  ForbiddenException,
+  HttpException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PermissionService } from '../auth/permission.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -56,7 +61,7 @@ describe('AdminAuthGuard', () => {
 
     const { context, request } = createContext();
     await expect(guard.canActivate(context)).rejects.toThrow(
-      new UnauthorizedException(
+      new ForbiddenException(
         'Access denied. Required privileges missing.'
       )
     );
@@ -95,5 +100,49 @@ describe('AdminAuthGuard', () => {
     const { context, request } = createContext();
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(request.user).toBe(USER);
+  });
+  it('returns 403 for a signed-in user without admin privileges', async () => {
+    permissionService.isBusinessAdmin.mockResolvedValue(false);
+    rbacService.getEffectiveAccess.mockResolvedValue({
+      roles: [],
+      permissions: [],
+      isSuperuser: false,
+    });
+    await expect(
+      guard.canActivate(createContext().context)
+    ).rejects.toMatchObject({
+      status: 403,
+      message: 'Access denied. Admin privileges required.',
+    });
+  });
+
+  it.each([
+    'No persona profiles found for this user',
+    'Missing or invalid x-hasura-default-role in JWT',
+  ])('preserves forbidden persona errors: %s', async (message) => {
+    const error = new HttpException(message, 403);
+    hasuraUserService.getUser.mockRejectedValue(error);
+    await expect(guard.canActivate(createContext().context)).rejects.toBe(
+      error
+    );
+  });
+
+  it('returns 403 when the session persona is no longer enabled', async () => {
+    hasuraUserService.getUser.mockRejectedValue(
+      new HttpException(
+        'Active persona does not match an enabled profile for this account',
+        400
+      )
+    );
+    await expect(
+      guard.canActivate(createContext().context)
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('returns 401 when the user is not authenticated', async () => {
+    hasuraUserService.getUser.mockResolvedValue(null);
+    await expect(
+      guard.canActivate(createContext().context)
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

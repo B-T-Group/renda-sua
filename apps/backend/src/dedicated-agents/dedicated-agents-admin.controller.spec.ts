@@ -1,4 +1,4 @@
-import { NotFoundException, UnauthorizedException, type ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
@@ -36,7 +36,7 @@ describe('DedicatedAgentsAdminController', () => {
     '%s: a non-super user without platform.manage.agents is denied, even with another admin role',
     async (handler) => {
       const guard = guardFor({ isSuperuser: false, roles: ['support'], permissions: ['platform.users.read'] });
-      await expect(guard.canActivate(ctxFor(handler))).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(guard.canActivate(ctxFor(handler))).rejects.toBeInstanceOf(ForbiddenException);
     }
   );
 

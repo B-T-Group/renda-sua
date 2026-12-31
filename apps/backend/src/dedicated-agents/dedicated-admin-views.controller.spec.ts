@@ -1,4 +1,4 @@
-import { UnauthorizedException, type ExecutionContext } from '@nestjs/common';
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
@@ -45,7 +45,7 @@ describe('PR 8 admin view controllers', () => {
   it.each(routes)('%p.%s: denied without platform.manage.agents; allowed with it or as superuser', async (cls, handler) => {
     await expect(
       guardFor({ isSuperuser: false, roles: ['support'], permissions: ['platform.users.read'] }).canActivate(ctxFor(cls, handler))
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
     await expect(guardFor({ isSuperuser: true, roles: [], permissions: [] }).canActivate(ctxFor(cls, handler))).resolves.toBe(true);
     await expect(
       guardFor({ isSuperuser: false, roles: [], permissions: [PlatformPermissions.MANAGE_AGENTS] }).canActivate(ctxFor(cls, handler))

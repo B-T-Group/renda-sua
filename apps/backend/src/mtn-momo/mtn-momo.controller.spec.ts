@@ -1,4 +1,4 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
@@ -62,7 +62,7 @@ describe('MtnMomoController admin gate', () => {
       switchToHttp: () => ({ getRequest: () => ({}) }),
     };
     await expect(guard.canActivate(ctx as never)).rejects.toBeInstanceOf(
-      UnauthorizedException
+      ForbiddenException
     );
   });
 });
