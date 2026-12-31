@@ -335,7 +335,7 @@ export function PreSignupFlowScreen({
           <Icon source="arrow-left" size={24} color={colors.text.primary} />
         </Pressable>
         <Text style={{ color: colors.text.secondary, fontWeight: '600' }}>
-          {t('presignup.stepOf', 'Step {{step}} of {{total}}', progress)}
+          {t('presignup.stepOf', 'Step {{current}} of {{total}}', { current: progress.step, total: progress.total })}
         </Text>
       </View>
 
