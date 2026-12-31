@@ -25,6 +25,12 @@ export interface SaveSignupDraftPayload {
   referralCode?: string;
   acceptedTerms?: boolean;
   typedEmail?: string;
+  checkoutIntent?: {
+    inventoryItemId: string;
+    quantity?: number;
+    variantId?: string;
+    returnTo?: string;
+  };
 }
 
 export interface ServerSignupDraft {

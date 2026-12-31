@@ -28,6 +28,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
 import LoginMethodDialog from '../auth/LoginMethodDialog';
+import SocialAuthButtons from '../auth/SocialAuthButtons';
+import { saveServerSignupDraft } from '../../utils/signupDraftApi';
 import {
   getDialCodeForActiveCountry,
   isActivePhoneCountry,
@@ -153,8 +155,29 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
   const returnToPathWithAnon = useMemo(() => {
     const params = new URLSearchParams({ anon: '1' });
     if (variantId) params.set('variantId', variantId);
+    if (item.quantity && item.quantity > 1) params.set('quantity', String(item.quantity));
     return `/items/${inventoryItemId}/place_order?${params.toString()}`;
-  }, [inventoryItemId, variantId]);
+  }, [inventoryItemId, variantId, item.quantity]);
+
+  const handleBeforeSocialCheckout = useCallback(async (): Promise<string | undefined> => {
+    try {
+      const country = (phoneCountry || selectedMarket?.countryCode || 'CM').toUpperCase();
+      const saved = await saveServerSignupDraft({
+        persona: 'client',
+        country,
+        acceptedTerms: true,
+        checkoutIntent: {
+          inventoryItemId,
+          quantity: item.quantity ?? 1,
+          ...(variantId ? { variantId } : {}),
+          returnTo: returnToPathWithAnon,
+        },
+      });
+      return saved.draftId;
+    } catch {
+      return undefined;
+    }
+  }, [inventoryItemId, item.quantity, phoneCountry, returnToPathWithAnon, selectedMarket?.countryCode, variantId]);
 
   useEffect(() => {
     const marketCountry = normalizeCountryCode(selectedMarket?.countryCode);
@@ -572,6 +595,16 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
           </Box>
 
           {variantSlot}
+
+          <Box data-testid="checkout-social-auth">
+            <SocialAuthButtons
+              surface="signup"
+              intent="client"
+              returnTo={returnToPathWithAnon}
+              disabled={submitting}
+              onBeforeStart={handleBeforeSocialCheckout}
+            />
+          </Box>
 
           {/* Name fields */}
           <Stack direction="row" spacing={1.5}>
