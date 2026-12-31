@@ -7,7 +7,15 @@ import i18n from '@/i18n';
 import SignupSuccessScreen from '../SignupSuccessScreen';
 
 const mockDismissSignupWelcome = jest.fn();
+const mockRequestOpenFinishStore = jest.fn();
 let mockPersona: 'client' | 'agent' | 'business' | null = null;
+let mockCreatedLocations: Array<{
+  id: string;
+  name: string;
+  isRestaurant: boolean;
+  isPrimary: boolean;
+  address: { street: string; city: string; region: string } | null;
+}> = [];
 
 // Mirrors the real RootStore shape: it exposes "auth" (no "authStore"/"userStore").
 jest.mock('@/stores/RootStore', () => ({
@@ -16,7 +24,11 @@ jest.mock('@/stores/RootStore', () => ({
       get signupWelcomePersona() {
         return mockPersona;
       },
+      get createdOnboardingLocations() {
+        return mockCreatedLocations;
+      },
       dismissSignupWelcome: mockDismissSignupWelcome,
+      requestOpenFinishStore: mockRequestOpenFinishStore,
     },
   }),
 }));
@@ -43,6 +55,8 @@ async function renderScreen() {
 describe('SignupSuccessScreen', () => {
   beforeEach(() => {
     mockDismissSignupWelcome.mockClear();
+    mockRequestOpenFinishStore.mockClear();
+    mockCreatedLocations = [];
   });
 
   afterEach(async () => {
@@ -69,5 +83,49 @@ describe('SignupSuccessScreen', () => {
     expect(screen.getByText('Browse items')).toBeTruthy();
     fireEvent.press(screen.getByTestId('signup-success-continue'));
     expect(mockDismissSignupWelcome).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows "Your store is ready" with Store badge and opens Finish your store for single new store', async () => {
+    mockPersona = 'business';
+    mockCreatedLocations = [
+      {
+        id: 'loc-1',
+        name: 'Douala Shop',
+        isRestaurant: false,
+        isPrimary: true,
+        address: { street: 'Rue 1', city: 'Douala', region: 'Littoral' },
+      },
+    ];
+    await renderScreen();
+    expect(screen.getByText('Your store is ready')).toBeTruthy();
+    expect(screen.getByText('Douala Shop')).toBeTruthy();
+    expect(screen.getByText('Store')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('signup-success-continue'));
+    expect(mockRequestOpenFinishStore).toHaveBeenCalledTimes(1);
+    expect(mockDismissSignupWelcome).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows "Your stores are ready" with Store and Restaurant badges for dual activity', async () => {
+    mockPersona = 'business';
+    mockCreatedLocations = [
+      {
+        id: 'loc-s',
+        name: 'Chez Maman',
+        isRestaurant: false,
+        isPrimary: true,
+        address: { street: 'Ave Kennedy', city: 'Yaounde', region: 'Centre' },
+      },
+      {
+        id: 'loc-r',
+        name: 'Chez Maman',
+        isRestaurant: true,
+        isPrimary: false,
+        address: { street: 'Ave Kennedy', city: 'Yaounde', region: 'Centre' },
+      },
+    ];
+    await renderScreen();
+    expect(screen.getByText('Your stores are ready')).toBeTruthy();
+    expect(screen.getByText('Store')).toBeTruthy();
+    expect(screen.getByText('Restaurant')).toBeTruthy();
   });
 });

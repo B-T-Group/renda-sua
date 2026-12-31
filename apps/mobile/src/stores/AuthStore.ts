@@ -31,6 +31,7 @@ import { setPendingBusinessDraft } from '../utils/pendingBusinessDraft';
 import type { PendingBusinessLogin } from '../services/pendingBusinessDraftService';
 import { markSocialAddPhonePrompt } from '../utils/phoneNumberRequiredEvents';
 import type { SocialSignupState } from '../utils/socialSignup';
+import type { MobileOnboardingLocationSummary } from '../services/signupDraftService';
 
 const SOCIAL_SIGNUP_KEY = '@RendasuaAgent:pendingSocialSignup';
 let socialSignupWrites: Promise<unknown> = Promise.resolve();
@@ -100,6 +101,10 @@ export class AuthStore {
   signupWelcomePending = false;
   socialSignupOnboarding: SocialSignupState | null = null;
   signupWelcomePersona: 'client' | 'agent' | 'business' | null = null;
+  businessOnboardingPending = false;
+  welcomeBackNotice = false;
+  createdOnboardingLocations: MobileOnboardingLocationSummary[] = [];
+  openFinishStoreOnDashboard = false;
   /** After welcome: show campaign credit screens when grants exist. */
   signupCreditsPending = false;
   /** After credit reveal "Shop", navigate once persona home mounts. */
@@ -178,9 +183,68 @@ export class AuthStore {
     if (prompt) markSocialAddPhonePrompt();
   }
 
+  startBusinessOnboarding(): void {
+    runInAction(() => {
+      this.businessOnboardingPending = true;
+      this.signupWelcomePending = false;
+    });
+  }
+
+  completeBusinessOnboarding(locations: MobileOnboardingLocationSummary[]): void {
+    runInAction(() => {
+      this.businessOnboardingPending = false;
+      this.createdOnboardingLocations = locations;
+      this.signupWelcomePersona = 'business';
+      this.signupWelcomePending = true;
+    });
+  }
+
+  dismissBusinessOnboarding(): void {
+    runInAction(() => {
+      this.businessOnboardingPending = false;
+    });
+  }
+
+  setWelcomeBackNotice(value: boolean): void {
+    runInAction(() => {
+      this.welcomeBackNotice = value;
+    });
+  }
+
+  consumeWelcomeBackNotice(): boolean {
+    const current = this.welcomeBackNotice;
+    if (current) {
+      runInAction(() => {
+        this.welcomeBackNotice = false;
+      });
+    }
+    return current;
+  }
+
+  requestOpenFinishStore(): void {
+    runInAction(() => {
+      this.openFinishStoreOnDashboard = true;
+    });
+  }
+
+  consumeOpenFinishStore(): boolean {
+    const current = this.openFinishStoreOnDashboard;
+    if (current) {
+      runInAction(() => {
+        this.openFinishStoreOnDashboard = false;
+      });
+    }
+    return current;
+  }
+
   dismissSignupWelcome(): void {
     this.signupWelcomePending = false;
     this.signupWelcomePersona = null;
+    this.businessOnboardingPending = false;
+    this.welcomeBackNotice = false;
+    this.createdOnboardingLocations = [];
+    this.openFinishStoreOnDashboard = false;
+    this.createdOnboardingLocations = [];
     this.signupCreditsPending = true;
     void StorageService.remove(APP_STORAGE_KEYS.pendingSignupWelcome);
     void StorageService.setObject(APP_STORAGE_KEYS.pendingSignupCredits, {
@@ -650,6 +714,8 @@ export class AuthStore {
     pendingBusinessName?: string;
     fromLogin?: boolean;
     isNewAccount?: boolean;
+    needsBusinessOnboarding?: boolean;
+    welcomeBack?: boolean;
     socialOnboarding?: Omit<SocialSignupState, 'userId'>;
   }): Promise<boolean> {
     const raw = input.user ?? {};
@@ -701,10 +767,20 @@ export class AuthStore {
       user: profile,
     });
 
+    if (input.needsBusinessOnboarding) {
+      runInAction(() => {
+        this.businessOnboardingPending = true;
+      });
+    } else if (input.welcomeBack) {
+      runInAction(() => {
+        this.welcomeBackNotice = true;
+      });
+    }
+
     await this.finalizeSuccessfulLogin(
       user,
       tokens,
-      input.isNewAccount
+      input.isNewAccount && !input.needsBusinessOnboarding
         ? { kind: 'new_signup' }
         : {
             kind: 'social',

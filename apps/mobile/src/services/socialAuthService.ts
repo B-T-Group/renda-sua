@@ -21,6 +21,8 @@ export type SocialAuthOutcome =
       pendingDraftId?: string;
       pendingBusinessName?: string;
       isNewAccount?: boolean;
+      needsBusinessOnboarding?: boolean;
+      welcomeBack?: boolean;
     }
   | {
       status: 'confirm_required';

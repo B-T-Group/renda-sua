@@ -1,3 +1,12 @@
+jest.mock('../../../../stores/RootStore', () => ({
+  useStore: () => ({
+    auth: {
+      applySocialSessionTokens: jest.fn(),
+      startBusinessOnboarding: jest.fn(),
+      setWelcomeBackNotice: jest.fn(),
+    },
+  }),
+}));
 jest.mock('expo-location', () => ({
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied' },
   Accuracy: { Balanced: 3 },
@@ -130,7 +139,7 @@ describe('signup country and consent', () => {
     await fireEvent.press(screen.getByTestId('signup-consent-privacy'));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://rendasua.com/privacy');
     await fireEvent.press(screen.getByTestId('presignup-email-phone'));
-    expect(onEmailPhone).toHaveBeenCalled();
+    expect(await screen.findByTestId('presignup-manual-identifier-step')).toBeTruthy();
     const { saveServerSignupDraftMobile } = jest.requireMock('../../../../services/signupDraftService');
     expect(saveServerSignupDraftMobile).toHaveBeenCalledWith(expect.objectContaining({ acceptedTerms: true, country: 'CM' }));
   });
