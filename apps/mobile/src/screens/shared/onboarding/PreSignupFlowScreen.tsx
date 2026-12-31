@@ -1,4 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { IdentifierEntryField } from '../../../components/signup/IdentifierEntryField';
+import { useIdentifierEntry } from '../../../utils/identifierEntry';
+import { OtpInput } from '../../../components/OtpInput';
+import { formatOtpDestination } from '../../../utils/otpDestination';
+import { getEnv } from '../../../config/auth0';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -81,6 +86,7 @@ function PreSignupFlowContent({
   const [activities] = useState<BusinessActivity[]>(initialActivities);
   const businessName = '';
   const [country, setCountry] = useState(() => initialSignupCountry(tryResolveDeviceCountryCode()));
+  const identifierEntry = useIdentifierEntry(country);
   const [referralCode, setReferralCode] = useState('');
   const [referralOpen, setReferralOpen] = useState(false);
   const [countryError, setCountryError] = useState(false);
@@ -89,6 +95,8 @@ function PreSignupFlowContent({
 
 
   const completingRef = useRef(false);
+  const manualVerifyRef = useRef(false);
+  const otpLength = getEnv().auth0Config.otpLength;
 
   const syncDraftNow = useCallback(
     async (overrideAcceptedTerms?: boolean): Promise<string | undefined> => {
@@ -165,6 +173,95 @@ function PreSignupFlowContent({
       trackMobilePresignupSync(syncDraftNow(overrideAcceptedTerms)),
     [syncDraftNow]
   );
+
+  const verifyManualCode = async (submittedCode: string) => {
+    if (manualVerifyRef.current || submittedCode.length !== otpLength) return;
+    manualVerifyRef.current = true;
+    setManualBusy(true);
+    setManualError(null);
+    try {
+      if (manualMode === 'existing_account') {
+        const trimmed = manualIdentifier.trim();
+        const res = await verifyExistingLoginOtpMobile(
+          trimmed.includes('@')
+            ? { email: trimmed, otp: submittedCode }
+            : { phone_number: trimmed, otp: submittedCode }
+        );
+        if (!res.access_token) {
+          throw new Error(
+            isFr ? 'Code invalide ou expiré.' : 'Invalid or expired code.'
+          );
+        }
+        await clearMobilePresignupDraft().catch(() => undefined);
+        await auth.applySocialSessionTokens({
+          accessToken: res.access_token,
+          refreshToken: res.refresh_token,
+          idToken: res.id_token,
+          expiresIn: res.expires_in ?? 86400,
+          user: {},
+          isNewAccount: false,
+        });
+        if (seller) {
+          const st = await fetchMobileBusinessOnboardingStatus().catch(
+            () => null
+          );
+          if (st && (!st.hasBusiness || st.onboardingRequired)) {
+            auth.startBusinessOnboarding();
+          } else {
+            auth.setWelcomeBackNotice(true);
+          }
+        }
+      } else {
+        if (!manualAttemptId) {
+          throw new Error(
+            isFr
+              ? 'Session de code expirée.'
+              : 'Code session expired. Try again.'
+          );
+        }
+        const verified = await verifyManualSignupCodeMobile(
+          manualAttemptId,
+          submittedCode
+        );
+        setManualFlowId(verified.flowId);
+        setStage('manualName');
+      }
+    } catch (err: unknown) {
+      setManualError(
+        (err as Error)?.message ||
+          (isFr ? 'Code invalide ou expiré.' : 'Invalid or expired code.')
+      );
+    } finally {
+      manualVerifyRef.current = false;
+      setManualBusy(false);
+    }
+  };
+
+  const sendManualCode = async () => {
+    identifierEntry.markSubmitted();
+    const trimmed = identifierEntry.resolved;
+    if (!trimmed || manualBusy) return;
+    setManualIdentifier(trimmed);
+    setManualBusy(true);
+    setManualError(null);
+    try {
+      const id = latestDraftId.current ?? draftId ?? (await syncDraft(true));
+      if (!id) return;
+      const res = await identifyManualSignupMobile(trimmed, id);
+      setManualMode(res.status);
+      setManualFlowId(res.flowId ?? null);
+      setManualAttemptId(res.attemptId ?? null);
+      setManualCode('');
+      setStage('manualCode');
+    } catch (err: unknown) {
+      setManualError(
+        (err as Error)?.message ||
+          (isFr ? 'Impossible d’envoyer le code.' : 'Could not send verification code.')
+      );
+    } finally {
+      setManualBusy(false);
+    }
+  };
 
   const progress = {
     step: 1,
@@ -325,7 +422,7 @@ function PreSignupFlowContent({
         {stage === 'manualIdentifier' && (
           <View testID="presignup-manual-identifier-step">
             <Text accessibilityRole="header" style={titleStyle}>
-              {isFr ? 'E-mail ou téléphone' : 'Email or phone'}
+              {identifierEntry.method === 'phone' ? (isFr ? 'Votre numéro de téléphone' : 'Your phone number') : (isFr ? 'Votre adresse e-mail' : 'Your email address')}
             </Text>
             <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
               {isFr
@@ -337,49 +434,17 @@ function PreSignupFlowContent({
                 {manualError}
               </Text>
             ) : null}
-            <TextInput
-              value={manualIdentifier}
-              onChangeText={(v) => {
-                setManualIdentifier(v);
-                setManualError(null);
-              }}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              placeholder={isFr ? 'E-mail ou numéro de téléphone' : 'Email or phone number'}
-              placeholderTextColor={colors.text.secondary}
-              testID="presignup-manual-identifier"
-              style={[
-                styles.input,
-                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary },
-              ]}
+            <IdentifierEntryField
+              entry={identifierEntry}
+              disabled={manualBusy}
+              onChange={() => setManualError(null)}
+              onSubmit={() => void sendManualCode()}
             />
             <Button
               mode="contained"
               loading={manualBusy}
-              disabled={manualBusy || !manualIdentifier.trim()}
-              onPress={async () => {
-                const trimmed = manualIdentifier.trim();
-                if (!trimmed) return;
-                setManualBusy(true);
-                setManualError(null);
-                try {
-                  const id = latestDraftId.current ?? draftId ?? (await syncDraft(true));
-                  if (!id) return;
-                  const res = await identifyManualSignupMobile(trimmed, id);
-                  setManualMode(res.status);
-                  setManualFlowId(res.flowId ?? null);
-                  setManualAttemptId(res.attemptId ?? null);
-                  setManualCode('');
-                  setStage('manualCode');
-                } catch (err: unknown) {
-                  setManualError(
-                    (err as Error)?.message ||
-                      (isFr ? 'Impossible d’envoyer le code.' : 'Could not send verification code.')
-                  );
-                } finally {
-                  setManualBusy(false);
-                }
-              }}
+              disabled={manualBusy || !identifierEntry.isValid}
+              onPress={() => void sendManualCode()}
               style={styles.cta}
               testID="presignup-manual-send-code"
             >
@@ -395,88 +460,33 @@ function PreSignupFlowContent({
             </Text>
             <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
               {isFr
-                ? `Code envoyé à ${manualIdentifier.trim()}.`
-                : `Code sent to ${manualIdentifier.trim()}.`}
+                ? `Code envoyé à ${formatOtpDestination(
+                    manualIdentifier,
+                    country
+                  )}.`
+                : `Code sent to ${formatOtpDestination(
+                    manualIdentifier,
+                    country
+                  )}.`}
             </Text>
-            {manualError ? (
-              <Text accessibilityRole="alert" style={styles.errorText}>
-                {manualError}
-              </Text>
-            ) : null}
-            <TextInput
+            <OtpInput
+              length={otpLength}
               value={manualCode}
-              onChangeText={(v) => {
+              onChange={(v) => {
                 setManualCode(v);
                 setManualError(null);
               }}
-              keyboardType="number-pad"
-              placeholder="123456"
-              placeholderTextColor={colors.text.secondary}
+              onComplete={(v) => void verifyManualCode(v)}
+              disabled={manualBusy}
+              errorMessage={manualError}
+              autoFocus
               testID="presignup-manual-code"
-              style={[
-                styles.input,
-                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary },
-              ]}
             />
             <Button
               mode="contained"
               loading={manualBusy}
-              disabled={manualBusy || manualCode.trim().length < 4}
-              onPress={async () => {
-                setManualBusy(true);
-                setManualError(null);
-                try {
-                  if (manualMode === 'existing_account') {
-                    const trimmed = manualIdentifier.trim();
-                    const res = await verifyExistingLoginOtpMobile(
-                      trimmed.includes('@')
-                        ? { email: trimmed, otp: manualCode.trim() }
-                        : { phone_number: trimmed, otp: manualCode.trim() }
-                    );
-                    if (!res.access_token) {
-                      throw new Error(
-                        isFr ? 'Code invalide ou expiré.' : 'Invalid or expired code.'
-                      );
-                    }
-                    await clearMobilePresignupDraft().catch(() => undefined);
-                    await auth.applySocialSessionTokens({
-                      accessToken: res.access_token,
-                      refreshToken: res.refresh_token,
-                      idToken: res.id_token,
-                      expiresIn: res.expires_in ?? 86400,
-                      user: {},
-                      isNewAccount: false,
-                    });
-                    if (seller) {
-                      const st = await fetchMobileBusinessOnboardingStatus().catch(() => null);
-                      if (st && (!st.hasBusiness || st.onboardingRequired)) {
-                        auth.startBusinessOnboarding();
-                      } else {
-                        auth.setWelcomeBackNotice(true);
-                      }
-                    }
-                  } else {
-                    if (!manualAttemptId) {
-                      throw new Error(
-                        isFr ? 'Session de code expirée.' : 'Code session expired. Try again.'
-                      );
-                    }
-                    const verified = await verifyManualSignupCodeMobile(
-                      manualAttemptId,
-                      manualCode.trim()
-                    );
-                    setManualFlowId(verified.flowId);
-                    setStage('manualName');
-                  }
-                } catch (err: unknown) {
-                  setManualError(
-                    (err as Error)?.message ||
-                      (isFr ? 'Code invalide ou expiré.' : 'Invalid or expired code.')
-                  );
-                } finally {
-                  setManualBusy(false);
-                }
-              }}
+              disabled={manualBusy || manualCode.trim().length !== otpLength}
+              onPress={() => void verifyManualCode(manualCode.trim())}
               style={styles.cta}
               testID="presignup-manual-verify-code"
             >

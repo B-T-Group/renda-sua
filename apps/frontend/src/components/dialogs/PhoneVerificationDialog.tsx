@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { PinCodeFields } from '../common/PinCodeFields';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import {
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
-  TextField,
   Button,
   Box,
   Typography,
@@ -110,12 +111,12 @@ export function PhoneVerificationDialog({
   const handleResend = () => void send(resendChannel(usedChannel), true);
   const handleSendSms = () => void send('sms', true);
 
-  const handleVerifyCode = async () => {
+  const handleVerifyCode = async (submittedCode: string = code) => {
     if (busyRef.current) return;
     busyRef.current = true;
     setInvalidCode(false);
     try {
-      const result = await verifyCode(phoneNumber, code);
+      const result = await verifyCode(phoneNumber, submittedCode);
       if (result.valid) {
         setStep('success');
         setTimeout(() => {
@@ -130,11 +131,6 @@ export function PhoneVerificationDialog({
     } finally {
       busyRef.current = false;
     }
-  };
-
-  const maskPhoneNumber = (phone: string): string => {
-    if (phone.length < 4) return phone;
-    return `***${phone.slice(-4)}`;
   };
 
   const errorInfo = error ? phoneVerifyErrorText(error.code) : null;
@@ -165,7 +161,7 @@ export function PhoneVerificationDialog({
                 )}
               </Typography>
               <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                {phoneNumber}
+                {formatOtpDestination(phoneNumber)}
               </Typography>
             </>
           )}
@@ -180,12 +176,20 @@ export function PhoneVerificationDialog({
                 )}
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {onWhatsApp
-                    ? t('profile.phoneVerifySentWhatsApp', 'We sent a code on WhatsApp to {{phone}}.', {
-                        phone: maskPhoneNumber(phoneNumber),
-                      })
-                    : t('profile.phoneVerifySentSms', 'We sent a code by text message to {{phone}}.', {
-                        phone: maskPhoneNumber(phoneNumber),
-                      })}
+                    ? t(
+                        'profile.phoneVerifySentWhatsApp',
+                        'We sent a code on WhatsApp to {{phone}}.',
+                        {
+                          phone: formatOtpDestination(phoneNumber),
+                        }
+                      )
+                    : t(
+                        'profile.phoneVerifySentSms',
+                        'We sent a code by text message to {{phone}}.',
+                        {
+                          phone: formatOtpDestination(phoneNumber),
+                        }
+                      )}
                 </Typography>
               </Stack>
               {fallbackUsed && (
@@ -197,17 +201,20 @@ export function PhoneVerificationDialog({
                 </Typography>
               )}
               <Typography variant="body2" color="text.secondary">
-                {t('profile.phoneVerifyEnterCode', 'Enter the 6-digit code.')}
+                {t('profile.phoneVerifyEnterCode', 'Enter the 4-digit code.')}
               </Typography>
-              <TextField
-                label={t('profile.phoneVerifyCodeLabel', 'Verification code')}
-                placeholder={t('profile.phoneVerifyCodePlaceholder', '6-digit code')}
+              <PinCodeFields
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                inputProps={{ maxLength: 6, inputMode: 'numeric' }}
-                fullWidth
+                onChange={(next) => {
+                  setCode(next);
+                  setInvalidCode(false);
+                }}
+                onComplete={(next) => void handleVerifyCode(next)}
+                length={4}
                 disabled={loading}
+                error={!!errorText}
                 autoFocus
+                autoCompleteOneTimeCode
               />
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
                 <Button
@@ -265,9 +272,9 @@ export function PhoneVerificationDialog({
         )}
         {step === 'code-entry' && (
           <Button
-            onClick={handleVerifyCode}
+            onClick={() => void handleVerifyCode()}
             variant="contained"
-            disabled={code.length !== 6 || loading}
+            disabled={code.length !== 4 || loading}
             startIcon={loading ? <CircularProgress size={20} /> : undefined}
           >
             {t('profile.phoneVerifySubmit', 'Verify')}

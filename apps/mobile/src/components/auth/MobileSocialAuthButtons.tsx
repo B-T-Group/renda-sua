@@ -1,4 +1,7 @@
 import type { CountryCode } from 'libphonenumber-js';
+import { OtpInput } from '../OtpInput';
+import { formatOtpDestination } from '../../utils/otpDestination';
+import { getEnv } from '../../config/auth0';
 import PhoneNumberInput from '../PhoneNumberInput';
 import {
   pickDefaultPhoneCountry,
@@ -117,6 +120,8 @@ export const MobileSocialAuthButtons: React.FC<
   const [linkChannel, setLinkChannel] = useState<'email' | 'sms'>('email');
   const [linkCodeSent, setLinkCodeSent] = useState(false);
   const [linkCode, setLinkCode] = useState('');
+  const linkConfirmRef = useRef(false);
+  const linkOtpLength = getEnv().auth0Config.otpLength;
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -334,17 +339,21 @@ export const MobileSocialAuthButtons: React.FC<
     }
   };
 
-  const handleConfirmLink = async () => {
+  const handleConfirmLink = async (submittedCode: string = linkCode) => {
+    if (linkConfirmRef.current) return;
     const token = linkState?.linkToken || finishState?.finishToken;
-    if (!token || linkCode.trim().length < 4) return;
+    if (!token || submittedCode.trim().length !== linkOtpLength) return;
+    linkConfirmRef.current = true;
     setError(null);
     setBusy(true);
-    const attempt = createSocialAttempt(() => void handleConfirmLink());
+    const attempt = createSocialAttempt(
+      () => void handleConfirmLink(submittedCode)
+    );
     attempt.show();
     try {
       const signedIn = await confirmSocialLinkOtp({
         token,
-        code: linkCode.trim(),
+        code: submittedCode.trim(),
         channel: manualLinkMode ? undefined : linkChannel,
         identifier: manualLinkMode ? manualIdentifier.trim() : undefined,
       });
@@ -354,6 +363,7 @@ export const MobileSocialAuthButtons: React.FC<
       attempt.hide();
       setError(e?.message || 'Invalid code');
     } finally {
+      linkConfirmRef.current = false;
       attempt.finish();
     }
   };
@@ -483,16 +493,27 @@ export const MobileSocialAuthButtons: React.FC<
         </Pressable>
       ) : (
         <>
-          <TextInput
-            style={styles.input}
-            placeholder={isFr ? 'Code à 4 chiffres' : '4-digit code'}
+          {manualLinkMode && manualIdentifier.trim() ? (
+            <Text style={styles.modalSub}>
+              {isFr ? 'Code envoyé à ' : 'Code sent to '}
+              {formatOtpDestination(manualIdentifier, countryCode)}
+            </Text>
+          ) : null}
+          <OtpInput
+            length={linkOtpLength}
             value={linkCode}
-            onChangeText={(v) => setLinkCode(v.replace(/\D/g, '').slice(0, 8))}
-            keyboardType="number-pad"
+            onChange={(v) => {
+              setLinkCode(v);
+              setError(null);
+            }}
+            onComplete={(v) => void handleConfirmLink(v)}
+            disabled={busy}
+            hasError={!!error}
+            autoFocus
           />
           <Pressable
             style={[styles.btn, styles.primaryBtn]}
-            disabled={busy || linkCode.length < 4}
+            disabled={busy || linkCode.length !== linkOtpLength}
             onPress={() => void handleConfirmLink()}
           >
             <Text style={styles.primaryLabel}>

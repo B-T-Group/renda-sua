@@ -19,7 +19,7 @@ const baseFlow = {
 };
 
 function typeCode(code: string) {
-  fireEvent.change(screen.getByLabelText('Digit 1'), { target: { value: code } });
+  fireEvent.change(screen.getByLabelText('Verification code, 4 digits'), { target: { value: code } });
 }
 
 describe('AuthGateCodeStep', () => {
@@ -45,7 +45,7 @@ describe('AuthGateCodeStep', () => {
       <AuthGateCodeStep flow={baseFlow} busy={false} error="That code isn’t right. Please try again." onClearError={jest.fn()} onBack={jest.fn()} onResend={jest.fn()} onVerify={onVerify} />
     );
     expect(onVerify).toHaveBeenCalledTimes(1);
-    expect((screen.getByLabelText('Digit 1') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Verification code, 4 digits') as HTMLInputElement).value).toBe('');
     expect(screen.getByText('That code isn’t right. Please try again.')).toBeTruthy();
   });
 

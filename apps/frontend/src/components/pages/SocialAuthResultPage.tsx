@@ -1,4 +1,7 @@
 import { isoToFlagEmoji } from '../../types/market';
+import { PinCodeFields } from '../common/PinCodeFields';
+import { formatOtpDestination } from '../../utils/otpDestination';
+import { getAuthOtpCodeLength } from '../../config/authConfig';
 import { activeSignupLanguage } from '../../utils/signupLanguage';
 import {
   Alert,
@@ -286,6 +289,8 @@ export const SocialAuthResultPage: React.FC = () => {
   );
   const [linkCodeSent, setLinkCodeSent] = useState(false);
   const [linkCode, setLinkCode] = useState('');
+  const linkConfirmRef = useRef(false);
+  const linkOtpLength = getAuthOtpCodeLength();
   const [manualLinkMode, setManualLinkMode] = useState(false);
   const [manualIdentifier, setManualIdentifier] = useState('');
 
@@ -454,6 +459,12 @@ export const SocialAuthResultPage: React.FC = () => {
 
   const handleConfirmLink = async (e: React.FormEvent) => {
     e.preventDefault();
+    return confirmLinkCode(linkCode.trim());
+  };
+
+  const confirmLinkCode = async (submittedCode: string) => {
+    if (linkConfirmRef.current || submittedCode.length !== linkOtpLength) return;
+    linkConfirmRef.current = true;
     setError(null);
     setSubmitting(true);
     webSocialSignIn.begin();
@@ -471,7 +482,7 @@ export const SocialAuthResultPage: React.FC = () => {
       const data = await redeemSocialOnce(flow, token, async () => {
         const response = await apiClient.post('/auth/social/link/confirm', {
           token,
-          code: linkCode.trim(),
+          code: submittedCode,
           channel: manualLinkMode ? undefined : linkChannel,
           identifier: manualLinkMode ? manualIdentifier.trim() : undefined,
         });
@@ -494,6 +505,7 @@ export const SocialAuthResultPage: React.FC = () => {
         );
       }
     } finally {
+      linkConfirmRef.current = false;
       if (mounted.current) setSubmitting(false);
     }
   };
@@ -660,20 +672,31 @@ export const SocialAuthResultPage: React.FC = () => {
               </Button>
             ) : (
               <>
-                <TextField
-                  label={isFr ? 'Code à 4 chiffres' : '4-digit code'}
+                {manualLinkMode && manualIdentifier.trim() ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {isFr ? 'Code envoyé à ' : 'Code sent to '}
+                    {formatOtpDestination(manualIdentifier, countryCode)}
+                  </Typography>
+                ) : null}
+                <PinCodeFields
+                  length={linkOtpLength}
                   value={linkCode}
-                  onChange={(e) => setLinkCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  inputProps={{ inputMode: 'numeric', maxLength: 8 }}
-                  fullWidth
+                  onChange={(v) => {
+                    setLinkCode(v);
+                    setError(null);
+                  }}
+                  onComplete={(v) => void confirmLinkCode(v)}
+                  disabled={submitting}
+                  error={!!error}
                   autoFocus
+                  autoCompleteOneTimeCode
                 />
                 <Button
                   type="submit"
                   variant="contained"
                   fullWidth
                   size="large"
-                  disabled={submitting || linkCode.length < 4}
+                  disabled={submitting || linkCode.length !== linkOtpLength}
                 >
                   {isFr ? 'Confirmer et associer' : 'Confirm & link account'}
                 </Button>

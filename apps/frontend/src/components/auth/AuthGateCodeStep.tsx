@@ -1,4 +1,5 @@
 import { Alert, Button, Stack, Typography } from '@mui/material';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PinCodeFields } from '../common/PinCodeFields';
@@ -51,8 +52,8 @@ const AuthGateCodeStep: React.FC<AuthGateCodeStepProps> = ({
   const isExpired = expiresMs <= 0;
   const destination =
     flow.channel === 'sms'
-      ? flow.maskedPhone || flow.phone_number
-      : flow.maskedEmail || flow.email;
+      ? formatOtpDestination(flow.phone_number || flow.maskedPhone)
+      : flow.email || flow.maskedEmail;
 
   const submit = useCallback(
     async (code: string) => {
@@ -99,7 +100,7 @@ const AuthGateCodeStep: React.FC<AuthGateCodeStepProps> = ({
         onChange={handleChange}
         length={otpLength}
         disabled={busy || isExpired}
-        error={wrong && !isExpired}
+        error={(wrong || !!error) && !isExpired}
         focusFirstToken={focusToken}
         autoFocus
         autoCompleteOneTimeCode
@@ -125,6 +126,14 @@ const AuthGateCodeStep: React.FC<AuthGateCodeStepProps> = ({
         </>
       ) : (
         <>
+          <Button
+            variant="contained"
+            size="large"
+            disabled={busy || otp.length !== otpLength}
+            onClick={() => void submit(otp)}
+          >
+            {t('auth.otp.verify', 'Verify')}
+          </Button>
           <Typography variant="body2" color="text.secondary" textAlign="center">
             {t('auth.otp.expiresIn', 'Expires in') + ` ${formatTimerMmSs(expiresMs)}`}
           </Typography>

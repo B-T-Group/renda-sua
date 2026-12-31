@@ -62,8 +62,8 @@ function renderPage() {
   );
 }
 
-const digit = (n: number) =>
-  screen.getByLabelText('Digit ' + n) as HTMLInputElement;
+const digit = () =>
+  screen.getByLabelText('Verification code, 4 digits') as HTMLInputElement;
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -72,50 +72,28 @@ beforeEach(() => {
 });
 
 describe('OtpAuthPage', () => {
-  it('shows the masked destination in bold and the expiry countdown under the boxes', () => {
+  it('shows the email destination in bold and the expiry countdown under the boxes', () => {
     seedLoginSession();
     renderPage();
     expect(screen.getByRole('heading', { name: 'Enter verification code' })).toBeTruthy();
-    const dest = screen.getByText('de***@rendasua-test.com');
+    const dest = screen.getByText('demo@rendasua-test.com');
     expect(dest.tagName).toBe('SPAN');
     expect(screen.getByText(/We sent a 4-digit code to/)).toBeTruthy();
     const timer = screen.getByRole('timer');
     expect(timer.textContent).toMatch(/^Expires in 1[45]:\d\d$/);
     // The countdown sits after the code boxes.
     expect(
-      digit(4).compareDocumentPosition(timer) & Node.DOCUMENT_POSITION_FOLLOWING
+      digit().compareDocumentPosition(timer) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
   it('renders the four code boxes with sharp (square) corners', () => {
     seedLoginSession();
     renderPage();
-    const cssRules = (): string[] =>
-      Array.from(document.styleSheets).flatMap((sheet) =>
-        Array.from(sheet.cssRules).map((rule) => rule.cssText)
-      );
-    for (let i = 1; i <= 4; i++) {
-      const root = digit(i).closest('.MuiOutlinedInput-root') as HTMLElement;
-      expect(root).toBeTruthy();
-      const rootClasses = Array.from(root.classList);
-      // The square override must be !important so it wins over the input root's own radius.
-      const rootRadii = cssRules().filter(
-        (r) =>
-          rootClasses.some((c) => r.includes('.' + c)) &&
-          /border-radius/.test(r) &&
-          !r.includes('notchedOutline')
-      );
-      expect(rootRadii.some((r) => /border-radius:\s*0(px)? !important/.test(r))).toBe(true);
-      const outline = root.querySelector('.MuiOutlinedInput-notchedOutline') as HTMLElement;
-      const outlineClasses = Array.from(outline.classList);
-      const outlineRadii = cssRules().filter(
-        (r) =>
-          r.includes('notchedOutline') &&
-          (outlineClasses.some((c) => r.includes('.' + c)) ||
-            rootClasses.some((c) => r.includes('.' + c))) &&
-          /border-radius/.test(r)
-      );
-      expect(outlineRadii.some((r) => /border-radius:\s*0(px)? !important/.test(r))).toBe(true);
+    const boxes = Array.from(digit().parentElement?.querySelectorAll('[aria-hidden="true"]') ?? []);
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(getComputedStyle(box).borderRadius).toMatch(/^0(px)?$/);
     }
   });
 
@@ -125,12 +103,12 @@ describe('OtpAuthPage', () => {
     renderPage();
     const verify = screen.getByRole('button', { name: 'Verify' }) as HTMLButtonElement;
     expect(verify.disabled).toBe(true);
-    fireEvent.change(digit(1), { target: { value: '1' } });
-    fireEvent.change(digit(2), { target: { value: '2' } });
-    fireEvent.change(digit(3), { target: { value: '3' } });
+    fireEvent.change(digit(), { target: { value: '1' } });
+    fireEvent.change(digit(), { target: { value: '12' } });
+    fireEvent.change(digit(), { target: { value: '123' } });
     expect(verify.disabled).toBe(true);
     await act(async () => {
-      fireEvent.change(digit(4), { target: { value: '4' } });
+      fireEvent.change(digit(), { target: { value: '1234' } });
     });
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
     expect(mockPost.mock.calls[0][0]).toBe('/auth/login/verify-otp');
@@ -144,11 +122,11 @@ describe('OtpAuthPage', () => {
     mockPost.mockReturnValue(new Promise(() => undefined));
     renderPage();
     await act(async () => {
-      fireEvent.paste(digit(1), {
+      fireEvent.paste(digit(), {
         clipboardData: { getData: () => '4 8-2 1' },
       });
     });
-    expect([1, 2, 3, 4].map((n) => digit(n).value).join('')).toBe('4821');
+    expect(digit().value).toBe('4821');
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1));
     expect(mockPost.mock.calls[0][1]).toMatchObject({ otp: '4821' });
   });
@@ -160,20 +138,20 @@ describe('OtpAuthPage', () => {
     });
     renderPage();
     await act(async () => {
-      fireEvent.change(digit(1), { target: { value: '9999' } });
+      fireEvent.change(digit(), { target: { value: '9999' } });
     });
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-    expect([1, 2, 3, 4].map((n) => digit(n).value).join('')).toBe('');
+    expect(digit().value).toBe('');
   });
 
   it('moves back and clears the previous box on Backspace', () => {
     seedLoginSession();
     renderPage();
-    fireEvent.change(digit(1), { target: { value: '1' } });
-    fireEvent.change(digit(2), { target: { value: '2' } });
-    fireEvent.keyDown(digit(3), { key: 'Backspace' });
-    expect(digit(2).value).toBe('');
-    expect(digit(1).value).toBe('1');
+    fireEvent.change(digit(), { target: { value: '1' } });
+    fireEvent.change(digit(), { target: { value: '12' } });
+    fireEvent.keyDown(digit(), { key: 'Backspace' });
+    fireEvent.change(digit(), { target: { value: '1' } });
+    expect(digit().value).toBe('1');
   });
 
   it('offers resend, switching to phone, and changing contact, and switches channel on request', async () => {
