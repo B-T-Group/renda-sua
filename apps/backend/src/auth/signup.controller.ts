@@ -345,7 +345,15 @@ export class SignupController {
       };
     }
     const isBiz = draft.persona === 'business';
-    const activities = isBiz ? draft.activities ?? ['store'] : undefined;
+    const isAccountFirstBiz =
+      isBiz && !draft.businessName?.trim() && !draft.storeLocation;
+    const activities = isBiz
+      ? isAccountFirstBiz
+        ? draft.activities?.length
+          ? draft.activities
+          : undefined
+        : draft.activities ?? ['store']
+      : undefined;
     const ua = req.headers?.['user-agent'];
     const result = await this.signupService.finishSignupAccount(
       {
@@ -357,7 +365,9 @@ export class SignupController {
         personas: [draft.persona],
         country: draft.country,
         profile: {
-          ...(isBiz && draft.businessName ? { name: draft.businessName } : {}),
+          ...(isBiz
+            ? { name: isAccountFirstBiz ? '' : draft.businessName || '' }
+            : {}),
           ...(isBiz && activities
             ? {
                 main_interest: mainInterestFromActivities(activities),
@@ -367,7 +377,7 @@ export class SignupController {
           ...(draft.persona === 'agent'
             ? {
                 vehicle_type_id: 'other',
-                agent_focus: draft.agentFocus || 'both',
+                ...(draft.agentFocus ? { agent_focus: draft.agentFocus } : {}),
               }
             : {}),
         },
