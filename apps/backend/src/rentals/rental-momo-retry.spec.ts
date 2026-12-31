@@ -174,4 +174,22 @@ describe('resumeRentalMomoTransaction', () => {
       send: true,
     });
   });
+
+  it('does not send another prompt while a live collect is still fresh', async () => {
+    const live = {
+      id: 'tx-live',
+      reference: 'clive',
+      status: 'pending',
+      transaction_id: 'feda-live',
+      created_at: new Date().toISOString(),
+      provider: 'fedapay',
+    };
+    const svc = serviceWith(live);
+    const opened = await svc.resumeRentalMomoTransaction(data);
+    expect(opened).toEqual({ tx: live, send: false });
+    expect(
+      svc.mobilePaymentsDatabaseService.updateTransactionIfStatus
+    ).not.toHaveBeenCalled();
+    expect(svc.mobilePaymentsDatabaseService.createTransaction).not.toHaveBeenCalled();
+  });
 });

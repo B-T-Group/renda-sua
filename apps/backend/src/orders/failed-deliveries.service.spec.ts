@@ -161,6 +161,60 @@ describe('FailedDeliveriesService item-fault restore', () => {
   });
 });
 
+describe('FailedDeliveriesService location scope', () => {
+  it('lists failed deliveries for one assigned location', async () => {
+    const { service, executeQuery } = createService();
+    executeQuery.mockResolvedValue({ failed_deliveries: [] });
+
+    await service.getFailedDeliveriesForLocation('biz-1', 'loc-1', {
+      status: 'pending',
+    });
+
+    const [query, variables] = executeQuery.mock.calls[0];
+    expect(String(query)).toContain('business_location_id: {_eq: $locationId}');
+    expect(variables).toMatchObject({
+      businessId: 'biz-1',
+      locationId: 'loc-1',
+      status: 'pending',
+    });
+  });
+
+  it('hides a failed delivery from another assigned location', async () => {
+    const { service, executeQuery } = createService();
+    executeQuery.mockResolvedValue({
+      failed_deliveries: [
+        failedDeliveryRow({ business_location_id: 'loc-other' }),
+      ],
+    });
+
+    await expect(
+      service.getFailedDeliveryForActor('order-1', {
+        userId: 'delegate-1',
+        businessId: 'biz-1',
+        locationId: 'loc-1',
+      })
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('does not resolve a failed delivery from another assigned location', async () => {
+    const { service, executeQuery, executeMutation } = createService();
+    executeQuery.mockResolvedValue({
+      failed_deliveries: [
+        failedDeliveryRow({ business_location_id: 'loc-other' }),
+      ],
+    });
+
+    await expect(
+      service.resolveFailedDelivery(
+        'order-1',
+        { resolution_type: 'item_fault', outcome: 'Returned' },
+        { userId: 'delegate-1', businessId: 'biz-1', locationId: 'loc-1' }
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+});
+
 describe('FailedDeliveriesService client-fault fee', () => {
   // items after discounts 1000 (total 1500 = 1000 + delivery 400 + 100, no tax) => 30% = 300
   const FEE = 300;

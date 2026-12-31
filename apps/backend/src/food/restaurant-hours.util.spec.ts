@@ -1,9 +1,11 @@
 import {
   commonFoodSlots,
+  customSlotsConflict,
   customSlotsFitLocation,
   effectiveRestaurantSlots,
   intersectFoodSlots,
   operatingHoursToFoodSlots,
+  parseFoodTimeToMinutes,
   restaurantHoursBlockOrders,
   restaurantHoursUsable,
 } from './restaurant-hours.util';
@@ -106,5 +108,56 @@ describe('restaurant hours', () => {
         [{ day_of_week: 1, start_time: '13:00', end_time: '17:00' }]
       )
     ).toEqual([]);
+  });
+
+  it('blocks a confirmed restaurant whose hours are no longer usable', () => {
+    expect(
+      restaurantHoursBlockOrders({
+        ...CONFIRMED,
+        operating_hours: { monday: { open: '09:00' } },
+      })
+    ).toBe(true);
+    expect(restaurantHoursUsable({ monday: { closed: true } })).toBe(false);
+  });
+
+  it('treats 24:00 as the end of the day', () => {
+    expect(parseFoodTimeToMinutes('24:00')).toBe(24 * 60);
+    expect(parseFoodTimeToMinutes('24:00:00')).toBe(24 * 60);
+    expect(parseFoodTimeToMinutes('23:59')).toBe(23 * 60 + 59);
+  });
+
+  it('intersects an overnight custom window with overnight restaurant hours', () => {
+    const overnightHours = {
+      ...WEEKDAY_HOURS,
+      friday: { open: '18:00', close: '02:00' },
+    };
+    const lateCoffee = [
+      { day_of_week: 5, start_time: '20:00', end_time: '01:00' },
+    ];
+    expect(
+      effectiveRestaurantSlots(lateCoffee, {
+        ...CONFIRMED,
+        operating_hours: overnightHours,
+      })
+    ).toEqual([
+      { day_of_week: 5, start_time: '20:00', end_time: '24:00' },
+      { day_of_week: 6, start_time: '00:00', end_time: '01:00' },
+    ]);
+    expect(
+      customSlotsFitLocation(
+        [{ day_of_week: 5, start_time: '17:00', end_time: '01:00' }],
+        overnightHours
+      )
+    ).toBe(false);
+  });
+
+  it('flags a saved custom window that no longer fits shortened hours', () => {
+    expect(customSlotsConflict([], WEEKDAY_HOURS)).toBe(false);
+    expect(
+      customSlotsConflict(
+        [{ day_of_week: 1, start_time: '09:00', end_time: '12:00' }],
+        { ...WEEKDAY_HOURS, monday: { open: '13:00', close: '17:00' } }
+      )
+    ).toBe(true);
   });
 });
