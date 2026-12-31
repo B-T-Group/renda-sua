@@ -111,7 +111,7 @@ function throwApiError(
   status: number,
   statusText: string,
   text: string,
-  headers?: Headers
+  headers?: { get(name: string): string | null }
 ): never {
   const errorBody = extractApiErrorBody(text);
   const errorMessage = errorBody.message ?? `API ${status}: ${statusText}`;
