@@ -100,6 +100,25 @@ function shouldSkipGlobalLoadingForUrl(url: string | undefined): boolean {
   return false;
 }
 
+// Compatibility with API deployments that returned 401 for authorization errors.
+const LEGACY_AUTHORIZATION_DENIALS = new Set([
+  'Access denied. Required privileges missing.',
+  'Access denied. Admin privileges required.',
+  'Persona is not enabled for this account',
+  'Active persona does not match an enabled profile for this account',
+  'JWT default role is not in allowed roles',
+  'No persona profiles found for this user',
+]);
+
+function responseErrorMessage(error: AxiosError): string | undefined {
+  const data = error.response?.data;
+  if (data && typeof data === 'object' && 'message' in data) {
+    const message = (data as { message?: unknown }).message;
+    return typeof message === 'string' ? message : undefined;
+  }
+  return undefined;
+}
+
 export const useApiClient = (): AxiosInstance => {
   const { isAuthenticated, getAccessToken, logout } = useSessionAuth();
 
@@ -186,10 +205,29 @@ export const useApiClient = (): AxiosInstance => {
           dispatchPhoneNumberRequired(phoneRequired.action);
         }
 
+        const status = error.response?.status;
+        const message = responseErrorMessage(error);
+        // A missing persona or permission is not an invalid session.
+        if (
+          status === 401 &&
+          isAuthenticated &&
+          message !== undefined &&
+          LEGACY_AUTHORIZATION_DENIALS.has(message)
+        ) {
+          return Promise.reject(error);
+        }
+        // A stale token may gain its persona role after one refresh.
+        const missingPersonaRole =
+          (status === 401 || status === 403) &&
+          message === 'Missing or invalid x-hasura-default-role in JWT';
+
         // Handle 401 Unauthorized errors (only for authenticated users)
-        if (error.response?.status === 401 && isAuthenticated) {
+        if ((status === 401 || missingPersonaRole) && isAuthenticated) {
           const originalRequest = error.config as (typeof error.config & { _retriedAfterRefresh?: boolean }) | undefined;
           if (originalRequest?._retriedAfterRefresh) {
+            if (missingPersonaRole) {
+              return Promise.reject(error);
+            }
             console.error('Request still unauthorized after one token refresh');
             await logout({ reason: 'expired' });
             return Promise.reject(error);

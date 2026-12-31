@@ -648,7 +648,13 @@ export const UserProfileProvider: React.FC<UserProfileProviderProps> = ({
         await apiClient.post('/users/me/active-context', context);
       } catch (e: any) {
         // Flag off or older backend: fall back to persona endpoint.
-        if (context.kind === 'persona' && context.persona) {
+        // Do not repeat a request that was rejected for authentication or access.
+        const status = e?.response?.status;
+        if (
+          context.kind === 'persona' &&
+          context.persona &&
+          (status === 404 || status === 405)
+        ) {
           await apiClient.post('/users/me/active-persona', {
             persona: context.persona,
           });
