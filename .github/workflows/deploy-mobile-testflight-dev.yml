@@ -126,4 +126,5 @@ jobs:
             echo "::error::build id must be an EAS build UUID."
             exit 1
           fi
-          eas submit --platform ios --profile testflight-dev --id "$BUILD_ID" --non-interactive
+          eas submit --platform ios --profile testflight-dev --id "$BUILD_ID" --non-interactive \
+            --what-to-test "DEV backend build (dev.api.rendasua.com). For internal testing only. Do NOT submit for App Store review."
