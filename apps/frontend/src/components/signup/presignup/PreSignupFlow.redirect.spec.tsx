@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  applyServerSignupDraft,
   completeManualSignupDraft,
+  fetchBusinessOnboardingStatus,
   identifyManualSignup,
   verifyExistingLoginOtp,
   verifyManualSignupCode,
@@ -46,6 +46,12 @@ jest.mock('../../../utils/signupDraftApi', () => ({
   applyServerSignupDraft: jest.fn().mockResolvedValue({ success: true }),
   completeManualSignupDraft: jest.fn().mockResolvedValue({ success: true }),
   deleteServerSignupDraft: jest.fn().mockResolvedValue(undefined),
+  fetchBusinessOnboardingStatus: jest.fn().mockResolvedValue({
+    hasBusiness: true,
+    hasLocations: true,
+    onboardingRequired: false,
+    nextStep: 'done',
+  }),
   identifyManualSignup: jest.fn(),
   saveServerSignupDraft: jest.fn().mockResolvedValue({ draftId: 'draft-1' }),
   verifyExistingLoginOtp: jest.fn().mockResolvedValue({ success: true }),
@@ -54,7 +60,7 @@ jest.mock('../../../utils/signupDraftApi', () => ({
 
 function Where() {
   const location = useLocation();
-  return <div data-testid="where">{location.pathname}</div>;
+  return <div data-testid="where">{location.pathname + location.search}</div>;
 }
 
 function start(existing: boolean, role: 'business' | 'client' = 'business') {
@@ -72,8 +78,8 @@ function start(existing: boolean, role: 'business' | 'client' = 'business') {
               initialStage="account"
               initialChoice={{
                 role,
-                activities: role === 'business' ? ['store'] : [],
-                businessName: role === 'business' ? 'Baba' : '',
+                activities: [],
+                businessName: '',
                 referralCode: '',
                 country: 'CA',
                 acceptedTerms: true,
@@ -82,7 +88,8 @@ function start(existing: boolean, role: 'business' | 'client' = 'business') {
             />
           }
         />
-        <Route path="/app" element={<div data-testid="where">/app</div>} />
+        <Route path="/onboarding/business" element={<Where />} />
+        <Route path="/app" element={<Where />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>
@@ -101,7 +108,7 @@ async function submitCode() {
   fireEvent.click(screen.getByTestId('presignup-manual-verify-code'));
 }
 
-describe('PreSignupFlow manual signup redirects', () => {
+describe('PreSignupFlow manual signup redirects (account-first)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     localStorage.clear();
@@ -109,39 +116,58 @@ describe('PreSignupFlow manual signup redirects', () => {
     window.scrollTo = jest.fn();
   });
 
-  it.each(['business', 'client'] as const)(
-    'opens the app after creating a %s account with an email code',
-    async (role) => {
-      start(false, role);
-      await submitCode();
-      expect(verifyManualSignupCode).toHaveBeenCalledWith(
-        'attempt-1',
-        '123456'
-      );
-      fireEvent.change(
-        await screen.findByTestId('presignup-manual-first-name'),
-        { target: { value: 'Sam' } }
-      );
-      fireEvent.change(screen.getByTestId('presignup-manual-last-name'), {
-        target: { value: 'B' },
-      });
-      fireEvent.click(screen.getByTestId('presignup-manual-finish'));
-      expect((await screen.findByTestId('where')).textContent).toBe('/app');
-      expect(completeManualSignupDraft).toHaveBeenCalledWith(
-        expect.objectContaining({ flowId: 'flow-1', draftId: 'draft-1' })
-      );
-    }
-  );
-
-  it('opens the app after adding the business to an existing account', async () => {
-    start(true);
+  it('routes a newly created business account to /onboarding/business', async () => {
+    start(false, 'business');
     await submitCode();
-    const confirm = await screen.findByTestId('presignup-add-business-confirm');
-    expect(verifyExistingLoginOtp).toHaveBeenCalled();
-    fireEvent.click(confirm);
-    await waitFor(() =>
-      expect(screen.getByTestId('where').textContent).toBe('/app')
+    expect(verifyManualSignupCode).toHaveBeenCalledWith('attempt-1', '123456');
+    fireEvent.change(await screen.findByTestId('presignup-manual-first-name'), {
+      target: { value: 'Sam' },
+    });
+    fireEvent.change(screen.getByTestId('presignup-manual-last-name'), {
+      target: { value: 'B' },
+    });
+    fireEvent.click(screen.getByTestId('presignup-manual-finish'));
+    expect((await screen.findByTestId('where')).textContent).toBe('/onboarding/business');
+    expect(completeManualSignupDraft).toHaveBeenCalledWith(
+      expect.objectContaining({ flowId: 'flow-1', draftId: 'draft-1' })
     );
-    expect(applyServerSignupDraft).toHaveBeenCalledWith(null, 'draft-1');
+  });
+
+  it('routes a newly created client account to /app', async () => {
+    start(false, 'client');
+    await submitCode();
+    fireEvent.change(await screen.findByTestId('presignup-manual-first-name'), {
+      target: { value: 'Sam' },
+    });
+    fireEvent.change(screen.getByTestId('presignup-manual-last-name'), {
+      target: { value: 'B' },
+    });
+    fireEvent.click(screen.getByTestId('presignup-manual-finish'));
+    expect((await screen.findByTestId('where')).textContent).toBe('/app');
+  });
+
+  it('routes an existing business account to /app?welcome_back=1', async () => {
+    (fetchBusinessOnboardingStatus as jest.Mock).mockResolvedValueOnce({
+      hasBusiness: true,
+      hasLocations: true,
+      onboardingRequired: false,
+      nextStep: 'done',
+    });
+    start(true, 'business');
+    await submitCode();
+    expect(verifyExistingLoginOtp).toHaveBeenCalled();
+    expect((await screen.findByTestId('where')).textContent).toBe('/app?welcome_back=1');
+  });
+
+  it('routes an existing non-business account signing up as business to /onboarding/business', async () => {
+    (fetchBusinessOnboardingStatus as jest.Mock).mockResolvedValueOnce({
+      hasBusiness: false,
+      hasLocations: false,
+      onboardingRequired: false,
+      nextStep: 'activities',
+    });
+    start(true, 'business');
+    await submitCode();
+    expect((await screen.findByTestId('where')).textContent).toBe('/onboarding/business');
   });
 });

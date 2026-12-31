@@ -47,8 +47,21 @@ export interface ServerSignupDraft {
   updatedAt: number;
 }
 
+export interface StoreSetupLocationSummary {
+  locationId: string;
+  locationName: string;
+  isRestaurant: boolean;
+  isPrimary: boolean;
+  completed: boolean;
+  needsRestaurantChoice: boolean;
+  commissionPricingMode: CommissionPricingMode;
+  hoursConfirmed: boolean;
+}
+
 export interface StoreSetupStatus {
   completed: boolean;
+  hasLocations?: boolean;
+  missingLocation?: boolean;
   locationId: string | null;
   locationName: string | null;
   needsRestaurantChoice: boolean;
@@ -57,6 +70,42 @@ export interface StoreSetupStatus {
   hoursConfirmed: boolean;
   signupActivities: string[] | null;
   country: string | null;
+  locations?: StoreSetupLocationSummary[];
+}
+
+export type BusinessOnboardingStep = 'activities' | 'name' | 'address' | 'done';
+
+export interface OnboardingLocationSummary {
+  id: string;
+  name: string;
+  isRestaurant: boolean;
+  isPrimary: boolean;
+  storeSetupCompleted: boolean;
+  hoursConfirmed: boolean;
+  commissionPricingMode: string;
+  address: {
+    id: string;
+    street: string;
+    city: string;
+    region: string;
+    postalCode: string;
+    country: string;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
+}
+
+export interface BusinessOnboardingStatus {
+  hasBusiness: boolean;
+  businessId: string | null;
+  businessName: string;
+  activities: BusinessActivity[];
+  hasDualLocations: boolean;
+  country: string | null;
+  hasLocations: boolean;
+  locations: OnboardingLocationSummary[];
+  nextStep: BusinessOnboardingStep;
+  onboardingRequired: boolean;
 }
 
 const apiBase = () => environment.apiUrl.replace(/\/$/, '');
@@ -200,11 +249,92 @@ export async function completeStoreSetup(
     is_restaurant?: boolean;
     commission_pricing_mode: CommissionPricingMode;
     operating_hours: OperatingHours;
+    copyToLocationIds?: string[];
   }
 ) {
   const { data } = await apiClient.post(
     `/business-items/locations/${encodeURIComponent(locationId)}/complete-store-setup`,
     body
   );
+  return data;
+}
+
+export async function fetchBusinessOnboardingStatus(
+  apiClient: AxiosInstance | null
+): Promise<BusinessOnboardingStatus> {
+  if (!apiClient) {
+    return jsonRequest<BusinessOnboardingStatus>('/businesses/me/onboarding/status', {
+      method: 'GET',
+    });
+  }
+  const { data } = await apiClient.get<BusinessOnboardingStatus>(
+    '/businesses/me/onboarding/status'
+  );
+  return data;
+}
+
+export async function saveBusinessOnboardingActivities(
+  apiClient: AxiosInstance | null,
+  body: { activities: BusinessActivity[]; referralCode?: string }
+): Promise<{
+  success: true;
+  businessId: string;
+  activities: BusinessActivity[];
+  hasDualLocations: boolean;
+}> {
+  if (!apiClient) {
+    return jsonRequest('/businesses/me/onboarding/activities', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+  const { data } = await apiClient.post('/businesses/me/onboarding/activities', body);
+  return data;
+}
+
+export async function saveBusinessOnboardingName(
+  apiClient: AxiosInstance | null,
+  body: { name: string }
+): Promise<{
+  success: true;
+  businessId: string;
+  businessName: string;
+  hasDualLocations: boolean;
+}> {
+  if (!apiClient) {
+    return jsonRequest('/businesses/me/onboarding/name', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+  const { data } = await apiClient.post('/businesses/me/onboarding/name', body);
+  return data;
+}
+
+export async function saveBusinessOnboardingAddress(
+  apiClient: AxiosInstance | null,
+  body: {
+    country: string;
+    street: string;
+    city: string;
+    region: string;
+    postal_code?: string;
+    latitude?: number;
+    longitude?: number;
+    name?: string;
+  }
+): Promise<{
+  success: true;
+  alreadyCreated: boolean;
+  businessId: string;
+  locations: OnboardingLocationSummary[];
+}> {
+  if (!apiClient) {
+    return jsonRequest('/businesses/me/onboarding/address', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  }
+  const { data } = await apiClient.post('/businesses/me/onboarding/address', body);
   return data;
 }
