@@ -71,6 +71,23 @@ export function MarketProvider({ children }: { children: ReactNode }) {
     setHydrated(true);
   }, [supportedIsos, countriesLoading]);
 
+  // Record a supported detected country even if the default market was stored
+  // but the hydration render has not yet attached the listener below.
+  useEffect(() => {
+    if (countriesLoading || mode !== 'AUTO') return undefined;
+    const onDetected = (event: Event) => {
+      const stored = readStoredMarket();
+      const code = (event as CustomEvent<string>).detail?.toUpperCase();
+      if (stored?.mode === 'AUTO' && code && supportedIsos.includes(code)) {
+        writeStoredMarket({ countryCode: code, stateCode: null, mode: 'AUTO' });
+        setCountryCode(code);
+        setStateCode(null);
+      }
+    };
+    window.addEventListener(DETECTED_COUNTRY_EVENT, onDetected);
+    return () => window.removeEventListener(DETECTED_COUNTRY_EVENT, onDetected);
+  }, [countriesLoading, mode, supportedIsos]);
+
   useEffect(() => {
     if (!hydrated || mode !== 'AUTO') return;
     const onDetected = (event: Event) => {

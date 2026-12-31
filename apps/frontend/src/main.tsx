@@ -27,6 +27,8 @@ import { authorizationParamsWithActivePersona } from './utils/activePersonaStora
 import { CartProvider } from './contexts/CartContext';
 import { LoadingProvider } from './contexts/LoadingContext';
 import { MarketProvider } from './contexts/MarketContext';
+import { expectCountryDetection } from './utils/countryDetectionReady';
+import { readBootstrapCountryCode } from './utils/marketStorage';
 import { AuthGateProvider } from './contexts/AuthGateContext';
 import { restoreSwitchAccountRoute } from './utils/logoutNavigation';
 import { SessionAuthProvider } from './contexts/SessionAuthContext';
@@ -107,6 +109,13 @@ async function bootstrap() {
   const root = ReactDOM.createRoot(
     document.getElementById('root') as HTMLElement
   );
+  // Capture first visits before MarketProvider stores its default market.
+  // Providers outside <App /> also load client flags.
+  try {
+    if (!readBootstrapCountryCode()) expectCountryDetection();
+  } catch {
+    // Storage can be unavailable; client flags then use the default market.
+  }
   root.render(
     <StrictMode>
       <ThemeProvider theme={theme}>

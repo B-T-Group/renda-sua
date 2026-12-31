@@ -1,5 +1,11 @@
 import { act, render } from '@testing-library/react';
 import {
+  __resetCountryDetectionReady,
+  COUNTRY_DETECTION_WAIT_MS,
+  expectCountryDetection,
+  finishCountryDetection,
+} from '../utils/countryDetectionReady';
+import {
   CLIENT_FLAGS_WAIT_MS,
   __resetClientFlagsCache,
   useClientFlags,
@@ -40,19 +46,39 @@ beforeEach(() => {
   mockCountry = 'CM';
   jest.useFakeTimers();
   __resetClientFlagsCache();
+  __resetCountryDetectionReady();
   mockGet.mockReset();
 });
 afterEach(() => jest.useRealTimers());
 
 describe('useClientFlags', () => {
-  it('makes one request when the market stores its default country after the first mount', async () => {
+  it('waits for first-visit country detection and makes one request for the detected country', async () => {
     mockCountry = null;
+    expectCountryDetection();
     mockGet.mockResolvedValue(flagsResponse(true));
     const seen: Record<string, Seen> = {};
     render(<Probe id="first" seen={seen} />);
+    // MarketProvider stores its default while detection is still running.
     mockCountry = 'CM';
     render(<Probe id="second" seen={seen} />);
-    await act(async () => undefined);
+    expect(mockGet).not.toHaveBeenCalled();
+    mockCountry = 'CA';
+    await act(async () => finishCountryDetection());
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet).toHaveBeenCalledWith('/app-config/client-flags?country=CA');
+    expect(seen.first.launcher).toBe(true);
+    expect(seen.second.launcher).toBe(true);
+  });
+
+  it('uses the default market country if first-visit detection takes too long', async () => {
+    mockCountry = null;
+    expectCountryDetection();
+    mockGet.mockResolvedValue(flagsResponse(true));
+    const seen: Record<string, Seen> = {};
+    render(<Probe id="first" seen={seen} />);
+    await act(async () => {
+      jest.advanceTimersByTime(COUNTRY_DETECTION_WAIT_MS);
+    });
     expect(mockGet).toHaveBeenCalledTimes(1);
     expect(mockGet).toHaveBeenCalledWith('/app-config/client-flags?country=CM');
   });
