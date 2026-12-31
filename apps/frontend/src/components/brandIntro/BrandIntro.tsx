@@ -4,12 +4,13 @@ import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import TwoWheeler from '@mui/icons-material/TwoWheeler';
 import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material';
-import React, { useLayoutEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { WelcomeStoryCarousel } from './WelcomeStoryCarousel';
 import LanguageSwitcher from '../common/LanguageSwitcher';
 import { swiftRadius } from '../../theme/themeUtils';
 import { BRAND_INTRO_WHO, type BrandIntroAudience } from './brandIntroSlides';
+import { isFirstVisitWelcome, markFirstVisitWelcomeSeen } from './firstVisitWelcome';
 
 type Props = {
   onSelectAudience: (audience: BrandIntroAudience) => void;
@@ -104,6 +105,10 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
   const { t, i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const slide = BRAND_INTRO_WHO;
+  const [firstVisit] = useState(isFirstVisitWelcome);
+  useEffect(() => {
+    if (firstVisit) markFirstVisitWelcomeSeen();
+  }, [firstVisit]);
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -136,7 +141,7 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
               <ArrowBack />
             </IconButton>
           ) : null}
-          <LanguageSwitcher />
+          <LanguageSwitcher emphasized={firstVisit} />
         </Box>
         {!onBack ? (
           <Button onClick={onLogin} sx={{ textTransform: 'none', fontWeight: 700 }} data-testid="brand-intro-login">
@@ -174,7 +179,11 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
               [SHORT]: { fontSize: 24 },
             }}
           >
-            {t(slide.titleKey, slide.title)}
+            {firstVisit
+              ? isFr
+                ? t('brandIntro.who.firstLaunchTitle', 'Bienvenue sur Rendasua')
+                : t('brandIntro.who.firstLaunchTitle', 'Welcome to Rendasua')
+              : t(slide.titleKey, slide.title)}
           </Typography>
           <Box sx={{ width: 56, height: 5, borderRadius: 3, bgcolor: 'accent.main', mt: 1.5, [SHORT]: { mt: 1 } }} />
         </Box>

@@ -9,9 +9,11 @@ import { brandTokens } from '../../theme/brandTokens';
 interface LanguageSwitcherProps {
   /** Use light colors for use on a dark header */
   inverted?: boolean;
+  /** Mild emphasis on the first welcome screen. */
+  emphasized?: boolean;
 }
 
-const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted }) => {
+const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted, emphasized = false }) => {
   const { i18n } = useTranslation();
   const apiClient = useApiClient();
   const { profile, refetch } = useUserProfileContext();
@@ -61,6 +63,7 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted }) => {
     <Box>
       <Button
         onClick={handleClick}
+        data-emphasized={emphasized ? 'true' : undefined}
         startIcon={<Language />}
         sx={{
           color: inverted
@@ -69,6 +72,13 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted }) => {
           textTransform: 'none',
           px: 1.5,
           minWidth: 0,
+          ...(emphasized
+            ? {
+                border: '2px solid #F5B91E',
+                borderRadius: 999,
+                backgroundColor: 'rgba(245, 185, 30, 0.12)',
+              }
+            : {}),
           '&:hover': {
             backgroundColor: inverted ? 'rgba(255, 255, 255, 0.08)' : 'rgba(30, 64, 175, 0.1)',
           },
@@ -80,7 +90,7 @@ const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ inverted }) => {
             color: inverted
             ? brandTokens.primary.contrastText
             : brandTokens.primary.main,
-            fontWeight: 500,
+            fontWeight: emphasized ? 700 : 500,
           }}
         >
           {getCurrentLanguageName()}
