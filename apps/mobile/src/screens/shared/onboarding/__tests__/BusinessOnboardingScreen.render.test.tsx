@@ -202,6 +202,15 @@ describe('BusinessOnboardingScreen (account-first)', () => {
 
     await fireEvent.press(getByTestId('onboarding-activity-store'));
     await fireEvent.press(getByTestId('onboarding-activity-restaurant'));
+    for (const id of ['store', 'restaurant']) {
+      const card = getByTestId('onboarding-activity-' + id);
+      expect(card.props.accessibilityRole).toBe('checkbox');
+      expect(card.props.accessibilityState.checked).toBe(true);
+    }
+    expect(
+      getByTestId('onboarding-activity-rentals').props.accessibilityState.checked
+    ).toBe(false);
+    expect(getByText('You can change this later from home.')).toBeTruthy();
     await fireEvent.press(getByTestId('business-onboarding-activities-next'));
 
     await waitFor(() => expect(getByTestId('business-onboarding-step-name')).toBeTruthy());

@@ -11,6 +11,8 @@ import type { DashboardAggregates } from '../types/business/dashboard';
 import type { MeResponse, MeUser } from '../types/me';
 import type { BusinessVerificationStatus } from '../services/businessVerificationApi';
 import type { AgentContractStatus } from '../services/agentContractApi';
+import { mainInterestFromOnboardingActivities } from './businessHomeMode';
+import type { BusinessFocus } from '../types/businessFocus';
 
 export type CacheEntry<T> = { value: T; updatedAt: number };
 
@@ -55,12 +57,70 @@ export function setDashboardAggregatesCache(value: DashboardAggregates): void {
   aggregatesCache = { value, updatedAt: Date.now() };
 }
 
+/**
+ * Onboarding changes the business after the optional phone prompt may already
+ * have cached /users/me. Keep the derived interest so no stale profile asks
+ * the business again what it does.
+ */
+let profileEpoch = 0;
+let onboardingFocus: {
+  businessId: string;
+  mainInterest: BusinessFocus;
+  confirmedAt: string;
+  userId?: string;
+} | null = null;
+
+export function getProfileMeEpoch(): number {
+  return profileEpoch;
+}
+
+export function applyOnboardingFocusToProfile(me: MeUser): MeUser {
+  const known = onboardingFocus;
+  if (!known || !me?.business) return me;
+  if (known.userId && known.userId !== me.id) return me;
+  if (
+    (me.business.id && me.business.id !== known.businessId) ||
+    me.business.main_interest_confirmed_at !== null
+  ) {
+    return me;
+  }
+  return {
+    ...me,
+    business: {
+      ...me.business,
+      main_interest: known.mainInterest,
+      main_interest_confirmed_at: known.confirmedAt,
+    },
+  };
+}
+
+export function recordBusinessOnboardingFocus(
+  businessId: string,
+  activities: readonly string[]
+): void {
+  if (!businessId || activities.length === 0) return;
+  profileEpoch += 1;
+  inflight.delete(DASHBOARD_CACHE_KEYS.profileMe);
+  onboardingFocus = {
+    businessId,
+    mainInterest: mainInterestFromOnboardingActivities(activities),
+    confirmedAt: new Date().toISOString(),
+    userId: profileCache?.value.me.id ?? onboardingFocus?.userId,
+  };
+  // Home loads the full profile; do not paint the pre-onboarding one.
+  profileCache = null;
+}
+
 export function getProfileMeCache(): CacheEntry<ProfileMeCache> | null {
   return profileCache;
 }
 
 export function setProfileMeCache(value: ProfileMeCache): void {
-  profileCache = { value, updatedAt: Date.now() };
+  const me = applyOnboardingFocusToProfile(value.me);
+  profileCache = {
+    value: me === value.me ? value : { ...value, me },
+    updatedAt: Date.now(),
+  };
 }
 
 export function getVerificationStatusCache(): CacheEntry<BusinessVerificationStatus> | null {
@@ -148,6 +208,8 @@ export function subscribeVerificationStatusOutdated(listener: () => void): () =>
 }
 
 export function clearDashboardDataCache(): void {
+  onboardingFocus = null;
+  profileEpoch += 1;
   verificationOutdated = false;
   generation += 1;
   aggregatesCache = null;
