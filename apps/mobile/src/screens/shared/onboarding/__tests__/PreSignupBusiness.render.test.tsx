@@ -1,3 +1,12 @@
+jest.mock('../../../../stores/RootStore', () => ({
+  useStore: () => ({
+    auth: {
+      applySocialSessionTokens: jest.fn(),
+      startBusinessOnboarding: jest.fn(),
+      setWelcomeBackNotice: jest.fn(),
+    },
+  }),
+}));
 jest.mock('expo-location', () => ({
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied' },
   Accuracy: { Balanced: 3 },
@@ -107,7 +116,7 @@ function assertColors() {
 }
 
 describe('Business pre-signup', () => {
-  it('renders every business step with valid native colors', async () => {
+  it('renders the account-first business step with valid native colors', async () => {
     await wrap(
       <PreSignupFlowScreen
         role="business"
@@ -116,39 +125,14 @@ describe('Business pre-signup', () => {
         onLogin={jest.fn()}
       />
     );
-    expect(screen.getByText('What do you offer?')).toBeTruthy();
-    assertColors();
-
-    await fireEvent.press(screen.getByTestId('presignup-activity-store'));
-    await fireEvent.press(screen.getByTestId('presignup-activities-continue'));
-    expect(screen.getByText('What is your business name?')).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId('signup-country-select'));
-    await fireEvent.press(screen.getByTestId('signup-country-CM'));
-
-    await fireEvent.changeText(
-      screen.getByTestId('presignup-business-name-input'),
-      'Chez Mama'
-    );
-    await fireEvent.press(screen.getByTestId('presignup-name-continue'));
-    expect(screen.getByText('Where is your store?')).toBeTruthy();
-
-    await fireEvent.changeText(
-      screen.getByPlaceholderText('Street address'),
-      'Rue 123'
-    );
-    await fireEvent.changeText(
-      screen.getByPlaceholderText('Region / Province'),
-      'Centre'
-    );
-    await fireEvent.changeText(screen.getByPlaceholderText('City'), 'Yaoundé');
-    await fireEvent.press(screen.getByTestId('presignup-address-continue'));
-    expect(await screen.findByText('Social signup')).toBeTruthy();
+    expect(screen.getByTestId('presignup-account-step')).toBeTruthy();
+    expect(screen.getByText('Social signup')).toBeTruthy();
+    expect(screen.getByTestId('presignup-email-phone')).toBeTruthy();
     assertColors();
     expect(screen.queryByTestId('signup-error-boundary')).toBeNull();
   });
 
-  it.each(['agent', 'client'] as const)('renders the %s path', async (role) => {
+  it.each(['agent', 'client'] as const)('renders the account-first %s path', async (role) => {
     await wrap(
       <PreSignupFlowScreen
         role={role}
@@ -158,13 +142,8 @@ describe('Business pre-signup', () => {
       />
     );
     expect(screen.queryByTestId('signup-error-boundary')).toBeNull();
-    expect(
-      screen.getByTestId(
-        role === 'agent'
-          ? 'presignup-agent-focus-step'
-          : 'presignup-email-phone'
-      )
-    ).toBeTruthy();
+    expect(screen.getByTestId('presignup-account-step')).toBeTruthy();
+    expect(screen.getByTestId('presignup-email-phone')).toBeTruthy();
   });
 
   it('keeps the welcome title inside the overlapping scroll viewport', async () => {

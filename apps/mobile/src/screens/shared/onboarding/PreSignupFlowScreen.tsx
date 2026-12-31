@@ -811,7 +811,7 @@ function PreSignupFlowContent({
               {t('presignup.accountSubtitle', 'Choose the easiest way for you.')}
             </Text>
 
-            {!seller && !agent && countryPicker}
+            {countryPicker}
 
             <MobileSocialAuthButtons
               surface="signup"
@@ -827,30 +827,34 @@ function PreSignupFlowContent({
               }}
               onCancel={() => onLogin()}
               onBeforeStart={async () => {
+                setManualError(null);
                 if (!country) {
                   setCountryError(true);
                   return null;
                 }
                 const id = await syncDraft(true);
-                return id ?? '';
+                return id ?? null;
               }}
             />
+
+            {manualError ? (
+              <Text accessibilityRole="alert" style={styles.errorText} testID="presignup-manual-error">
+                {manualError}
+              </Text>
+            ) : null}
 
             <Button
               mode="outlined"
               icon="email-outline"
               onPress={async () => {
+                setManualError(null);
                 if (!country) {
                   setCountryError(true);
                   return;
                 }
-                await syncDraft(true);
-                onEmailPhone({
-                  role,
-                  activities,
-                  businessName: businessName.trim(),
-                  referralCode: referralCode.trim(),
-                });
+                const id = await syncDraft(true);
+                if (!id) return;
+                setStage('manualIdentifier');
               }}
               style={{ marginTop: 10 }}
               testID="presignup-email-phone"
@@ -860,7 +864,7 @@ function PreSignupFlowContent({
 
             <SignupConsentNotice />
 
-            {!seller && !agent && referralDisclosure}
+            {referralDisclosure}
 
             <Pressable onPress={onLogin} style={{ marginTop: 24, alignItems: 'center' }}>
               <Text style={{ color: colors.text.secondary }}>
