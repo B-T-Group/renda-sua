@@ -937,7 +937,10 @@ const PlaceOrderPage: React.FC = () => {
   } = useDiscountCode();
   const [discountCodeDraft, setDiscountCodeDraft] = useState('');
   const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState(() => {
+    const raw = Number(new URLSearchParams(location.search).get('quantity'));
+    return Number.isInteger(raw) && raw >= 1 && raw <= 99 ? raw : 1;
+  });
   const [selectedAddressId, setSelectedAddressId] = useState<string>('');
   const [linkedPaymentPhoneId, setLinkedPaymentPhoneId] = useState<string | null>(null);
   const [linkedPaymentPhoneE164, setLinkedPaymentPhoneE164] = useState<string | null>(null);
