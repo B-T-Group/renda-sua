@@ -21,6 +21,9 @@ jest.mock('../../auth/SocialAuthButtons', () => ({
     <div data-testid="social" data-intent={intent} data-activities={(activities || []).join(',')} />
   ),
 }));
+jest.mock('../../../hooks/useCurrentLocation', () => ({
+  useCurrentLocation: () => ({ getCurrentLocation: jest.fn(), loading: false, error: null }),
+}));
 jest.mock('../../../contexts/MarketContext', () => ({
   useMarket: () => ({ selectedMarket: { countryCode: 'CA', name: 'Canada' } }),
 }));
@@ -64,9 +67,11 @@ describe('SignupEntry welcome intro', () => {
     expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('client');
   });
 
-  it('Agents card opens the account step for Deliver and earn', () => {
+  it('Agents card opens the agent focus step then the account step', () => {
     renderAt('/signup');
     fireEvent.click(screen.getByTestId('brand-intro-row-agent'));
+    expect(screen.getByTestId('presignup-agentFocus')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('presignup-agent-continue'));
     expect(screen.getByTestId('presignup-account')).toBeTruthy();
     expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('agent');
   });
@@ -106,7 +111,7 @@ describe('SignupEntry pre-signup redesign', () => {
     expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('client');
   });
 
-  it('Sell asks activities, then the business name, then the account step', () => {
+  it('Sell asks activities, then business name, then store address, then the account step', async () => {
     renderAt('/signup');
     fireEvent.click(screen.getByTestId('brand-intro-row-business'));
     expect(screen.getByTestId('presignup-activities')).toBeTruthy();
@@ -116,29 +121,31 @@ describe('SignupEntry pre-signup redesign', () => {
     fireEvent.click(screen.getByTestId('presignup-activities-continue'));
     expect(screen.getByTestId('presignup-businessName')).toBeTruthy();
     fireEvent.change(screen.getByTestId('presignup-business-name'), { target: { value: 'Chez Awa' } });
-    fireEvent.click(screen.getByText('Continue'));
-    expect(screen.getByTestId('presignup-account')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('presignup-name-continue'));
+    expect(screen.getByTestId('presignup-storeAddress')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('presignup-address-manual'));
+    fireEvent.change(screen.getByTestId('presignup-store-street'), { target: { value: '123 Main St' } });
+    fireEvent.change(screen.getByTestId('presignup-store-region'), { target: { value: 'Quebec' } });
+    fireEvent.change(screen.getByTestId('presignup-store-city'), { target: { value: 'Montreal' } });
+    fireEvent.change(screen.getByTestId('presignup-store-postal'), { target: { value: 'H2X 1Y4' } });
+    fireEvent.click(screen.getByTestId('presignup-address-continue'));
+    expect(await screen.findByTestId('presignup-account')).toBeTruthy();
     const social = screen.getByTestId('social');
     expect(social.getAttribute('data-activities')).toBe('store,rentals');
     expect(social.getAttribute('data-intent')).toBe('business_sell');
-    fireEvent.click(screen.getByTestId('presignup-email-phone'));
-    expect(screen.getByTestId('wizard')).toBeTruthy();
-    expect(screen.getByTestId('where').textContent).toContain('start=details');
   });
 
-  it('deep link intent=agent opens the account step', () => {
+  it('deep link intent=agent opens the agent focus step', () => {
     renderAt('/signup?intent=agent');
-    expect(screen.getByTestId('presignup-account')).toBeTruthy();
-    expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('agent');
+    expect(screen.getByTestId('presignup-agentFocus')).toBeTruthy();
   });
 
-  it('deep link alias intent=restaurant preselects restaurant and asks the business name', () => {
+  it('deep link alias intent=restaurant preselects restaurant and asks the business name then store address', () => {
     renderAt('/signup?intent=restaurant');
     expect(screen.getByTestId('presignup-businessName')).toBeTruthy();
     fireEvent.change(screen.getByTestId('presignup-business-name'), { target: { value: 'Chez Awa' } });
-    fireEvent.click(screen.getByText('Continue'));
-    expect(screen.getByTestId('social').getAttribute('data-activities')).toBe('restaurant');
-    expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('business_restaurant');
+    fireEvent.click(screen.getByTestId('presignup-name-continue'));
+    expect(screen.getByTestId('presignup-storeAddress')).toBeTruthy();
   });
 
   it('deep link intent=business opens the activities step', () => {
@@ -159,7 +166,7 @@ describe('SignupEntry pre-signup redesign', () => {
 
   it.each([
     ['sell', 'presignup-businessName'],
-    ['deliver', 'presignup-account'],
+    ['deliver', 'presignup-agentFocus'],
     ['buy', 'presignup-account'],
     ['restaurant', 'presignup-businessName'],
   ])('deep link intent=%s skips the welcome screen', (intent, testId) => {

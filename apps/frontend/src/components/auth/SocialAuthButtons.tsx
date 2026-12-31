@@ -16,6 +16,9 @@ export interface SocialAuthButtonsProps {
   activities?: string[];
   referralCode?: string;
   returnTo?: string;
+  draftId?: string;
+  /** Optional async hook run before redirect (e.g. persist server draft). Return draftId or null to abort. */
+  onBeforeStart?: (provider: SocialProvider) => Promise<string | null | undefined>;
   disabled?: boolean;
 }
 
@@ -52,6 +55,8 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
   activities,
   referralCode,
   returnTo,
+  draftId,
+  onBeforeStart,
   disabled = false,
 }) => {
   const { t, i18n } = useTranslation();
@@ -60,6 +65,7 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
     google: false,
     apple: false,
   });
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -75,7 +81,25 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
     return null;
   }
 
-  const handleStart = (provider: SocialProvider) => {
+  const handleStart = async (provider: SocialProvider) => {
+    if (starting) return;
+    let resolvedDraftId = draftId;
+    if (onBeforeStart) {
+      setStarting(true);
+      try {
+        const res = await onBeforeStart(provider);
+        if (res === null) {
+          setStarting(false);
+          return;
+        }
+        if (typeof res === 'string' && res) {
+          resolvedDraftId = res;
+        }
+      } catch {
+        setStarting(false);
+        return;
+      }
+    }
     capturePostHogEvent?.('auth_social_started', {
       provider,
       surface,
@@ -88,6 +112,7 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
       referralCode,
       returnTo,
       surface,
+      draftId: resolvedDraftId,
     });
     window.location.assign(url);
   };
@@ -100,8 +125,8 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
             type="button"
             variant="outlined"
             fullWidth
-            disabled={disabled}
-            onClick={() => handleStart('google')}
+            disabled={disabled || starting}
+            onClick={() => void handleStart('google')}
             startIcon={<GoogleIcon />}
             sx={{
               height: 46,
@@ -125,8 +150,8 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
             type="button"
             variant="contained"
             fullWidth
-            disabled={disabled}
-            onClick={() => handleStart('apple')}
+            disabled={disabled || starting}
+            onClick={() => void handleStart('apple')}
             startIcon={<AppleIcon />}
             sx={{
               height: 46,
@@ -156,5 +181,3 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({
 };
 
 export default SocialAuthButtons;
-
-
