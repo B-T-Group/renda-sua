@@ -19,6 +19,7 @@ import { ReelVideo } from '../common/ReelVideo';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { usePermission } from '../../hooks/usePermissions';
 import { useApiClient } from '../../hooks/useApiClient';
+import NoPermission from '../auth/NoPermission';
 
 const REASON_IDS = [
   'inappropriate',
@@ -120,11 +121,7 @@ const AdminReelsModerationPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Typography>{t('admin.accessDenied', 'Access denied')}</Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   if (loading) {

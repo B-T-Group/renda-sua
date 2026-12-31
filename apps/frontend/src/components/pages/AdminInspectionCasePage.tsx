@@ -10,6 +10,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import NoPermission from '../auth/NoPermission';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useParams } from 'react-router-dom';
@@ -122,11 +123,7 @@ const AdminInspectionCasePage: React.FC = () => {
   };
 
   if (!allowed) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error">{t('rentalInspection.adminDenied', 'Access denied')}</Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   if (loading || !row) {

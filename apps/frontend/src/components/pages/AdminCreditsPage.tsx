@@ -44,6 +44,7 @@ import {
   type ResolveEscalationPayload,
 } from '../admin/orders/ResolveEscalationDialog';
 import SEOHead from '../seo/SEOHead';
+import NoPermission from '../auth/NoPermission';
 
 const EVENT_LABELS: Record<CreditEventType, [string, string]> = {
   escalation_resolved: ['admin.credits.events.escalation', 'Escalation resolved'],
@@ -134,13 +135,7 @@ export const AdminCreditsPage: React.FC = () => {
   }, [canAccess, reload]);
 
   if (!canAccess) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Alert severity="warning">
-          {t('common.accessDenied', 'You do not have access to this page.')}
-        </Alert>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   const onResolve = async (payload: ResolveEscalationPayload) => {

@@ -193,7 +193,9 @@ describe('AdminBoostsReviewPage', () => {
   it('does not load anything without MANAGE_BUSINESSES', async () => {
     mockAllowed = false;
     renderPage();
-    expect(await screen.findByText('Access denied')).toBeTruthy();
+    expect(
+      await screen.findByText('You don’t have access to this page')
+    ).toBeTruthy();
     expect(mockClient.get).not.toHaveBeenCalled();
   });
 

@@ -240,7 +240,10 @@ const DeliveryConfirmPage: React.FC = () => {
         <Typography color="text.secondary" sx={{ mb: 3 }}>
           {t('deliveryConfirm.unavailable.body', 'Sign in with the account that placed this order to confirm it.')}
         </Typography>
-        <Button variant="contained" onClick={() => void logout()}>
+        <Button
+          variant="contained"
+          onClick={() => void logout({ reason: 'switch' })}
+        >
           {t('deliveryConfirm.unavailable.switch', 'Switch account')}
         </Button>
       </Container>

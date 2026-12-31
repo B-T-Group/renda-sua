@@ -5,7 +5,14 @@ import {
   useSessionAuth,
 } from './SessionAuthContext';
 
+import { readStoredActivePersonaSlug } from '../utils/activePersonaStorage';
+
 jest.unmock('./SessionAuthContext');
+
+jest.mock('../utils/logoutNavigation', () => ({
+  ...jest.requireActual('../utils/logoutNavigation'),
+  redirectAfterLogout: jest.fn(),
+}));
 
 const mockUseAuth0 = jest.fn();
 
@@ -24,8 +31,6 @@ jest.mock('../services/tokenService', () => ({
 jest.mock('../utils/activePersonaStorage', () => ({
   readStoredActivePersonaSlug: jest.fn(),
 }));
-
-import { readStoredActivePersonaSlug } from '../utils/activePersonaStorage';
 
 const readStoredActivePersonaSlugMock =
   readStoredActivePersonaSlug as jest.MockedFunction<
