@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { loadSignupDraft } from '../wizard/useSignupDraft';
@@ -94,6 +94,18 @@ export const SignupEntry: React.FC = () => {
     if (forceWelcome) setEmailFlow(false);
   }, [forceWelcome, location.key]);
 
+  // Direct visits offer Log in and Browse first. In-app visits return to the previous page.
+  const welcomeOrigin = useRef<{ back: boolean; login: boolean } | null>(null);
+  const loginState = location.state as { welcomeFromLogin?: boolean; welcomeFromSignup?: boolean } | null;
+  if (welcomeOrigin.current === null || loginState?.welcomeFromLogin) {
+    const idx = typeof window !== 'undefined' ? window.history.state?.idx : undefined;
+    const inApp = location.key !== 'default' || (typeof idx === 'number' && idx > 0);
+    welcomeOrigin.current = {
+      back: inApp || Boolean(loginState?.welcomeFromLogin),
+      login: Boolean(loginState?.welcomeFromSignup),
+    };
+  }
+
   const returnToWelcome = useCallback(() => {
     if (!search.get('intent') && !search.get('step')) return;
     const next = new URLSearchParams(search);
@@ -137,6 +149,8 @@ export const SignupEntry: React.FC = () => {
       onEmailPhone={onEmailPhone}
       onReturnToWelcome={returnToWelcome}
       onSkip={() => navigate('/items')}
+      onWelcomeBack={welcomeOrigin.current.back ? () => navigate(-1) : undefined}
+      welcomeBackToLogin={welcomeOrigin.current.login}
     />
   );
 };

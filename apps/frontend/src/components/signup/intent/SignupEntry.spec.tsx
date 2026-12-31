@@ -200,3 +200,34 @@ describe('SignupEntry from the login create-account link', () => {
     expect(screen.getByTestId('presignup-account')).toBeTruthy();
   });
 });
+
+describe('SignupEntry welcome actions', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    Object.defineProperty(window, 'scrollTo', { writable: true, value: jest.fn() });
+  });
+
+  it('offers login at the top and browsing at the bottom on a direct visit', () => {
+    renderAt('/signup');
+    expect(screen.getByTestId('brand-intro-login').textContent).toBe('Log in');
+    expect(screen.getByTestId('brand-intro-footer').textContent).toBe('Browse first');
+    expect(screen.queryByTestId('brand-intro-back')).toBeNull();
+    expect(screen.queryByText('Skip')).toBeNull();
+  });
+
+  it('shows only a back arrow when opened from inside the site', () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <MemoryRouter initialEntries={['/items', '/signup?start=welcome']} initialIndex={1}>
+          <SignupEntry />
+          <Where />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+    expect(screen.queryByTestId('brand-intro-login')).toBeNull();
+    expect(screen.queryByTestId('brand-intro-skip')).toBeNull();
+    fireEvent.click(screen.getByTestId('brand-intro-back'));
+    expect(screen.getByTestId('where').textContent).toBe('/items');
+  });
+});

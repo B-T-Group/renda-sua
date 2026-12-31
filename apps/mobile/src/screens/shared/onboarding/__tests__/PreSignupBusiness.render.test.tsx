@@ -207,4 +207,28 @@ describe('Business pre-signup', () => {
       log.mockRestore();
     }
   });
+  it('offers top-right login and bottom browsing on first launch', async () => {
+    const onSkip = jest.fn();
+    const onLogin = jest.fn();
+    await wrap(<BrandIntroScreen onSkip={onSkip} onLogin={onLogin} onSelectAudience={jest.fn()} />);
+    expect(screen.getByText('Log in')).toBeTruthy();
+    expect(screen.queryByText('Skip')).toBeNull();
+    expect(screen.queryByText('Already have an account?')).toBeNull();
+    await fireEvent.press(screen.getByTestId('intent-login'));
+    expect(onLogin).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Browse first')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('brand-intro-skip'));
+    expect(onSkip).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers only back when welcome was opened from inside the app', async () => {
+    const onBack = jest.fn();
+    await wrap(
+      <BrandIntroScreen onSkip={jest.fn()} onLogin={jest.fn()} onSelectAudience={jest.fn()} onBack={onBack} />
+    );
+    expect(screen.queryByTestId('intent-login')).toBeNull();
+    expect(screen.queryByTestId('brand-intro-skip')).toBeNull();
+    await fireEvent.press(screen.getByTestId('brand-intro-back'));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
 });

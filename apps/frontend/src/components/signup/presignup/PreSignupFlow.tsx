@@ -83,6 +83,8 @@ type Props = {
   onEmailPhone?: (choice: PresignupChoice) => void;
   onReturnToWelcome?: () => void;
   onSkip?: () => void;
+  onWelcomeBack?: () => void;
+  welcomeBackToLogin?: boolean;
 };
 
 type ActivityCard = {
@@ -189,6 +191,8 @@ export const PreSignupFlow: React.FC<Props> = ({
   resumeDraft,
   onReturnToWelcome,
   onSkip,
+  onWelcomeBack,
+  welcomeBackToLogin = false,
 }) => {
   const { t, i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
@@ -742,6 +746,7 @@ export const PreSignupFlow: React.FC<Props> = ({
           onSelectAudience={(audience) => selectRole(AUDIENCE_TO_ROLE[audience])}
           onLogin={() => setLoginOpen(true)}
           onSkip={onSkip ?? (() => undefined)}
+          onBack={welcomeBackToLogin ? () => setLoginOpen(true) : onWelcomeBack}
         />
         <LoginMethodDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
       </>
