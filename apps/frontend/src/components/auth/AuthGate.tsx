@@ -279,19 +279,21 @@ const AuthGate: React.FC<AuthGateProps> = ({
         </IconButton>
       </Box>
       <Stack direction="row" spacing={1.5} alignItems="flex-start">
-        <Box
-          sx={{
-            width: 48,
-            height: 48,
-            borderRadius: '50%',
-            bgcolor: 'action.hover',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <ContextIcon context={intent?.context ?? 'generic'} />
-        </Box>
+        {!isGeneric && (
+            <Box
+              sx={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                bgcolor: 'action.hover',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ContextIcon context={intent?.context ?? 'generic'} />
+            </Box>
+        )}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="h6" fontWeight={800}>
             {isGeneric ? t('auth.login', 'Login') : t(copy.titleKey, copy.titleDefault)}
