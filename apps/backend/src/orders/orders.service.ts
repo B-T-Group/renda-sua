@@ -17957,6 +17957,17 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
+    if (isCashAtDelivery && railResolution.isDiaspora) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED',
+          message:
+            'Cash at Delivery is not available for diaspora orders paid from abroad.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
 
     if (
       !isCashAtPickup &&
