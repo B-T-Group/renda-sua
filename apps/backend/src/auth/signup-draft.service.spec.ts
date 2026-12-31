@@ -203,4 +203,33 @@ describe('SignupDraftService', () => {
     expect(loaded?.completedUserId).toBe('user-1');
     expect(loaded?.completedBusinessId).toBe('biz-1');
   });
+
+  it('does not rewrite a completed draft or apply it to another account', async () => {
+    const saved = await service.saveDraft({
+      persona: 'business',
+      country: 'CA',
+      activities: ['store'],
+      businessName: 'Maison Amina',
+      acceptedTerms: true,
+    });
+    await service.markDraftCompleted(saved.draftId, 'u-owner', 'b-owner', {
+      provider: 'google',
+      providerSub: 'owner-sub',
+    });
+
+    const rewritten = await service.saveDraft({
+      draftId: saved.draftId,
+      persona: 'business',
+      country: 'CA',
+      businessName: 'Attacker Store',
+      acceptedTerms: true,
+    });
+    expect(rewritten.draft.businessName).toBe('Maison Amina');
+    expect(rewritten.draft.completedUserId).toBe('u-owner');
+    expect(rewritten.draft.completedProviderSub).toBe('owner-sub');
+
+    await expect(
+      service.applyBusinessDraftToUser('u-attacker', saved.draftId)
+    ).rejects.toThrow(HttpException);
+  });
 });

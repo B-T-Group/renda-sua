@@ -337,7 +337,7 @@ export class SignupController {
     @Res({ passthrough: true }) res: Response
   ) {
     const draft = await this.signupDraftService.getDraft(body.draftId);
-    if (!draft) {
+    if (!draft || draft.completedUserId) {
       return {
         success: false,
         code: 'DRAFT_NOT_FOUND',

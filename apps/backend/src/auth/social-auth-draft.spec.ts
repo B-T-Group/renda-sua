@@ -152,7 +152,8 @@ describe('SocialAuthService identity-last draft flows', () => {
     expect(signupDrafts.markDraftCompleted).toHaveBeenCalledWith(
       'draft_opaque_123456789012',
       'u-new',
-      'b-new'
+      'b-new',
+      { provider: 'google', providerSub: 'sub-1' }
     );
   });
 
@@ -193,8 +194,91 @@ describe('SocialAuthService identity-last draft flows', () => {
       id: 'u-new',
       account_status: 'active',
     });
-    const repeated = await provision({ ...draft, completedUserId: 'u-new' });
+    const repeated = await provision({
+      ...draft,
+      completedUserId: 'u-new',
+      completedProvider: 'google',
+      completedProviderSub: 'google-oauth2|sub-1',
+    });
     expect(repeated.destination).toBe('/app');
+  });
+
+  it('does not sign a different social identity into a completed draft owner', async () => {
+    const { svc, userProvisioning } = buildService();
+    (svc as any).findIdentity = jest.fn().mockResolvedValue(null);
+    (svc as any).findUserById = jest.fn().mockResolvedValue({
+      id: 'u-victim',
+      account_status: 'active',
+    });
+    (svc as any).syncAuth0MetadataAndRefresh = jest.fn();
+
+    await expect(
+      (svc as any).provisionDirectFromDraft({
+        draft: {
+          id: 'draft_opaque_123456789012',
+          persona: 'business',
+          country: 'CA',
+          activities: ['store'],
+          businessName: 'Maison Amina',
+          acceptedTerms: true,
+          completedUserId: 'u-victim',
+          completedProvider: 'google',
+          completedProviderSub: 'victim-sub',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+        },
+        identity: {
+          provider: 'google',
+          providerSub: 'attacker-sub',
+          auth0UserId: 'google-oauth2|attacker-sub',
+          email: 'attacker@example.com',
+          emailVerified: true,
+        },
+        platform: 'web',
+        surface: 'signup',
+      })
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'DRAFT_ALREADY_USED' }),
+    });
+    expect(userProvisioning.createPendingUser).not.toHaveBeenCalled();
+    expect((svc as any).syncAuth0MetadataAndRefresh).not.toHaveBeenCalled();
+  });
+
+  it('rejects native Google sign-in that reuses another account completed draft', async () => {
+    const { svc, signupDrafts } = buildService();
+    signupDrafts.getDraft.mockResolvedValueOnce({
+      id: 'draft_opaque_123456789012',
+      persona: 'client',
+      country: 'CM',
+      acceptedTerms: true,
+      completedUserId: 'u-victim',
+      completedProvider: 'google',
+      completedProviderSub: 'victim-sub',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    (svc as any).findIdentity = jest.fn().mockResolvedValue(null);
+    (svc as any).findUserById = jest.fn().mockResolvedValue({
+      id: 'u-victim',
+      email: 'victim@example.com',
+      account_status: 'active',
+    });
+    (svc as any).syncAuth0MetadataAndRefresh = jest.fn();
+
+    await expect(
+      svc.handleNativeSocial(
+        {
+          provider: 'google',
+          idToken: 'fake-id-token',
+          draftId: 'draft_opaque_123456789012',
+          surface: 'signup',
+        },
+        'mobile'
+      )
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'DRAFT_ALREADY_USED' }),
+    });
+    expect((svc as any).syncAuth0MetadataAndRefresh).not.toHaveBeenCalled();
   });
 
   it('returns confirm_required when logging in via SSO with no existing account', async () => {

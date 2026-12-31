@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-31 (branch `cursor/critical-correctness-bug-scanner-0206`, backend only, no migration, no feature flag). **Completed signup drafts cannot sign in a different social identity.** After Google/Apple signup finishes, the opaque `draftId` stays available for 10 minutes so the same provider identity can retry. A different Google or Apple account that presents that `draftId` is refused with `DRAFT_ALREADY_USED` and is not issued a session for the original user. Completed drafts can no longer be rewritten, applied to another signed-in account, or reused by `POST /auth/signup/complete-draft`.
+
 > **Last verified:** 2026-12-31 (branch `feat/web-login-layout`, web client only, no migration, no feature flag). **Web login layout.** The web auth gate and legacy login dialog show an English/French create-account link directly below the title, opening `/signup?start=welcome` at the welcome role cards. The subtitle is “Welcome back”, and the one-time-code hint sits under the email/phone field. The legacy bottom signup block is removed, and the floating WhatsApp button is hidden while a login dialog is open.
 
 > **Last verified:** 2026-12-31 (branch feat/mobile-login-layout, mobile client only, no migration, no feature flag). **Mobile login layout.** Under the Login title, an English/French link opens a fresh identity-last signup at the welcome role cards. The subtitle is “Welcome back”; Google, and Apple on iOS, come before the email/phone form. The bottom signup block is removed. Back to saved accounts is in the top-left toolbar and settings are top-right. The keyboard scrolls the submit button into view.
@@ -547,6 +549,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| Completed signup draft identity bind | – | **A completed signup draft resumes only for the social identity that finished it.** A different Google/Apple account presenting the same `draftId` is refused and does not receive the original user's session. | §2 |
 | Hasura app-host CORS | – | **DEV Hasura allows dev-app.rendasua.com.** Production app.rendasua.com is applied through SSM at approved promotion; see [runbook](runbooks/hasura-cors.md). | - |
 | Phone verification gate removed | – | **Users are not blocked on phone verification.** The gate is removed from orders, listings, and delivery acceptance. Phones are auto-verified after a matching Mobile Money payment or an SMS OTP. | Appendix C.3 |
 | Native social sign-in client | – | **Native Google & Apple sign-in uses the Auth0 Native app.** `AUTH0_NATIVE_CLIENT_ID` is required for native exchange; web sign-in keeps the Regular Web client. | Appendix C.3, Appendix D |

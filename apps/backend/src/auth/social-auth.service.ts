@@ -412,17 +412,33 @@ export class SocialAuthService {
       });
     }
 
-    const outcome = await this.resolveSocialIdentity({
-      provider: statePayload.provider,
-      tokens,
-      intent: statePayload.intent,
-      businessActivities: statePayload.businessActivities,
-      referralCode: statePayload.referralCode,
-      returnTo: statePayload.returnTo,
-      draftId: statePayload.draftId,
-      platform: 'web',
-      surface: statePayload.surface || 'web',
-    });
+    let outcome: Awaited<ReturnType<SocialAuthService['resolveSocialIdentity']>>;
+    try {
+      outcome = await this.resolveSocialIdentity({
+        provider: statePayload.provider,
+        tokens,
+        intent: statePayload.intent,
+        businessActivities: statePayload.businessActivities,
+        referralCode: statePayload.referralCode,
+        returnTo: statePayload.returnTo,
+        draftId: statePayload.draftId,
+        platform: 'web',
+        surface: statePayload.surface || 'web',
+      });
+    } catch (error: any) {
+      const payload =
+        typeof error?.getResponse === 'function'
+          ? error.getResponse()
+          : error?.response;
+      if (payload?.code === 'DRAFT_ALREADY_USED') {
+        return this.buildWebResultRedirect(webBase, {
+          status: 'error',
+          reason: 'draft_already_used',
+          provider: statePayload.provider,
+        });
+      }
+      throw error;
+    }
 
     if (outcome.status === 'signed_in') {
       await this.attachWebSessionCookie(
@@ -849,6 +865,16 @@ export class SocialAuthService {
     const draft = draftId && this.signupDrafts
       ? await this.signupDrafts.getDraft(draftId)
       : null;
+    if (draft?.completedUserId) {
+      return this.finishCompletedDraftSignup({
+        draft,
+        identity: payload.identity,
+        platform,
+        req,
+        res,
+        returnTo: payload.returnTo,
+      });
+    }
 
     const countryCode = (dto.countryCode || draft?.country || '').trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) {
@@ -925,7 +951,10 @@ export class SocialAuthService {
 
     if (draftId && this.signupDrafts) {
       const bizId = provisioned.entities.find((e) => e.type === 'business')?.id;
-      await this.signupDrafts.markDraftCompleted(draftId, provisioned.user.id, bizId);
+      await this.signupDrafts.markDraftCompleted(draftId, provisioned.user.id, bizId, {
+      provider: payload.identity.provider,
+      providerSub: payload.identity.providerSub,
+    });
     }
 
     if (businessActivities) {
@@ -1353,7 +1382,12 @@ export class SocialAuthService {
   ): Promise<{ pendingDraftId: string; pendingBusinessName: string } | null> {
     if (!draftId || !this.signupDrafts) return null;
     const draft = preloadedDraft ?? (await this.signupDrafts.getDraft(draftId));
-    if (!draft || draft.persona !== 'business' || !draft.businessName) {
+    if (
+      !draft ||
+      draft.completedUserId ||
+      draft.persona !== 'business' ||
+      !draft.businessName
+    ) {
       return null;
     }
     const existingBiz = await this.signupDrafts.hasUserBusiness(userId);
@@ -1367,6 +1401,109 @@ export class SocialAuthService {
     };
   }
 
+  private draftAlreadyUsed(): never {
+    throw new HttpException(
+      {
+        success: false,
+        code: 'DRAFT_ALREADY_USED',
+        error: 'This signup was already completed. Please sign in again.',
+      },
+      HttpStatus.CONFLICT
+    );
+  }
+
+  private async resumeCompletedDraft(input: {
+    draft: SignupDraftData;
+    identity: SocialPendingIdentity;
+    returnTo?: string;
+  }) {
+    const { draft, identity } = input;
+    if (!(await this.isCompletedDraftOwner(draft, identity))) {
+      this.draftAlreadyUsed();
+    }
+    const existing = await this.findUserById(draft.completedUserId!);
+    if (!existing || existing.account_status === 'deleted') {
+      this.draftAlreadyUsed();
+    }
+    const linked = await this.findIdentity(identity.provider, identity.providerSub);
+    if (!linked) {
+      await this.upsertUserIdentity(existing.id, identity);
+    }
+    const refreshed = await this.syncAuth0MetadataAndRefresh(
+      existing.id,
+      identity.auth0UserId,
+      identity
+    );
+    return this.completedDraftSignInResult(draft, existing, refreshed, input.returnTo);
+  }
+
+  private completedDraftSignInResult(
+    draft: SignupDraftData,
+    user: UserLookupRow,
+    tokens: Auth0TokenResponse,
+    returnTo?: string
+  ) {
+    return {
+      status: 'signed_in' as const,
+      user,
+      tokens,
+      isNewAccount: true,
+      promptAddPhone: false,
+      destination:
+        draft.checkoutIntent?.returnTo ||
+        (draft.persona === 'business' ? '/app' : returnTo || '/app'),
+      pendingDraftId: undefined as string | undefined,
+      pendingBusinessName: undefined as string | undefined,
+    };
+  }
+
+  private async isCompletedDraftOwner(
+    draft: SignupDraftData,
+    identity: SocialPendingIdentity
+  ): Promise<boolean> {
+    if (!draft.completedUserId) return false;
+    const linked = await this.findIdentity(identity.provider, identity.providerSub);
+    if (linked) return linked.user_id === draft.completedUserId;
+    return (
+      draft.completedProvider === identity.provider &&
+      draft.completedProviderSub === identity.providerSub
+    );
+  }
+
+  private async finishCompletedDraftSignup(input: {
+    draft: SignupDraftData;
+    identity: SocialPendingIdentity;
+    platform: ClientPlatform;
+    req: Request;
+    res: Response;
+    returnTo?: string;
+  }) {
+    const resumed = await this.resumeCompletedDraft(input);
+    if (input.platform === 'web') {
+      await this.attachWebSessionCookie(
+        resumed.user.id,
+        resumed.tokens,
+        input.req,
+        input.res
+      );
+      return {
+        success: true,
+        status: 'signed_in' as const,
+        returnTo: resumed.destination,
+        user: resumed.user,
+      };
+    }
+    return {
+      success: true,
+      status: 'signed_in' as const,
+      accessToken: resumed.tokens.access_token,
+      refreshToken: resumed.tokens.refresh_token,
+      idToken: resumed.tokens.id_token,
+      expiresIn: resumed.tokens.expires_in,
+      user: resumed.user,
+    };
+  }
+
   private async provisionDirectFromDraft(input: {
     draft: SignupDraftData;
     identity: SocialPendingIdentity;
@@ -1375,30 +1512,9 @@ export class SocialAuthService {
     returnTo?: string;
   }) {
     const { draft, identity } = input;
-    // Idempotency: if this draft was already completed (e.g. callback reload), sign into that user.
+    // Idempotency: resume only for the same social identity that completed it.
     if (draft.completedUserId) {
-      const existing = await this.findUserById(draft.completedUserId);
-      if (existing && existing.account_status !== 'deleted') {
-        const refreshed = await this.syncAuth0MetadataAndRefresh(
-          existing.id,
-          identity.auth0UserId,
-          identity
-        );
-        return {
-          status: 'signed_in' as const,
-          user: existing,
-          tokens: refreshed,
-          isNewAccount: true,
-          promptAddPhone: false,
-          destination:
-            draft.checkoutIntent?.returnTo ||
-            (draft.persona === 'business'
-              ? '/app'
-              : input.returnTo || '/app'),
-          pendingDraftId: undefined as string | undefined,
-          pendingBusinessName: undefined as string | undefined,
-        };
-      }
+      return this.resumeCompletedDraft(input);
     }
 
     const persona: PersonaId = draft.persona;
@@ -1513,7 +1629,8 @@ export class SocialAuthService {
     await this.signupDrafts?.markDraftCompleted(
       draft.id,
       provisioned.user.id,
-      businessEntityId
+      businessEntityId,
+      { provider: identity.provider, providerSub: identity.providerSub }
     );
 
     emitAuthSiteEvent(
