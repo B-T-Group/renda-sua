@@ -41,8 +41,17 @@ const PERSONA_LINES: Record<PickerPersona, { key: string; fallback: string }> = 
   },
 };
 
-function PersonaLoadingView() {
-  const { t } = useTranslation();
+export function PersonaLoadingView({
+  signingIn = false,
+  signingInRetry,
+  signingInSignOut,
+}: {
+  signingIn?: boolean;
+  signingInRetry?: () => void;
+  signingInSignOut?: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const { colors, typography } = useTheme();
   const { persona } = useStore();
   const insets = useSafeAreaInsets();
@@ -59,16 +68,19 @@ function PersonaLoadingView() {
     return (
       <PersonaErrorView
         timedOut
+        onSignOut={signingInSignOut}
         onRetry={() => {
           setTimedOut(false);
           setAttempt((n) => n + 1);
-          void persona.retryAfterError();
+          if (signingInRetry) signingInRetry();
+          else void persona.retryAfterError();
         }}
       />
     );
   }
   return (
     <View
+      testID="account-loading-screen"
       style={[
         styles.centered,
         { backgroundColor: colors.pageBackground, paddingTop: insets.top + 24 },
@@ -81,7 +93,9 @@ function PersonaLoadingView() {
           { color: colors.text.primary, marginTop: 24, textAlign: 'center' },
         ]}
       >
-        {t('persona.selectLoading', 'Loading your account')}
+        {signingIn
+          ? t('persona.signingIn', isFr ? 'Connexion en cours…' : 'Signing you in…')
+          : t('persona.selectLoading', 'Loading your account')}
       </Text>
       <Text
         style={[
@@ -97,9 +111,11 @@ function PersonaLoadingView() {
 
 function PersonaErrorView({
   onRetry,
+  onSignOut,
   timedOut = false,
 }: {
   onRetry: () => void;
+  onSignOut?: () => void;
   timedOut?: boolean;
 }) {
   const { t, i18n } = useTranslation();
@@ -177,6 +193,10 @@ function PersonaErrorView({
       <Pressable
         accessibilityRole="button"
         onPress={() => {
+          if (onSignOut) {
+            onSignOut();
+            return;
+          }
           persona.reset();
           void auth.logout();
         }}

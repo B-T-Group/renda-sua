@@ -22,6 +22,9 @@ describe('Login screen layout', () => {
     const link = source.indexOf('testID="login-create-account"');
     const social = source.indexOf('<MobileSocialAuthButtons');
     const email = source.indexOf('{/* Email input */}');
+    const welcome = source.indexOf("t('auth.welcomeBack', 'Welcome back')");
+    expect(welcome).toBeGreaterThan(title);
+    expect(link).toBeGreaterThan(welcome);
     expect(title).toBeGreaterThan(-1);
     expect(link).toBeGreaterThan(title);
     expect(social).toBeGreaterThan(link);
