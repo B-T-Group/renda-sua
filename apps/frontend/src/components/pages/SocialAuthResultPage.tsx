@@ -2,7 +2,6 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   Container,
   FormControl,
   FormControlLabel,
@@ -18,6 +17,7 @@ import {
 } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import SignupConsentNotice from '../auth/SignupConsentNotice';
 import { SocialSignupAddPhonePrompt } from '../auth/SocialSignupAddPhonePrompt';
 import { useNavigate } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
@@ -308,7 +308,6 @@ export const SocialAuthResultPage: React.FC = () => {
   const [referralCode, setReferralCode] = useState(
     initial.referralCode || loadPresignup()?.referralCode || ''
   );
-  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -506,14 +505,6 @@ export const SocialAuthResultPage: React.FC = () => {
     e.preventDefault();
     if (!firstName.trim()) {
       setError(isFr ? 'Veuillez entrer votre prénom.' : 'Please enter your first name.');
-      return;
-    }
-    if (!acceptedTerms) {
-      setError(
-        isFr
-          ? 'Veuillez accepter les conditions d’utilisation.'
-          : 'Please accept the terms of service.'
-      );
       return;
     }
     setError(null);
@@ -922,19 +913,6 @@ export const SocialAuthResultPage: React.FC = () => {
               fullWidth
             />
 
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={acceptedTerms}
-                  onChange={(e) => setAcceptedTerms(e.target.checked)}
-                />
-              }
-              label={
-                isFr
-                  ? 'J’accepte les conditions d’utilisation et la politique de confidentialité.'
-                  : 'I accept the Terms of Service and Privacy Policy.'
-              }
-            />
 
             <Button
               type="submit"
@@ -945,6 +923,8 @@ export const SocialAuthResultPage: React.FC = () => {
             >
               {isFr ? 'Créer mon compte' : 'Create my account'}
             </Button>
+
+            <SignupConsentNotice />
 
             <Box textAlign="center">
               <Button

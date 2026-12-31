@@ -13788,6 +13788,12 @@
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   },
   "presignup": {
+    "roleBuy": "Acheter ou louer",
+    "roleDeliver": "Livrer et gagner de l’argent",
+    "roleSell": "Vendre",
+    "actRentalsSub": "Voitures, équipements, matériel événementiel",
+    "actRestaurantSub": "Plats préparés et à emporter",
+    "actStoreSub": "Produits, mode, électronique, courses alimentaires",
     "roleTitle": "Que voulez-vous faire ?",
     "roleSubtitle": "Choisissez une option pour commencer.",
     "buy": "Acheter ou louer",

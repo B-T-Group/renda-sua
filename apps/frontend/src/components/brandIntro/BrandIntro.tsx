@@ -6,7 +6,7 @@ import TwoWheeler from '@mui/icons-material/TwoWheeler';
 import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material';
 import React, { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import rendasuaLogo from '../../assets/rendasua.svg';
+import { WelcomeStoryCarousel } from './WelcomeStoryCarousel';
 import LanguageSwitcher from '../common/LanguageSwitcher';
 import { swiftRadius } from '../../theme/themeUtils';
 import { BRAND_INTRO_WHO, type BrandIntroAudience } from './brandIntroSlides';
@@ -59,7 +59,7 @@ const cardSx = {
 function WhoCards({ onSelectAudience }: { onSelectAudience: (audience: BrandIntroAudience) => void }) {
   const { t } = useTranslation();
   return (
-    <Box sx={{ display: 'grid', gap: { xs: 1.5, md: 2 }, [SHORT]: { gap: 1 } }}>
+    <Box sx={{ display: 'grid', gap: { xs: 1, md: 2 }, [SHORT]: { gap: 1 } }}>
       {BRAND_INTRO_WHO.rows.map((row) => (
         <Box
           key={row.id}
@@ -72,7 +72,7 @@ function WhoCards({ onSelectAudience }: { onSelectAudience: (audience: BrandIntr
             display: 'flex',
             alignItems: 'center',
             gap: { xs: 1.5, md: 2 },
-            p: { xs: 2, md: 2.5 },
+            p: { xs: 1.5, md: 2.5 },
             textAlign: 'left',
             width: '100%',
             cursor: 'pointer',
@@ -162,19 +162,7 @@ export function BrandIntro({ onSelectAudience, onSkip, onLogin, onBack }: Props)
         }}
       >
         <Box sx={{ flex: { xs: 'none', md: '1 1 46%' }, maxWidth: { md: 460 } }}>
-          <Box
-            component="img"
-            src={rendasuaLogo}
-            alt="Rendasua"
-            data-testid="brand-intro-logo"
-            sx={{
-              display: 'block',
-              height: { xs: 64, md: 88 },
-              width: 'auto',
-              mb: 1,
-              [SHORT]: { height: 40, mb: 0.5 },
-            }}
-          />
+          <WelcomeStoryCarousel />
           <Typography
             component="h1"
             sx={{

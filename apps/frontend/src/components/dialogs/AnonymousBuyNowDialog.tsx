@@ -1,3 +1,4 @@
+import SignupConsentNotice from '../auth/SignupConsentNotice';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
@@ -604,6 +605,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
               disabled={submitting}
               onBeforeStart={handleBeforeSocialCheckout}
             />
+            <SignupConsentNotice />
           </Box>
 
           {/* Name fields */}
