@@ -29,6 +29,12 @@ import {
   initialSignupCountry,
 } from '../../../components/signup/SignupCountryPicker';
 import { socialSignupCopy, type SocialRoleDetails } from '../../../utils/socialSignup';
+import { AddressAutocompleteInput } from '../../../components/forms/AddressAutocompleteInput';
+import { useAddressFromCurrentLocation } from '../../../hooks/useAddressFromCurrentLocation';
+import { getSupportedCountries, type SupportedCountry } from '../../../services/supportedCountriesApi';
+import { hideSignupPostalCode, signupAddressCopy } from '../../../utils/signupAddress';
+import { alignGeocodeToCscFields } from '../../../utils/addressRegionMatch';
+import type { GeocodeApiResult } from '../../../types/googleMapsApi';
 
 export type BusinessActivity = 'store' | 'restaurant' | 'rentals';
 export type PresignupRole = 'client' | 'business' | 'agent';
@@ -53,8 +59,6 @@ type Props = {
 };
 
 const ORDER: BusinessActivity[] = ['store', 'restaurant', 'rentals'];
-const POSTAL_REQUIRED = new Set(['CA', 'US', 'FR']);
-
 export function intentForPresignup(role: PresignupRole, activities: BusinessActivity[]): string {
   if (role === 'client') return 'client';
   if (role === 'agent') return 'agent';
@@ -105,6 +109,14 @@ function PreSignupFlowContent({
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
+  const [coordinates, setCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [addressReset, setAddressReset] = useState(0);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [resolvingLocation, setResolvingLocation] = useState(false);
+  const addressRevision = useRef(0);
+  const { detect: detectLocation } = useAddressFromCurrentLocation(true);
+  const [supportedCountries, setSupportedCountries] = useState<SupportedCountry[]>([]);
+  const addressCopy = signupAddressCopy(Boolean(isFr));
   const [agentFocus, setAgentFocus] = useState<MobileAgentFocus>('both');
   const [referralCode, setReferralCode] = useState(postSignup?.referralCode ?? '');
   const [referralOpen, setReferralOpen] = useState(false);
@@ -115,7 +127,107 @@ function PreSignupFlowContent({
   const [addressError, setAddressError] = useState<string | null>(null);
 
 
-  const postalRequired = POSTAL_REQUIRED.has(country);
+  const hidePostal = hideSignupPostalCode(
+    country,
+    supportedCountries.find((c) => c.code?.toUpperCase() === country?.toUpperCase())
+  );
+  const savedPostalCode = hidePostal ? undefined : postalCode.trim() || undefined;
+
+  useEffect(() => {
+    if (!seller || stage !== 'storeAddress') return;
+    let active = true;
+    void getSupportedCountries()
+      .then((list) => {
+        if (active) setSupportedCountries(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [seller, stage]);
+
+  useEffect(() => {
+    addressRevision.current += 1;
+    setResolvingLocation(false);
+    return () => {
+      addressRevision.current += 1;
+    };
+  }, [stage]);
+
+  const invalidateAddressLookup = () => {
+    addressRevision.current += 1;
+    setResolvingLocation(false);
+  };
+
+  const editAddress = (setter: (value: string) => void, value: string) => {
+    if (setter !== setStreet) setAddressReset((n) => n + 1);
+    invalidateAddressLookup();
+    setter(value);
+    setCoordinates(null);
+    setLocationNotice(null);
+    if (addressError) setAddressError(null);
+  };
+
+  const handleSelectedPlace = async (result: GeocodeApiResult) => {
+    const revision = ++addressRevision.current;
+    setResolvingLocation(false);
+    if (result.country_code && country && result.country_code.toUpperCase() !== country.toUpperCase()) {
+      setLocationNotice(addressCopy.countryMismatch);
+      return;
+    }
+    let aligned: { state: string; city: string };
+    try {
+      aligned = await alignGeocodeToCscFields(result);
+    } catch {
+      aligned = { state: result.state || '', city: result.city || '' };
+    }
+    if (revision !== addressRevision.current) return;
+    setStreet((result.address_line_1 || result.formatted_address || street).slice(0, 255));
+    setRegion((aligned.state || '').slice(0, 120));
+    setCity((aligned.city || '').slice(0, 120));
+    setPostalCode((result.postal_code || '').slice(0, 32));
+    setCoordinates(
+      typeof result.latitude === 'number' && typeof result.longitude === 'number'
+        ? { latitude: result.latitude, longitude: result.longitude }
+        : null
+    );
+    setAddressError(null);
+    setLocationNotice(null);
+  };
+
+  const handleUseCurrentLocation = async () => {
+    const revision = ++addressRevision.current;
+    setAddressReset((n) => n + 1);
+    setLocationNotice(null);
+    setResolvingLocation(true);
+    try {
+      const res = await detectLocation();
+      if (revision !== addressRevision.current) return;
+      if (res.status === 'success' && res.value) {
+        const detected = res.value;
+        if (detected.country && country && detected.country.toUpperCase() !== country.toUpperCase()) {
+          setLocationNotice(addressCopy.countryMismatch);
+          return;
+        }
+        setStreet(detected.address_line_1.slice(0, 255));
+        setRegion(detected.state.slice(0, 120));
+        setCity(detected.city.slice(0, 120));
+        setPostalCode(detected.postal_code.slice(0, 32));
+        setCoordinates(
+          typeof detected.latitude === 'number' && typeof detected.longitude === 'number'
+            ? { latitude: detected.latitude, longitude: detected.longitude }
+            : null
+        );
+        setAddressError(null);
+        return;
+      }
+      setLocationNotice(res.status === 'denied' ? addressCopy.denied : addressCopy.failed);
+    } catch {
+      if (revision === addressRevision.current) setLocationNotice(addressCopy.failed);
+    } finally {
+      if (revision === addressRevision.current) setResolvingLocation(false);
+    }
+  };
   const [completing, setCompleting] = useState(false);
   const [completionError, setCompletionError] = useState<string | null>(null);
   const completingRef = useRef(false);
@@ -131,7 +243,8 @@ function PreSignupFlowContent({
               street: street.trim(),
               city: city.trim(),
               region: region.trim(),
-              postal_code: postalCode.trim() || undefined,
+              postal_code: savedPostalCode,
+              ...(coordinates ?? {}),
             }
           : undefined;
       const currentDraftId = latestDraftId.current ?? draftId;
@@ -178,10 +291,11 @@ function PreSignupFlowContent({
       agentFocus,
       businessName,
       city,
+      coordinates,
       country,
       draftId,
       isFr,
-      postalCode,
+      savedPostalCode,
       referralCode,
       region,
       role,
@@ -234,7 +348,8 @@ function PreSignupFlowContent({
               street: street.trim(),
               city: city.trim(),
               region: region.trim(),
-              postal_code: postalCode.trim() || undefined,
+              postal_code: savedPostalCode,
+              ...(coordinates ?? {}),
             }
           : undefined,
       });
@@ -331,6 +446,11 @@ function PreSignupFlowContent({
       <SignupCountryPicker
         value={country}
         onChange={(code) => {
+          if (code !== country) {
+            invalidateAddressLookup();
+            setCoordinates(null);
+            setLocationNotice(null);
+          }
           setCountry(code);
           setCountryError(false);
         }}
@@ -517,25 +637,43 @@ function PreSignupFlowContent({
               {t('presignup.addressHelper', 'Used for pickup and showing nearby customers.')}
             </Text>
             {addressError ? <Text style={styles.errorText}>{addressError}</Text> : null}
-            <TextInput
-              value={street}
-              onChangeText={(v) => {
-                setStreet(v);
-                if (addressError) setAddressError(null);
-              }}
-              placeholder={t('presignup.addressStreet', 'Street address')}
-              placeholderTextColor={colors.text.secondary}
-              style={[
-                styles.input,
-                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
-              ]}
-            />
+            <View style={{ marginBottom: 10 }}>
+              <AddressAutocompleteInput
+                label={t('presignup.addressStreet', 'Street address')}
+                value={street}
+                country={country}
+                disabled={completing}
+                appearance="presignup"
+                anonymous
+                resetSignal={addressReset}
+                onChangeText={(v) => editAddress(setStreet, v)}
+                onSelectionStart={invalidateAddressLookup}
+                onSelectPlace={(result) => void handleSelectedPlace(result)}
+              />
+            </View>
+            <Button
+              mode="outlined"
+              icon="crosshairs-gps"
+              onPress={() => void handleUseCurrentLocation()}
+              loading={resolvingLocation}
+              disabled={completing || resolvingLocation}
+              style={{ marginBottom: 10, borderRadius: 12 }}
+              testID="presignup-use-current-location"
+            >
+              {t('addresses.capture.autoDetectBtn', 'Use my current location')}
+            </Button>
+            {locationNotice ? (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ color: colors.text.secondary, marginBottom: 10 }}
+                testID="presignup-location-notice"
+              >
+                {locationNotice}
+              </Text>
+            ) : null}
             <TextInput
               value={region}
-              onChangeText={(v) => {
-                setRegion(v);
-                if (addressError) setAddressError(null);
-              }}
+              onChangeText={(v) => editAddress(setRegion, v)}
               placeholder={t('presignup.addressRegion', 'Region / Province')}
               placeholderTextColor={colors.text.secondary}
               style={[
@@ -545,10 +683,7 @@ function PreSignupFlowContent({
             />
             <TextInput
               value={city}
-              onChangeText={(v) => {
-                setCity(v);
-                if (addressError) setAddressError(null);
-              }}
+              onChangeText={(v) => editAddress(setCity, v)}
               placeholder={t('presignup.addressCity', 'City')}
               placeholderTextColor={colors.text.secondary}
               style={[
@@ -556,11 +691,18 @@ function PreSignupFlowContent({
                 { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
               ]}
             />
-            {postalRequired && (
+            {!hidePostal && (
               <TextInput
                 value={postalCode}
-                onChangeText={setPostalCode}
-                placeholder={t('presignup.addressPostal', 'Postal code')}
+                onChangeText={(v) => {
+                  invalidateAddressLookup();
+                  setAddressReset((n) => n + 1);
+                  setPostalCode(v);
+                }}
+                placeholder={t('addresses.postalCodeOptional', 'Postal code (optional)')}
+                autoCapitalize="characters"
+              autoComplete="postal-code"
+              maxLength={32}
                 placeholderTextColor={colors.text.secondary}
                 style={[
                   styles.input,
@@ -585,12 +727,8 @@ function PreSignupFlowContent({
                   );
                   return;
                 }
-                if (postalRequired && !postalCode.trim()) {
-                  setAddressError(
-                    t('presignup.postalRequired', 'Postal code is required for this country.')
-                  );
-                  return;
-                }
+                invalidateAddressLookup();
+                setAddressReset((n) => n + 1);
                 setAddressError(null);
                 if (postSignup) {
                   void completePostSignup();

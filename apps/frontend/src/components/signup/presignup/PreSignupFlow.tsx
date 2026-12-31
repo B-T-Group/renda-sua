@@ -72,8 +72,6 @@ const COUNTRIES = [
   { code: 'SN', labelEn: 'Senegal', labelFr: 'Sénégal' },
 ];
 
-const POSTAL_REQUIRED_COUNTRIES = new Set(['CA', 'US', 'FR']);
-
 type Props = {
   initialStage: PresignupStage;
   initialChoice: PresignupChoice;
@@ -229,10 +227,6 @@ export const PreSignupFlow: React.FC<Props> = ({
   const [addBizBusy, setAddBizBusy] = useState(false);
 
   const selectedCountry = choice.country || marketCountryCode || 'CM';
-  const postalCodeRequired = POSTAL_REQUIRED_COUNTRIES.has(
-    selectedCountry.toUpperCase()
-  );
-
   useEffect(() => {
     if (stage === 'role') return;
     const persistStage: PresignupStage =
@@ -415,12 +409,6 @@ export const PreSignupFlow: React.FC<Props> = ({
           'presignup.addressIncomplete',
           'Enter your street address, region and city.'
         )
-      );
-      return;
-    }
-    if (postalCodeRequired && !loc.postal_code?.trim()) {
-      setAddressError(
-        t('presignup.postalRequired', 'Postal code is required for this country.')
       );
       return;
     }
@@ -641,9 +629,21 @@ export const PreSignupFlow: React.FC<Props> = ({
         labelId="presignup-country-label"
         label={t('presignup.countryLabel', 'Country')}
         value={selectedCountry}
-        onChange={(e) =>
-          setChoice((c) => ({ ...c, country: String(e.target.value) }))
-        }
+        onChange={(e) => {
+          const nextCountry = String(e.target.value);
+          setChoice((c) => ({
+            ...c,
+            country: nextCountry,
+            storeLocation:
+              c.storeLocation && (c.country || selectedCountry) !== nextCountry
+                ? {
+                    ...c.storeLocation,
+                    latitude: undefined,
+                    longitude: undefined,
+                  }
+                : c.storeLocation,
+          }));
+        }}
         data-testid="presignup-country-select"
       >
         {COUNTRIES.map((c) => (
@@ -946,7 +946,6 @@ export const PreSignupFlow: React.FC<Props> = ({
               </Typography>
               <PreSignupAddressStep
                 country={selectedCountry}
-                postalCodeRequired={postalCodeRequired}
                 value={choice.storeLocation}
                 onChange={(next) => {
                   setChoice((c) => ({ ...c, storeLocation: next }));
