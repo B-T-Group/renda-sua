@@ -85,6 +85,7 @@ import {
   resolvePickupPaymentTiming,
 } from '../../hooks/useCheckoutStripeRail';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
+import { formatCheckoutReviewDate } from '../../utils/checkoutReviewDate';
 import {
   SITE_EVENT_CHECKOUT_DELIVERY_UNAVAILABLE_SHOWN,
   SITE_EVENT_CHECKOUT_SWITCHED_TO_PICKUP,
@@ -1585,13 +1586,8 @@ const PlaceOrderPage: React.FC = () => {
 
   const deliveryReviewDateLabel = useMemo(() => {
     if (!deliveryWindow?.preferred_date) return '';
-    return new Date(deliveryWindow.preferred_date).toLocaleDateString(undefined, {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  }, [deliveryWindow?.preferred_date]);
+    return formatCheckoutReviewDate(deliveryWindow.preferred_date, i18n?.language);
+  }, [deliveryWindow?.preferred_date, i18n?.language]);
 
   // Set default address when addresses load
   useEffect(() => {
@@ -2414,10 +2410,15 @@ const PlaceOrderPage: React.FC = () => {
                     </Typography>
                   ) : null}
                   <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-                    {t(
-                      'orders.pickup.payAtPickupHint',
-                      'You will pay when you arrive. Tap Pay in the app and approve the request on your phone.'
-                    )}
+                    {isStripeStorePickup
+                      ? t(
+                          'orders.pickup.payAtCheckoutHint',
+                          'Your card is authorized when you place the order and charged when you collect it at the store.'
+                        )
+                      : t(
+                          'orders.pickup.payAtPickupHint',
+                          'You will pay when you arrive. Tap Pay in the app and approve the request on your phone.'
+                        )}
                   </Typography>
                 </Paper>
               </CardContent>
