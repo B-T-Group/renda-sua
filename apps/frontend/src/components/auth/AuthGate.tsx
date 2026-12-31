@@ -38,6 +38,7 @@ import AuthGateCodeStep from './AuthGateCodeStep';
 import AuthGateFinishStep from './AuthGateFinishStep';
 import AuthGateIdentifierStep from './AuthGateIdentifierStep';
 import AuthGateLockoutStep from './AuthGateLockoutStep';
+import LoginCreateAccountLink, { useHideSupportWhileLoginOpen } from './LoginCreateAccountLink';
 
 export interface AuthGateProps {
   open: boolean;
@@ -74,6 +75,7 @@ const AuthGate: React.FC<AuthGateProps> = ({
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
+  useHideSupportWhileLoginOpen(open);
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const funnel = useAuthFunnelTracking('auth_gate');
   const otp = useAuthGateOtp();
@@ -108,6 +110,7 @@ const AuthGate: React.FC<AuthGateProps> = ({
   }, [open, onStepChange, resetFlow]);
 
   const copy = getAuthGateContextCopy(intent?.context ?? 'generic');
+  const isGeneric = !intent || intent.context === 'generic';
 
   const effectiveLockoutUntilMs = useMemo(() => {
     const candidates = [
@@ -123,6 +126,10 @@ const AuthGate: React.FC<AuthGateProps> = ({
     writeAuthGateLockout(activeIdentifierKey, effectiveLockoutUntilMs);
   }, [activeIdentifierKey, effectiveLockoutUntilMs]);
 
+  const isInitialStep =
+    !(step === 'locked' && effectiveLockoutUntilMs) &&
+    !(step === 'finish' && finishFlowId) &&
+    (step === 'identifier' || !otp.flow);
   useEffect(() => {
     if (!effectiveLockoutUntilMs) return;
     if (step !== 'locked' && step !== 'finish') onStepChange('locked');
@@ -265,33 +272,42 @@ const AuthGate: React.FC<AuthGateProps> = ({
   })();
 
   const shell = (
-    <Stack spacing={2} sx={{ px: 2.5, pt: 2, pb: 3 }}>
+    <Stack spacing={1.5} sx={{ px: 2.5, pt: 1, pb: 2.5 }}>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
         <IconButton aria-label={t('common.close', 'Close')} onClick={onDismiss} size="small">
           <CloseRounded />
         </IconButton>
       </Box>
       <Stack direction="row" spacing={1.5} alignItems="flex-start">
-        <Box
-          sx={{
-            width: 48,
-            height: 48,
-            borderRadius: '50%',
-            bgcolor: 'action.hover',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <ContextIcon context={intent?.context ?? 'generic'} />
-        </Box>
+        {!isGeneric && (
+            <Box
+              sx={{
+                width: 48,
+                height: 48,
+                borderRadius: '50%',
+                bgcolor: 'action.hover',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <ContextIcon context={intent?.context ?? 'generic'} />
+            </Box>
+        )}
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="h6" fontWeight={800}>
-            {t(copy.titleKey, copy.titleDefault)}
+            {isGeneric ? t('auth.login', 'Login') : t(copy.titleKey, copy.titleDefault)}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t(copy.bodyKey, copy.bodyDefault)}
-          </Typography>
+          {isInitialStep && <LoginCreateAccountLink onNavigate={onDismiss} disabled={otp.busy} />}
+          {isGeneric ? (
+            <Typography variant="body2" color="text.secondary">
+              {t('auth.welcomeBack', 'Welcome back')}
+            </Typography>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              {t(copy.bodyKey, copy.bodyDefault)}
+            </Typography>
+          )}
         </Box>
       </Stack>
       {body}
@@ -306,7 +322,12 @@ const AuthGate: React.FC<AuthGateProps> = ({
         onClose={onDismiss}
         ModalProps={{ keepMounted: true }}
         PaperProps={{
-          sx: { borderTopLeftRadius: 16, borderTopRightRadius: 16, maxWidth: 480, mx: 'auto' },
+          sx: {
+            borderTopLeftRadius: 16,
+            borderTopRightRadius: 16,
+            maxWidth: 480,
+            mx: 'auto',
+          },
         }}
       >
         {shell}

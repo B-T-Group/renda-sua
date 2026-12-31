@@ -1,6 +1,4 @@
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import EmailOutlined from '@mui/icons-material/EmailOutlined';
-import SmsOutlined from '@mui/icons-material/SmsOutlined';
 import {
   Alert,
   Box,
@@ -38,6 +36,7 @@ import {
 import Logo from '../common/Logo';
 import { getAuthOtpCodeLength } from '../../config/authConfig';
 import SocialAuthButtons from './SocialAuthButtons';
+import LoginCreateAccountLink, { useHideSupportWhileLoginOpen } from './LoginCreateAccountLink';
 import {
   OtpChannelPicker,
   type OtpChannelChoice,
@@ -159,8 +158,8 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
   returnTo,
 }) => {
   const { t } = useTranslation();
-  const theme = useTheme();
   const navigate = useNavigate();
+  const theme = useTheme();
   const apiClient = useApiClient();
   const { trackAuthGateDismissed } = useAuthFunnelTracking('login_method_dialog');
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
@@ -308,10 +307,13 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
     onClose();
   }, [onClose, trackAuthGateDismissed]);
 
-  const handleSignup = useCallback(() => {
-    onClose();
-    navigate('/signup');
-  }, [navigate, onClose]);
+  useHideSupportWhileLoginOpen(open);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const revealSubmit = () => {
+    window.setTimeout(() => {
+      submitRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }, 300);
+  };
 
   const primaryLabel = useMemo(() => {
     return t('auth.sendCodeButton', 'Send code');
@@ -328,7 +330,6 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
     });
   }, [identifierMode, otpLength, t]);
 
-  const PrimaryIcon = identifierMode === 'phone' ? SmsOutlined : EmailOutlined;
 
   const handleKeyPress = useCallback(
     (e: React.KeyboardEvent) => {
@@ -395,6 +396,9 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
         >
           {t('auth.login', 'Login')}
         </Typography>
+        {step !== 'channel' && (
+          <LoginCreateAccountLink onNavigate={onClose} disabled={submitting} centered />
+        )}
         <Typography
           variant="body2"
           color="text.secondary"
@@ -405,10 +409,7 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
                 'auth.otp.chooseChannelSubtitle',
                 'Choose where we should send your login code.'
               )
-            : t(
-                'auth.loginSubtitle',
-                'Sign in with a one-time code sent to your email or phone.'
-              )}
+            : t('auth.welcomeBack', 'Welcome back')}
         </Typography>
       </Box>
 
@@ -446,47 +447,6 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
                 bgcolor: alpha(theme.palette.primary.main, 0.03),
               }}
             >
-              <Stack
-                direction="row"
-                spacing={1.5}
-                alignItems="flex-start"
-                sx={{ mb: 2 }}
-              >
-                <Box
-                  sx={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    bgcolor: alpha(theme.palette.primary.main, 0.12),
-                    color: 'primary.main',
-                  }}
-                >
-                  <PrimaryIcon fontSize="small" />
-                </Box>
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography
-                    variant="subtitle1"
-                    fontWeight={700}
-                    sx={{ mb: 0.25 }}
-                  >
-                    {identifierMode === 'phone'
-                      ? t('auth.phoneLoginTitle', 'Continue with phone')
-                      : t('auth.emailOtpLoginTitle', 'Continue with email code')}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ lineHeight: 1.45 }}
-                  >
-                    {primaryHint}
-                  </Typography>
-                </Box>
-              </Stack>
-
               {identifierMode === 'phone' ? (
                 <Box onKeyDown={handleKeyPress}>
                   <CountryPhoneNumberInput
@@ -513,17 +473,21 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
                   onChange={(e) => setEmailValue(e.target.value)}
                   onKeyPress={handleKeyPress}
                   disabled={submitting}
-                  autoFocus
+                  onFocus={revealSubmit}
                   inputProps={{ inputMode: 'email' }}
                   sx={{
                     '& .MuiOutlinedInput-root': { borderRadius: 2 },
                   }}
                 />
               )}
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.45 }}>
+                {primaryHint}
+              </Typography>
             </Box>
           )}
 
           <Button
+            ref={submitRef}
             variant="contained"
             size="large"
             fullWidth
@@ -565,33 +529,6 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
             </Button>
           )}
 
-          <Box
-            sx={{
-              borderTop: 1,
-              borderColor: 'divider',
-              pt: 2.5,
-              mt: 0.5,
-              textAlign: 'center',
-            }}
-          >
-            <Typography variant="body2" color="text.primary" sx={{ mb: 1.25 }}>
-              {t('auth.noAccount', 'No account yet?')}
-            </Typography>
-            <Button
-              variant="outlined"
-              fullWidth
-              disabled={submitting}
-              onClick={handleSignup}
-              sx={{
-                textTransform: 'none',
-                fontWeight: 600,
-                py: 1.1,
-                borderRadius: 2,
-              }}
-            >
-              {t('auth.signUp', 'Sign up')}
-            </Button>
-          </Box>
         </Stack>
       </DialogContent>
     </Dialog>
