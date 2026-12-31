@@ -1,3 +1,4 @@
+import { isoToFlagEmoji } from '../../types/market';
 import {
   ArrowBack,
   ArrowForward,
@@ -282,7 +283,7 @@ export const BusinessOnboardingPage: React.FC = () => {
   };
 
   const stepIndex =
-    step === 'activities' ? 1 : step === 'name' ? 2 : step === 'address' ? 3 : 4;
+    step === 'activities' ? 2 : step === 'name' ? 3 : 4;
 
   if (loading) {
     return (
@@ -321,7 +322,7 @@ export const BusinessOnboardingPage: React.FC = () => {
               <Box sx={{ width: 40 }} />
             )}
             <Typography variant="caption" color="text.secondary" fontWeight={600}>
-              {isFr ? `Étape ${stepIndex} sur 3` : `Step ${stepIndex} of 3`}
+              {isFr ? `Étape ${stepIndex} sur 4` : `Step ${stepIndex} of 4`}
             </Typography>
             <Box sx={{ width: 40 }} />
           </Stack>
@@ -476,6 +477,9 @@ export const BusinessOnboardingPage: React.FC = () => {
               >
                 {COUNTRIES.map((c) => (
                   <MenuItem key={c.code} value={c.code}>
+                    <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>
+                      {isoToFlagEmoji(c.code)}
+                    </Box>
                     {isFr ? c.labelFr : c.labelEn}
                   </MenuItem>
                 ))}

@@ -356,7 +356,7 @@ function BusinessOnboardingScreen() {
     },
   ];
 
-  const stepNumber = step === 'activities' ? 1 : step === 'name' ? 2 : 3;
+  const stepNumber = step === 'activities' ? 2 : step === 'name' ? 3 : 4;
 
   if (loading) {
     return (
@@ -405,7 +405,7 @@ function BusinessOnboardingScreen() {
             <View style={styles.backBtn} />
           )}
           <Text style={[styles.stepCounter, { color: colors.text.secondary }]}>
-            {isFr ? `Étape ${stepNumber} sur 3` : `Step ${stepNumber} of 3`}
+            {isFr ? `Étape ${stepNumber} sur 4` : `Step ${stepNumber} of 4`}
           </Text>
           <View style={styles.backBtn} />
         </View>

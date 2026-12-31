@@ -183,6 +183,14 @@ export class AuthStore {
     if (prompt) markSocialAddPhonePrompt();
   }
 
+  updateAgentOnboarding(value: SocialSignupState['agentOnboarding']): void {
+    if (!this.hasSocialSignupOnboarding || !this.socialSignupOnboarding) return;
+    const next = { ...this.socialSignupOnboarding };
+    if (value) next.agentOnboarding = value;
+    else delete next.agentOnboarding;
+    this.setSocialSignupOnboarding(next);
+  }
+
   startBusinessOnboarding(): void {
     runInAction(() => {
       this.businessOnboardingPending = true;

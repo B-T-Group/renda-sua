@@ -10,18 +10,14 @@ import { useStore } from '../../../stores/RootStore';
 import { useTheme } from '../../../contexts/ThemeContext';
 import SignupErrorBoundary from '../../../components/common/SignupErrorBoundary';
 import {
-  applyServerSignupDraftMobile,
   PENDING_ONBOARDING_REFERRAL_KEY,
-  saveServerSignupDraftMobile,
 } from '../../../services/signupDraftService';
 import {
   socialSignupCopy,
-  type SocialRoleDetails,
   type SocialSignupState,
 } from '../../../utils/socialSignup';
 import type { PersonaSlug } from '../../../types/persona';
 import { BrandIntroScreen } from './BrandIntroScreen';
-import { PreSignupFlowScreen } from './PreSignupFlowScreen';
 
 const noop = () => {};
 
@@ -31,13 +27,9 @@ function Content({ pending }: { pending: SocialSignupState }) {
   const copy = socialSignupCopy(i18n?.language);
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const [role, setRole] = useState<'business' | 'agent' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
-  /** Once the server has added a role, retries only switch to that role. */
-  const created = useRef<'business' | 'agent' | null>(null);
-
   const assertCurrent = () => {
     if (!auth.isAuthenticated || auth.user?.id !== pending.userId) {
       throw new Error('SESSION_CHANGED');
@@ -65,10 +57,6 @@ function Content({ pending }: { pending: SocialSignupState }) {
   const choose = async (audience: 'business' | 'agent' | 'shopper') => {
     if (inFlight.current) return;
     setError(null);
-    if (created.current) {
-      setRole(created.current);
-      return;
-    }
     if (audience === 'business') {
       // Account already exists. Collect activities, one name and address
       // on the authenticated onboarding screens so dual activities create
@@ -92,8 +80,13 @@ function Content({ pending }: { pending: SocialSignupState }) {
       })();
       return;
     }
-    if (audience !== 'shopper') {
-      setRole(audience);
+    if (audience === 'agent') {
+      try {
+        assertCurrent();
+        auth.updateAgentOnboarding({});
+      } catch {
+        setError(copy.roleFailed);
+      }
       return;
     }
     inFlight.current = true;
@@ -115,93 +108,6 @@ function Content({ pending }: { pending: SocialSignupState }) {
     }
   };
 
-  const complete = async (details: SocialRoleDetails) => {
-    if (inFlight.current) throw new Error('IN_PROGRESS');
-    inFlight.current = true;
-    try {
-      if (!created.current) {
-        await persona.waitForReadySession();
-        assertCurrent();
-        const referral = details.referralCode.trim() || undefined;
-        if (details.role === 'business') {
-          const draft = await saveServerSignupDraftMobile({
-            persona: 'business',
-            country: details.country,
-            language: i18n?.language?.toLowerCase().startsWith('fr')
-              ? 'fr'
-              : 'en',
-            activities: details.activities,
-            businessName: details.businessName,
-            storeLocation: details.storeLocation,
-            referralCode: referral,
-            acceptedTerms: true,
-          });
-          assertCurrent();
-          if (!draft.draftId) throw new Error('DRAFT_NOT_SAVED');
-          const applied = await applyServerSignupDraftMobile(draft.draftId);
-          if (!applied?.success) {
-            // A previous request may have created the business before its response was lost.
-            if (
-              !(
-                applied &&
-                'code' in applied &&
-                applied.code === 'BUSINESS_ALREADY_EXISTS'
-              )
-            ) {
-              throw new Error('BUSINESS_NOT_CREATED');
-            }
-          }
-        } else {
-          await persona.enrollPersona('agent', {
-            agent_focus: details.agentFocus || 'both',
-            referral_agent_code: referral,
-          });
-        }
-        created.current = details.role;
-      }
-      assertCurrent();
-      await finish(created.current);
-    } finally {
-      inFlight.current = false;
-    }
-  };
-
-  // Once a role has been attached, don't let the user switch to a different role.
-  const backToRoles = () => {
-    if (inFlight.current) return;
-    if (created.current) {
-      const target = created.current;
-      inFlight.current = true;
-      setBusy(true);
-      setRole(null);
-      void finish(target)
-        .catch(() => setError(copy.roleFailed))
-        .finally(() => {
-          inFlight.current = false;
-          setBusy(false);
-        });
-      return;
-    }
-    setRole(null);
-  };
-
-  if (role && !created.current) {
-    return (
-      <PreSignupFlowScreen
-        key={role}
-        role={role}
-        onBackToChooser={backToRoles}
-        onEmailPhone={noop}
-        onLogin={noop}
-        postSignup={{
-          country: pending.country,
-          referralCode: pending.referralCode,
-          onComplete: complete,
-        }}
-      />
-    );
-  }
-
   return (
     <View style={{ flex: 1 }}>
       <BrandIntroScreen
@@ -209,21 +115,7 @@ function Content({ pending }: { pending: SocialSignupState }) {
         onSkip={noop}
         onLogin={noop}
         onSelectAudience={(audience) => {
-          if (created.current) {
-            const target = created.current;
-            if (inFlight.current) return;
-            inFlight.current = true;
-            setBusy(true);
-            setError(null);
-            void finish(target)
-              .catch(() => setError(copy.roleFailed))
-              .finally(() => {
-                inFlight.current = false;
-                setBusy(false);
-              });
-            return;
-          }
-          void choose(audience);
+            void choose(audience);
         }}
       />
       {error ? (

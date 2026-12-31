@@ -76,7 +76,9 @@ function wrap(ui: React.ReactElement) {
 
 import { cleanup, waitFor } from '@testing-library/react-native';
 import { observable, runInAction } from 'mobx';
+import { observer } from 'mobx-react-lite';
 import SocialSignupRoleScreen from '../SocialSignupRoleScreen';
+import AgentOnboardingScreen from '../AgentOnboardingScreen';
 import {
   applyServerSignupDraftMobile,
   saveMobilePresignupDraft,
@@ -87,7 +89,18 @@ jest.mock('../../../../stores/RootStore', () => ({
   useStore: () => ({ auth: mockAuth, persona: mockPersona }),
 }));
 
-const mockAuthFns = { completeSocialSignupOnboarding: jest.fn(), startBusinessOnboarding: jest.fn() };
+const initialState = { userId: 'user-1', country: 'GA' };
+const mockAuthFns = {
+  completeSocialSignupOnboarding: jest.fn(),
+  startBusinessOnboarding: jest.fn(),
+  updateAgentOnboarding: jest.fn((value?: Record<string, unknown>) => {
+    runInAction(() => {
+      mockAuth.socialSignupOnboarding = value
+        ? { ...initialState, agentOnboarding: value } as typeof mockAuth.socialSignupOnboarding
+        : { ...initialState } as typeof mockAuth.socialSignupOnboarding;
+    });
+  }),
+};
 const mockPersonaFns = {
   waitForReadySession: jest.fn(() => Promise.resolve()),
   refreshPersonasFromServer: jest.fn(() => Promise.resolve()),
@@ -98,9 +111,9 @@ const mockAuth = observable({
   isAuthenticated: true,
   user: { id: 'user-1' },
   hasSocialSignupOnboarding: true,
-  socialSignupOnboarding: { userId: 'user-1', country: 'GA' },
+  socialSignupOnboarding: { ...initialState } as typeof initialState & { agentOnboarding?: Record<string, unknown> },
   ...mockAuthFns,
-}, { completeSocialSignupOnboarding: false, startBusinessOnboarding: false });
+}, { completeSocialSignupOnboarding: false, startBusinessOnboarding: false, updateAgentOnboarding: false });
 const mockPersona = observable({
   personas: ['client'] as string[],
   activePersona: 'client',
@@ -114,14 +127,19 @@ const mockPersona = observable({
   enrollPersona: false,
 });
 
+const Routes = observer(() =>
+  mockAuth.socialSignupOnboarding.agentOnboarding ? <AgentOnboardingScreen /> : <SocialSignupRoleScreen />
+);
+
 function renderRoles() {
-  return wrap(<SocialSignupRoleScreen />);
+  return wrap(<Routes />);
 }
 
 describe('role selection after social signup', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     runInAction(() => {
+      mockAuth.socialSignupOnboarding = { ...initialState };
       mockAuth.hasSocialSignupOnboarding = true;
       mockPersona.personas = ['client'];
       mockPersona.activePersona = 'client';
@@ -169,4 +187,28 @@ describe('role selection after social signup', () => {
     expect(mockPersona.enrollPersona).toHaveBeenCalledTimes(1);
     expect(mockPersona.selectPersona).toHaveBeenCalledWith('agent');
   });
+  it('resumes authenticated agent onboarding with the saved focus and referral', async () => {
+    await renderRoles();
+    await fireEvent.press(screen.getByTestId('brand-intro-row-agent'));
+    expect(screen.getByTestId('agent-onboarding-screen')).toBeTruthy();
+    expect(screen.queryByTestId('presignup-agent-focus-step')).toBeNull();
+    await fireEvent.press(screen.getByTestId('agent-onboarding-commercial'));
+    await fireEvent.press(screen.getByText('Have a referral code?'));
+    await fireEvent.changeText(screen.getByTestId('agent-onboarding-referral'), 'ABC123');
+    await cleanup();
+
+    await renderRoles();
+    expect(screen.getByTestId('agent-onboarding-screen')).toBeTruthy();
+    expect(screen.getByTestId('agent-onboarding-referral').props.value).toBe('ABC123');
+    mockPersona.refreshPersonasFromServer.mockImplementation(async () => {
+      runInAction(() => { mockPersona.personas = ['client', 'agent']; });
+    });
+    await fireEvent.press(screen.getByTestId('agent-onboarding-finish'));
+    await waitFor(() => expect(mockAuth.completeSocialSignupOnboarding).toHaveBeenCalled());
+    expect(mockPersona.enrollPersona).toHaveBeenCalledWith('agent', {
+      agent_focus: 'commercial',
+      referral_agent_code: 'ABC123',
+    });
+  });
+
 });

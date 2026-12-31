@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../utils/signupLanguage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { getApiUrl } from '../config/auth0';
@@ -178,6 +179,7 @@ export async function signInWithGoogleNative(opts?: {
   }
   opts?.onProviderSuccess?.();
   return postSocialJson<SocialAuthOutcome>('/auth/social/native', {
+    ...activeSignupLanguage(),
     provider: 'google',
     idToken,
     intent: opts?.intent,
@@ -216,6 +218,7 @@ export async function signInWithAppleNative(opts?: {
   }
   opts?.onProviderSuccess?.();
   return postSocialJson<SocialAuthOutcome>('/auth/social/native', {
+    ...activeSignupLanguage(),
     provider: 'apple',
     authorizationCode: cred.authorizationCode,
     firstName: cred.fullName?.givenName || undefined,
@@ -290,7 +293,7 @@ export function finishSocialSignupNative(input: {
 }) {
   return postSocialJson<Extract<SocialAuthOutcome, { status: 'signed_in' }>>(
     '/auth/social/finish',
-    input
+    { ...input, ...activeSignupLanguage() }
   );
 }
 
