@@ -16,7 +16,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SocialSignupAddPhonePrompt } from '../auth/SocialSignupAddPhonePrompt';
 import { useNavigate } from 'react-router-dom';
@@ -36,17 +36,6 @@ const COUNTRIES = [
   { code: 'SN', labelEn: 'Senegal', labelFr: 'Sénégal' },
 ];
 
-function parseFragment(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  const raw = window.location.hash.replace(/^#/, '');
-  const params = new URLSearchParams(raw);
-  const out: Record<string, string> = {};
-  params.forEach((v, k) => {
-    out[k] = v;
-  });
-  return out;
-}
-
 function intentToPersona(intent?: string): 'client' | 'business' | 'agent' {
   const v = (intent || '').toLowerCase();
   if (v.includes('business') || v.includes('sell') || v.includes('rent_out')) return 'business';
@@ -54,23 +43,189 @@ function intentToPersona(intent?: string): 'client' | 'business' | 'agent' {
   return 'client';
 }
 
+type SocialCompletionData = {
+  success?: boolean;
+  returnTo?: string;
+  promptAddPhone?: boolean;
+};
+
+type SocialFlowRecord = {
+  at: number;
+  destination: string;
+  completed: boolean;
+  needsPhone: boolean;
+};
+
+type SocialFlow = {
+  fragment: Record<string, string>;
+  record: SocialFlowRecord;
+  pending: Promise<SocialCompletionData> | null;
+};
+
+const SOCIAL_FLOW_KEY = 'rs_social_result_flow';
+const SOCIAL_FLOW_TTL = 10 * 60 * 1000;
+let activeSocialFlow: SocialFlow | null = null;
+const socialRedemptions = new Map<string, Promise<SocialCompletionData>>();
+
+function safeSocialDestination(value?: string | null): string | null {
+  if (
+    !value ||
+    !value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\')
+  ) {
+    return null;
+  }
+  const path = value.split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase();
+  if (path === '/auth/social-result' || path === '/404.html') return '/app';
+  return value;
+}
+
+function saveSocialFlow(flow: SocialFlow): void {
+  try {
+    // Never persist the pending codes or personal profile data here.
+    sessionStorage.setItem(SOCIAL_FLOW_KEY, JSON.stringify(flow.record));
+  } catch {
+    // In-memory state still supports remounts.
+  }
+}
+
+function readSavedSocialFlow(): SocialFlowRecord | null {
+  try {
+    const raw = sessionStorage.getItem(SOCIAL_FLOW_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as SocialFlowRecord;
+    if (
+      !value ||
+      typeof value.at !== 'number' ||
+      Date.now() - value.at > SOCIAL_FLOW_TTL ||
+      !safeSocialDestination(value.destination)
+    ) {
+      return null;
+    }
+    return {
+      ...value,
+      destination: safeSocialDestination(value.destination) || '/app',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function sameFragment(a: Record<string, string>, b: Record<string, string>): boolean {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+}
+
+function captureSocialFlow(): SocialFlow {
+  const parsed =
+    typeof window === 'undefined' ? {} : Object.fromEntries(
+      new URLSearchParams(window.location.hash.replace(/^#/, '')).entries()
+    );
+  if (parsed.status) {
+    if (activeSocialFlow && sameFragment(activeSocialFlow.fragment, parsed)) {
+      return activeSocialFlow;
+    }
+    activeSocialFlow = {
+      fragment: parsed,
+      record: {
+        at: Date.now(),
+        destination: safeSocialDestination(parsed.returnTo) || '/app',
+        completed: false,
+        needsPhone: false,
+      },
+      pending: null,
+    };
+    saveSocialFlow(activeSocialFlow);
+    return activeSocialFlow;
+  }
+  if (
+    activeSocialFlow &&
+    (activeSocialFlow.pending || Date.now() - activeSocialFlow.record.at <= SOCIAL_FLOW_TTL)
+  ) {
+    return activeSocialFlow;
+  }
+  const saved = readSavedSocialFlow();
+  activeSocialFlow = {
+    fragment: {},
+    record: saved || {
+      at: Date.now(),
+      destination: '/app',
+      completed: false,
+      needsPhone: false,
+    },
+    pending: null,
+  };
+  return activeSocialFlow;
+}
+
+function redeemSocialOnce(
+  flow: SocialFlow,
+  token: string,
+  request: () => Promise<SocialCompletionData>
+): Promise<SocialCompletionData> {
+  const existing = socialRedemptions.get(token);
+  if (existing) return existing;
+  const promise = request()
+    .then((data) => {
+      flow.record = {
+        ...flow.record,
+        at: Date.now(),
+        completed: true,
+        destination:
+          safeSocialDestination(data?.returnTo) ||
+          safeSocialDestination(flow.record.destination) ||
+          '/app',
+        needsPhone: Boolean(data?.promptAddPhone),
+      };
+      saveSocialFlow(flow);
+      return data;
+    })
+    .catch((err) => {
+      socialRedemptions.delete(token);
+      throw err;
+    })
+    .finally(() => {
+      if (flow.pending === promise) flow.pending = null;
+    });
+  socialRedemptions.set(token, promise);
+  flow.pending = promise;
+  return promise;
+}
+
 export const SocialAuthResultPage: React.FC = () => {
   const { i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const navigate = useNavigate();
   const apiClient = useApiClient();
-  const { getAccessToken } = useSessionAuth();
+  const { getAccessToken, isAuthenticated, isLoading } = useSessionAuth();
 
-  const initial = useMemo(() => parseFragment(), []);
+  const [flow] = useState<SocialFlow>(() => captureSocialFlow());
+  const initial = flow.fragment;
   const status = initial.status || 'error';
+  const [recovering, setRecovering] = useState(
+    () => flow.record.completed || Boolean(flow.pending)
+  );
+  const mounted = useRef(true);
   const provider = initial.provider || 'google';
-  const returnTo = initial.returnTo || '/app';
+  const returnTo = safeSocialDestination(initial.returnTo) || flow.record.destination || '/app';
 
   useEffect(() => {
     // Clear sensitive fragment tokens from browser history immediately
     if (typeof window !== 'undefined' && window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname);
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + window.location.search
+      );
     }
+  }, []);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   // --- Link state ---
@@ -115,7 +270,111 @@ export const SocialAuthResultPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [recoveryFailed, setRecoveryFailed] = useState(false);
+
+  const getAccessTokenRef = useRef(getAccessToken);
+  getAccessTokenRef.current = getAccessToken;
+  const authenticatedRef = useRef(isAuthenticated);
+  authenticatedRef.current = isAuthenticated;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const continueCompleted = async () => {
+      if (!authenticatedRef.current) {
+        const token = await getAccessTokenRef
+          .current({ refresh: true, force: true })
+          .catch(() => null);
+        if (cancelled) return;
+        if (!token && !authenticatedRef.current) {
+          setRecovering(false);
+          setRecoveryFailed(true);
+          return;
+        }
+      }
+      if (cancelled) return;
+      if (flow.record.needsPhone) {
+        setPendingReturnTo(flow.record.destination);
+        setAddPhoneOpen(true);
+        return;
+      }
+      navigate(flow.record.destination || '/app', { replace: true });
+    };
+
+    // ApolloProvider remounts the app when the session changes from signed out
+    // to signed in. The fragment has already been removed from the URL, so
+    // continue the same flow instead of treating the missing fragment as an error.
+    if (recovering) {
+      const pending = flow.pending;
+      if (pending) {
+        void pending
+          .then(() => {
+            if (!cancelled) return continueCompleted();
+            return undefined;
+          })
+          .catch(() => {
+            if (cancelled) return;
+            setRecovering(false);
+            setError(
+              isFr
+                ? 'Impossible de finaliser l’inscription. Veuillez réessayer.'
+                : 'Could not finish sign-up. Please try again.'
+            );
+          });
+      } else if (flow.record.completed) {
+        void continueCompleted();
+      }
+    } else if (
+      (status !== 'link_required' && status !== 'finish_required') ||
+      recoveryFailed
+    ) {
+      if (isAuthenticated) {
+        navigate(flow.record.destination || '/app', { replace: true });
+      }
+    }
+    return () => {
+      cancelled = true;
+    };
+    // Recovery is tied to this mounted flow, not to language changes.
+  }, [flow, recovering, recoveryFailed, isAuthenticated, navigate, status]);
+
   const providerLabel = provider === 'apple' ? 'Apple' : 'Google';
+
+  const continueAfterCompletion = async (data: SocialCompletionData, allowPhone: boolean) => {
+    await getAccessToken({ refresh: true, force: true }).catch(() => null);
+    if (!mounted.current) return;
+    const next = flow.record.destination || returnTo;
+    if (allowPhone && data?.promptAddPhone) {
+      setPendingReturnTo(next);
+      setAddPhoneOpen(true);
+      return;
+    }
+    navigate(next, { replace: true });
+  };
+
+  const recoverAfterRedeemError = async (
+    err: any,
+    wasAuthenticated: boolean
+  ): Promise<boolean> => {
+    const code = err?.response?.data?.code;
+    const networkError = !err?.response;
+    if (flow.record.completed) {
+      return Boolean(
+        authenticatedRef.current ||
+          (await getAccessToken({ refresh: true, force: true }).catch(() => null))
+      );
+    }
+    // The server may have completed signup even if its response was lost.
+    if ((networkError || code === 'TOKEN_EXPIRED') && !wasAuthenticated) {
+      const token = await getAccessToken({ refresh: true, force: true }).catch(() => null);
+      if (token) {
+        flow.record = { ...flow.record, at: Date.now(), completed: true };
+        saveSocialFlow(flow);
+        return true;
+      }
+    }
+    return false;
+  };
 
   const handleSendLinkCode = async () => {
     setError(null);
@@ -145,27 +404,43 @@ export const SocialAuthResultPage: React.FC = () => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    const wasAuthenticated = isAuthenticated;
     try {
       const token =
         status === 'link_required' ? initial.linkToken : initial.finishToken;
-      const { data } = await apiClient.post('/auth/social/link/confirm', {
-        token,
-        code: linkCode.trim(),
-        channel: manualLinkMode ? undefined : linkChannel,
-        identifier: manualLinkMode ? manualIdentifier.trim() : undefined,
+      if (flow.record.completed) {
+        if (await recoverAfterRedeemError(null, wasAuthenticated)) {
+          navigate(flow.record.destination || returnTo, { replace: true });
+          return;
+        }
+        throw new Error('Session unavailable');
+      }
+      const data = await redeemSocialOnce(flow, token, async () => {
+        const response = await apiClient.post('/auth/social/link/confirm', {
+          token,
+          code: linkCode.trim(),
+          channel: manualLinkMode ? undefined : linkChannel,
+          identifier: manualLinkMode ? manualIdentifier.trim() : undefined,
+        });
+        capturePostHogEvent?.('auth_link_completed', { provider, platform: 'web' });
+        return response.data;
       });
-      capturePostHogEvent?.('auth_link_completed', { provider, platform: 'web' });
-      await getAccessToken({ refresh: true, force: true }).catch(() => null);
-      navigate(data?.returnTo || returnTo, { replace: true });
+      await continueAfterCompletion(data, false);
     } catch (err: any) {
-      setError(
-        err?.response?.data?.error ||
-          (isFr
-            ? 'Code invalide ou expiré. Veuillez réessayer.'
-            : 'Invalid or expired code. Please try again.')
-      );
+      if (await recoverAfterRedeemError(err, wasAuthenticated)) {
+        if (mounted.current) navigate(flow.record.destination || returnTo, { replace: true });
+        return;
+      }
+      if (mounted.current) {
+        setError(
+          err?.response?.data?.error ||
+            (isFr
+              ? 'Code invalide ou expiré. Veuillez réessayer.'
+              : 'Invalid or expired code. Please try again.')
+        );
+      }
     } finally {
-      setSubmitting(false);
+      if (mounted.current) setSubmitting(false);
     }
   };
 
@@ -190,39 +465,49 @@ export const SocialAuthResultPage: React.FC = () => {
     }
     setError(null);
     setSubmitting(true);
+    const wasAuthenticated = isAuthenticated;
     try {
-      const { data } = await apiClient.post('/auth/social/finish', {
-        finishToken: initial.finishToken,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        countryCode,
-        persona,
-        intent: initial.intent || undefined,
-        businessActivities:
-          persona === 'business' && presignup?.activities.length
-            ? presignup.activities
-            : undefined,
-        businessName: persona === 'business' ? businessName.trim() || undefined : undefined,
-        referralCode: referralCode.trim() || undefined,
-        acceptedTerms: true,
+      if (flow.record.completed) {
+        if (await recoverAfterRedeemError(null, wasAuthenticated)) {
+          navigate(flow.record.destination || returnTo, { replace: true });
+          return;
+        }
+        throw new Error('Session unavailable');
+      }
+      const data = await redeemSocialOnce(flow, initial.finishToken, async () => {
+        const response = await apiClient.post('/auth/social/finish', {
+          finishToken: initial.finishToken,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          countryCode,
+          persona,
+          intent: initial.intent || undefined,
+          businessActivities:
+            persona === 'business' && presignup?.activities.length
+              ? presignup.activities
+              : undefined,
+          businessName: persona === 'business' ? businessName.trim() || undefined : undefined,
+          referralCode: referralCode.trim() || undefined,
+          acceptedTerms: true,
+        });
+        return response.data;
       });
-      await getAccessToken({ refresh: true, force: true }).catch(() => null);
-      const next = data?.returnTo || returnTo;
-      if (data?.promptAddPhone) {
-        setPendingReturnTo(next);
-        setAddPhoneOpen(true);
+      await continueAfterCompletion(data, true);
+    } catch (err: any) {
+      if (await recoverAfterRedeemError(err, wasAuthenticated)) {
+        if (mounted.current) navigate(flow.record.destination || returnTo, { replace: true });
         return;
       }
-      navigate(next, { replace: true });
-    } catch (err: any) {
-      setError(
-        err?.response?.data?.error ||
-          (isFr
-            ? 'Impossible de finaliser l’inscription. Veuillez réessayer.'
-            : 'Could not finish sign-up. Please try again.')
-      );
+      if (mounted.current) {
+        setError(
+          err?.response?.data?.error ||
+            (isFr
+              ? 'Impossible de finaliser l’inscription. Veuillez réessayer.'
+              : 'Could not finish sign-up. Please try again.')
+        );
+      }
     } finally {
-      setSubmitting(false);
+      if (mounted.current) setSubmitting(false);
     }
   };
 
@@ -232,13 +517,21 @@ export const SocialAuthResultPage: React.FC = () => {
       open={addPhoneOpen}
       defaultCountry={countryCode}
       onDone={() => {
+        flow.record = { ...flow.record, needsPhone: false };
+        saveSocialFlow(flow);
         setAddPhoneOpen(false);
         navigate(pendingReturnTo || returnTo, { replace: true });
       }}
     />
     <Container maxWidth="sm" sx={{ py: { xs: 4, sm: 8 } }}>
       <Paper elevation={2} sx={{ p: { xs: 3, sm: 4 }, borderRadius: 3 }}>
-        {status === 'link_required' || manualLinkMode ? (
+        {recovering ||
+        ((isLoading || isAuthenticated) &&
+          (recoveryFailed || (status !== 'link_required' && status !== 'finish_required' && !manualLinkMode))) ? (
+          <Typography role="status">
+            {isFr ? 'Chargement…' : 'Loading…'}
+          </Typography>
+        ) : !recoveryFailed && (status === 'link_required' || manualLinkMode) ? (
           <Stack spacing={2.5} component="form" onSubmit={handleConfirmLink}>
             <Typography variant="h5" fontWeight={700}>
               {manualLinkMode
@@ -349,7 +642,7 @@ export const SocialAuthResultPage: React.FC = () => {
                 : 'Cancel'}
             </Button>
           </Stack>
-        ) : status === 'finish_required' ? (
+         ) : !recoveryFailed && status === 'finish_required' ? (
           <Stack spacing={2.5} component="form" onSubmit={handleFinishSubmit}>
             <Typography variant="h5" fontWeight={700}>
               {isFr ? 'Finalisez votre inscription' : 'Finish setting up your account'}
