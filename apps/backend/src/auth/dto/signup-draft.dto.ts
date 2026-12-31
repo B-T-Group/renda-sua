@@ -4,7 +4,10 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
+  Max,
+  Min,
   IsOptional,
   IsString,
   Matches,
@@ -58,6 +61,32 @@ export class SignupDraftStoreLocationDto {
   longitude?: number;
 }
 
+export class SignupDraftCheckoutIntentDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  inventoryItemId!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  quantity?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  variantId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  returnTo?: string;
+}
 export class SaveSignupDraftDto {
   @ApiPropertyOptional({ description: 'Existing opaque draft id to update in place' })
   @IsOptional()
@@ -120,6 +149,12 @@ export class SaveSignupDraftDto {
   @IsString()
   @MaxLength(255)
   typedEmail?: string;
+
+  @ApiPropertyOptional({ type: SignupDraftCheckoutIntentDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SignupDraftCheckoutIntentDto)
+  checkoutIntent?: SignupDraftCheckoutIntentDto;
 }
 
 export class SignupIdentifyDto {

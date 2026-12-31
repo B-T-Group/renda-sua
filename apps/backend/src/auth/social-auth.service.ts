@@ -1126,7 +1126,7 @@ export class SocialAuthService {
           tokens: refreshed,
           isNewAccount: false,
           promptAddPhone: false,
-          destination: input.returnTo || '/app',
+          destination: draft?.checkoutIntent?.returnTo || input.returnTo || '/app',
           pendingDraftId: pendingBiz?.pendingDraftId,
           pendingBusinessName: pendingBiz?.pendingBusinessName,
         };
@@ -1211,7 +1211,7 @@ export class SocialAuthService {
             tokens: refreshed,
             isNewAccount: false,
             promptAddPhone: false,
-            destination: input.returnTo || '/app',
+            destination: draft?.checkoutIntent?.returnTo || input.returnTo || '/app',
             pendingDraftId: pendingBiz?.pendingDraftId,
             pendingBusinessName: pendingBiz?.pendingBusinessName,
           };
@@ -1391,9 +1391,10 @@ export class SocialAuthService {
           isNewAccount: true,
           promptAddPhone: false,
           destination:
-            draft.persona === 'business'
+            draft.checkoutIntent?.returnTo ||
+            (draft.persona === 'business'
               ? '/business/dashboard'
-              : input.returnTo || '/app',
+              : input.returnTo || '/app'),
           pendingDraftId: undefined as string | undefined,
           pendingBusinessName: undefined as string | undefined,
         };
@@ -1535,16 +1536,19 @@ export class SocialAuthService {
       { viewerType: 'authenticated', viewerId: provisioned.user.id, jwtVerified: true }
     );
 
-    const promptAddPhone =
-      (await this.phoneRequired?.shouldPromptAddPhoneAfterSocialSignup(
-        countryCode,
-        provisioned.user.phone_number
-      )) ?? false;
+    const checkoutReturnTo = draft.checkoutIntent?.returnTo;
+    const promptAddPhone = checkoutReturnTo
+      ? false
+      : (await this.phoneRequired?.shouldPromptAddPhoneAfterSocialSignup(
+          countryCode,
+          provisioned.user.phone_number
+        )) ?? false;
 
     const destination =
-      persona === 'business'
+      checkoutReturnTo ||
+      (persona === 'business'
         ? '/business/dashboard'
-        : input.returnTo || '/app';
+        : input.returnTo || '/app');
 
     return {
       status: 'signed_in' as const,
