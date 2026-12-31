@@ -155,6 +155,8 @@ Production OTAs stay on `deploy-mobile-ota.yml` (push to `prod` only, branch `pr
 
 **Inputs:** `submit` (default true), `submit_only`, `build_id`.
 
+To retry only the upload, set submit_only to true and pass the existing EAS build UUID in build_id; the workflow skips the build and its tests. The workflow does not set TestFlight "What to test" text, because EAS supports that only on the Enterprise plan.
+
 **Guard:** before building, the job exports the public Expo config and fails if it still contains `prod.api.rendasua.com` or the prod Auth0 tenant, and checks the profile channel and `EXPO_PUBLIC_ENV`.
 
 **Marker:** when the app runs on the dev preset, the menu screens show the API host (`dev.api.rendasua.com`) under the version.
