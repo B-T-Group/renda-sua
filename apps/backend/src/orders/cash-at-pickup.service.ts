@@ -51,7 +51,6 @@ export class CashAtPickupService {
   async getBuyerCashStanding(params: {
     userId: string;
     clientId: string;
-    hasVerifiedPhone: boolean;
     now?: Date;
   }): Promise<BuyerCashStanding> {
     const now = params.now ?? new Date();
@@ -113,7 +112,6 @@ export class CashAtPickupService {
       completedCashOrdersCount: Number(
         res.completed_orders?.aggregate?.count ?? 0
       ),
-      hasVerifiedPhone: params.hasVerifiedPhone,
       now,
     });
   }
