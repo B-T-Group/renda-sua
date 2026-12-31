@@ -1,4 +1,5 @@
 import React from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import appConfig from '../../../app.json';
 import { act, cleanup, render, screen } from '@testing-library/react-native';
@@ -6,12 +7,18 @@ import {
   LaunchSplashOverlay,
   resetLaunchSplashForTests,
 } from './LaunchSplashOverlay';
+import {
+  FIRST_LAUNCH_WELCOME_KEY,
+  resetFirstLaunchWelcomeForTests,
+} from '../../utils/firstLaunchWelcome';
 
 describe('launch splash overlay', () => {
   let reduced = false;
-  beforeEach(() => {
+  beforeEach(async () => {
     reduced = false;
     resetLaunchSplashForTests();
+    resetFirstLaunchWelcomeForTests();
+    await AsyncStorage.clear();
     jest.useFakeTimers();
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -19,6 +26,7 @@ describe('launch splash overlay', () => {
   });
   afterEach(async () => {
     await cleanup();
+    resetFirstLaunchWelcomeForTests();
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
@@ -32,11 +40,11 @@ describe('launch splash overlay', () => {
   it('waits for startup and then disappears', async () => {
     const view = await render(<LaunchSplashOverlay ready={false} />);
     expect(screen.getByTestId('launch-splash-logo')).toBeTruthy();
-    await advance(2000);
+    await advance(2500);
     expect(screen.getByTestId('launch-splash')).toBeTruthy();
 
     await view.rerender(<LaunchSplashOverlay ready />);
-    await advance(400);
+    await advance(500);
     expect(screen.queryByTestId('launch-splash')).toBeNull();
 
     await cleanup();
@@ -44,13 +52,38 @@ describe('launch splash overlay', () => {
     expect(screen.queryByTestId('launch-splash')).toBeNull();
   });
 
-  it('finishes quickly for returning signed-in users', async () => {
+  it('shows the first-launch splash for two seconds even after the welcome screen marks it seen', async () => {
+    await render(<LaunchSplashOverlay ready />);
+    await act(async () => {
+      await AsyncStorage.setItem(FIRST_LAUNCH_WELCOME_KEY, '1');
+    });
+    await advance(1200);
+    expect(screen.getByTestId('launch-splash')).toBeTruthy();
+    await advance(400);
+    expect(screen.getByTestId('launch-splash')).toBeTruthy();
+    await advance(550);
+    expect(screen.queryByTestId('launch-splash')).toBeNull();
+  });
+
+  it('uses the shorter splash on later cold starts', async () => {
+    await AsyncStorage.setItem(FIRST_LAUNCH_WELCOME_KEY, '1');
+    await render(<LaunchSplashOverlay ready />);
+    await advance(900);
+    expect(screen.getByTestId('launch-splash')).toBeTruthy();
+    await advance(450);
+    expect(screen.queryByTestId('launch-splash')).toBeNull();
+  });
+
+  it('treats existing signed-in users as returning without changing the welcome flag', async () => {
     await render(<LaunchSplashOverlay ready signedIn />);
     await advance(100);
     expect(screen.getByTestId('launch-splash')).toBeTruthy();
     expect(screen.queryByTestId('launch-splash-tagline')).toBeNull();
+    await advance(800);
+    expect(screen.getByTestId('launch-splash')).toBeTruthy();
     await advance(450);
     expect(screen.queryByTestId('launch-splash')).toBeNull();
+    expect(await AsyncStorage.getItem(FIRST_LAUNCH_WELCOME_KEY)).toBeNull();
   });
 
   it('only fades with reduced motion', async () => {

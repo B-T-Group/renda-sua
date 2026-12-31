@@ -113,10 +113,24 @@ describe('first launch welcome heading', () => {
     await wrap(ui());
     expect(await screen.findByText('Welcome to Rendasua')).toBeTruthy();
     expect(screen.getByTestId('language-toggle-emphasized')).toBeTruthy();
+    expect(await screen.findByText('What would you like to do today?')).toBeTruthy();
+    expect(await screen.findByText('Sell my products')).toBeTruthy();
+    expect(await screen.findByText('Put your shop online')).toBeTruthy();
+    expect(await screen.findByText('Deliver and earn')).toBeTruthy();
+    expect(await screen.findByText('Take delivery jobs near you')).toBeTruthy();
+    expect(await screen.findByText('Shop or rent')).toBeTruthy();
+    expect(await screen.findByText('Find what you need nearby')).toBeTruthy();
     await act(async () => {
       await i18n.changeLanguage('fr');
     });
     expect(await screen.findByText('Bienvenue sur Rendasua')).toBeTruthy();
+    expect(await screen.findByText('Que voulez-vous faire aujourd’hui\u00a0?')).toBeTruthy();
+    expect(await screen.findByText('Vendre mes produits')).toBeTruthy();
+    expect(await screen.findByText('Mettez votre boutique en ligne')).toBeTruthy();
+    expect(await screen.findByText('Livrer et gagner')).toBeTruthy();
+    expect(await screen.findByText('Prenez des livraisons près de chez vous')).toBeTruthy();
+    expect(await screen.findByText('Acheter ou louer')).toBeTruthy();
+    expect(await screen.findByText('Trouvez ce qu’il vous faut près de chez vous')).toBeTruthy();
     await cleanup();
     resetFirstLaunchWelcomeForTests();
     await act(async () => {
@@ -124,6 +138,7 @@ describe('first launch welcome heading', () => {
     });
     await wrap(ui());
     expect(await screen.findByText('Your market, in one app.')).toBeTruthy();
+    expect(screen.getByText('What would you like to do today?')).toBeTruthy();
     expect(screen.queryByText('Welcome to Rendasua')).toBeNull();
     expect(screen.getByTestId('language-toggle-normal')).toBeTruthy();
   });

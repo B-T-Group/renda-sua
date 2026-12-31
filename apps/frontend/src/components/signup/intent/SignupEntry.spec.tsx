@@ -80,7 +80,7 @@ describe('SignupEntry welcome intro', () => {
     renderAt('/signup');
     const card = screen.getByTestId('brand-intro-row-business');
     expect(card.tagName).toBe('BUTTON');
-    expect(card.getAttribute('aria-label')).toContain('Businesses');
+    expect(card.getAttribute('aria-label')).toContain('Sell my products');
   });
 });
 

@@ -10841,6 +10841,13 @@
       "who": {
         "title": "Votre marché, dans une seule app.",
         "firstLaunchTitle": "Bienvenue sur Rendasua",
+        "question": "Que voulez-vous faire aujourd’hui ?",
+        "businessTitle": "Vendre mes produits",
+        "businessBody": "Mettez votre boutique en ligne",
+        "agentTitle": "Livrer et gagner",
+        "agentBody": "Prenez des livraisons près de chez vous",
+        "shopperTitle": "Acheter ou louer",
+        "shopperBody": "Trouvez ce qu’il vous faut près de chez vous",
         "business": "Mettez votre entreprise en ligne.",
         "agent": "Prenez des livraisons. Développez-vous par parrainage.",
         "shopper": "Achetez et louez en ligne."

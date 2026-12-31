@@ -13,6 +13,10 @@ import {
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { launchSplashTiming } from '../../utils/launchSplashTiming';
+import {
+  loadFirstLaunchWelcome,
+  peekFirstLaunchWelcome,
+} from '../../utils/firstLaunchWelcome';
 
 const logoAsset = require('../../../assets/rendasua.png');
 
@@ -42,7 +46,9 @@ export function LaunchSplashOverlay({
     () => Platform.OS !== 'web' && !shownThisLaunch
   );
   const [reduced, setReduced] = useState<boolean | null>(null);
+  const [first, setFirst] = useState<boolean | null>(peekFirstLaunchWelcome);
   const startedAt = useRef(0);
+  const background = useRef(new Animated.Value(0)).current;
   const progress = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
 
@@ -54,7 +60,6 @@ export function LaunchSplashOverlay({
       if (!active || begun) return;
       begun = true;
       clearTimeout(fallback);
-      startedAt.current = Date.now();
       setReduced(value);
     };
     const fallback = setTimeout(() => begin(false), 100);
@@ -68,8 +73,26 @@ export function LaunchSplashOverlay({
   }, [visible]);
 
   useEffect(() => {
+    if (!visible || first !== null) return;
+    let active = true;
+    // Never hold the splash indefinitely if reading device storage stalls.
+    const fallback = setTimeout(() => {
+      if (active) setFirst((current) => current ?? false);
+    }, 300);
+    void loadFirstLaunchWelcome().then((value) => {
+      clearTimeout(fallback);
+      if (active) setFirst((current) => current ?? value);
+    });
+    return () => {
+      active = false;
+      clearTimeout(fallback);
+    };
+  }, [visible, first]);
+
+  useEffect(() => {
     if (!visible || reduced !== false) return;
-    const animation = Animated.timing(progress, {
+    // Installed builds with a light native splash still move quickly to blue.
+    const animation = Animated.timing(background, {
       toValue: 1,
       duration: 300,
       easing: Easing.inOut(Easing.cubic),
@@ -77,11 +100,44 @@ export function LaunchSplashOverlay({
     });
     animation.start();
     return () => animation.stop();
-  }, [visible, reduced, progress]);
+  }, [visible, reduced, background]);
+
+  useEffect(() => {
+    if (!visible || reduced !== false || first === null) return;
+    if (!startedAt.current) startedAt.current = Date.now();
+    const timing = launchSplashTiming({ signedIn, reduced: false, firstLaunch: first });
+    const remaining = Math.max(0, timing.intro - (Date.now() - startedAt.current));
+    let active = true;
+    let animation: Animated.CompositeAnimation | undefined;
+    progress.stopAnimation((current) => {
+      if (!active) return;
+      if (remaining === 0) {
+        progress.setValue(1);
+        return;
+      }
+      progress.setValue(current);
+      animation = Animated.timing(progress, {
+        toValue: 1,
+        duration: remaining,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      });
+      animation.start();
+    });
+    return () => {
+      active = false;
+      animation?.stop();
+    };
+  }, [visible, reduced, first, signedIn, progress]);
 
   useEffect(() => {
     if (!visible || !ready || reduced === null) return;
-    const timing = launchSplashTiming({ signedIn, reduced });
+    if (!reduced && first === null) return;
+    const timing = launchSplashTiming({
+      signedIn,
+      reduced,
+      firstLaunch: Boolean(first),
+    });
     const elapsed = Date.now() - startedAt.current;
     let exitAnimation: Animated.CompositeAnimation | undefined;
     let safety: ReturnType<typeof setTimeout> | undefined;
@@ -108,7 +164,7 @@ export function LaunchSplashOverlay({
       if (safety) clearTimeout(safety);
       exitAnimation?.stop();
     };
-  }, [visible, ready, reduced, signedIn, opacity]);
+  }, [visible, ready, reduced, first, signedIn, opacity]);
 
   if (!visible) return null;
 
@@ -117,8 +173,9 @@ export function LaunchSplashOverlay({
   const scale = reduced
     ? FINAL_LOGO_SCALE
     : progress.interpolate({
-        inputRange: [0, 1],
-        outputRange: [1, FINAL_LOGO_SCALE],
+        // A gradual settle that continues until the overlay starts to fade.
+        inputRange: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1],
+        outputRange: [1, 0.93, 0.82, 0.725, 0.665, 0.63, 0.612, FINAL_LOGO_SCALE],
       });
 
   return (
@@ -130,7 +187,7 @@ export function LaunchSplashOverlay({
       <Animated.View
         pointerEvents="none"
         testID="launch-splash-brand-background"
-        style={[styles.brandBackground, { opacity: reduced ? 1 : progress }]}
+        style={[styles.brandBackground, { opacity: reduced ? 1 : background }]}
       />
       <Animated.View
         style={[
@@ -159,7 +216,16 @@ export function LaunchSplashOverlay({
             { top: Math.min(height / 2 + (logoSize * FINAL_LOGO_SCALE) / 2 + 28, height - 100) },
           ]}
         >
-          <Animated.View style={{ opacity: reduced ? 1 : progress }}>
+          <Animated.View
+            style={{
+              opacity: reduced
+                ? 1
+                : progress.interpolate({
+                    inputRange: [0, 0.5, 0.8, 1],
+                    outputRange: [0, 0, 1, 1],
+                  }),
+            }}
+          >
             <Text style={styles.tagline} testID="launch-splash-tagline">
               {i18n.t('ftue.brandIntro.who.title', 'Your market, in one app.')}
             </Text>

@@ -10833,6 +10833,13 @@
       "who": {
         "title": "Your market, in one app.",
         "firstLaunchTitle": "Welcome to Rendasua",
+        "question": "What would you like to do today?",
+        "businessTitle": "Sell my products",
+        "businessBody": "Put your shop online",
+        "agentTitle": "Deliver and earn",
+        "agentBody": "Take delivery jobs near you",
+        "shopperTitle": "Shop or rent",
+        "shopperBody": "Find what you need nearby",
         "business": "Bring your business online.",
         "agent": "Take delivery jobs. Grow with referrals.",
         "shopper": "Shop and rent online."
