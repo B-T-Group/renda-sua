@@ -1,11 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Icon, Text } from 'react-native-paper';
+import { Button, Icon, Switch, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
+import { observer } from 'mobx-react-lite';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useStore } from '../../stores/RootStore';
 import {
   completeMobileStoreSetup,
+  fetchMobileBusinessOnboardingStatus,
   fetchMobileStoreSetupStatus,
+  type MobileStoreSetupLocationSummary,
   type MobileStoreSetupStatus,
 } from '../../services/signupDraftService';
 
@@ -33,38 +37,98 @@ const HOURS_PRESETS: Record<
   },
 };
 
-export const FinishStoreSetupCard: React.FC = () => {
-  const { t } = useTranslation();
+function getNormalizedLocations(
+  status: MobileStoreSetupStatus
+): MobileStoreSetupLocationSummary[] {
+  if (status.locations && status.locations.length > 0) return status.locations;
+  if (!status.locationId) return [];
+  return [
+    {
+      locationId: status.locationId,
+      locationName: status.locationName || '',
+      isRestaurant: status.isRestaurant,
+      isPrimary: true,
+      completed: status.completed,
+      needsRestaurantChoice: status.needsRestaurantChoice,
+      commissionPricingMode: status.commissionPricingMode,
+      hoursConfirmed: status.hoursConfirmed,
+    },
+  ];
+}
+
+export const FinishStoreSetupCard: React.FC = observer(() => {
+  const { t, i18n } = useTranslation();
+  const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const { colors } = useTheme();
+  const { auth } = useStore();
   const [status, setStatus] = useState<MobileStoreSetupStatus | null>(null);
   const [open, setOpen] = useState(false);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [isRestaurant, setIsRestaurant] = useState<boolean | null>(null);
   const [commissionMode, setCommissionMode] = useState<
     'net_plus_commission' | 'commission_included'
   >('net_plus_commission');
   const [hoursPreset, setHoursPreset] = useState<'mon_sat' | 'every_day'>('mon_sat');
+  const [copyToOther, setCopyToOther] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showWelcomeBack, setShowWelcomeBack] = useState(() =>
+    auth.consumeWelcomeBackNotice()
+  );
 
   useEffect(() => {
     let active = true;
     void fetchMobileStoreSetupStatus()
-      .then((res) => {
+      .then(async (res) => {
         if (!active || !res) return;
         setStatus(res);
-        setIsRestaurant(res.needsRestaurantChoice ? null : res.isRestaurant);
-        setCommissionMode(res.commissionPricingMode || 'net_plus_commission');
+        const locs = getNormalizedLocations(res);
+        setCompletedIds(locs.filter((l) => l.completed).map((l) => l.locationId));
+        if (res.missingLocation) {
+          const onboarding = await fetchMobileBusinessOnboardingStatus().catch(() => null);
+          if (active && onboarding?.onboardingRequired) {
+            auth.startBusinessOnboarding();
+            return;
+          }
+        }
+        if (active && !res.completed && !res.missingLocation && auth.consumeOpenFinishStore()) {
+          setOpen(true);
+        }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [auth]);
 
-  if (!status || status.completed || !status.locationId) return null;
+  const allLocations = useMemo(
+    () => (status ? getNormalizedLocations(status) : []),
+    [status]
+  );
+  const incompleteLocations = useMemo(
+    () => allLocations.filter((l) => !completedIds.includes(l.locationId)),
+    [allLocations, completedIds]
+  );
+  const activeLocation = incompleteLocations[0] ?? allLocations[0] ?? null;
+  const siblingIncompleteIds = useMemo(
+    () =>
+      incompleteLocations
+        .filter((l) => l.locationId !== activeLocation?.locationId)
+        .map((l) => l.locationId),
+    [activeLocation?.locationId, incompleteLocations]
+  );
+
+  useEffect(() => {
+    if (!activeLocation) return;
+    setIsRestaurant(
+      activeLocation.needsRestaurantChoice ? null : activeLocation.isRestaurant
+    );
+    setCommissionMode(activeLocation.commissionPricingMode || 'net_plus_commission');
+  }, [activeLocation?.locationId]);
 
   const handleSave = async () => {
-    if (status.needsRestaurantChoice && typeof isRestaurant !== 'boolean') {
+    if (!activeLocation) return;
+    if (activeLocation.needsRestaurantChoice && typeof isRestaurant !== 'boolean') {
       setError(
         t('presignup.finishStoreRestaurantRequired', 'Please choose Yes or No.')
       );
@@ -73,13 +137,25 @@ export const FinishStoreSetupCard: React.FC = () => {
     setSaving(true);
     setError(null);
     try {
-      await completeMobileStoreSetup(status.locationId!, {
-        ...(status.needsRestaurantChoice ? { is_restaurant: Boolean(isRestaurant) } : {}),
+      const copyIds =
+        copyToOther && siblingIncompleteIds.length > 0
+          ? siblingIncompleteIds
+          : undefined;
+      await completeMobileStoreSetup(activeLocation.locationId, {
+        ...(activeLocation.needsRestaurantChoice
+          ? { is_restaurant: Boolean(isRestaurant) }
+          : {}),
         commission_pricing_mode: commissionMode,
         operating_hours: HOURS_PRESETS[hoursPreset],
+        ...(copyIds ? { copyToLocationIds: copyIds } : {}),
       });
-      setOpen(false);
-      setStatus({ ...status, completed: true });
+      const newlyCompleted = [activeLocation.locationId, ...(copyIds ?? [])];
+      const nextCompleted = Array.from(new Set([...completedIds, ...newlyCompleted]));
+      setCompletedIds(nextCompleted);
+      if (nextCompleted.length >= allLocations.length) {
+        setOpen(false);
+        setStatus((prev) => (prev ? { ...prev, completed: true } : prev));
+      }
     } catch (e: unknown) {
       setError(
         (e as Error)?.message ||
@@ -90,8 +166,66 @@ export const FinishStoreSetupCard: React.FC = () => {
     }
   };
 
+  const welcomeNode = showWelcomeBack ? (
+    <View
+      testID="welcome-back-banner"
+      style={[
+        styles.banner,
+        { backgroundColor: colors.surface, borderColor: colors.primary.main },
+      ]}
+    >
+      <View style={styles.rowBetween}>
+        <Text style={{ fontWeight: '700', color: colors.text.primary }}>
+          {isFr ? 'Bon retour !' : 'Welcome back!'}
+        </Text>
+        <Pressable onPress={() => setShowWelcomeBack(false)}>
+          <Icon source="close" size={18} color={colors.text.secondary} />
+        </Pressable>
+      </View>
+    </View>
+  ) : null;
+
+  if (!status) return welcomeNode;
+
+  if (status.missingLocation) {
+    return (
+      <>
+        {welcomeNode}
+        <View
+          testID="add-store-address-recovery-card"
+          style={[
+            styles.banner,
+            { backgroundColor: colors.surface, borderColor: '#ED6C02' },
+          ]}
+        >
+          <Text style={[styles.title, { color: colors.text.primary }]}>
+            {isFr
+              ? 'Ajoutez l’adresse de votre boutique'
+              : 'Add your store address'}
+          </Text>
+          <Text style={[styles.sub, { color: colors.text.secondary }]}>
+            {isFr
+              ? 'Votre entreprise n’a pas encore d’adresse enregistrée. Ajoutez-la pour publier vos articles et recevoir des commandes.'
+              : 'Your business does not have a store address yet. Add it to publish items and receive orders.'}
+          </Text>
+          <Button
+            mode="contained"
+            onPress={() => auth.startBusinessOnboarding()}
+            testID="add-store-address-cta"
+            style={{ borderRadius: 10 }}
+          >
+            {isFr ? 'Ajouter une adresse' : 'Add your store address'}
+          </Button>
+        </View>
+      </>
+    );
+  }
+
+  if (status.completed || !activeLocation) return welcomeNode;
+
   return (
     <>
+      {welcomeNode}
       <View
         testID="finish-store-setup-banner"
         style={[
@@ -108,195 +242,225 @@ export const FinishStoreSetupCard: React.FC = () => {
             'Complete these steps before publishing your first item.'
           )}
         </Text>
-        <View style={styles.checkRow}>
-          <Icon source="check-circle-outline" size={18} color="#16A34A" />
-          <Text style={{ color: colors.text.primary, flex: 1 }}>
-            {t(
-              'presignup.finishStoreDoneBasics',
-              'Activities, business name and store address'
-            )}
-          </Text>
-        </View>
-        {status.needsRestaurantChoice && (
-          <View style={styles.checkRow}>
-            <Icon source="checkbox-blank-circle-outline" size={18} color={colors.text.secondary} />
-            <Text style={{ color: colors.text.primary, flex: 1 }}>
-              {t('presignup.finishStoreStepRestaurant', 'Confirm restaurant type')}
-            </Text>
-          </View>
-        )}
-        <View style={styles.checkRow}>
-          <Icon source="checkbox-blank-circle-outline" size={18} color={colors.text.secondary} />
-          <Text style={{ color: colors.text.primary, flex: 1 }}>
-            {t('presignup.finishStoreStepCommission', 'Commission pricing')}
-          </Text>
-        </View>
-        <View style={styles.checkRow}>
-          <Icon source="checkbox-blank-circle-outline" size={18} color={colors.text.secondary} />
-          <Text style={{ color: colors.text.primary, flex: 1 }}>
-            {t('presignup.finishStoreStepHours', 'Working hours')}
-          </Text>
-        </View>
+        {allLocations.map((loc) => {
+          const done = completedIds.includes(loc.locationId);
+          return (
+            <View key={loc.locationId} style={styles.locRow}>
+              <Icon
+                source={done ? 'check-circle' : 'checkbox-blank-circle-outline'}
+                size={18}
+                color={done ? '#2E7D32' : colors.text.secondary}
+              />
+              <Text style={{ color: colors.text.primary, flex: 1, fontSize: 13 }}>
+                {loc.locationName}
+              </Text>
+              <View
+                style={[
+                  styles.badge,
+                  { borderColor: loc.isRestaurant ? '#ED6C02' : colors.primary.main },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '600',
+                    color: loc.isRestaurant ? '#ED6C02' : colors.primary.main,
+                  }}
+                >
+                  {loc.isRestaurant ? 'Restaurant' : isFr ? 'Boutique' : 'Store'}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
         <Button
           mode="contained"
           onPress={() => setOpen(true)}
-          style={{ marginTop: 10 }}
+          testID="finish-store-setup-open"
+          style={{ marginTop: 10, borderRadius: 10 }}
         >
           {t('presignup.finishStoreTitle', 'Finish your store')}
         </Button>
       </View>
 
-      <Modal visible={open} animationType="slide" onRequestClose={() => !saving && setOpen(false)}>
+      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <ScrollView
           contentContainerStyle={[
-            styles.modalBody,
-            { backgroundColor: colors.background },
+            styles.modalScroll,
+            { backgroundColor: colors.pageBackground },
           ]}
         >
           <Text style={[styles.modalTitle, { color: colors.text.primary }]}>
             {t('presignup.finishStoreTitle', 'Finish your store')}
           </Text>
-          <Text style={[styles.sub, { color: colors.text.secondary }]}>
-            {t(
-              'presignup.finishStoreSubtitle',
-              'Complete these steps before publishing your first item.'
-            )}
-          </Text>
 
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-          {status.needsRestaurantChoice && (
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-                {t('presignup.finishStoreRestaurantQuestion', 'Is this store a restaurant?')}
-              </Text>
-              <View style={styles.row}>
-                {[
-                  { label: t('common.yes', 'Yes'), val: true },
-                  { label: t('common.no', 'No'), val: false },
-                ].map((opt) => (
-                  <Pressable
-                    key={String(opt.val)}
-                    onPress={() => {
-                      setIsRestaurant(opt.val);
-                      setError(null);
-                    }}
+          {allLocations.length > 1 ? (
+            <View style={{ marginBottom: 16, gap: 6 }}>
+              {allLocations.map((loc) => {
+                const done = completedIds.includes(loc.locationId);
+                const isCur = loc.locationId === activeLocation.locationId;
+                return (
+                  <View
+                    key={loc.locationId}
                     style={[
-                      styles.choiceBtn,
+                      styles.locPill,
                       {
-                        borderColor:
-                          isRestaurant === opt.val ? colors.primary.main : colors.divider,
+                        borderColor: isCur ? colors.primary.main : colors.divider,
                         backgroundColor: colors.surface,
                       },
                     ]}
                   >
-                    <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
-                      {opt.label}
+                    <Icon
+                      source={done ? 'check-circle' : 'checkbox-blank-circle-outline'}
+                      size={18}
+                      color={done ? '#2E7D32' : colors.primary.main}
+                    />
+                    <Text
+                      style={{
+                        color: colors.text.primary,
+                        fontWeight: isCur ? '700' : '500',
+                        flex: 1,
+                      }}
+                    >
+                      {loc.locationName}
                     </Text>
-                  </Pressable>
-                ))}
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: loc.isRestaurant ? '#ED6C02' : colors.primary.main,
+                      }}
+                    >
+                      {loc.isRestaurant ? 'Restaurant' : isFr ? 'Boutique' : 'Store'}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {error ? (
+            <Text style={{ color: '#D32F2F', marginBottom: 12 }}>{error}</Text>
+          ) : null}
+
+          {activeLocation.needsRestaurantChoice ? (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
+                {isFr
+                  ? 'Cet emplacement est-il un restaurant ?'
+                  : 'Is this location a restaurant?'}
+              </Text>
+              <View style={styles.rowGap}>
+                <Button
+                  mode={isRestaurant === true ? 'contained' : 'outlined'}
+                  onPress={() => setIsRestaurant(true)}
+                >
+                  {isFr ? 'Oui' : 'Yes'}
+                </Button>
+                <Button
+                  mode={isRestaurant === false ? 'contained' : 'outlined'}
+                  onPress={() => setIsRestaurant(false)}
+                >
+                  {isFr ? 'Non' : 'No'}
+                </Button>
               </View>
             </View>
-          )}
+          ) : null}
 
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {t('presignup.finishStoreStepCommission', 'Commission pricing')}
+              {isFr ? 'Modèle de commission' : 'Commission pricing'}
             </Text>
-            {(
-              [
-                {
-                  id: 'net_plus_commission',
-                  label: t(
-                    'presignup.commissionAdded',
-                    'Add commission on top of my price'
-                  ),
-                },
-                {
-                  id: 'commission_included',
-                  label: t(
-                    'presignup.commissionIncluded',
-                    'Include commission inside my price'
-                  ),
-                },
-              ] as const
-            ).map((opt) => (
+            <View style={{ gap: 8 }}>
               <Pressable
-                key={opt.id}
-                onPress={() => setCommissionMode(opt.id)}
+                onPress={() => setCommissionMode('net_plus_commission')}
                 style={[
-                  styles.optionCard,
+                  styles.option,
                   {
                     borderColor:
-                      commissionMode === opt.id ? colors.primary.main : colors.divider,
-                    backgroundColor: colors.surface,
+                      commissionMode === 'net_plus_commission'
+                        ? colors.primary.main
+                        : colors.divider,
                   },
                 ]}
               >
-                <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
-                  {opt.label}
+                <Text style={{ fontWeight: '700', color: colors.text.primary }}>
+                  {isFr ? 'Prix net + commission' : 'Net price + commission'}
                 </Text>
               </Pressable>
-            ))}
+              <Pressable
+                onPress={() => setCommissionMode('commission_included')}
+                style={[
+                  styles.option,
+                  {
+                    borderColor:
+                      commissionMode === 'commission_included'
+                        ? colors.primary.main
+                        : colors.divider,
+                  },
+                ]}
+              >
+                <Text style={{ fontWeight: '700', color: colors.text.primary }}>
+                  {isFr ? 'Commission incluse' : 'Commission included'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {t('presignup.finishStoreStepHours', 'Working hours')}
+              {isFr ? 'Horaires d’ouverture' : 'Working hours'}
             </Text>
-            {(
-              [
-                {
-                  id: 'mon_sat',
-                  label: t('presignup.hoursMonSat', 'Monday to Saturday (08:00–18:00)'),
-                },
-                {
-                  id: 'every_day',
-                  label: t('presignup.hoursEveryDay', 'Every day (08:00–20:00)'),
-                },
-              ] as const
-            ).map((opt) => (
-              <Pressable
-                key={opt.id}
-                onPress={() => setHoursPreset(opt.id)}
-                style={[
-                  styles.optionCard,
-                  {
-                    borderColor:
-                      hoursPreset === opt.id ? colors.primary.main : colors.divider,
-                    backgroundColor: colors.surface,
-                  },
-                ]}
+            <View style={styles.rowGap}>
+              <Button
+                mode={hoursPreset === 'mon_sat' ? 'contained' : 'outlined'}
+                onPress={() => setHoursPreset('mon_sat')}
               >
-                <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
-                  {opt.label}
-                </Text>
-              </Pressable>
-            ))}
+                {isFr ? 'Lun–Sam' : 'Mon–Sat'}
+              </Button>
+              <Button
+                mode={hoursPreset === 'every_day' ? 'contained' : 'outlined'}
+                onPress={() => setHoursPreset('every_day')}
+              >
+                {isFr ? 'Tous les jours' : 'Every day'}
+              </Button>
+            </View>
           </View>
 
-          <Button
-            mode="contained"
-            loading={saving}
-            disabled={saving}
-            onPress={() => void handleSave()}
-            style={{ marginTop: 12 }}
-          >
-            {t('presignup.saveAndContinue', 'Save and continue')}
-          </Button>
-          <Button
-            mode="text"
-            disabled={saving}
-            onPress={() => setOpen(false)}
-            style={{ marginTop: 6 }}
-          >
-            {t('common.cancel', 'Cancel')}
-          </Button>
+          {siblingIncompleteIds.length > 0 ? (
+            <View style={[styles.rowBetween, { marginBottom: 16 }]}>
+              <Text style={{ color: colors.text.primary, flex: 1, paddingRight: 12 }}>
+                {isFr
+                  ? 'Copier les horaires et la tarification vers l’autre boutique'
+                  : 'Copy hours and pricing to the other location'}
+              </Text>
+              <Switch
+                value={copyToOther}
+                onValueChange={setCopyToOther}
+                testID="finish-store-copy-to-other"
+              />
+            </View>
+          ) : null}
+
+          <View style={styles.rowGap}>
+            <Button mode="outlined" onPress={() => setOpen(false)} disabled={saving}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              mode="contained"
+              loading={saving}
+              disabled={saving}
+              onPress={() => void handleSave()}
+              testID="finish-store-setup-save"
+            >
+              {t('presignup.saveAndContinue', 'Save and continue')}
+            </Button>
+          </View>
         </ScrollView>
       </Modal>
     </>
   );
-};
+});
 
 const styles = StyleSheet.create({
   banner: {
@@ -306,25 +470,36 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: { fontSize: 16, fontWeight: '700', marginBottom: 4 },
-  sub: { fontSize: 13, marginBottom: 10 },
-  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  modalBody: { padding: 24, paddingTop: 56, flexGrow: 1 },
-  modalTitle: { fontSize: 22, fontWeight: '700', marginBottom: 6 },
+  sub: { fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowGap: { flexDirection: 'row', gap: 10 },
+  locRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  badge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 1,
+  },
+  modalScroll: { flexGrow: 1, padding: 20, paddingTop: 56 },
+  modalTitle: { fontSize: 22, fontWeight: '700', marginBottom: 16 },
+  locPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
   section: { marginBottom: 18 },
   sectionTitle: { fontSize: 15, fontWeight: '700', marginBottom: 8 },
-  row: { flexDirection: 'row', gap: 10 },
-  choiceBtn: {
-    flex: 1,
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  optionCard: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 8,
-  },
-  errorText: { color: '#DC2626', marginBottom: 12, fontWeight: '600' },
+  option: { borderWidth: 1.2, borderRadius: 10, padding: 12 },
 });

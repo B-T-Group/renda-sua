@@ -5,6 +5,7 @@ import { useStore } from '../stores/RootStore';
 
 import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
+import BusinessOnboardingScreen from '../screens/shared/onboarding/BusinessOnboardingScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
 import SocialSignupRoleScreen from '../screens/shared/onboarding/SocialSignupRoleScreen';
@@ -262,6 +263,9 @@ function AppNavigatorContent() {
   const mainContent = (() => {
     if (auth.hasSocialSignupOnboarding) {
       return <SocialSignupRoleScreen />;
+    }
+    if (auth.businessOnboardingPending) {
+      return <BusinessOnboardingScreen />;
     }
     if (auth.signupWelcomePending) {
       // New account only: the role intro slides come first, once per role.

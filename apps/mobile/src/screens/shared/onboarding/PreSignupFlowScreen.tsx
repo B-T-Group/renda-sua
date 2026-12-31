@@ -15,10 +15,17 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
 import SignupErrorBoundary from '../../../components/common/SignupErrorBoundary';
 import { MobileSocialAuthButtons } from '../../../components/auth/MobileSocialAuthButtons';
+import { useStore } from '../../../stores/RootStore';
 import {
+  clearMobilePresignupDraft,
+  completeManualSignupDraftMobile,
+  fetchMobileBusinessOnboardingStatus,
+  identifyManualSignupMobile,
   saveMobilePresignupDraft,
-  trackMobilePresignupSync,
   saveServerSignupDraftMobile,
+  trackMobilePresignupSync,
+  verifyExistingLoginOtpMobile,
+  verifyManualSignupCodeMobile,
   type MobileAgentFocus,
 } from '../../../services/signupDraftService';
 import type { SignupParams } from '../../../navigation/types';
@@ -41,7 +48,15 @@ export type PresignupRole = 'client' | 'business' | 'agent';
 
 export type PresignupResult = NonNullable<SignupParams['presignup']>;
 
-type Stage = 'activities' | 'businessName' | 'storeAddress' | 'agentFocus' | 'account';
+type Stage =
+  | 'activities'
+  | 'businessName'
+  | 'storeAddress'
+  | 'agentFocus'
+  | 'account'
+  | 'manualIdentifier'
+  | 'manualCode'
+  | 'manualName';
 
 type Props = {
   role: PresignupRole;
@@ -96,12 +111,24 @@ function PreSignupFlowContent({
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
+  const { auth } = useStore();
   const seller = role === 'business';
   const agent = role === 'agent';
+  const isPostSignupFlag = Boolean(postSignup);
 
   const [stage, setStage] = useState<Stage>(
-    initialStage ?? (seller ? 'activities' : agent ? 'agentFocus' : 'account')
+    initialStage ??
+      (isPostSignupFlag ? (seller ? 'activities' : agent ? 'agentFocus' : 'account') : 'account')
   );
+  const [manualIdentifier, setManualIdentifier] = useState('');
+  const [manualCode, setManualCode] = useState('');
+  const [manualFirstName, setManualFirstName] = useState('');
+  const [manualLastName, setManualLastName] = useState('');
+  const [manualMode, setManualMode] = useState<'new_account' | 'existing_account'>('new_account');
+  const [manualFlowId, setManualFlowId] = useState<string | null>(null);
+  const [manualAttemptId, setManualAttemptId] = useState<string | null>(null);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
   const [activities, setActivities] = useState<BusinessActivity[]>(initialActivities);
   const [businessName, setBusinessName] = useState('');
   const [country, setCountry] = useState(() => initialSignupCountry(postSignup ? postSignup.country : tryResolveDeviceCountryCode()));
@@ -237,84 +264,65 @@ function PreSignupFlowContent({
     async (overrideAcceptedTerms?: boolean): Promise<string | undefined> => {
       if (isPostSignup || !country) return undefined;
       const terms = overrideAcceptedTerms ?? false;
-      const storeLocation =
-        seller && street.trim() && city.trim() && region.trim()
-          ? {
-              street: street.trim(),
-              city: city.trim(),
-              region: region.trim(),
-              postal_code: savedPostalCode,
-              ...(coordinates ?? {}),
-            }
-          : undefined;
-      const currentDraftId = latestDraftId.current ?? draftId;
-      const localDraft = {
+      const cleanRef = referralCode.trim();
+      await saveMobilePresignupDraft({
         role,
-        activities,
-        businessName: businessName.trim(),
-        referralCode: referralCode.trim(),
-        country,
-        storeLocation: storeLocation ?? null,
-        agentFocus: agent ? agentFocus : undefined,
+        activities: seller ? activities : [],
+        businessName: '',
+        referralCode: cleanRef,
+        country: country.toUpperCase(),
         acceptedTerms: terms,
-      };
-      void saveMobilePresignupDraft({ ...localDraft, draftId: currentDraftId }).catch(() => {});
+        draftId: latestDraftId.current ?? draftId,
+      }).catch(() => undefined);
       try {
         const res = await saveServerSignupDraftMobile({
-          draftId: currentDraftId,
+          draftId: latestDraftId.current ?? draftId,
           persona: role,
-          country,
+          country: country.toUpperCase(),
           language: isFr ? 'fr' : 'en',
           activities: seller && activities.length > 0 ? activities : undefined,
-          businessName: seller && businessName.trim() ? businessName.trim() : undefined,
-          storeLocation,
-          agentFocus: agent && agentFocus ? agentFocus : undefined,
-          referralCode: referralCode.trim() || undefined,
+          referralCode: cleanRef || undefined,
           acceptedTerms: terms,
         });
-        if (res.draftId && res.draftId !== draftId) setDraftId(res.draftId);
-        if (res.draftId) latestDraftId.current = res.draftId;
-        // Persist the server id so a later manual sign-in can offer to add this business.
-        await saveMobilePresignupDraft({
-          ...localDraft,
-          draftId: res.draftId || currentDraftId,
-        }).catch(() => {});
-        return res.draftId;
-      } catch {
-        return currentDraftId;
+        if (res.draftId) {
+          latestDraftId.current = res.draftId;
+          setDraftId(res.draftId);
+          await saveMobilePresignupDraft({
+            role,
+            activities: seller ? activities : [],
+            businessName: '',
+            referralCode: cleanRef,
+            country: country.toUpperCase(),
+            acceptedTerms: terms,
+            draftId: res.draftId,
+          }).catch(() => undefined);
+          return res.draftId;
+        }
+        return latestDraftId.current ?? draftId;
+      } catch (err: unknown) {
+        setManualError(
+          (err as Error)?.message ||
+            (isFr
+              ? 'Impossible d’enregistrer votre session d’inscription. Réessayez.'
+              : 'Could not save your signup session. Please try again.')
+        );
+        return undefined;
       }
     },
-    [
-      isPostSignup,
-      activities,
-      agent,
-      agentFocus,
-      businessName,
-      city,
-      coordinates,
-      country,
-      draftId,
-      isFr,
-      savedPostalCode,
-      referralCode,
-      region,
-      role,
-      seller,
-      street,
-    ]
+    [activities, country, draftId, isFr, isPostSignup, referralCode, role, seller]
   );
 
   const goBack = useCallback(() => {
-    if (completingRef.current) return;
-    if (stage === 'account') {
-      if (seller) return setStage('storeAddress');
-      if (agent) return setStage('agentFocus');
-      return onBackToChooser();
-    }
+    if (completingRef.current || manualBusy) return;
+    setManualError(null);
+    if (stage === 'manualName') return setStage('manualCode');
+    if (stage === 'manualCode') return setStage('manualIdentifier');
+    if (stage === 'manualIdentifier') return setStage('account');
+    if (stage === 'account') return onBackToChooser();
     if (stage === 'storeAddress') return setStage('businessName');
     if (stage === 'businessName') return setStage('activities');
     return onBackToChooser();
-  }, [agent, onBackToChooser, seller, stage]);
+  }, [manualBusy, onBackToChooser, stage]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -375,21 +383,7 @@ function PreSignupFlowContent({
           total: 3,
         }
       : { step: 1, total: 1 }
-    : seller
-    ? {
-        step:
-          stage === 'activities'
-            ? 2
-            : stage === 'businessName'
-              ? 3
-              : stage === 'storeAddress'
-                ? 4
-                : 5,
-        total: 5,
-      }
-    : agent
-      ? { step: stage === 'agentFocus' ? 2 : 3, total: 3 }
-      : { step: 2, total: 2 };
+    : { step: 2, total: 2 };
 
   const titleStyle = {
     fontSize: typography.h1.fontSize,
@@ -876,6 +870,260 @@ function PreSignupFlowContent({
                 </Text>
               </Text>
             </Pressable>
+          </View>
+        )}
+        {stage === 'manualIdentifier' && (
+          <View testID="presignup-manual-identifier-step">
+            <Text accessibilityRole="header" style={titleStyle}>
+              {isFr ? 'E-mail ou téléphone' : 'Email or phone'}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
+              {isFr
+                ? 'Nous vous enverrons un code à usage unique.'
+                : 'We will send you a one-time verification code.'}
+            </Text>
+            {manualError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {manualError}
+              </Text>
+            ) : null}
+            <TextInput
+              value={manualIdentifier}
+              onChangeText={(v) => {
+                setManualIdentifier(v);
+                setManualError(null);
+              }}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              placeholder={isFr ? 'E-mail ou numéro de téléphone' : 'Email or phone number'}
+              placeholderTextColor={colors.text.secondary}
+              testID="presignup-manual-identifier"
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary },
+              ]}
+            />
+            <Button
+              mode="contained"
+              loading={manualBusy}
+              disabled={manualBusy || !manualIdentifier.trim()}
+              onPress={async () => {
+                const trimmed = manualIdentifier.trim();
+                if (!trimmed) return;
+                setManualBusy(true);
+                setManualError(null);
+                try {
+                  const id = latestDraftId.current ?? draftId ?? (await syncDraft(true));
+                  if (!id) return;
+                  const res = await identifyManualSignupMobile(trimmed, id);
+                  setManualMode(res.status);
+                  setManualFlowId(res.flowId ?? null);
+                  setManualAttemptId(res.attemptId ?? null);
+                  setManualCode('');
+                  setStage('manualCode');
+                } catch (err: unknown) {
+                  setManualError(
+                    (err as Error)?.message ||
+                      (isFr ? 'Impossible d’envoyer le code.' : 'Could not send verification code.')
+                  );
+                } finally {
+                  setManualBusy(false);
+                }
+              }}
+              style={styles.cta}
+              testID="presignup-manual-send-code"
+            >
+              {isFr ? 'Envoyer le code' : 'Send code'}
+            </Button>
+          </View>
+        )}
+
+        {stage === 'manualCode' && (
+          <View testID="presignup-manual-code-step">
+            <Text accessibilityRole="header" style={titleStyle}>
+              {isFr ? 'Saisissez votre code' : 'Enter your code'}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
+              {isFr
+                ? `Code envoyé à ${manualIdentifier.trim()}.`
+                : `Code sent to ${manualIdentifier.trim()}.`}
+            </Text>
+            {manualError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {manualError}
+              </Text>
+            ) : null}
+            <TextInput
+              value={manualCode}
+              onChangeText={(v) => {
+                setManualCode(v);
+                setManualError(null);
+              }}
+              keyboardType="number-pad"
+              placeholder="123456"
+              placeholderTextColor={colors.text.secondary}
+              testID="presignup-manual-code"
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary },
+              ]}
+            />
+            <Button
+              mode="contained"
+              loading={manualBusy}
+              disabled={manualBusy || manualCode.trim().length < 4}
+              onPress={async () => {
+                setManualBusy(true);
+                setManualError(null);
+                try {
+                  if (manualMode === 'existing_account') {
+                    const trimmed = manualIdentifier.trim();
+                    const res = await verifyExistingLoginOtpMobile(
+                      trimmed.includes('@')
+                        ? { email: trimmed, otp: manualCode.trim() }
+                        : { phone_number: trimmed, otp: manualCode.trim() }
+                    );
+                    if (!res.access_token) {
+                      throw new Error(
+                        isFr ? 'Code invalide ou expiré.' : 'Invalid or expired code.'
+                      );
+                    }
+                    await clearMobilePresignupDraft().catch(() => undefined);
+                    await auth.applySocialSessionTokens({
+                      accessToken: res.access_token,
+                      refreshToken: res.refresh_token,
+                      idToken: res.id_token,
+                      expiresIn: res.expires_in ?? 86400,
+                      user: {},
+                      isNewAccount: false,
+                    });
+                    if (seller) {
+                      const st = await fetchMobileBusinessOnboardingStatus().catch(() => null);
+                      if (st && (!st.hasBusiness || st.onboardingRequired)) {
+                        auth.startBusinessOnboarding();
+                      } else {
+                        auth.setWelcomeBackNotice(true);
+                      }
+                    }
+                  } else {
+                    if (!manualAttemptId) {
+                      throw new Error(
+                        isFr ? 'Session de code expirée.' : 'Code session expired. Try again.'
+                      );
+                    }
+                    const verified = await verifyManualSignupCodeMobile(
+                      manualAttemptId,
+                      manualCode.trim()
+                    );
+                    setManualFlowId(verified.flowId);
+                    setStage('manualName');
+                  }
+                } catch (err: unknown) {
+                  setManualError(
+                    (err as Error)?.message ||
+                      (isFr ? 'Code invalide ou expiré.' : 'Invalid or expired code.')
+                  );
+                } finally {
+                  setManualBusy(false);
+                }
+              }}
+              style={styles.cta}
+              testID="presignup-manual-verify-code"
+            >
+              {isFr ? 'Vérifier' : 'Verify'}
+            </Button>
+          </View>
+        )}
+
+        {stage === 'manualName' && (
+          <View testID="presignup-manual-name-step">
+            <Text accessibilityRole="header" style={titleStyle}>
+              {isFr ? 'Votre nom' : 'Your name'}
+            </Text>
+            {manualError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {manualError}
+              </Text>
+            ) : null}
+            <TextInput
+              value={manualFirstName}
+              onChangeText={(v) => {
+                setManualFirstName(v);
+                setManualError(null);
+              }}
+              placeholder={isFr ? 'Prénom' : 'First name'}
+              placeholderTextColor={colors.text.secondary}
+              testID="presignup-manual-first-name"
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
+              ]}
+            />
+            <TextInput
+              value={manualLastName}
+              onChangeText={(v) => {
+                setManualLastName(v);
+                setManualError(null);
+              }}
+              placeholder={isFr ? 'Nom de famille' : 'Last name'}
+              placeholderTextColor={colors.text.secondary}
+              testID="presignup-manual-last-name"
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary },
+              ]}
+            />
+            <Button
+              mode="contained"
+              loading={manualBusy}
+              disabled={manualBusy || !manualFirstName.trim() || !manualFlowId}
+              onPress={async () => {
+                if (!manualFlowId) return;
+                setManualBusy(true);
+                setManualError(null);
+                try {
+                  const id = latestDraftId.current ?? draftId ?? (await syncDraft(true));
+                  if (!id) return;
+                  const res = await completeManualSignupDraftMobile({
+                    flowId: manualFlowId,
+                    draftId: id,
+                    first_name: manualFirstName.trim(),
+                    last_name: manualLastName.trim() || undefined,
+                    accept_terms: true,
+                  });
+                  if (!res.access_token) {
+                    throw new Error(
+                      isFr
+                        ? 'Impossible de terminer la création du compte.'
+                        : 'Could not finish creating your account.'
+                    );
+                  }
+                  await clearMobilePresignupDraft().catch(() => undefined);
+                  await auth.applySocialSessionTokens({
+                    accessToken: res.access_token,
+                    refreshToken: res.refresh_token,
+                    idToken: res.id_token,
+                    expiresIn: res.expires_in ?? 86400,
+                    user: {},
+                    isNewAccount: true,
+                    needsBusinessOnboarding: seller,
+                  });
+                } catch (err: unknown) {
+                  setManualError(
+                    (err as Error)?.message ||
+                      (isFr
+                        ? 'Impossible de terminer la création du compte.'
+                        : 'Could not finish creating your account.')
+                  );
+                } finally {
+                  setManualBusy(false);
+                }
+              }}
+              style={styles.cta}
+              testID="presignup-manual-finish"
+            >
+              {isFr ? 'Créer mon compte' : 'Create my account'}
+            </Button>
           </View>
         )}
       </ScrollView>

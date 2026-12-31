@@ -195,6 +195,8 @@ export const MobileSocialAuthButtons: React.FC<
         pendingBusinessName: outcome.pendingBusinessName,
         fromLogin: surface === 'login',
         isNewAccount: isNewAccount || outcome.isNewAccount === true,
+        needsBusinessOnboarding: outcome.needsBusinessOnboarding === true,
+        welcomeBack: outcome.welcomeBack === true,
         ...(onboarding
           ? {
               socialOnboarding: {

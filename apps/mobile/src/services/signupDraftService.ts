@@ -29,8 +29,21 @@ export interface MobilePresignupDraft {
   savedAt: number;
 }
 
+export interface MobileStoreSetupLocationSummary {
+  locationId: string;
+  locationName: string;
+  isRestaurant: boolean;
+  isPrimary: boolean;
+  completed: boolean;
+  needsRestaurantChoice: boolean;
+  commissionPricingMode: 'net_plus_commission' | 'commission_included';
+  hoursConfirmed: boolean;
+}
+
 export interface MobileStoreSetupStatus {
   completed: boolean;
+  hasLocations?: boolean;
+  missingLocation?: boolean;
   locationId: string | null;
   locationName: string | null;
   needsRestaurantChoice: boolean;
@@ -39,6 +52,42 @@ export interface MobileStoreSetupStatus {
   hoursConfirmed: boolean;
   signupActivities: string[] | null;
   country: string | null;
+  locations?: MobileStoreSetupLocationSummary[];
+}
+
+export type MobileBusinessOnboardingStep = 'activities' | 'name' | 'address' | 'done';
+
+export interface MobileOnboardingLocationSummary {
+  id: string;
+  name: string;
+  isRestaurant: boolean;
+  isPrimary: boolean;
+  storeSetupCompleted: boolean;
+  hoursConfirmed: boolean;
+  commissionPricingMode: string;
+  address: {
+    id: string;
+    street: string;
+    city: string;
+    region: string;
+    postalCode: string;
+    country: string;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
+}
+
+export interface MobileBusinessOnboardingStatus {
+  hasBusiness: boolean;
+  businessId: string | null;
+  businessName: string;
+  activities: MobileBusinessActivity[];
+  hasDualLocations: boolean;
+  country: string | null;
+  hasLocations: boolean;
+  locations: MobileOnboardingLocationSummary[];
+  nextStep: MobileBusinessOnboardingStep;
+  onboardingRequired: boolean;
 }
 
 const DRAFT_STORAGE_KEY = 'rs_mobile_presignup_draft_v2';
@@ -232,6 +281,7 @@ export function completeMobileStoreSetup(
     is_restaurant?: boolean;
     commission_pricing_mode: 'net_plus_commission' | 'commission_included';
     operating_hours: Record<string, { open: string; close: string; closed?: boolean }>;
+    copyToLocationIds?: string[];
   }
 ) {
   return api.post(
@@ -240,4 +290,49 @@ export function completeMobileStoreSetup(
       '/complete-store-setup',
     body
   );
+}
+
+export function fetchMobileBusinessOnboardingStatus(): Promise<MobileBusinessOnboardingStatus> {
+  return api.get<MobileBusinessOnboardingStatus>('/businesses/me/onboarding/status');
+}
+
+export function saveMobileBusinessOnboardingActivities(body: {
+  activities: MobileBusinessActivity[];
+  referralCode?: string;
+}): Promise<{
+  success: true;
+  businessId: string;
+  activities: MobileBusinessActivity[];
+  hasDualLocations: boolean;
+}> {
+  return api.post('/businesses/me/onboarding/activities', body);
+}
+
+export function saveMobileBusinessOnboardingName(body: {
+  name: string;
+}): Promise<{
+  success: true;
+  businessId: string;
+  businessName: string;
+  hasDualLocations: boolean;
+}> {
+  return api.post('/businesses/me/onboarding/name', body);
+}
+
+export function saveMobileBusinessOnboardingAddress(body: {
+  country: string;
+  street: string;
+  city: string;
+  region: string;
+  postal_code?: string;
+  latitude?: number;
+  longitude?: number;
+  name?: string;
+}): Promise<{
+  success: true;
+  alreadyCreated: boolean;
+  businessId: string;
+  locations: MobileOnboardingLocationSummary[];
+}> {
+  return api.post('/businesses/me/onboarding/address', body);
 }
