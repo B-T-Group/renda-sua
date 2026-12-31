@@ -2937,6 +2937,9 @@
     }
   },
   "auth": {
+    "newToRendasua": "New to Rendasua?",
+    "createAccountLink": "Create an account",
+    "welcomeBack": "Welcome back",
     "emailVerification": {
       "helpText": "Having trouble? Contact support for assistance.",
       "logoutButton": "Log out",

@@ -1,6 +1,7 @@
 import { Box, CircularProgress } from '@mui/material';
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useIsLoginDialogOpen } from '../auth/LoginCreateAccountLink';
 import { FOR_BUSINESS_WHATSAPP_BOTTOM_VAR } from '../../hooks/useMobileBottomBar';
 
 const FloatingWhatsApp = lazy(() =>
@@ -21,6 +22,7 @@ export function DeferredFloatingWhatsApp({
 }: DeferredFloatingWhatsAppProps) {
   const { t } = useTranslation();
   const [mountWidget, setMountWidget] = useState(false);
+  const loginOpen = useIsLoginDialogOpen();
 
   useEffect(() => {
     if (hidden) return;
@@ -67,27 +69,29 @@ export function DeferredFloatingWhatsApp({
         </Box>
       }
     >
-      <FloatingWhatsApp
-        phoneNumber="18556488855"
-        accountName={t('support.whatsapp.accountName', 'Rendasua Support')}
-        statusMessage={t(
-          'support.whatsapp.statusMessage',
-          'Typically replies within 1 hour'
-        )}
-        chatMessage={t(
-          'support.whatsapp.chatMessage',
-          'Hello! How can we help you today?'
-        )}
-        placeholder={t('support.whatsapp.placeholder', 'Type a message...')}
-        allowClickAway={true}
-        allowEsc={true}
-        notification={false}
-        buttonStyle={{ bottom, right: '24px' }}
-        chatboxStyle={{
-          bottom: `max(7rem, calc(var(${FOR_BUSINESS_WHATSAPP_BOTTOM_VAR}, 0px) + 68px))`,
-        }}
-        darkMode={false}
-      />
+      <Box sx={{ display: loginOpen ? 'none' : 'contents' }}>
+        <FloatingWhatsApp
+          phoneNumber="18556488855"
+          accountName={t('support.whatsapp.accountName', 'Rendasua Support')}
+          statusMessage={t(
+            'support.whatsapp.statusMessage',
+            'Typically replies within 1 hour'
+          )}
+          chatMessage={t(
+            'support.whatsapp.chatMessage',
+            'Hello! How can we help you today?'
+          )}
+          placeholder={t('support.whatsapp.placeholder', 'Type a message...')}
+          allowClickAway={true}
+          allowEsc={true}
+          notification={false}
+          buttonStyle={{ bottom, right: '24px' }}
+          chatboxStyle={{
+            bottom: `max(7rem, calc(var(${FOR_BUSINESS_WHATSAPP_BOTTOM_VAR}, 0px) + 68px))`,
+          }}
+          darkMode={false}
+        />
+      </Box>
     </Suspense>
   );
 }
