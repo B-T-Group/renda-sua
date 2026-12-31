@@ -774,7 +774,7 @@ export const PreSignupFlow: React.FC<Props> = ({
             color="text.secondary"
             sx={{ ml: 'auto', fontWeight: 600 }}
           >
-            {t('presignup.stepOf', 'Step {{step}} of {{total}}', progress)}
+            {t('presignup.stepOf', 'Step {{current}} of {{total}}', { current: progress.step, total: progress.total })}
           </Typography>
         </Box>
 
