@@ -114,7 +114,10 @@ import { requiresAlcoholAgeConfirmation } from './alcohol-age.util';
 import { CashAtPickupService } from './cash-at-pickup.service';
 import { AgentCashLedgerService } from './agent-cash-ledger.service';
 import {
+  CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED,
   CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
+  checkCashAtDeliveryMaxOrderAmount,
+  defaultCashAtDeliveryMaxOrderAmount,
   isCashAtDeliveryRequested,
 } from './cash-at-delivery.util';
 import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
@@ -1151,6 +1154,26 @@ export class CheckoutPreflightService {
         chargeBase: subtotal + totalFee,
       });
       const grandTotal = subtotal + totalFee + serviceFee;
+      const cashDeliveryMaxAmount = cashAtDeliveryEligible
+        ? this.agentCashLedgerService
+          ? await this.agentCashLedgerService.getMaxOrderAmount(
+              currency,
+              fulfillmentCountry
+            )
+          : defaultCashAtDeliveryMaxOrderAmount(currency)
+        : null;
+      const cashDeliveryCapCheck = checkCashAtDeliveryMaxOrderAmount(
+        grandTotal,
+        cashDeliveryMaxAmount
+      );
+      const cashAtDeliveryEligibleWithCap =
+        cashAtDeliveryEligible && !cashDeliveryCapCheck.exceeded;
+      if (cashAtDeliveryActive && cashDeliveryCapCheck.exceeded && cashDeliveryCapCheck.maxAmount != null) {
+        blockers.push({
+          code: CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED,
+          message: `Cash at Delivery is available for orders up to ${cashDeliveryCapCheck.maxAmount} ${currency}.`,
+        });
+      }
       const cashCapCheck = checkMaxCashOrderAmount(
         grandTotal,
         groupLocation?.max_cash_order_amount
@@ -1325,8 +1348,10 @@ export class CheckoutPreflightService {
         all_cooked_food: groupIsCookedFood,
         cash_at_pickup_eligible: cashAtPickupEligible,
         cash_at_pickup_active: cashAtPickupActive,
-        cash_at_delivery_eligible: cashAtDeliveryEligible,
+        cash_at_delivery_eligible: cashAtDeliveryEligibleWithCap,
         cash_at_delivery_active: cashAtDeliveryActive,
+        cash_at_delivery_max_order_amount: cashDeliveryCapCheck.maxAmount,
+        cash_at_delivery_max_exceeded: cashDeliveryCapCheck.exceeded,
         cash_only_market: cashOnlyMarket,
         has_active_online_rail: hasActiveOnlineRail,
         max_cash_order_amount: cashCapCheck.maxAmount,

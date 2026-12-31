@@ -1,7 +1,9 @@
 import {
   CASH_AT_DELIVERY_PAYMENT_METHOD,
+  checkCashAtDeliveryMaxOrderAmount,
   computeCashAtDeliveryBreakdown,
   defaultAgentCashOwedLimit,
+  defaultCashAtDeliveryMaxOrderAmount,
   isCashAtDeliveryOrder,
   isCashAtDeliveryRequested,
   resolveOrderMerchantCashAmount,
@@ -133,5 +135,21 @@ describe('cash-at-delivery.util', () => {
     expect(defaultAgentCashOwedLimit('XAF')).toBe(50000);
     expect(defaultAgentCashOwedLimit('CAD')).toBe(150);
     expect(defaultAgentCashOwedLimit('CDF')).toBe(250000);
+  });
+
+  it('checks Cash at Delivery max order amount defaults and boundaries', () => {
+    expect(defaultCashAtDeliveryMaxOrderAmount('XAF')).toBe(25000);
+    expect(defaultCashAtDeliveryMaxOrderAmount('XOF')).toBe(25000);
+    expect(defaultCashAtDeliveryMaxOrderAmount('CAD')).toBe(150);
+    expect(defaultCashAtDeliveryMaxOrderAmount('CDF')).toBe(120000);
+
+    expect(checkCashAtDeliveryMaxOrderAmount(25000, 25000)).toEqual({
+      exceeded: false,
+      maxAmount: 25000,
+    });
+    expect(checkCashAtDeliveryMaxOrderAmount(25001, 25000)).toEqual({
+      exceeded: true,
+      maxAmount: 25000,
+    });
   });
 });

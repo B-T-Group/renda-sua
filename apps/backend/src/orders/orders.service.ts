@@ -263,8 +263,11 @@ import {
 import { CashAtPickupService } from './cash-at-pickup.service';
 import { AgentCashLedgerService } from './agent-cash-ledger.service';
 import {
+  CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED,
   CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
   CASH_AT_DELIVERY_PAYMENT_METHOD,
+  checkCashAtDeliveryMaxOrderAmount,
+  defaultCashAtDeliveryMaxOrderAmount,
   CASH_AT_DELIVERY_PAYMENT_SOURCE,
   cashAtDeliveryOnlinePaymentNotAllowedError,
   computeCashAtDeliveryBreakdown,
@@ -17768,6 +17771,30 @@ export class OrdersService {
       orderCollectionFee?.bearer === 'MERCHANT' ? orderCollectionFee.feeAmount : 0;
     const serviceFee = Number((baseServiceFee + customerCollectionFee).toFixed(2));
     total_amount = Number((total_amount + serviceFee).toFixed(2));
+    if (isCashAtDelivery) {
+      const maxCashDeliveryAmount = this.agentCashLedgerService
+        ? await this.agentCashLedgerService.getMaxOrderAmount(
+            currency,
+            earlySellerCountry
+          )
+        : defaultCashAtDeliveryMaxOrderAmount(currency);
+      const cashDeliveryCap = checkCashAtDeliveryMaxOrderAmount(
+        total_amount,
+        maxCashDeliveryAmount
+      );
+      if (cashDeliveryCap.exceeded) {
+        throw new HttpException(
+          {
+            success: false,
+            error: CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED,
+            message: `Cash at Delivery is available for orders up to ${cashDeliveryCap.maxAmount} ${currency}.`,
+            max_order_amount: cashDeliveryCap.maxAmount,
+            currency,
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+    }
     if (isCashAtPickup) {
       const cashCap = checkMaxCashOrderAmount(
         total_amount,
