@@ -156,6 +156,11 @@ export function getApiUrlForEnv(name: EnvName): string {
   return mergeExpoPublicOverrides(base).apiUrl;
 }
 
+/** API base URL for the active environment (read on each request). */
+export function getApiUrl(): string {
+  return getEnv().apiUrl;
+}
+
 /** Hasura GraphQL endpoint for the active environment (read on each request). */
 export function getHasuraGraphqlUri(): string {
   const active = getEnv();
