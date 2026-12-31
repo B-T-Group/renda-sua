@@ -127,4 +127,4 @@ jobs:
             --json \
             --message "$message" \
             > update-result.json
-          node "${GITHUB_WORKSPACE}/.github/scripts/summarize-eas-update.js" update-result.json
+          node "${GITHUB_WORKSPACE}/.github/scripts/summarize-eas-update.js" update-result.json testflight-dev
