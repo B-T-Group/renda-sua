@@ -25,6 +25,8 @@ import { useApiClient } from '../../hooks/useApiClient';
 import { capturePostHogEvent } from '../../utils/posthog';
 import { clearPresignup, loadPresignup } from '../signup/presignup/presignupStorage';
 import { applyServerSignupDraft } from '../../utils/signupDraftApi';
+import { webSocialSignIn } from '../../utils/webSocialSignIn';
+import LoadingPage from '../common/LoadingPage';
 
 const COUNTRIES = [
   { code: 'CM', labelEn: 'Cameroon', labelFr: 'Cameroun' },
@@ -315,6 +317,10 @@ export const SocialAuthResultPage: React.FC = () => {
   const [confirmStage, setConfirmStage] = useState<'confirm' | 'persona' | 'finish'>('confirm');
   const [addBizBusy, setAddBizBusy] = useState(false);
 
+  useEffect(() => {
+    if (addPhoneOpen) webSocialSignIn.end();
+  }, [addPhoneOpen]);
+
   const getAccessTokenRef = useRef(getAccessToken);
   getAccessTokenRef.current = getAccessToken;
   const authenticatedRef = useRef(isAuthenticated);
@@ -332,6 +338,7 @@ export const SocialAuthResultPage: React.FC = () => {
         if (!token && !authenticatedRef.current) {
           setRecovering(false);
           setRecoveryFailed(true);
+          webSocialSignIn.fail();
           return;
         }
       }
@@ -358,6 +365,7 @@ export const SocialAuthResultPage: React.FC = () => {
           .catch(() => {
             if (cancelled) return;
             setRecovering(false);
+            webSocialSignIn.end();
             setError(
               isFr
                 ? 'Impossible de finaliser l’inscription. Veuillez réessayer.'
@@ -447,6 +455,7 @@ export const SocialAuthResultPage: React.FC = () => {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
+    webSocialSignIn.begin();
     const wasAuthenticated = isAuthenticated;
     try {
       const token =
@@ -474,6 +483,7 @@ export const SocialAuthResultPage: React.FC = () => {
         if (mounted.current) navigate(flow.record.destination || returnTo, { replace: true });
         return;
       }
+      webSocialSignIn.end();
       if (mounted.current) {
         setError(
           err?.response?.data?.error ||
@@ -508,6 +518,7 @@ export const SocialAuthResultPage: React.FC = () => {
     }
     setError(null);
     setSubmitting(true);
+    webSocialSignIn.begin();
     const wasAuthenticated = isAuthenticated;
     try {
       if (flow.record.completed) {
@@ -541,6 +552,7 @@ export const SocialAuthResultPage: React.FC = () => {
         if (mounted.current) navigate(flow.record.destination || returnTo, { replace: true });
         return;
       }
+      webSocialSignIn.end();
       if (mounted.current) {
         setError(
           err?.response?.data?.error ||
@@ -553,6 +565,17 @@ export const SocialAuthResultPage: React.FC = () => {
       if (mounted.current) setSubmitting(false);
     }
   };
+
+  const showingSignInLoading =
+    recovering ||
+    ((isLoading || isAuthenticated) &&
+      (recoveryFailed ||
+        (status !== 'link_required' &&
+          status !== 'finish_required' &&
+          status !== 'add_business' &&
+          status !== 'confirm_required' &&
+          status !== 'email_mismatch' &&
+          !manualLinkMode)));
 
   return (
     <>
@@ -568,12 +591,13 @@ export const SocialAuthResultPage: React.FC = () => {
     />
     <Container maxWidth="sm" sx={{ py: { xs: 4, sm: 8 } }}>
       <Paper elevation={2} sx={{ p: { xs: 3, sm: 4 }, borderRadius: 3 }}>
-        {recovering ||
-        ((isLoading || isAuthenticated) &&
-          (recoveryFailed || (status !== 'link_required' && status !== 'finish_required' && status !== 'add_business' && status !== 'confirm_required' && status !== 'email_mismatch' && !manualLinkMode))) ? (
-          <Typography role="status">
-            {isFr ? 'Chargement…' : 'Loading…'}
-          </Typography>
+        {showingSignInLoading ? (
+          <LoadingPage
+            opaque
+            message={isFr ? 'Connexion en cours…' : 'Signing you in…'}
+            subtitle={isFr ? 'Veuillez patienter' : 'Please wait'}
+            showProgress
+          />
         ) : !recoveryFailed && (status === 'link_required' || manualLinkMode) ? (
           <Stack spacing={2.5} component="form" onSubmit={handleConfirmLink}>
             <Typography variant="h5" fontWeight={700}>

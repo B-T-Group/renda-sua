@@ -38,6 +38,7 @@ import AuthGateCodeStep from './AuthGateCodeStep';
 import AuthGateFinishStep from './AuthGateFinishStep';
 import AuthGateIdentifierStep from './AuthGateIdentifierStep';
 import AuthGateLockoutStep from './AuthGateLockoutStep';
+import WebSocialSignInError from './WebSocialSignInError';
 import LoginCreateAccountLink, { useHideSupportWhileLoginOpen } from './LoginCreateAccountLink';
 
 export interface AuthGateProps {
@@ -298,7 +299,6 @@ const AuthGate: React.FC<AuthGateProps> = ({
           <Typography variant="h6" fontWeight={800}>
             {isGeneric ? t('auth.login', 'Login') : t(copy.titleKey, copy.titleDefault)}
           </Typography>
-          {isInitialStep && <LoginCreateAccountLink onNavigate={onDismiss} disabled={otp.busy} />}
           {isGeneric ? (
             <Typography variant="body2" color="text.secondary">
               {t('auth.welcomeBack', 'Welcome back')}
@@ -308,8 +308,10 @@ const AuthGate: React.FC<AuthGateProps> = ({
               {t(copy.bodyKey, copy.bodyDefault)}
             </Typography>
           )}
+          {isInitialStep && <LoginCreateAccountLink onNavigate={onDismiss} disabled={otp.busy} />}
         </Box>
       </Stack>
+      <WebSocialSignInError />
       {body}
     </Stack>
   );

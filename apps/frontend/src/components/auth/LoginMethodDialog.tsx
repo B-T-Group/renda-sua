@@ -36,6 +36,7 @@ import {
 import Logo from '../common/Logo';
 import { getAuthOtpCodeLength } from '../../config/authConfig';
 import SocialAuthButtons from './SocialAuthButtons';
+import WebSocialSignInError from './WebSocialSignInError';
 import LoginCreateAccountLink, { useHideSupportWhileLoginOpen } from './LoginCreateAccountLink';
 import {
   OtpChannelPicker,
@@ -396,9 +397,6 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
         >
           {t('auth.login', 'Login')}
         </Typography>
-        {step !== 'channel' && (
-          <LoginCreateAccountLink onNavigate={onClose} disabled={submitting} centered />
-        )}
         <Typography
           variant="body2"
           color="text.secondary"
@@ -411,10 +409,14 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
               )
             : t('auth.welcomeBack', 'Welcome back')}
         </Typography>
+        {step !== 'channel' && (
+          <LoginCreateAccountLink onNavigate={onClose} disabled={submitting} centered />
+        )}
       </Box>
 
       <DialogContent sx={{ px: 3, pb: fullScreen ? 4 : 3, pt: 2 }}>
         <Stack spacing={2}>
+          <WebSocialSignInError />
           {step !== 'channel' && (
             <SocialAuthButtons
               surface="login"
