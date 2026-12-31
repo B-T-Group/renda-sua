@@ -6,6 +6,8 @@ import {
   normalizeBusinessActivities,
   normalizeSignupIntent,
   saveBusinessSignupActivities,
+  hasDualLocationActivities,
+  resolveActivityLocationSpecs,
 } from './business-activities.util';
 
 describe('business activities', () => {
@@ -109,5 +111,39 @@ describe('saveBusinessSignupActivities', () => {
       activities: ['store', 'restaurant'],
     });
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveActivityLocationSpecs', () => {
+  it('detects dual-location activities (restaurant + store or rentals)', () => {
+    expect(hasDualLocationActivities(['store', 'restaurant'])).toBe(true);
+    expect(hasDualLocationActivities(['restaurant', 'rentals'])).toBe(true);
+    expect(hasDualLocationActivities(['store', 'restaurant', 'rentals'])).toBe(true);
+    expect(hasDualLocationActivities(['store', 'rentals'])).toBe(false);
+    expect(hasDualLocationActivities(['restaurant'])).toBe(false);
+    expect(hasDualLocationActivities(['store'])).toBe(false);
+  });
+
+  it('returns 1 store, 1 restaurant, or 2 locations (store + restaurant)', () => {
+    expect(resolveActivityLocationSpecs(['store'])).toEqual([
+      { isRestaurant: false, isPrimary: true },
+    ]);
+    expect(resolveActivityLocationSpecs(['rentals'])).toEqual([
+      { isRestaurant: false, isPrimary: true },
+    ]);
+    expect(resolveActivityLocationSpecs(['store', 'rentals'])).toEqual([
+      { isRestaurant: false, isPrimary: true },
+    ]);
+    expect(resolveActivityLocationSpecs(['restaurant'])).toEqual([
+      { isRestaurant: true, isPrimary: true },
+    ]);
+    expect(resolveActivityLocationSpecs(['store', 'restaurant'])).toEqual([
+      { isRestaurant: false, isPrimary: true },
+      { isRestaurant: true, isPrimary: false },
+    ]);
+    expect(resolveActivityLocationSpecs(['restaurant', 'rentals'])).toEqual([
+      { isRestaurant: false, isPrimary: true },
+      { isRestaurant: true, isPrimary: false },
+    ]);
   });
 });

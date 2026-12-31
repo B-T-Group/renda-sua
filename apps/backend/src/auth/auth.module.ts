@@ -28,6 +28,8 @@ import { LoginController } from './login.controller';
 import { LoginService } from './login.service';
 import { PermissionService } from './permission.service';
 import { SignupController } from './signup.controller';
+import { BusinessOnboardingController } from './business-onboarding.controller';
+import { BusinessOnboardingService } from './business-onboarding.service';
 import { SignupDraftController } from './signup-draft.controller';
 import { SignupDraftService } from './signup-draft.service';
 import { SignupService } from './signup.service';
@@ -61,6 +63,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
   ],
   controllers: [
     SignupController,
+    BusinessOnboardingController,
     SignupDraftController,
     LoginController,
     Auth0ActionsController,
@@ -82,6 +85,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     SocialAuthService,
     PermissionService,
     SignupService,
+    BusinessOnboardingService,
     SignupDraftService,
     SignupAttemptCleanupService,
     UserProvisioningService,
@@ -94,6 +98,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
   ],
   exports: [
     AuthGuard,
+    BusinessOnboardingService,
     SignupDraftService,
     PermissionService,
     Auth0Service,

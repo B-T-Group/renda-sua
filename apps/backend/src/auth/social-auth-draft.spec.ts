@@ -365,4 +365,119 @@ describe('SocialAuthService identity-last draft flows', () => {
     expect((res as any).typedEmail).toBe('other@example.com');
     expect((res as any).providerEmail).toBe('amina@example.com');
   });
+
+  it('provisions account-first lightweight business draft with empty name and needsBusinessOnboarding', async () => {
+    const { svc, signupDrafts, userProvisioning } = buildService();
+    userProvisioning.createPendingUser.mockResolvedValueOnce({
+      user: { id: 'u-af', email: 'af@example.com', phone_number: null, account_status: 'active' },
+      entities: [{ type: 'business', id: 'b-af' }],
+      businessLocation: undefined,
+    });
+    signupDrafts.getDraft.mockResolvedValueOnce({
+      id: 'draft-af-12345678901234',
+      persona: 'business',
+      country: 'CM',
+      acceptedTerms: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+
+    const res = await svc.handleNativeSocial(
+      {
+        provider: 'google',
+        idToken: 'tok',
+        draftId: 'draft-af-12345678901234',
+        surface: 'signup',
+      } as any,
+      'mobile'
+    );
+
+    expect(res).toMatchObject({
+      success: true,
+      status: 'signed_in',
+      isNewAccount: true,
+      needsBusinessOnboarding: true,
+    });
+    expect(userProvisioning.createPendingUser).toHaveBeenCalledWith(
+      expect.objectContaining({
+        personas: ['business'],
+        business_name: '',
+      })
+    );
+  });
+
+  it('returns welcomeBack for existing business account with lightweight business draft', async () => {
+    const { svc, signupDrafts } = buildService();
+    (svc as any).findIdentity.mockResolvedValueOnce({ user_id: 'u-existing' });
+    (svc as any).findUserById = jest.fn().mockResolvedValueOnce({
+      id: 'u-existing',
+      email: 'existing@example.com',
+      account_status: 'active',
+    });
+    signupDrafts.getDraft.mockResolvedValueOnce({
+      id: 'draft-af-existing-123456',
+      persona: 'business',
+      country: 'CM',
+      acceptedTerms: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    signupDrafts.hasUserBusiness.mockResolvedValueOnce({
+      id: 'b-existing',
+      name: 'Existing Shop',
+    });
+
+    const res = await svc.handleNativeSocial(
+      {
+        provider: 'google',
+        idToken: 'tok',
+        draftId: 'draft-af-existing-123456',
+        surface: 'signup',
+      } as any,
+      'mobile'
+    );
+
+    expect(res).toMatchObject({
+      success: true,
+      status: 'signed_in',
+      welcomeBack: true,
+    });
+    expect(signupDrafts.deleteDraft).toHaveBeenCalledWith('draft-af-existing-123456');
+  });
+
+  it('returns needsBusinessOnboarding for existing client account without a business on lightweight business draft', async () => {
+    const { svc, signupDrafts } = buildService();
+    (svc as any).findIdentity.mockResolvedValueOnce({ user_id: 'u-client' });
+    (svc as any).findUserById = jest.fn().mockResolvedValueOnce({
+      id: 'u-client',
+      email: 'client@example.com',
+      account_status: 'active',
+    });
+    signupDrafts.getDraft.mockResolvedValueOnce({
+      id: 'draft-af-client-12345678',
+      persona: 'business',
+      country: 'CM',
+      acceptedTerms: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    signupDrafts.hasUserBusiness.mockResolvedValueOnce(null);
+
+    const res = await svc.handleNativeSocial(
+      {
+        provider: 'google',
+        idToken: 'tok',
+        draftId: 'draft-af-client-12345678',
+        surface: 'signup',
+      } as any,
+      'mobile'
+    );
+
+    expect(res).toMatchObject({
+      success: true,
+      status: 'signed_in',
+      needsBusinessOnboarding: true,
+    });
+    expect(signupDrafts.deleteDraft).toHaveBeenCalledWith('draft-af-client-12345678');
+  });
 });
