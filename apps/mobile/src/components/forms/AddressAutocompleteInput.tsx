@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput as NativeTextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Text, TextInput } from 'react-native-paper';
@@ -29,7 +29,12 @@ export interface AddressAutocompleteInputProps {
    * 'signup' renders the field with the signup form style (label above, matching
    * the phone input). Defaults to the outlined Paper input used elsewhere.
    */
-  appearance?: 'default' | 'signup';
+  appearance?: 'default' | 'signup' | 'presignup';
+  /** Use public endpoints and search only after the user types. */
+  anonymous?: boolean;
+  /** Closes suggestions and discards a pending selection when changed. */
+  resetSignal?: number;
+  onSelectionStart?: () => void;
   /** Optional keyboard chaining props from useKeyboardFieldNavigation. */
   keyboardNavigation?: KeyboardFieldProps;
 }
@@ -49,6 +54,9 @@ export function AddressAutocompleteInput({
   theme,
   appearance = 'default',
   keyboardNavigation,
+  anonymous = false,
+  resetSignal = 0,
+  onSelectionStart,
 }: AddressAutocompleteInputProps) {
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
@@ -58,10 +66,30 @@ export function AddressAutocompleteInput({
   const [resolving, setResolving] = useState(false);
   // Suppress the next predictions fetch right after a selection.
   const skipNextRef = useRef(false);
+  const typedRef = useRef(false);
+  const selectionRef = useRef(0);
+  const [typedInput, setTypedInput] = useState(0);
+
+  useEffect(() => {
+    if (!anonymous) return;
+    selectionRef.current += 1;
+    typedRef.current = false;
+    setPredictions([]);
+    setOpen(false);
+    setLoading(false);
+    setResolving(false);
+  }, [resetSignal, anonymous]);
 
   useEffect(() => {
     if (disabled) return;
-    if (skipNextRef.current) {
+    if (anonymous) {
+      if (!typedRef.current) {
+        setPredictions([]);
+        setOpen(false);
+        setLoading(false);
+        return;
+      }
+    } else if (skipNextRef.current) {
       skipNextRef.current = false;
       return;
     }
@@ -69,12 +97,15 @@ export function AddressAutocompleteInput({
     if (query.length < MIN_QUERY_LENGTH) {
       setPredictions([]);
       setOpen(false);
+      setLoading(false);
       return;
     }
     let active = true;
     setLoading(true);
     const handle = setTimeout(() => {
-      void fetchPlacePredictions(query, country)
+      void (anonymous
+        ? fetchPlacePredictions(query.slice(0, 255), country, true)
+        : fetchPlacePredictions(query, country))
         .then((rows) => {
           if (!active) return;
           setPredictions(rows);
@@ -91,7 +122,24 @@ export function AddressAutocompleteInput({
       active = false;
       clearTimeout(handle);
     };
-  }, [value, country, disabled]);
+  }, [value, country, disabled, anonymous, typedInput]);
+
+  useEffect(() => {
+    if (!anonymous) return;
+    return () => {
+      selectionRef.current += 1;
+    };
+  }, [anonymous, country]);
+
+  const handleChangeText = (text: string) => {
+    if (anonymous) {
+      typedRef.current = true;
+      selectionRef.current += 1;
+      setResolving(false);
+      setTypedInput((n) => n + 1);
+    }
+    onChangeText(text);
+  };
 
   const handleSelect = useCallback(
     async (prediction: PlacePrediction) => {
@@ -99,20 +147,31 @@ export function AddressAutocompleteInput({
       setOpen(false);
       setPredictions([]);
       setResolving(true);
+      const selection = ++selectionRef.current;
+      onSelectionStart?.();
+      if (anonymous) {
+        typedRef.current = false;
+        // Cancel any debounced search still waiting for the previous keystrokes.
+        setTypedInput((n) => n + 1);
+      }
+      const isCurrent = () => !anonymous || selection === selectionRef.current;
       try {
-        const details = await fetchPlaceDetails(prediction.place_id);
+        const details = anonymous
+          ? await fetchPlaceDetails(prediction.place_id, true)
+          : await fetchPlaceDetails(prediction.place_id);
+        if (!isCurrent()) return;
         if (details) {
           onSelectPlace(details);
         } else {
           onChangeText(prediction.description);
         }
       } catch {
-        onChangeText(prediction.description);
+        if (isCurrent()) onChangeText(prediction.description);
       } finally {
-        setResolving(false);
+        if (isCurrent()) setResolving(false);
       }
     },
-    [onChangeText, onSelectPlace]
+    [onChangeText, onSelectPlace, anonymous, onSelectionStart]
   );
 
   const keyboardProps = keyboardNavigation
@@ -128,12 +187,34 @@ export function AddressAutocompleteInput({
   const busy = loading || resolving;
   return (
     <View style={styles.wrap}>
-      {appearance === 'signup' ? (
+      {appearance === 'presignup' ? (
+        <View
+          style={[
+            styles.presignupInput,
+            { backgroundColor: colors.surface, borderColor: colors.divider },
+          ]}
+        >
+          <NativeTextInput
+            {...keyboardProps}
+            value={value}
+            onChangeText={handleChangeText}
+            editable={!disabled}
+            placeholder={label}
+            accessibilityLabel={label}
+            placeholderTextColor={colors.text.secondary}
+            autoCorrect={false}
+            maxLength={255}
+            testID="presignup-store-street"
+            style={{ flex: 1, fontSize: 16, color: colors.text.primary, padding: 0 }}
+          />
+          {busy ? <ActivityIndicator size={18} color={colors.primary.main} /> : null}
+        </View>
+      ) : appearance === 'signup' ? (
         <SignupTextField
           {...keyboardProps}
           label={label}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={handleChangeText}
           disabled={disabled}
           autoCorrect={false}
           right={
@@ -146,7 +227,7 @@ export function AddressAutocompleteInput({
           mode="outlined"
           label={label}
           value={value}
-          onChangeText={onChangeText}
+          onChangeText={handleChangeText}
           disabled={disabled}
           theme={theme}
           autoCorrect={false}
@@ -195,6 +276,14 @@ export function AddressAutocompleteInput({
 }
 
 const styles = StyleSheet.create({
+  presignupInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
   wrap: { width: '100%' },
   dropdown: {
     borderWidth: 1,

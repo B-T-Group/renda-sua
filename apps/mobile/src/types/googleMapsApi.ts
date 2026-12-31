@@ -7,6 +7,9 @@ export interface GeocodeApiResult {
   postal_code: string;
   address_line_1?: string;
   country_code?: string;
+  latitude?: number;
+  longitude?: number;
+  place_id?: string;
 }
 
 export interface PlacePrediction {
