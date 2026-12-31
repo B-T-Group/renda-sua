@@ -131,8 +131,8 @@ describe('role selection after social signup', () => {
 
   it('sends shoppers straight home', async () => {
     await renderRoles();
-    expect(screen.getByText('Businesses')).toBeTruthy();
-    expect(screen.getByText('Agents')).toBeTruthy();
+    expect(screen.getByText('Sell my products')).toBeTruthy();
+    expect(screen.getByText('Deliver and earn')).toBeTruthy();
     expect(screen.queryByText('Log in')).toBeNull();
     await fireEvent.press(screen.getByTestId('brand-intro-row-shopper'));
     await waitFor(() => expect(mockAuth.completeSocialSignupOnboarding).toHaveBeenCalled());
