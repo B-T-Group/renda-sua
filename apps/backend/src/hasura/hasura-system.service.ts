@@ -1,3 +1,4 @@
+import { normalizeSignupLanguage } from '../auth/signup-language.util';
 import type { BusinessMainInterest } from '../businesses/business-focus.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -1027,6 +1028,7 @@ export class HasuraSystemService {
    * Single insert with nested client and/or agent and/or business (signup / complete profile).
    */
   async insertUserWithPersonas(params: {
+    preferred_language?: string;
     email?: string | null;
     first_name: string;
     last_name: string;
@@ -1074,6 +1076,7 @@ export class HasuraSystemService {
   }
 
   private buildMultiPersonaUserInsert(params: {
+    preferred_language?: string;
     email?: string | null;
     first_name: string;
     last_name: string;
@@ -1130,6 +1133,12 @@ export class HasuraSystemService {
       'created_at',
       'updated_at',
     ];
+    const preferredLanguage = normalizeSignupLanguage(params.preferred_language);
+    if (preferredLanguage) {
+      varDecls.push('$preferred_language: String!');
+      vars.preferred_language = preferredLanguage;
+      objectFields.push('preferred_language: $preferred_language');
+    }
     if (personas.includes('client')) {
       objectFields.push('client: { data: {} }');
       returnSel.push('client { id user_id created_at updated_at }');

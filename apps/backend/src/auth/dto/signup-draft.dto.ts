@@ -1,3 +1,4 @@
+import { normalizeSignupLanguage } from '../signup-language.util';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -176,6 +177,11 @@ export class SignupIdentifyDto {
 }
 
 export class SignupCompleteDraftDto {
+  @ApiPropertyOptional({ enum: ['en', 'fr'], description: 'Active language of the client creating the account' })
+  @IsOptional()
+  @Transform(({ value }) => normalizeSignupLanguage(value))
+  preferred_language?: 'en' | 'fr';
+
   @ApiProperty({ description: 'Verified OTP flow id returned by /auth/signup/identify' })
   @IsString()
   @MinLength(1)

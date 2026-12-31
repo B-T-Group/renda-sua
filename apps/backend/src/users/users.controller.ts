@@ -1,3 +1,4 @@
+import { normalizeSignupLanguage } from '../auth/signup-language.util';
 import {
   explicitMainInterestConfirmedAt,
   isBusinessMainInterest,
@@ -1418,6 +1419,7 @@ export class UsersController {
         state: string;
       };
       referral_agent_code?: string;
+      preferred_language?: string;
     }
   ) {
     try {
@@ -1452,6 +1454,7 @@ export class UsersController {
             );
         }
         const inserted = await this.hasuraSystemService.insertUserWithPersonas({
+          preferred_language: normalizeSignupLanguage(userData.preferred_language),
           email: userData.email,
           first_name: userData.first_name,
           last_name: userData.last_name,

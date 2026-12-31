@@ -1,3 +1,4 @@
+import { normalizeSignupLanguage } from '../signup-language.util';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   normalizeBusinessActivities,
@@ -59,6 +60,11 @@ class SignupFinishProfileDto {
 }
 
 export class SignupFinishDto {
+  @ApiPropertyOptional({ enum: ['en', 'fr'], description: 'Active language of the client creating the account' })
+  @IsOptional()
+  @Transform(({ value }) => normalizeSignupLanguage(value))
+  preferred_language?: 'en' | 'fr';
+
   @ApiProperty({ description: 'Signup attempt id from auth flow v2' })
   @IsUUID()
   flowId!: string;
