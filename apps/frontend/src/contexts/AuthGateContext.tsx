@@ -14,6 +14,7 @@ import { useClientFlags } from '../hooks/useClientFlags';
 import { useAuthFunnelTracking } from '../hooks/useAuthFunnelTracking';
 import { completeAuthIntentFromPendingStorage } from '../utils/authFunnelTracking';
 import AuthGate from '../components/auth/AuthGate';
+import { webSocialSignIn } from '../utils/webSocialSignIn';
 import { useNavigate } from 'react-router-dom';
 import {
   isMarketingPath,
@@ -151,7 +152,10 @@ export const AuthGateProvider: React.FC<{ children: ReactNode }> = ({
           step={step}
           intent={intent}
           onStepChange={setStep}
-          onDismiss={() => dismiss(intent?.entry ?? 'auth_gate', step)}
+          onDismiss={() => {
+              webSocialSignIn.clearError();
+              dismiss(intent?.entry ?? 'auth_gate', step);
+            }}
           onAuthSuccess={(session, meta?: AuthGateAuthSuccessMeta) => {
             setPasswordlessSession(session);
             if (meta?.usedPassword) {

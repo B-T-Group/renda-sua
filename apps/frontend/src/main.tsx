@@ -34,6 +34,7 @@ import { UserProfileProvider } from './contexts/UserProfileContext';
 import { ImageEnhancementsProvider } from './hooks/useImageEnhancements';
 import { i18nInitPromise } from './i18n';
 import ApolloProvider from './providers/ApolloProvider';
+import WebSocialSignInOverlay from './components/auth/WebSocialSignInOverlay';
 import { theme } from './theme/theme';
 import {
   registerServiceWorker,
@@ -120,6 +121,7 @@ async function bootstrap() {
                 <AuthGateProvider>
                 <AuthSessionObservedTracker />
                 <UserProfileProvider>
+                  <WebSocialSignInOverlay />
                   <PostHogIdentityTracker />
                   <HeyCatchIdentityTracker />
                   <MarketProvider>

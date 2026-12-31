@@ -36,6 +36,7 @@ import {
 import Logo from '../common/Logo';
 import { getAuthOtpCodeLength } from '../../config/authConfig';
 import SocialAuthButtons from './SocialAuthButtons';
+import WebSocialSignInError from './WebSocialSignInError';
 import LoginCreateAccountLink, { useHideSupportWhileLoginOpen } from './LoginCreateAccountLink';
 import {
   OtpChannelPicker,
@@ -45,6 +46,8 @@ import {
 export interface LoginMethodDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Called instead of onClose when the login gate takes over. */
+  onGateHandoff?: () => void;
   /** Post-login redirect; defaults to current path or `/app`. */
   returnTo?: string;
 }
@@ -396,9 +399,6 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
         >
           {t('auth.login', 'Login')}
         </Typography>
-        {step !== 'channel' && (
-          <LoginCreateAccountLink onNavigate={onClose} disabled={submitting} centered />
-        )}
         <Typography
           variant="body2"
           color="text.secondary"
@@ -411,10 +411,14 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
               )
             : t('auth.welcomeBack', 'Welcome back')}
         </Typography>
+        {step !== 'channel' && (
+          <LoginCreateAccountLink onNavigate={onClose} disabled={submitting} centered />
+        )}
       </Box>
 
       <DialogContent sx={{ px: 3, pb: fullScreen ? 4 : 3, pt: 2 }}>
         <Stack spacing={2}>
+          <WebSocialSignInError />
           {step !== 'channel' && (
             <SocialAuthButtons
               surface="login"
@@ -544,8 +548,10 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
  * only renders while the flag is off.
  */
 const LoginMethodDialog: React.FC<LoginMethodDialogProps> = (props) => {
-  const { open, onClose, returnTo } = props;
+  const { open, onClose, returnTo, onGateHandoff } = props;
   const gate = useOptionalAuthGate();
+  const handoffRef = useRef(onGateHandoff);
+  handoffRef.current = onGateHandoff;
   const navigate = useNavigate();
   const gateOn = gate?.flagOn === true;
   const gateRef = useRef(gate);
@@ -555,7 +561,8 @@ const LoginMethodDialog: React.FC<LoginMethodDialogProps> = (props) => {
 
   useEffect(() => {
     if (!open || !gateOn || !gateRef.current) return;
-    onCloseRef.current();
+    if (handoffRef.current) handoffRef.current();
+    else onCloseRef.current();
     const target = returnTo ? validateReturnTo(returnTo) : '';
     let destination = target ? postLoginDestination(target) : '';
     if (!destination && isMarketingPath(window.location.pathname)) {

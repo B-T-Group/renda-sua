@@ -46,15 +46,17 @@ interface LoadingPageProps {
   message?: string;
   subtitle?: string;
   showProgress?: boolean;
+  opaque?: boolean;
 }
 
 const LoadingPage: React.FC<LoadingPageProps> = ({
   message = 'Loading...',
   subtitle,
   showProgress = true,
+  opaque = false,
 }) => {
   return (
-    <LoadingContainer>
+    <LoadingContainer sx={opaque ? { backgroundColor: 'background.default', animation: 'none' } : undefined} role={opaque ? 'status' : undefined}>
       <LoadingContent>
         {showProgress && (
           <CircularProgress
