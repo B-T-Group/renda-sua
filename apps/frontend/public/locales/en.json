@@ -1,4 +1,16 @@
 {
+  "checkoutInlinePhone": {
+    "title": "Mobile Money phone number",
+    "help": "Enter the number that will receive the payment request. It will be saved for your next orders. No SMS code is required.",
+    "country": "Country",
+    "phone": "Phone number",
+    "invalid": "Please enter a valid phone number for the selected country.",
+    "taken": "This phone number is already in use by another account.",
+    "saveFailed": "Could not save this phone number. Please try again.",
+    "saveContinue": "Save and continue",
+    "saveAndOrder": "Save and place order",
+    "required": "Add a phone number to place your order."
+  },
   "checkoutBlockers": {
     "MERCHANT_PAUSED": "This merchant is temporarily not accepting orders. Please try again later.",
     "MERCHANT_NOT_ACCEPTING_ORDERS": "This merchant is currently completing account setup and is not yet accepting orders.",

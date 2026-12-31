@@ -31,6 +31,11 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { isAfricanMarketCountry } from '../../constants/marketCountries';
 import { PlaceOrderDeliveryWindowBlock } from '../../components/browse/PlaceOrderDeliveryWindowBlock';
 import { PlaceOrderPaymentBlock } from '../../components/browse/PlaceOrderPaymentBlock';
+import {
+  MobileCheckoutInlinePhone,
+  useContinueAfterPhoneSave,
+  useMobileInlineCheckoutPhone,
+} from '../../components/browse/MobileCheckoutInlinePhone';
 import { VariantOptionPicker } from '../../components/browse/VariantOptionPicker';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
@@ -691,6 +696,15 @@ export default function PlaceOrderScreen() {
   }, [openPrompt, refetchAddresses, selectedAddress]);
 
   const profilePhone = meUser?.phone_number;
+  const inlinePhone = useMobileInlineCheckoutPhone({
+    required:
+      needsLinkedMoMoPhone &&
+      !(payTiming === 'pay_now' && preflightConfig?.can_pay_with_wallet === true),
+    loading: profileLoading || linkedMoMo.phonesLoading,
+    profileReady: Boolean(meUser),
+    profilePhone,
+    selectedPhoneId: linkedMoMo.selectedPhoneId,
+  });
   useAutoLinkProfileMoMoPhone(linkedMoMo, {
     enabled: needsLinkedMoMoPhone,
     profileLoading,
@@ -1259,7 +1273,7 @@ export default function PlaceOrderScreen() {
     }
     
     if (isRecipientDraftIncomplete(someoneElseReceiving, recipient)) return false;
-    if (needsLinkedMoMoPhone && !linkedMoMo.selectedPhoneId) return false;
+    if (inlinePhone.missing || inlinePhone.show) return false;
 
     return variantOk && addrOk && qtyOk && scheduleOk;
   }, [
@@ -1286,6 +1300,10 @@ export default function PlaceOrderScreen() {
     recipient,
     needsLinkedMoMoPhone,
     linkedMoMo.selectedPhoneId,
+    inlinePhone.missing,
+    inlinePhone.show,
+    inlinePhone.phonePayload,
+    inlinePhone.requirePhone,
   ]);
 
   const canContinueReceive = useMemo(() => {
@@ -1336,7 +1354,7 @@ export default function PlaceOrderScreen() {
   const stickyReasonInput = {
     recipientIncomplete: isRecipientDraftIncomplete(someoneElseReceiving, recipient),
     recipientAddressMissing: captureRecipientAddress && !deliveryAddressId,
-    momoMissing: needsLinkedMoMoPhone && !linkedMoMo.selectedPhoneId,
+    momoMissing: inlinePhone.missing || inlinePhone.show,
     blockerCode: checkoutBlocker?.code,
     blockerMessage:
       getCashAtPickupBlockerCopy(checkoutBlocker, t)?.body ??
@@ -1508,8 +1526,11 @@ export default function PlaceOrderScreen() {
         : {}),
       payment_timing: payTiming,
       ...(cashAtPickupActive ? { payment_method: 'cash_at_pickup' as const } : {}),
-      ...(!cashAtPickupActive && !resolvedIsStripeRail && linkedMoMo.selectedPhoneId
-        ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
+      ...(!cashAtPickupActive && !resolvedIsStripeRail
+        ? inlinePhone.phonePayload ??
+          (linkedMoMo.selectedPhoneId
+            ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
+            : {})
         : {}),
       ...(discountCode.appliedCode ? { discount_code: discountCode.appliedCode } : {}),
       ...(recipientPayload ? { recipient: recipientPayload } : {}),
@@ -1531,6 +1552,11 @@ export default function PlaceOrderScreen() {
       // #594: coverage can vanish between preflight and create; refresh so the
       // screen shows the current options (usually the unavailable copy). The
       // covered-slot block reconciles its own selection against the new slots.
+      if (outcome.code === 'PHONE_NUMBER_REQUIRED') {
+        inlinePhone.requirePhone();
+        setSnack(t('checkoutInlinePhone.required', 'Add a phone number to place your order.'));
+        return;
+      }
       if (outcome.code === 'DELIVERY_UNAVAILABLE') {
         void refetchPreflight();
       }
@@ -1592,7 +1618,7 @@ export default function PlaceOrderScreen() {
       (outcome.isDepositOrder === true || payTiming === 'pay_now');
     if (momoWaitingRequired) {
       const phoneE164 =
-        linkedMoMo.linkedPhone?.phone_e164 ?? (meUser?.phone_number ?? '').trim();
+        inlinePhone.saved?.e164 ?? linkedMoMo.linkedPhone?.phone_e164 ?? (meUser?.phone_number ?? '').trim();
       navigation.reset({
         index: 1,
         routes: [
@@ -1667,7 +1693,12 @@ export default function PlaceOrderScreen() {
     meUser?.phone_number,
     navigation,
     linkedMoMo.selectedPhoneId,
+    inlinePhone.missing,
+    inlinePhone.show,
+    inlinePhone.phonePayload,
+    inlinePhone.requirePhone,
     linkedMoMo.linkedPhone?.phone_e164,
+    inlinePhone.saved?.e164,
     payTiming,
     placeSingleOrder,
     preflightConfig,
@@ -1680,6 +1711,14 @@ export default function PlaceOrderScreen() {
     inventoryItemId,
     initialVariantId,
   ]);
+
+  useContinueAfterPhoneSave(
+    inlinePhone.pending,
+    inlinePhone.setPending,
+    canSubmit,
+    submitting,
+    onSubmit
+  );
 
   if (itemLoading) {
     return (
@@ -2175,12 +2214,23 @@ export default function PlaceOrderScreen() {
                   />
                 </View>
 
-                {!isDiaspora && !resolvedIsStripeRail ? (
+                {inlinePhone.show ? (
+                  <MobileCheckoutInlinePhone
+                    defaultCountry={sellerCountry}
+                    profilePhone={profilePhone}
+                    suggestedPhone={linkedMoMo.linkedPhone?.phone_e164}
+                    disabled={submitting}
+                    onSaved={(phone) => {
+                      setSnack(null);
+                      inlinePhone.save(phone);
+                    }}
+                  />
+                ) : !isDiaspora && !resolvedIsStripeRail ? (
                   <PlaceOrderPaymentBlock
                     isStripeRail={false}
                     profileLoading={profileLoading || linkedMoMo.phonesLoading}
-                    profilePhone={profilePhone}
-                    linkedPhone={linkedMoMo.linkedPhone}
+                    profilePhone={profilePhone || inlinePhone.saved?.e164}
+                    linkedPhone={inlinePhone.saved ? inlinePhone.saved.linked ?? linkedMoMo.linkedPhone : linkedMoMo.linkedPhone}
                     onChangePhonePress={linkedMoMo.openChangePhone}
                     onLinkProfilePress={() => void linkedMoMo.linkProfilePhone()}
                     linkingBusy={linkedMoMo.linkingBusy}
@@ -2409,7 +2459,10 @@ export default function PlaceOrderScreen() {
         selectedPhoneId={linkedMoMo.selectedPhoneId}
         verificationMethod={linkedMoMo.verificationMethod}
         onDismiss={() => linkedMoMo.setChooserOpen(false)}
-        onSelect={(phone) => void linkedMoMo.selectPhone(phone)}
+        onSelect={(phone) => {
+            inlinePhone.clearSaved();
+            void linkedMoMo.selectPhone(phone);
+          }}
         onAddNew={linkedMoMo.openAddPhone}
         onVerify={linkedMoMo.openVerifyPhone}
       />

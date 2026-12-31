@@ -1,4 +1,16 @@
 {
+  "checkoutInlinePhone": {
+    "title": "Numéro de téléphone Mobile Money",
+    "help": "Saisissez le numéro qui recevra la demande de paiement. Il sera enregistré pour vos prochaines commandes. Aucun code SMS n’est requis.",
+    "country": "Pays",
+    "phone": "Numéro de téléphone",
+    "invalid": "Veuillez saisir un numéro de téléphone valide pour le pays sélectionné.",
+    "taken": "Ce numéro de téléphone est déjà utilisé par un autre compte.",
+    "saveFailed": "Impossible d’enregistrer ce numéro. Veuillez réessayer.",
+    "saveContinue": "Enregistrer et continuer",
+    "saveAndOrder": "Enregistrer et passer commande",
+    "required": "Ajoutez un numéro de téléphone pour passer votre commande."
+  },
   "checkoutBlockers": {
     "MERCHANT_PAUSED": "Ce marchand n’accepte temporairement pas de commandes. Réessayez plus tard.",
     "MERCHANT_NOT_ACCEPTING_ORDERS": "Ce marchand termine la configuration de son compte et n’accepte pas encore les commandes.",

@@ -65,6 +65,9 @@ import {
   useTrackSiteEvent,
 } from '../../hooks/useTrackSiteEvent';
 import { ClientMobileMoneyPhoneSection } from '../common/ClientMobileMoneyPhoneSection';
+import CheckoutInlinePhone, { type SavedCheckoutPhone } from '../checkout/CheckoutInlinePhone';
+import { isPhoneRequiredError, localizedPurchasePhoneMessage } from '../../utils/checkoutPhoneError';
+import { focusInlineCheckoutPhone, registerInlineCheckoutPhone } from '../../utils/phoneNumberRequiredEvents';
 import CoveredDeliverySlotPicker from '../common/CoveredDeliverySlotPicker';
 import DeliveryTimeWindowSelector, {
   DeliveryWindowData,
@@ -684,7 +687,7 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
 };
 
 const CheckoutPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const reorderPrefill = location.state as
@@ -711,6 +714,20 @@ const CheckoutPage: React.FC = () => {
   const [linkedPaymentPhoneId, setLinkedPaymentPhoneId] = useState<string | null>(null);
   const [linkedPaymentPhoneE164, setLinkedPaymentPhoneE164] = useState<string | null>(null);
   const [momoPhoneError, setMomoPhoneError] = useState<string | null>(null);
+  const [serverPhoneRequired, setServerPhoneRequired] = useState(false);
+  const [savedCheckoutPhone, setSavedCheckoutPhone] = useState<SavedCheckoutPhone | null>(null);
+  const savedCheckoutPhoneRef = useRef<SavedCheckoutPhone | null>(null);
+  const [phoneContinuePending, setPhoneContinuePending] = useState(false);
+  useEffect(
+    () =>
+      registerInlineCheckoutPhone(() => {
+        document.getElementById('checkout-inline-phone')?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }),
+    []
+  );
   const [sendingToSomeoneElse, setSendingToSomeoneElse] = useState(false);
   // Diaspora orders always go to a local recipient, so treat them as "someone else".
   // Kept from the last preflight so the request itself can carry the recipient.
@@ -1308,6 +1325,20 @@ const CheckoutPage: React.FC = () => {
       ? preflightGroups.reduce((sum, g) => sum + (g.total ?? 0), 0)
       : null;
 
+  const cartNeedsPhone =
+    checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
+    !cashAtPickupActive &&
+    !(paymentTiming === 'pay_now' && checkoutPreflight?.can_pay_with_wallet === true);
+  const cartHasPaymentPhone = Boolean(
+    linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id || savedCheckoutPhone
+  );
+  const showInlineCheckoutPhone =
+    serverPhoneRequired ||
+    (cartNeedsPhone &&
+      Boolean(profile) &&
+      !savedCheckoutPhone &&
+      (!String(profile?.phone_number || '').trim() || !cartHasPaymentPhone));
+
   const handleSubmit = async () => {
     if (cartItems.length === 0) return;
     if (placingOrderRef.current) return;
@@ -1317,16 +1348,13 @@ const CheckoutPage: React.FC = () => {
     if (!isPickup && deliveryScheduledOnly && !coveredWindowSelected) return;
 
     if (
-      checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
-      !linkedPaymentPhoneId &&
-      !checkoutPreflight?.suggested_payment_phone_id
+      cartNeedsPhone &&
+      (!cartHasPaymentPhone ||
+        (!String(profile?.phone_number || '').trim() && !savedCheckoutPhoneRef.current))
     ) {
-      setMomoPhoneError(
-        t(
-          'checkout.linkMoMoRequired',
-          'Link a Mobile Money number to continue.'
-        )
-      );
+      setServerPhoneRequired(true);
+      setMomoPhoneError(localizedPurchasePhoneMessage(i18n?.language, t));
+      setTimeout(focusInlineCheckoutPhone, 0);
       return;
     }
     setMomoPhoneError(null);
@@ -1343,6 +1371,7 @@ const CheckoutPage: React.FC = () => {
       const paymentPhoneId =
         linkedPaymentPhoneId ||
         checkoutPreflight?.suggested_payment_phone_id ||
+        savedCheckoutPhone?.linked?.id ||
         undefined;
       const fastDeliveryFee = requiresFastDelivery
         ? fastDeliveryConfig?.fee || 0
@@ -1354,7 +1383,7 @@ const CheckoutPage: React.FC = () => {
       const orders = await createOrdersFromCart(
         cartItems,
         isPickup ? null : selectedAddressId,
-        undefined,
+        savedCheckoutPhone?.e164,
         undefined, // specialInstructions removed
         discountCodeToApply,
         isPickup ? false : requiresFastDelivery,
@@ -1410,6 +1439,7 @@ const CheckoutPage: React.FC = () => {
           linkedPaymentPhoneE164 ||
           checkoutPreflight?.suggested_payment_phone ||
           profile?.phone_number ||
+          savedCheckoutPhone?.e164 ||
           ''
         ).trim();
         navigate(
@@ -1440,6 +1470,11 @@ const CheckoutPage: React.FC = () => {
       });
     } catch (error) {
       console.error('Checkout error:', error);
+      if (isPhoneRequiredError(error)) {
+        setServerPhoneRequired(true);
+        setMomoPhoneError(localizedPurchasePhoneMessage(i18n?.language, t));
+        setTimeout(focusInlineCheckoutPhone, 0);
+      }
       // #594: coverage can vanish between preflight and create; refresh so the
       // page shows the current options (usually the unavailable copy).
       if (isDeliveryUnavailableError(error)) {
@@ -1467,6 +1502,16 @@ const CheckoutPage: React.FC = () => {
   const handleBack = () => {
     navigate('/cart');
   };
+
+  const phoneContinueRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    phoneContinueRef.current = handleSubmit;
+  });
+  useEffect(() => {
+    if (!phoneContinuePending) return;
+    setPhoneContinuePending(false);
+    void phoneContinueRef.current?.();
+  }, [phoneContinuePending]);
 
   // Address Dialog Handlers
   const handleOpenAddressDialog = () => {
@@ -2011,7 +2056,7 @@ const CheckoutPage: React.FC = () => {
               ) : null}
 
               {/* Mobile Payment Method - MoMo only (hidden when Cash at Pickup is selected) */}
-              {!cashAtPickupActive && checkoutPreflight?.checkout_method === 'MOBILE_MONEY' && (
+              {!showInlineCheckoutPhone && !cashAtPickupActive && checkoutPreflight?.checkout_method === 'MOBILE_MONEY' && (
                 <ClientMobileMoneyPhoneSection
                   variant="checkout"
                   requireLinkedPhone
@@ -2122,6 +2167,43 @@ const CheckoutPage: React.FC = () => {
             />
           ) : null}
 
+          {showInlineCheckoutPhone && (
+            <CheckoutInlinePhone
+              defaultCountry={
+                preflightGroups.find((group) => group.seller_country)?.seller_country ||
+                profile?.country
+              }
+              profilePhone={profile?.phone_number}
+              suggestedPhone={linkedPaymentPhoneE164 || checkoutPreflight?.suggested_payment_phone}
+              disabled={checkoutLoading || isCheckoutInProgress}
+              continueLabel="order"
+              onSaved={async (phone) => {
+                savedCheckoutPhoneRef.current = phone;
+                setSavedCheckoutPhone(phone);
+                setServerPhoneRequired(false);
+                setMomoPhoneError(null);
+                if (phone.linked) {
+                  setLinkedPaymentPhoneId(phone.linked.id);
+                  setLinkedPaymentPhoneE164(phone.linked.phone_e164);
+                }
+                try {
+                  await refetchProfile();
+                } catch {
+                  // Keep using the number saved for this checkout.
+                }
+                if (
+                  !recipientIncomplete &&
+                  (!ageConfirmationRequired || ageConfirmed) &&
+                  !cookedFoodClosedMessage &&
+                  !cashPickupBlocker &&
+                  checkoutPreflight?.can_proceed !== false
+                ) {
+                  setPhoneContinuePending(true);
+                }
+              }}
+            />
+          )}
+
           {/* Place Order Button */}
           <Button
             variant="contained"
@@ -2137,10 +2219,9 @@ const CheckoutPage: React.FC = () => {
               Boolean(cookedFoodClosedMessage) ||
               Boolean(cashPickupBlocker) ||
               checkoutPreflight?.can_proceed === false ||
-              (!cashAtPickupActive &&
-                checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
-                !linkedPaymentPhoneId &&
-                !checkoutPreflight?.suggested_payment_phone_id) ||
+              (cartNeedsPhone &&
+                (!cartHasPaymentPhone ||
+                  (!String(profile?.phone_number || '').trim() && Boolean(profile) && !savedCheckoutPhone))) ||
               (fulfillment === 'delivery' &&
                 (!selectedAddressId ||
                   deliveryUnavailable ||

@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+import { isPhoneRequiredError, localizedPurchasePhoneMessage } from '../utils/checkoutPhoneError';
 import { preflightBlockerText, translateCheckoutBlocker } from '../utils/checkoutBlockerText';
 import { useSnackbar } from 'notistack';
 import { useCallback, useState } from 'react';
@@ -125,6 +127,9 @@ export function parseCheckoutApiError(
   t: (key: string, defaultValue: string) => string
 ): string {
   const data = err?.response?.data;
+  if (isPhoneRequiredError(err)) {
+    return localizedPurchasePhoneMessage(i18n.language, t);
+  }
   if (data?.error !== 'MIXED_COMMISSION_PRICING_MODES') {
     const localized = translateCheckoutBlocker(
       data?.blockerCode || data?.error,

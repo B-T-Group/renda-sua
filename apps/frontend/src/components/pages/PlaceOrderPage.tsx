@@ -54,7 +54,6 @@ import {
   useTheme
 } from '@mui/material';
 import { alpha, keyframes, Theme } from '@mui/material/styles';
-import { parsePhoneNumber } from 'libphonenumber-js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
@@ -73,7 +72,6 @@ import {
   isDeliveryUnavailableError,
   resolveDeliveryCoverage,
 } from '../../utils/checkoutPresentation';
-import { useCountryStateCity } from '../../hooks/useCountryStateCity';
 import { useDeliveryFee } from '../../hooks/useDeliveryFee';
 import { useDeliveryTimeSlots } from '../../hooks/useDeliveryTimeSlots';
 import { useDiscountCode } from '../../hooks/useDiscountCode';
@@ -107,8 +105,10 @@ import {
   toOrderItemVariantId,
 } from '../../utils/shopperVariantSelection';
 import VariantSelector from '../common/VariantSelector';
-import { CmAcceptedPaymentLogos } from '../common/CmAcceptedPaymentLogos';
 import { ClientMobileMoneyPhoneSection } from '../common/ClientMobileMoneyPhoneSection';
+import CheckoutInlinePhone, { type SavedCheckoutPhone } from '../checkout/CheckoutInlinePhone';
+import { isPhoneRequiredError, localizedPurchasePhoneMessage } from '../../utils/checkoutPhoneError';
+import { focusInlineCheckoutPhone, registerInlineCheckoutPhone } from '../../utils/phoneNumberRequiredEvents';
 import { buildMomoAwaitingPaymentTo } from '../../utils/momoAwaitingPaymentNav';
 import CoveredDeliverySlotPicker from '../common/CoveredDeliverySlotPicker';
 import DeliveryTimeWindowSelector, {
@@ -297,6 +297,8 @@ interface OrderSummaryProps {
   payLater?: 'delivery' | 'pickup' | null;
   /** Flat service fee added after discounts and credits. */
   serviceFee?: number;
+  phoneSlot?: React.ReactNode;
+  hideSubmit?: boolean;
 }
 
 const OrderSummary: React.FC<OrderSummaryProps> = ({
@@ -346,6 +348,8 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
   purchaseCreditTotal = null,
   payLater = null,
   serviceFee = 0,
+  phoneSlot,
+  hideSubmit = false,
 }) => {
   const { t } = useTranslation();
   const hasDealPrices = resolvedPricing.hasDeal;
@@ -381,23 +385,18 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
   return (
     <Paper
       elevation={isMobile ? 0 : 2}
-      sx={(theme) => ({
-        p: 3,
-        position: isMobile ? 'fixed' : 'sticky',
+      data-testid="checkout-order-summary"
+      sx={{
+        p: isMobile ? 2 : 3,
+        mt: isMobile ? 2 : 0,
+        position: isMobile ? 'static' : 'sticky',
         top: isMobile ? 'auto' : 100,
-        // Position above bottom nav (64px) with extra padding (16px) for better visibility
-        bottom: isMobile ? '80px' : 'auto',
-        left: isMobile ? 0 : 'auto',
-        right: isMobile ? 0 : 'auto',
-        zIndex: isMobile ? theme.zIndex.modal + 2 : 'auto',
         bgcolor: 'background.paper',
-        borderRadius: isMobile ? 0 : 2,
-        borderTop: isMobile ? 1 : 0,
+        borderRadius: isMobile ? '12px' : 2,
+        border: isMobile ? '1px solid' : 0,
         borderColor: 'divider',
-        boxShadow: isMobile ? '0 -4px 12px rgba(0,0,0,0.1)' : 2,
-        // Safe area padding for devices with notches
-        paddingBottom: isMobile ? 'calc(16px + env(safe-area-inset-bottom, 0))' : 3,
-      })}
+        boxShadow: isMobile ? 'none' : 2,
+      }}
     >
       <Typography variant="h6" gutterBottom fontWeight="bold">
         {t('orders.orderSummary', 'Order Summary')}
@@ -863,7 +862,9 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
           </Alert>
         )}
 
+        {phoneSlot}
         {/* CTA Button */}
+            {hideSubmit ? null : (
         <Button
           onClick={onSubmit}
           variant="contained"
@@ -890,6 +891,7 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
             ? t('orders.placingOrder', 'Placing Order...')
             : t('orders.confirmOrder', 'Place order')}
         </Button>
+            )}
       </Stack>
     </Paper>
   );
@@ -901,15 +903,12 @@ const PlaceOrderPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const apiClient = useApiClient();
-  const { module: countryStateCity } = useCountryStateCity();
   const { profile, refetch: refetchProfile } = useUserProfileContext();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   // Get supported payment systems
   const {
-    isCountrySupported,
-    supportedCountries,
     paymentSystems,
     loading: paymentSystemsLoading,
   } = useSupportedPaymentSystems();
@@ -945,12 +944,21 @@ const PlaceOrderPage: React.FC = () => {
   const [linkedPaymentPhoneId, setLinkedPaymentPhoneId] = useState<string | null>(null);
   const [linkedPaymentPhoneE164, setLinkedPaymentPhoneE164] = useState<string | null>(null);
   const [missingEmailDialogOpen, setMissingEmailDialogOpen] = useState(false);
-  const [missingPhoneDialogOpen, setMissingPhoneDialogOpen] = useState(false);
-  const [missingPhoneNumber, setMissingPhoneNumber] = useState('');
-  const [missingPhoneSaving, setMissingPhoneSaving] = useState(false);
-  const [missingPhoneError, setMissingPhoneError] = useState<string | null>(null);
-  const [missingPhoneCountry, setMissingPhoneCountry] = useState<string>('');
-  const [missingPhoneNationalNumber, setMissingPhoneNationalNumber] = useState('');
+  const [serverPhoneRequired, setServerPhoneRequired] = useState(false);
+  const [savedCheckoutPhone, setSavedCheckoutPhone] = useState<SavedCheckoutPhone | null>(null);
+  const savedCheckoutPhoneRef = useRef<SavedCheckoutPhone | null>(null);
+  const [phoneContinuePending, setPhoneContinuePending] = useState(false);
+  const { i18n } = useTranslation();
+  useEffect(
+    () =>
+      registerInlineCheckoutPhone(() => {
+        const element = document.getElementById('checkout-inline-phone');
+        if (element) {
+          element.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+        }
+      }),
+    []
+  );
   const [requiresFastDelivery, setRequiresFastDelivery] = useState(false);
   const [deliveryWindow, setDeliveryWindow] =
     useState<DeliveryWindowData | null>(null);
@@ -1644,6 +1652,12 @@ const PlaceOrderPage: React.FC = () => {
     data?: { error?: string };
   };
 
+  const effectiveCheckoutPaymentTiming = isPickupOrder
+    ? itemCountrySupportsStripe
+      ? 'pay_now'
+      : 'pay_at_pickup'
+    : paymentTiming;
+
   const handleSubmit = useCallback(async () => {
     if (!selectedItem || !apiClient) return;
     if (!isPickupOrder && !selectedAddressId) return;
@@ -1660,14 +1674,21 @@ const PlaceOrderPage: React.FC = () => {
 
     const needsMoMoPhone =
       !itemCountrySupportsStripe &&
-      checkoutPreflight?.checkout_method !== 'STRIPE';
-    if (needsMoMoPhone && !linkedPaymentPhoneId && !checkoutPreflight?.suggested_payment_phone_id) {
-      setError(
-        t(
-          'checkout.linkMoMoRequired',
-          'Link a Mobile Money number to continue.'
-        )
+      checkoutPreflight?.checkout_method !== 'STRIPE' &&
+      !(isPickupOrder && checkoutPreflight?.cash_at_pickup_active) &&
+      !(
+        effectiveCheckoutPaymentTiming === 'pay_now' &&
+        checkoutPreflight?.can_pay_with_wallet === true
       );
+    const savedPhone = savedCheckoutPhoneRef.current;
+    const hasProfilePhone = Boolean(profile?.phone_number?.trim() || savedPhone?.e164);
+    const hasPaymentPhone = Boolean(
+      linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id || savedPhone
+    );
+    if (needsMoMoPhone && (!hasProfilePhone || !hasPaymentPhone)) {
+      setServerPhoneRequired(true);
+      setError(localizedPurchasePhoneMessage(i18n?.language, t));
+      setTimeout(focusInlineCheckoutPhone, 0);
       return;
     }
 
@@ -1705,7 +1726,10 @@ const PlaceOrderPage: React.FC = () => {
                 ? {}
                 : { delivery_window: deliveryWindow }),
             }),
-        mobile_payment_phone_id: linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id || undefined,
+        mobile_payment_phone_id: linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id || savedPhone?.linked?.id || undefined,
+        ...(savedPhone && !linkedPaymentPhoneId && !checkoutPreflight?.suggested_payment_phone_id
+          ? { phone_number: savedPhone.e164 }
+          : {}),
         special_instructions: specialInstructions.trim() || undefined,
         ...(checkoutPreflight?.requires_age_confirmation && ageConfirmed
           ? { alcohol_age_confirmed: true }
@@ -1812,7 +1836,11 @@ const PlaceOrderPage: React.FC = () => {
 
       const apiError = (error as { response?: { data?: ApiErrorResponseData } })
         ?.response?.data;
-      if (apiError) {
+      if (isPhoneRequiredError(error)) {
+        setServerPhoneRequired(true);
+        errorMessage = localizedPurchasePhoneMessage(i18n?.language, t);
+        setTimeout(focusInlineCheckoutPhone, 0);
+      } else if (apiError) {
         errorMessage =
           apiError.message ||
           apiError.error ||
@@ -1857,31 +1885,14 @@ const PlaceOrderPage: React.FC = () => {
     trackPurchase,
     linkedPaymentPhoneId,
     linkedPaymentPhoneE164,
+    checkoutPreflight,
+    i18n?.language,
     checkoutPreflight?.suggested_payment_phone,
     checkoutPreflight?.suggested_payment_phone_id,
     profile?.phone_number,
   ]);
 
   const submitWithPhoneGate = useCallback(async () => {
-    if (isPickupOrder && itemCountrySupportsStripe) {
-      await handleSubmit();
-      return;
-    }
-    const needsMoMoPhone =
-      !itemCountrySupportsStripe &&
-      checkoutPreflight?.checkout_method !== 'STRIPE';
-    const hasLinkedPhone = Boolean(
-      linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id
-    );
-    if (needsMoMoPhone && !hasLinkedPhone) {
-      setError(
-        t(
-          'checkout.linkMoMoRequired',
-          'Link a Mobile Money number to continue.'
-        )
-      );
-      return;
-    }
     await handleSubmit();
   }, [
     handleSubmit,
@@ -1941,151 +1952,6 @@ const PlaceOrderPage: React.FC = () => {
     },
     [submitWithEmailGate]
   );
-
-  const openMissingPhoneDialog = useCallback(() => {
-    setMissingPhoneError(null);
-    setMissingPhoneNumber('');
-    setMissingPhoneNationalNumber('');
-    const addrCountry =
-      (isPickupOrder ? itemOriginCountryIso : selectedAddress?.country)?.trim() ||
-      '';
-    const locked = !!addrCountry && isCountrySupported(addrCountry);
-    const fallbackCountry = locked ? addrCountry : supportedCountries?.[0] || 'GA';
-    setMissingPhoneCountry(fallbackCountry);
-    setMissingPhoneDialogOpen(true);
-  }, [
-    isCountrySupported,
-    isPickupOrder,
-    itemOriginCountryIso,
-    selectedAddress?.country,
-    supportedCountries,
-  ]);
-
-  const handleSaveMissingPhone = useCallback(async () => {
-    const dialCode = String(
-      countryStateCity?.Country.getCountryByCode(missingPhoneCountry)?.phonecode ||
-      ''
-    ).replace(/\D/g, '');
-    const national = missingPhoneNationalNumber.replace(/\D/g, '').trim();
-    const trimmed =
-      dialCode && national ? `+${dialCode}${national}` : missingPhoneNumber.trim();
-
-    setMissingPhoneNumber(trimmed);
-    if (!trimmed) {
-      setMissingPhoneError(
-        t(
-          'orders.phoneNumberRequiredMessage',
-          'Phone number is required for mobile payments.'
-        )
-      );
-      return;
-    }
-
-    // Validate supported country using existing helper
-    try {
-      const parsed = parsePhoneNumber(trimmed);
-      const countryCode = parsed?.country || null;
-      const supported = countryCode ? isCountrySupported(countryCode) : false;
-      if (!supported) {
-        setMissingPhoneError(
-          t(
-            'accounts.withdrawPhoneCmGaOnly',
-            'Only Cameroon (+237) or Gabon (+241) phone numbers are accepted.'
-          )
-        );
-        return;
-      }
-    } catch {
-      setMissingPhoneError(
-        t('orders.invalidPhoneNumber', 'Invalid phone number format')
-      );
-      return;
-    }
-
-    setMissingPhoneSaving(true);
-    setMissingPhoneError(null);
-    try {
-      await apiClient.post('/users/me/update', {
-        firstName: profile?.first_name ?? '',
-        lastName: profile?.last_name ?? '',
-        phoneNumber: trimmed,
-      });
-      await refetchProfile();
-      setMissingPhoneDialogOpen(false);
-      await handleSubmit();
-    } catch (saveErr: unknown) {
-      const data = (
-        saveErr as { response?: { data?: { error?: string; message?: string } } }
-      )?.response?.data;
-      const msg =
-        data?.error ||
-        data?.message ||
-        (saveErr instanceof Error ? saveErr.message : null) ||
-        t('accounts.withdrawFailed', 'Please try again.');
-      setMissingPhoneError(msg);
-    } finally {
-      setMissingPhoneSaving(false);
-    }
-  }, [
-    apiClient,
-    handleSubmit,
-    isCountrySupported,
-    missingPhoneNumber,
-    missingPhoneCountry,
-    missingPhoneNationalNumber,
-    profile?.first_name,
-    profile?.last_name,
-    refetchProfile,
-    t,
-  ]);
-
-  const missingPhoneFullE164 = useMemo(() => {
-    const dialCode = String(
-      countryStateCity?.Country.getCountryByCode(missingPhoneCountry)?.phonecode ||
-      ''
-    ).replace(/\D/g, '');
-    const national = missingPhoneNationalNumber.replace(/\D/g, '').trim();
-    if (!dialCode || !national) return '';
-    return `+${dialCode}${national}`;
-  }, [missingPhoneCountry, missingPhoneNationalNumber]);
-
-  const missingPhoneValidation = useMemo(() => {
-    if (!missingPhoneCountry) {
-      return { isValid: false, message: t('orders.selectCountry', 'Select a country.') };
-    }
-    if (!missingPhoneFullE164) {
-      return {
-        isValid: false,
-        message: t('orders.enterPhoneNumber', 'Enter a phone number.'),
-      };
-    }
-    try {
-      const parsed = parsePhoneNumber(missingPhoneFullE164);
-      const isValid = !!parsed && parsed.isValid() && parsed.country === missingPhoneCountry;
-      return {
-        isValid,
-        message: isValid
-          ? null
-          : t('orders.invalidPhoneNumber', 'Invalid phone number format'),
-      };
-    } catch {
-      return {
-        isValid: false,
-        message: t('orders.invalidPhoneNumber', 'Invalid phone number format'),
-      };
-    }
-  }, [missingPhoneCountry, missingPhoneFullE164, t]);
-
-  const iso2ToFlag = (iso2: string): string => {
-    const code = String(iso2 || '').toUpperCase();
-    if (!/^[A-Z]{2}$/.test(code)) return '';
-    const A = 0x1f1e6;
-    const base = 'A'.charCodeAt(0);
-    return String.fromCodePoint(
-      A + (code.charCodeAt(0) - base),
-      A + (code.charCodeAt(1) - base)
-    );
-  };
 
   const handlePageBack = () => {
     navigate(-1);
@@ -2306,6 +2172,16 @@ const PlaceOrderPage: React.FC = () => {
     [deliveryOffered, trackSiteEvent]
   );
 
+  const phoneContinueRef = useRef<(() => Promise<void>) | null>(null);
+  useEffect(() => {
+    phoneContinueRef.current = handleSubmitWithPhoneGate;
+  });
+  useEffect(() => {
+    if (!phoneContinuePending) return;
+    setPhoneContinuePending(false);
+    void phoneContinueRef.current?.();
+  }, [phoneContinuePending]);
+
   // Show loading skeleton
   if (inventoryLoading) {
     return <OrderPageSkeleton />;
@@ -2350,10 +2226,70 @@ const PlaceOrderPage: React.FC = () => {
   const needsLinkedMoMoPhone =
     !isStripeStorePickup &&
     !itemCountrySupportsStripe &&
-    checkoutPreflight?.checkout_method !== 'STRIPE';
+    !(isPickupOrder && checkoutPreflight?.cash_at_pickup_active) &&
+    checkoutPreflight?.checkout_method !== 'STRIPE' &&
+    !(
+      effectiveCheckoutPaymentTiming === 'pay_now' &&
+      checkoutPreflight?.can_pay_with_wallet === true
+    );
   const hasLinkedPaymentPhone = Boolean(
-    linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id
+    linkedPaymentPhoneId ||
+      checkoutPreflight?.suggested_payment_phone_id ||
+      savedCheckoutPhone
   );
+  const showInlineCheckoutPhone =
+    serverPhoneRequired ||
+    (needsLinkedMoMoPhone &&
+      Boolean(profile) &&
+      (!String(profile?.phone_number || '').trim() || !hasLinkedPaymentPhone) &&
+      !savedCheckoutPhone);
+  const showMobileMoneyPaymentCard =
+    !itemCountrySupportsStripe &&
+    checkoutPreflight?.checkout_method !== 'STRIPE' &&
+    !showInlineCheckoutPhone &&
+    needsLinkedMoMoPhone;
+
+  const inlineCheckoutPhone = showInlineCheckoutPhone ? (
+    <CheckoutInlinePhone
+      defaultCountry={
+        checkoutPreflight?.groups?.[0]?.seller_country ||
+        selectedItem?.business_location?.address?.country ||
+        profile?.country
+      }
+      profilePhone={profile?.phone_number}
+      suggestedPhone={linkedPaymentPhoneE164 || checkoutPreflight?.suggested_payment_phone}
+      disabled={loading}
+      continueLabel={
+        !isMobile || activeStep === steps.length - 1
+          ? 'order'
+          : undefined
+      }
+      onSaved={async (phone) => {
+        savedCheckoutPhoneRef.current = phone;
+        setSavedCheckoutPhone(phone);
+        setServerPhoneRequired(false);
+        setError(null);
+        if (phone.linked) {
+          setLinkedPaymentPhoneId(phone.linked.id);
+          setLinkedPaymentPhoneE164(phone.linked.phone_e164);
+        }
+        try {
+          await refetchProfile();
+        } catch {
+          // The saved number is already stored locally for this checkout.
+        }
+        if (isMobile && activeStep < steps.length - 1) {
+          setActiveStep(steps.length - 1);
+        } else if (
+          variantSelectionValid &&
+          baseCanPlaceOrder &&
+          (!checkoutPreflight?.requires_age_confirmation || ageConfirmed)
+        ) {
+          setPhoneContinuePending(true);
+        }
+      }}
+    />
+  ) : null;
   const ageConfirmationRequired = checkoutPreflight?.requires_age_confirmation === true;
   const canPlaceOrder =
     variantSelectionValid &&
@@ -3227,6 +3163,7 @@ const PlaceOrderPage: React.FC = () => {
               </CardContent>
             </Card>
 
+            {showMobileMoneyPaymentCard && (
             <Card>
               <CardContent sx={{ p: 2 }}>
                 <Box
@@ -3243,7 +3180,7 @@ const PlaceOrderPage: React.FC = () => {
                   </Typography>
                 </Box>
 
-                {!profile?.phone_number ? (
+                {!(profile?.phone_number || savedCheckoutPhone?.e164) ? (
                   <Paper
                     variant="outlined"
                     sx={{ p: 2, textAlign: 'center', bgcolor: 'warning.50' }}
@@ -3269,7 +3206,10 @@ const PlaceOrderPage: React.FC = () => {
                     </Typography>
                     <Button
                       variant="contained"
-                      onClick={openMissingPhoneDialog}
+                      onClick={() => {
+                          setServerPhoneRequired(true);
+                          setTimeout(focusInlineCheckoutPhone, 0);
+                        }}
                       size="small"
                     >
                       {t('orders.addPhoneNumber', 'Add Phone Number')}
@@ -3331,6 +3271,7 @@ const PlaceOrderPage: React.FC = () => {
                 )}
               </CardContent>
             </Card>
+            )}
 
             {error && (
               <Alert severity="error">{error}</Alert>
@@ -3420,100 +3361,104 @@ const PlaceOrderPage: React.FC = () => {
 
             {/* Scrollable step content */}
             <Box
+              data-testid="checkout-scroll-content"
               sx={{
                 flex: 1,
                 overflow: 'auto',
                 minHeight: 0,
                 px: 2,
-                pb: 2,
+                pb: 3,
               }}
             >
               {renderStepContent(activeStep)}
+              <OrderSummary
+                selectedItem={selectedItem}
+                resolvedPricing={{
+                  unit: listingUnitPricing.unit,
+                  strikeOriginal: listingUnitPricing.strikeOriginal,
+                  hasDeal: listingUnitPricing.hasDeal,
+                }}
+                displayImageSrc={heroDisplayUrl}
+                variantLabel={selectedVariant?.name ?? null}
+                quantity={quantity}
+                onQuantityChange={setQuantity}
+                maxOrderQuantity={orderMaxQuantity}
+                deliveryFee={deliveryFee?.deliveryFee || null}
+                deliveryFeeLoading={deliveryFeeLoading}
+                deliveryFeeError={deliveryFeeError}
+                pickupEligible={isPickupEligible}
+                pickupPayAtCheckout={isStripeStorePickup}
+                pickupSelected={pickupAtStore}
+                onPickupChange={handlePickupChange}
+                eatInAvailable={eatInAvailable}
+                eatInSelected={eatIn}
+                onFoodServiceChange={(value) => {
+                  if (value === 'delivery') {
+                    handlePickupChange(false);
+                    setEatIn(false);
+                    return;
+                  }
+                  handlePickupChange(true);
+                  setEatIn(value === 'eat_in');
+                }}
+                pickupLocationLabel={pickupLocationSummary || undefined}
+                deliveryAddressMissing={deliveryAddressMissing}
+                firstOrderBaseDeliveryDiscountAmount={
+                  deliveryFee?.firstOrderBaseDeliveryDiscountAmount
+                }
+                deliveryFeeFullBeforeDiscount={
+                  deliveryFee != null
+                    ? (Number(deliveryFee.baseDeliveryFeeBeforeDiscount) || 0) +
+                      (Number(deliveryFee.perKmDeliveryFee) || 0)
+                    : undefined
+                }
+                requiresFastDelivery={requiresFastDelivery}
+                formatCurrency={formatCurrency}
+                discountCodeDraft={discountCodeDraft}
+                onDiscountCodeDraftChange={setDiscountCodeDraft}
+                onApplyDiscountCode={() => void applyDiscountCode(discountCodeDraft)}
+                onClearDiscountCode={() => {
+                  clearDiscountCode();
+                  setDiscountCodeDraft('');
+                }}
+                appliedDiscountCode={appliedDiscountCode}
+                discountPercentage={discountPercentage}
+                discountLoading={discountLoading}
+                discountError={discountError}
+                onSubmit={handleSubmitWithPhoneGate}
+                loading={loading}
+                disabled={!canPlaceOrder}
+                isMobile
+                phoneSlot={inlineCheckoutPhone}
+                hideSubmit
+                error={error}
+                showTaxAtCheckoutNotice={showTaxAtCheckoutNotice}
+                deliveryUnavailable={showDeliveryUnavailable}
+                allowDelivery={deliveryOffered}
+                depositAmount={preflightDeposit.depositAmount}
+                amountDueAfterDeposit={preflightDeposit.amountDue}
+                depositMinimumApplied={preflightDeposit.minimumApplied}
+                depositPercent={preflightDeposit.percent}
+                purchaseCreditTotal={checkoutPreflight?.purchase_credits?.total}
+                serviceFee={Number(checkoutPreflight?.groups?.[0]?.service_fee) || 0}
+                payLater={
+                  pickupAtStore
+                    ? isStripeStorePickup
+                      ? null
+                      : 'pickup'
+                    : paymentTiming === 'pay_at_delivery'
+                      ? 'delivery'
+                      : paymentTiming === 'pay_at_pickup'
+                        ? 'pickup'
+                        : null
+                }
+              />
+
             </Box>
 
-            <OrderSummary
-              selectedItem={selectedItem}
-              resolvedPricing={{
-                unit: listingUnitPricing.unit,
-                strikeOriginal: listingUnitPricing.strikeOriginal,
-                hasDeal: listingUnitPricing.hasDeal,
-              }}
-              displayImageSrc={heroDisplayUrl}
-              variantLabel={selectedVariant?.name ?? null}
-              quantity={quantity}
-              onQuantityChange={setQuantity}
-              maxOrderQuantity={orderMaxQuantity}
-              deliveryFee={deliveryFee?.deliveryFee || null}
-              deliveryFeeLoading={deliveryFeeLoading}
-              deliveryFeeError={deliveryFeeError}
-              pickupEligible={isPickupEligible}
-              pickupPayAtCheckout={isStripeStorePickup}
-              pickupSelected={pickupAtStore}
-              onPickupChange={handlePickupChange}
-              eatInAvailable={eatInAvailable}
-              eatInSelected={eatIn}
-              onFoodServiceChange={(value) => {
-                if (value === 'delivery') {
-                  handlePickupChange(false);
-                  setEatIn(false);
-                  return;
-                }
-                handlePickupChange(true);
-                setEatIn(value === 'eat_in');
-              }}
-              pickupLocationLabel={pickupLocationSummary || undefined}
-              deliveryAddressMissing={deliveryAddressMissing}
-              firstOrderBaseDeliveryDiscountAmount={
-                deliveryFee?.firstOrderBaseDeliveryDiscountAmount
-              }
-              deliveryFeeFullBeforeDiscount={
-                deliveryFee != null
-                  ? (Number(deliveryFee.baseDeliveryFeeBeforeDiscount) || 0) +
-                    (Number(deliveryFee.perKmDeliveryFee) || 0)
-                  : undefined
-              }
-              requiresFastDelivery={requiresFastDelivery}
-              formatCurrency={formatCurrency}
-              discountCodeDraft={discountCodeDraft}
-              onDiscountCodeDraftChange={setDiscountCodeDraft}
-              onApplyDiscountCode={() => void applyDiscountCode(discountCodeDraft)}
-              onClearDiscountCode={() => {
-                clearDiscountCode();
-                setDiscountCodeDraft('');
-              }}
-              appliedDiscountCode={appliedDiscountCode}
-              discountPercentage={discountPercentage}
-              discountLoading={discountLoading}
-              discountError={discountError}
-              onSubmit={handleSubmitWithPhoneGate}
-              loading={loading}
-              disabled={!canPlaceOrder}
-              isMobile
-              error={error}
-              showTaxAtCheckoutNotice={showTaxAtCheckoutNotice}
-              deliveryUnavailable={showDeliveryUnavailable}
-              allowDelivery={deliveryOffered}
-              depositAmount={preflightDeposit.depositAmount}
-              amountDueAfterDeposit={preflightDeposit.amountDue}
-              depositMinimumApplied={preflightDeposit.minimumApplied}
-              depositPercent={preflightDeposit.percent}
-              purchaseCreditTotal={checkoutPreflight?.purchase_credits?.total}
-              serviceFee={Number(checkoutPreflight?.groups?.[0]?.service_fee) || 0}
-              payLater={
-                pickupAtStore
-                  ? isStripeStorePickup
-                    ? null
-                    : 'pickup'
-                  : paymentTiming === 'pay_at_delivery'
-                    ? 'delivery'
-                    : paymentTiming === 'pay_at_pickup'
-                      ? 'pickup'
-                      : null
-              }
-            />
-
-            {/* Fixed bottom nav */}
+            {/* Checkout navigation, outside the scrollable content */}
             <Box
+              data-testid="checkout-navigation"
               sx={{
                 flexShrink: 0,
                 bgcolor: 'background.paper',
@@ -4192,7 +4137,7 @@ const PlaceOrderPage: React.FC = () => {
               )}
 
               {/* Payment Information Card */}
-              {!isStripeStorePickup ? (
+              {showMobileMoneyPaymentCard ? (
               <Card>
                 <CardContent sx={{ p: 3 }}>
                   <Box
@@ -4209,7 +4154,7 @@ const PlaceOrderPage: React.FC = () => {
                     </Typography>
                   </Box>
 
-                  {!profile?.phone_number ? (
+                  {!(profile?.phone_number || savedCheckoutPhone?.e164) ? (
                     <Paper
                       variant="outlined"
                       sx={{ p: 3, textAlign: 'center', bgcolor: 'warning.50' }}
@@ -4235,7 +4180,10 @@ const PlaceOrderPage: React.FC = () => {
                       </Typography>
                       <Button
                         variant="contained"
-                        onClick={openMissingPhoneDialog}
+                        onClick={() => {
+                          setServerPhoneRequired(true);
+                          setTimeout(focusInlineCheckoutPhone, 0);
+                        }}
                         size="small"
                       >
                         {t('orders.addPhoneNumber', 'Add Phone Number')}
@@ -4366,6 +4314,7 @@ const PlaceOrderPage: React.FC = () => {
               onSubmit={handleSubmitWithPhoneGate}
               loading={loading}
               disabled={!canPlaceOrder}
+              phoneSlot={inlineCheckoutPhone}
               isMobile={isMobile}
               error={error}
               showTaxAtCheckoutNotice={showTaxAtCheckoutNotice}
@@ -4672,136 +4621,6 @@ const PlaceOrderPage: React.FC = () => {
         onAddressChange={handleAddressChange}
       />
 
-      <Dialog
-        open={missingPhoneDialogOpen}
-        onClose={() => {
-          if (!missingPhoneSaving) setMissingPhoneDialogOpen(false);
-        }}
-        fullWidth
-        maxWidth="xs"
-        fullScreen={isMobile}
-        slotProps={{ paper: { sx: { borderRadius: 0 } } }}
-      >
-        <DialogTitle>
-          {t(
-            'orders.phoneNumberRequiredMessage',
-            'Phone number is required for mobile payments.'
-          )}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography variant="body2" color="text.secondary">
-              {t(
-                'orders.phoneNumberNeededForOrder',
-                'Please add a phone number to complete your order.'
-              )}
-            </Typography>
-
-            {missingPhoneError && <Alert severity="error">{missingPhoneError}</Alert>}
-
-            {missingPhoneCountry === 'CM' ? <CmAcceptedPaymentLogos compact /> : null}
-
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', sm: '180px 1fr' },
-                gap: 1.5,
-                alignItems: 'start',
-              }}
-            >
-              <FormControl fullWidth size="small">
-                <InputLabel id="missing-phone-country">
-                  {t('common.country', 'Country')}
-                </InputLabel>
-                <Select
-                  labelId="missing-phone-country"
-                  label={t('common.country', 'Country')}
-                  value={missingPhoneCountry || ''}
-                  onChange={(e) => {
-                    const next = String(e.target.value || '');
-                    setMissingPhoneCountry(next);
-                    setMissingPhoneNationalNumber('');
-                    setMissingPhoneNumber('');
-                  }}
-                  disabled={
-                    !!(
-                      (isPickupOrder
-                        ? itemOriginCountryIso
-                        : selectedAddress?.country
-                      )?.trim() || ''
-                    ) &&
-                    isCountrySupported(
-                      String(
-                        isPickupOrder
-                          ? itemOriginCountryIso
-                          : selectedAddress?.country || ''
-                      ).trim()
-                    )
-                  }
-                >
-                  {supportedCountries.map((iso2) => {
-                    const c = countryStateCity?.Country.getCountryByCode(iso2);
-                    const code = c?.phonecode ? `+${c.phonecode}` : '';
-                    return (
-                      <MenuItem key={iso2} value={iso2}>
-                        {iso2ToFlag(iso2)} {code}
-                      </MenuItem>
-                    );
-                  })}
-                </Select>
-              </FormControl>
-
-              <TextField
-                label={t('accounts.phoneNumber', 'Phone Number')}
-                value={missingPhoneNationalNumber}
-                onChange={(e) => {
-                  const digits = String(e.target.value || '').replace(/\D/g, '');
-                  setMissingPhoneNationalNumber(digits);
-                  const dial = String(
-                    countryStateCity?.Country.getCountryByCode(missingPhoneCountry)?.phonecode ||
-      ''
-                  ).replace(/\D/g, '');
-                  setMissingPhoneNumber(dial ? `+${dial}${digits}` : digits);
-                }}
-                inputProps={{ inputMode: 'numeric' }}
-                placeholder={t('orders.phoneNumberPlaceholder', 'e.g. 6XXXXXXXX')}
-                error={!!missingPhoneNationalNumber && !missingPhoneValidation.isValid}
-                helperText={
-                  missingPhoneNationalNumber && !missingPhoneValidation.isValid
-                    ? missingPhoneValidation.message
-                    : t(
-                        'orders.phoneNumberDialCodeHint',
-                        'The country code is added automatically.'
-                      )
-                }
-                size="small"
-              />
-            </Box>
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button
-            onClick={() => setMissingPhoneDialogOpen(false)}
-            disabled={missingPhoneSaving}
-            sx={{ borderRadius: 0 }}
-          >
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleSaveMissingPhone}
-            disabled={missingPhoneSaving || !missingPhoneValidation.isValid}
-            sx={{ borderRadius: 0 }}
-            startIcon={
-              missingPhoneSaving ? <CircularProgress size={18} /> : <Phone />
-            }
-          >
-            {missingPhoneSaving
-              ? t('common.saving', 'Saving...')
-              : t('common.continue', 'Continue')}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <Dialog
         open={itemImagePreviewOpen}
