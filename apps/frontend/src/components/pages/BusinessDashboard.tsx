@@ -57,6 +57,7 @@ import {
   fetchStoreSetupStatus,
   type StoreSetupStatus,
 } from '../../utils/signupDraftApi';
+import { fetchBusinessOnboardingStatus } from '../../utils/signupDraftApi';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
 import { BusinessSellingTipsCard } from '../business/home/BusinessSellingTipsCard';

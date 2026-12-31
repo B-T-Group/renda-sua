@@ -1,3 +1,4 @@
+import BusinessOnboardingPage from '../components/pages/BusinessOnboardingPage';
 import RestaurantPromptHost from '../components/business/restaurant-prompt/RestaurantPromptHost';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { AssistantChatProvider } from '../contexts/AssistantChatContext';

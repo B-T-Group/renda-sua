@@ -212,7 +212,7 @@ export const FinishStoreSetupDialog: React.FC<DialogProps> = ({
           ? { is_restaurant: resolvedRestaurant }
           : {}),
         commission_pricing_mode: commissionMode,
-        operating_hours: operatingHours,
+        operating_hours: operatingHours ?? {},
         ...(copyIds ? { copyToLocationIds: copyIds } : {}),
       });
       const newlyCompleted = [targetId, ...(copyIds ?? [])];
