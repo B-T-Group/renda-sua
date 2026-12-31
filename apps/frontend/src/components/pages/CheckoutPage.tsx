@@ -1447,7 +1447,7 @@ const CheckoutPage: React.FC = () => {
       // Navigate on the create response (authoritative), not the possibly stale preflight.
       const createdPayAfter = resolveCreatedPayAfter(orders);
       const momoAwaiting =
-        !isCashAtPickupSubmit &&
+        !isCashSubmit &&
         checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
         !createdPayAfter &&
         paymentTiming === 'pay_now' &&
