@@ -1091,7 +1091,7 @@ const CompleteProfile: React.FC = () => {
                   value={idDocumentTypeId}
                   onChange={(e) =>
                     setIdDocumentTypeId(
-                      e.target.value === '' ? '' : Number(e.target.value)
+                      String(e.target.value) === '' ? '' : Number(e.target.value)
                     )
                   }
                 >
