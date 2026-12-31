@@ -6,16 +6,27 @@ import { markSocialAddPhonePrompt } from '../../utils/phoneNumberRequiredEvents'
 import React, { useEffect, useRef, useState } from 'react';
 import { socialSignInTransition } from '../../utils/socialSignInTransition';
 import { SocialSigningInOverlay } from './SocialSigningInOverlay';
+import { SocialSignupPage } from './SocialSignupPage';
+import {
+  SIGNUP_COUNTRIES,
+  initialSignupCountry,
+} from '../signup/SignupCountryPicker';
+import type { SocialSignupState } from '../../utils/socialSignup';
+import {
+  socialSignupCopy,
+  socialSignupNames,
+  validateSocialSignup,
+} from '../../utils/socialSignup';
 import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../stores/RootStore';
@@ -25,6 +36,7 @@ import {
   getAvailableNativeSocialProviders,
   signInWithAppleNative,
   signInWithGoogleNative,
+  signOutPendingSocialIdentity,
   startSocialLinkOtp,
   type NativeSocialProviders,
   type SocialAuthOutcome,
@@ -47,9 +59,15 @@ export interface MobileSocialAuthButtonsProps {
   disabled?: boolean;
   /** Runs before the provider sheet. Return null to cancel, or a draftId string to attach. */
   onBeforeStart?: () => void | string | null | Promise<void | string | null>;
+  /** Called after cancelling a pending social signup, to return to Login. */
+  onCancel?: () => void;
+  /** Checkout already identifies this user as a shopper. */
+  continueAsShopper?: boolean;
 }
 
-export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = ({
+export const MobileSocialAuthButtons: React.FC<
+  MobileSocialAuthButtonsProps
+> = ({
   surface,
   intent,
   referralCode,
@@ -58,8 +76,11 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   draftId,
   disabled = false,
   onBeforeStart,
+  onCancel,
+  continueAsShopper = false,
 }) => {
   const { i18n } = useTranslation();
+  const copy = socialSignupCopy(i18n?.language);
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const { auth } = useStore();
 
@@ -71,17 +92,19 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const attemptRef = useRef(0);
   const [addPhoneOpen, setAddPhoneOpen] = useState(false);
   const [addPhone, setAddPhone] = useState('');
-  const [addPhoneCountry, setAddPhoneCountry] = useState<CountryCode>(() => pickDefaultPhoneCountry());
+  const [addPhoneCountry, setAddPhoneCountry] = useState<CountryCode>(() =>
+    pickDefaultPhoneCountry()
+  );
   const [error, setError] = useState<string | null>(null);
-  const [confirmState, setConfirmState] = useState<Extract<SocialAuthOutcome, { status: 'confirm_required' }> | null>(null);
-
   // Pending link / finish modals
-  const [linkState, setLinkState] = useState<
-    Extract<SocialAuthOutcome, { status: 'link_required' }> | null
-  >(null);
-  const [finishState, setFinishState] = useState<
-    Extract<SocialAuthOutcome, { status: 'finish_required' }> | null
-  >(null);
+  const [linkState, setLinkState] = useState<Extract<
+    SocialAuthOutcome,
+    { status: 'link_required' }
+  > | null>(null);
+  const [finishState, setFinishState] = useState<Extract<
+    SocialAuthOutcome,
+    { status: 'finish_required' }
+  > | null>(null);
   const [manualLinkMode, setManualLinkMode] = useState(false);
   const [manualIdentifier, setManualIdentifier] = useState('');
   const [linkChannel, setLinkChannel] = useState<'email' | 'sms'>('email');
@@ -91,10 +114,12 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [countryCode, setCountryCode] = useState('CM');
-  const [persona, setPersona] = useState<'client' | 'business' | 'agent'>(presignup?.role ?? 'client');
-  const [businessName, setBusinessName] = useState(presignup?.businessName ?? '');
-  const [refCodeInput, setRefCodeInput] = useState(referralCode || presignup?.referralCode || '');
+  const [refCodeInput, setRefCodeInput] = useState(
+    referralCode || presignup?.referralCode || ''
+  );
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const finishingRef = useRef(false);
+  const cancellingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -128,7 +153,11 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
       current,
       show,
       hide,
-      complete: async (outcome: SocialAuthOutcome, isNewAccount = false) => {
+      complete: async (
+        outcome: SocialAuthOutcome,
+        isNewAccount = false,
+        onboarding?: Omit<SocialSignupState, 'userId'>
+      ) => {
         if (!current()) return;
         if (outcome.status !== 'signed_in') {
           hide();
@@ -136,7 +165,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
           return;
         }
         if (transition === null) show();
-        await handleOutcome(outcome, isNewAccount);
+        await handleOutcome(outcome, isNewAccount, onboarding);
         if (!auth.isAuthenticated) hide();
       },
       finish: () => {
@@ -145,9 +174,13 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     };
   };
 
-  const handleOutcome = async (outcome: SocialAuthOutcome, isNewAccount = false) => {
+  const handleOutcome = async (
+    outcome: SocialAuthOutcome,
+    isNewAccount = false,
+    onboarding?: Omit<SocialSignupState, 'userId'>
+  ) => {
     if (outcome.status === 'signed_in') {
-      if (outcome.promptAddPhone) markSocialAddPhonePrompt();
+      if (outcome.promptAddPhone && !onboarding) markSocialAddPhonePrompt();
       await auth.applySocialSessionTokens({
         accessToken: outcome.accessToken,
         refreshToken: outcome.refreshToken,
@@ -158,9 +191,18 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         pendingBusinessName: outcome.pendingBusinessName,
         fromLogin: surface === 'login',
         isNewAccount: isNewAccount || outcome.isNewAccount === true,
+        ...(onboarding
+          ? {
+              socialOnboarding: {
+                ...onboarding,
+                promptAddPhone: Boolean(outcome.promptAddPhone),
+              },
+            }
+          : {}),
       });
       setLinkState(null);
       setFinishState(null);
+      setManualLinkMode(false);
       return;
     }
     if (outcome.status === 'email_mismatch') {
@@ -171,11 +213,6 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
       );
       return;
     }
-    if (outcome.status === 'confirm_required') {
-      setConfirmState(outcome);
-      setError(null);
-      return;
-    }
     if (outcome.status === 'link_required') {
       setLinkState(outcome);
       setLinkChannel(outcome.availableChannels[0] || 'email');
@@ -184,18 +221,33 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
       setError(null);
       return;
     }
-    setFinishState(outcome);
-    setFirstName(
-      outcome.prefill.firstName || (outcome.prefill.name || '').split(' ')[0] || ''
+    const names = socialSignupNames(outcome.prefill);
+    setFinishState(
+      outcome.status === 'confirm_required'
+        ? {
+            status: 'finish_required',
+            provider: outcome.provider,
+            finishToken: outcome.finishToken,
+            prefill: outcome.prefill,
+          }
+        : outcome
     );
-    setLastName(
-      outcome.prefill.lastName ||
-        (outcome.prefill.name || '').split(' ').slice(1).join(' ') ||
+    setFirstName(names.firstName);
+    setLastName(names.lastName);
+    setCountryCode(initialSignupCountry(pickDefaultPhoneCountry()));
+    setRefCodeInput(
+      (outcome.status === 'finish_required'
+        ? outcome.referralCode
+        : undefined) ||
+        referralCode ||
+        presignup?.referralCode ||
         ''
     );
-    setRefCodeInput(outcome.referralCode || referralCode || '');
     setAcceptedTerms(false);
     setManualLinkMode(false);
+    setManualIdentifier('');
+    setLinkCodeSent(false);
+    setLinkCode('');
     setError(null);
   };
 
@@ -206,11 +258,26 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
     try {
       const beforeRes = await onBeforeStart?.();
       if (beforeRes === null) return;
-      const resolvedDraftId = typeof beforeRes === 'string' && beforeRes ? beforeRes : draftId;
+      const resolvedDraftId =
+        typeof beforeRes === 'string' && beforeRes ? beforeRes : draftId;
       const outcome =
         provider === 'google'
-          ? await signInWithGoogleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId, onProviderSuccess: attempt.show })
-          : await signInWithAppleNative({ intent, referralCode, surface, businessActivities, draftId: resolvedDraftId, onProviderSuccess: attempt.show });
+          ? await signInWithGoogleNative({
+              intent,
+              referralCode,
+              surface,
+              businessActivities,
+              draftId: resolvedDraftId,
+              onProviderSuccess: attempt.show,
+            })
+          : await signInWithAppleNative({
+              intent,
+              referralCode,
+              surface,
+              businessActivities,
+              draftId: resolvedDraftId,
+              onProviderSuccess: attempt.show,
+            });
       await attempt.complete(outcome);
     } catch (e: any) {
       if (!attempt.current()) return;
@@ -270,48 +337,164 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
   };
 
   const handleFinish = async () => {
-    if (!finishState) return;
-    if (!firstName.trim()) {
-      setError(isFr ? 'Veuillez entrer votre prénom.' : 'Please enter your first name.');
-      return;
-    }
-    if (!acceptedTerms) {
+    if (!finishState || finishingRef.current) return;
+    const invalid = validateSocialSignup(
+      { firstName, country: countryCode, acceptedTerms },
+      SIGNUP_COUNTRIES.map((c) => c.code)
+    );
+    if (invalid) {
       setError(
-        isFr
-          ? 'Veuillez accepter les conditions d’utilisation.'
-          : 'Please accept the terms of service.'
+        invalid === 'firstName'
+          ? copy.firstNameRequired
+          : invalid === 'country'
+          ? copy.countryRequired
+          : copy.termsRequired
       );
       return;
     }
+    finishingRef.current = true;
     setError(null);
     setBusy(true);
     const attempt = createSocialAttempt(() => void handleFinish());
     attempt.show();
+    const persona = presignup?.role ?? 'client';
+    const chooseRoleAfter = !presignup && !continueAsShopper;
     try {
       const signedIn = await finishSocialSignupNative({
         finishToken: finishState.finishToken,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        countryCode: countryCode.trim().toUpperCase(),
+        countryCode,
         persona,
         intent,
         businessActivities:
           persona === 'business' && businessActivities?.length
             ? businessActivities
             : undefined,
-        businessName: persona === 'business' ? businessName.trim() || undefined : undefined,
+        businessName:
+          persona === 'business'
+            ? presignup?.businessName.trim() || undefined
+            : undefined,
         referralCode: refCodeInput.trim() || undefined,
         acceptedTerms: true,
       });
-      await attempt.complete(signedIn, true);
+      await attempt.complete(
+        signedIn,
+        true,
+        chooseRoleAfter
+          ? {
+              country: countryCode,
+              referralCode: refCodeInput.trim() || undefined,
+            }
+          : undefined
+      );
     } catch (e: any) {
       if (!attempt.current()) return;
       attempt.hide();
-      setError(e?.message || 'Could not complete sign-up');
+      setError(e?.message || copy.createFailed);
     } finally {
+      finishingRef.current = false;
       attempt.finish();
     }
   };
+
+  const handleCancelSignup = async () => {
+    if (!finishState || finishingRef.current) return;
+    if (cancellingRef.current) return;
+    cancellingRef.current = true;
+    const provider = finishState.provider;
+    attemptRef.current++;
+    setFinishState(null);
+    setManualLinkMode(false);
+    setManualIdentifier('');
+    setLinkCodeSent(false);
+    setLinkCode('');
+    setFirstName('');
+    setLastName('');
+    setAcceptedTerms(false);
+    setRefCodeInput('');
+    setError(null);
+    setBusy(true);
+    try {
+      await signOutPendingSocialIdentity(provider);
+      onCancel?.();
+    } finally {
+      cancellingRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const linkInner = (
+    <>
+      <Text style={styles.modalTitle}>
+        {manualLinkMode
+          ? isFr
+            ? 'Associer à votre compte existant'
+            : 'Link to your existing account'
+          : isFr
+          ? 'Cet e-mail a déjà un compte'
+          : 'This email already has an account'}
+      </Text>
+      <Text style={styles.modalSub}>
+        {isFr
+          ? 'Pour votre sécurité, entrez un code de vérification pour associer votre compte.'
+          : 'For your security, enter a verification code to link your account.'}
+      </Text>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {manualLinkMode ? (
+        <TextInput
+          style={styles.input}
+          placeholder={isFr ? 'E-mail ou téléphone' : 'Email or phone'}
+          value={manualIdentifier}
+          onChangeText={setManualIdentifier}
+          autoCapitalize="none"
+        />
+      ) : null}
+      {!linkCodeSent ? (
+        <Pressable
+          style={[styles.btn, styles.primaryBtn]}
+          disabled={busy}
+          onPress={() => void handleSendLinkCode()}
+        >
+          <Text style={styles.primaryLabel}>
+            {isFr ? 'Envoyer le code' : 'Send verification code'}
+          </Text>
+        </Pressable>
+      ) : (
+        <>
+          <TextInput
+            style={styles.input}
+            placeholder={isFr ? 'Code à 4 chiffres' : '4-digit code'}
+            value={linkCode}
+            onChangeText={(v) => setLinkCode(v.replace(/\D/g, '').slice(0, 8))}
+            keyboardType="number-pad"
+          />
+          <Pressable
+            style={[styles.btn, styles.primaryBtn]}
+            disabled={busy || linkCode.length < 4}
+            onPress={() => void handleConfirmLink()}
+          >
+            <Text style={styles.primaryLabel}>
+              {isFr ? 'Confirmer et associer' : 'Confirm & link account'}
+            </Text>
+          </Pressable>
+        </>
+      )}
+      {linkState ? (
+        <Pressable
+          style={styles.cancelBtn}
+          onPress={() => {
+            setLinkState(null);
+            setManualLinkMode(false);
+            setLinkCodeSent(false);
+          }}
+        >
+          <Text style={styles.cancelLabel}>{isFr ? 'Annuler' : 'Cancel'}</Text>
+        </Pressable>
+      ) : null}
+    </>
+  );
+  const linkContent = <View style={styles.modalCard}>{linkInner}</View>;
 
   return (
     <View style={styles.container}>
@@ -362,7 +545,9 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>
-              {isFr ? 'Ajoutez votre numéro de téléphone' : 'Add your phone number'}
+              {isFr
+                ? 'Ajoutez votre numéro de téléphone'
+                : 'Add your phone number'}
             </Text>
             <Text style={styles.modalSub}>
               {isFr
@@ -383,7 +568,9 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
                 const trimmed = nationalDigitsToE164(addPhoneCountry, addPhone);
                 if (!trimmed) return;
                 void import('../../services/agentApi').then(({ agentApi }) =>
-                  agentApi.users.setMyPhone({ phoneNumber: trimmed }).then(() => setAddPhoneOpen(false))
+                  agentApi.users
+                    .setMyPhone({ phoneNumber: trimmed })
+                    .then(() => setAddPhoneOpen(false))
                 );
               }}
             >
@@ -395,7 +582,7 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
 
       {/* Account Linking Modal (OTP-gated — never auto-links) */}
       <Modal
-        visible={Boolean(linkState || manualLinkMode)}
+        visible={Boolean(linkState)}
         animationType="slide"
         transparent
         onRequestClose={() => {
@@ -403,247 +590,66 @@ export const MobileSocialAuthButtons: React.FC<MobileSocialAuthButtonsProps> = (
           setManualLinkMode(false);
         }}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {manualLinkMode
-                ? isFr
-                  ? 'Associer à votre compte existant'
-                  : 'Link to your existing account'
-                : isFr
-                ? 'Cet e-mail a déjà un compte'
-                : 'This email already has an account'}
-            </Text>
-            <Text style={styles.modalSub}>
-              {isFr
-                ? 'Pour votre sécurité, entrez un code de vérification pour associer votre compte.'
-                : 'For your security, enter a verification code to link your account.'}
-            </Text>
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            {manualLinkMode ? (
-              <TextInput
-                style={styles.input}
-                placeholder={isFr ? 'E-mail ou téléphone' : 'Email or phone'}
-                value={manualIdentifier}
-                onChangeText={setManualIdentifier}
-                autoCapitalize="none"
-              />
-            ) : null}
-            {!linkCodeSent ? (
-              <Pressable
-                style={[styles.btn, styles.primaryBtn]}
-                disabled={busy}
-                onPress={() => void handleSendLinkCode()}
-              >
-                <Text style={styles.primaryLabel}>
-                  {isFr ? 'Envoyer le code' : 'Send verification code'}
-                </Text>
-              </Pressable>
-            ) : (
-              <>
-                <TextInput
-                  style={styles.input}
-                  placeholder={isFr ? 'Code à 4 chiffres' : '4-digit code'}
-                  value={linkCode}
-                  onChangeText={(v) => setLinkCode(v.replace(/\D/g, '').slice(0, 8))}
-                  keyboardType="number-pad"
-                />
-                <Pressable
-                  style={[styles.btn, styles.primaryBtn]}
-                  disabled={busy || linkCode.length < 4}
-                  onPress={() => void handleConfirmLink()}
-                >
-                  <Text style={styles.primaryLabel}>
-                    {isFr ? 'Confirmer et associer' : 'Confirm & link account'}
-                  </Text>
-                </Pressable>
-              </>
-            )}
-            <Pressable
-              style={styles.cancelBtn}
-              onPress={() => {
-                setLinkState(null);
-                setManualLinkMode(false);
-                setLinkCodeSent(false);
-              }}
-            >
-              <Text style={styles.cancelLabel}>{isFr ? 'Annuler' : 'Cancel'}</Text>
-            </Pressable>
-          </View>
+        <SafeModalFrame>
+          {linkContent}
           <SocialSigningInOverlay />
-        </View>
+        </SafeModalFrame>
       </Modal>
 
-      {/* Finish Social Signup Modal (no phone asked here) */}
-      <Modal
-        visible={Boolean(finishState && !manualLinkMode)}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setFinishState(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <ScrollView contentContainerStyle={styles.modalCard}>
-            <Text style={styles.modalTitle}>
-              {isFr ? 'Finalisez votre inscription' : 'Finish setting up your account'}
-            </Text>
-            {error ? <Text style={styles.errorText}>{error}</Text> : null}
-            <TextInput
-              style={styles.input}
-              placeholder={isFr ? 'Prénom' : 'First name'}
-              value={firstName}
-              onChangeText={setFirstName}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder={isFr ? 'Nom' : 'Last name'}
-              value={lastName}
-              onChangeText={setLastName}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder={isFr ? 'Code pays (ex. CM, GA, CA)' : 'Country code (e.g. CM, GA, CA)'}
-              value={countryCode}
-              onChangeText={(v) => setCountryCode(v.toUpperCase().slice(0, 2))}
-              autoCapitalize="characters"
-            />
-            {!presignup && (
-            <View style={styles.personaRow}>
-              {(['client', 'business', 'agent'] as const).map((p) => (
-                <Pressable
-                  key={p}
-                  onPress={() => setPersona(p)}
-                  style={[styles.personaChip, persona === p && styles.personaChipActive]}
-                >
-                  <Text style={persona === p ? styles.personaTextActive : styles.personaText}>
-                    {p === 'client'
-                      ? isFr ? 'Client' : 'Shop'
-                      : p === 'business'
-                      ? isFr ? 'Boutique' : 'Business'
-                      : isFr ? 'Agent' : 'Agent'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            )}
-            {persona === 'business' ? (
-              <TextInput
-                style={styles.input}
-                placeholder={isFr ? 'Nom de la boutique' : 'Store name'}
-                value={businessName}
-                onChangeText={setBusinessName}
-              />
-            ) : null}
-            <TextInput
-              style={styles.input}
-              placeholder={isFr ? 'Code de parrainage (optionnel)' : 'Referral code (optional)'}
-              value={refCodeInput}
-              onChangeText={setRefCodeInput}
-            />
-            <Pressable
-              style={styles.termsRow}
-              onPress={() => setAcceptedTerms((v) => !v)}
-            >
-              <MaterialCommunityIcons
-                name={acceptedTerms ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                size={22}
-                color="#0A4FB5"
-              />
-              <Text style={styles.termsText}>
-                {isFr
-                  ? 'J’accepte les conditions d’utilisation.'
-                  : 'I accept the Terms of Service.'}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={[styles.btn, styles.primaryBtn]}
-              disabled={busy}
-              onPress={() => void handleFinish()}
-            >
-              <Text style={styles.primaryLabel}>
-                {isFr ? 'Créer mon compte' : 'Create my account'}
-              </Text>
-            </Pressable>
-            <Pressable
-              style={styles.cancelBtn}
-              onPress={() => {
-                setManualLinkMode(true);
-                setLinkCodeSent(false);
-                setError(null);
-              }}
-            >
-              <Text style={styles.linkText}>
-                {isFr
-                  ? 'Vous avez déjà un compte ? Connectez-vous pour l’associer'
-                  : 'Already have an account? Log in to link'}
-              </Text>
-            </Pressable>
-          </ScrollView>
-          <SocialSigningInOverlay />
-        </View>
-      </Modal>
-    
-      <Modal visible={confirmState !== null} animationType="slide" transparent>
-        <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.45)' }}>
-          <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 20 }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', marginBottom: 8 }}>
-              {isFr ? 'Nouveau sur Rendasua ?' : 'New to Rendasua?'}
-            </Text>
-            <Text style={{ color: '#4B5563', marginBottom: 16 }}>
-              {isFr
-                ? 'Créer votre compte avec ' + (confirmState?.prefill?.email || confirmState?.provider || '')
-                : 'Create your account as ' + (confirmState?.prefill?.email || confirmState?.provider || '')}
-            </Text>
-            <Pressable
-              onPress={() => {
-                if (!confirmState) return;
-                const next = confirmState;
-                setConfirmState(null);
-                setFinishState({
-                  status: 'finish_required',
-                  provider: next.provider,
-                  finishToken: next.finishToken,
-                  prefill: next.prefill,
-                });
-                setFirstName(next.prefill.firstName || (next.prefill.name || '').split(' ')[0] || '');
-                setLastName(next.prefill.lastName || (next.prefill.name || '').split(' ').slice(1).join(' ') || '');
-                setAcceptedTerms(false);
-                setManualLinkMode(false);
-              }}
-              style={{ backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 12, alignItems: 'center', marginBottom: 8 }}
-            >
-              <Text style={{ color: '#fff', fontWeight: '700' }}>
-                {isFr ? 'Continuer' : 'Continue'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => {
-                if (!confirmState) return;
-                const next = confirmState;
-                setConfirmState(null);
-                setFinishState({
-                  status: 'finish_required',
-                  provider: next.provider,
-                  finishToken: next.finishToken,
-                  prefill: next.prefill,
-                });
-                setManualLinkMode(true);
-              }}
-              style={{ borderRadius: 10, paddingVertical: 10, alignItems: 'center' }}
-            >
-              <Text style={{ color: '#2563EB', fontWeight: '600' }}>
-                {isFr
-                  ? 'J’ai déjà un compte avec mon téléphone'
-                  : 'I already have an account with my phone'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-</View>
+      <SocialSignupPage
+        visible={Boolean(finishState)}
+        email={finishState?.prefill.email}
+        firstName={firstName}
+        lastName={lastName}
+        country={countryCode}
+        acceptedTerms={acceptedTerms}
+        busy={busy}
+        error={error}
+        onFirstName={setFirstName}
+        onLastName={setLastName}
+        onCountry={setCountryCode}
+        onTerms={setAcceptedTerms}
+        onCreate={() => void handleFinish()}
+        onLink={() => {
+          setManualLinkMode(true);
+          setLinkCodeSent(false);
+          setLinkCode('');
+          setError(null);
+        }}
+        onCancel={() => void handleCancelSignup()}
+        linking={manualLinkMode}
+        onBackFromLink={() => {
+          if (busy) return;
+          setManualLinkMode(false);
+          setLinkCodeSent(false);
+          setLinkCode('');
+          setError(null);
+        }}
+        linkContent={<View style={styles.linkedPage}>{linkInner}</View>}
+      />
+    </View>
   );
 };
 
+function SafeModalFrame({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={[
+        styles.modalBackdrop,
+        {
+          paddingTop: insets.top + 20,
+          paddingBottom: insets.bottom + 20,
+        },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  linkedPage: { paddingTop: 8, gap: 10 },
   container: { width: '100%', gap: 10, marginBottom: 12 },
   btn: {
     height: 48,
@@ -653,13 +659,22 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
-  googleBtn: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D1D5DB' },
+  googleBtn: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
   googleLabel: { color: '#111827', fontWeight: '600', fontSize: 15 },
   appleBtn: { backgroundColor: '#111111' },
   appleLabel: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
   primaryBtn: { backgroundColor: '#0A4FB5', marginTop: 8 },
   primaryLabel: { color: '#FFFFFF', fontWeight: '700', fontSize: 15 },
-  dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 4 },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 4,
+  },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#E5E7EB' },
   dividerText: { color: '#6B7280', fontSize: 13 },
   errorText: { color: '#B91C1C', fontSize: 13, marginBottom: 4 },
@@ -698,10 +713,19 @@ const styles = StyleSheet.create({
   personaChipActive: { backgroundColor: '#0A4FB5', borderColor: '#0A4FB5' },
   personaText: { color: '#334155', fontWeight: '600' },
   personaTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  termsRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 4,
+  },
   termsText: { flex: 1, fontSize: 13, color: '#334155' },
   cancelBtn: { alignItems: 'center', paddingVertical: 10 },
   cancelLabel: { color: '#64748B', fontWeight: '600' },
-  linkText: { color: '#0A4FB5', fontWeight: '600', textAlign: 'center', fontSize: 13 },
+  linkText: {
+    color: '#0A4FB5',
+    fontWeight: '600',
+    textAlign: 'center',
+    fontSize: 13,
+  },
 });
-

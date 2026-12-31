@@ -229,6 +229,27 @@ export async function signInWithAppleNative(opts?: {
   });
 }
 
+/** Discard the native provider session for a social identity that has no account. */
+export async function signOutPendingSocialIdentity(provider: SocialProvider): Promise<void> {
+  if (provider !== 'google') return; // Apple Sign-In keeps no local session to revoke on device.
+  try {
+    const GoogleSignin = loadGoogleSigninModule();
+    if (!GoogleSignin?.signOut) return;
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 3000);
+      Promise.resolve()
+        .then(() => GoogleSignin.signOut())
+        .catch(() => {})
+        .finally(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+    });
+  } catch {
+    // The pending token is discarded by the caller even if the provider is unavailable.
+  }
+}
+
 export function startSocialLinkOtp(input: {
   token: string;
   channel?: 'email' | 'sms';

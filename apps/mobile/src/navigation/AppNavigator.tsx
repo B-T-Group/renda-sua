@@ -7,6 +7,7 @@ import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
+import SocialSignupRoleScreen from '../screens/shared/onboarding/SocialSignupRoleScreen';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
 import {
@@ -259,6 +260,9 @@ function AppNavigatorContent() {
   }
 
   const mainContent = (() => {
+    if (auth.hasSocialSignupOnboarding) {
+      return <SocialSignupRoleScreen />;
+    }
     if (auth.signupWelcomePending) {
       // New account only: the role intro slides come first, once per role.
       const introPersona = auth.signupWelcomePersona ?? 'client';
