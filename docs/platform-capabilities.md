@@ -1,3 +1,5 @@
+> **Last verified:** 2026-12-31 (branch feat/web-first-visit-welcome, web client only, no migration, no feature flag). **Web welcome story controls.** The small Rendasua logo beside the welcome story dots was removed; the page dots and How Rendasua works link remain.
+
 > **Last verified:** 2026-12-31 (branch feat/web-first-visit-welcome, web client only, no migration, no feature flag). **Web first-visit welcome.** The first welcome screen shows Welcome to Rendasua and emphasizes the language switch. Later visits show Your market, in one app. The web has no launch splash.
 
 > **Last verified:** 2026-12-31 (branch feat/mobile-launch-splash, mobile client only, no migration, no feature flag). **Mobile launch splash and first-launch welcome.** A JavaScript splash matches the native splash, animates the logo and fades to the app once navigation is ready; returning signed-in users and reduced motion shorten it. The first welcome screen shows Welcome to Rendasua and emphasizes the FR/EN switch. Later launches show Your market, in one app.

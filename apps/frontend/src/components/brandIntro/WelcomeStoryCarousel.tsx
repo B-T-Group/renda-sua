@@ -1,7 +1,6 @@
 import { Box, Button, ButtonBase, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import rendasuaLogo from '../../assets/rendasua.svg';
 import { WelcomeArt0, WelcomeArt1, WelcomeArt2 } from './WelcomeStoryArt';
 import {
   WELCOME_STORY_IDS,
@@ -170,13 +169,6 @@ export function WelcomeStoryCarousel() {
         ))}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-        <Box
-          component="img"
-          src={rendasuaLogo}
-          alt="Rendasua"
-          data-testid="brand-intro-logo"
-          sx={{ height: 24, width: 'auto', flex: 'none', bgcolor: '#FFFFFF', borderRadius: 1, p: '1px' }}
-        />
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
           {WELCOME_STORY_IDS.map((id, i) => (
             <ButtonBase
