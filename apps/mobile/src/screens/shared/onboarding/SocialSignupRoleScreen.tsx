@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { observer } from 'mobx-react-lite';
@@ -9,6 +11,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import SignupErrorBoundary from '../../../components/common/SignupErrorBoundary';
 import {
   applyServerSignupDraftMobile,
+  PENDING_ONBOARDING_REFERRAL_KEY,
   saveServerSignupDraftMobile,
 } from '../../../services/signupDraftService';
 import {
@@ -64,6 +67,29 @@ function Content({ pending }: { pending: SocialSignupState }) {
     setError(null);
     if (created.current) {
       setRole(created.current);
+      return;
+    }
+    if (audience === 'business') {
+      // Account already exists. Collect activities, one name and address
+      // on the authenticated onboarding screens so dual activities create
+      // two locations instead of the legacy single-location draft apply.
+      inFlight.current = true;
+      setBusy(true);
+      void (async () => {
+        try {
+          const referral = pending.referralCode?.trim();
+          if (referral) {
+            await AsyncStorage.setItem(PENDING_ONBOARDING_REFERRAL_KEY, referral);
+          }
+          auth.completeSocialSignupOnboarding();
+          auth.startBusinessOnboarding();
+        } catch {
+          setError(copy.roleFailed);
+        } finally {
+          inFlight.current = false;
+          setBusy(false);
+        }
+      })();
       return;
     }
     if (audience !== 'shopper') {

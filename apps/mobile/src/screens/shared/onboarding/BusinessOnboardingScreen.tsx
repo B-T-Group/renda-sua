@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -18,6 +19,7 @@ import { useStore } from '../../../stores/RootStore';
 import {
   fetchMobileBusinessOnboardingStatus,
   saveMobileBusinessOnboardingActivities,
+  PENDING_ONBOARDING_REFERRAL_KEY,
   saveMobileBusinessOnboardingAddress,
   saveMobileBusinessOnboardingName,
   type MobileBusinessActivity,
@@ -44,7 +46,7 @@ function BusinessOnboardingScreen() {
   const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const { auth } = useStore();
+  const { auth, persona } = useStore();
   const addressCopy = signupAddressCopy(isFr);
   const { detect: detectLocation } = useAddressFromCurrentLocation(false);
 
@@ -107,7 +109,16 @@ function BusinessOnboardingScreen() {
         if (status.activities.length > 0) setActivities(status.activities);
         if (status.businessName) setBusinessName(status.businessName);
         if (status.country) setCountry(status.country);
-        setStep(status.nextStep === 'done' ? 'activities' : status.nextStep);
+        // A social sign-in from Login can create a named business before any
+        // activity was chosen. Ask for activities first so locations are not
+        // defaulted to a single store.
+        const startAtActivities =
+          !status.hasLocations && status.activities.length === 0;
+        setStep(
+          startAtActivities || status.nextStep === 'done'
+            ? 'activities'
+            : status.nextStep
+        );
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -144,7 +155,20 @@ function BusinessOnboardingScreen() {
     setSaving(true);
     setError(null);
     try {
-      await saveMobileBusinessOnboardingActivities({ activities });
+      const pendingReferral = await AsyncStorage.getItem(
+        PENDING_ONBOARDING_REFERRAL_KEY
+      ).catch(() => null);
+      await saveMobileBusinessOnboardingActivities({
+        activities,
+        ...(pendingReferral?.trim()
+          ? { referralCode: pendingReferral.trim() }
+          : {}),
+      });
+      if (pendingReferral) {
+        await AsyncStorage.removeItem(PENDING_ONBOARDING_REFERRAL_KEY).catch(
+          () => undefined
+        );
+      }
       setStep('name');
     } catch (err: unknown) {
       setError(
@@ -285,6 +309,12 @@ function BusinessOnboardingScreen() {
         ...(coordinates ?? {}),
         name: businessName.trim() || undefined,
       });
+      if (persona) {
+        await persona.refreshPersonasFromServer().catch(() => undefined);
+        if (persona.personas.includes('business')) {
+          await persona.selectPersona('business').catch(() => undefined);
+        }
+      }
       auth.completeBusinessOnboarding(res.locations);
     } catch (err: unknown) {
       setError(

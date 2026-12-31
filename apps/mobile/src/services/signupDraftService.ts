@@ -336,3 +336,6 @@ export function saveMobileBusinessOnboardingAddress(body: {
 }> {
   return api.post('/businesses/me/onboarding/address', body);
 }
+
+export const PENDING_ONBOARDING_REFERRAL_KEY =
+  '@RendasuaAgent:pendingOnboardingReferral';

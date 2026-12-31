@@ -127,9 +127,9 @@ function AppNavigatorContent() {
       void saveFtueSignupPrefill(null);
       if (result.intent === 'sell') setPresignupRole({ role: 'business' });
       else if (result.intent === 'restaurant')
-        setPresignupRole({ role: 'business', activities: ['restaurant'], stage: 'businessName' });
+        setPresignupRole({ role: 'business', activities: ['restaurant'], stage: 'account' });
       else if (result.intent === 'rent')
-        setPresignupRole({ role: 'business', activities: ['rentals'], stage: 'businessName' });
+        setPresignupRole({ role: 'business', activities: ['rentals'], stage: 'account' });
       else setPresignupRole({ role: result.intent === 'deliver' ? 'agent' : 'client' });
     },
     []
