@@ -79,6 +79,11 @@ import { useFastDeliveryConfig } from '../../hooks/useFastDeliveryConfig';
 import { useInventoryItem } from '../../hooks/useInventoryItem';
 import { useMetaPixel } from '../../hooks/useMetaPixel';
 import { useSupportedPaymentSystems } from '../../hooks/useSupportedPaymentSystems';
+import {
+  getPreflightCheckoutMethod,
+  resolveCheckoutStripeRail,
+  resolvePickupPaymentTiming,
+} from '../../hooks/useCheckoutStripeRail';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
 import {
   SITE_EVENT_CHECKOUT_DELIVERY_UNAVAILABLE_SHOWN,
@@ -1246,16 +1251,23 @@ const PlaceOrderPage: React.FC = () => {
   const cookedFoodAsapOnly =
     !!selectedItem && isFoodCatalogItem(selectedItem);
 
-  const itemCountrySupportsStripe = useMemo(() => {
-    const itemCountry =
-      selectedItem?.business_location?.address?.country?.toUpperCase();
-    if (!itemCountry) return false;
-    return paymentSystems.some(
-      (system) =>
-        system.country?.toUpperCase() === itemCountry &&
-        system.name?.toLowerCase() === 'stripe'
-    );
-  }, [selectedItem, paymentSystems]);
+  const [rememberedCheckoutMethod, setRememberedCheckoutMethod] = useState<{
+    itemId: string;
+    method: 'STRIPE' | 'MOBILE_MONEY';
+  } | null>(null);
+  const preflightCheckoutMethod =
+    rememberedCheckoutMethod?.itemId === selectedItem?.id
+      ? rememberedCheckoutMethod?.method
+      : undefined;
+  const itemCountrySupportsStripe = useMemo(
+    () =>
+      resolveCheckoutStripeRail(
+        preflightCheckoutMethod,
+        selectedItem?.business_location?.address?.country,
+        paymentSystems
+      ),
+    [selectedItem, paymentSystems, preflightCheckoutMethod]
+  );
 
   const isPayAtDeliveryEligible =
     !!selectedItem?.item?.pay_on_delivery_enabled && !itemCountrySupportsStripe;
@@ -1338,6 +1350,19 @@ const PlaceOrderPage: React.FC = () => {
   const eatInAvailable =
     isPickupEligible &&
     (typeof preflightEatIn === 'boolean' ? preflightEatIn : cookedFoodAsapOnly);
+
+  const currentPreflightCheckoutMethod = getPreflightCheckoutMethod(checkoutPreflight);
+  useEffect(() => {
+    const method = currentPreflightCheckoutMethod;
+    const itemId = selectedItem?.id;
+    if (method && itemId) {
+      setRememberedCheckoutMethod((previous) =>
+        previous?.itemId === itemId && previous.method === method
+          ? previous
+          : { itemId, method }
+      );
+    }
+  }, [currentPreflightCheckoutMethod, selectedItem?.id]);
 
   // #594: ASAP out but a dedicated agent covers some slots → scheduled-only delivery.
   const deliveryCoverage = useMemo(
@@ -1710,9 +1735,11 @@ const PlaceOrderPage: React.FC = () => {
           ? {
               fulfillment_method: 'pickup' as const,
               ...(eatIn && eatInAvailable ? { eat_in: true } : {}),
-              payment_timing: itemCountrySupportsStripe
-                ? ('pay_now' as const)
-                : ('pay_at_pickup' as const),
+              payment_timing: resolvePickupPaymentTiming(
+                currentPreflightCheckoutMethod
+                  ? currentPreflightCheckoutMethod === 'STRIPE'
+                  : itemCountrySupportsStripe
+              ),
               requires_fast_delivery: false,
               ...(asapOnlyCheckout
                 ? {}
@@ -1783,13 +1810,14 @@ const PlaceOrderPage: React.FC = () => {
 
       // Navigate on the create response (authoritative), not the possibly stale preflight.
       const createdPayAfter = resolveCreatedPayAfter([order]);
+      const createdIsStripe = currentPreflightCheckoutMethod
+        ? currentPreflightCheckoutMethod === 'STRIPE'
+        : itemCountrySupportsStripe;
       const effectiveTiming = isPickupOrder
-        ? itemCountrySupportsStripe
-          ? 'pay_now'
-          : 'pay_at_pickup'
+        ? resolvePickupPaymentTiming(createdIsStripe)
         : paymentTiming;
       const momoAwaiting =
-        !itemCountrySupportsStripe &&
+        !createdIsStripe &&
         !createdPayAfter &&
         effectiveTiming === 'pay_now' &&
         order.payment_status !== 'paid' &&
@@ -1870,6 +1898,7 @@ const PlaceOrderPage: React.FC = () => {
     cookedFoodMoMoPayAfterConfirm,
     deliveryWindow,
     isPickupOrder,
+    currentPreflightCheckoutMethod,
     itemCountrySupportsStripe,
     listingUnitPricing.unit,
     navigate,
