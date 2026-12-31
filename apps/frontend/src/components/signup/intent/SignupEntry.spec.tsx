@@ -183,3 +183,20 @@ describe('SignupEntry pre-signup redesign', () => {
     expect(sessionStorage.getItem('signupPresignup.v1')).toBeNull();
   });
 });
+
+describe('SignupEntry from the login create-account link', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    markBrandIntroSeen();
+    Object.defineProperty(window, 'scrollTo', { writable: true, value: jest.fn() });
+  });
+
+  it('opens the welcome role cards and preserves the referral parameter', () => {
+    renderAt('/signup?start=welcome&ref=ABC123');
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
+    expect(screen.getByTestId('where').textContent).toBe('/signup?start=welcome&ref=ABC123');
+    fireEvent.click(screen.getByTestId('brand-intro-row-shopper'));
+    expect(screen.getByTestId('presignup-account')).toBeTruthy();
+  });
+});

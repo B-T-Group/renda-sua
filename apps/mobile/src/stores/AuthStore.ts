@@ -20,6 +20,7 @@ import {
 import { verifySignupOtp } from '../services/rendasuaSignupOtpService';
 import { syncExpoPushTokenWithBackend } from '../services/notificationRegistrationService';
 import SessionService from '../services/session/SessionService';
+import { decodeTokenSubject, socialSessionUser } from '../utils/socialSessionUser';
 import SavedAccountService from '../services/savedAccount/SavedAccountService';
 import StorageService from '../services/storage/StorageService';
 import { STORAGE_KEYS as APP_STORAGE_KEYS } from '../constants/storageKeys';
@@ -383,7 +384,8 @@ export class AuthStore {
   private async finalizeSuccessfulLogin(
     user: User,
     tokens: AuthTokens,
-    draftLogin: PendingBusinessLogin = { kind: 'manual' }
+    draftLogin: PendingBusinessLogin = { kind: 'manual' },
+    social = false
   ): Promise<void> {
     setPendingBusinessDraft(null);
     runInAction(() => {
@@ -398,7 +400,11 @@ export class AuthStore {
 
     await this.persistAuth();
     await this.reloadPostAuthResumeFromStorage();
-    await SessionService.completeLogin({ user, tokens });
+    await SessionService.completeLogin({
+      user,
+      tokens,
+      ...(social ? { social: true } : {}),
+    });
     this.schedulePushTokenRegistration();
     this.flushPendingLike();
     this.flushPendingFollow();
@@ -596,6 +602,7 @@ export class AuthStore {
   async applySocialSessionTokens(input: {
     accessToken: string;
     refreshToken?: string;
+    idToken?: string;
     expiresIn: number;
     user: Record<string, unknown>;
     pendingDraftId?: string;
@@ -603,12 +610,55 @@ export class AuthStore {
     fromLogin?: boolean;
     isNewAccount?: boolean;
   }): Promise<boolean> {
-    const user = this.mapAuth0UserToUser(input.user as any);
+    const raw = input.user ?? {};
+    let sub =
+      decodeTokenSubject(input.accessToken) ??
+      decodeTokenSubject(input.idToken) ??
+      (typeof raw.sub === 'string' && raw.sub.trim() ? raw.sub.trim() : undefined);
+    if (!sub && input.accessToken) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const info = await Promise.race([
+          Auth0DirectService.getUserInfo(input.accessToken),
+          new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), 10000);
+          }),
+        ]);
+        sub = info?.sub?.trim() || undefined;
+      } catch {
+        sub = undefined;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+    if (!sub || !input.accessToken) {
+      throw new Error('Unable to start your session. Please sign in again.');
+    }
+
+    const profile = socialSessionUser(raw, sub);
+    const user = this.mapAuth0UserToUser(profile);
     const tokens: AuthTokens = {
       accessToken: input.accessToken,
       refreshToken: input.refreshToken,
       expiresAt: Date.now() + (input.expiresIn || 86400) * 1000,
     };
+
+    // Navigation starts loading the persona as soon as isAuthenticated becomes true.
+    // Persist everything that the API client and the persona token refresh need first.
+    if (input.refreshToken) {
+      await SessionService.persistRefreshTokenForAccount(user.id, input.refreshToken);
+    } else {
+      const key = await SavedAccountService.buildSecureStoreKeyForAccount(user.id);
+      await Auth0DirectService.setActiveRefreshTokenKey(key);
+      await SavedAccountService.setActiveRefreshTokenKey(key);
+    }
+    await Auth0DirectService.markSocialIssuingClient();
+    await Auth0DirectService.syncSessionUserAndAccessToken({
+      accessToken: tokens.accessToken,
+      expiresAt: tokens.expiresAt,
+      user: profile,
+    });
+
     await this.finalizeSuccessfulLogin(
       user,
       tokens,
@@ -620,9 +670,9 @@ export class AuthStore {
             pendingBusinessName: input.pendingBusinessName,
             fromLogin: input.fromLogin,
             isNewAccount: input.isNewAccount,
-          }
+          },
+      true
     );
-    await Auth0DirectService.markSocialIssuingClient();
     return true;
   }
 

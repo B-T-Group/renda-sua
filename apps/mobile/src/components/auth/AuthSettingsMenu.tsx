@@ -8,10 +8,12 @@ import { useLanguage } from '../../hooks/useLanguage';
 
 type AuthSettingsMenuProps = {
   onAboutPress: () => void;
+  /** Render inside a parent toolbar instead of positioning over the screen. */
+  inline?: boolean;
 };
 
 /** Top-left login/signup menu: language + About (no env switch). */
-export function AuthSettingsMenu({ onAboutPress }: AuthSettingsMenuProps) {
+export function AuthSettingsMenu({ onAboutPress, inline = false }: AuthSettingsMenuProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -32,7 +34,7 @@ export function AuthSettingsMenu({ onAboutPress }: AuthSettingsMenuProps) {
   }, [onAboutPress]);
 
   return (
-    <View style={[styles.anchor, { top: insets.top + 4, left: 8 + insets.left }]}>
+    <View style={inline ? undefined : [styles.anchor, { top: insets.top + 4, left: 8 + insets.left }]}>
       <Menu
         visible={open}
         onDismiss={() => setOpen(false)}

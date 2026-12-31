@@ -307,11 +307,27 @@ export class Auth0DirectService {
       const token = await AsyncStorage.getItem(STORAGE_KEYS.accessToken);
       if (token) {
         const { auth0Config } = getEnv();
-        await fetch(`https://${auth0Config.domain}/oauth/revoke`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ client_id: auth0Config.clientId, token }),
-        });
+        // Revocation is best effort; an offline network must not prevent local sign-out.
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            fetch(`https://${auth0Config.domain}/oauth/revoke`, {
+              method: 'POST',
+              signal: controller.signal,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ client_id: auth0Config.clientId, token }),
+            }),
+            new Promise<void>((resolve) => {
+              timer = setTimeout(() => {
+                controller.abort();
+                resolve();
+              }, 5000);
+          }),
+        ]);
+        } finally {
+            if (timer) clearTimeout(timer);
+          }
       }
     } catch {}
     await this.clearSessionTokens();

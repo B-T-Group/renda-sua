@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { loadSignupDraft } from '../wizard/useSignupDraft';
 import { SignupWizard } from '../wizard/SignupWizard';
@@ -22,9 +23,11 @@ const EMPTY: PresignupChoice = {
 export const SignupEntry: React.FC = () => {
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const intentRaw = search.get('intent');
   const deepLink = useMemo(() => resolveDeepLink(intentRaw), [intentRaw]);
   const startDetails = search.get('start') === 'details';
+  const forceWelcome = search.get('start') === 'welcome';
   const backToAccount = search.get('step') === 'account';
   const hasLegacyDraft = useMemo(() => loadSignupDraft() !== null, []);
   const stored = loadPresignup();
@@ -34,6 +37,9 @@ export const SignupEntry: React.FC = () => {
     choice: PresignupChoice;
     resumeDraft: PresignupChoice | null;
   } => {
+    if (forceWelcome && !intentRaw && !backToAccount) {
+      return { stage: 'role', choice: EMPTY, resumeDraft: null };
+    }
     if (backToAccount && stored) {
       return { stage: 'account', choice: stored, resumeDraft: null };
     }
@@ -78,11 +84,15 @@ export const SignupEntry: React.FC = () => {
       return { stage: 'role', choice: EMPTY, resumeDraft: stored };
     }
     return { stage: 'role', choice: EMPTY, resumeDraft: null };
-  }, [deepLink, stored, backToAccount]);
+  }, [deepLink, stored, backToAccount, forceWelcome, intentRaw]);
 
   const [emailFlow, setEmailFlow] = useState(
     startDetails || (hasLegacyDraft && !intentRaw && !stored)
   );
+
+  useEffect(() => {
+    if (forceWelcome) setEmailFlow(false);
+  }, [forceWelcome, location.key]);
 
   const returnToWelcome = useCallback(() => {
     if (!search.get('intent') && !search.get('step')) return;
@@ -120,7 +130,7 @@ export const SignupEntry: React.FC = () => {
 
   return (
     <PreSignupFlow
-      key={intentRaw || 'none'}
+      key={(intentRaw || 'none') + (forceWelcome ? ':welcome:' + location.key : '')}
       initialStage={initial.stage}
       initialChoice={initial.choice}
       resumeDraft={initial.resumeDraft}

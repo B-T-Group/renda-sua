@@ -2661,6 +2661,9 @@
     }
   },
   "auth": {
+    "newToRendasua": "Nouveau sur Rendasua ?",
+    "createAccountLink": "Créer un compte",
+    "welcomeBack": "Bon retour",
     "emailVerification": {
       "helpText": "Vous avez des difficultés ? Contactez le support pour obtenir de l’aide.",
       "logoutButton": "Se déconnecter",
