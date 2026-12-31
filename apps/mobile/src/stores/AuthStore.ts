@@ -29,7 +29,11 @@ import { invalidateLocationsCache } from '../utils/locationsListCache';
 import { clearFailedDeliveryReturnCache } from '../utils/failedDeliveryReturnCache';
 import { setPendingBusinessDraft } from '../utils/pendingBusinessDraft';
 import type { PendingBusinessLogin } from '../services/pendingBusinessDraftService';
-import { markSocialAddPhonePrompt } from '../utils/phoneNumberRequiredEvents';
+import {
+  consumeSocialAddPhonePrompt,
+  finishSocialAddPhonePrompt,
+  markSocialAddPhonePrompt,
+} from '../utils/phoneNumberRequiredEvents';
 import type { SocialSignupState } from '../utils/socialSignup';
 import type { MobileOnboardingLocationSummary } from '../services/signupDraftService';
 
@@ -584,6 +588,8 @@ export class AuthStore {
   }
 
   async clearSessionOnly(): Promise<void> {
+    consumeSocialAddPhonePrompt();
+    finishSocialAddPhonePrompt();
     setPendingBusinessDraft(null);
     runInAction(() => this.setSocialSignupOnboarding(null));
     clearDashboardDataCache();
