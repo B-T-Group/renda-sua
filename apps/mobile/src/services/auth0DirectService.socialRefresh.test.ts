@@ -53,4 +53,23 @@ describe('social session refresh client', () => {
     body = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
     expect(body.client_id).toBe(getEnv().auth0Config.nativeClientId);
   });
+
+  it('hydrates the saved-account key before choosing the social refresh client', async () => {
+    await AsyncStorage.setItem(REFRESH_KEY, 'social-refresh');
+    await auth0Direct.setActiveRefreshTokenKey('account-social');
+    await auth0Direct.markSocialIssuingClient();
+    (auth0Direct as unknown as { activeRefreshTokenKey: string | null }).activeRefreshTokenKey =
+      null;
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: 'invalid_grant' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await auth0Direct.refreshAccessTokenDetailed();
+
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body));
+    expect(body.client_id).toBe(getEnv().auth0Config.nativeClientId);
+  });
 });

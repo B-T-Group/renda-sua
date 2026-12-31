@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import { phoneRequiredException } from '../users/phone-required.service';
 import { MobilePaymentsController } from './mobile-payments.controller';
 
 describe('MobilePaymentsController GIVE_CHANGE withdraw gates', () => {
@@ -20,6 +21,9 @@ describe('MobilePaymentsController GIVE_CHANGE withdraw gates', () => {
   };
   let transactionAccessService: {
     canView: jest.Mock;
+  };
+  let phoneRequired: {
+    assertHasPhoneNumber: jest.Mock;
   };
 
   beforeEach(() => {
@@ -46,6 +50,9 @@ describe('MobilePaymentsController GIVE_CHANGE withdraw gates', () => {
     transactionAccessService = {
       canView: jest.fn().mockResolvedValue(true),
     };
+    phoneRequired = {
+      assertHasPhoneNumber: jest.fn().mockResolvedValue(undefined),
+    };
 
     controller = new MobilePaymentsController(
       mobilePaymentsService as never,
@@ -56,7 +63,10 @@ describe('MobilePaymentsController GIVE_CHANGE withdraw gates', () => {
       {} as never,
       {} as never,
       {} as never,
-      transactionAccessService as never
+      transactionAccessService as never,
+      {} as never,
+      undefined,
+      phoneRequired as never
     );
   });
 
@@ -160,6 +170,29 @@ describe('MobilePaymentsController GIVE_CHANGE withdraw gates', () => {
     expect(
       mobilePaymentsService.isWithdrawalDestinationCmOrGa
     ).toHaveBeenCalledWith('+15551234567');
+    expect(giveChangePayoutService.executeGiveChangePayout).not.toHaveBeenCalled();
+  });
+
+  it('rejects a withdrawal when the account has no phone number', async () => {
+    phoneRequired.assertHasPhoneNumber.mockRejectedValue(
+      phoneRequiredException('withdrawal')
+    );
+
+    const error = await expectHttpError(() =>
+      controller.initiatePayment(ctx, withdrawRequest)
+    );
+
+    expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
+    expect(error.getResponse()).toEqual(
+      expect.objectContaining({
+        code: 'PHONE_NUMBER_REQUIRED',
+        action: 'withdrawal',
+      })
+    );
+    expect(phoneRequired.assertHasPhoneNumber).toHaveBeenCalledWith(
+      'user-1',
+      'withdrawal'
+    );
     expect(giveChangePayoutService.executeGiveChangePayout).not.toHaveBeenCalled();
   });
 
