@@ -1393,7 +1393,7 @@ export class SocialAuthService {
           destination:
             draft.checkoutIntent?.returnTo ||
             (draft.persona === 'business'
-              ? '/business/dashboard'
+              ? '/app'
               : input.returnTo || '/app'),
           pendingDraftId: undefined as string | undefined,
           pendingBusinessName: undefined as string | undefined,
@@ -1547,7 +1547,7 @@ export class SocialAuthService {
     const destination =
       checkoutReturnTo ||
       (persona === 'business'
-        ? '/business/dashboard'
+        ? '/app'
         : input.returnTo || '/app');
 
     return {
