@@ -44,30 +44,63 @@ export interface MobileStoreSetupStatus {
 const DRAFT_STORAGE_KEY = 'rs_mobile_presignup_draft_v2';
 export const PRESIGNUP_TTL_MS = 24 * 60 * 60 * 1000;
 
-export async function loadMobilePresignupDraft(
-  now = Date.now()
-): Promise<MobilePresignupDraft | null> {
-  const parsed = await storage.getObject<MobilePresignupDraft>(DRAFT_STORAGE_KEY);
-  if (!parsed || typeof parsed.savedAt !== 'number') return null;
-  if (now - parsed.savedAt > PRESIGNUP_TTL_MS) {
-    await storage.remove(DRAFT_STORAGE_KEY);
-    return null;
-  }
-  return parsed;
+let localQueue: Promise<unknown> = Promise.resolve();
+const activeSyncs = new Set<Promise<unknown>>();
+
+function queueLocal<T>(fn: () => Promise<T>): Promise<T> {
+  const next = localQueue.then(fn, fn);
+  localQueue = next.catch(() => {});
+  return next;
 }
 
-export async function saveMobilePresignupDraft(
-  draft: Omit<MobilePresignupDraft, 'savedAt'>,
-  now = Date.now()
-): Promise<void> {
-  await storage.setObject<MobilePresignupDraft>(DRAFT_STORAGE_KEY, {
-    ...draft,
-    savedAt: now,
+/** Track background draft saves so sign-in can wait for the server draft id. */
+export function trackMobilePresignupSync<T>(promise: Promise<T>): Promise<T> {
+  activeSyncs.add(promise);
+  void promise.finally(() => activeSyncs.delete(promise)).catch(() => {});
+  return promise;
+}
+
+export async function waitForMobilePresignupSyncs(timeoutMs = 3000): Promise<void> {
+  if (activeSyncs.size === 0) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      Promise.allSettled(Array.from(activeSyncs)),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function loadMobilePresignupDraft(now = Date.now()): Promise<MobilePresignupDraft | null> {
+  return queueLocal(async () => {
+    const parsed = await storage.getObject<MobilePresignupDraft>(DRAFT_STORAGE_KEY);
+    if (!parsed || typeof parsed.savedAt !== 'number') return null;
+    if (now - parsed.savedAt > PRESIGNUP_TTL_MS) {
+      await storage.remove(DRAFT_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
   });
 }
 
-export async function clearMobilePresignupDraft(): Promise<void> {
-  await storage.remove(DRAFT_STORAGE_KEY);
+export function saveMobilePresignupDraft(
+  draft: Omit<MobilePresignupDraft, 'savedAt'>,
+  now = Date.now()
+): Promise<void> {
+  return queueLocal(() =>
+    storage.setObject<MobilePresignupDraft>(DRAFT_STORAGE_KEY, {
+      ...draft,
+      savedAt: now,
+    })
+  );
+}
+
+export function clearMobilePresignupDraft(): Promise<void> {
+  return queueLocal(() => storage.remove(DRAFT_STORAGE_KEY));
 }
 
 async function postPublicJson<T>(path: string, body: unknown, method = 'POST'): Promise<T> {

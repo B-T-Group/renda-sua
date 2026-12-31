@@ -12897,6 +12897,16 @@
     "replaceFailed": "Impossible de remplacer cette photo. Veuillez réessayer."
   },
   "presignup": {
+    "addBusinessTitle": "Ajouter {{name}} à votre compte ?",
+    "addBusinessFallbackName": "votre commerce",
+    "addBusinessSubtitle": "Vous êtes connecté. Souhaitez-vous ajouter ce commerce à votre compte existant ?",
+    "addBusinessConfirm": "Ajouter le commerce",
+    "addBusinessNotNow": "Pas maintenant",
+    "addBusinessFailed": "Impossible d’ajouter ce commerce.",
+    "addBusinessExistsTitle": "Vous avez déjà un commerce",
+    "addBusinessExists": "Votre compte possède déjà un commerce ({{name}}). Il n’a pas été modifié.",
+    "addBusinessExistsGeneric": "Votre compte possède déjà un commerce. Il n’a pas été modifié.",
+    "addBusinessClose": "Fermer",
     "roleTitle": "Que voulez-vous faire ?",
     "roleSubtitle": "Choisissez une option pour commencer.",
     "buy": "Acheter ou louer",

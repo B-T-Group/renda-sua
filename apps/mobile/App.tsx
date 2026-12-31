@@ -23,6 +23,7 @@ import { AgentActiveDeliveryProvider } from './src/contexts/AgentActiveDeliveryC
 import { AgentLocationProvider, useAgentLocation } from './src/contexts/AgentLocationContext';
 import { AgentBackgroundLocationDisclosureDialog } from './src/components/agent/AgentBackgroundLocationDisclosureDialog';
 import { PhoneNumberRequiredModal } from './src/components/auth/PhoneNumberRequiredModal';
+import { PendingBusinessDraftModal } from './src/components/auth/PendingBusinessDraftModal';
 import { useNotificationOpenedOrderNavigation } from './src/hooks/useNotificationOpenedOrderNavigation';
 import { useNotificationOpenedThreadNavigation } from './src/hooks/useNotificationOpenedThreadNavigation';
 import { useNotificationOpenedRentalNavigation } from './src/hooks/useNotificationOpenedRentalNavigation';
@@ -195,6 +196,7 @@ function AgentLocationDialogs() {
   return (
     <>
                 <PhoneNumberRequiredModal />
+                <PendingBusinessDraftModal />
                 <AgentBackgroundLocationDisclosureDialog
       visible={disclosureVisible}
       permissionLoading={disclosurePermissionLoading}

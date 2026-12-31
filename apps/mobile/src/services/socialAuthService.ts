@@ -20,6 +20,7 @@ export type SocialAuthOutcome =
       promptAddPhone?: boolean;
       pendingDraftId?: string;
       pendingBusinessName?: string;
+      isNewAccount?: boolean;
     }
   | {
       status: 'confirm_required';
