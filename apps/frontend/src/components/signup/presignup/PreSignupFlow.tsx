@@ -2,9 +2,7 @@ import { ArrowBack, ArrowForward, Check } from '@mui/icons-material';
 import EmailOutlined from '@mui/icons-material/EmailOutlined';
 import KeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import RestaurantOutlined from '@mui/icons-material/RestaurantOutlined';
-import ShoppingBagOutlined from '@mui/icons-material/ShoppingBagOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
-import TwoWheeler from '@mui/icons-material/TwoWheeler';
 import {
   Box,
   Button,
@@ -21,7 +19,8 @@ import { useMarket } from '../../../contexts/MarketContext';
 import { swiftRadius } from '../../../theme/themeUtils';
 import LoginMethodDialog from '../../auth/LoginMethodDialog';
 import SocialAuthButtons from '../../auth/SocialAuthButtons';
-import { Trail } from '../../common/Trail';
+import { BrandIntro } from '../../brandIntro/BrandIntro';
+import type { BrandIntroAudience } from '../../brandIntro/brandIntroSlides';
 import {
   intentForChoice,
   loadPresignup,
@@ -39,6 +38,10 @@ type Props = {
   initialStage: Stage;
   initialChoice: PresignupChoice;
   onEmailPhone: (choice: PresignupChoice) => void;
+  /** Returning to step 1: drop the deep-link intent from the URL. */
+  onReturnToWelcome?: () => void;
+  /** Skip signup and browse. */
+  onSkip: () => void;
 };
 
 const ACTIVITIES: Array<{
@@ -81,7 +84,7 @@ const iconBoxSx = {
   borderRadius: swiftRadius.button,
 };
 
-export const PreSignupFlow: React.FC<Props> = ({ initialStage, initialChoice, onEmailPhone }) => {
+export const PreSignupFlow: React.FC<Props> = ({ initialStage, initialChoice, onEmailPhone, onReturnToWelcome, onSkip }) => {
   const { t } = useTranslation();
   const { selectedMarket } = useMarket();
   const [stage, setStage] = useState<Stage>(initialStage);
@@ -125,12 +128,22 @@ export const PreSignupFlow: React.FC<Props> = ({ initialStage, initialChoice, on
         ? t('presignup.deliver', 'Deliver and earn')
         : t('presignup.sell', 'Sell');
 
+  const returnToWelcome = () => {
+    clearPresignup();
+    setStage('role');
+    onReturnToWelcome?.();
+  };
+
   const goBack = () => {
     if (stage === 'account') {
       if (seller) setStage('businessName');
-      else setStage('role');
+      else returnToWelcome();
     } else if (stage === 'businessName') setStage('activities');
-    else if (stage === 'activities') setStage('role');
+    else if (stage === 'activities') returnToWelcome();
+  };
+
+  const selectAudience = (audience: BrandIntroAudience) => {
+    pickRole(audience === 'business' ? 'business' : audience === 'agent' ? 'agent' : 'client');
   };
 
   const pickRole = (role: PresignupRole) => {
@@ -200,47 +213,20 @@ export const PreSignupFlow: React.FC<Props> = ({ initialStage, initialChoice, on
     </Typography>
   );
 
-  const roles: Array<{ role: PresignupRole; Icon: typeof StorefrontOutlined; title: string; sub: string; testid: string }> = [
-    { role: 'client', Icon: ShoppingBagOutlined, title: t('presignup.buy', 'Buy or rent'), sub: t('presignup.buySub', 'Shop or rent items near you'), testid: 'presignup-buy' },
-    { role: 'business', Icon: StorefrontOutlined, title: t('presignup.sell', 'Sell'), sub: t('presignup.sellSub', 'Store, restaurant or rentals'), testid: 'presignup-sell' },
-    { role: 'agent', Icon: TwoWheeler, title: t('presignup.deliver', 'Deliver and earn'), sub: t('presignup.deliverSub', 'Delivery and business agent'), testid: 'presignup-deliver' },
-  ];
+  if (stage === 'role') {
+    return (
+      <>
+        <BrandIntro onSelectAudience={selectAudience} onSkip={onSkip} onLogin={() => setLoginOpen(true)} />
+        <LoginMethodDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
+      </>
+    );
+  }
 
   return (
     <Box sx={{ bgcolor: '#F2F6FC', minHeight: 'calc(100dvh - 64px)' }}>
       <Container maxWidth="sm" sx={{ py: { xs: 2.5, sm: 5 }, px: { xs: 2.5, sm: 3 } }}>
         <Box sx={{ maxWidth: 480, mx: 'auto' }} data-testid={`presignup-${stage}`}>
-          {stage === 'role' ? <Trail width={32} sx={{ mb: 1.5 }} /> : progress}
-
-          {stage === 'role' && (
-            <>
-              {title(t('presignup.roleTitle', 'What would you like to do?'))}
-              <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
-                {t('presignup.roleSubtitle', 'Choose an option to get started.')}
-              </Typography>
-              <Stack spacing={1.5}>
-                {roles.map((r) => (
-                  <ButtonBase
-                    key={r.role}
-                    onClick={() => pickRole(r.role)}
-                    data-testid={r.testid}
-                    aria-label={`${r.title}. ${r.sub}`}
-                    sx={{ ...cardSx, '&:hover, &:focus-visible': { borderColor: 'primary.main' } }}
-                  >
-                    <Box sx={iconBoxSx}>
-                      <r.Icon sx={{ fontSize: 30 }} />
-                    </Box>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: 18 }}>{r.title}</Typography>
-                      <Typography variant="body2" color="text.secondary">{r.sub}</Typography>
-                    </Box>
-                    <ArrowForward sx={{ color: 'primary.main' }} />
-                  </ButtonBase>
-                ))}
-              </Stack>
-              {loginLink}
-            </>
-          )}
+          {progress}
 
           {stage === 'activities' && (
             <>
@@ -372,7 +358,7 @@ export const PreSignupFlow: React.FC<Props> = ({ initialStage, initialChoice, on
                 </Typography>
                 <Button
                   size="small"
-                  onClick={() => setStage(seller ? 'activities' : 'role')}
+                  onClick={() => (seller ? setStage('activities') : returnToWelcome())}
                   sx={{ textTransform: 'none', fontWeight: 700 }}
                 >
                   {t('presignup.change', 'Change')}
