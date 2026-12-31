@@ -584,6 +584,8 @@ function PublicItemCheckoutSheetComponent({
                 </Text>
 
                 <MobileSocialAuthButtons
+                  continueAsShopper
+                  onCancel={() => setSheetMode('login')}
                   surface={sheetMode === 'login' ? 'login' : 'signup'}
                   intent="client"
                   disabled={submitting}

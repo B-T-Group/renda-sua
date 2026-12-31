@@ -22,6 +22,11 @@ import {
   type MobileAgentFocus,
 } from '../../../services/signupDraftService';
 import type { SignupParams } from '../../../navigation/types';
+import {
+  SignupCountryPicker,
+  initialSignupCountry,
+} from '../../../components/signup/SignupCountryPicker';
+import { socialSignupCopy, type SocialRoleDetails } from '../../../utils/socialSignup';
 
 export type BusinessActivity = 'store' | 'restaurant' | 'rentals';
 export type PresignupRole = 'client' | 'business' | 'agent';
@@ -37,19 +42,15 @@ type Props = {
   onBackToChooser: () => void;
   onEmailPhone: (result: PresignupResult) => void;
   onLogin: () => void;
+  /** Account already exists after social sign-in: attach the chosen role to it. */
+  postSignup?: {
+    country: string;
+    referralCode?: string;
+    onComplete: (details: SocialRoleDetails) => Promise<void>;
+  };
 };
 
 const ORDER: BusinessActivity[] = ['store', 'restaurant', 'rentals'];
-const COUNTRIES = [
-  { code: 'CM', labelEn: 'Cameroon', labelFr: 'Cameroun' },
-  { code: 'GA', labelEn: 'Gabon', labelFr: 'Gabon' },
-  { code: 'CA', labelEn: 'Canada', labelFr: 'Canada' },
-  { code: 'US', labelEn: 'United States', labelFr: 'États-Unis' },
-  { code: 'FR', labelEn: 'France', labelFr: 'France' },
-  { code: 'CD', labelEn: 'DR Congo', labelFr: 'RD Congo' },
-  { code: 'CI', labelEn: 'Côte d’Ivoire', labelFr: 'Côte d’Ivoire' },
-  { code: 'SN', labelEn: 'Senegal', labelFr: 'Sénégal' },
-];
 const POSTAL_REQUIRED = new Set(['CA', 'US', 'FR']);
 
 export function intentForPresignup(role: PresignupRole, activities: BusinessActivity[]): string {
@@ -83,6 +84,7 @@ function PreSignupFlowContent({
   onBackToChooser,
   onEmailPhone,
   onLogin,
+  postSignup,
 }: Props) {
   const { t, i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
@@ -96,13 +98,13 @@ function PreSignupFlowContent({
   );
   const [activities, setActivities] = useState<BusinessActivity[]>(initialActivities);
   const [businessName, setBusinessName] = useState('');
-  const [country, setCountry] = useState('CM');
+  const [country, setCountry] = useState(() => initialSignupCountry(postSignup?.country));
   const [street, setStreet] = useState('');
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
   const [postalCode, setPostalCode] = useState('');
   const [agentFocus, setAgentFocus] = useState<MobileAgentFocus>('both');
-  const [referralCode, setReferralCode] = useState('');
+  const [referralCode, setReferralCode] = useState(postSignup?.referralCode ?? '');
   const [referralOpen, setReferralOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
@@ -112,9 +114,14 @@ function PreSignupFlowContent({
   const [termsError, setTermsError] = useState(false);
 
   const postalRequired = POSTAL_REQUIRED.has(country);
+  const [completing, setCompleting] = useState(false);
+  const [completionError, setCompletionError] = useState<string | null>(null);
+  const completingRef = useRef(false);
+  const isPostSignup = Boolean(postSignup);
 
   const syncDraftNow = useCallback(
     async (overrideAcceptedTerms?: boolean): Promise<string | undefined> => {
+      if (isPostSignup) return undefined;
       const terms = overrideAcceptedTerms ?? acceptedTerms;
       const storeLocation =
         seller && street.trim() && city.trim() && region.trim()
@@ -163,6 +170,7 @@ function PreSignupFlowContent({
       }
     },
     [
+      isPostSignup,
       acceptedTerms,
       activities,
       agent,
@@ -182,6 +190,7 @@ function PreSignupFlowContent({
   );
 
   const goBack = useCallback(() => {
+    if (completingRef.current) return;
     if (stage === 'account') {
       if (seller) return setStage('storeAddress');
       if (agent) return setStage('agentFocus');
@@ -206,6 +215,36 @@ function PreSignupFlowContent({
     [syncDraftNow]
   );
 
+  const completePostSignup = async () => {
+    if (!postSignup || completingRef.current || (role !== 'business' && role !== 'agent')) return;
+    completingRef.current = true;
+    setCompleting(true);
+    setCompletionError(null);
+    try {
+      await postSignup.onComplete({
+        role,
+        country,
+        activities,
+        businessName: businessName.trim(),
+        referralCode: referralCode.trim(),
+        agentFocus: agent && agentFocus ? agentFocus : undefined,
+        storeLocation: seller
+          ? {
+              street: street.trim(),
+              city: city.trim(),
+              region: region.trim(),
+              postal_code: postalCode.trim() || undefined,
+            }
+          : undefined,
+      });
+    } catch {
+      setCompletionError(socialSignupCopy(i18n?.language).roleFailed);
+    } finally {
+      completingRef.current = false;
+      setCompleting(false);
+    }
+  };
+
   const toggle = (id: BusinessActivity) => {
     setActivities((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
@@ -213,7 +252,14 @@ function PreSignupFlowContent({
     });
   };
 
-  const progress = seller
+  const progress = isPostSignup
+    ? seller
+      ? {
+          step: stage === 'activities' ? 1 : stage === 'businessName' ? 2 : 3,
+          total: 3,
+        }
+      : { step: 1, total: 1 }
+    : seller
     ? {
         step:
           stage === 'activities'
@@ -280,33 +326,7 @@ function PreSignupFlowContent({
   ];
 
   const countryPicker = (
-    <View style={{ marginTop: 12, marginBottom: 8 }}>
-      <Text style={{ fontWeight: '600', color: colors.text.primary, marginBottom: 6 }}>
-        {t('presignup.countryLabel', 'Country')}
-      </Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {COUNTRIES.map((c) => {
-          const active = country === c.code;
-          return (
-            <Pressable
-              key={c.code}
-              onPress={() => setCountry(c.code)}
-              style={[
-                styles.chip,
-                {
-                  borderColor: active ? colors.primary.main : colors.divider,
-                  backgroundColor: active ? colors.primary.main : colors.surface,
-                },
-              ]}
-            >
-              <Text style={{ color: active ? '#fff' : colors.text.primary, fontWeight: '600' }}>
-                {isFr ? c.labelFr : c.labelEn}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
+    <SignupCountryPicker value={country} onChange={setCountry} disabled={completing} />
   );
 
   const referralDisclosure = (
@@ -529,8 +549,15 @@ function PreSignupFlowContent({
               />
             )}
             {referralDisclosure}
+            {completionError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {completionError}
+              </Text>
+            ) : null}
             <Button
               mode="contained"
+              loading={completing}
+              disabled={completing}
               onPress={() => {
                 if (!street.trim() || !region.trim() || !city.trim()) {
                   setAddressError(
@@ -545,13 +572,17 @@ function PreSignupFlowContent({
                   return;
                 }
                 setAddressError(null);
+                if (postSignup) {
+                  void completePostSignup();
+                  return;
+                }
                 void syncDraft();
                 setStage('account');
               }}
               style={styles.cta}
               testID="presignup-address-continue"
             >
-              {t('presignup.continue', 'Continue')}
+              {postSignup ? socialSignupCopy(i18n?.language).finish : t('presignup.continue', 'Continue')}
             </Button>
           </View>
         )}
@@ -591,15 +622,26 @@ function PreSignupFlowContent({
             })}
             {countryPicker}
             {referralDisclosure}
+            {completionError ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {completionError}
+              </Text>
+            ) : null}
             <Button
               mode="contained"
+              loading={completing}
+              disabled={completing}
               onPress={() => {
+                if (postSignup) {
+                  void completePostSignup();
+                  return;
+                }
                 void syncDraft();
                 setStage('account');
               }}
               style={styles.cta}
             >
-              {t('presignup.continue', 'Continue')}
+              {postSignup ? socialSignupCopy(i18n?.language).finish : t('presignup.continue', 'Continue')}
             </Button>
           </View>
         )}
@@ -650,6 +692,7 @@ function PreSignupFlowContent({
                 businessName: businessName.trim(),
                 referralCode: referralCode.trim(),
               }}
+              onCancel={() => onLogin()}
               onBeforeStart={async () => {
                 if (!acceptedTerms) {
                   setTermsError(true);
