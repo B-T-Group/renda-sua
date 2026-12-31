@@ -12,6 +12,48 @@ export const CASH_AT_DELIVERY_NO_INTERNAL_AGENT =
 export const AGENT_CASH_OWED_LIMIT_EXCEEDED =
   'AGENT_CASH_OWED_LIMIT_EXCEEDED' as const;
 
+export const CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED =
+  'CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED' as const;
+
+export const DEFAULT_CASH_AT_DELIVERY_MAX_ORDER_AMOUNT_BY_CURRENCY: Record<string, number> = {
+  XAF: 25_000,
+  XOF: 25_000,
+  CAD: 150,
+  USD: 100,
+  EUR: 100,
+  CDF: 120_000,
+};
+
+export const FALLBACK_CASH_AT_DELIVERY_MAX_ORDER_AMOUNT = 25_000;
+
+export function defaultCashAtDeliveryMaxOrderAmount(
+  currency: string | null | undefined
+): number {
+  const code = String(currency ?? 'XAF').trim().toUpperCase();
+  return (
+    DEFAULT_CASH_AT_DELIVERY_MAX_ORDER_AMOUNT_BY_CURRENCY[code] ??
+    FALLBACK_CASH_AT_DELIVERY_MAX_ORDER_AMOUNT
+  );
+}
+
+export function cashAtDeliveryMaxOrderAmountConfigKey(
+  currency: string | null | undefined
+): string {
+  const code = String(currency ?? 'XAF').trim().toLowerCase();
+  return `cash_at_delivery_max_order_amount_${code}`;
+}
+
+export function checkCashAtDeliveryMaxOrderAmount(
+  orderTotal: number,
+  maxOrderAmount: number | null | undefined
+): { exceeded: boolean; maxAmount: number | null } {
+  if (maxOrderAmount == null || !Number.isFinite(Number(maxOrderAmount)) || Number(maxOrderAmount) <= 0) {
+    return { exceeded: false, maxAmount: null };
+  }
+  const cap = Number(maxOrderAmount);
+  return { exceeded: orderTotal > cap, maxAmount: cap };
+}
+
 export const DEFAULT_AGENT_CASH_OWED_LIMIT_BY_CURRENCY: Record<string, number> = {
   XAF: 50_000,
   XOF: 50_000,

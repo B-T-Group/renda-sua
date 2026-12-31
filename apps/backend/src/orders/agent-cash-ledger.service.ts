@@ -4,8 +4,10 @@ import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
   AGENT_CASH_OWED_LIMIT_EXCEEDED,
   agentCashOwedLimitConfigKey,
+  cashAtDeliveryMaxOrderAmountConfigKey,
   CashAtDeliveryBreakdown,
   defaultAgentCashOwedLimit,
+  defaultCashAtDeliveryMaxOrderAmount,
 } from './cash-at-delivery.util';
 
 export type AgentCashLedgerEntryType =
@@ -87,6 +89,71 @@ export class AgentCashLedgerService {
       );
     }
     return defaultAgentCashOwedLimit(code);
+  }
+
+  /**
+   * Configurable maximum client-payable order total for Cash at Delivery.
+   * Lookup precedence in application_configurations:
+   *   1. country-specific currency key (config_key = cash_at_delivery_max_order_amount_<cur>, country_code = <CC>)
+   *   2. country-specific generic key  (config_key = cash_at_delivery_max_order_amount, country_code = <CC>)
+   *   3. global currency key           (config_key = cash_at_delivery_max_order_amount_<cur>, country_code IS NULL)
+   *   4. global generic key            (config_key = cash_at_delivery_max_order_amount, country_code IS NULL)
+   *   5. currency default (e.g. 25 000 XAF / 150 CAD)
+   */
+  async getMaxOrderAmount(
+    currency: string,
+    countryCode?: string | null
+  ): Promise<number> {
+    const code = String(currency || 'XAF').trim().toUpperCase();
+    const cc = countryCode ? String(countryCode).trim().toUpperCase() : null;
+    const specificKey = cashAtDeliveryMaxOrderAmountConfigKey(code);
+    const genericKey = 'cash_at_delivery_max_order_amount';
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        application_configurations: Array<{
+          config_key: string;
+          country_code: string | null;
+          number_value: number | string | null;
+        }>;
+      }>(
+        `query GetCashAtDeliveryMaxOrderAmount($keys: [String!]!) {
+          application_configurations(
+            where: {
+              config_key: { _in: $keys }
+              status: { _eq: "active" }
+            }
+          ) {
+            config_key
+            country_code
+            number_value
+          }
+        }`,
+        { keys: [specificKey, genericKey] }
+      );
+      const rows = res?.application_configurations ?? [];
+      const pick = (key: string, targetCountry: string | null) =>
+        rows.find(
+          (r) =>
+            r.config_key === key &&
+            (targetCountry == null
+              ? r.country_code == null
+              : String(r.country_code ?? '').trim().toUpperCase() === targetCountry)
+        );
+
+      const candidate =
+        (cc ? pick(specificKey, cc) : undefined) ??
+        (cc ? pick(genericKey, cc) : undefined) ??
+        pick(specificKey, null) ??
+        pick(genericKey, null);
+
+      const val = Number(candidate?.number_value);
+      if (Number.isFinite(val) && val > 0) return val;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to read Cash at Delivery max order amount for ${code}/${cc ?? 'global'}, using default: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+    return defaultCashAtDeliveryMaxOrderAmount(code);
   }
 
   async getAgentBalance(agentId: string, currency: string): Promise<AgentCashBalanceView> {

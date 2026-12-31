@@ -597,6 +597,17 @@ export class CheckoutGroupDto {
   cash_at_delivery_active?: boolean;
 
   @ApiPropertyOptional({
+    nullable: true,
+    description: 'Configurable maximum client-payable order total eligible for Cash at Delivery in this currency/country.',
+  })
+  cash_at_delivery_max_order_amount?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'True when an internal agent is available for Cash at Delivery, but the order total exceeds cash_at_delivery_max_order_amount.',
+  })
+  cash_at_delivery_max_exceeded?: boolean;
+
+  @ApiPropertyOptional({
     description: 'True when the seller country has no active online payment rail (Cash at Pickup is the sole payment method).',
   })
   cash_only_market?: boolean;

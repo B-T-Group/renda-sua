@@ -12,6 +12,24 @@ describe('AgentCashLedgerService', () => {
     return { service, hasuraSystemService };
   };
 
+  it('resolves Cash at Delivery max order amount with country > currency > fallback precedence', async () => {
+    const { service, hasuraSystemService } = makeService();
+    hasuraSystemService.executeQuery.mockResolvedValueOnce({
+      application_configurations: [
+        { config_key: 'cash_at_delivery_max_order_amount_xaf', country_code: null, number_value: 25000 },
+        { config_key: 'cash_at_delivery_max_order_amount_xaf', country_code: 'GA', number_value: 30000 },
+      ],
+    });
+    expect(await service.getMaxOrderAmount('XAF', 'GA')).toBe(30000);
+
+    hasuraSystemService.executeQuery.mockResolvedValueOnce({
+      application_configurations: [
+        { config_key: 'cash_at_delivery_max_order_amount_xaf', country_code: null, number_value: 25000 },
+      ],
+    });
+    expect(await service.getMaxOrderAmount('XAF', 'CM')).toBe(25000);
+  });
+
   it('uses currency-specific owed limit from application_configurations when set', async () => {
     const { service, hasuraSystemService } = makeService();
     hasuraSystemService.executeQuery.mockResolvedValueOnce({
