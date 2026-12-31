@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../../utils/signupLanguage';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import {
   ArrowForward,
@@ -428,6 +429,7 @@ const CompleteProfile: React.FC = () => {
       }
 
       const createPayload = {
+        ...activeSignupLanguage(),
         first_name: profileData.first_name,
         last_name: profileData.last_name,
         email: profileData.email,

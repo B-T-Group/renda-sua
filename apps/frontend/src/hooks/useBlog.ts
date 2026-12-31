@@ -65,14 +65,45 @@ export function useBlogList() {
   return { articles, total, loading };
 }
 
+const BLOG_AVAILABILITY_TTL_MS = 5 * 60_000;
+let blogAvailability: { at: number; request: Promise<boolean>; value?: boolean } | null = null;
+
+function fetchBlogAvailability(): Promise<boolean> {
+  if (blogAvailability && Date.now() - blogAvailability.at < BLOG_AVAILABILITY_TTL_MS) {
+    return blogAvailability.request;
+  }
+  const entry: NonNullable<typeof blogAvailability> = {
+    at: Date.now(),
+    request: Promise.resolve(false),
+  };
+  entry.request = readJson<{ data: BlogListData }>('/blog/articles?limit=1')
+    .then((body) => {
+      entry.value = (body.data.total || 0) > 0;
+      entry.at = Date.now();
+      return entry.value;
+    })
+    .catch((error) => {
+      if (blogAvailability === entry) blogAvailability = null;
+      throw error;
+    });
+  blogAvailability = entry;
+  return entry.request;
+}
+
+/** Test helper: forget the shared blog availability response. */
+export function __resetBlogAvailabilityCache(): void {
+  blogAvailability = null;
+}
+
+/** Header and footer share one request to decide whether to show the blog link. */
 export function useBlogHasArticles() {
-  const [hasArticles, setHasArticles] = useState(false);
+  const [hasArticles, setHasArticles] = useState(() => blogAvailability?.value ?? false);
 
   useEffect(() => {
     let cancelled = false;
-    readJson<{ data: BlogListData }>('/blog/articles?limit=1')
-      .then((body) => {
-        if (!cancelled) setHasArticles((body.data.total || 0) > 0);
+    fetchBlogAvailability()
+      .then((value) => {
+        if (!cancelled) setHasArticles(value);
       })
       .catch(() => {
         if (!cancelled) setHasArticles(false);

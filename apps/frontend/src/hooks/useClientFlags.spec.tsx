@@ -10,8 +10,9 @@ const mockApiClient = { get: (...args: unknown[]) => mockGet(...args) };
 jest.mock('./useApiClient', () => ({
   useApiClient: () => mockApiClient,
 }));
+let mockCountry: string | null = 'CM';
 jest.mock('../utils/marketStorage', () => ({
-  readBootstrapCountryCode: () => 'CM',
+  readBootstrapCountryCode: () => mockCountry,
 }));
 
 type Seen = { launcher: boolean; loaded: boolean };
@@ -36,6 +37,7 @@ const flagsResponse = (on: boolean) => ({
 });
 
 beforeEach(() => {
+  mockCountry = 'CM';
   jest.useFakeTimers();
   __resetClientFlagsCache();
   mockGet.mockReset();
@@ -43,6 +45,18 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe('useClientFlags', () => {
+  it('makes one request when the market stores its default country after the first mount', async () => {
+    mockCountry = null;
+    mockGet.mockResolvedValue(flagsResponse(true));
+    const seen: Record<string, Seen> = {};
+    render(<Probe id="first" seen={seen} />);
+    mockCountry = 'CM';
+    render(<Probe id="second" seen={seen} />);
+    await act(async () => undefined);
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet).toHaveBeenCalledWith('/app-config/client-flags?country=CM');
+  });
+
   it('dedupes: several consumers share one request per country', async () => {
     const d = deferred<ReturnType<typeof flagsResponse>>();
     mockGet.mockReturnValue(d.promise);

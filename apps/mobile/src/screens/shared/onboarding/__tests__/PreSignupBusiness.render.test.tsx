@@ -121,11 +121,11 @@ describe('Business pre-signup', () => {
       <PreSignupFlowScreen
         role="business"
         onBackToChooser={jest.fn()}
-        onEmailPhone={jest.fn()}
         onLogin={jest.fn()}
       />
     );
     expect(screen.getByTestId('presignup-account-step')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
     expect(screen.getByText('Social signup')).toBeTruthy();
     expect(screen.getByTestId('presignup-email-phone')).toBeTruthy();
     assertColors();
@@ -137,12 +137,12 @@ describe('Business pre-signup', () => {
       <PreSignupFlowScreen
         role={role}
         onBackToChooser={jest.fn()}
-        onEmailPhone={jest.fn()}
         onLogin={jest.fn()}
       />
     );
     expect(screen.queryByTestId('signup-error-boundary')).toBeNull();
     expect(screen.getByTestId('presignup-account-step')).toBeTruthy();
+    expect(screen.getByText(role === 'agent' ? 'Step 1 of 2' : 'Step 1 of 1')).toBeTruthy();
     expect(screen.getByTestId('presignup-email-phone')).toBeTruthy();
   });
 

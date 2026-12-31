@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { readBootstrapCountryCode } from '../utils/marketStorage';
+import { DEFAULT_MARKET_CODE } from '../types/market';
 import { useApiClient } from './useApiClient';
 
 export type ClientFlagKey =
@@ -104,10 +105,15 @@ const resolvedFlags = new Map<string, { at: number; flags: ClientFlags }>();
 const inflightFlags = new Map<string, Promise<ClientFlags>>();
 
 function clientFlagsPath(): string {
-  const country = readBootstrapCountryCode();
-  return country
-    ? `/app-config/client-flags?country=${encodeURIComponent(country)}`
-    : '/app-config/client-flags';
+  // Use the same default market that MarketProvider stores on a first visit,
+  // so consumers mounting before and after market hydration share one request.
+  let country: string | null = null;
+  try {
+    country = readBootstrapCountryCode();
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+  return `/app-config/client-flags?country=${encodeURIComponent((country || DEFAULT_MARKET_CODE).toUpperCase())}`;
 }
 
 function cachedClientFlags(path: string): ClientFlags | null {

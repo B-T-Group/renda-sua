@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from './signupLanguage';
 import type { AxiosInstance } from 'axios';
 import { environment } from '../config/environment';
 import type { BusinessActivity } from '../components/signup/presignup/presignupStorage';
@@ -229,7 +230,7 @@ export function completeManualSignupDraft(input: {
 }): Promise<{ success: boolean; verified: boolean; user?: { id: string } }> {
   return jsonRequest('/auth/signup/complete-draft', {
     method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, ...activeSignupLanguage() }),
   });
 }
 

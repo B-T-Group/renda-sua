@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../../utils/signupLanguage';
 import SignupConsentNotice from '../auth/SignupConsentNotice';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
@@ -333,6 +334,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
           return;
         }
         await apiClient.post('/auth/signup/start', {
+        ...activeSignupLanguage(),
           first_name: firstNameTrimmed,
           last_name: lastNameTrimmed,
           email: null,
@@ -366,6 +368,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
       }
 
       const signupRes = await apiClient.post('/auth/signup/start', {
+        ...activeSignupLanguage(),
         first_name: firstNameTrimmed,
         last_name: lastNameTrimmed,
         email: emailNormalized,

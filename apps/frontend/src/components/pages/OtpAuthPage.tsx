@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../../utils/signupLanguage';
 import {
   Alert,
   Box,
@@ -386,7 +387,7 @@ const OtpAuthPage: React.FC = () => {
           return;
         }
         const res = await apiClient.post('/auth/signup/verify-otp', {
-          attemptId,
+          ...activeSignupLanguage(),          attemptId,
           otp: code,
         });
         completeSignupVerify(res.data);

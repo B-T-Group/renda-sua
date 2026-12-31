@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import SignupErrorBoundary from '../../components/common/SignupErrorBoundary';
-import SignupScreen from './SignupScreen';
 import { FirstRunOnboardingScreen } from './onboarding/FirstRunOnboardingScreen';
-import {
-  PreSignupFlowScreen,
-  type PresignupResult,
-} from './onboarding/PreSignupFlowScreen';
+import { PreSignupFlowScreen } from './onboarding/PreSignupFlowScreen';
 import {
   presignupStartForIntent,
   resolveSignupEntry,
@@ -16,10 +12,8 @@ import type { SignupScreenProps } from '../../navigation/types';
 type Step = SignupEntryStart | { kind: 'browse' };
 
 /**
- * Signup route entry. Shows the identity-last flow (welcome role cards when the
- * role is unknown, then activities / business details, then "Create your account"
- * with Google/Apple first). The legacy details wizard only opens after
- * "Continue with email or phone".
+ * Signup route entry. Shows welcome role cards when the role is unknown, then
+ * "Create your account" with Google/Apple or email/phone.
  */
 function SignupEntryContent(props: SignupScreenProps) {
   const { navigation, route } = props;
@@ -30,7 +24,7 @@ function SignupEntryContent(props: SignupScreenProps) {
   useEffect(() => {
     setStep(resolveSignupEntry(params));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params?.presignup, params?.preselectedPersona, params?.preselectedMainInterest, params?.preselectedRestaurant]);
+  }, [params?.preselectedPersona, params?.preselectedMainInterest, params?.preselectedRestaurant]);
 
   const goLogin = useCallback(() => {
     navigation.navigate('Login');
@@ -46,10 +40,6 @@ function SignupEntryContent(props: SignupScreenProps) {
   useEffect(() => {
     if (step.kind === 'browse') goBrowse();
   }, [step.kind, goBrowse]);
-
-  if (step.kind === 'manual') {
-    return <SignupScreen {...props} />;
-  }
 
   if (step.kind === 'chooser' || step.kind === 'browse') {
     return (
@@ -79,13 +69,6 @@ function SignupEntryContent(props: SignupScreenProps) {
           return;
         }
         setStep({ kind: 'chooser' });
-      }}
-      onEmailPhone={(result: PresignupResult) => {
-        navigation.setParams({
-          presignup: result,
-          preselectedPersona: result.role,
-          source: params?.source ?? 'organic',
-        });
       }}
       onLogin={goLogin}
     />

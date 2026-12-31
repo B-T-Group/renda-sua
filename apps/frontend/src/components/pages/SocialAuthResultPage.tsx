@@ -1,3 +1,5 @@
+import { isoToFlagEmoji } from '../../types/market';
+import { activeSignupLanguage } from '../../utils/signupLanguage';
 import {
   Alert,
   Box,
@@ -521,7 +523,7 @@ export const SocialAuthResultPage: React.FC = () => {
       }
       const data = await redeemSocialOnce(flow, initial.finishToken, async () => {
         const response = await apiClient.post('/auth/social/finish', {
-          finishToken: initial.finishToken,
+          ...activeSignupLanguage(),          finishToken: initial.finishToken,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           countryCode,
@@ -868,7 +870,10 @@ export const SocialAuthResultPage: React.FC = () => {
               >
                 {COUNTRIES.map((c) => (
                   <MenuItem key={c.code} value={c.code}>
-                    {isFr ? c.labelFr : c.labelEn}
+                    <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>
+  {isoToFlagEmoji(c.code)}
+</Box>
+{isFr ? c.labelFr : c.labelEn}
                   </MenuItem>
                 ))}
               </Select>
