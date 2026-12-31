@@ -1,5 +1,5 @@
 import { Box, Button, Stack, Typography } from '@mui/material';
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
@@ -76,11 +76,11 @@ function SigningIn({ fr }: { fr: boolean }) {
     location.pathname.replace(/[/]+$/, '') === '/auth/social-result';
 
   useEffect(() => {
-    if (isLoading) return;
-    if (onResult) return;
+    if (isLoading) return undefined;
+    if (onResult) return undefined;
     if (!isAuthenticated) {
       webSocialSignIn.fail();
-      return;
+      return undefined;
     }
     if (!profile.loading && location.pathname !== '/app') {
       // Give the destination route a frame to render before revealing it.
@@ -91,6 +91,7 @@ function SigningIn({ fr }: { fr: boolean }) {
       // /app redirects to the user's destination. Reveal profile errors there too.
       if (profile.error) webSocialSignIn.end();
     }
+    return undefined;
   }, [
     isLoading,
     isAuthenticated,
