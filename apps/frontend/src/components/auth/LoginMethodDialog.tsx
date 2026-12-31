@@ -46,6 +46,8 @@ import {
 export interface LoginMethodDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Called instead of onClose when the login gate takes over. */
+  onGateHandoff?: () => void;
   /** Post-login redirect; defaults to current path or `/app`. */
   returnTo?: string;
 }
@@ -546,8 +548,10 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
  * only renders while the flag is off.
  */
 const LoginMethodDialog: React.FC<LoginMethodDialogProps> = (props) => {
-  const { open, onClose, returnTo } = props;
+  const { open, onClose, returnTo, onGateHandoff } = props;
   const gate = useOptionalAuthGate();
+  const handoffRef = useRef(onGateHandoff);
+  handoffRef.current = onGateHandoff;
   const navigate = useNavigate();
   const gateOn = gate?.flagOn === true;
   const gateRef = useRef(gate);
@@ -557,7 +561,8 @@ const LoginMethodDialog: React.FC<LoginMethodDialogProps> = (props) => {
 
   useEffect(() => {
     if (!open || !gateOn || !gateRef.current) return;
-    onCloseRef.current();
+    if (handoffRef.current) handoffRef.current();
+    else onCloseRef.current();
     const target = returnTo ? validateReturnTo(returnTo) : '';
     let destination = target ? postLoginDestination(target) : '';
     if (!destination && isMarketingPath(window.location.pathname)) {
