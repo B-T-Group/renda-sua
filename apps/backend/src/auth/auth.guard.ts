@@ -14,6 +14,9 @@ import { ClsService } from 'nestjs-cls';
 import { IS_PUBLIC_KEY } from './public.decorator';
 import { setupRequestContextCls } from './request-context-cls.setup';
 
+// Requests whose optional identity was already verified before rate limiting.
+const verifiedPublicRequests = new WeakSet<object>();
+
 interface RequestWithUser extends Request {
   user?: any;
 }
@@ -61,9 +64,11 @@ export class AuthGuard implements CanActivate {
     const token = this.extractTokenFromHeader(request);
 
     if (isPublic) {
+      if (verifiedPublicRequests.has(request)) return true;
       if (token) {
         try {
           request.user = await this.verifyToken(token);
+          verifiedPublicRequests.add(request);
         } catch (error) {
           // Optional auth: ignore invalid/expired tokens on public routes so
           // downstream services (e.g. HasuraUserService) treat the caller as anonymous.

@@ -45,6 +45,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     this.logException(exception, request, status, logCtx);
     this.reportToSentry(exception, status, request, logCtx);
+    if (
+      status === HttpStatus.TOO_MANY_REQUESTS &&
+      typeof response.getHeader === 'function' &&
+      !response.getHeader('Retry-After')
+    ) {
+      const retry = (body as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+      if (typeof retry === 'number' && Number.isFinite(retry) && retry > 0) {
+        response.setHeader('Retry-After', String(Math.ceil(retry)));
+      }
+    }
     response.status(status).json(body);
   }
 
