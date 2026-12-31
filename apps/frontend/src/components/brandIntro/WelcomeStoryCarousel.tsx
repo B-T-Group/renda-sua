@@ -1,8 +1,8 @@
 import { Box, Button, ButtonBase, Dialog, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import rendasuaLogo from '../../assets/rendasua.svg';
 import { WelcomeArt0, WelcomeArt1, WelcomeArt2 } from './WelcomeStoryArt';
+import { trackWelcomeStorySwipe } from '../../utils/welcomeAnalytics';
 import {
   WELCOME_STORY_IDS,
   WELCOME_STORY_INTERVAL_MS,
@@ -37,7 +37,7 @@ function Art({ index, size }: { index: number; size?: number }) {
   );
 }
 
-export function WelcomeStoryCarousel() {
+export function WelcomeStoryCarousel({ onHowItWorks }: { onHowItWorks?: () => void }) {
   const { i18n } = useTranslation();
   const copy = welcomeStoryCopy(i18n?.language);
   const [index, setIndex] = useState(0);
@@ -117,7 +117,11 @@ export function WelcomeStoryCarousel() {
           if (!from) return;
           const dx = e.clientX - from.x;
           const dy = e.clientY - from.y;
-          if (Math.abs(dx) > Math.abs(dy)) setIndex((i) => swipeWelcomeStory(i, dx));
+          if (Math.abs(dx) > Math.abs(dy)) {
+              const next = swipeWelcomeStory(index, dx);
+              if (next !== index) trackWelcomeStorySwipe(next);
+              setIndex((i) => swipeWelcomeStory(i, dx));
+            }
         }}
         onPointerCancel={() => {
           start.current = null;
@@ -170,13 +174,6 @@ export function WelcomeStoryCarousel() {
         ))}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
-        <Box
-          component="img"
-          src={rendasuaLogo}
-          alt="Rendasua"
-          data-testid="brand-intro-logo"
-          sx={{ height: 24, width: 'auto', flex: 'none', bgcolor: '#FFFFFF', borderRadius: 1, p: '1px' }}
-        />
         <Box sx={{ display: 'flex', alignItems: 'center' }}>
           {WELCOME_STORY_IDS.map((id, i) => (
             <ButtonBase
@@ -200,6 +197,7 @@ export function WelcomeStoryCarousel() {
         </Box>
         <ButtonBase
           onClick={() => {
+            onHowItWorks?.();
             setTouching(false);
             start.current = null;
             setOpen(true);
