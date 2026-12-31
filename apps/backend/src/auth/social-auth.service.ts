@@ -30,12 +30,15 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
 import { validateReturnTo } from './return-to-validator';
 import {
   activitiesFromSignupIntent,
+  isRestaurantOnly,
   mainInterestFromActivities,
   normalizeBusinessActivities,
   normalizeSignupIntent,
   saveBusinessSignupActivities,
   type BusinessActivity,
 } from './business-activities.util';
+import { normalizeSignupAddress } from './provisioning/signup-address.normalize';
+import { SignupDraftService, type SignupDraftData } from './signup-draft.service';
 import { sessionCookieOptions } from './session-cookie';
 import { SessionStoreService } from './session-store.service';
 import {
@@ -67,6 +70,7 @@ interface WebStatePayload extends Record<string, unknown> {
   returnTo: string;
   surface?: string;
   businessActivities?: BusinessActivity[];
+  draftId?: string;
 }
 
 interface SocialPendingIdentity {
@@ -93,6 +97,7 @@ interface LinkTokenPayload extends Record<string, unknown> {
   targetEmail?: string | null;
   targetPhone?: string | null;
   returnTo?: string;
+  draftId?: string;
   identity: SocialPendingIdentity;
 }
 
@@ -102,6 +107,7 @@ interface FinishTokenPayload extends Record<string, unknown> {
   referralCode?: string;
   returnTo?: string;
   businessActivities?: BusinessActivity[];
+  draftId?: string;
   identity: SocialPendingIdentity;
 }
 
@@ -253,7 +259,9 @@ export class SocialAuthService {
     @Optional()
     private readonly phoneAutoVerification?: PhoneAutoVerificationService,
     @Optional()
-    private readonly phoneRequired?: PhoneRequiredService
+    private readonly phoneRequired?: PhoneRequiredService,
+    @Optional()
+    private readonly signupDrafts?: SignupDraftService
   ) {}
 
   getConfiguredProviders(): SocialProvidersStatus {
@@ -271,6 +279,7 @@ export class SocialAuthService {
     referralCode?: string;
     returnTo?: string;
     surface?: string;
+    draftId?: string;
   }): { authorizeUrl: string; codeVerifier: string } {
     this.assertProviderConfigured(input.provider);
     const auth0 = this.configService.get('auth0', { infer: true });
@@ -295,6 +304,7 @@ export class SocialAuthService {
         referralCode: input.referralCode?.trim() || undefined,
         returnTo: safeReturnTo,
         surface: input.surface?.trim() || 'web',
+        ...(input.draftId?.trim() ? { draftId: input.draftId.trim() } : {}),
       },
       this.getStateSecret(),
       STATE_TOKEN_TTL_SECONDS
@@ -409,6 +419,7 @@ export class SocialAuthService {
       businessActivities: statePayload.businessActivities,
       referralCode: statePayload.referralCode,
       returnTo: statePayload.returnTo,
+      draftId: statePayload.draftId,
       platform: 'web',
       surface: statePayload.surface || 'web',
     });
@@ -420,7 +431,25 @@ export class SocialAuthService {
         input.req,
         input.res
       );
-      return `${webBase}${statePayload.returnTo || '/app'}`;
+      const dest = outcome.destination || statePayload.returnTo || '/app';
+      if (outcome.pendingDraftId && outcome.pendingBusinessName) {
+        return this.buildWebResultRedirect(webBase, {
+          status: 'add_business',
+          provider: statePayload.provider,
+          draftId: outcome.pendingDraftId,
+          businessName: outcome.pendingBusinessName,
+          returnTo: dest,
+        });
+      }
+      if (outcome.promptAddPhone) {
+        return this.buildWebResultRedirect(webBase, {
+          status: 'signed_in',
+          provider: statePayload.provider,
+          promptAddPhone: '1',
+          returnTo: dest,
+        });
+      }
+      return `${webBase}${dest}`;
     }
 
     if (outcome.status === 'link_required') {
@@ -431,6 +460,32 @@ export class SocialAuthService {
         maskedEmail: outcome.maskedEmail || '',
         maskedPhone: outcome.maskedPhone || '',
         channels: outcome.availableChannels.join(','),
+        returnTo: statePayload.returnTo,
+      });
+    }
+
+    if (outcome.status === 'email_mismatch') {
+      return this.buildWebResultRedirect(webBase, {
+        status: 'email_mismatch',
+        provider: outcome.provider,
+        finishToken: await this.storePendingSocialToken(outcome.finishToken),
+        typedEmail: outcome.typedEmail,
+        providerEmail: outcome.providerEmail,
+        draftId: outcome.draftId,
+        returnTo: statePayload.returnTo,
+      });
+    }
+
+    if (outcome.status === 'confirm_required') {
+      return this.buildWebResultRedirect(webBase, {
+        status: 'confirm_required',
+        provider: outcome.provider,
+        finishToken: await this.storePendingSocialToken(outcome.finishToken),
+        email: outcome.prefill.email || '',
+        name: outcome.prefill.name || '',
+        firstName: outcome.prefill.firstName || '',
+        lastName: outcome.prefill.lastName || '',
+        isPrivateRelay: outcome.prefill.isPrivateRelay ? '1' : '0',
         returnTo: statePayload.returnTo,
       });
     }
@@ -521,6 +576,7 @@ export class SocialAuthService {
       intent: dto.intent,
       businessActivities: dto.businessActivities,
       referralCode: dto.referralCode,
+      draftId: dto.draftId,
       platform,
       native: true,
       surface: dto.surface || 'mobile',
@@ -535,6 +591,14 @@ export class SocialAuthService {
         idToken: outcome.tokens.id_token,
         expiresIn: outcome.tokens.expires_in,
         user: outcome.user,
+        ...(outcome.promptAddPhone ? { promptAddPhone: true } : {}),
+        ...(outcome.isNewAccount ? { isNewAccount: true } : {}),
+        ...(outcome.pendingDraftId
+          ? {
+              pendingDraftId: outcome.pendingDraftId,
+              pendingBusinessName: outcome.pendingBusinessName,
+            }
+          : {}),
       };
     }
 
@@ -547,6 +611,28 @@ export class SocialAuthService {
         maskedEmail: outcome.maskedEmail,
         maskedPhone: outcome.maskedPhone,
         availableChannels: outcome.availableChannels,
+      };
+    }
+
+    if (outcome.status === 'email_mismatch') {
+      return {
+        success: true,
+        status: 'email_mismatch' as const,
+        provider: outcome.provider,
+        finishToken: outcome.finishToken,
+        typedEmail: outcome.typedEmail,
+        providerEmail: outcome.providerEmail,
+        draftId: outcome.draftId,
+      };
+    }
+
+    if (outcome.status === 'confirm_required') {
+      return {
+        success: true,
+        status: 'confirm_required' as const,
+        provider: outcome.provider,
+        finishToken: outcome.finishToken,
+        prefill: outcome.prefill,
       };
     }
 
@@ -659,6 +745,11 @@ export class SocialAuthService {
       { viewerType: 'authenticated', viewerId: resolved.targetUser.id , jwtVerified: true }
     );
 
+    const pendingBiz = await this.resolvePendingBusinessPrompt(
+      resolved.targetUser.id,
+      resolved.draftId
+    );
+
     if (platform === 'web') {
       await this.attachWebSessionCookie(
         resolved.targetUser.id,
@@ -671,6 +762,7 @@ export class SocialAuthService {
         status: 'signed_in' as const,
         returnTo: resolved.returnTo || '/app',
         user: resolved.targetUser,
+        ...(pendingBiz ?? {}),
       };
     }
 
@@ -682,6 +774,7 @@ export class SocialAuthService {
       idToken: refreshedTokens.id_token,
       expiresIn: refreshedTokens.expires_in,
       user: resolved.targetUser,
+      ...(pendingBiz ?? {}),
     };
   }
 
@@ -752,7 +845,12 @@ export class SocialAuthService {
       }
     }
 
-    const countryCode = dto.countryCode.trim().toUpperCase();
+    const draftId = dto.draftId?.trim() || payload.draftId?.trim() || undefined;
+    const draft = draftId && this.signupDrafts
+      ? await this.signupDrafts.getDraft(draftId)
+      : null;
+
+    const countryCode = (dto.countryCode || draft?.country || '').trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(countryCode)) {
       throw new HttpException(
         { success: false, code: 'INVALID_COUNTRY', error: 'Please select a valid country' },
@@ -760,21 +858,39 @@ export class SocialAuthService {
       );
     }
 
-    const persona: PersonaId = dto.persona;
-    // Activities chosen before signup: explicit body value, else what was
-    // carried through the social round trip, else derived from the intent.
+    const persona: PersonaId = draft?.persona ?? dto.persona;
     const businessActivities: BusinessActivity[] | undefined =
       persona === 'business'
         ? normalizeBusinessActivities(dto.businessActivities) ??
+          normalizeBusinessActivities(draft?.activities) ??
           normalizeBusinessActivities(payload.businessActivities) ??
           activitiesFromSignupIntent(dto.intent ?? payload.intent)
         : undefined;
-    const firstName = dto.firstName.trim();
-    const lastName = (dto.lastName || '').trim();
-    const referralCode = (dto.referralCode || payload.referralCode || '').trim() || undefined;
+    const firstName = (
+      dto.firstName ||
+      payload.identity.firstName ||
+      (payload.identity.name || '').split(' ')[0] ||
+      ''
+    ).trim();
+    const lastName = (dto.lastName || payload.identity.lastName || '').trim();
+    const referralCode =
+      (dto.referralCode || draft?.referralCode || payload.referralCode || '').trim() ||
+      undefined;
     const businessName =
       persona === 'business'
-        ? (dto.businessName || `${firstName}'s Store`).trim()
+        ? (dto.businessName || draft?.businessName || (firstName ? `${firstName}'s Store` : 'My Store')).trim()
+        : undefined;
+
+    const storeAddress =
+      persona === 'business' && draft?.storeLocation
+        ? normalizeSignupAddress({
+            country: countryCode,
+            store_location: {
+              ...draft.storeLocation,
+              is_restaurant: isRestaurantOnly(businessActivities),
+              store_setup_completed: false,
+            },
+          })
         : undefined;
 
     const referral = await this.referralProvisioning.resolveSignupReferral(
@@ -792,6 +908,10 @@ export class SocialAuthService {
       country: countryCode,
       personas: [persona],
       business_name: businessName,
+      ...(persona === 'agent' && draft?.agentFocus
+        ? { agent_focus: draft.agentFocus }
+        : {}),
+      ...(storeAddress ? { storeAddress } : {}),
       ...(businessActivities
         ? {
             main_interest: mainInterestFromActivities(businessActivities),
@@ -802,6 +922,11 @@ export class SocialAuthService {
       ...this.referralProvisioning.getBusinessInsertReferralFields(referral),
       ...this.referralProvisioning.getAgentInsertReferralFields(referral),
     });
+
+    if (draftId && this.signupDrafts) {
+      const bizId = provisioned.entities.find((e) => e.type === 'business')?.id;
+      await this.signupDrafts.markDraftCompleted(draftId, provisioned.user.id, bizId);
+    }
 
     if (businessActivities) {
       await saveBusinessSignupActivities(
@@ -918,6 +1043,7 @@ export class SocialAuthService {
     businessActivities?: unknown;
     referralCode?: string;
     returnTo?: string;
+    draftId?: string;
     platform: ClientPlatform;
     surface: string;
     native?: boolean;
@@ -968,6 +1094,10 @@ export class SocialAuthService {
       ...(input.native ? { native: true } : {}),
     };
 
+    const draft = input.draftId && this.signupDrafts
+      ? await this.signupDrafts.getDraft(input.draftId)
+      : null;
+
     // 1. Known (provider, provider_sub) -> sign in immediately
     const existingIdentity = await this.findIdentity(provider, providerSub);
     if (existingIdentity) {
@@ -978,6 +1108,11 @@ export class SocialAuthService {
           claims.sub,
           identity
         );
+        const pendingBiz = await this.resolvePendingBusinessPrompt(
+          user.id,
+          input.draftId,
+          draft
+        );
         emitAuthSiteEvent(
           this.siteEvents,
           'auth_social_completed',
@@ -985,7 +1120,16 @@ export class SocialAuthService {
           { provider, outcome: 'signed_in', surface: input.surface },
           { viewerType: 'authenticated', viewerId: user.id , jwtVerified: true }
         );
-        return { status: 'signed_in' as const, user, tokens: refreshed };
+        return {
+          status: 'signed_in' as const,
+          user,
+          tokens: refreshed,
+          isNewAccount: false,
+          promptAddPhone: false,
+          destination: input.returnTo || '/app',
+          pendingDraftId: pendingBiz?.pendingDraftId,
+          pendingBusinessName: pendingBiz?.pendingBusinessName,
+        };
       }
     }
 
@@ -1056,10 +1200,20 @@ export class SocialAuthService {
               jwtVerified: true,
             }
           );
+          const pendingBiz = await this.resolvePendingBusinessPrompt(
+            existingUser.id,
+            input.draftId,
+            draft
+          );
           return {
             status: 'signed_in' as const,
             user: existingUser,
             tokens: refreshed,
+            isNewAccount: false,
+            promptAddPhone: false,
+            destination: input.returnTo || '/app',
+            pendingDraftId: pendingBiz?.pendingDraftId,
+            pendingBusinessName: pendingBiz?.pendingBusinessName,
           };
         }
         const availableChannels: Array<'email' | 'sms'> = [];
@@ -1073,6 +1227,7 @@ export class SocialAuthService {
             targetEmail: existingUser.email,
             targetPhone: existingUser.phone_number,
             returnTo: input.returnTo,
+            ...(input.draftId ? { draftId: input.draftId } : {}),
             identity,
           },
           this.getStateSecret(),
@@ -1102,7 +1257,45 @@ export class SocialAuthService {
       }
     }
 
-    // 3. New account (or Apple relay / unverified email) -> finish step
+    // 3a. New account with a server-side signup draft (terms accepted before redirect)
+    if (draft && draft.acceptedTerms === true && /^[A-Z]{2}$/.test(draft.country)) {
+      if (
+        draft.typedEmail &&
+        email &&
+        draft.typedEmail.trim().toLowerCase() !== email.trim().toLowerCase()
+      ) {
+        const mismatchToken = signSocialToken<FinishTokenPayload>(
+          {
+            kind: 'finish',
+            draftId: draft.id,
+            intent: normalizeSignupIntent(input.intent),
+            businessActivities: draft.activities,
+            referralCode: draft.referralCode,
+            returnTo: input.returnTo,
+            identity,
+          },
+          this.getStateSecret(),
+          FINISH_TOKEN_TTL_SECONDS
+        );
+        return {
+          status: 'email_mismatch' as const,
+          provider,
+          finishToken: mismatchToken,
+          typedEmail: draft.typedEmail,
+          providerEmail: email,
+          draftId: draft.id,
+        };
+      }
+      return this.provisionDirectFromDraft({
+        draft,
+        identity,
+        platform: input.platform,
+        surface: input.surface,
+        returnTo: input.returnTo,
+      });
+    }
+
+    // 3b. New account from Login surface (no signup draft) -> lightweight 1-screen confirm
     const finishIntent = normalizeSignupIntent(input.intent);
     const finishActivities =
       normalizeBusinessActivities(input.businessActivities) ??
@@ -1114,11 +1307,27 @@ export class SocialAuthService {
         businessActivities: finishActivities,
         referralCode: input.referralCode,
         returnTo: input.returnTo,
+        ...(input.draftId ? { draftId: input.draftId } : {}),
         identity,
       },
       this.getStateSecret(),
       FINISH_TOKEN_TTL_SECONDS
     );
+
+    if (input.surface === 'login') {
+      return {
+        status: 'confirm_required' as const,
+        provider,
+        finishToken,
+        prefill: {
+          name,
+          firstName: firstName || undefined,
+          lastName: lastName || undefined,
+          email,
+          isPrivateRelay,
+        },
+      };
+    }
 
     return {
       status: 'finish_required' as const,
@@ -1137,6 +1346,218 @@ export class SocialAuthService {
     };
   }
 
+  private async resolvePendingBusinessPrompt(
+    userId: string,
+    draftId?: string,
+    preloadedDraft?: SignupDraftData | null
+  ): Promise<{ pendingDraftId: string; pendingBusinessName: string } | null> {
+    if (!draftId || !this.signupDrafts) return null;
+    const draft = preloadedDraft ?? (await this.signupDrafts.getDraft(draftId));
+    if (!draft || draft.persona !== 'business' || !draft.businessName) {
+      return null;
+    }
+    const existingBiz = await this.signupDrafts.hasUserBusiness(userId);
+    if (existingBiz) {
+      await this.signupDrafts.deleteDraft(draftId);
+      return null;
+    }
+    return {
+      pendingDraftId: draft.id,
+      pendingBusinessName: draft.businessName,
+    };
+  }
+
+  private async provisionDirectFromDraft(input: {
+    draft: SignupDraftData;
+    identity: SocialPendingIdentity;
+    platform: ClientPlatform;
+    surface: string;
+    returnTo?: string;
+  }) {
+    const { draft, identity } = input;
+    // Idempotency: if this draft was already completed (e.g. callback reload), sign into that user.
+    if (draft.completedUserId) {
+      const existing = await this.findUserById(draft.completedUserId);
+      if (existing && existing.account_status !== 'deleted') {
+        const refreshed = await this.syncAuth0MetadataAndRefresh(
+          existing.id,
+          identity.auth0UserId,
+          identity
+        );
+        return {
+          status: 'signed_in' as const,
+          user: existing,
+          tokens: refreshed,
+          isNewAccount: true,
+          promptAddPhone: false,
+          destination:
+            draft.persona === 'business'
+              ? '/business/dashboard'
+              : input.returnTo || '/app',
+          pendingDraftId: undefined as string | undefined,
+          pendingBusinessName: undefined as string | undefined,
+        };
+      }
+    }
+
+    const persona: PersonaId = draft.persona;
+    const countryCode = draft.country.trim().toUpperCase();
+    const businessActivities =
+      persona === 'business' ? draft.activities ?? ['store'] : undefined;
+    const firstName = (
+      identity.firstName ||
+      (identity.name || '').split(' ')[0] ||
+      ''
+    ).trim();
+    const lastName = (identity.lastName || '').trim();
+    const businessName =
+      persona === 'business'
+        ? (draft.businessName || (firstName ? `${firstName}'s Store` : 'My Store')).trim()
+        : undefined;
+    const referralCode = draft.referralCode?.trim() || undefined;
+
+    const storeAddress =
+      persona === 'business' && draft.storeLocation
+        ? normalizeSignupAddress({
+            country: countryCode,
+            store_location: {
+              ...draft.storeLocation,
+              is_restaurant: isRestaurantOnly(businessActivities),
+              store_setup_completed: false,
+            },
+          })
+        : undefined;
+
+    const referral = await this.referralProvisioning.resolveSignupReferral(
+      [persona],
+      referralCode
+    );
+
+    const provisioned = await this.userProvisioning.createPendingUser({
+      email: identity.email || null,
+      first_name: firstName,
+      last_name: lastName,
+      phone_number: null,
+      email_verified: identity.emailVerified,
+      phone_number_verified: false,
+      country: countryCode,
+      personas: [persona],
+      business_name: businessName,
+      ...(persona === 'agent' && draft.agentFocus
+        ? { agent_focus: draft.agentFocus }
+        : {}),
+      ...(storeAddress ? { storeAddress } : {}),
+      ...(businessActivities
+        ? {
+            main_interest: mainInterestFromActivities(businessActivities),
+            main_interest_confirmed: true,
+          }
+        : {}),
+      ...this.referralProvisioning.clientInsertFields(referral),
+      ...this.referralProvisioning.getBusinessInsertReferralFields(referral),
+      ...this.referralProvisioning.getAgentInsertReferralFields(referral),
+    });
+
+    const businessEntityId = provisioned.entities.find(
+      (e) => e.type === 'business'
+    )?.id;
+
+    if (businessActivities && businessEntityId) {
+      await saveBusinessSignupActivities(
+        this.hasura,
+        businessEntityId,
+        businessActivities,
+        (message) => this.logger.warn('signup activities not saved: ' + message)
+      );
+    }
+
+    if (persona === 'business') {
+      await this.businessProvisioning
+        .runPostCommitEffects({
+          userId: provisioned.user.id,
+          entities: provisioned.entities,
+          businessLocation: provisioned.businessLocation,
+          phoneNumber: null,
+          businessName,
+          countryCode,
+        })
+        .catch((err) => {
+          this.logger.warn(`business postCommitEffects failed: ${err?.message}`);
+        });
+    }
+
+    if (referral) {
+      await this.referralProvisioning
+        .runPostCommitEffects({
+          entities: provisioned.entities,
+          referral,
+          referralAgentCode: referralCode,
+          country: countryCode,
+          businessName: businessName || '',
+          ownerName: `${firstName} ${lastName}`.trim(),
+        })
+        .catch((err) => {
+          this.logger.warn(`referral postCommitEffects failed: ${err?.message}`);
+        });
+    }
+
+    await this.upsertUserIdentity(provisioned.user.id, identity);
+    const refreshedTokens = await this.syncAuth0MetadataAndRefresh(
+      provisioned.user.id,
+      identity.auth0UserId,
+      identity,
+      [persona]
+    );
+
+    await this.signupDrafts?.markDraftCompleted(
+      draft.id,
+      provisioned.user.id,
+      businessEntityId
+    );
+
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'user_signed_up',
+      input.platform,
+      {
+        method: identity.provider,
+        persona,
+        country: countryCode,
+        has_referral_code: Boolean(referralCode),
+      },
+      { viewerType: 'authenticated', viewerId: provisioned.user.id, jwtVerified: true }
+    );
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_social_completed',
+      input.platform,
+      { provider: identity.provider, outcome: 'signed_up', surface: input.surface },
+      { viewerType: 'authenticated', viewerId: provisioned.user.id, jwtVerified: true }
+    );
+
+    const promptAddPhone =
+      (await this.phoneRequired?.shouldPromptAddPhoneAfterSocialSignup(
+        countryCode,
+        provisioned.user.phone_number
+      )) ?? false;
+
+    const destination =
+      persona === 'business'
+        ? '/business/dashboard'
+        : input.returnTo || '/app';
+
+    return {
+      status: 'signed_in' as const,
+      user: provisioned.user,
+      tokens: refreshedTokens,
+      isNewAccount: true,
+      promptAddPhone,
+      destination,
+      pendingDraftId: undefined as string | undefined,
+      pendingBusinessName: undefined as string | undefined,
+    };
+  }
+
   private async resolveLinkTarget(
     rawToken: string,
     requestedChannel?: 'email' | 'sms',
@@ -1147,6 +1568,7 @@ export class SocialAuthService {
     destination: string;
     identity: SocialPendingIdentity;
     returnTo?: string;
+    draftId?: string;
     pendingCode: string | null;
   }> {
     const pending = await this.resolvePendingSocialToken(rawToken);
@@ -1216,6 +1638,7 @@ export class SocialAuthService {
       destination,
       identity: parsed.identity,
       returnTo: parsed.returnTo,
+      draftId: parsed.draftId,
       pendingCode: pending.code,
     };
   }

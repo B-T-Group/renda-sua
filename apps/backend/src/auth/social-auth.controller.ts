@@ -55,6 +55,7 @@ export class SocialAuthController {
     @Query('referralCode') referralCode: string | undefined,
     @Query('returnTo') returnTo: string | undefined,
     @Query('surface') surface: string | undefined,
+    @Query('draftId') draftId: string | undefined,
     @Req() req: Request,
     @Res() res: Response
   ) {
@@ -73,6 +74,7 @@ export class SocialAuthController {
         referralCode,
         returnTo,
         surface,
+        draftId,
       });
 
     res.cookie(SOCIAL_PKCE_COOKIE_NAME, codeVerifier, {

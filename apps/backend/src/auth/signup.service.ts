@@ -105,6 +105,7 @@ interface SignupStartPayload {
     is_restaurant?: boolean;
     commission_pricing_mode?: CommissionPricingMode;
     operating_hours?: OperatingHours;
+    store_setup_completed?: boolean;
   };
   address?: {
     address_line_1: string;

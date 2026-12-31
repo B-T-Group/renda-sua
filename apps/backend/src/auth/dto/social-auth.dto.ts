@@ -90,6 +90,12 @@ export class NativeSocialAuthDto {
   @IsArray()
   @IsIn(BUSINESS_ACTIVITIES as unknown as string[], { each: true })
   businessActivities?: string[];
+
+  @ApiPropertyOptional({ description: 'Opaque server-side signup draft id' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{16,64}$/)
+  draftId?: string;
 }
 
 export class SocialLinkStartDto {
@@ -142,11 +148,11 @@ export class SocialFinishSignupDto {
   @MinLength(10)
   finishToken!: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(100)
-  firstName!: string;
+  firstName?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -178,6 +184,12 @@ export class SocialFinishSignupDto {
   @ApiProperty()
   @IsBoolean()
   acceptedTerms!: boolean;
+
+  @ApiPropertyOptional({ description: 'Opaque server-side signup draft id' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{16,64}$/)
+  draftId?: string;
 
   @ApiPropertyOptional({
     description:

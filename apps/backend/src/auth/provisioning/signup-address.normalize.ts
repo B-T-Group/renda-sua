@@ -23,6 +23,8 @@ export interface NormalizedSignupAddress {
   commission_pricing_mode?: CommissionPricingMode;
   /** Optional validated operating hours for the first location (implies hours_confirmed = true). */
   operating_hours?: OperatingHours;
+  /** Explicit store_setup_completed flag (false for identity-last business signups). */
+  store_setup_completed?: boolean;
 }
 
 export interface SignupAddressInput {
@@ -37,6 +39,7 @@ export interface SignupAddressInput {
     is_restaurant?: boolean;
     commission_pricing_mode?: CommissionPricingMode;
     operating_hours?: OperatingHours;
+    store_setup_completed?: boolean;
   };
   /** @deprecated legacy mobile / in-flight shape */
   address?: {
@@ -98,6 +101,9 @@ export function normalizeSignupAddress(
         : {}),
       ...(parsedHours && parsedHours.ok
         ? { operating_hours: parsedHours.value }
+        : {}),
+      ...(typeof input.store_location.store_setup_completed === 'boolean'
+        ? { store_setup_completed: input.store_location.store_setup_completed }
         : {}),
     };
   }
