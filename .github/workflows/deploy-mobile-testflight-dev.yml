@@ -47,8 +47,9 @@ jobs:
           cache: 'yarn'
           cache-dependency-path: apps/mobile/yarn.lock
 
+      # EAS reads the dynamic app config, which needs installed dependencies,
+      # including when only submitting an existing build.
       - name: Install dependencies
-        if: ${{ inputs.submit_only != true }}
         run: yarn install --frozen-lockfile
 
       - name: Run tests
@@ -126,5 +127,5 @@ jobs:
             echo "::error::build id must be an EAS build UUID."
             exit 1
           fi
-          eas submit --platform ios --profile testflight-dev --id "$BUILD_ID" --non-interactive \
-            --what-to-test "DEV backend build (dev.api.rendasua.com). For internal testing only. Do NOT submit for App Store review."
+          # EAS supports TestFlight "What to test" text only on the Enterprise plan.
+          eas submit --platform ios --profile testflight-dev --id "$BUILD_ID" --non-interactive --wait
