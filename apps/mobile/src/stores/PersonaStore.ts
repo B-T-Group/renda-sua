@@ -294,6 +294,31 @@ export class PersonaStore {
     }
   }
 
+  /** Wait for the initial persona load before adding a role to a new account. */
+  async waitForReadySession(timeoutMs = 15000): Promise<void> {
+    if (this.loadState === 'idle') void this.ensureSession();
+    const started = Date.now();
+    while (this.loadState === 'loading' && Date.now() - started < timeoutMs) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    }
+    if (
+      this.loadState !== 'ready' ||
+      this.loadError ||
+      !this.hasuraUserId ||
+      this.lastHydratedAuthSub !== this.root.auth.user?.id
+    ) {
+      await this.retryAfterError();
+    }
+    if (
+      this.loadState !== 'ready' ||
+      this.loadError ||
+      !this.hasuraUserId ||
+      this.lastHydratedAuthSub !== this.root.auth.user?.id
+    ) {
+      throw new Error('PERSONA_NOT_READY');
+    }
+  }
+
   async retryAfterError(): Promise<void> {
     this.cancelPendingLoad();
     runInAction(() => {

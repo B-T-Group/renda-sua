@@ -25,6 +25,8 @@ type Props = {
   onSelectAudience: (audience: BrandIntroAudience) => void;
   /** Present when the welcome screen was opened from inside the app. */
   onBack?: () => void;
+  /** Role selection for an account that was just created. */
+  signedIn?: boolean;
 };
 
 /** Phones this short (iPhone SE class) get tighter spacing so nothing scrolls. */
@@ -149,7 +151,7 @@ function WhoSlide({
 }
 
 /** Step 1 of signup: one welcome screen whose cards open the matching flow. */
-export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack }: Props) {
+export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack, signedIn }: Props) {
   const { t, i18n } = useTranslation();
   const isFr = i18n?.language?.toLowerCase().startsWith('fr');
   const { colors, spacing } = useTheme();
@@ -207,7 +209,7 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack }: 
           ) : null}
           <LanguageFlagToggle />
         </View>
-        {!onBack ? (
+        {!onBack && !signedIn ? (
           <Pressable onPress={onLogin} hitSlop={12} accessibilityRole="button" testID="intent-login">
             <Text style={[styles.skip, { color: '#FFFFFF' }]}>
               {t('ftue.brandIntro.logIn', isFr ? 'Se connecter' : 'Log in')}
@@ -216,7 +218,7 @@ export function BrandIntroScreen({ onSkip, onLogin, onSelectAudience, onBack }: 
         ) : null}
       </View>
 
-      {onBack ? (
+      {onBack || signedIn ? (
         <View style={{ paddingBottom: insets.bottom, backgroundColor: colors.surface }} />
       ) : (
         <View

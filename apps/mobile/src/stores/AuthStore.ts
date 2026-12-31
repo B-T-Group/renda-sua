@@ -29,6 +29,11 @@ import { invalidateLocationsCache } from '../utils/locationsListCache';
 import { clearFailedDeliveryReturnCache } from '../utils/failedDeliveryReturnCache';
 import { setPendingBusinessDraft } from '../utils/pendingBusinessDraft';
 import type { PendingBusinessLogin } from '../services/pendingBusinessDraftService';
+import { markSocialAddPhonePrompt } from '../utils/phoneNumberRequiredEvents';
+import type { SocialSignupState } from '../utils/socialSignup';
+
+const SOCIAL_SIGNUP_KEY = '@RendasuaAgent:pendingSocialSignup';
+let socialSignupWrites: Promise<unknown> = Promise.resolve();
 
 const STORAGE_PREFIX = '@RendasuaAgent:';
 const STORAGE_KEYS = {
@@ -93,6 +98,7 @@ export class AuthStore {
   postAuthResumeFollowBusinessId: string | null = null;
   /** Shown once after signup OTP; not persisted. */
   signupWelcomePending = false;
+  socialSignupOnboarding: SocialSignupState | null = null;
   signupWelcomePersona: 'client' | 'agent' | 'business' | null = null;
   /** After welcome: show campaign credit screens when grants exist. */
   signupCreditsPending = false;
@@ -141,6 +147,35 @@ export class AuthStore {
   setSignupWelcomePersona(persona: 'client' | 'agent' | 'business'): void {
     this.signupWelcomePersona = persona;
     this.persistSignupWelcome();
+  }
+
+  get hasSocialSignupOnboarding(): boolean {
+    return Boolean(
+      this.isAuthenticated &&
+        this.socialSignupOnboarding &&
+        this.socialSignupOnboarding.userId === this.user?.id
+    );
+  }
+
+  private setSocialSignupOnboarding(value: SocialSignupState | null): void {
+    const previous = this.socialSignupOnboarding;
+    this.socialSignupOnboarding = value;
+    if (!previous && !value) return;
+    const serialized = value ? JSON.stringify(value) : null;
+    socialSignupWrites = socialSignupWrites
+      .then(() =>
+        serialized
+          ? AsyncStorage.setItem(SOCIAL_SIGNUP_KEY, serialized)
+          : AsyncStorage.removeItem(SOCIAL_SIGNUP_KEY)
+      )
+      .catch(() => {});
+  }
+
+  completeSocialSignupOnboarding(): void {
+    if (!this.hasSocialSignupOnboarding) return;
+    const prompt = this.socialSignupOnboarding?.promptAddPhone;
+    this.setSocialSignupOnboarding(null);
+    if (prompt) markSocialAddPhonePrompt();
   }
 
   dismissSignupWelcome(): void {
@@ -385,10 +420,14 @@ export class AuthStore {
     user: User,
     tokens: AuthTokens,
     draftLogin: PendingBusinessLogin = { kind: 'manual' },
-    social = false
+    social = false,
+    socialOnboarding?: Omit<SocialSignupState, 'userId'>
   ): Promise<void> {
     setPendingBusinessDraft(null);
     runInAction(() => {
+      this.setSocialSignupOnboarding(
+        socialOnboarding ? { ...socialOnboarding, userId: user.id } : null
+      );
       this.user = user;
       this.tokens = tokens;
       this.isAuthenticated = true;
@@ -442,6 +481,7 @@ export class AuthStore {
   async establishSession(user: User, tokens: AuthTokens): Promise<void> {
     const wasAuthenticated = this.isAuthenticated;
     setPendingBusinessDraft(null);
+    runInAction(() => this.setSocialSignupOnboarding(null));
     runInAction(() => {
       this.user = user;
       this.tokens = tokens;
@@ -473,6 +513,7 @@ export class AuthStore {
 
   async clearSessionOnly(): Promise<void> {
     setPendingBusinessDraft(null);
+    runInAction(() => this.setSocialSignupOnboarding(null));
     clearDashboardDataCache();
     invalidateLocationsCache();
     clearFailedDeliveryReturnCache();
@@ -609,6 +650,7 @@ export class AuthStore {
     pendingBusinessName?: string;
     fromLogin?: boolean;
     isNewAccount?: boolean;
+    socialOnboarding?: Omit<SocialSignupState, 'userId'>;
   }): Promise<boolean> {
     const raw = input.user ?? {};
     let sub =
@@ -671,7 +713,8 @@ export class AuthStore {
             fromLogin: input.fromLogin,
             isNewAccount: input.isNewAccount,
           },
-      true
+      true,
+      input.socialOnboarding
     );
     return true;
   }
@@ -977,6 +1020,23 @@ export class AuthStore {
         return;
       }
 
+      try {
+        const savedSocialSignup = await AsyncStorage.getItem(SOCIAL_SIGNUP_KEY);
+        const parsed = savedSocialSignup
+          ? (JSON.parse(savedSocialSignup) as SocialSignupState)
+          : null;
+        runInAction(() => {
+          this.socialSignupOnboarding =
+            parsed && parsed.userId && typeof parsed.country === 'string'
+              ? parsed
+              : null;
+        });
+      } catch {
+        runInAction(() => {
+          this.socialSignupOnboarding = null;
+        });
+      }
+
       const profilePhotoUri = await AsyncStorage.getItem(STORAGE_KEYS.profilePhotoUri);
 
       const user = JSON.parse(userData) as User;
@@ -1061,6 +1121,7 @@ export class AuthStore {
   }
 
   reset(): void {
+    this.setSocialSignupOnboarding(null);
     this.isAuthenticated = false;
     this.isLoading = false;
     this.user = null;
