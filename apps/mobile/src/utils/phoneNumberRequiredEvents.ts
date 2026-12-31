@@ -2,8 +2,21 @@ type Listener = (action: 'purchase' | 'withdrawal') => void;
 
 const listeners = new Set<Listener>();
 
+const inlineCheckoutHandlers = new Set<() => void>();
+
+export function registerInlineCheckoutPhone(handler: () => void): () => void {
+  inlineCheckoutHandlers.add(handler);
+  return () => {
+    inlineCheckoutHandlers.delete(handler);
+  };
+}
+
 export function emitPhoneNumberRequired(action?: string): void {
   const next = action === 'withdrawal' ? 'withdrawal' : 'purchase';
+  if (next === 'purchase' && inlineCheckoutHandlers.size > 0) {
+    Array.from(inlineCheckoutHandlers).forEach((handler) => handler());
+    return;
+  }
   listeners.forEach((listener) => listener(next));
 }
 

@@ -99,6 +99,7 @@ export interface CheckoutPreflightBlocker {
 export interface CheckoutPreflightResult {
   tax_notice?: CheckoutPreflightTaxNotice;
   checkout_method?: 'STRIPE' | 'MOBILE_MONEY';
+  can_pay_with_wallet?: boolean | null;
   can_proceed?: boolean;
   /** The cart has alcohol: the buyer must confirm they are of legal drinking age. */
   requires_age_confirmation?: boolean;

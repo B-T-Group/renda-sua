@@ -75,6 +75,7 @@ const CountryPhoneNumberInput: React.FC<CountryPhoneNumberInputProps> = ({
             const digits = String(e.target.value || '').replace(/\D/g, '');
             onNationalNumberChange(digits);
           }}
+          type="tel"
           autoComplete="tel-national"
           disabled={disabled}
           error={nationalNumber.length > 0 && !isPhoneValid}
