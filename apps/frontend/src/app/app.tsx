@@ -1,3 +1,4 @@
+import BusinessOnboardingPage from '../components/pages/BusinessOnboardingPage';
 import RestaurantPromptHost from '../components/business/restaurant-prompt/RestaurantPromptHost';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { AssistantChatProvider } from '../contexts/AssistantChatContext';
@@ -119,7 +120,7 @@ function App() {
   // Marketing host: always the guest homepage chrome, the session is not read.
   const isHomePage =
     location.pathname === '/' && (hostRole === 'marketing' || !isAuthenticated);
-  const isSignupPage = location.pathname === '/signup';
+  const isSignupPage = location.pathname === '/signup' || location.pathname === '/onboarding/business';
   // Standalone print page: no site chrome, so nothing covers the poster or its QR.
   const isStorePosterPage = isStorePosterRoute(location.pathname);
 
@@ -305,6 +306,14 @@ function App() {
             <Route path="/auth/otp" element={<LazyPages.OtpAuthPage />} />
             <Route path="/auth/social-result" element={<SocialAuthResultPage />} />
             <Route path="/signup" element={<LazyPages.SignupPage />} />
+            <Route
+              path="/onboarding/business"
+              element={
+                <ProtectedRoute>
+                  <BusinessOnboardingPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/invite/:token"
               element={<LazyPages.InviteAcceptPage />}

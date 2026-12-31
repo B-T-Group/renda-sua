@@ -10,7 +10,7 @@ import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Skeleton, 
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useAiReadyCleanupCards } from '../../hooks/useAiReadyCleanupCards';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
@@ -57,6 +57,7 @@ import {
   fetchStoreSetupStatus,
   type StoreSetupStatus,
 } from '../../utils/signupDraftApi';
+import { fetchBusinessOnboardingStatus } from '../../utils/signupDraftApi';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
 import { BusinessSellingTipsCard } from '../business/home/BusinessSellingTipsCard';
@@ -93,25 +94,59 @@ import { BrandHero, onDarkContainedSx, onDarkOutlinedSx } from '../common/BrandH
  * used to stack below moved to To-do (/business/dashboard/todo) unchanged.
  */
 const BusinessDashboard: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [welcomeBackBanner, setWelcomeBackBanner] = useState(
+    () => searchParams.get('welcome_back') === '1'
+  );
   const { profile, loading: profileLoading } = useUserProfileContext();
   const businessId = profile?.business?.id;
   const apiClient = useApiClient();
   const [storeSetupStatus, setStoreSetupStatus] = useState<StoreSetupStatus | null>(null);
   const [finishStoreOpen, setFinishStoreOpen] = useState(false);
   useEffect(() => {
+    if (searchParams.get('welcome_back') === '1') {
+      setWelcomeBackBanner(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('welcome_back');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  useEffect(() => {
     if (!businessId) return;
     let active = true;
     void fetchStoreSetupStatus(apiClient)
-      .then((res) => {
-        if (active) setStoreSetupStatus(res);
+      .then(async (res) => {
+        if (!active) return;
+        setStoreSetupStatus(res);
+        if (res?.missingLocation) {
+          const onboarding = await fetchBusinessOnboardingStatus(apiClient).catch(() => null);
+          if (active && onboarding?.onboardingRequired) {
+            navigate('/onboarding/business', { replace: true });
+            return;
+          }
+        }
+        if (
+          active &&
+          searchParams.get('open_setup') === '1' &&
+          res &&
+          !res.completed &&
+          !res.missingLocation
+        ) {
+          setFinishStoreOpen(true);
+          const next = new URLSearchParams(searchParams);
+          next.delete('open_setup');
+          setSearchParams(next, { replace: true });
+        }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [apiClient, businessId]);
+  }, [apiClient, businessId, navigate, searchParams, setSearchParams]);
   const {
     aggregates,
     loading: aggregatesLoading,
@@ -438,7 +473,7 @@ const BusinessDashboard: React.FC = () => {
     return (
       <Container maxWidth="sm" sx={{ mt: 4, mb: 4, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress />
-      {storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupDialog open={finishStoreOpen} status={storeSetupStatus} onClose={() => setFinishStoreOpen(false)} onCompleted={() => { setFinishStoreOpen(false); setStoreSetupStatus((prev) => (prev ? { ...prev, completed: true } : prev)); }} />) : null}</Container>
+      </Container>
     );
   }
   if (!profile?.business) {
@@ -699,12 +734,23 @@ const BusinessDashboard: React.FC = () => {
         </>
       ) : null}
 
+      {welcomeBackBanner ? (
+        <Alert
+          severity="info"
+          onClose={() => setWelcomeBackBanner(false)}
+          sx={{ mb: 2, borderRadius: 2 }}
+          data-testid="welcome-back-banner"
+        >
+          {isFr ? 'Bon retour !' : 'Welcome back!'}
+        </Alert>
+      ) : null}
+
       {wide ? (
         <Box
           data-testid="home-two-column"
           sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: 2, alignItems: 'start' }}
         >
-          <Box sx={{ minWidth: 0 }}>{storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} />) : null}{tabViews}</Box>
+          <Box sx={{ minWidth: 0 }}>{storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} onAddAddress={() => navigate('/onboarding/business')} />) : null}{tabViews}</Box>
           <Box data-testid="home-side-column" sx={{ minWidth: 0 }}>
             {firstLoad ? (
               <BusinessHomeSideSkeleton testId="home-side-loading" />
@@ -715,7 +761,7 @@ const BusinessDashboard: React.FC = () => {
         </Box>
       ) : (
         <>
-          {storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} />) : null}{!firstLoad && boostNudge ? boostNode : null}
+          {storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} onAddAddress={() => navigate('/onboarding/business')} />) : null}{!firstLoad && boostNudge ? boostNode : null}
           {tabViews}
           {!firstLoad ? (
             <>
@@ -760,6 +806,17 @@ const BusinessDashboard: React.FC = () => {
         onClose={() => setSwitchOpen(false)}
         onSave={(next) => void handleSwitch(next)}
       />
+      {storeSetupStatus && !storeSetupStatus.completed && !storeSetupStatus.missingLocation ? (
+        <FinishStoreSetupDialog
+          open={finishStoreOpen}
+          status={storeSetupStatus}
+          onClose={() => setFinishStoreOpen(false)}
+          onCompleted={() => {
+            setFinishStoreOpen(false);
+            setStoreSetupStatus((prev) => (prev ? { ...prev, completed: true } : prev));
+          }}
+        />
+      ) : null}
     </Container>
   );
 };
