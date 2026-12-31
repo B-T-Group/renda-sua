@@ -105,7 +105,7 @@ describe('signup country and consent', () => {
     await i18n.changeLanguage('en');
   });
   const shopper = () => (
-    <PreSignupFlowScreen role="client" onBackToChooser={jest.fn()} onEmailPhone={jest.fn()} onLogin={jest.fn()} />
+    <PreSignupFlowScreen role="client" onBackToChooser={jest.fn()} onLogin={jest.fn()} />
   );
 
   it('leaves an unsupported device country empty and lets the user search', async () => {
@@ -126,14 +126,14 @@ describe('signup country and consent', () => {
 
   it.each(['client', 'business', 'agent'] as const)('preselects the device country for %s', async (role) => {
     mockRegion = 'CA';
-    await wrap(<PreSignupFlowScreen role={role} initialStage={role === 'business' ? 'businessName' : undefined} onBackToChooser={jest.fn()} onEmailPhone={jest.fn()} onLogin={jest.fn()} />);
+    await wrap(<PreSignupFlowScreen role={role} onBackToChooser={jest.fn()} onLogin={jest.fn()} />);
     expect(screen.getByText('Canada')).toBeTruthy();
   });
 
   it('opens legal pages and continues without a checkbox', async () => {
     mockRegion = 'CM';
-    const onEmailPhone = jest.fn();
-    await wrap(<PreSignupFlowScreen role="client" onBackToChooser={jest.fn()} onEmailPhone={onEmailPhone} onLogin={jest.fn()} />);
+
+    await wrap(<PreSignupFlowScreen role="client" onBackToChooser={jest.fn()} onLogin={jest.fn()} />);
     await fireEvent.press(screen.getByTestId('signup-consent-terms'));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('https://rendasua.com/terms');
     await fireEvent.press(screen.getByTestId('signup-consent-privacy'));

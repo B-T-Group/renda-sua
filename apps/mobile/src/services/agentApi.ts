@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../utils/signupLanguage';
 /**
  * Appels API côté agent – utilise apiClient (fetch + Bearer).
  * Tous les chemins sont relatifs à la base API (ex: /api).
@@ -877,7 +878,7 @@ export type AddPersonaResponse = {
 const users = {
   /** Complète le profil en base (à appeler après Auth0 signup + login, avec token). */
   createUser: (payload: CreateUserPayload): Promise<CreateUserResponse> =>
-    api.post<CreateUserResponse>('/users', payload),
+    api.post<CreateUserResponse>('/users', { ...payload, ...activeSignupLanguage() }),
 
   /** Utilisateur courant (personas, agent, etc.). */
   getMe: (): Promise<MeResponse> => api.get<MeResponse>('/users/me'),

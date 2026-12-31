@@ -9,13 +9,11 @@ import BusinessOnboardingScreen from '../screens/shared/onboarding/BusinessOnboa
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
 import SocialSignupRoleScreen from '../screens/shared/onboarding/SocialSignupRoleScreen';
+import AgentOnboardingScreen from '../screens/shared/onboarding/AgentOnboardingScreen';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
 import {
   PreSignupFlowScreen,
-  mainInterestForActivities,
-  restaurantAnswerForActivities,
-  type PresignupResult,
   type PresignupRole,
 } from '../screens/shared/onboarding/PreSignupFlowScreen';
 import { PersonalizeScreen } from '../screens/shared/onboarding/PersonalizeScreen';
@@ -152,29 +150,6 @@ function AppNavigatorContent() {
   if (!auth.isAuthenticated) {
     if (presignupRole && !guestLaunch) {
       const role = presignupRole.role;
-      const openSignup = (r: PresignupResult) => {
-        const restaurant = restaurantAnswerForActivities(r.activities);
-        setPresignupRole(null);
-        setChooserAgain(false);
-        setGuestLaunch({
-          preferBrowse: false,
-          initialAuthRoute: 'Signup',
-          initialSignupParams: {
-            preselectedPersona: r.role,
-            ...(r.role === 'business'
-              ? {
-                  preselectedMainInterest:
-                    mainInterestForActivities(r.activities) === 'rent_items'
-                      ? ('rent_items' as const)
-                      : ('sell_items' as const),
-                  ...(restaurant === true ? { preselectedRestaurant: true } : {}),
-                }
-              : {}),
-            presignup: r,
-            source: 'onboarding',
-          },
-        });
-      };
       return (
         <PreSignupFlowScreen
           key={'presignup-' + role + (presignupRole.stage ?? '')}
@@ -185,7 +160,6 @@ function AppNavigatorContent() {
             setPresignupRole(null);
             setChooserAgain(true);
           }}
-          onEmailPhone={openSignup}
           onLogin={() => {
             setPresignupRole(null);
             setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
@@ -262,7 +236,11 @@ function AppNavigatorContent() {
 
   const mainContent = (() => {
     if (auth.hasSocialSignupOnboarding) {
-      return <SocialSignupRoleScreen />;
+      return auth.socialSignupOnboarding?.agentOnboarding ? (
+        <AgentOnboardingScreen />
+      ) : (
+        <SocialSignupRoleScreen />
+      );
     }
     if (auth.businessOnboardingPending) {
       return <BusinessOnboardingScreen />;

@@ -1,3 +1,4 @@
+import { isoToFlagEmoji } from '../../../types/market';
 import { ArrowBack, ArrowForward, Check } from '@mui/icons-material';
 import DirectionsBikeOutlined from '@mui/icons-material/DirectionsBikeOutlined';
 import EmailOutlined from '@mui/icons-material/EmailOutlined';
@@ -284,8 +285,14 @@ export const PreSignupFlow: React.FC<Props> = ({
 
   const progress = useMemo(() => {
     if (stage === 'role') return { step: 1, total: 1 };
-    return { step: 2, total: 2 };
-  }, [stage]);
+    if (seller) {
+      const step =
+        stage === 'activities' ? 2 : stage === 'businessName' ? 3 : stage === 'storeAddress' ? 4 : 1;
+      return { step, total: 4 };
+    }
+    if (agent) return { step: stage === 'agentFocus' ? 2 : 1, total: 2 };
+    return { step: 1, total: 1 };
+  }, [stage, seller, agent]);
 
   const selectRole = (role: PresignupRole) => {
     setShowResume(false);
@@ -600,6 +607,9 @@ export const PreSignupFlow: React.FC<Props> = ({
       >
         {COUNTRIES.map((c) => (
           <MenuItem key={c.code} value={c.code}>
+            <Box component="span" aria-hidden="true" sx={{ mr: 1 }}>
+              {isoToFlagEmoji(c.code)}
+            </Box>
             {isFr ? c.labelFr : c.labelEn}
           </MenuItem>
         ))}

@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../utils/signupLanguage';
 import { getApiUrl } from '../config/auth0';
 import { api } from './apiClient';
 import storage from './storage/StorageService';
@@ -265,7 +266,7 @@ export function completeManualSignupDraftMobile(input: {
   id_token?: string;
   expires_in?: number;
 }> {
-  return postPublicJson('/auth/signup/complete-draft', input);
+  return postPublicJson('/auth/signup/complete-draft', { ...input, ...activeSignupLanguage() });
 }
 
 export async function fetchMobileStoreSetupStatus(): Promise<MobileStoreSetupStatus | null> {

@@ -2,7 +2,6 @@ import type { SignupParams } from '../../navigation/types';
 import type { BusinessActivity, PresignupRole } from './onboarding/PreSignupFlowScreen';
 
 export type SignupEntryStart =
-  | { kind: 'manual' }
   | { kind: 'chooser' }
   | {
       kind: 'presignup';
@@ -17,7 +16,6 @@ export type SignupEntryStart =
  * Business details are collected after authentication in BusinessOnboardingScreen.
  */
 export function resolveSignupEntry(params: SignupParams | undefined): SignupEntryStart {
-  if (params?.presignup) return { kind: 'manual' };
   const persona = params?.preselectedPersona;
   if (!persona) return { kind: 'chooser' };
   if (persona !== 'business') return { kind: 'presignup', role: persona, stage: 'account' };

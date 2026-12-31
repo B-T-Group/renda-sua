@@ -44,6 +44,9 @@ export function AgentEarnChoice({ saving, error, onContinue }: Props) {
           gap: spacing.sm,
         }}
       >
+        <Text style={{ color: colors.text.secondary, fontWeight: '600', textAlign: 'right' }}>
+          {t('presignup.stepOf', 'Step {{current}} of {{total}}', { current: 2, total: 2 })}
+        </Text>
         <Text
           variant="headlineSmall"
           style={[styles.title, { color: colors.text.primary }]}

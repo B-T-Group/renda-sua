@@ -98,21 +98,10 @@ export type SocialSignupState = {
   country: string;
   referralCode?: string;
   promptAddPhone?: boolean;
-};
-
-export type SocialRoleDetails = {
-  role: 'business' | 'agent';
-  country: string;
-  activities: Array<'store' | 'restaurant' | 'rentals'>;
-  businessName: string;
-  referralCode: string;
-  agentFocus?: 'delivery' | 'commercial' | 'both';
-  storeLocation?: {
-    street: string;
-    city: string;
-    region: string;
-    postal_code?: string;
-    latitude?: number;
-    longitude?: number;
+  /** Saved progress for the authenticated agent onboarding screen. */
+  agentOnboarding?: {
+    focus?: 'delivery' | 'commercial' | 'both';
+    referralCode?: string;
+    enrolled?: boolean;
   };
 };

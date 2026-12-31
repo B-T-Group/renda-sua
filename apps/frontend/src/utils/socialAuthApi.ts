@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from './signupLanguage';
 import { environment } from '../config/environment';
 
 export type SocialProvider = 'google' | 'apple';
@@ -49,6 +50,8 @@ export function buildWebSocialStartUrl(input: {
   if (input.returnTo) params.set('returnTo', input.returnTo);
   if (input.surface) params.set('surface', input.surface);
   if (input.draftId) params.set('draftId', input.draftId);
+  const language = activeSignupLanguage().preferred_language;
+  if (language) params.set('preferred_language', language);
   return `${base}/auth/social/start?${params.toString()}`;
 }
 

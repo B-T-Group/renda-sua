@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../../../utils/signupLanguage';
 import {
   Alert,
   Box,
@@ -227,6 +228,7 @@ export const SignupWizard: React.FC<{ onBackToAccount?: () => void }> = ({
       const { data } = await apiClient.post<SignupAttemptStartResponse>(
         '/auth/signup/start',
         {
+          ...activeSignupLanguage(),
           ...payload,
           verification_channel: useSms ? 'sms' : 'email',
           ...getMetaBrowserContext(),
