@@ -1,6 +1,8 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
+  HttpException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -58,7 +60,7 @@ export class AdminAuthGuard implements CanActivate {
           access.permissions.includes(p)
         );
         if (!roleOk && !permOk) {
-          throw new UnauthorizedException(
+          throw new ForbiddenException(
             'Access denied. Required privileges missing.'
           );
         }
@@ -71,7 +73,7 @@ export class AdminAuthGuard implements CanActivate {
       if (!isAdmin) {
         const access = await this.rbacService.getEffectiveAccess(user.id);
         if (!access.roles.length && !access.permissions.length) {
-          throw new UnauthorizedException(
+          throw new ForbiddenException(
             'Access denied. Admin privileges required.'
           );
         }
@@ -82,6 +84,18 @@ export class AdminAuthGuard implements CanActivate {
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;
+      }
+      // Authorization failures must not look like an invalid session.
+      if (error instanceof HttpException && error.getStatus() === 403) {
+        throw error;
+      }
+      if (
+        error instanceof HttpException &&
+        error.getStatus() === 400 &&
+        error.message ===
+          'Active persona does not match an enabled profile for this account'
+      ) {
+        throw new ForbiddenException(error.message);
       }
       throw new UnauthorizedException('Authentication failed');
     }

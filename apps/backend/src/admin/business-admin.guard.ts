@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  HttpException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -38,7 +39,17 @@ export class BusinessAdminGuard implements CanActivate {
       (context.switchToHttp().getRequest() as { user?: unknown }).user = user;
       return true;
     } catch (error) {
-      if (error instanceof ForbiddenException) throw error;
+      if (error instanceof HttpException && error.getStatus() === 403) {
+        throw error;
+      }
+      if (
+        error instanceof HttpException &&
+        error.getStatus() === 400 &&
+        error.message ===
+          'Active persona does not match an enabled profile for this account'
+      ) {
+        throw new ForbiddenException(error.message);
+      }
       if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Unauthorized');
     }
