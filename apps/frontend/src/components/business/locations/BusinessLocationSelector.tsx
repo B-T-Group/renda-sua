@@ -3,7 +3,6 @@ import {
   Box,
   Chip,
   FormControl,
-  InputLabel,
   MenuItem,
   Select,
   Typography,
@@ -67,21 +66,22 @@ export default function BusinessLocationSelector({
       disabled={disabled || locations.length < 2}
       sx={{ mb: 2 }}
     >
-      <InputLabel id={id + '-label'} shrink>
+      <Typography
+        id={id + '-label'}
+        variant="caption"
+        color="text.secondary"
+        component="label"
+        htmlFor={id}
+        sx={{ mb: 0.5 }}
+      >
         {locations.length > 1
           ? t('locationPicker.change', 'Switch location')
           : t('locationPicker.label', 'Location')}
-      </InputLabel>
+      </Typography>
       <Select
         labelId={id + '-label'}
         id={id}
         value={locations.some((l) => l.id === value) ? value : ''}
-        notched
-        label={
-          locations.length > 1
-            ? t('locationPicker.change', 'Switch location')
-            : t('locationPicker.label', 'Location')
-        }
         IconComponent={ExpandMoreIcon}
         onChange={(e) => {
           if (e.target.value && e.target.value !== value)

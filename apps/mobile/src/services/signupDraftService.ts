@@ -43,6 +43,7 @@ export interface MobileStoreSetupLocationSummary {
   needsRestaurantChoice: boolean;
   commissionPricingMode: CommissionPricingMode;
   hoursConfirmed: boolean;
+  country?: string | null;
 }
 
 export interface MobileStoreSetupStatus {

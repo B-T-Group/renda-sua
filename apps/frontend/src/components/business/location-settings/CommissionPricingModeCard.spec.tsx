@@ -25,8 +25,17 @@ jest.mock('notistack', () => ({
   useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar }),
 }));
 
-jest.mock('../../../hooks/useCommissionPercent', () => ({
-  useCommissionPercent: () => 7,
+jest.mock('../../../hooks/usePublicBusinessPricing', () => ({
+  usePublicBusinessPricing: (country?: string | null) => ({
+    pricing: {
+      countryCode: country || 'CM',
+      itemCommissionPercent: country === 'CA' ? 12 : 7,
+      restaurantCommissionPercent: 5,
+    },
+    loading: false,
+    error: null,
+    refetch: jest.fn(),
+  }),
 }));
 
 function makeLocation(overrides: Partial<BusinessLocation> = {}): BusinessLocation {
@@ -86,6 +95,28 @@ describe('CommissionPricingModeCard', () => {
       'Commission pricing model updated for this location.',
       { variant: 'success' }
     );
+  });
+
+  it.each([
+    ['CM', false, 'The client sees 10,700 FCFA.'],
+    ['CM', true, 'The client sees 10,500 FCFA.'],
+    ['CA', false, 'The client sees 112 CAD.'],
+  ])('shows the example for country %s and restaurant %s', (country, restaurant, text) => {
+    const base = makeLocation();
+    render(
+      <CommissionPricingModeCard
+        location={{
+          ...base,
+          address: { ...base.address, country: country as string },
+          is_restaurant: restaurant as boolean,
+        }}
+        isOwnBusiness
+        updateLocation={jest.fn()}
+      />
+    );
+    expect(
+      screen.getByTestId('commission-example-added_to_price').textContent?.replace(/\u00a0/g, ' ')
+    ).toContain(text);
   });
 
   it('is read-only for non-owners (delegates/managers) with no save button', () => {

@@ -5,6 +5,20 @@ import { BusinessLocation } from '../../../hooks/useBusinessLocations';
 import GettingPaidSection from './GettingPaidSection';
 import { LocationSectionActions } from './sectionTypes';
 
+
+jest.mock('../../../hooks/usePublicBusinessPricing', () => ({
+  usePublicBusinessPricing: (country?: string | null) => ({
+    pricing: {
+      countryCode: country || 'CM',
+      itemCommissionPercent: country === 'CA' ? 12 : 7,
+      restaurantCommissionPercent: 5,
+    },
+    loading: false,
+    error: null,
+    refetch: jest.fn(),
+  }),
+}));
+
 const mockEnqueueSnackbar = jest.fn();
 
 jest.mock('react-i18next', () => ({

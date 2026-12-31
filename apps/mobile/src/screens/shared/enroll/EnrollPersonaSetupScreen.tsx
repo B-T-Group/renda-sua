@@ -484,6 +484,7 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
 
         {targetPersona === 'business' && businessStep === 'commissionModel' ? (
           <CommissionModelSetupStep
+            countryCode={userCountry}
             value={commissionPricingMode}
             onChange={setCommissionPricingMode}
             isRestaurant={isRestaurant === true}

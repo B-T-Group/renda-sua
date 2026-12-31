@@ -51,6 +51,8 @@ export function BusinessLocationEditView({ form, navigation }: { form: Form; nav
       {showMomo ? <PayoutOption form={form} /> : null}
       {showMomo ? <PayOption form={form} onToggle={setPayOpen} /> : null}
       <CommissionPricingModeOption
+        country={form.location?.address?.country || form.addressForm.country || form.primaryCountry}
+        isRestaurant={form.location?.is_restaurant === true}
         mode={form.commissionPricingMode}
         canEdit={form.canEditCommissionPricingMode}
         saving={form.saving}
