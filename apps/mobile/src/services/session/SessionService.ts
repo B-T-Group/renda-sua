@@ -65,6 +65,7 @@ export class SessionService {
     user: User;
     tokens: AuthTokens;
     persona?: SavedAccountPersona;
+    social?: boolean;
   }): Promise<{ account: SavedAccount; shouldPromptBiometrics: boolean }> {
     const { auth, persona } = this.store;
     const activePersona =
@@ -82,7 +83,11 @@ export class SessionService {
     });
     await SavedAccountService.setActiveSavedAccountId(account.id);
     auth.setActiveSavedAccountId(account.id);
-    await Auth0DirectService.markPasswordIssuingClient();
+    if (params.social) {
+      await Auth0DirectService.markSocialIssuingClient();
+    } else {
+      await Auth0DirectService.markPasswordIssuingClient();
+    }
     await this.maybePromptBiometrics(account);
     syncExpoPushTokenWithBackend();
     return {
