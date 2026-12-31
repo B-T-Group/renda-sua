@@ -49,6 +49,7 @@ describe('web welcome story and consent', () => {
 
   it('rotates every four seconds and leaves role cards immediately available', () => {
     const onSelect = renderIntro();
+    expect(screen.queryByTestId('brand-intro-logo')).toBeNull();
     expect(active()).toBe(0);
     fireEvent.click(screen.getByTestId('brand-intro-row-shopper'));
     expect(onSelect).toHaveBeenCalledWith('shopper');
