@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   AppState,
-  Image,
   Modal,
   PanResponder,
   Pressable,
@@ -27,8 +26,6 @@ import {
 import { OnboardingMarketplaceIllustration } from '../illustrations/OnboardingMarketplaceIllustration';
 import { OnboardingPaymentsIllustration } from '../illustrations/OnboardingPaymentsIllustration';
 import { OnboardingMerchantIllustration } from '../illustrations/OnboardingMerchantIllustration';
-
-const logoAsset = require('../../../assets/rendasua.png');
 
 function Art({ id, size }: { id: WelcomeStoryId; size: number }) {
   const Illustration =
@@ -175,16 +172,6 @@ export function WelcomeStoryCarousel({
         </Animated.View>
       </View>
       <View style={styles.controls}>
-        <Image
-          source={
-            typeof logoAsset === 'string' ? { uri: logoAsset } : logoAsset
-          }
-          style={styles.logo}
-          resizeMode="contain"
-          accessibilityLabel="Rendasua"
-          accessibilityRole="image"
-          testID="brand-intro-logo"
-        />
         <View style={styles.dots}>
           {WELCOME_STORY_IDS.map((id, i) => (
             <Pressable
@@ -339,7 +326,6 @@ const styles = StyleSheet.create({
     minHeight: 32,
     gap: 10,
   },
-  logo: { width: 28, height: 28, borderRadius: 7 },
   dots: { flexDirection: 'row', alignItems: 'center' },
   dotTouch: { paddingHorizontal: 3, paddingVertical: 8 },
   dot: { height: 7, borderRadius: 4 },

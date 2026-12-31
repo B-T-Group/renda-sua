@@ -16,8 +16,12 @@ import { launchSplashTiming } from '../../utils/launchSplashTiming';
 
 const logoAsset = require('../../../assets/rendasua.png');
 
-// Mirrors the existing native splash in app.json so the first frame matches it.
-const NATIVE_SPLASH_BACKGROUND = '#FAF9F7';
+// Existing installed builds still have the light native splash. The blue native
+// splash in app.json applies to the next native build.
+const LEGACY_NATIVE_SPLASH_BACKGROUND = '#FAF9F7';
+// Same blue as the welcome screen header.
+const BRAND_BLUE = '#0A4FB5';
+const FINAL_LOGO_SCALE = 0.6;
 
 let shownThisLaunch = false;
 
@@ -67,8 +71,8 @@ export function LaunchSplashOverlay({
     if (!visible || reduced !== false) return;
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration: 450,
-      easing: Easing.out(Easing.cubic),
+      duration: 300,
+      easing: Easing.inOut(Easing.cubic),
       useNativeDriver: true,
     });
     animation.start();
@@ -110,10 +114,12 @@ export function LaunchSplashOverlay({
 
   const android = Platform.OS === 'android';
   const logoSize = android ? 200 : Math.min(width, height);
-  const scale = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 0.92],
-  });
+  const scale = reduced
+    ? FINAL_LOGO_SCALE
+    : progress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, FINAL_LOGO_SCALE],
+      });
 
   return (
     <Animated.View
@@ -121,6 +127,11 @@ export function LaunchSplashOverlay({
       accessibilityViewIsModal
       style={[styles.overlay, { opacity }]}
     >
+      <Animated.View
+        pointerEvents="none"
+        testID="launch-splash-brand-background"
+        style={[styles.brandBackground, { opacity: reduced ? 1 : progress }]}
+      />
       <Animated.View
         style={[
           android
@@ -145,7 +156,7 @@ export function LaunchSplashOverlay({
           pointerEvents="none"
           style={[
             styles.taglineWrap,
-            { top: Math.min(height / 2 + logoSize / 2 + 12, height - 100) },
+            { top: Math.min(height / 2 + (logoSize * FINAL_LOGO_SCALE) / 2 + 28, height - 100) },
           ]}
         >
           <Animated.View style={{ opacity: reduced ? 1 : progress }}>
@@ -162,12 +173,13 @@ export function LaunchSplashOverlay({
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: NATIVE_SPLASH_BACKGROUND,
+    backgroundColor: LEGACY_NATIVE_SPLASH_BACKGROUND,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10000,
     elevation: 10000,
   },
+  brandBackground: { ...StyleSheet.absoluteFillObject, backgroundColor: BRAND_BLUE },
   logo: { width: '100%', height: '100%' },
   taglineWrap: {
     position: 'absolute',
@@ -176,7 +188,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   tagline: {
-    color: '#0A4FB5',
+    color: '#FFFFFF',
     fontSize: 20,
     fontWeight: '600',
     textAlign: 'center',

@@ -92,7 +92,7 @@ describe('welcome story carousel', () => {
     await wrap(ui(onSelect));
     await fireEvent.press(screen.getByTestId('brand-intro-row-business'));
     expect(onSelect).toHaveBeenCalledWith('business');
-    expect(screen.getByTestId('brand-intro-logo')).toBeTruthy();
+    expect(screen.queryByTestId('brand-intro-logo')).toBeNull();
     expect(screen.getByTestId('intent-login')).toBeTruthy();
     expect(selected(0)).toBe(true);
     await act(async () => { jest.advanceTimersByTime(4000); });
