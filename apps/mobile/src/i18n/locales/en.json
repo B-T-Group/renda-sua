@@ -7217,6 +7217,9 @@
     }
   },
   "auth": {
+    "newToRendasua": "New to Rendasua?",
+    "createAccountLink": "Create an account",
+    "welcomeBack": "Welcome back",
     "login": "Login",
     "loginSubtitle": "Enter your phone number and we’ll send you a code.",
     "loginSubtitlePhone": "Enter your phone number and we’ll send you a code.",
