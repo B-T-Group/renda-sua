@@ -9,9 +9,9 @@
     "userInterfaceStyle": "light",
     "icon": "./assets/rendasua.png",
     "splash": {
-      "image": "./assets/rendasua.png",
+      "image": "./assets/rendasua-splash-tile.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FAF9F7"
+      "backgroundColor": "#0A4FB5"
     },
     "updates": {
       "enabled": true,

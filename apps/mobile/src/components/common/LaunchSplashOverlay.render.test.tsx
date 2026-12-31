@@ -1,5 +1,6 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import appConfig from '../../../app.json';
 import { act, cleanup, render, screen } from '@testing-library/react-native';
 import {
   LaunchSplashOverlay,
@@ -57,5 +58,15 @@ describe('launch splash overlay', () => {
     await render(<LaunchSplashOverlay ready />);
     await advance(320);
     expect(screen.queryByTestId('launch-splash')).toBeNull();
+  });
+  it('uses the welcome header blue and a white tagline', async () => {
+    await render(<LaunchSplashOverlay ready />);
+    await advance(350);
+    const background = StyleSheet.flatten(screen.getByTestId('launch-splash-brand-background').props.style);
+    expect(background.backgroundColor).toBe('#0A4FB5');
+    const tagline = StyleSheet.flatten(screen.getByTestId('launch-splash-tagline').props.style);
+    expect(tagline.color).toBe('#FFFFFF');
+    expect(appConfig.expo.splash.backgroundColor).toBe('#0A4FB5');
+    expect(appConfig.expo.splash.image).toBe('./assets/rendasua-splash-tile.png');
   });
 });
