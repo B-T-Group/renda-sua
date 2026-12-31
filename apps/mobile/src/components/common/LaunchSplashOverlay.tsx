@@ -13,14 +13,14 @@ import {
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
 import { launchSplashTiming } from '../../utils/launchSplashTiming';
+import {
+  installedNativeSplashIsBlue,
+  LAUNCH_SPLASH_BRAND_BLUE as BRAND_BLUE,
+  LEGACY_NATIVE_SPLASH_BACKGROUND,
+} from '../../utils/launchSplashBackground';
 
 const logoAsset = require('../../../assets/rendasua.png');
 
-// Existing installed builds still have the light native splash. The blue native
-// splash in app.json applies to the next native build.
-const LEGACY_NATIVE_SPLASH_BACKGROUND = '#FAF9F7';
-// Same blue as the welcome screen header.
-const BRAND_BLUE = '#0A4FB5';
 const FINAL_LOGO_SCALE = 0.6;
 
 let shownThisLaunch = false;
@@ -42,6 +42,7 @@ export function LaunchSplashOverlay({
     () => Platform.OS !== 'web' && !shownThisLaunch
   );
   const [reduced, setReduced] = useState<boolean | null>(null);
+  const [nativeBlue] = useState(installedNativeSplashIsBlue);
   const startedAt = useRef(0);
   const progress = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(1)).current;
@@ -114,7 +115,7 @@ export function LaunchSplashOverlay({
 
   const android = Platform.OS === 'android';
   const logoSize = android ? 200 : Math.min(width, height);
-  const scale = reduced
+  const scale = reduced || nativeBlue
     ? FINAL_LOGO_SCALE
     : progress.interpolate({
         inputRange: [0, 1],
@@ -125,12 +126,16 @@ export function LaunchSplashOverlay({
     <Animated.View
       testID="launch-splash"
       accessibilityViewIsModal
-      style={[styles.overlay, { opacity }]}
+      style={[
+        styles.overlay,
+        { backgroundColor: nativeBlue ? BRAND_BLUE : LEGACY_NATIVE_SPLASH_BACKGROUND },
+        { opacity },
+      ]}
     >
       <Animated.View
         pointerEvents="none"
         testID="launch-splash-brand-background"
-        style={[styles.brandBackground, { opacity: reduced ? 1 : progress }]}
+        style={[styles.brandBackground, { opacity: reduced || nativeBlue ? 1 : progress }]}
       />
       <Animated.View
         style={[
