@@ -16,7 +16,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUserVerification } from '../../hooks/useUserVerification';
 import Logo from '../common/Logo';
-import { clearAssistantChatStorage } from '../../contexts/assistantChatStorage';
 
 /**
  * EmailVerificationPage Component
@@ -30,8 +29,8 @@ import { clearAssistantChatStorage } from '../../contexts/assistantChatStorage';
  * - Option to logout if needed
  */
 const EmailVerificationPage: React.FC = () => {
-  const { user } = useSessionAuth();
-  const { logout, getAccessTokenSilently } = useAuth0();
+  const { user, logout } = useSessionAuth();
+  const { getAccessTokenSilently } = useAuth0();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { resendVerificationEmail } = useUserVerification();
@@ -113,12 +112,7 @@ const EmailVerificationPage: React.FC = () => {
   };
 
   const handleLogout = () => {
-    clearAssistantChatStorage();
-    logout({
-      logoutParams: {
-        returnTo: window.location.origin,
-      },
-    });
+    void logout();
   };
 
   return (

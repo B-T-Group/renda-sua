@@ -1,4 +1,5 @@
 import { FilterList, ExpandMore } from '@mui/icons-material';
+import NoPermission from '../auth/NoPermission';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -237,13 +238,7 @@ const AdminSiteEventsPage: React.FC = () => {
   }
 
   if (!canAccess) {
-    return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Typography color="error">
-          {t('admin.siteEvents.unauthorized', 'You are not authorized to access this page')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

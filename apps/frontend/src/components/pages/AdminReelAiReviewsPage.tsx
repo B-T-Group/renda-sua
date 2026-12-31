@@ -32,6 +32,7 @@ import {
   type AdminReelAiReviewDetail,
   type ReelAiReviewAuditStatus,
 } from '../../hooks/useReelAiReviews';
+import NoPermission from '../auth/NoPermission';
 
 const AdminReelAiReviewsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -129,11 +130,7 @@ const AdminReelAiReviewsPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container sx={{ py: 4 }}>
-        <Typography>{t('admin.accessDenied', 'Access denied')}</Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

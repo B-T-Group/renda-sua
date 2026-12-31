@@ -35,6 +35,7 @@ import {
 } from '../../utils/itemRejectionRecovery';
 import { AppealSlaBadge } from '../admin/AppealSlaBadge';
 import { AppealEvidenceGallery } from '../business/item-recovery/AppealEvidenceGallery';
+import NoPermission from '../auth/NoPermission';
 
 const AdminItemAppealDetailPage: React.FC = () => {
   const { appealId = '' } = useParams();
@@ -47,13 +48,7 @@ const AdminItemAppealDetailPage: React.FC = () => {
   }, [appealId, fetchDetail, isAdmin]);
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('admin.itemAppeals.accessDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

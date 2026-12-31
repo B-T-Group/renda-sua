@@ -25,6 +25,7 @@ import { usePermission } from '../../hooks/usePermissions';
 import { bookingDetailStatusLabelKey } from '../../utils/rentalPhase';
 import { formatAdminDoualaTime } from '../../utils/adminDoualaTime';
 import { formatListingDue } from '../../utils/rentalRequestFormat';
+import NoPermission from '../auth/NoPermission';
 
 interface NotReceivedRow {
   id: string;
@@ -109,13 +110,7 @@ const AdminInspectionDisputesPage: React.FC = () => {
   }, [allowed, load]);
 
   if (!allowed) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('rentalInspection.adminDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

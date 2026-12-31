@@ -36,6 +36,7 @@ import type { RejectionCategory } from '../../types/itemRejectionRecovery';
 import { recoveryErrorI18n } from '../../utils/itemRejectionRecovery';
 import { RejectionCategorySelect } from '../admin/RejectionCategorySelect';
 import ItemModerationStatusChip from '../business/ItemModerationStatusChip';
+import NoPermission from '../auth/NoPermission';
 
 const AdminItemsModerationPage: React.FC = () => {
   const { t } = useTranslation();
@@ -135,13 +136,7 @@ const AdminItemsModerationPage: React.FC = () => {
   };
 
   if (!isAdmin) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 4 }}>
-        <Typography color="error" variant="h6">
-          {t('admin.itemModeration.accessDenied', 'Access denied')}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

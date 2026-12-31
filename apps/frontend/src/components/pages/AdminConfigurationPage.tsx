@@ -7,6 +7,7 @@ import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
 import { usePermission } from '../../hooks/usePermissions';
 import { PlatformPermissions } from '../../constants/platformPermissions';
+import NoPermission from '../auth/NoPermission';
 
 const AdminConfigurationPage: React.FC = () => {
   const { t } = useTranslation();
@@ -41,16 +42,7 @@ const AdminConfigurationPage: React.FC = () => {
   }
 
   if (!canAccess) {
-    return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Typography variant="h6" color="error">
-          {t(
-            'admin.configurations.unauthorized',
-            'You are not authorized to access this page'
-          )}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

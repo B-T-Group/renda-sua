@@ -17,6 +17,12 @@ import { readStoredActivePersonaSlug } from '../utils/activePersonaStorage';
 import { clearAssistantChatStorage } from './assistantChatStorage';
 import { clearAiImageCleanupPreferenceCache } from '../utils/aiImageCleanupPreferenceCache';
 import { clearDashboardDataCache } from '../utils/dashboardDataCache';
+import {
+  clearSwitchAccountRoute,
+  logoutAuth0ReturnTo,
+  redirectAfterLogout,
+  rememberSwitchAccountRoute,
+} from '../utils/logoutNavigation';
 
 type JwtPayload = Record<string, any>;
 
@@ -33,6 +39,15 @@ export interface SessionAuthUser {
   [key: string]: unknown;
 }
 
+export interface LogoutOptions {
+  /**
+   * expired: the session ended on its own; keep the page so the user can sign in again.
+   * switch: sign out and prompt for another account on the same page.
+   * Omitted: the user chose to log out; go to the marketplace.
+   */
+  reason?: 'expired' | 'switch';
+}
+
 interface SessionAuthContextType {
   isAuthenticated: boolean;
   isSessionReady: boolean;
@@ -43,7 +58,8 @@ interface SessionAuthContextType {
     force?: boolean;
     persona?: string | null;
   }) => Promise<string | null>;
-  logout: () => Promise<void>;
+  logout: (options?: LogoutOptions) => Promise<void>;
+  isLoggingOut?: boolean;
   setPasswordlessSession: (data: {
     access_token: string;
     id_token?: string;
@@ -198,6 +214,8 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
   const auth0 = useAuth0();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const leavingAfterLogoutRef = useRef(false);
 
   // Memory-only passwordless session (no localStorage)
   const [passwordlessAccessToken, setPasswordlessAccessToken] = useState<string | null>(null);
@@ -348,34 +366,69 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
     ]
   );
 
-  const logout = useCallback(async () => {
-    resetPostHogUser();
-    resetHeyCatchUser();
-    clearDashboardDataCache();
-    clearAiImageCleanupPreferenceCache();
-    // Chat history must not outlive the session in this tab (it can hold order/address data).
-    clearAssistantChatStorage();
-    clearPasswordlessSession();
-    noSessionRef.current = true;
-    // Call backend logout to clear session cookie
-    try {
-      await fetch(`${environment.apiUrl}/auth/login/logout`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'X-Client-Platform': 'web',
-          'X-Requested-With': 'XMLHttpRequest',
-        },
-      });
-    } catch {
-      // Ignore logout errors
-    }
-    if (auth0.isAuthenticated && auth0.logout) {
-      await auth0.logout({
-        logoutParams: { returnTo: window.location.origin },
-      } as any);
-    }
-  }, [auth0.isAuthenticated, auth0.logout, clearPasswordlessSession]);
+  useEffect(() => {
+    // A page restored from the back/forward cache must not keep showing the old session.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && leavingAfterLogoutRef.current) {
+        window.location.reload();
+      }
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
+  const logout = useCallback(
+    async (options?: LogoutOptions) => {
+      const reason = options?.reason;
+      // A request failing while the user is logging out must not undo that navigation.
+      if (reason === 'expired' && leavingAfterLogoutRef.current) return;
+
+      const goHome = reason !== 'expired' && reason !== 'switch';
+      clearSwitchAccountRoute();
+      if (goHome || reason === 'switch') {
+        leavingAfterLogoutRef.current = goHome;
+        setIsLoggingOut(true);
+      }
+      resetPostHogUser();
+      resetHeyCatchUser();
+      clearDashboardDataCache();
+      clearAiImageCleanupPreferenceCache();
+      // Chat history must not outlive the session in this tab (it can hold order/address data).
+      clearAssistantChatStorage();
+      clearPasswordlessSession();
+      noSessionRef.current = true;
+      // Call backend logout to clear session cookie
+      try {
+        await fetch(environment.apiUrl + '/auth/login/logout', {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'X-Client-Platform': 'web',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+      } catch {
+        // Ignore logout errors
+      }
+      try {
+        if (auth0.isAuthenticated && auth0.logout) {
+          if (reason === 'switch') rememberSwitchAccountRoute();
+          await auth0.logout({
+            logoutParams: { returnTo: logoutAuth0ReturnTo() },
+          } as any);
+        } else if (goHome) {
+          redirectAfterLogout();
+        } else {
+          setIsLoggingOut(false);
+        }
+      } catch (error) {
+        leavingAfterLogoutRef.current = false;
+        setIsLoggingOut(false);
+        throw error;
+      }
+    },
+    [auth0.isAuthenticated, auth0.logout, clearPasswordlessSession]
+  );
 
   const value: SessionAuthContextType = {
     isAuthenticated: auth0.isAuthenticated || isPasswordlessAuthenticated,
@@ -384,6 +437,7 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
     user: (auth0.user as SessionAuthUser | undefined) || passwordlessUser,
     getAccessToken,
     logout,
+    isLoggingOut,
     setPasswordlessSession,
     clearPasswordlessSession,
   };

@@ -34,6 +34,7 @@ import {
 import { formatPendingDuration } from '../../utils/pendingPaymentDuration';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
+import NoPermission from '../auth/NoPermission';
 
 const AdminPendingMobilePaymentsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -165,16 +166,7 @@ const AdminPendingMobilePaymentsPage: React.FC = () => {
   }
 
   if (!canAccess) {
-    return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Typography color="error">
-          {t(
-            'admin.pendingMobilePayments.unauthorized',
-            'You are not authorized to access this page'
-          )}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   const disableActions = (row: PendingMobilePaymentRow) =>

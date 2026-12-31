@@ -119,7 +119,7 @@ export const useApiClient = (): AxiosInstance => {
       return await getAccessToken();
     } catch (error) {
       console.error('Token refresh failed, logging out:', error);
-      await logout();
+      await logout({ reason: 'expired' });
       throw error;
     }
   }, [refreshToken, getAccessToken, logout]);
@@ -191,7 +191,7 @@ export const useApiClient = (): AxiosInstance => {
           const originalRequest = error.config as (typeof error.config & { _retriedAfterRefresh?: boolean }) | undefined;
           if (originalRequest?._retriedAfterRefresh) {
             console.error('Request still unauthorized after one token refresh');
-            await logout();
+            await logout({ reason: 'expired' });
             return Promise.reject(error);
           }
           console.log('Token expired, attempting refresh...');
