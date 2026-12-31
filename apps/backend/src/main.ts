@@ -208,6 +208,7 @@ async function bootstrap() {
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
     allowedHeaders: [...CORS_ALLOWED_HEADERS],
+    exposedHeaders: ['Retry-After', 'Retry-After-short'],
   });
 
   const globalPrefix = 'api';
