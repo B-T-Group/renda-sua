@@ -1027,7 +1027,7 @@ export const PreSignupFlow: React.FC<Props> = ({
                 <Button
                   size="small"
                   onClick={() =>
-                    seller ? setStage('activities') : returnToWelcome()
+                    returnToWelcome()
                   }
                   sx={{ textTransform: 'none', fontWeight: 700 }}
                 >
@@ -1037,6 +1037,12 @@ export const PreSignupFlow: React.FC<Props> = ({
 
               {!seller && !agent && (
                 <Box sx={{ mb: 2 }}>{countrySelect}</Box>
+              )}
+
+              {manualError && (
+                <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
+                  {manualError}
+                </Alert>
               )}
 
               <SocialAuthButtons

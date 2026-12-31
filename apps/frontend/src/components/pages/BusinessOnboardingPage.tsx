@@ -141,7 +141,16 @@ export const BusinessOnboardingPage: React.FC = () => {
         if (status.activities.length > 0) setActivities(status.activities);
         if (status.businessName) setBusinessName(status.businessName);
         if (status.country) setCountry(status.country);
-        setStep(status.nextStep === 'done' ? 'activities' : status.nextStep);
+        // A social sign-in from Login can create a named business before any
+        // activity was chosen. Ask for activities first so restaurant/store
+        // locations are not defaulted to a single store.
+        const startAtActivities =
+          !status.hasLocations && status.activities.length === 0;
+        setStep(
+          startAtActivities || status.nextStep === 'done'
+            ? 'activities'
+            : status.nextStep
+        );
       })
       .catch((err) => {
         if (!active) return;
