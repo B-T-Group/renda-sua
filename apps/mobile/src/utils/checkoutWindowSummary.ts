@@ -15,9 +15,10 @@ export function checkoutWindowSectionVisible(input: {
 export function checkoutEtaLine(
   readyAt: string | null | undefined,
   fulfillBy: string | null | undefined,
-  formatEta: (eta: string) => string
+  formatEta: (eta: string) => string,
+  language?: string
 ): string | null {
-  const eta = formatCheckoutEtaRange(readyAt, fulfillBy);
+  const eta = formatCheckoutEtaRange(readyAt, fulfillBy, language);
   return eta ? formatEta(eta) : null;
 }
 

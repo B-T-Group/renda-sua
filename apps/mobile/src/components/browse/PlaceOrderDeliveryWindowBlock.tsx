@@ -277,7 +277,7 @@ function StandardDeliveryWindowBlock({
   onCommit,
   onLabelChange,
 }: Omit<PlaceOrderDeliveryWindowBlockProps, 'coveredSlots'>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const isPickup = fulfillment === 'pickup';
   const effectiveScheduleRequired = allowSchedule && scheduleRequired;
@@ -315,7 +315,7 @@ function StandardDeliveryWindowBlock({
 
   if (!enabled) return null;
 
-  const etaLabel = formatCheckoutEtaRange(estimatedReadyAt, estimatedFulfillBy);
+  const etaLabel = formatCheckoutEtaRange(estimatedReadyAt, estimatedFulfillBy, i18n.language);
   const closedCopy = isPickup
     ? t(
         'client.placeOrder.deliveryWindow.storeClosedPickup',
@@ -392,7 +392,7 @@ function StandardDeliveryWindowBlock({
           {opensAt ? (
             <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.xxs }}>
               {t('client.placeOrder.deliveryWindow.opensAt', 'Opens {{time}}', {
-                time: formatCheckoutClock(opensAt),
+                time: formatCheckoutClock(opensAt, i18n.language),
               })}
             </Text>
           ) : null}

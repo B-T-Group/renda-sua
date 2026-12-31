@@ -35,7 +35,6 @@
     "CASH_AT_PICKUP_NOT_ENABLED": "This store does not accept Cash at Pickup for this order.",
     "CASH_ONLY_MARKET_PICKUP_ONLY": "Online delivery payment is not yet available here. Choose Store Pickup or Eat-In with Cash at Pickup.",
     "CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED": "This order exceeds this store’s Cash at Pickup limit. Pay online or reduce the order amount.",
-    "CASH_PICKUP_PHONE_UNVERIFIED": "Verify your phone number to place Cash at Pickup orders.",
     "CASH_PICKUP_MAX_OPEN_ORDERS": "You already have the maximum number of open Cash at Pickup orders.",
     "CASH_PICKUP_COOLDOWN": "Cash at Pickup is temporarily paused on your account due to missed pickups.",
     "CASH_PICKUP_DISABLED": "Cash at Pickup is disabled on your account after repeated no-shows. You can still pay online where available.",
@@ -11381,7 +11380,6 @@
       "noShowReminder": "Pay the exact cash amount when you collect your order. Please only order what you plan to pick up — repeated no-shows can pause Cash at Pickup on your account.",
       "switchToOnline": "Pay online",
       "blockers": {
-        "phoneUnverified": "Verify your phone number to place Cash at Pickup orders.",
         "maxOpenOrders": "You already have 2 open Cash at Pickup orders. Complete or cancel an existing order before placing another.",
         "cooldown": "Cash at Pickup is temporarily paused on your account due to missed pickups.",
         "disabled": "Cash at Pickup is disabled on your account due to repeated missed pickups. You can still pay online where available.",
