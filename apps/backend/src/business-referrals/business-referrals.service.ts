@@ -416,7 +416,7 @@ export class BusinessReferralsService {
     params: BusinessReferralParams,
     resolved: Extract<ResolvedBusinessReferral, { kind: 'business' }>
   ): Promise<void> {
-    const dashboardUrl = `${this.getPublicWebAppUrl()}/business/dashboard`;
+    const dashboardUrl = `${this.getPublicWebAppUrl()}/dashboard`;
     const isFr = resolved.preferredLanguage.toLowerCase().startsWith('fr');
     const title = isFr ? 'Nouveau commerce parrainé' : 'New business referral';
     const body = isFr
@@ -441,7 +441,7 @@ export class BusinessReferralsService {
         resolved.userId,
         title,
         body,
-        { url: '/business/dashboard', event: 'business_referred_business' }
+        { url: '/dashboard', event: 'business_referred_business' }
       );
     } catch (error: any) {
       this.logger.error(
