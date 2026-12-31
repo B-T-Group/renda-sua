@@ -158,4 +158,83 @@ describe('BusinessItemsService store setup checklist & publish gate', () => {
     expect(out.store_setup_completed).toBe(true);
     expect(out.hours_confirmed).toBe(true);
   });
+
+  it('reports missingLocation when a business has no active locations', async () => {
+    hasuraSystemService.executeQuery.mockResolvedValueOnce({
+      businesses_by_pk: {
+        id: 'biz-empty',
+        signup_activities: ['store'],
+        business_locations: [],
+      },
+    });
+
+    const status = await service.getStoreSetupStatus('biz-empty');
+    expect(status.hasLocations).toBe(false);
+    expect(status.missingLocation).toBe(true);
+    expect(status.completed).toBe(false);
+  });
+
+  it('uses each location own is_restaurant and supports copyToLocationIds for dual locations', async () => {
+    hasuraSystemService.executeQuery.mockResolvedValueOnce({
+      businesses_by_pk: {
+        id: 'biz-dual',
+        signup_activities: ['store', 'restaurant'],
+        business_locations: [
+          {
+            id: 'loc-store',
+            name: 'Amina Market',
+            is_primary: true,
+            is_restaurant: false,
+            commission_pricing_mode: 'included_in_price',
+            hours_confirmed: false,
+            store_setup_completed: false,
+            address: { address_line_1: '50 Rue Joss', city: 'Douala', country: 'CM' },
+          },
+          {
+            id: 'loc-rest',
+            name: 'Amina Grill',
+            is_primary: false,
+            is_restaurant: true,
+            commission_pricing_mode: 'included_in_price',
+            hours_confirmed: false,
+            store_setup_completed: false,
+            address: { address_line_1: '50 Rue Joss', city: 'Douala', country: 'CM' },
+          },
+        ],
+      },
+    });
+    hasuraSystemService.executeMutation
+      .mockResolvedValueOnce({
+        update_business_locations_by_pk: {
+          id: 'loc-rest',
+          store_setup_completed: true,
+          is_restaurant: true,
+          commission_pricing_mode: 'included_in_price',
+          hours_confirmed: true,
+        },
+      })
+      .mockResolvedValueOnce({
+        update_business_locations_by_pk: { id: 'loc-store' },
+      });
+
+    const out = await service.completeStoreSetup('biz-dual', 'loc-rest', {
+      commission_pricing_mode: 'included_in_price',
+      operating_hours: {
+        monday: { open: '09:00', close: '21:00', closed: false },
+        tuesday: { open: '09:00', close: '21:00', closed: false },
+        wednesday: { open: '09:00', close: '21:00', closed: false },
+        thursday: { open: '09:00', close: '21:00', closed: false },
+        friday: { open: '09:00', close: '21:00', closed: false },
+        saturday: { open: '09:00', close: '21:00', closed: false },
+        sunday: { open: '09:00', close: '21:00', closed: true },
+      },
+      copyToLocationIds: ['loc-store'],
+    });
+
+    expect(out.is_restaurant).toBe(true);
+    expect(out.copiedLocationIds).toEqual(['loc-store']);
+    expect(hasuraSystemService.executeMutation).toHaveBeenCalledTimes(2);
+    // Sibling copy should NOT overwrite is_restaurant
+    expect(hasuraSystemService.executeMutation.mock.calls[1][1].data.is_restaurant).toBeUndefined();
+  });
 });

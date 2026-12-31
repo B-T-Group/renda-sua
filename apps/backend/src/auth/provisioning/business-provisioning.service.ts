@@ -16,6 +16,7 @@ export interface BusinessPostCommitInput {
   userId: string;
   entities: ProvisionedEntity[];
   businessLocation?: ProvisionedBusinessLocation;
+  businessLocations?: ProvisionedBusinessLocation[];
   /** Address used when location was nested (for timezone / personal account). */
   storeAddress?: NormalizedSignupAddress;
   phoneNumber?: string | null;
@@ -45,28 +46,35 @@ export class BusinessProvisioningService {
     const business = input.entities.find((e) => e.type === 'business');
     if (!business) return { launchPromo: null };
 
-    if (input.businessLocation) {
-      await this.safeLinkBusinessAddress(
-        business.id,
-        input.businessLocation.addressId
-      );
-      await this.safeEnsureLocationAccount(input.businessLocation.id);
-      await this.safeSeedPaymentPhone(
-        input.userId,
-        input.businessLocation.id,
-        input.businessLocation.country || input.storeAddress?.country,
-        input.phoneNumber
-      );
+    const locations =
+      input.businessLocations && input.businessLocations.length > 0
+        ? input.businessLocations
+        : input.businessLocation
+          ? [input.businessLocation]
+          : [];
+
+    if (locations.length > 0) {
+      for (const loc of locations) {
+        await this.safeLinkBusinessAddress(business.id, loc.addressId);
+        await this.safeEnsureLocationAccount(loc.id);
+        await this.safeSeedPaymentPhone(
+          input.userId,
+          loc.id,
+          loc.country || input.storeAddress?.country || input.countryCode,
+          input.phoneNumber
+        );
+      }
     } else {
       await this.safeSeedContactPhoneOnly(input.userId, input.phoneNumber);
     }
 
-    if (input.storeAddress) {
-      await this.safeSetTimezone(input.userId, input.storeAddress.country);
-      await this.safeEnsurePersonalAccount(
-        input.userId,
-        input.storeAddress.country
-      );
+    const tzCountry =
+      input.storeAddress?.country ||
+      locations[0]?.country ||
+      input.countryCode;
+    if (tzCountry) {
+      await this.safeSetTimezone(input.userId, tzCountry);
+      await this.safeEnsurePersonalAccount(input.userId, tzCountry);
     }
 
     // Merchant agreement is sent after OTP confirmation, not at account creation.
