@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -16,6 +16,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { MobileSocialAuthButtons } from '../../../components/auth/MobileSocialAuthButtons';
 import {
   saveMobilePresignupDraft,
+  trackMobilePresignupSync,
   saveServerSignupDraftMobile,
   type MobileAgentFocus,
 } from '../../../services/signupDraftService';
@@ -104,13 +105,14 @@ export function PreSignupFlowScreen({
   const [referralOpen, setReferralOpen] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [draftId, setDraftId] = useState<string | undefined>(undefined);
+  const latestDraftId = useRef<string | undefined>(undefined);
   const [nameError, setNameError] = useState(false);
   const [addressError, setAddressError] = useState<string | null>(null);
   const [termsError, setTermsError] = useState(false);
 
   const postalRequired = POSTAL_REQUIRED.has(country);
 
-  const syncDraft = useCallback(
+  const syncDraftNow = useCallback(
     async (overrideAcceptedTerms?: boolean): Promise<string | undefined> => {
       const terms = overrideAcceptedTerms ?? acceptedTerms;
       const storeLocation =
@@ -122,7 +124,8 @@ export function PreSignupFlowScreen({
               postal_code: postalCode.trim() || undefined,
             }
           : undefined;
-      void saveMobilePresignupDraft({
+      const currentDraftId = latestDraftId.current ?? draftId;
+      const localDraft = {
         role,
         activities,
         businessName: businessName.trim(),
@@ -131,11 +134,11 @@ export function PreSignupFlowScreen({
         storeLocation: storeLocation ?? null,
         agentFocus: agent ? agentFocus : undefined,
         acceptedTerms: terms,
-        draftId,
-      });
+      };
+      void saveMobilePresignupDraft({ ...localDraft, draftId: currentDraftId }).catch(() => {});
       try {
         const res = await saveServerSignupDraftMobile({
-          draftId,
+          draftId: currentDraftId,
           persona: role,
           country,
           language: isFr ? 'fr' : 'en',
@@ -147,9 +150,15 @@ export function PreSignupFlowScreen({
           acceptedTerms: terms,
         });
         if (res.draftId && res.draftId !== draftId) setDraftId(res.draftId);
+        if (res.draftId) latestDraftId.current = res.draftId;
+        // Persist the server id so a later manual sign-in can offer to add this business.
+        await saveMobilePresignupDraft({
+          ...localDraft,
+          draftId: res.draftId || currentDraftId,
+        }).catch(() => {});
         return res.draftId;
       } catch {
-        return draftId;
+        return currentDraftId;
       }
     },
     [
@@ -189,6 +198,12 @@ export function PreSignupFlowScreen({
     });
     return () => sub.remove();
   }, [goBack]);
+
+  const syncDraft = useCallback(
+    (overrideAcceptedTerms?: boolean) =>
+      trackMobilePresignupSync(syncDraftNow(overrideAcceptedTerms)),
+    [syncDraftNow]
+  );
 
   const toggle = (id: BusinessActivity) => {
     setActivities((prev) => {

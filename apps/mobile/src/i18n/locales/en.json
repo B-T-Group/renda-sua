@@ -12879,6 +12879,16 @@
     "replaceFailed": "Couldn’t replace this photo. Please try again."
   },
   "presignup": {
+    "addBusinessTitle": "Add {{name}} to your account?",
+    "addBusinessFallbackName": "your business",
+    "addBusinessSubtitle": "You are signed in. Would you like to add this business to your existing account?",
+    "addBusinessConfirm": "Add business",
+    "addBusinessNotNow": "Not now",
+    "addBusinessFailed": "Could not add this business.",
+    "addBusinessExistsTitle": "You already have a business",
+    "addBusinessExists": "Your account already has a business ({{name}}). It was not changed.",
+    "addBusinessExistsGeneric": "Your account already has a business. It was not changed.",
+    "addBusinessClose": "Close",
     "roleTitle": "What would you like to do?",
     "roleSubtitle": "Choose an option to get started.",
     "buy": "Buy or rent",
