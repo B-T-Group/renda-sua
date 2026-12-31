@@ -1304,6 +1304,30 @@ describe('OrderCleanupService', () => {
       expect(hasura.executeMutation).not.toHaveBeenCalled();
     });
 
+    it('cancels unpaid ready_for_pickup only when allowReadyForPickupUnpaid is set', async () => {
+      hasura.executeQuery.mockResolvedValueOnce({
+        orders_by_pk: {
+          id: 'cash-1',
+          order_number: 'C1',
+          current_status: 'ready_for_pickup',
+          payment_status: 'pending',
+          payment_source: 'cash',
+          order_items: [],
+        },
+      });
+
+      const blocked = await service.cancelUnpaidPendingPaymentAsSystem(
+        'cash-1',
+        'Timeout'
+      );
+      expect(blocked).toEqual({
+        cancelled: false,
+        skipped: true,
+        reason: 'status_ready_for_pickup',
+      });
+      expect(hasura.executeMutation).not.toHaveBeenCalled();
+    });
+
     it('does not cancel a preparing order with the confirmed-unpaid flag', async () => {
       hasura.executeQuery.mockResolvedValueOnce({
         orders_by_pk: {
@@ -1325,6 +1349,115 @@ describe('OrderCleanupService', () => {
         reason: 'status_preparing',
       });
       expect(hasura.executeMutation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancelStaleCashPickupOrders', () => {
+    const staleCash = {
+      id: 'cash-1',
+      order_number: 'CASH-1',
+      current_status: 'ready_for_pickup',
+      order_items: [{ business_inventory_id: 'inv-1', quantity: 2 }],
+    };
+
+    function mockCashCancelQueries(paymentStatus: string) {
+      hasura.executeQuery.mockImplementation(async (query: string) => {
+        if (String(query).includes('StaleCashPickupOrders')) {
+          return { orders: [staleCash] };
+        }
+        if (String(query).includes('OrderForUnpaidCancel')) {
+          return {
+            orders_by_pk: {
+              ...staleCash,
+              payment_status: paymentStatus,
+              payment_source: 'cash',
+            },
+          };
+        }
+        return {
+          orders_by_pk: {
+            payment_status: paymentStatus,
+            payment_source: 'cash',
+          },
+        };
+      });
+      hasura.executeMutation.mockImplementation((mutation: string) => {
+        if (String(mutation).includes('CleanupClaimCancel')) {
+          return Promise.resolve({ update_orders: { affected_rows: 1 } });
+        }
+        return Promise.resolve({});
+      });
+    }
+
+    it('queries stale ready Cash at Pickup orders and cancels unpaid ones', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-25T12:00:00.000Z'));
+      mockCashCancelQueries('pending');
+
+      const n = await service.cancelStaleCashPickupOrders(24, 50);
+      jest.useRealTimers();
+
+      expect(n).toBe(1);
+      const staleQuery = hasura.executeQuery.mock.calls.find((c) =>
+        String(c[0]).includes('StaleCashPickupOrders')
+      );
+      expect(staleQuery?.[1]).toEqual({
+        cutoff: '2026-12-24T12:00:00.000Z',
+        limit: 50,
+        paymentMethod: 'cash_at_pickup',
+      });
+      const claim = hasura.executeMutation.mock.calls.find((c) =>
+        String(c[0]).includes('CleanupClaimCancel')
+      );
+      expect(claim?.[1].expectedStatus).toBe('ready_for_pickup');
+      expect(String(claim?.[0])).toContain('payment_status: { _neq: "paid" }');
+      expect(purchaseCredits.restore).toHaveBeenCalledWith('cash-1');
+    });
+
+    it('skips a stale cash order that is already paid', async () => {
+      mockCashCancelQueries('paid');
+      await expect(service.cancelStaleCashPickupOrders(24, 50)).resolves.toBe(0);
+      expect(
+        hasura.executeMutation.mock.calls.some((c) =>
+          String(c[0]).includes('CleanupClaimCancel')
+        )
+      ).toBe(false);
+    });
+
+    it('keeps going when one stale cash cancel throws', async () => {
+      hasura.executeQuery.mockImplementation(async (query: string, vars: any) => {
+        if (String(query).includes('StaleCashPickupOrders')) {
+          return {
+            orders: [
+              staleCash,
+              { ...staleCash, id: 'cash-2', order_number: 'CASH-2' },
+            ],
+          };
+        }
+        if (vars?.orderId === 'cash-1') {
+          throw new Error('row lock');
+        }
+        if (String(query).includes('OrderForUnpaidCancel')) {
+          return {
+            orders_by_pk: {
+              ...staleCash,
+              id: 'cash-2',
+              payment_status: 'pending',
+              payment_source: 'cash',
+            },
+          };
+        }
+        return {
+          orders_by_pk: { payment_status: 'pending', payment_source: 'cash' },
+        };
+      });
+      hasura.executeMutation.mockImplementation((mutation: string) => {
+        if (String(mutation).includes('CleanupClaimCancel')) {
+          return Promise.resolve({ update_orders: { affected_rows: 1 } });
+        }
+        return Promise.resolve({});
+      });
+
+      await expect(service.cancelStaleCashPickupOrders(24, 50)).resolves.toBe(1);
     });
   });
 });

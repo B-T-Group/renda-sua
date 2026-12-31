@@ -275,3 +275,19 @@ describe('eat-in next steps', () => {
     );
   });
 });
+
+describe('Cash at Pickup ready copy', () => {
+  it('tells the client to pay cash at the store instead of Pay now', () => {
+    const input = orderToPhaseInput({
+      fulfillment_method: 'pickup',
+      payment_timing: 'pay_at_pickup',
+      payment_status: 'pending',
+      payment_method: 'cash_at_pickup',
+      current_status: 'ready_for_pickup',
+    });
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyPickupCashAtPickupClient'
+    );
+    expect(resolveOrderPhase(input, 'client').primaryActionId).not.toBe('pay');
+  });
+});

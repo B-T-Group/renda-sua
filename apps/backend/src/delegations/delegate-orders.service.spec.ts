@@ -17,7 +17,13 @@ describe('DelegateOrdersService location scope', () => {
   };
 
   let hasura: { executeQuery: jest.Mock };
-  let orders: { getOrderById: jest.Mock; withBusinessItemsAmounts: jest.Mock };
+  let orders: {
+    getOrderById: jest.Mock;
+    withBusinessItemsAmounts: jest.Mock;
+    completeCashPickupOrder: jest.Mock;
+    getPickupNoshowPreview: jest.Mock;
+    cancelUncollectedPickup: jest.Mock;
+  };
   let acceptance: {
     markBusy: jest.Mock;
     getPendingAcceptanceForLocation: jest.Mock;
@@ -29,6 +35,9 @@ describe('DelegateOrdersService location scope', () => {
     orders = {
       getOrderById: jest.fn(),
       withBusinessItemsAmounts: jest.fn(async (list: unknown[]) => list),
+      completeCashPickupOrder: jest.fn().mockResolvedValue({ success: true }),
+      getPickupNoshowPreview: jest.fn().mockResolvedValue({ success: true }),
+      cancelUncollectedPickup: jest.fn().mockResolvedValue({ success: true }),
     };
     acceptance = {
       markBusy: jest.fn().mockResolvedValue({ success: true }),
@@ -165,6 +174,46 @@ describe('DelegateOrdersService location scope', () => {
       userId: 'user-1',
       asDelegateLocationId: 'loc-1',
     });
+  });
+
+  it('completes Cash at Pickup only after the order is in the active location', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      orders_by_pk: {
+        id: 'ord-1',
+        business_id: 'biz-1',
+        business_location_id: 'loc-1',
+      },
+    });
+    await service.completeCashPickup(ctx, 'ord-1');
+    expect(orders.completeCashPickupOrder).toHaveBeenCalledWith('ord-1', {
+      userId: 'user-1',
+      businessId: 'biz-1',
+      locationId: 'loc-1',
+    });
+  });
+
+  it('does not complete Cash at Pickup or mark no-show for another location', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      orders_by_pk: {
+        id: 'ord-2',
+        business_id: 'biz-1',
+        business_location_id: 'loc-other',
+      },
+    });
+    await expect(service.completeCashPickup(ctx, 'ord-2')).rejects.toMatchObject({
+      status: HttpStatus.FORBIDDEN,
+    });
+    await expect(service.pickupNoshowPreview(ctx, 'ord-2')).rejects.toMatchObject({
+      status: HttpStatus.FORBIDDEN,
+    });
+    await expect(
+      service.cancelUncollectedPickup(ctx, 'ord-2', {
+        failure_reason_id: 'reason-1',
+      })
+    ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
+    expect(orders.completeCashPickupOrder).not.toHaveBeenCalled();
+    expect(orders.getPickupNoshowPreview).not.toHaveBeenCalled();
+    expect(orders.cancelUncollectedPickup).not.toHaveBeenCalled();
   });
 
   it('does not mark Busy for an order at another location', async () => {
