@@ -261,6 +261,18 @@ import {
   reminderCoolingDown,
 } from './pickup-noshow.logic';
 import { CashAtPickupService } from './cash-at-pickup.service';
+import { AgentCashLedgerService } from './agent-cash-ledger.service';
+import {
+  CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
+  CASH_AT_DELIVERY_PAYMENT_METHOD,
+  CASH_AT_DELIVERY_PAYMENT_SOURCE,
+  cashAtDeliveryOnlinePaymentNotAllowedError,
+  computeCashAtDeliveryBreakdown,
+  isCashAtDeliveryOrder,
+  isCashAtDeliveryRequested,
+  resolveOrderMerchantCashAmount,
+} from './cash-at-delivery.util';
+import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
 import {
   CASH_AT_PICKUP_PAYMENT_METHOD,
   CASH_AT_PICKUP_PAYMENT_SOURCE,
@@ -935,7 +947,11 @@ export class OrdersService {
     @Optional()
     private readonly posthog?: PostHogService,
     @Optional()
-    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService,
+    @Optional()
+    private readonly agentCashLedgerService?: AgentCashLedgerService,
+    @Optional()
+    private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -3633,11 +3649,17 @@ export class OrdersService {
 
     this.assertClaimableFulfillment(order);
 
-    // Check if order requires internal agent (high-value orders)
-    if (order.verified_agent_delivery && !agent.is_internal) {
+    // Check if order requires internal agent (high-value or Cash at Delivery orders)
+    if ((order.verified_agent_delivery || isCashAtDeliveryOrder(order)) && !agent.is_internal) {
       throw new HttpException(
         'This order requires an internal agent. Contact support to become an internal agent.',
         HttpStatus.FORBIDDEN
+      );
+    }
+    if (isCashAtDeliveryOrder(order) && this.agentCashLedgerService) {
+      await this.agentCashLedgerService.assertAgentUnderOwedLimit(
+        agent.id,
+        order.currency || 'XAF'
       );
     }
     // #594 DEV QA N1: the agent's own open-pool claim while it holds a live dedicated
@@ -3974,11 +3996,17 @@ export class OrdersService {
 
     this.assertClaimableFulfillment(order);
 
-    // Check if order requires internal agent (high-value orders)
-    if (order.verified_agent_delivery && !agent.is_internal) {
+    // Check if order requires internal agent (high-value or Cash at Delivery orders)
+    if ((order.verified_agent_delivery || isCashAtDeliveryOrder(order)) && !agent.is_internal) {
       throw new HttpException(
         'This order requires an internal agent. Contact support to become an internal agent.',
         HttpStatus.FORBIDDEN
+      );
+    }
+    if (isCashAtDeliveryOrder(order) && this.agentCashLedgerService) {
+      await this.agentCashLedgerService.assertAgentUnderOwedLimit(
+        agent.id,
+        order.currency || 'XAF'
       );
     }
 
@@ -4381,6 +4409,46 @@ export class OrdersService {
         `Cannot pick up order in ${order.current_status} status`,
         HttpStatus.BAD_REQUEST
       );
+    if (isCashAtDeliveryOrder(order)) {
+      if (!agent.is_internal) {
+        throw new HttpException(
+          'Only internal delivery agents can pick up Cash at Delivery orders',
+          HttpStatus.FORBIDDEN
+        );
+      }
+      if (!(order as any).merchant_cash_paid_at) {
+        if ((request as any).confirmMerchantCashPaid === true) {
+          const merchantCash = resolveOrderMerchantCashAmount(order as any);
+          await this.hasuraSystemService.executeMutation(
+            `mutation StampMerchantCashPaidAtPickup($id: uuid!, $at: timestamptz!, $userId: uuid!, $amount: numeric!) {
+              update_orders(
+                where: { id: { _eq: $id }, merchant_cash_paid_at: { _is_null: true } }
+                _set: {
+                  merchant_cash_paid_at: $at
+                  merchant_cash_paid_by_user_id: $userId
+                  merchant_cash_amount: $amount
+                }
+              ) { affected_rows }
+            }`,
+            {
+              id: request.orderId,
+              at: new Date().toISOString(),
+              userId: user.id,
+              amount: merchantCash,
+            }
+          );
+        } else {
+          throw new HttpException(
+            {
+              error: 'MERCHANT_CASH_PAYMENT_REQUIRED',
+              message:
+                'Confirm that you have paid the merchant in cash before picking up this Cash at Delivery order.',
+            },
+            HttpStatus.BAD_REQUEST
+          );
+        }
+      }
+    }
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
       | 'pay_at_delivery'
@@ -5224,6 +5292,12 @@ export class OrdersService {
     if (isCashAtPickupOrder(order as any)) {
       throw new HttpException(
         cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (isCashAtDeliveryOrder(order)) {
+      throw new HttpException(
+        cashAtDeliveryOnlinePaymentNotAllowedError(),
         HttpStatus.BAD_REQUEST
       );
     }
@@ -8509,6 +8583,39 @@ export class OrdersService {
       request.notes
     );
 
+    // Cash at Delivery: Rendasua always covers what the internal agent paid the merchant in cash.
+    // Record an idempotent refusal_reimbursement ledger credit (-X) and a buyer no-show strike.
+    if (isCashAtDeliveryOrder(order) && (order as any).merchant_cash_paid_at) {
+      const merchantCashPaid = resolveOrderMerchantCashAmount(order as any);
+      if (this.agentCashLedgerService && merchantCashPaid > 0) {
+        await this.agentCashLedgerService.recordRefusalReimbursement({
+          agentId: agent.id,
+          orderId: order.id,
+          currency: order.currency || 'XAF',
+          merchantCashPaid,
+          recordedByUserId: user.id,
+          notes: request.notes || 'Cash at Delivery refusal/no-show covered by Rendasua',
+        });
+      }
+      if (this.cashAtPickupService && order.client?.user_id && order.client_id) {
+        try {
+          await this.cashAtPickupService.recordNoShowStrike({
+            userId: order.client.user_id,
+            clientId: order.client_id,
+            orderId: order.id,
+            businessId: order.business_id,
+            businessLocationId: order.business_location_id,
+            recordedByUserId: user.id,
+            notes: request.notes || 'Cash at Delivery client refusal or no-show',
+          });
+        } catch (strikeErr: any) {
+          this.logger.warn(
+            `Failed to record buyer cash strike for failed Cash at Delivery order ${order.id}: ${strikeErr?.message}`
+          );
+        }
+      }
+    }
+
     // Note: Hold release is now handled in the resolution workflow, not here
 
     return {
@@ -11543,7 +11650,7 @@ export class OrdersService {
       );
     }
 
-    if (order.verified_agent_delivery && !agent.is_internal) {
+    if ((order.verified_agent_delivery || isCashAtDeliveryOrder(order)) && !agent.is_internal) {
       return this.createClaimAvailabilityFailure(
         holdAmount,
         'This order requires an internal agent. Contact support to become an internal agent.',
@@ -11553,6 +11660,23 @@ export class OrdersService {
         ceilingXaf,
         0
       );
+    }
+    if (isCashAtDeliveryOrder(order) && this.agentCashLedgerService) {
+      const cashBal = await this.agentCashLedgerService.getAgentBalance(
+        agent.id,
+        order.currency || 'XAF'
+      );
+      if (cashBal.blocked) {
+        return this.createClaimAvailabilityFailure(
+          holdAmount,
+          `Cash at Delivery orders are paused until you remit your outstanding cash balance (${cashBal.owed_balance} ${cashBal.currency}).`,
+          holdPercentage,
+          rawHoldAmount,
+          ceilingApplied,
+          ceilingXaf,
+          0
+        );
+      }
     }
 
     const hasPendingClaim =
@@ -17167,10 +17291,12 @@ export class OrdersService {
     // use classic PAD deposits — pay-after or pay_now / pay_at_pickup only.
     // Flagged locations skip this here: the check is re-applied below only if the order
     // does NOT end up pay-after (e.g. Stripe rail), so the flag never loosens PAD there.
+    const cashAtDeliveryRequestedEarly = isCashAtDeliveryRequested(orderData);
     if (
       paymentTiming === 'pay_at_delivery' &&
       !cookedFoodFulfillment &&
-      !locationPayAtConfirm
+      !locationPayAtConfirm &&
+      !cashAtDeliveryRequestedEarly
     ) {
       const anyNotEligible = businessInventories.some(
         (inv) => inv?.item?.pay_on_delivery_enabled !== true
@@ -17223,6 +17349,17 @@ export class OrdersService {
     // delivery availability gate so cash + delivery always gets the specific pickup-only
     // error instead of DELIVERY_UNAVAILABLE when delivery cannot be served.
     const cashAtPickupRequested = isCashAtPickupRequested(orderData);
+    const cashAtDeliveryRequested = isCashAtDeliveryRequested(orderData);
+    if (cashAtDeliveryRequested && fulfillmentMethod !== 'delivery') {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_AT_DELIVERY_DELIVERY_ONLY',
+          message: 'Cash at Delivery is only available for delivery orders.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
     const earlySellerCountry = resolveItemCountry(
       businessInventories[0]?.business_location?.address?.country,
       businessInventories[0]?.business_location?.business?.user?.country
@@ -17246,7 +17383,7 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
-    if (cashOnlyMarket && fulfillmentMethod !== 'pickup') {
+    if (cashOnlyMarket && fulfillmentMethod !== 'pickup' && !cashAtDeliveryRequested) {
       throw new HttpException(
         {
           success: false,
@@ -17293,6 +17430,50 @@ export class OrdersService {
     const isCashAtPickup =
       (cashAtPickupRequested || (cashOnlyMarket && fulfillmentMethod === 'pickup')) &&
       fulfillmentMethod === 'pickup';
+    const isCashAtDelivery =
+      cashAtDeliveryRequested && fulfillmentMethod === 'delivery';
+
+    if (isCashAtDelivery) {
+      if (this.cashAtPickupService) {
+        const standing = await this.cashAtPickupService.getBuyerCashStanding({
+          userId: user.id,
+          clientId: client.id,
+        });
+        if (!standing.eligible) {
+          throw new HttpException(
+            {
+              success: false,
+              error: standing.blockerCode ?? 'CASH_AT_DELIVERY_BLOCKED',
+              message:
+                standing.blockerMessage ??
+                'Cash at Delivery is not available for your account.',
+              cooldown_until: standing.cooldownUntil,
+            },
+            standing.blockerCode === 'CASH_PICKUP_DISABLED' ||
+              standing.blockerCode === 'CASH_PICKUP_COOLDOWN'
+              ? HttpStatus.FORBIDDEN
+              : HttpStatus.BAD_REQUEST
+          );
+        }
+      }
+      const internalAvailable = await this.hasAvailableInternalAgentForCashDelivery({
+        businessLocation: businessInventories[0]?.business_location,
+        sellerCountry: earlySellerCountry ?? '',
+        currency,
+      });
+      if (!internalAvailable) {
+        throw new HttpException(
+          {
+            success: false,
+            error: CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
+            message:
+              'Cash at Delivery is currently unavailable because no internal delivery agent is available nearby.',
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      paymentTiming = 'pay_at_delivery';
+    }
 
     if (isCashAtPickup) {
       if (
@@ -17776,6 +17957,17 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
+    if (isCashAtDelivery && railResolution.isDiaspora) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED',
+          message:
+            'Cash at Delivery is not available for diaspora orders paid from abroad.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
 
     if (
       !isCashAtPickup &&
@@ -17898,7 +18090,7 @@ export class OrdersService {
     // so acceptance SLA does not start before the deposit is paid.
     let collectInitialDeposit = false;
     let current_status: string;
-    if (isCashAtPickup || payAfterMerchantConfirm) {
+    if (isCashAtPickup || isCashAtDelivery || payAfterMerchantConfirm) {
       current_status = 'pending';
     } else if (paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup') {
       const railForDepositCheck = getDepositRailForPayAtTiming();
@@ -17916,28 +18108,33 @@ export class OrdersService {
     const business_id = businessInventories[0].business_location.business_id;
     const payment_method = isCashAtPickup
       ? CASH_AT_PICKUP_PAYMENT_METHOD
-      : paymentTiming === 'pay_at_delivery'
-        ? 'pay_on_delivery'
-        : paymentTiming === 'pay_at_pickup'
-          ? 'pay_at_pickup'
-          : 'online';
+      : isCashAtDelivery
+        ? CASH_AT_DELIVERY_PAYMENT_METHOD
+        : paymentTiming === 'pay_at_delivery'
+          ? 'pay_on_delivery'
+          : paymentTiming === 'pay_at_pickup'
+            ? 'pay_at_pickup'
+            : 'online';
     const payment_status = 'pending';
     const payment_source: 'wallet' | 'mobile_payment' | 'credit_card' | 'cash' =
       isCashAtPickup
         ? CASH_AT_PICKUP_PAYMENT_SOURCE
-        : paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup'
-          ? 'mobile_payment'
-          : canPayWithWallet || isZeroOrNegativeOrder
-            ? 'wallet'
-            : useStripeRail
-              ? 'credit_card'
-              : 'mobile_payment';
+        : isCashAtDelivery
+          ? CASH_AT_DELIVERY_PAYMENT_SOURCE
+          : paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup'
+            ? 'mobile_payment'
+            : canPayWithWallet || isZeroOrNegativeOrder
+              ? 'wallet'
+              : useStripeRail
+                ? 'credit_card'
+                : 'mobile_payment';
     const special_instructions = orderData.special_instructions || '';
     const estimated_delivery_time = null;
     const preferred_delivery_time = null;
     const actual_delivery_time = null;
     const assigned_agent_id = null;
-    const verified_agent_delivery = !!orderData.verified_agent_delivery;
+    const verified_agent_delivery =
+      isCashAtDelivery || !!orderData.verified_agent_delivery;
     const requires_fast_delivery =
       fulfillmentMethod === 'pickup' ? false : !!orderData.requires_fast_delivery;
     const payer_payment_rail =
@@ -18033,7 +18230,8 @@ export class OrdersService {
         $businessNetTotal: numeric!,
         $paymentCollectionFeeAmount: numeric,
         $paymentCollectionFeeBearer: String,
-        $paymentCollectionFeeRateBps: Int
+        $paymentCollectionFeeRateBps: Int,
+        $merchantCashAmount: numeric
       ) {
         insert_orders_one(object: {
           client_id: $clientId,
@@ -18062,6 +18260,7 @@ export class OrdersService {
           items_tax_exempt: $itemsTaxExempt,
           client_charged_total: $clientChargedTotal,
           business_net_total: $businessNetTotal,
+          merchant_cash_amount: $merchantCashAmount,
           payment_collection_fee_amount: $paymentCollectionFeeAmount,
           payment_collection_fee_bearer: $paymentCollectionFeeBearer,
           payment_collection_fee_rate_bps: $paymentCollectionFeeRateBps,
@@ -18270,6 +18469,7 @@ export class OrdersService {
         paymentCollectionFeeAmount: orderCollectionFee?.feeAmount ?? null,
         paymentCollectionFeeBearer: orderCollectionFee?.bearer ?? null,
         paymentCollectionFeeRateBps: orderCollectionFee?.rateBps ?? null,
+        merchantCashAmount: isCashAtDelivery ? Math.max(0, Number(netPricing.merchantItemsSubtotal) || 0) : null,
         taxStatus: tax_status,
         preTaxTotal: pre_tax_total,
         baseDeliveryFee: deliveryFeeInfo.baseDeliveryFee,
@@ -20498,6 +20698,381 @@ export class OrdersService {
    * neither double-debit the client nor double-credit the merchant.
    * Retry gate (UAT S-5): a retry no longer bypasses the status check.
    */
+
+  private async hasAvailableInternalAgentForCashDelivery(params: {
+    businessLocation: any;
+    sellerCountry: string;
+    currency: string;
+  }): Promise<boolean> {
+    if (!this.eligibleAgentsQueryService) return true;
+    const lat =
+      params.businessLocation?.address?.latitude != null
+        ? Number(params.businessLocation.address.latitude)
+        : null;
+    const lon =
+      params.businessLocation?.address?.longitude != null
+        ? Number(params.businessLocation.address.longitude)
+        : null;
+    if (lat == null || lon == null || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return false;
+    }
+    const radiusKm = await this.deliveryConfigService.getDeliveryAvailabilityRadiusKm(
+      normalizeDeliveryCountryCode(params.sellerCountry)
+    );
+    const candidates = await this.eligibleAgentsQueryService.findEligibleAgents({
+      originLat: lat,
+      originLon: lon,
+      targetCountry: params.sellerCountry,
+      targetState: params.businessLocation?.address?.state ?? '',
+      internalOnly: true,
+      maxDistanceKm: radiusKm,
+    });
+    if (candidates.length === 0) return false;
+    if (!this.agentCashLedgerService) return true;
+    const blocked = await this.agentCashLedgerService.getBlockedAgentIds(
+      candidates.map((c) => c.agentId),
+      params.currency || 'XAF'
+    );
+    return candidates.some((c) => !blocked.has(c.agentId));
+  }
+
+  /**
+   * Cash at Delivery pickup step (agent): assigned internal agent confirms paying
+   * the merchant's exact earnings (business_net_total) in cash at pickup. Idempotent.
+   */
+  async confirmMerchantCashPaidByAgent(orderId: string) {
+    const user = await this.hasuraUserService.getUser();
+    this.requireActivePersona(
+      user,
+      'agent',
+      'Only agent users can confirm paying merchant cash'
+    );
+    const agent = this.requireAgentRecord(user);
+    if (!agent.is_internal) {
+      throw new HttpException(
+        'Only internal delivery agents can handle Cash at Delivery orders',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const order = await this.getOrderDetails(orderId);
+    if (!order) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    if (!isCashAtDeliveryOrder(order)) {
+      throw new HttpException(
+        'This action is only valid for Cash at Delivery orders',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (order.assigned_agent_id !== agent.id) {
+      throw new HttpException(
+        'Only the assigned agent can confirm merchant cash payment',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const allowedStatuses = ['assigned_to_agent', 'picked_up', 'out_for_delivery', 'complete'];
+    if (!allowedStatuses.includes(order.current_status)) {
+      throw new HttpException(
+        `Cannot confirm merchant cash payment in ${order.current_status} status`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const merchantCash = resolveOrderMerchantCashAmount(order as any);
+    if ((order as any).merchant_cash_paid_at) {
+      return {
+        success: true,
+        already_confirmed: true,
+        order_id: order.id,
+        merchant_cash_amount: merchantCash,
+        merchant_cash_paid_at: (order as any).merchant_cash_paid_at,
+      };
+    }
+    const nowIso = new Date().toISOString();
+    await this.hasuraSystemService.executeMutation(
+      `mutation ConfirmMerchantCashPaid($id: uuid!, $at: timestamptz!, $userId: uuid!, $amount: numeric!) {
+        update_orders(
+          where: { id: { _eq: $id }, merchant_cash_paid_at: { _is_null: true } }
+          _set: {
+            merchant_cash_paid_at: $at
+            merchant_cash_paid_by_user_id: $userId
+            merchant_cash_amount: $amount
+          }
+        ) { affected_rows }
+      }`,
+      {
+        id: order.id,
+        at: nowIso,
+        userId: user.id,
+        amount: merchantCash,
+      }
+    );
+    await this.createStatusHistoryEntry(
+      order.id,
+      order.current_status,
+      `Internal agent confirmed paying ${merchantCash} ${order.currency || 'XAF'} in cash to merchant`,
+      'agent',
+      user.id
+    );
+    return {
+      success: true,
+      already_confirmed: false,
+      order_id: order.id,
+      merchant_cash_amount: merchantCash,
+      merchant_cash_paid_at: nowIso,
+    };
+  }
+
+  /**
+   * Cash at Delivery pickup step (merchant/delegate): business owner or authorized
+   * delegate confirms receiving their exact cash earnings from the internal agent. Idempotent.
+   */
+  async confirmMerchantCashReceived(
+    orderId: string,
+    actor?: AuthorizedBusinessActor
+  ) {
+    const actorUserIdFromAccess = await this.requireBusinessOrderAccess(
+      orderId,
+      'Only business users can confirm cash receipt from the delivery agent',
+      'You are not authorized to confirm cash receipt for this order',
+      actor
+    );
+    const order = await this.getOrderDetails(orderId);
+    if (!order) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    if (!isCashAtDeliveryOrder(order)) {
+      throw new HttpException(
+        'This action is only valid for Cash at Delivery orders',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const allowedStatuses = ['assigned_to_agent', 'picked_up', 'out_for_delivery', 'complete'];
+    if (!allowedStatuses.includes(order.current_status)) {
+      throw new HttpException(
+        `Cannot confirm cash receipt in ${order.current_status} status`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const actorUserId = actor?.userId ?? (typeof actorUserIdFromAccess === 'string' ? actorUserIdFromAccess : (await this.hasuraUserService.getUser()).id);
+    const merchantCash = resolveOrderMerchantCashAmount(order as any);
+    if ((order as any).merchant_cash_received_at) {
+      return {
+        success: true,
+        already_confirmed: true,
+        order_id: order.id,
+        merchant_cash_amount: merchantCash,
+        merchant_cash_received_at: (order as any).merchant_cash_received_at,
+      };
+    }
+    const nowIso = new Date().toISOString();
+    await this.hasuraSystemService.executeMutation(
+      `mutation ConfirmMerchantCashReceived($id: uuid!, $at: timestamptz!, $userId: uuid!, $amount: numeric!) {
+        update_orders(
+          where: { id: { _eq: $id }, merchant_cash_received_at: { _is_null: true } }
+          _set: {
+            merchant_cash_received_at: $at
+            merchant_cash_received_by_user_id: $userId
+            merchant_cash_amount: $amount
+          }
+        ) { affected_rows }
+      }`,
+      {
+        id: order.id,
+        at: nowIso,
+        userId: actorUserId,
+        amount: merchantCash,
+      }
+    );
+    await this.createStatusHistoryEntry(
+      order.id,
+      order.current_status,
+      `Merchant confirmed receiving ${merchantCash} ${order.currency || 'XAF'} in cash from internal agent`,
+      'business',
+      actorUserId
+    );
+    return {
+      success: true,
+      already_confirmed: false,
+      order_id: order.id,
+      merchant_cash_amount: merchantCash,
+      merchant_cash_received_at: nowIso,
+    };
+  }
+
+  /**
+   * Cash at Delivery completion step (agent): assigned internal agent confirms
+   * collecting the full cash total (Y) from the client at delivery, marks the order
+   * complete, skips all wallet payouts (no double payout), and records Rendasua's
+   * share in agent_cash_ledger idempotently.
+   */
+  async collectClientCashAndCompleteDelivery(orderId: string, notes?: string) {
+    const user = await this.hasuraUserService.getUser();
+    this.requireActivePersona(
+      user,
+      'agent',
+      'Only agent users can complete Cash at Delivery orders'
+    );
+    const agent = this.requireAgentRecord(user);
+    if (!agent.is_internal) {
+      throw new HttpException(
+        'Only internal delivery agents can complete Cash at Delivery orders',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const order = await this.getOrderDetails(orderId);
+    if (!order) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    if (!isCashAtDeliveryOrder(order)) {
+      throw new HttpException(
+        'This action is only valid for Cash at Delivery orders',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (order.assigned_agent_id !== agent.id) {
+      throw new HttpException(
+        'Only the assigned agent can complete this Cash at Delivery order',
+        HttpStatus.FORBIDDEN
+      );
+    }
+
+    // Compute exact money split using CommissionsService so agent delivery pay matches config.
+    const commBreakdown = await this.commissionsService.calculateCommissions(order);
+    const agentDeliveryPay =
+      (Number(commBreakdown.baseDeliveryFee?.agent) || 0) +
+      (Number(commBreakdown.perKmDeliveryFee?.agent) || 0);
+    const merchantCashPaid = resolveOrderMerchantCashAmount(order as any);
+    const breakdown = computeCashAtDeliveryBreakdown({
+      currency: order.currency || 'XAF',
+      totalAmount: Number(order.total_amount) || 0,
+      businessNetTotal: merchantCashPaid,
+      commissionAmount: Number((order as any).commission_amount) || 0,
+      serviceFee: Number((order as any).service_fee) || 0,
+      baseDeliveryFee: Number(order.base_delivery_fee) || 0,
+      perKmDeliveryFee: Number(order.per_km_delivery_fee) || 0,
+      agentDeliveryPay,
+      taxAmount: Number(order.tax_amount) || 0,
+      itemTaxAmount: Number((order as any).item_tax_amount) || 0,
+    });
+
+    if (order.current_status === 'complete') {
+      if (this.agentCashLedgerService) {
+        await this.agentCashLedgerService.recordDeliveryOwed({
+          agentId: agent.id,
+          orderId: order.id,
+          breakdown,
+          recordedByUserId: user.id,
+          notes,
+        });
+      }
+      return {
+        success: true,
+        already_completed: true,
+        order,
+        breakdown,
+        message: 'Cash at Delivery order already completed',
+      };
+    }
+
+    const completableStatuses = ['out_for_delivery', AWAITING_CLIENT_CONFIRMATION];
+    if (!completableStatuses.includes(order.current_status)) {
+      throw new HttpException(
+        `Cannot collect cash and complete delivery in ${order.current_status} status`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    await this.hasuraSystemService.executeMutation(
+      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!) {
+        update_orders(
+          where: { id: { _eq: $id } }
+          _set: {
+            payment_status: "paid"
+            cash_collected_at: $at
+            cash_collected_by_user_id: $userId
+            delivery_confirmation_method: "agent_cash_delivery"
+            delivered_at: $at
+            completed_at: $at
+            client_confirmed_at: $at
+          }
+        ) { affected_rows }
+      }`,
+      {
+        id: order.id,
+        at: nowIso,
+        userId: user.id,
+      }
+    );
+
+    let lostCompletionRace = false;
+    const updatedOrder = await this.updateOrderStatusWithSingleRetry(
+      order.id,
+      'complete',
+      {
+        viaCompleteDelivery: true,
+        onSameStatusReplay: () => {
+          lostCompletionRace = true;
+        },
+      }
+    );
+
+    if (this.agentCashLedgerService) {
+      await this.agentCashLedgerService.recordDeliveryOwed({
+        agentId: agent.id,
+        orderId: order.id,
+        breakdown,
+        recordedByUserId: user.id,
+        notes,
+      });
+    }
+
+    if (lostCompletionRace) {
+      return {
+        success: true,
+        already_completed: true,
+        order: updatedOrder,
+        breakdown,
+        message: 'Delivery already completed',
+      };
+    }
+
+    await this.createStatusHistoryEntry(
+      order.id,
+      'complete',
+      `Order completed by internal agent — collected ${breakdown.clientCashCollected} ${breakdown.currency} in cash`,
+      'agent',
+      user.id,
+      notes
+    );
+
+    try {
+      await this.updateInventoryOnCompletion(order.order_items || []);
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to update inventory after Cash at Delivery completion: ${error.message}`
+      );
+    }
+    try {
+      if (order.client?.user_id) {
+        await this.pdfService.generateReceipt(order.id, order.client.user_id);
+      }
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to generate receipt after Cash at Delivery completion: ${error.message}`
+      );
+    }
+
+    return {
+      success: true,
+      already_completed: false,
+      order: updatedOrder,
+      breakdown,
+      message: 'Cash at Delivery completed successfully',
+    };
+  }
+
+
   async processOrderPayment(
     orderId: string,
     options?: { skipClientLedgerMovements?: boolean; isRetry?: boolean }
@@ -20513,6 +21088,10 @@ export class OrdersService {
         'Order, business user, or client not found',
         HttpStatus.BAD_REQUEST
       );
+    }
+
+    if (isCashAtDeliveryOrder(order)) {
+      return 'settled';
     }
 
     const preHold = await this.getOrCreateOrderHold(orderId);
@@ -20698,6 +21277,10 @@ export class OrdersService {
         'Order, business user, or client not found',
         HttpStatus.BAD_REQUEST
       );
+    }
+
+    if (isCashAtDeliveryOrder(order)) {
+      return 'settled';
     }
 
     const preHold = await this.getOrCreateOrderHold(orderId);
@@ -22724,4 +23307,5 @@ function dedicatedCoverageSlotKey(
   if (result?.metadata?.coverage !== 'dedicated') return null;
   const key = result.metadata.coverageSlotKey;
   return typeof key === 'string' && key ? key : null;
+
 }

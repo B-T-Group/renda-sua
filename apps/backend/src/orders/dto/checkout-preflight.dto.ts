@@ -587,6 +587,16 @@ export class CheckoutGroupDto {
   cash_at_pickup_active?: boolean;
 
   @ApiPropertyOptional({
+    description: 'True when Cash at Delivery is eligible for this seller group (internal delivery agent available and under owed limit).',
+  })
+  cash_at_delivery_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when Cash at Delivery is actively selected for this seller group.',
+  })
+  cash_at_delivery_active?: boolean;
+
+  @ApiPropertyOptional({
     description: 'True when the seller country has no active online payment rail (Cash at Pickup is the sole payment method).',
   })
   cash_only_market?: boolean;

@@ -21,6 +21,7 @@ import {
   penaltyForStrikeCount,
   resolveCashPickupGraceMinutes,
 } from './cash-at-pickup.util';
+import { CASH_AT_DELIVERY_PAYMENT_METHOD } from './cash-at-delivery.util';
 import { normalizeFeeCountryCode } from './fee-percent.util';
 
 export interface RecordedCashStrikeResult {
@@ -61,7 +62,7 @@ export class CashAtPickupService {
         $userId: uuid!
         $clientId: uuid!
         $cutoff: timestamptz!
-        $paymentMethod: String!
+        $paymentMethods: [String!]!
       ) {
         client_cash_pickup_strikes(
           where: {
@@ -77,7 +78,7 @@ export class CashAtPickupService {
         open_orders: orders_aggregate(
           where: {
             client_id: { _eq: $clientId }
-            payment_method: { _eq: $paymentMethod }
+            payment_method: { _in: $paymentMethods }
             current_status: { _nin: [complete, cancelled, failed, refunded] }
           }
         ) {
@@ -88,7 +89,7 @@ export class CashAtPickupService {
         completed_orders: orders_aggregate(
           where: {
             client_id: { _eq: $clientId }
-            payment_method: { _eq: $paymentMethod }
+            payment_method: { _in: $paymentMethods }
             current_status: { _eq: complete }
           }
         ) {
@@ -103,7 +104,7 @@ export class CashAtPickupService {
       userId: params.userId,
       clientId: params.clientId,
       cutoff,
-      paymentMethod: CASH_AT_PICKUP_PAYMENT_METHOD,
+      paymentMethods: [CASH_AT_PICKUP_PAYMENT_METHOD, CASH_AT_DELIVERY_PAYMENT_METHOD],
     });
 
     return evaluateBuyerCashStanding({

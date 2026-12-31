@@ -810,6 +810,39 @@ export class OrdersController {
     return this.clientConfirmDelivery.getState(orderId);
   }
 
+  @Post(':id/cash-delivery/agent-confirm-merchant-paid')
+  @ApiOperation({
+    summary: 'Internal agent confirms paying the merchant in cash at pickup (Cash at Delivery)',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  async agentConfirmMerchantCashPaid(@Param('id') orderId: string) {
+    return this.ordersService.confirmMerchantCashPaidByAgent(orderId);
+  }
+
+  @Post(':id/cash-delivery/merchant-confirm-cash-received')
+  @ApiOperation({
+    summary: 'Merchant confirms receiving cash from the internal agent at pickup (Cash at Delivery)',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  async merchantConfirmCashReceived(@Param('id') orderId: string) {
+    return this.ordersService.confirmMerchantCashReceived(orderId);
+  }
+
+  @Post(':id/cash-delivery/collect-and-complete')
+  @ApiOperation({
+    summary: 'Internal agent confirms collecting cash from the client and completes delivery (Cash at Delivery)',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  async collectCashAndCompleteDelivery(
+    @Param('id') orderId: string,
+    @Body() body?: { notes?: string }
+  ) {
+    return this.ordersService.collectClientCashAndCompleteDelivery(
+      orderId,
+      body?.notes
+    );
+  }
+
   @Post(':id/initiate-pay-at-delivery-payment')
   @ApiOperation({
     summary: 'Initiate pay-at-delivery mobile payment (agent only)',

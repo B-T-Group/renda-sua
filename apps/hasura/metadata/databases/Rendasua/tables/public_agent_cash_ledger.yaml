@@ -1,0 +1,38 @@
+table:
+  name: agent_cash_ledger
+  schema: public
+object_relationships:
+  - name: agent
+    using:
+      foreign_key_constraint_on: agent_id
+  - name: order
+    using:
+      foreign_key_constraint_on: order_id
+  - name: recorded_by_user
+    using:
+      foreign_key_constraint_on: recorded_by_user_id
+select_permissions:
+  - role: agent
+    permission:
+      columns:
+        - id
+        - agent_id
+        - order_id
+        - currency
+        - entry_type
+        - amount
+        - client_cash_collected
+        - merchant_cash_paid
+        - agent_delivery_pay
+        - rendasua_commission
+        - rendasua_service_fee
+        - rendasua_delivery_share
+        - platform_tax_amount
+        - reference
+        - notes
+        - created_at
+      filter:
+        agent:
+          user_id:
+            _eq: X-Hasura-User-Id
+      allow_aggregations: true

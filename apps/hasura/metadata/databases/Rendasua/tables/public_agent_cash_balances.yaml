@@ -1,0 +1,19 @@
+table:
+  name: agent_cash_balances
+  schema: public
+object_relationships:
+  - name: agent
+    using:
+      foreign_key_constraint_on: agent_id
+select_permissions:
+  - role: agent
+    permission:
+      columns:
+        - agent_id
+        - currency
+        - owed_balance
+        - updated_at
+      filter:
+        agent:
+          user_id:
+            _eq: X-Hasura-User-Id

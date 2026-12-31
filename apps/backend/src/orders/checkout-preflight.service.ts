@@ -112,6 +112,14 @@ import type { CheckoutTaxPreviewLineInput } from '../stripe-tax/stripe-tax-calcu
 import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
 import { requiresAlcoholAgeConfirmation } from './alcohol-age.util';
 import { CashAtPickupService } from './cash-at-pickup.service';
+import { AgentCashLedgerService } from './agent-cash-ledger.service';
+import {
+  CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
+  isCashAtDeliveryRequested,
+} from './cash-at-delivery.util';
+import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
+import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
+import { normalizeDeliveryCountryCode } from './delivery-pricing.util';
 import {
   checkMaxCashOrderAmount,
   isCashAtPickupRequested,
@@ -292,8 +300,56 @@ export class CheckoutPreflightService {
     @Optional()
     private readonly cashAtPickupService?: CashAtPickupService,
     @Optional()
-    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService
+    private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService,
+    @Optional()
+    private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService,
+    @Optional()
+    private readonly deliveryConfigService?: DeliveryConfigService,
+    @Optional()
+    private readonly agentCashLedgerService?: AgentCashLedgerService
   ) {}
+
+  private async hasAvailableInternalAgentForCashDelivery(params: {
+    group: { inventoryRows: any[] };
+    currency: string;
+    sellerCountry: string;
+    sellerState: string;
+  }): Promise<boolean> {
+    if (!this.eligibleAgentsQueryService) return false;
+    const loc = params.group.inventoryRows?.[0]?.business_location;
+    const lat = loc?.address?.latitude != null ? Number(loc.address.latitude) : null;
+    const lon = loc?.address?.longitude != null ? Number(loc.address.longitude) : null;
+    if (lat == null || lon == null || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      return false;
+    }
+    try {
+      const radiusKm = this.deliveryConfigService
+        ? await this.deliveryConfigService.getDeliveryAvailabilityRadiusKm(
+            normalizeDeliveryCountryCode(params.sellerCountry)
+          )
+        : undefined;
+      const candidates = await this.eligibleAgentsQueryService.findEligibleAgents({
+        originLat: lat,
+        originLon: lon,
+        targetCountry: params.sellerCountry,
+        targetState: params.sellerState,
+        internalOnly: true,
+        maxDistanceKm: radiusKm,
+      });
+      if (candidates.length === 0) return false;
+      if (!this.agentCashLedgerService) return true;
+      const blocked = await this.agentCashLedgerService.getBlockedAgentIds(
+        candidates.map((c) => c.agentId),
+        params.currency
+      );
+      return candidates.some((c) => !blocked.has(c.agentId));
+    } catch (error) {
+      this.logger.warn(
+        `Cash at delivery internal agent check failed: ${error instanceof Error ? error.message : String(error)}`
+      );
+      return false;
+    }
+  }
 
   private async safeUserId(): Promise<string | null> {
     try {
@@ -746,8 +802,47 @@ export class CheckoutPreflightService {
         fulfillment === 'pickup' &&
         !isDiaspora;
 
-      if (!cashAtPickupActive && railRequiresPhone) {
+      const cashAtDeliveryRequested = isCashAtDeliveryRequested(dto);
+      const internalAgentAvailableForCashDelivery =
+        !isDiaspora && fulfillment !== 'shipping'
+          ? await this.hasAvailableInternalAgentForCashDelivery({
+              group,
+              currency,
+              sellerCountry: fulfillmentCountry ?? '',
+              sellerState: groupLocation?.address?.state ?? '',
+            })
+          : false;
+      const cashAtDeliveryEligible =
+        !isDiaspora &&
+        fulfillment !== 'shipping' &&
+        internalAgentAvailableForCashDelivery;
+      const cashAtDeliveryActive =
+        cashAtDeliveryRequested &&
+        fulfillment === 'delivery' &&
+        !isDiaspora;
+
+      if (!cashAtPickupActive && !cashAtDeliveryActive && railRequiresPhone) {
         requiresPaymentPhoneOverall = true;
+      }
+
+      if (cashAtDeliveryRequested && fulfillment !== 'delivery') {
+        blockers.push({
+          code: 'CASH_AT_DELIVERY_DELIVERY_ONLY',
+          message:
+            'Cash at Delivery is only available for delivery orders.',
+        });
+      } else if (cashAtDeliveryRequested && isDiaspora) {
+        blockers.push({
+          code: 'CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED',
+          message:
+            'Cash at Delivery is not available for diaspora orders paid from abroad.',
+        });
+      } else if (cashAtDeliveryRequested && !internalAgentAvailableForCashDelivery) {
+        blockers.push({
+          code: CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
+          message:
+            'Cash at Delivery is currently unavailable because no internal delivery agent is available nearby.',
+        });
       }
 
       if (cashAtPickupRequested && fulfillment !== 'pickup') {
@@ -768,7 +863,7 @@ export class CheckoutPreflightService {
           message: `Cash at Pickup is not enabled at ${group.businessName || 'this store'}.`,
         });
       }
-      if (cashOnlyMarket && fulfillment !== 'pickup') {
+      if (cashOnlyMarket && fulfillment !== 'pickup' && !(fulfillment === 'delivery' && cashAtDeliveryEligible)) {
         blockers.push({
           code: 'CASH_ONLY_MARKET_PICKUP_ONLY',
           message:
@@ -846,7 +941,7 @@ export class CheckoutPreflightService {
           : allowedPaymentTimings.includes('pay_at_pickup')
             ? 'pay_at_pickup'
             : 'pay_now');
-      if (requestedTiming === 'pay_at_delivery' && !allPayOnDelivery) {
+      if (requestedTiming === 'pay_at_delivery' && !allPayOnDelivery && !cashAtDeliveryActive) {
         blockers.push({
           code: 'PAY_AT_DELIVERY_UNAVAILABLE',
           message: `Pay at delivery is not available for all items from ${group.businessName || businessId}.`,
@@ -858,7 +953,7 @@ export class CheckoutPreflightService {
           message: `Pay at pickup is not available for all items from ${group.businessName || businessId}.`,
         });
       }
-      if (requestedTiming === 'pay_at_delivery' && rail === 'stripe') {
+      if (requestedTiming === 'pay_at_delivery' && rail === 'stripe' && !cashAtDeliveryActive) {
         blockers.push({
           code: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
           message: `Pay at delivery is not supported for card payment sellers.`,
@@ -1120,7 +1215,7 @@ export class CheckoutPreflightService {
         orderTotal: grandTotal,
         lines: this.depositLinesForGroup(itemLines, inventoryById),
       });
-      const depositRequired = (depositQuote?.depositAmount ?? 0) > 0;
+      const depositRequired = !cashAtDeliveryActive && (depositQuote?.depositAmount ?? 0) > 0;
 
       const location = group.inventoryRows[0]?.business_location;
       const configuredPrep =
@@ -1230,6 +1325,8 @@ export class CheckoutPreflightService {
         all_cooked_food: groupIsCookedFood,
         cash_at_pickup_eligible: cashAtPickupEligible,
         cash_at_pickup_active: cashAtPickupActive,
+        cash_at_delivery_eligible: cashAtDeliveryEligible,
+        cash_at_delivery_active: cashAtDeliveryActive,
         cash_only_market: cashOnlyMarket,
         has_active_online_rail: hasActiveOnlineRail,
         max_cash_order_amount: cashCapCheck.maxAmount,
@@ -1294,6 +1391,8 @@ export class CheckoutPreflightService {
     } | null = null;
     const anyCashAtPickupActive = groups.some((g) => g.cash_at_pickup_active === true);
     const anyCashAtPickupEligible = groups.some((g) => g.cash_at_pickup_eligible === true);
+    const anyCashAtDeliveryActive = groups.some((g) => g.cash_at_delivery_active === true);
+    const anyCashAtDeliveryEligible = groups.some((g) => g.cash_at_delivery_eligible === true);
 
     if (isAuthenticated) {
       try {
@@ -1302,7 +1401,10 @@ export class CheckoutPreflightService {
           buyerRail = await this.paymentRoutingService.resolveRailForUser(user.id);
           if (
             this.cashAtPickupService &&
-            (anyCashAtPickupActive || anyCashAtPickupEligible) &&
+            (anyCashAtPickupActive ||
+              anyCashAtPickupEligible ||
+              anyCashAtDeliveryActive ||
+              anyCashAtDeliveryEligible) &&
             user.client?.id
           ) {
             const standing = await this.cashAtPickupService.getBuyerCashStanding({
@@ -1317,12 +1419,21 @@ export class CheckoutPreflightService {
               cooldown_until: standing.cooldownUntil,
               disabled: standing.disabled,
             };
-            if (anyCashAtPickupActive && !standing.eligible && standing.blockerCode) {
+            if (!standing.eligible) {
+              for (const g of groups) {
+                g.cash_at_delivery_eligible = false;
+              }
+            }
+            if (
+              (anyCashAtPickupActive || anyCashAtDeliveryActive) &&
+              !standing.eligible &&
+              standing.blockerCode
+            ) {
               blockers.push({
                 code: standing.blockerCode,
                 message:
                   standing.blockerMessage ??
-                  'Cash at Pickup is currently unavailable for your account.',
+                  'Cash payment is currently unavailable for your account.',
               });
             }
           }
