@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BackHandler,
   KeyboardAvoidingView,
@@ -14,6 +14,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { MobileSocialAuthButtons } from '../../../components/auth/MobileSocialAuthButtons';
+import {
+  saveMobilePresignupDraft,
+  saveServerSignupDraftMobile,
+  type MobileAgentFocus,
+} from '../../../services/signupDraftService';
 import type { SignupParams } from '../../../navigation/types';
 
 export type BusinessActivity = 'store' | 'restaurant' | 'rentals';
@@ -21,7 +26,7 @@ export type PresignupRole = 'client' | 'business' | 'agent';
 
 export type PresignupResult = NonNullable<SignupParams['presignup']>;
 
-type Stage = 'activities' | 'businessName' | 'account';
+type Stage = 'activities' | 'businessName' | 'storeAddress' | 'agentFocus' | 'account';
 
 type Props = {
   role: PresignupRole;
@@ -33,6 +38,17 @@ type Props = {
 };
 
 const ORDER: BusinessActivity[] = ['store', 'restaurant', 'rentals'];
+const COUNTRIES = [
+  { code: 'CM', labelEn: 'Cameroon', labelFr: 'Cameroun' },
+  { code: 'GA', labelEn: 'Gabon', labelFr: 'Gabon' },
+  { code: 'CA', labelEn: 'Canada', labelFr: 'Canada' },
+  { code: 'US', labelEn: 'United States', labelFr: 'États-Unis' },
+  { code: 'FR', labelEn: 'France', labelFr: 'France' },
+  { code: 'CD', labelEn: 'DR Congo', labelFr: 'RD Congo' },
+  { code: 'CI', labelEn: 'Côte d’Ivoire', labelFr: 'Côte d’Ivoire' },
+  { code: 'SN', labelEn: 'Senegal', labelFr: 'Sénégal' },
+];
+const POSTAL_REQUIRED = new Set(['CA', 'US', 'FR']);
 
 export function intentForPresignup(role: PresignupRole, activities: BusinessActivity[]): string {
   if (role === 'client') return 'client';
@@ -52,7 +68,6 @@ export function mainInterestForActivities(
   return 'sell_items';
 }
 
-/** null = must still ask (restaurant mixed with other activities). */
 export function restaurantAnswerForActivities(activities: BusinessActivity[]): boolean | null {
   if (!activities.length) return null;
   if (!activities.includes('restaurant')) return false;
@@ -62,100 +77,265 @@ export function restaurantAnswerForActivities(activities: BusinessActivity[]): b
 export function PreSignupFlowScreen({
   role,
   initialStage,
-  initialActivities,
+  initialActivities = [],
   onBackToChooser,
   onEmailPhone,
   onLogin,
 }: Props) {
-  const { t } = useTranslation();
-  const { colors, spacing } = useTheme();
+  const { t, i18n } = useTranslation();
+  const isFr = i18n?.language?.toLowerCase().startsWith('fr');
+  const { colors, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const seller = role === 'business';
-  const [stage, setStage] = useState<Stage>(initialStage ?? (seller ? 'activities' : 'account'));
-  const [activities, setActivities] = useState<BusinessActivity[]>(initialActivities ?? []);
+  const agent = role === 'agent';
+
+  const [stage, setStage] = useState<Stage>(
+    initialStage ?? (seller ? 'activities' : agent ? 'agentFocus' : 'account')
+  );
+  const [activities, setActivities] = useState<BusinessActivity[]>(initialActivities);
   const [businessName, setBusinessName] = useState('');
-  const [nameError, setNameError] = useState(false);
+  const [country, setCountry] = useState('CM');
+  const [street, setStreet] = useState('');
+  const [region, setRegion] = useState('');
+  const [city, setCity] = useState('');
+  const [postalCode, setPostalCode] = useState('');
+  const [agentFocus, setAgentFocus] = useState<MobileAgentFocus>('both');
   const [referralCode, setReferralCode] = useState('');
   const [referralOpen, setReferralOpen] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [draftId, setDraftId] = useState<string | undefined>(undefined);
+  const [nameError, setNameError] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [termsError, setTermsError] = useState(false);
 
-  const total = seller ? 4 : 2;
-  const index = stage === 'activities' ? 2 : stage === 'businessName' ? 3 : total;
+  const postalRequired = POSTAL_REQUIRED.has(country);
 
-  const result = (): PresignupResult => ({
-    role,
-    activities: seller ? activities : [],
-    businessName: businessName.trim(),
-    referralCode: referralCode.trim().toUpperCase(),
-  });
+  const syncDraft = useCallback(
+    async (overrideAcceptedTerms?: boolean): Promise<string | undefined> => {
+      const terms = overrideAcceptedTerms ?? acceptedTerms;
+      const storeLocation =
+        seller && street.trim() && city.trim() && region.trim()
+          ? {
+              street: street.trim(),
+              city: city.trim(),
+              region: region.trim(),
+              postal_code: postalCode.trim() || undefined,
+            }
+          : undefined;
+      void saveMobilePresignupDraft({
+        role,
+        activities,
+        businessName: businessName.trim(),
+        referralCode: referralCode.trim(),
+        country,
+        storeLocation: storeLocation ?? null,
+        agentFocus: agent ? agentFocus : undefined,
+        acceptedTerms: terms,
+        draftId,
+      });
+      try {
+        const res = await saveServerSignupDraftMobile({
+          draftId,
+          persona: role,
+          country,
+          language: isFr ? 'fr' : 'en',
+          activities: seller && activities.length > 0 ? activities : undefined,
+          businessName: seller && businessName.trim() ? businessName.trim() : undefined,
+          storeLocation,
+          agentFocus: agent && agentFocus ? agentFocus : undefined,
+          referralCode: referralCode.trim() || undefined,
+          acceptedTerms: terms,
+        });
+        if (res.draftId && res.draftId !== draftId) setDraftId(res.draftId);
+        return res.draftId;
+      } catch {
+        return draftId;
+      }
+    },
+    [
+      acceptedTerms,
+      activities,
+      agent,
+      agentFocus,
+      businessName,
+      city,
+      country,
+      draftId,
+      isFr,
+      postalCode,
+      referralCode,
+      region,
+      role,
+      seller,
+      street,
+    ]
+  );
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     if (stage === 'account') {
-      if (seller) setStage('businessName');
-      else onBackToChooser();
-    } else if (stage === 'businessName') setStage('activities');
-    else onBackToChooser();
-  };
+      if (seller) return setStage('storeAddress');
+      if (agent) return setStage('agentFocus');
+      return onBackToChooser();
+    }
+    if (stage === 'storeAddress') return setStage('businessName');
+    if (stage === 'businessName') return setStage('activities');
+    return onBackToChooser();
+  }, [agent, onBackToChooser, seller, stage]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stage === 'account') {
-        if (seller) setStage('businessName');
-        else onBackToChooser();
-      } else if (stage === 'businessName') setStage('activities');
-      else onBackToChooser();
+      goBack();
       return true;
     });
     return () => sub.remove();
-  }, [stage, seller, onBackToChooser]);
+  }, [goBack]);
 
-  const toggle = (id: BusinessActivity) =>
+  const toggle = (id: BusinessActivity) => {
     setActivities((prev) => {
-      const next = prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id];
-      return ORDER.filter((a) => next.includes(a));
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      return ORDER.filter((x) => next.includes(x));
     });
+  };
+
+  const progress = seller
+    ? {
+        step:
+          stage === 'activities'
+            ? 2
+            : stage === 'businessName'
+              ? 3
+              : stage === 'storeAddress'
+                ? 4
+                : 5,
+        total: 5,
+      }
+    : agent
+      ? { step: stage === 'agentFocus' ? 2 : 3, total: 3 }
+      : { step: 2, total: 2 };
+
+  const titleStyle = {
+    fontSize: typography.fontSize['2xl'] ?? 26,
+    fontWeight: '700' as const,
+    color: colors.text.primary,
+    marginBottom: spacing.xs,
+  };
 
   const activityCards: Array<{ id: BusinessActivity; icon: string; title: string; sub: string }> = [
-    { id: 'store', icon: 'storefront-outline', title: t('presignup.store', 'Store items'), sub: t('presignup.storeSub', 'Fashion, electronics, home goods') },
-    { id: 'restaurant', icon: 'silverware-fork-knife', title: t('presignup.restaurant', 'Restaurant / meals'), sub: t('presignup.restaurantSub', 'Put your menu online') },
-    { id: 'rentals', icon: 'key-variant', title: t('presignup.rentals', 'Item rentals'), sub: t('presignup.rentalsSub', 'Offer your items for rent') },
+    {
+      id: 'store',
+      icon: 'storefront-outline',
+      title: t('presignup.actStore', 'Store items'),
+      sub: t('presignup.actStoreSub', 'Products, fashion, electronics, groceries'),
+    },
+    {
+      id: 'restaurant',
+      icon: 'silverware-fork-knife',
+      title: t('presignup.actRestaurant', 'Restaurant or meals'),
+      sub: t('presignup.actRestaurantSub', 'Prepared food and takeaway'),
+    },
+    {
+      id: 'rentals',
+      icon: 'key-outline',
+      title: t('presignup.actRentals', 'Item rentals'),
+      sub: t('presignup.actRentalsSub', 'Cars, equipment, event gear'),
+    },
   ];
 
-  const shortName: Record<BusinessActivity, string> = {
-    store: t('presignup.storeShort', 'Store'),
-    restaurant: t('presignup.restaurantShort', 'Restaurant'),
-    rentals: t('presignup.rentalsShort', 'Rentals'),
-  };
-  const roleLabel =
-    role === 'client'
-      ? t('presignup.buy', 'Buy or rent')
-      : role === 'agent'
-        ? t('presignup.deliver', 'Deliver and earn')
-        : t('presignup.sell', 'Sell');
-  const chip = seller && activities.length
-    ? roleLabel + ' · ' + activities.map((a) => shortName[a]).join(' + ')
-    : roleLabel;
+  const agentFocusCards: Array<{ id: Exclude<MobileAgentFocus, ''>; icon: string; title: string; sub: string }> = [
+    {
+      id: 'delivery',
+      icon: 'moped-outline',
+      title: t('presignup.agentDeliveries', 'Deliver orders'),
+      sub: t('presignup.agentDeliveriesSub', 'Pick up and deliver packages in your area'),
+    },
+    {
+      id: 'commercial',
+      icon: 'storefront-outline',
+      title: t('presignup.agentReferrals', 'Refer businesses'),
+      sub: t('presignup.agentReferralsSub', 'Bring stores onto Rendasua and earn on sales'),
+    },
+    {
+      id: 'both',
+      icon: 'truck-delivery-outline',
+      title: t('presignup.agentBoth', 'Both'),
+      sub: t('presignup.agentBothSub', 'Deliver orders and refer businesses'),
+    },
+  ];
 
-  const titleStyle = [styles.title, { color: colors.text.primary }];
+  const countryPicker = (
+    <View style={{ marginTop: 12, marginBottom: 8 }}>
+      <Text style={{ fontWeight: '600', color: colors.text.primary, marginBottom: 6 }}>
+        {t('presignup.countryLabel', 'Country')}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        {COUNTRIES.map((c) => {
+          const active = country === c.code;
+          return (
+            <Pressable
+              key={c.code}
+              onPress={() => setCountry(c.code)}
+              style={[
+                styles.chip,
+                {
+                  borderColor: active ? colors.primary.main : colors.divider,
+                  backgroundColor: active ? colors.primary.main : colors.surface,
+                },
+              ]}
+            >
+              <Text style={{ color: active ? '#fff' : colors.text.primary, fontWeight: '600' }}>
+                {isFr ? c.labelFr : c.labelEn}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+
+  const referralDisclosure = (
+    <View style={{ marginTop: 14 }}>
+      {referralOpen ? (
+        <TextInput
+          value={referralCode}
+          onChangeText={(v) => setReferralCode(v.toUpperCase().slice(0, 6))}
+          placeholder={t('presignup.referralLabel', 'Referral code (optional)')}
+          placeholderTextColor={colors.text.secondary}
+          autoCapitalize="characters"
+          maxLength={6}
+          style={[
+            styles.input,
+            { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary },
+          ]}
+        />
+      ) : (
+        <Pressable onPress={() => setReferralOpen(true)}>
+          <Text style={{ color: colors.primary.main, fontWeight: '600' }}>
+            {t('presignup.haveReferral', 'Have a referral code?')}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
 
   return (
     <KeyboardAvoidingView
-      style={[styles.root, { backgroundColor: colors.pageBackground, paddingTop: insets.top + spacing.sm }]}
+      style={{ flex: 1, backgroundColor: colors.background }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={[styles.progressRow, { paddingHorizontal: spacing.lg }]}>
-        <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={t('common.back', 'Back')} hitSlop={12} testID="presignup-back">
+      <View
+        style={{
+          paddingTop: insets.top + spacing.sm,
+          paddingHorizontal: spacing.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Pressable onPress={goBack} accessibilityLabel={t('common.back', 'Back')} style={{ padding: 8 }}>
           <Icon source="arrow-left" size={24} color={colors.text.primary} />
         </Pressable>
-        <View style={styles.bars}>
-          {Array.from({ length: total }).map((_, i) => (
-            <View
-              key={i}
-              style={[styles.bar, { backgroundColor: i < index ? colors.primary.main : colors.divider }]}
-            />
-          ))}
-        </View>
-        <Text style={{ color: colors.text.secondary }}>
-          {t('presignup.stepOf', 'Step {{current}} of {{total}}', { current: index, total })}
+        <Text style={{ color: colors.text.secondary, fontWeight: '600' }}>
+          {t('presignup.stepOf', 'Step {{step}} of {{total}}', progress)}
         </Text>
       </View>
 
@@ -165,7 +345,9 @@ export function PreSignupFlowScreen({
       >
         {stage === 'activities' && (
           <View testID="presignup-activities">
-            <Text accessibilityRole="header" style={titleStyle}>{t('presignup.activitiesTitle', 'What do you offer?')}</Text>
+            <Text accessibilityRole="header" style={titleStyle}>
+              {t('presignup.activitiesTitle', 'What do you offer?')}
+            </Text>
             <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
               {t('presignup.activitiesSubtitle', 'You can choose more than one.')}
             </Text>
@@ -180,7 +362,11 @@ export function PreSignupFlowScreen({
                   testID={'presignup-activity-' + c.id}
                   style={[
                     styles.card,
-                    { backgroundColor: colors.surface, borderColor: on ? colors.primary.main : colors.divider, borderWidth: on ? 2 : 1 },
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: on ? colors.primary.main : colors.divider,
+                      borderWidth: on ? 2 : 1,
+                    },
                   ]}
                 >
                   <View style={[styles.iconBox, { backgroundColor: colors.primary.main }]}>
@@ -190,7 +376,11 @@ export function PreSignupFlowScreen({
                     <Text style={[styles.cardTitle, { color: colors.text.primary }]}>{c.title}</Text>
                     <Text style={{ color: colors.text.secondary }}>{c.sub}</Text>
                   </View>
-                  <Icon source={on ? 'checkbox-marked' : 'checkbox-blank-outline'} size={26} color={on ? colors.primary.main : colors.text.secondary} />
+                  <Icon
+                    source={on ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                    size={26}
+                    color={on ? colors.primary.main : colors.text.secondary}
+                  />
                 </Pressable>
               );
             })}
@@ -201,7 +391,7 @@ export function PreSignupFlowScreen({
               mode="contained"
               disabled={activities.length === 0}
               onPress={() => setStage('businessName')}
-              contentStyle={styles.cta}
+              style={styles.cta}
               testID="presignup-activities-continue"
             >
               {t('presignup.continue', 'Continue')}
@@ -211,7 +401,9 @@ export function PreSignupFlowScreen({
 
         {stage === 'businessName' && (
           <View testID="presignup-business-name-step">
-            <Text accessibilityRole="header" style={titleStyle}>{t('presignup.nameTitle', 'What is your business name?')}</Text>
+            <Text accessibilityRole="header" style={titleStyle}>
+              {t('presignup.nameTitle', 'What is your business name?')}
+            </Text>
             <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
               {t('presignup.nameHelper', 'This is the name your customers will see.')}
             </Text>
@@ -223,27 +415,35 @@ export function PreSignupFlowScreen({
               }}
               placeholder={t('presignup.nameLabel', 'Business name')}
               placeholderTextColor={colors.text.secondary}
-              autoFocus
               maxLength={120}
-              returnKeyType="done"
-              onSubmitEditing={() => {
-                if (!businessName.trim()) setNameError(true);
-                else setStage('account');
-              }}
-              testID="presignup-business-name"
-              style={[styles.input, styles.bigInput, { borderColor: nameError ? colors.error.main : colors.primary.main, color: colors.text.primary }]}
+              autoFocus
+              testID="presignup-business-name-input"
+              style={[
+                styles.input,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: nameError ? '#DC2626' : colors.divider,
+                  color: colors.text.primary,
+                },
+              ]}
             />
             {nameError ? (
-              <Text style={{ color: colors.error.main, marginTop: 6 }}>{t('presignup.nameRequired', 'Enter your business name.')}</Text>
+              <Text style={styles.errorText}>
+                {t('presignup.nameRequired', 'Enter your business name.')}
+              </Text>
             ) : null}
+            {countryPicker}
             <Button
               mode="contained"
               onPress={() => {
-                if (!businessName.trim()) setNameError(true);
-                else setStage('account');
+                if (!businessName.trim()) {
+                  setNameError(true);
+                  return;
+                }
+                void syncDraft();
+                setStage('storeAddress');
               }}
-              contentStyle={styles.cta}
-              style={{ marginTop: spacing.lg }}
+              style={styles.cta}
               testID="presignup-name-continue"
             >
               {t('presignup.continue', 'Continue')}
@@ -251,62 +451,232 @@ export function PreSignupFlowScreen({
           </View>
         )}
 
+        {stage === 'storeAddress' && (
+          <View testID="presignup-store-address-step">
+            <Text accessibilityRole="header" style={titleStyle}>
+              {t('presignup.addressTitle', 'Where is your store?')}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
+              {t('presignup.addressHelper', 'Used for pickup and showing nearby customers.')}
+            </Text>
+            {addressError ? <Text style={styles.errorText}>{addressError}</Text> : null}
+            <TextInput
+              value={street}
+              onChangeText={(v) => {
+                setStreet(v);
+                if (addressError) setAddressError(null);
+              }}
+              placeholder={t('presignup.addressStreet', 'Street address')}
+              placeholderTextColor={colors.text.secondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
+              ]}
+            />
+            <TextInput
+              value={region}
+              onChangeText={(v) => {
+                setRegion(v);
+                if (addressError) setAddressError(null);
+              }}
+              placeholder={t('presignup.addressRegion', 'Region / Province')}
+              placeholderTextColor={colors.text.secondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
+              ]}
+            />
+            <TextInput
+              value={city}
+              onChangeText={(v) => {
+                setCity(v);
+                if (addressError) setAddressError(null);
+              }}
+              placeholder={t('presignup.addressCity', 'City')}
+              placeholderTextColor={colors.text.secondary}
+              style={[
+                styles.input,
+                { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
+              ]}
+            />
+            {postalRequired && (
+              <TextInput
+                value={postalCode}
+                onChangeText={setPostalCode}
+                placeholder={t('presignup.addressPostal', 'Postal code')}
+                placeholderTextColor={colors.text.secondary}
+                style={[
+                  styles.input,
+                  { backgroundColor: colors.surface, borderColor: colors.divider, color: colors.text.primary, marginBottom: 10 },
+                ]}
+              />
+            )}
+            {referralDisclosure}
+            <Button
+              mode="contained"
+              onPress={() => {
+                if (!street.trim() || !region.trim() || !city.trim()) {
+                  setAddressError(
+                    t('presignup.addressIncomplete', 'Enter your street address, region and city.')
+                  );
+                  return;
+                }
+                if (postalRequired && !postalCode.trim()) {
+                  setAddressError(
+                    t('presignup.postalRequired', 'Postal code is required for this country.')
+                  );
+                  return;
+                }
+                setAddressError(null);
+                void syncDraft();
+                setStage('account');
+              }}
+              style={styles.cta}
+              testID="presignup-address-continue"
+            >
+              {t('presignup.continue', 'Continue')}
+            </Button>
+          </View>
+        )}
+
+        {stage === 'agentFocus' && (
+          <View testID="presignup-agent-focus-step">
+            <Text accessibilityRole="header" style={titleStyle}>
+              {t('presignup.agentFocusTitle', 'How do you want to earn?')}
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
+              {t('presignup.agentFocusSubtitle', 'You can change this anytime.')}
+            </Text>
+            {agentFocusCards.map((opt) => {
+              const on = agentFocus === opt.id;
+              return (
+                <Pressable
+                  key={opt.id}
+                  onPress={() => setAgentFocus(opt.id)}
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: on ? colors.primary.main : colors.divider,
+                      borderWidth: on ? 2 : 1,
+                    },
+                  ]}
+                >
+                  <View style={[styles.iconBox, { backgroundColor: colors.primary.main }]}>
+                    <Icon source={opt.icon} size={26} color="#fff" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.cardTitle, { color: colors.text.primary }]}>{opt.title}</Text>
+                    <Text style={{ color: colors.text.secondary }}>{opt.sub}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+            {countryPicker}
+            {referralDisclosure}
+            <Button
+              mode="contained"
+              onPress={() => {
+                void syncDraft();
+                setStage('account');
+              }}
+              style={styles.cta}
+            >
+              {t('presignup.continue', 'Continue')}
+            </Button>
+          </View>
+        )}
+
         {stage === 'account' && (
-          <View testID="presignup-account">
-            <Text accessibilityRole="header" style={titleStyle}>{t('presignup.accountTitle', 'Create your account')}</Text>
+          <View testID="presignup-account-step">
+            <Text accessibilityRole="header" style={titleStyle}>
+              {t('presignup.accountTitle', 'Create your account')}
+            </Text>
             <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
               {t('presignup.accountSubtitle', 'Choose the easiest way for you.')}
             </Text>
-            <View style={[styles.chip, { backgroundColor: '#E8F0FE' }]}>
-              <Text style={{ flex: 1, fontWeight: '600', color: colors.text.primary }}>{chip}</Text>
-              <Pressable onPress={() => (seller ? setStage('activities') : onBackToChooser())} hitSlop={8} testID="presignup-change">
-                <Text style={{ color: colors.primary.main, fontWeight: '700' }}>{t('presignup.change', 'Change')}</Text>
-              </Pressable>
-            </View>
+
+            {!seller && !agent && countryPicker}
+
+            <Pressable
+              onPress={() => {
+                setAcceptedTerms((prev) => !prev);
+                setTermsError(false);
+              }}
+              style={styles.termsRow}
+              testID="presignup-terms-checkbox"
+            >
+              <Icon
+                source={acceptedTerms ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                size={24}
+                color={acceptedTerms ? colors.primary.main : colors.text.secondary}
+              />
+              <Text style={{ color: colors.text.primary, flex: 1 }}>
+                {t('presignup.agreeTerms', 'I agree to the Terms and Privacy Policy')}
+              </Text>
+            </Pressable>
+            {termsError ? (
+              <Text style={styles.errorText}>
+                {t('presignup.termsRequired', 'Please accept the Terms and Privacy Policy to continue.')}
+              </Text>
+            ) : null}
 
             <MobileSocialAuthButtons
               surface="signup"
-              intent={intentForPresignup(role, seller ? activities : [])}
+              intent={intentForPresignup(role, activities)}
               businessActivities={seller ? activities : undefined}
               referralCode={referralCode.trim() || undefined}
-              presignup={result()}
+              draftId={draftId}
+              presignup={{
+                role,
+                activities,
+                businessName: businessName.trim(),
+                referralCode: referralCode.trim(),
+              }}
+              onBeforeStart={async () => {
+                if (!acceptedTerms) {
+                  setTermsError(true);
+                  return null;
+                }
+                setTermsError(false);
+                const id = await syncDraft(true);
+                return id ?? '';
+              }}
             />
 
             <Button
               mode="outlined"
               icon="email-outline"
-              onPress={() => onEmailPhone(result())}
-              contentStyle={styles.cta}
+              onPress={async () => {
+                if (!acceptedTerms) {
+                  setTermsError(true);
+                  return;
+                }
+                setTermsError(false);
+                await syncDraft(true);
+                onEmailPhone({
+                  role,
+                  activities,
+                  businessName: businessName.trim(),
+                  referralCode: referralCode.trim(),
+                });
+              }}
+              style={{ marginTop: 10 }}
               testID="presignup-email-phone"
             >
               {t('presignup.emailPhone', 'Continue with email or phone')}
             </Button>
 
-            <View style={{ marginTop: spacing.lg }}>
-              {referralOpen ? (
-                <TextInput
-                  value={referralCode}
-                  onChangeText={(v) => setReferralCode(v.toUpperCase())}
-                  placeholder={t('presignup.referralLabel', 'Referral code (optional)')}
-                  placeholderTextColor={colors.text.secondary}
-                  autoCapitalize="characters"
-                  maxLength={6}
-                  testID="presignup-referral"
-                  style={[styles.input, { borderColor: colors.divider, color: colors.text.primary }]}
-                />
-              ) : (
-                <Pressable onPress={() => setReferralOpen(true)} hitSlop={8} testID="presignup-referral-link">
-                  <Text style={{ color: colors.primary.main, fontWeight: '600' }}>{t('presignup.haveReferral', 'Have a referral code?')}</Text>
-                </Pressable>
-              )}
-            </View>
+            {!seller && !agent && referralDisclosure}
 
-            <Text style={[styles.login, { color: colors.text.secondary }]}>
-              {t('presignup.alreadyAccount', 'Already have an account?')}{' '}
-              <Text onPress={onLogin} style={{ color: colors.primary.main, fontWeight: '700' }}>
-                {t('presignup.logIn', 'Log in')}
+            <Pressable onPress={onLogin} style={{ marginTop: 24, alignItems: 'center' }}>
+              <Text style={{ color: colors.text.secondary }}>
+                {t('presignup.haveAccount', 'Already have an account?')}{' '}
+                <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
+                  {t('presignup.logIn', 'Log in')}
+                </Text>
               </Text>
-            </Text>
+            </Pressable>
           </View>
         )}
       </ScrollView>
@@ -315,21 +685,46 @@ export function PreSignupFlowScreen({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16, minHeight: 44 },
-  bars: { flex: 1, flexDirection: 'row', gap: 6 },
-  bar: { flex: 1, height: 4, borderRadius: 2 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: '800', marginTop: 8 },
-  subtitle: { fontSize: 16, marginTop: 6, marginBottom: 20 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 16, marginBottom: 12, minHeight: 84 },
-  iconBox: { width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  subtitle: { fontSize: 15, marginBottom: 20 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 12,
+  },
+  iconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   cardTitle: { fontSize: 17, fontWeight: '700' },
-  note: { textAlign: 'center', marginVertical: 8 },
-  cta: { minHeight: 50 },
-  input: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, backgroundColor: '#fff' },
-  bigInput: { fontSize: 20, paddingVertical: 16 },
-  chip: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, marginBottom: 18 },
-  login: { textAlign: 'center', marginTop: 24 },
+  note: { textAlign: 'center', marginTop: 8, marginBottom: 16 },
+  cta: { marginTop: 16, borderRadius: 12 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+  },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginRight: 8,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 14,
+  },
+  errorText: { color: '#DC2626', marginTop: 6, marginBottom: 8, fontWeight: '600' },
 });
 
 export default PreSignupFlowScreen;
