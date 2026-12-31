@@ -45,6 +45,11 @@ export const GET_ORDERS = gql`
       payment_source
       cash_collected_at
       cash_collected_by_user_id
+      merchant_cash_paid_at
+      merchant_cash_paid_by_user_id
+      merchant_cash_received_at
+      merchant_cash_received_by_user_id
+      merchant_cash_amount
       payment_timing
       reconciliation_status
       fulfillment_method
@@ -936,6 +941,11 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       payment_source
       cash_collected_at
       cash_collected_by_user_id
+      merchant_cash_paid_at
+      merchant_cash_paid_by_user_id
+      merchant_cash_received_at
+      merchant_cash_received_by_user_id
+      merchant_cash_amount
       discount_amount
       tax_jurisdiction
       tax_breakdown

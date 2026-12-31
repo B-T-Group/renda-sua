@@ -278,3 +278,5 @@
 - "!include public_boost_promote_nudge_sends.yaml"
 - "!include public_boost_promote_nudge_candidates.yaml"
 - "!include public_user_auth_identities.yaml"
+- "!include public_agent_cash_balances.yaml"
+- "!include public_agent_cash_ledger.yaml"

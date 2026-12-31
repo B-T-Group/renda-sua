@@ -37,6 +37,10 @@ import {
   cashAtPickupOnlinePaymentNotAllowedError,
   isCashAtPickupOrder,
 } from '../orders/cash-at-pickup.util';
+import {
+  cashAtDeliveryOnlinePaymentNotAllowedError,
+  isCashAtDeliveryOrder,
+} from '../orders/cash-at-delivery.util';
 import { InitiateStripePaymentDto } from './dto/initiate-stripe-payment.dto';
 import { WithdrawStripeDto } from './dto/withdraw-stripe.dto';
 import { StripeCheckoutService } from './stripe-checkout.service';
@@ -150,6 +154,12 @@ export class StripePaymentsController {
     if (isCashAtPickupOrder(result.orders?.[0])) {
       throw new HttpException(
         cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (isCashAtDeliveryOrder(result.orders?.[0])) {
+      throw new HttpException(
+        cashAtDeliveryOnlinePaymentNotAllowedError(),
         HttpStatus.BAD_REQUEST
       );
     }

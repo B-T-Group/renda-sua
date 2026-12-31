@@ -207,6 +207,11 @@ select_permissions:
         - payment_source
         - cash_collected_at
         - cash_collected_by_user_id
+        - merchant_cash_paid_at
+        - merchant_cash_paid_by_user_id
+        - merchant_cash_received_at
+        - merchant_cash_received_by_user_id
+        - merchant_cash_amount
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -335,6 +340,11 @@ select_permissions:
         - payment_source
         - cash_collected_at
         - cash_collected_by_user_id
+        - merchant_cash_paid_at
+        - merchant_cash_paid_by_user_id
+        - merchant_cash_received_at
+        - merchant_cash_received_by_user_id
+        - merchant_cash_amount
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -471,6 +481,11 @@ select_permissions:
         - payment_source
         - cash_collected_at
         - cash_collected_by_user_id
+        - merchant_cash_paid_at
+        - merchant_cash_paid_by_user_id
+        - merchant_cash_received_at
+        - merchant_cash_received_by_user_id
+        - merchant_cash_amount
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
