@@ -25,7 +25,6 @@ export const DEFAULT_CASH_PICKUP_GRACE_MINUTES_RETAIL = 120;
 export const DEFAULT_CASH_PICKUP_STALE_EXPIRE_HOURS = 24;
 
 export type CashPickupBlockerCode =
-  | 'CASH_PICKUP_PHONE_UNVERIFIED'
   | 'CASH_PICKUP_MAX_OPEN_ORDERS'
   | 'CASH_PICKUP_COOLDOWN'
   | 'CASH_PICKUP_DISABLED';
@@ -146,7 +145,6 @@ export function evaluateBuyerCashStanding(params: {
   activeStrikes90d: Array<{ created_at: string }>;
   openCashOrdersCount: number;
   completedCashOrdersCount: number;
-  hasVerifiedPhone: boolean;
   now?: Date;
 }): BuyerCashStanding {
   const now = params.now ?? new Date();
@@ -178,11 +176,7 @@ export function evaluateBuyerCashStanding(params: {
   let blockerCode: CashPickupBlockerCode | null = null;
   let blockerMessage: string | null = null;
 
-  if (!params.hasVerifiedPhone) {
-    blockerCode = 'CASH_PICKUP_PHONE_UNVERIFIED';
-    blockerMessage =
-      'Verify your phone number before placing a Cash at Pickup order.';
-  } else if (disabled) {
+  if (disabled) {
     blockerCode = 'CASH_PICKUP_DISABLED';
     blockerMessage =
       'Cash at Pickup is currently disabled on your account due to repeated missed pickups. Use online payment or contact support.';
