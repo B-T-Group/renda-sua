@@ -113,6 +113,9 @@ function WhoSlide({
           : t(BRAND_INTRO_WHO.titleKey, BRAND_INTRO_WHO.title)}
       </Text>
       <View style={[styles.goldBar, { backgroundColor: colors.accent.main }]} />
+      <Text style={[styles.question, compact && styles.questionCompact, { color: colors.text.secondary }]}>
+        {t('ftue.brandIntro.who.question', 'What would you like to do today?')}
+      </Text>
       <View style={{ gap: compact ? spacing.xs : roomy ? spacing.md : spacing.sm, marginTop: compact ? spacing.sm : spacing.md }}>
         {BRAND_INTRO_WHO.rows.map((row, n) => (
           <SettleRow key={row.id} n={n} active={active} reduced={reduced} base={450} step={140}>
@@ -329,6 +332,8 @@ const styles = StyleSheet.create({
   },
   headlineCompact: { fontSize: 24, lineHeight: 29, letterSpacing: -0.5 },
   goldBar: { width: 48, height: 4, marginTop: 8, borderRadius: 2 },
+  question: { fontFamily: fontFamily.regular, fontSize: 16, lineHeight: 22, marginTop: 10 },
+  questionCompact: { fontSize: 14, lineHeight: 19, marginTop: 6 },
   tile: { alignItems: 'center', justifyContent: 'center' },
   row: {
     flexDirection: 'row',

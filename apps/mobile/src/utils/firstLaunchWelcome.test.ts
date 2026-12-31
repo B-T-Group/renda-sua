@@ -47,21 +47,27 @@ describe('first launch welcome', () => {
 });
 
 describe('launch splash timing', () => {
-  it('lasts about a second normally and is shorter for signed-in and reduced-motion users', () => {
-    const total = (o: { signedIn: boolean; reduced: boolean }) => {
+  it('lasts two seconds on first launch and 1.2 seconds on later cold starts', () => {
+    const total = (o: Parameters<typeof launchSplashTiming>[0]) => {
       const t = launchSplashTiming(o);
       return t.intro + t.fade;
     };
-    expect(total({ signedIn: false, reduced: false })).toBeGreaterThanOrEqual(
-      800
-    );
-    expect(total({ signedIn: false, reduced: false })).toBeLessThanOrEqual(
+    expect(
+      total({ signedIn: false, reduced: false, firstLaunch: true })
+    ).toBe(2000);
+    expect(
+      total({ signedIn: false, reduced: false, firstLaunch: false })
+    ).toBe(1200);
+    expect(total({ signedIn: true, reduced: false, firstLaunch: true })).toBe(
       1200
     );
-    expect(total({ signedIn: true, reduced: false })).toBeLessThan(600);
-    expect(launchSplashTiming({ signedIn: false, reduced: true }).intro).toBe(
-      0
-    );
-    expect(total({ signedIn: false, reduced: true })).toBeLessThan(300);
+    for (const firstLaunch of [true, false]) {
+      for (const signedIn of [true, false]) {
+        expect(launchSplashTiming({ signedIn, reduced: true, firstLaunch })).toEqual({
+          intro: 0,
+          fade: 180,
+        });
+      }
+    }
   });
 });
