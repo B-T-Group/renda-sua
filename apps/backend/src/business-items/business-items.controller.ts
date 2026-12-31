@@ -179,6 +179,7 @@ export class BusinessItemsController {
       is_restaurant?: boolean;
       commission_pricing_mode?: 'included_in_price' | 'added_to_price';
       operating_hours?: Record<string, unknown>;
+      copyToLocationIds?: string[];
     }
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);

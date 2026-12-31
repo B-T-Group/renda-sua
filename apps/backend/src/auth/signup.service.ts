@@ -2068,7 +2068,9 @@ export class SignupService {
     const agentReferralFields =
       this.referralProvisioning.getAgentInsertReferralFields(signupReferral);
     const businessName =
-      payload.profile?.name?.trim() || `${payload.first_name}'s Business`;
+      payload.profile?.name !== undefined
+        ? payload.profile.name.trim()
+        : `${payload.first_name}'s Business`;
     const nestStoreAddress =
       personas.includes('business') &&
       normalizedAddress &&

@@ -143,3 +143,45 @@ export async function saveBusinessSignupActivities(
     onError?.(err instanceof Error ? err.message : String(err));
   }
 }
+
+/**
+ * True when both restaurant and retail/rentals are selected, meaning
+ * onboarding provisions two business_locations with the same name and address:
+ * one store (is_restaurant=false, primary) and one restaurant (is_restaurant=true).
+ */
+export function hasDualLocationActivities(
+  activities: readonly BusinessActivity[] | undefined
+): boolean {
+  if (!activities || activities.length < 2) return false;
+  return (
+    activities.includes('restaurant') &&
+    (activities.includes('store') || activities.includes('rentals'))
+  );
+}
+
+export interface ActivityLocationSpec {
+  isRestaurant: boolean;
+  isPrimary: boolean;
+}
+
+/**
+ * Resolves the business_location rows to provision for the selected activities:
+ * - restaurant only -> 1 location (primary, is_restaurant=true)
+ * - store and/or rentals -> 1 location (primary, is_restaurant=false)
+ * - restaurant + (store and/or rentals) -> 2 locations with the same name & address:
+ *   primary store (is_restaurant=false) + secondary restaurant (is_restaurant=true).
+ */
+export function resolveActivityLocationSpecs(
+  activities: readonly BusinessActivity[] | undefined
+): ActivityLocationSpec[] {
+  if (isRestaurantOnly(activities ? [...activities] : undefined)) {
+    return [{ isRestaurant: true, isPrimary: true }];
+  }
+  if (hasDualLocationActivities(activities)) {
+    return [
+      { isRestaurant: false, isPrimary: true },
+      { isRestaurant: true, isPrimary: false },
+    ];
+  }
+  return [{ isRestaurant: false, isPrimary: true }];
+}

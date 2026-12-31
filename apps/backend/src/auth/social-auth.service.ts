@@ -447,7 +447,9 @@ export class SocialAuthService {
         input.req,
         input.res
       );
-      const dest = outcome.destination || statePayload.returnTo || '/app';
+      const dest = outcome.needsBusinessOnboarding
+        ? '/onboarding/business'
+        : outcome.destination || statePayload.returnTo || '/app';
       if (outcome.pendingDraftId && outcome.pendingBusinessName) {
         return this.buildWebResultRedirect(webBase, {
           status: 'add_business',
@@ -464,6 +466,9 @@ export class SocialAuthService {
           promptAddPhone: '1',
           returnTo: dest,
         });
+      }
+      if (outcome.welcomeBack && dest === '/app') {
+        return `${webBase}/app?welcome_back=1`;
       }
       return `${webBase}${dest}`;
     }
@@ -609,6 +614,8 @@ export class SocialAuthService {
         user: outcome.user,
         ...(outcome.promptAddPhone ? { promptAddPhone: true } : {}),
         ...(outcome.isNewAccount ? { isNewAccount: true } : {}),
+        ...(outcome.needsBusinessOnboarding ? { needsBusinessOnboarding: true } : {}),
+        ...(outcome.welcomeBack ? { welcomeBack: true } : {}),
         ...(outcome.pendingDraftId
           ? {
               pendingDraftId: outcome.pendingDraftId,
@@ -1040,15 +1047,23 @@ export class SocialAuthService {
         req,
         res
       );
+      const needsBusinessOnboarding =
+        persona === 'business' && !provisioned.businessLocation;
       return {
         success: true,
         status: 'signed_in' as const,
-        returnTo: payload.returnTo || '/app',
+        returnTo: needsBusinessOnboarding
+          ? '/onboarding/business'
+          : payload.returnTo || '/app',
         user: provisioned.user,
+        isNewAccount: true,
+        ...(needsBusinessOnboarding ? { needsBusinessOnboarding: true } : {}),
         promptAddPhone,
       };
     }
 
+    const needsBusinessOnboarding =
+      persona === 'business' && !provisioned.businessLocation;
     return {
       success: true,
       status: 'signed_in' as const,
@@ -1057,6 +1072,8 @@ export class SocialAuthService {
       idToken: refreshedTokens.id_token,
       expiresIn: refreshedTokens.expires_in,
       user: provisioned.user,
+      isNewAccount: true,
+      ...(needsBusinessOnboarding ? { needsBusinessOnboarding: true } : {}),
       promptAddPhone,
     };
   }
@@ -1155,9 +1172,13 @@ export class SocialAuthService {
           tokens: refreshed,
           isNewAccount: false,
           promptAddPhone: false,
-          destination: draft?.checkoutIntent?.returnTo || input.returnTo || '/app',
+          destination: pendingBiz?.needsBusinessOnboarding
+            ? '/onboarding/business'
+            : draft?.checkoutIntent?.returnTo || input.returnTo || '/app',
           pendingDraftId: pendingBiz?.pendingDraftId,
           pendingBusinessName: pendingBiz?.pendingBusinessName,
+          needsBusinessOnboarding: pendingBiz?.needsBusinessOnboarding,
+          welcomeBack: pendingBiz?.welcomeBack,
         };
       }
     }
@@ -1379,21 +1400,25 @@ export class SocialAuthService {
     userId: string,
     draftId?: string,
     preloadedDraft?: SignupDraftData | null
-  ): Promise<{ pendingDraftId: string; pendingBusinessName: string } | null> {
+  ): Promise<{
+    pendingDraftId?: string;
+    pendingBusinessName?: string;
+    needsBusinessOnboarding?: boolean;
+    welcomeBack?: boolean;
+  } | null> {
     if (!draftId || !this.signupDrafts) return null;
     const draft = preloadedDraft ?? (await this.signupDrafts.getDraft(draftId));
-    if (
-      !draft ||
-      draft.completedUserId ||
-      draft.persona !== 'business' ||
-      !draft.businessName
-    ) {
+    if (!draft || draft.completedUserId || draft.persona !== 'business') {
       return null;
     }
     const existingBiz = await this.signupDrafts.hasUserBusiness(userId);
     if (existingBiz) {
       await this.signupDrafts.deleteDraft(draftId);
-      return null;
+      return { welcomeBack: true };
+    }
+    if (!draft.businessName?.trim()) {
+      await this.signupDrafts.deleteDraft(draftId);
+      return { needsBusinessOnboarding: true };
     }
     return {
       pendingDraftId: draft.id,
@@ -1454,6 +1479,9 @@ export class SocialAuthService {
         (draft.persona === 'business' ? '/app' : returnTo || '/app'),
       pendingDraftId: undefined as string | undefined,
       pendingBusinessName: undefined as string | undefined,
+      needsBusinessOnboarding:
+        draft.persona === 'business' && !draft.storeLocation,
+      welcomeBack: false,
     };
   }
 
@@ -1519,8 +1547,18 @@ export class SocialAuthService {
 
     const persona: PersonaId = draft.persona;
     const countryCode = draft.country.trim().toUpperCase();
+    const isAccountFirstBusiness =
+      persona === 'business' &&
+      !draft.businessName?.trim() &&
+      !draft.storeLocation;
     const businessActivities =
-      persona === 'business' ? draft.activities ?? ['store'] : undefined;
+      persona === 'business'
+        ? isAccountFirstBusiness
+          ? draft.activities?.length
+            ? draft.activities
+            : undefined
+          : draft.activities ?? ['store']
+        : undefined;
     const firstName = (
       identity.firstName ||
       (identity.name || '').split(' ')[0] ||
@@ -1529,7 +1567,9 @@ export class SocialAuthService {
     const lastName = (identity.lastName || '').trim();
     const businessName =
       persona === 'business'
-        ? (draft.businessName || (firstName ? `${firstName}'s Store` : 'My Store')).trim()
+        ? isAccountFirstBusiness
+          ? ''
+          : (draft.businessName || (firstName ? `${firstName}'s Store` : 'My Store')).trim()
         : undefined;
     const referralCode = draft.referralCode?.trim() || undefined;
 
@@ -1661,11 +1701,15 @@ export class SocialAuthService {
           provisioned.user.phone_number
         )) ?? false;
 
+    const needsBusinessOnboarding =
+      persona === 'business' && !provisioned.businessLocation;
     const destination =
       checkoutReturnTo ||
-      (persona === 'business'
-        ? '/app'
-        : input.returnTo || '/app');
+      (needsBusinessOnboarding
+        ? '/onboarding/business'
+        : persona === 'business'
+          ? '/app'
+          : input.returnTo || '/app');
 
     return {
       status: 'signed_in' as const,
@@ -1676,6 +1720,8 @@ export class SocialAuthService {
       destination,
       pendingDraftId: undefined as string | undefined,
       pendingBusinessName: undefined as string | undefined,
+      needsBusinessOnboarding,
+      welcomeBack: false,
     };
   }
 
