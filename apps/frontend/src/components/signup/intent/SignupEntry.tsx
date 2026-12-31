@@ -45,39 +45,17 @@ export const SignupEntry: React.FC = () => {
     }
     if (deepLink?.kind === 'seller') {
       return {
-        stage: 'activities',
+        stage: 'account',
         choice: { ...(stored ?? EMPTY), role: 'business' },
         resumeDraft: null,
       };
     }
     if (deepLink?.kind === 'role') {
-      const keepStored =
-        deepLink.role === 'business' &&
-        stored?.role === 'business' &&
-        stored.activities.length > 0 &&
-        intentForChoice(stored) ===
-          intentForChoice({ role: 'business', activities: deepLink.activities });
       const choice: PresignupChoice = {
         ...(stored ?? EMPTY),
         role: deepLink.role,
-        activities: keepStored ? stored?.activities ?? [] : deepLink.activities,
+        activities: deepLink.role === 'business' ? deepLink.activities : [],
       };
-      if (deepLink.role === 'agent') {
-        return {
-          stage: choice.agentFocus ? 'account' : 'agentFocus',
-          choice,
-          resumeDraft: null,
-        };
-      }
-      if (deepLink.role !== 'business') {
-        return { stage: 'account', choice, resumeDraft: null };
-      }
-      if (!choice.businessName.trim()) {
-        return { stage: 'businessName', choice, resumeDraft: null };
-      }
-      if (!choice.storeLocation?.street?.trim()) {
-        return { stage: 'storeAddress', choice, resumeDraft: null };
-      }
       return { stage: 'account', choice, resumeDraft: null };
     }
     if (stored) {

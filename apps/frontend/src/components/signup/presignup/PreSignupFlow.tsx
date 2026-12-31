@@ -32,6 +32,7 @@ import {
   applyServerSignupDraft,
   completeManualSignupDraft,
   deleteServerSignupDraft,
+  fetchBusinessOnboardingStatus,
   identifyManualSignup,
   saveServerSignupDraft,
   verifyExistingLoginOtp,
@@ -253,28 +254,6 @@ export const PreSignupFlow: React.FC<Props> = ({
             merged.role === 'business' && merged.activities.length > 0
               ? merged.activities
               : undefined,
-          businessName:
-            merged.role === 'business' && merged.businessName.trim()
-              ? merged.businessName.trim()
-              : undefined,
-          storeLocation:
-            merged.role === 'business' &&
-            merged.storeLocation?.street?.trim() &&
-            merged.storeLocation?.city?.trim() &&
-            merged.storeLocation?.region?.trim()
-              ? {
-                  street: merged.storeLocation.street.trim(),
-                  city: merged.storeLocation.city.trim(),
-                  region: merged.storeLocation.region.trim(),
-                  postal_code: merged.storeLocation.postal_code?.trim() || undefined,
-                  latitude: merged.storeLocation.latitude,
-                  longitude: merged.storeLocation.longitude,
-                }
-              : undefined,
-          agentFocus:
-            merged.role === 'agent' && merged.agentFocus
-              ? merged.agentFocus
-              : undefined,
           referralCode: merged.referralCode.trim() || undefined,
           acceptedTerms: Boolean(merged.acceptedTerms),
           typedEmail: merged.typedEmail?.trim() || undefined,
@@ -285,11 +264,18 @@ export const PreSignupFlow: React.FC<Props> = ({
           setChoice((prev) => ({ ...prev, acceptedTerms: true }));
         }
         return res.draftId;
-      } catch {
-        return merged.draftId;
+      } catch (err: unknown) {
+        const msg =
+          (err as { message?: string })?.message ||
+          t(
+            'presignup.draftSaveFailed',
+            'Could not save your signup session. Please try again.'
+          );
+        setManualError(msg);
+        return undefined;
       }
     },
-    [choice, isFr, selectedCountry]
+    [choice, isFr, selectedCountry, t]
   );
 
   const seller = choice.role === 'business';
@@ -297,53 +283,22 @@ export const PreSignupFlow: React.FC<Props> = ({
 
   const progress = useMemo(() => {
     if (stage === 'role') return { step: 1, total: 1 };
-    if (seller) {
-      const map: Record<Stage, number> = {
-        role: 1,
-        activities: 2,
-        businessName: 3,
-        storeAddress: 4,
-        agentFocus: 2,
-        account: 5,
-        manualIdentifier: 5,
-        manualCode: 5,
-        manualName: 5,
-        addBusiness: 5,
-      };
-      return { step: map[stage], total: 5 };
-    }
-    if (agent) {
-      const map: Record<Stage, number> = {
-        role: 1,
-        activities: 2,
-        businessName: 2,
-        storeAddress: 2,
-        agentFocus: 2,
-        account: 3,
-        manualIdentifier: 3,
-        manualCode: 3,
-        manualName: 3,
-        addBusiness: 3,
-      };
-      return { step: map[stage], total: 3 };
-    }
     return { step: 2, total: 2 };
-  }, [agent, seller, stage]);
+  }, [stage]);
 
   const selectRole = (role: PresignupRole) => {
     setShowResume(false);
+    setManualError(null);
     setChoice((c) => ({
       ...c,
       role,
       activities: role === 'business' ? c.activities : [],
-      businessName: role === 'business' ? c.businessName : '',
-      storeLocation: role === 'business' ? c.storeLocation : null,
-      agentFocus: role === 'agent' ? c.agentFocus || 'both' : undefined,
+      businessName: '',
+      storeLocation: null,
+      agentFocus: undefined,
       country: c.country || selectedCountry,
     }));
-    if (role === 'business') setStage('activities');
-    else if (role === 'agent') setStage('agentFocus');
-    else setStage('account');
+    setStage('account');
   };
 
   const toggleActivity = (id: BusinessActivity) => {
@@ -367,8 +322,6 @@ export const PreSignupFlow: React.FC<Props> = ({
     if (stage === 'manualCode') return setStage('manualIdentifier');
     if (stage === 'manualIdentifier') return setStage('account');
     if (stage === 'account') {
-      if (seller) return setStage('storeAddress');
-      if (agent) return setStage('agentFocus');
       return returnToWelcome();
     }
     if (stage === 'storeAddress') return setStage('businessName');
@@ -380,16 +333,7 @@ export const PreSignupFlow: React.FC<Props> = ({
     if (!resumeDraft) return;
     setShowResume(false);
     setChoice(resumeDraft);
-    if (resumeDraft.role === 'business') {
-      if (resumeDraft.activities.length === 0) setStage('activities');
-      else if (!resumeDraft.businessName.trim()) setStage('businessName');
-      else if (!resumeDraft.storeLocation?.street?.trim()) setStage('storeAddress');
-      else setStage('account');
-    } else if (resumeDraft.role === 'agent') {
-      setStage(resumeDraft.agentFocus ? 'account' : 'agentFocus');
-    } else {
-      setStage('account');
-    }
+    setStage('account');
   };
 
   const handleResumeStartOver = async () => {
@@ -418,14 +362,16 @@ export const PreSignupFlow: React.FC<Props> = ({
   };
 
   const handleBeforeSocialStart = async (): Promise<string | null> => {
+    setManualError(null);
     savePresignup({ ...choice, acceptedTerms: true, stage: 'account' });
     const id = await syncServerDraft({ acceptedTerms: true });
-    return id ?? '';
+    return id ?? null;
   };
 
   const handleStartManual = async () => {
     setManualError(null);
-    await syncServerDraft({ acceptedTerms: true });
+    const id = await syncServerDraft({ acceptedTerms: true });
+    if (!id) return;
     setStage('manualIdentifier');
   };
 
@@ -479,10 +425,15 @@ export const PreSignupFlow: React.FC<Props> = ({
             : { phone_number: trimmedId, otp: code.trim() }
         );
         await getAccessToken({ refresh: true, force: true }).catch(() => null);
-        if (seller && choice.draftId && choice.businessName.trim()) {
-          setStage('addBusiness');
+        clearPresignup();
+        if (seller) {
+          const onboarding = await fetchBusinessOnboardingStatus(null).catch(() => null);
+          if (onboarding && (!onboarding.hasBusiness || onboarding.onboardingRequired)) {
+            navigate('/onboarding/business', { replace: true });
+          } else {
+            navigate('/app?welcome_back=1', { replace: true });
+          }
         } else {
-          clearPresignup();
           navigate('/app', { replace: true });
         }
       } else {
@@ -528,7 +479,7 @@ export const PreSignupFlow: React.FC<Props> = ({
       });
       await getAccessToken({ refresh: true, force: true }).catch(() => null);
       clearPresignup();
-      navigate('/app', {
+      navigate(choice.role === 'business' ? '/onboarding/business' : '/app', {
         replace: true,
       });
     } catch (err: unknown) {
@@ -1076,7 +1027,7 @@ export const PreSignupFlow: React.FC<Props> = ({
                 <Button
                   size="small"
                   onClick={() =>
-                    seller ? setStage('activities') : returnToWelcome()
+                    returnToWelcome()
                   }
                   sx={{ textTransform: 'none', fontWeight: 700 }}
                 >
@@ -1086,6 +1037,12 @@ export const PreSignupFlow: React.FC<Props> = ({
 
               {!seller && !agent && (
                 <Box sx={{ mb: 2 }}>{countrySelect}</Box>
+              )}
+
+              {manualError && (
+                <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }}>
+                  {manualError}
+                </Alert>
               )}
 
               <SocialAuthButtons
