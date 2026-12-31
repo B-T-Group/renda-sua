@@ -33,6 +33,10 @@ export default function LoginCreateAccountLink({
       <Link
         component={RouterLink}
         to={loginSignupDestination()}
+        state={{
+          welcomeFromLogin: true,
+          welcomeFromSignup: window.location.pathname === '/signup',
+        }}
         data-testid="login-create-account"
         underline="always"
         aria-disabled={disabled || undefined}
