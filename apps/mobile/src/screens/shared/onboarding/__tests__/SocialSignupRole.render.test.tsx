@@ -87,7 +87,7 @@ jest.mock('../../../../stores/RootStore', () => ({
   useStore: () => ({ auth: mockAuth, persona: mockPersona }),
 }));
 
-const mockAuthFns = { completeSocialSignupOnboarding: jest.fn() };
+const mockAuthFns = { completeSocialSignupOnboarding: jest.fn(), startBusinessOnboarding: jest.fn() };
 const mockPersonaFns = {
   waitForReadySession: jest.fn(() => Promise.resolve()),
   refreshPersonasFromServer: jest.fn(() => Promise.resolve()),
@@ -100,7 +100,7 @@ const mockAuth = observable({
   hasSocialSignupOnboarding: true,
   socialSignupOnboarding: { userId: 'user-1', country: 'GA' },
   ...mockAuthFns,
-}, { completeSocialSignupOnboarding: false });
+}, { completeSocialSignupOnboarding: false, startBusinessOnboarding: false });
 const mockPersona = observable({
   personas: ['client'] as string[],
   activePersona: 'client',
@@ -140,31 +140,14 @@ describe('role selection after social signup', () => {
     expect(mockPersona.enrollPersona).not.toHaveBeenCalled();
   });
 
-  it('adds a business with activities and address to the new account', async () => {
+  it('sends a new business to authenticated account-first onboarding', async () => {
     await renderRoles();
     await fireEvent.press(screen.getByTestId('brand-intro-row-business'));
-    await fireEvent.press(screen.getByTestId('presignup-activity-store'));
-    await fireEvent.press(screen.getByTestId('presignup-activities-continue'));
-    await fireEvent.changeText(screen.getByTestId('presignup-business-name-input'), 'Chez Mama');
-    await fireEvent.press(screen.getByTestId('presignup-name-continue'));
-    await fireEvent.changeText(screen.getByPlaceholderText('Street address'), 'Rue 123');
-    await fireEvent.changeText(screen.getByPlaceholderText('Region / Province'), 'Centre');
-    await fireEvent.changeText(screen.getByPlaceholderText('City'), 'Yaoundé');
-    mockPersona.refreshPersonasFromServer.mockImplementation(async () => {
-      runInAction(() => { mockPersona.personas = ['client', 'business']; });
-    });
-    await fireEvent.press(screen.getByTestId('presignup-address-continue'));
-    await waitFor(() => expect(mockAuth.completeSocialSignupOnboarding).toHaveBeenCalled());
-    expect(saveServerSignupDraftMobile).toHaveBeenCalledWith(expect.objectContaining({
-      persona: 'business',
-      country: 'GA',
-      activities: ['store'],
-      businessName: 'Chez Mama',
-      storeLocation: expect.objectContaining({ street: 'Rue 123', city: 'Yaoundé', region: 'Centre' }),
-    }));
-    expect(applyServerSignupDraftMobile).toHaveBeenCalledWith('draft-test');
-    expect(mockPersona.selectPersona).toHaveBeenCalledWith('business');
-    expect(saveMobilePresignupDraft).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockAuth.startBusinessOnboarding).toHaveBeenCalled());
+    expect(mockAuth.completeSocialSignupOnboarding).toHaveBeenCalled();
+    expect(saveServerSignupDraftMobile).not.toHaveBeenCalled();
+    expect(applyServerSignupDraftMobile).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('presignup-activity-store')).toBeNull();
   });
 
   it('adds the agent role and retries only the switch after a failure', async () => {
