@@ -1,0 +1,204 @@
+import { getApiUrl } from '../config/auth0';
+import { api } from './apiClient';
+import storage from './storage/StorageService';
+
+export type MobileBusinessActivity = 'store' | 'restaurant' | 'rentals';
+export type MobilePresignupRole = 'client' | 'business' | 'agent';
+export type MobileAgentFocus = 'delivery' | 'commercial' | 'both' | '';
+
+export interface MobileStoreLocationDraft {
+  street: string;
+  city: string;
+  region: string;
+  postal_code?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface MobilePresignupDraft {
+  role: MobilePresignupRole;
+  activities: MobileBusinessActivity[];
+  businessName: string;
+  referralCode: string;
+  country: string;
+  storeLocation?: MobileStoreLocationDraft | null;
+  agentFocus?: MobileAgentFocus;
+  acceptedTerms?: boolean;
+  typedEmail?: string;
+  draftId?: string;
+  savedAt: number;
+}
+
+export interface MobileStoreSetupStatus {
+  completed: boolean;
+  locationId: string | null;
+  locationName: string | null;
+  needsRestaurantChoice: boolean;
+  isRestaurant: boolean;
+  commissionPricingMode: 'net_plus_commission' | 'commission_included';
+  hoursConfirmed: boolean;
+  signupActivities: string[] | null;
+  country: string | null;
+}
+
+const DRAFT_STORAGE_KEY = 'rs_mobile_presignup_draft_v2';
+export const PRESIGNUP_TTL_MS = 24 * 60 * 60 * 1000;
+
+export async function loadMobilePresignupDraft(
+  now = Date.now()
+): Promise<MobilePresignupDraft | null> {
+  const parsed = await storage.getObject<MobilePresignupDraft>(DRAFT_STORAGE_KEY);
+  if (!parsed || typeof parsed.savedAt !== 'number') return null;
+  if (now - parsed.savedAt > PRESIGNUP_TTL_MS) {
+    await storage.remove(DRAFT_STORAGE_KEY);
+    return null;
+  }
+  return parsed;
+}
+
+export async function saveMobilePresignupDraft(
+  draft: Omit<MobilePresignupDraft, 'savedAt'>,
+  now = Date.now()
+): Promise<void> {
+  await storage.setObject<MobilePresignupDraft>(DRAFT_STORAGE_KEY, {
+    ...draft,
+    savedAt: now,
+  });
+}
+
+export async function clearMobilePresignupDraft(): Promise<void> {
+  await storage.remove(DRAFT_STORAGE_KEY);
+}
+
+async function postPublicJson<T>(path: string, body: unknown, method = 'POST'): Promise<T> {
+  const base = getApiUrl().replace(/\/$/, '');
+  const res = await fetch(base + path, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Client-Platform': 'mobile',
+    },
+    ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || data?.message || 'Request failed');
+  }
+  return data as T;
+}
+
+export function saveServerSignupDraftMobile(payload: {
+  draftId?: string;
+  persona: MobilePresignupRole;
+  country: string;
+  language?: string;
+  activities?: MobileBusinessActivity[];
+  businessName?: string;
+  storeLocation?: MobileStoreLocationDraft;
+  agentFocus?: 'delivery' | 'commercial' | 'both';
+  referralCode?: string;
+  acceptedTerms?: boolean;
+  typedEmail?: string;
+}): Promise<{ success: boolean; draftId: string; expiresAt: string }> {
+  return postPublicJson('/auth/signup-drafts', payload, 'POST');
+}
+
+export function deleteServerSignupDraftMobile(
+  draftId: string
+): Promise<{ success: boolean }> {
+  return postPublicJson(
+    '/auth/signup-drafts/' + encodeURIComponent(draftId),
+    undefined,
+    'DELETE'
+  );
+}
+
+export function applyServerSignupDraftMobile(draftId: string) {
+  return api.post<
+    | { success: true; business: { id: string; name: string }; locationId: string | null }
+    | { success: false; code: 'BUSINESS_ALREADY_EXISTS'; existingBusiness: { id: string; name: string } }
+  >('/auth/signup-drafts/' + encodeURIComponent(draftId) + '/apply', {});
+}
+
+export interface MobileSignupIdentifyResult {
+  success: boolean;
+  status: 'existing_account' | 'new_account';
+  draftId?: string;
+  flowId?: string;
+  attemptId?: string;
+  channel: 'email' | 'sms';
+  maskedEmail?: string;
+  maskedPhone?: string;
+}
+
+export function identifyManualSignupMobile(
+  identifier: string,
+  draftId?: string
+): Promise<MobileSignupIdentifyResult> {
+  return postPublicJson('/auth/signup/identify', {
+    identifier,
+    ...(draftId ? { draftId } : {}),
+  });
+}
+
+export function verifyManualSignupCodeMobile(
+  attemptId: string,
+  otp: string
+): Promise<{ success: boolean; verified: boolean; flowId: string }> {
+  return postPublicJson('/auth/signup/verify-code', { attemptId, otp });
+}
+
+export function verifyExistingLoginOtpMobile(input: {
+  email?: string;
+  phone_number?: string;
+  otp: string;
+}): Promise<{
+  success: boolean;
+  verified: boolean;
+  access_token?: string;
+  refresh_token?: string;
+  id_token?: string;
+  expires_in?: number;
+}> {
+  return postPublicJson('/auth/login/verify-otp', input);
+}
+
+export function completeManualSignupDraftMobile(input: {
+  flowId: string;
+  draftId: string;
+  first_name: string;
+  last_name?: string;
+  accept_terms: boolean;
+}): Promise<{
+  success: boolean;
+  verified: boolean;
+  access_token?: string;
+  refresh_token?: string;
+  id_token?: string;
+  expires_in?: number;
+}> {
+  return postPublicJson('/auth/signup/complete-draft', input);
+}
+
+export async function fetchMobileStoreSetupStatus(): Promise<MobileStoreSetupStatus | null> {
+  const res = await api.get<{ success: boolean; data?: MobileStoreSetupStatus }>(
+    '/business-items/store-setup-status'
+  );
+  return res?.data ?? null;
+}
+
+export function completeMobileStoreSetup(
+  locationId: string,
+  body: {
+    is_restaurant?: boolean;
+    commission_pricing_mode: 'net_plus_commission' | 'commission_included';
+    operating_hours: Record<string, { open: string; close: string; closed?: boolean }>;
+  }
+) {
+  return api.post(
+    '/business-items/locations/' +
+      encodeURIComponent(locationId) +
+      '/complete-store-setup',
+    body
+  );
+}
