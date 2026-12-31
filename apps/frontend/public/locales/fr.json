@@ -13866,6 +13866,10 @@
     "finishStoreStepHours": "Horaires d’ouverture",
     "finishStoreHoursRequired": "Veuillez choisir vos horaires d’ouverture.",
     "finishStoreSaveError": "Impossible d’enregistrer la configuration de la boutique.",
-    "saveAndContinue": "Enregistrer et continuer"
+    "saveAndContinue": "Enregistrer et continuer",
+    "haveAccount": "Vous avez déjà un compte ?",
+    "actStore": "Articles en boutique",
+    "actRestaurant": "Restaurant ou repas",
+    "actRentals": "Location d’articles"
   }
 }
