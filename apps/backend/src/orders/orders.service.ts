@@ -21011,11 +21011,11 @@ export class OrdersService {
 
     const nowIso = new Date().toISOString();
     const stampResult = await this.hasuraSystemService.executeMutation(
-      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!, $allowed: [String!]!) {
+      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!) {
         update_orders(
-          where: { id: { _eq: $id }, current_status: { _in: $allowed } }
+          where: { id: { _eq: $id }, current_status: { _in: [out_for_delivery, awaiting_client_confirmation] } }
           _set: {
-            current_status: "complete"
+            current_status: complete
             payment_status: "paid"
             cash_collected_at: $at
             cash_collected_by_user_id: $userId
@@ -21030,7 +21030,6 @@ export class OrdersService {
         id: order.id,
         at: nowIso,
         userId: user.id,
-        allowed: completableStatuses,
       }
     );
     const affectedRows = Number(stampResult?.update_orders?.affected_rows ?? 0);
