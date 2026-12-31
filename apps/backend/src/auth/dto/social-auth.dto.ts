@@ -1,3 +1,4 @@
+import { normalizeSignupLanguage } from '../signup-language.util';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
@@ -23,6 +24,11 @@ const toActivities = ({ value }: { value: unknown }) =>
     : normalizeBusinessActivities(value) ?? [];
 
 export class NativeSocialAuthDto {
+  @ApiPropertyOptional({ enum: ['en', 'fr'], description: 'Active language of the client creating the account' })
+  @IsOptional()
+  @Transform(({ value }) => normalizeSignupLanguage(value))
+  preferred_language?: 'en' | 'fr';
+
   @ApiProperty({ enum: ['google', 'apple'] })
   @IsIn(['google', 'apple'])
   provider!: 'google' | 'apple';
@@ -143,6 +149,11 @@ export class SocialLinkConfirmDto {
 }
 
 export class SocialFinishSignupDto {
+  @ApiPropertyOptional({ enum: ['en', 'fr'], description: 'Active language of the client creating the account' })
+  @IsOptional()
+  @Transform(({ value }) => normalizeSignupLanguage(value))
+  preferred_language?: 'en' | 'fr';
+
   @ApiProperty({ description: 'Signed finishToken from social auth response' })
   @IsString()
   @MinLength(10)

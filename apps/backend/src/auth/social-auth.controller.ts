@@ -56,6 +56,7 @@ export class SocialAuthController {
     @Query('returnTo') returnTo: string | undefined,
     @Query('surface') surface: string | undefined,
     @Query('draftId') draftId: string | undefined,
+    @Query('preferred_language') preferredLanguage: string | undefined,
     @Req() req: Request,
     @Res() res: Response
   ) {
@@ -75,6 +76,7 @@ export class SocialAuthController {
         returnTo,
         surface,
         draftId,
+        preferredLanguage,
       });
 
     res.cookie(SOCIAL_PKCE_COOKIE_NAME, codeVerifier, {
