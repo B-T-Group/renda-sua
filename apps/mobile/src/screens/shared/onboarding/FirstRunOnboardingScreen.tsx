@@ -1,50 +1,51 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from 'mobx-react-lite';
-import { useTheme } from '../../../contexts/ThemeContext';
-import { PersonaIntentPane } from '../../../components/onboarding/PersonaIntentPane';
-import { isChooserCompact } from '../../../components/onboarding/chooserLayout';
-import { LanguageFlagToggle } from '../../../components/common/LanguageFlagToggle';
+import { useStore } from '../../../stores/RootStore';
+import {
+  trackOnboardingCompleted,
+  trackOnboardingSkipped,
+} from '../../../utils/ftueAnalytics';
+import { BrandIntroScreen } from './BrandIntroScreen';
 import { useFirstRunOnboarding, type OnboardingFinishResult } from './useFirstRunOnboarding';
 
 type Props = {
   onFinished: (result: OnboardingFinishResult) => void;
-  /** Shown again after Back from the personalise step: don't re-send started/completed events. */
+  /** Shown again after Back from step 2: don't re-send started/completed events. */
   revisit?: boolean;
-  onLogin?: () => void;
+  onLogin: () => void;
 };
 
+/** Step 1 of signup: the welcome screen, whose cards choose the role. */
 function FirstRunOnboardingScreenBase({ onFinished, revisit, onLogin }: Props) {
-  const { colors, spacing } = useTheme();
-  const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
-  const compact = isChooserCompact(height);
+  const { ftue, market } = useStore();
   const { onSelectIntent } = useFirstRunOnboarding({ onFinished, revisit });
+  const countryCode = market.selectedCountryCode;
+
+  const onSkip = () => {
+    onFinished({ intent: 'explore', outcome: 'skipped' });
+    if (!revisit) {
+      trackOnboardingSkipped('intent', { country_code: countryCode });
+      trackOnboardingCompleted({
+        persona_intent: 'explore',
+        country_code: countryCode,
+        outcome: 'skipped',
+      });
+      void ftue.completeOnboarding('skipped', 'explore');
+    }
+    void ftue.markBrandIntroSeen();
+  };
 
   return (
-    <View
-      style={[
-        styles.root,
-        {
-          backgroundColor: colors.pageBackground,
-          paddingTop: insets.top + (compact ? spacing.xxs : spacing.sm),
-          paddingBottom: insets.bottom + (compact ? spacing.xs : spacing.md),
-        },
-      ]}
-    >
-      <View style={[styles.topBar, { paddingHorizontal: spacing.md }]}>
-        <LanguageFlagToggle />
-      </View>
-      <PersonaIntentPane onSelect={onSelectIntent} onLogin={onLogin} />
-    </View>
+    <BrandIntroScreen
+      onSkip={onSkip}
+      onLogin={onLogin}
+      onSelectAudience={(audience) => {
+        void ftue.markBrandIntroSeen();
+        onSelectIntent(audience === 'business' ? 'sell' : audience === 'agent' ? 'deliver' : 'buy');
+      }}
+    />
   );
 }
 
 export const FirstRunOnboardingScreen = observer(FirstRunOnboardingScreenBase);
 export default FirstRunOnboardingScreen;
-
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
-});

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -94,6 +95,18 @@ export function PreSignupFlowScreen({
     } else if (stage === 'businessName') setStage('activities');
     else onBackToChooser();
   };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stage === 'account') {
+        if (seller) setStage('businessName');
+        else onBackToChooser();
+      } else if (stage === 'businessName') setStage('activities');
+      else onBackToChooser();
+      return true;
+    });
+    return () => sub.remove();
+  }, [stage, seller, onBackToChooser]);
 
   const toggle = (id: BusinessActivity) =>
     setActivities((prev) => {
