@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PinCodeFields } from '../common/PinCodeFields';
 import { formatOtpDestination } from '../../utils/otpDestination';
 import {
@@ -76,6 +76,7 @@ export function PhoneVerificationDialog({
       const timer = setTimeout(() => setWaitSeconds((s) => s - 1), 1000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [waitSeconds]);
 
   const applyError = useCallback((err: PhoneVerifyError) => {
