@@ -270,7 +270,6 @@ import {
   isCashAtPickupRequested,
   isLocationCashAtPickupEnabled,
 } from './cash-at-pickup.util';
-import { isPhoneSigninCapable } from '../users/phone-signin-capable.util';
 import { OrderOffersService } from './order-offers.service';
 import { OrderQueueService } from './order-queue.service';
 import { OrderRefundsService } from './order-refunds.service';
@@ -8632,7 +8631,6 @@ export class OrdersService {
     const standing = await this.cashAtPickupService.getBuyerCashStanding({
       userId: user.id,
       clientId: user.client.id,
-      hasVerifiedPhone: isPhoneSigninCapable(user),
     });
     return {
       success: true,
@@ -17316,7 +17314,6 @@ export class OrdersService {
         const standing = await this.cashAtPickupService.getBuyerCashStanding({
           userId: user.id,
           clientId: client.id,
-          hasVerifiedPhone: isPhoneSigninCapable(user),
         });
         if (!standing.eligible) {
           throw new HttpException(

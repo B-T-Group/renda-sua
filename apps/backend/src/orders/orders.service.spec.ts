@@ -34,6 +34,7 @@ import { OrderQueueService } from './order-queue.service';
 import { OrderRefundsService } from './order-refunds.service';
 import { OrderStatusService } from './order-status.service';
 import { OrdersService } from './orders.service';
+import { CashAtPickupService as CashPickupServiceForPhoneTest } from './cash-at-pickup.service';
 import { WaitAndExecuteScheduleService } from './wait-and-execute-schedule.service';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import { StripeCaptureService } from '../stripe-payments/stripe-capture.service';
@@ -2680,6 +2681,8 @@ describe('OrdersService', () => {
         profilePhone: string | null;
         balance?: number;
         timing?: 'pay_now' | 'pay_at_pickup';
+        cash?: boolean;
+        strikeCount?: number;
       };
     }) {
       // Private collaborators are swapped the same way as the rest of this file.
@@ -2712,6 +2715,19 @@ describe('OrdersService', () => {
         jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue(
           opts.phoneCheck.profilePhone || ''
         );
+      }
+      if (opts.phoneCheck?.cash) {
+        const strikes = Array.from({ length: opts.phoneCheck.strikeCount ?? 0 }, (_, i) => ({
+          id: String(i),
+          created_at: new Date().toISOString(),
+        }));
+        loose.cashAtPickupService = new CashPickupServiceForPhoneTest({
+          executeQuery: jest.fn().mockResolvedValue({
+            client_cash_pickup_strikes: strikes,
+            open_orders: { aggregate: { count: 0 } },
+            completed_orders: { aggregate: { count: 0 } },
+          }),
+        } as never);
       }
       const isEnabled = jest.fn(async (country?: string | null) => opts.flag && country === 'CM');
       loose.dedicatedAgentsConfig = { isEnabled };
@@ -2776,6 +2792,7 @@ describe('OrdersService', () => {
           await service.createOrder({
             fulfillment_method: 'pickup',
             payment_timing: opts.phoneCheck.timing ?? 'pay_now',
+            ...(opts.phoneCheck.cash ? { payment_method: 'cash_at_pickup' } : {}),
             items: [{ business_inventory_id: 'inventory-ded-1', quantity: 2 }],
           }, 'fr-CA');
         } else await service.createOrder({
@@ -2837,6 +2854,30 @@ describe('OrdersService', () => {
           );
         }
       );
+
+      it('creates a Cash at Pickup order for a buyer with no phone', async () => {
+        const r = await place({
+          flag: true,
+          evaluate: () => NEARBY,
+          phoneCheck: { rail: 'mobile_money', profilePhone: null, cash: true },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(
+          expect.objectContaining({ paymentSource: 'cash' })
+        );
+      });
+
+      it('still blocks a suspended account with no phone from Cash at Pickup', async () => {
+        const r = await place({
+          flag: true,
+          evaluate: () => NEARBY,
+          phoneCheck: { rail: 'mobile_money', profilePhone: null, cash: true, strikeCount: 3 },
+        });
+        expect(r.insertVars).toBeNull();
+        expect(r.error?.getResponse?.()).toEqual(
+          expect.objectContaining({ error: 'CASH_PICKUP_DISABLED' })
+        );
+      });
 
       it('creates a Mobile Money pickup with a saved unverified phone', async () => {
         const r = await place({
