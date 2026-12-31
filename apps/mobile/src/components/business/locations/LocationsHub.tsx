@@ -292,6 +292,7 @@ function TabletPane({
     return (
       <View style={styles.flex}>
         <PaneEditor
+          key={selectedId + ':' + section}
           locationId={selectedId}
           locationName={locationName}
           section={section}
@@ -327,15 +328,26 @@ function PaneEditor({
   navigation: Nav;
   onDone: () => void;
 }) {
+  const [overrideId, setOverrideId] = useState<string | null>(null);
+  const currentId = overrideId ?? locationId;
   const paneNav = {
     ...navigation,
     goBack: onDone,
     setOptions: () => undefined,
+    setParams: (params: { locationId?: string }) => {
+      if (params.locationId) setOverrideId(params.locationId);
+    },
   } as unknown as Nav;
   if (section === 'hours') {
     return (
       <BusinessLocationHoursScreen
-        route={{ key: 'hours', name: 'BusinessLocationHours', params: { locationId } } as never}
+        route={
+          {
+            key: 'hours',
+            name: 'BusinessLocationHours',
+            params: { locationId: currentId },
+          } as never
+        }
         navigation={paneNav as never}
       />
     );
@@ -343,11 +355,13 @@ function PaneEditor({
   if (section === 'tables') {
     return (
       <BusinessLocationTablesScreen
-        route={{
-          key: 'tables',
-          name: 'BusinessLocationTables',
-          params: { locationId, locationName },
-        } as never}
+        route={
+          {
+            key: 'tables',
+            name: 'BusinessLocationTables',
+            params: { locationId: currentId, locationName },
+          } as never
+        }
         navigation={paneNav as never}
       />
     );
@@ -355,22 +369,26 @@ function PaneEditor({
   if (section === 'dedicated-agents') {
     return (
       <BusinessLocationDedicatedAgentsScreen
-        route={{
-          key: 'agents',
-          name: 'BusinessLocationDedicatedAgents',
-          params: { locationId },
-        } as never}
+        route={
+          {
+            key: 'agents',
+            name: 'BusinessLocationDedicatedAgents',
+            params: { locationId: currentId },
+          } as never
+        }
         navigation={paneNav as never}
       />
     );
   }
   return (
     <BusinessLocationSectionScreen
-      route={{
-        key: 'section',
-        name: 'BusinessLocationSection',
-        params: { locationId, section },
-      } as never}
+      route={
+        {
+          key: 'section',
+          name: 'BusinessLocationSection',
+          params: { locationId: currentId, section },
+        } as never
+      }
       navigation={paneNav as never}
     />
   );

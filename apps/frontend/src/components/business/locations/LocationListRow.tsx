@@ -2,6 +2,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Avatar, Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { LocationTypeChip } from './BusinessLocationSelector';
 import type { BusinessLocation } from '../../../hooks/useBusinessLocations';
 import { locationInitials, shortLocationAddress } from '../../../utils/locationHub';
 
@@ -46,6 +47,9 @@ export default function LocationListRow({
               <Chip size="small" label={t('business.locations.primary', 'Primary')} />
             ) : null}
           </Stack>
+          <Box sx={{ mt: 0.5, mb: 0.25 }}>
+            <LocationTypeChip isRestaurant={location.is_restaurant} />
+          </Box>
           {address ? (
             <Typography variant="body2" color="text.secondary" noWrap>
               {address}

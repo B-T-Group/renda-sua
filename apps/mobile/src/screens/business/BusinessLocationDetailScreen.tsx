@@ -11,6 +11,7 @@ import { useLocationDetailActions } from '../../hooks/business/useLocationDetail
 import { useUserCurrency, resolveDisplayCurrency } from '../../hooks/useUserCurrency';
 import { LocationDetailView } from '../../components/business/locations/LocationDetailView';
 import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
+import { BusinessLocationSelector } from '../../components/business/locations/BusinessLocationSelector';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { LocationOverview } from '../../utils/businessLocationStats';
 import { spacing } from '../../theme/spacing';
@@ -77,7 +78,20 @@ export default function BusinessLocationDetailScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
       <LocationEditorBack onPress={() => navigation.goBack()} />
+      {overviews.length > 1 ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.xs }}>
+          <BusinessLocationSelector
+            testID="location-detail-selector"
+            locations={overviews.map((row) => row.location)}
+            selectedId={overview.location.id}
+            onSelect={(locationId) =>
+              navigation.setParams({ locationId } as never)
+            }
+          />
+        </View>
+      ) : null}
       <Detail
+        key={overview.location.id}
         overview={overview}
         focus={focus ?? 'sell_items'}
         statsFailed={statsFailed}

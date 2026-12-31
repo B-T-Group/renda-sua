@@ -25,10 +25,15 @@ import { useLocationTransfers } from '../../hooks/useLocationTransfers';
 import ForAllLocationsPanel from '../business/location-settings/ForAllLocationsPanel';
 import LocationsList from '../business/locations/LocationsList';
 import LocationModal from '../business/LocationModal';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import LocationTransferInbox from '../business/LocationTransferInbox';
 import AddressDialog, { type AddressFormData } from '../dialogs/AddressDialog';
 import SEOHead from '../seo/SEOHead';
-import { locationOverviewPath } from '../../utils/locationHub';
+import {
+  isLocationSettingId,
+  locationOverviewPath,
+  locationSettingPath,
+} from '../../utils/locationHub';
 import { confirmUnsavedLeave } from '../../utils/unsavedLeaveGuard';
 
 function notifyAddressSaveFailed(
@@ -188,6 +193,22 @@ const BusinessLocationsPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
 
   const openLocation = (location: BusinessLocation) => {
     if (!confirmUnsavedLeave()) return;
+    if (embedded && searchParams.get('from') === 'location-settings') {
+      const currentSection = window.location.pathname.split('/')[4];
+      if (
+        isLocationSettingId(currentSection) &&
+        !(currentSection === 'tables' && !location.is_restaurant)
+      ) {
+        navigate(
+          locationSettingPath(
+            location.id,
+            currentSection,
+            '?from=location-settings'
+          )
+        );
+        return;
+      }
+    }
     navigate(locationOverviewPath(location.id));
   };
 
@@ -220,9 +241,26 @@ const BusinessLocationsPage: React.FC<{ embedded?: boolean }> = ({ embedded = fa
             <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>
               {t('business.locations.title', 'Locations')}
             </Typography>
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setShowLocationModal(true)} disabled={!canAddLocation}>
-              {t('business.locations.addLocation', 'Add location')}
-            </Button>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              {locations.length > 0 ? (
+                <Button
+                  variant="outlined"
+                  startIcon={<SettingsOutlined />}
+                  onClick={() => navigate('/business/location-settings')}
+                  data-testid="locations-settings-link"
+                >
+                  {t('locationPicker.settingsTitle', 'Location settings')}
+                </Button>
+              ) : null}
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => setShowLocationModal(true)}
+                disabled={!canAddLocation}
+              >
+                {t('business.locations.addLocation', 'Add location')}
+              </Button>
+            </Stack>
           </Stack>
           {!locationsLoading && !canAddLocation && profile.business ? (
             <Alert severity="info" sx={{ mt: 2 }} action={

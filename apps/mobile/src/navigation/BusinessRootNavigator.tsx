@@ -24,6 +24,7 @@ import BusinessRefundsListScreen from '../screens/business/BusinessRefundsListSc
 import BusinessLocationsListScreen from '../screens/business/BusinessLocationsListScreen';
 import BusinessLocationsTabScreen from '../screens/business/BusinessLocationsTabScreen';
 import BusinessLocationDetailScreen from '../screens/business/BusinessLocationDetailScreen';
+import BusinessLocationSettingsScreen from '../screens/business/BusinessLocationSettingsScreen';
 import BusinessTeamScreen from '../screens/business/BusinessTeamScreen';
 import BusinessLocationFormScreen from '../screens/business/BusinessLocationFormScreen';
 import BusinessLocationSectionScreen from '../screens/business/BusinessLocationSectionScreen';
@@ -478,6 +479,14 @@ export function BusinessRootNavigator() {
           component={BusinessLocationDetailScreen}
           options={{
             title: t('business.tabs.locations', 'Locations'),
+            headerBackTitle: t('business.tabs.locations', 'Locations'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessLocationSettings"
+          component={BusinessLocationSettingsScreen}
+          options={{
+            title: t('locationPicker.settingsTitle', 'Location settings'),
             headerBackTitle: t('business.tabs.locations', 'Locations'),
           }}
         />

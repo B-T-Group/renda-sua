@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -30,6 +30,10 @@ import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import type { BusinessAppNavScreen } from '../../navigation/types';
 import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
+import { LocationPickerModal } from '../../components/business/locations/BusinessLocationSelector';
+import { loadCachedBusinessLocations } from '../../utils/cachedBusinessLocations';
+import type { BusinessLocation } from '../../types/business/locations';
+import type { BusinessRootStackParamList } from '../../navigation/types';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
 
 function BusinessMenuTabScreenBase() {
@@ -53,6 +57,41 @@ function BusinessMenuTabScreenBase() {
     getParent: () => { navigate: (name: BusinessAppNavScreen) => void } | undefined;
   }>();
   const rootNav = navigation.getParent();
+
+  // Locations are loaded only when the merchant asks to choose one.
+  const [locationPickerOpen, setLocationPickerOpen] = useState(false);
+  const [locationPickerLoading, setLocationPickerLoading] = useState(false);
+  const [pickerLocations, setPickerLocations] = useState<BusinessLocation[]>(
+    []
+  );
+  const settingsNav = navigation.getParent() as unknown as
+    | {
+        navigate: (
+          name: 'BusinessLocationSettings',
+          params: BusinessRootStackParamList['BusinessLocationSettings']
+        ) => void;
+      }
+    | undefined;
+  const openLocationSettings = async () => {
+    if (locationPickerLoading) return;
+    setLocationPickerLoading(true);
+    try {
+      const rows = await loadCachedBusinessLocations();
+      if (rows.length > 1) {
+        setPickerLocations(rows);
+        setLocationPickerOpen(true);
+      } else {
+        settingsNav?.navigate(
+          'BusinessLocationSettings',
+          rows[0] ? { locationId: rows[0].id } : undefined
+        );
+      }
+    } catch {
+      settingsNav?.navigate('BusinessLocationSettings', undefined);
+    } finally {
+      setLocationPickerLoading(false);
+    }
+  };
 
   const { flags } = useClientFlags();
   const focus = normalizeBusinessFocus(me?.business?.main_interest);
@@ -152,6 +191,17 @@ function BusinessMenuTabScreenBase() {
             subtitle={t('business.menu.locationsSubtitle', 'Addresses, hours, and pickup')}
             onPress={() => goTo('BusinessLocationsList')}
           />
+          <View testID="menu-location-settings">
+            <UserMenuRow
+              icon="store-cog-outline"
+              label={t('locationPicker.settingsTitle', 'Location settings')}
+              subtitle={t(
+                'locationPicker.settingsSubtitle',
+                'Hours, pricing, and details for each location'
+              )}
+              onPress={() => void openLocationSettings()}
+            />
+          </View>
           <UserMenuRow
             icon="airplane"
             label={t('exportOrders.manage.sellerTitle', 'Export orders')}
@@ -362,6 +412,19 @@ function BusinessMenuTabScreenBase() {
         </Text>
         <MenuConnectedServer color={colors.text.disabled} />
       </ScrollView>
+
+      <LocationPickerModal
+        open={locationPickerOpen}
+        locations={pickerLocations}
+        onClose={() => setLocationPickerOpen(false)}
+        onSelect={(id) => {
+          setLocationPickerOpen(false);
+          if (id)
+            settingsNav?.navigate('BusinessLocationSettings', {
+              locationId: id,
+            });
+        }}
+      />
 
       <LogoutAccountSheet
         visible={logoutSheet.visible}

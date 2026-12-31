@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { SearchInput } from '@/components/common/SearchInput';
+import { LocationPickerModal } from '@/components/business/locations/BusinessLocationSelector';
 import { LocationOrdersAvailability } from '@/components/business/locations/LocationOrdersAvailability';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { BusinessLocation } from '@/types/business/locations';
@@ -69,6 +70,7 @@ export function BusinessOrdersManagingBar(props: ScopeProps) {
         pauseScopeMessage={pauseMessage}
       />
       <LocationPickerModal
+        allLabel={t('business.orders.allLocations', 'All locations')}
         open={open}
         locations={props.locations}
         selectedId={props.selectedId}
@@ -79,61 +81,6 @@ export function BusinessOrdersManagingBar(props: ScopeProps) {
         }}
       />
     </View>
-  );
-}
-
-function LocationPickerModal({
-  open,
-  locations,
-  selectedId,
-  onClose,
-  onSelect,
-}: {
-  open: boolean;
-  locations: BusinessLocation[];
-  selectedId?: string;
-  onClose: () => void;
-  onSelect: (id: string | null) => void;
-}) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  if (!open) return null;
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose}>
-        <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-          <PickerRow
-            label={t('business.orders.allLocations', 'All locations')}
-            selected={!selectedId}
-            onPress={() => onSelect(null)}
-          />
-          {locations.map((location) => (
-            <PickerRow
-              key={location.id}
-              label={location.name}
-              selected={selectedId === location.id}
-              onPress={() => onSelect(location.id)}
-            />
-          ))}
-        </View>
-      </Pressable>
-    </Modal>
-  );
-}
-
-function PickerRow({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={[styles.pickerRow, { borderBottomColor: colors.divider }]}
-    >
-      <Text style={{ color: selected ? colors.primary.main : colors.text.primary, fontWeight: selected ? '700' : '400' }}>
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -291,7 +238,4 @@ const styles = StyleSheet.create({
   search: { marginHorizontal: 0, marginVertical: 4, width: 'auto', alignSelf: 'stretch' },
   searchToggle: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   searchHidden: { height: 0, overflow: 'hidden', opacity: 0 },
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 24 },
-  sheet: { borderRadius: 12, overflow: 'hidden' },
-  pickerRow: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
 });

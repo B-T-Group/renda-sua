@@ -22,6 +22,9 @@ import {
 } from '../../utils/unsavedLeaveGuard';
 import { spacing } from '../../theme/spacing';
 import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
+import { BusinessLocationSelector } from '../../components/business/locations/BusinessLocationSelector';
+import { loadCachedBusinessLocations } from '../../utils/cachedBusinessLocations';
+import type { BusinessLocation } from '../../types/business/locations';
 import {
   editorRowsToOperatingHours,
   isValidOpenCloseWindow,
@@ -81,6 +84,9 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   const [error, setError] = useState<string | null>(null);
   const [dedicatedAgentsAvailable, setDedicatedAgentsAvailable] = useState(false);
   const allowLeave = useRef(false);
+  const loadSequence = useRef(0);
+  const [locations, setLocations] = useState<BusinessLocation[]>([]);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
 
   const hasInvalidWindow = useMemo(
     () => rows.some((row) => row.enabled && !isValidOpenCloseWindow(row.open, row.close)),
@@ -102,15 +108,18 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   }, [locationId, me, can]);
 
   const load = useCallback(async () => {
+    const sequence = ++loadSequence.current;
     setLoading(true);
     setError(null);
     setReady(false);
     try {
-      const [res] = await Promise.all([
-        businessApi.locations.list(),
+      const [rows] = await Promise.all([
+        loadCachedBusinessLocations(),
         probeDedicatedAgents(),
       ]);
-      const location = res.data?.business_locations?.find((loc) => loc.id === locationId);
+      if (sequence !== loadSequence.current) return;
+      setLocations(rows);
+      const location = rows.find((loc) => loc.id === locationId);
       if (!location) {
         setError(
           t('business.locations.operatingHours.loadError', 'Could not load location hours')
@@ -125,20 +134,25 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
       setRows(nextRows);
       setSavedRows(nextRows);
       setReady(true);
+      setLoadedId(locationId);
       navigation.setOptions({
         title: t('business.locations.operatingHours.title', 'Operating hours'),
       });
     } catch {
+      if (sequence !== loadSequence.current) return;
       setError(
         t('business.locations.operatingHours.loadError', 'Could not load location hours')
       );
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [locationId, navigation, t, probeDedicatedAgents]);
 
   useEffect(() => {
     void load();
+    return () => {
+      loadSequence.current += 1;
+    };
   }, [load]);
 
   const hoursDirty = JSON.stringify(rows) !== JSON.stringify(savedRows);
@@ -166,7 +180,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   }, [hoursDirty, navigation, t]);
 
   const save = useCallback(async () => {
-    if (!ready || hasInvalidWindow) return;
+    if (!ready || loadedId !== locationId || hasInvalidWindow) return;
     setSaving(true);
     setError(null);
     try {
@@ -189,12 +203,45 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
     } finally {
       setSaving(false);
     }
-  }, [hasInvalidWindow, locationId, navigation, ready, rows, t]);
+  }, [hasInvalidWindow, loadedId, locationId, navigation, ready, rows, t]);
 
-  if (loading) {
+  const selectLocation = async (nextId: string) => {
+    if (saving || nextId === locationId) return;
+    const leave = await confirmUnsavedLeave(
+      t(
+        'business.locations.hub.discardChanges',
+        'You have unsaved changes. Leave without saving?'
+      ),
+      t('common.cancel', 'Cancel'),
+      t('common.leave', 'Leave')
+    );
+    if (!leave) return;
+    allowLeave.current = false;
+    setUnsavedEditorDirty(false);
+    setRows([]);
+    setSavedRows([]);
+    setReady(false);
+    setLoading(true);
+    navigation.setParams({ locationId: nextId });
+  };
+  const selector =
+    locations.length > 0 ? (
+      <View style={{ paddingHorizontal: spacing.md }}>
+        <BusinessLocationSelector
+          testID="hours-location-selector"
+          locations={locations}
+          selectedId={locationId}
+          onSelect={(id) => void selectLocation(id)}
+          disabled={saving}
+        />
+      </View>
+    ) : null;
+
+  if (loading || (ready && loadedId !== locationId)) {
     return (
       <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
         <LocationEditorBack onPress={() => navigation.goBack()} />
+        {selector}
         <HoursScreenSkeleton />
       </View>
     );
@@ -204,6 +251,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
     return (
       <View style={[styles.container, styles.content, { backgroundColor: colors.pageBackground }]}>
         <LocationEditorBack onPress={() => navigation.goBack()} />
+        {selector}
         <HelperText type="error" visible>
           {error ??
             t('business.locations.operatingHours.loadError', 'Could not load location hours')}
@@ -218,6 +266,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
       <LocationEditorBack onPress={() => navigation.goBack()} />
+      {selector}
       <KeyboardAwareScrollView
         avoidingViewStyle={{ flex: 1 }}
         contentContainerStyle={[
@@ -225,7 +274,7 @@ export default function BusinessLocationHoursScreen({ route, navigation }: Props
           { paddingBottom: 88 + Math.max(insets.bottom, spacing.sm) },
         ]}
       >
-        {locationName ? (
+        {locationName && locations.length === 0 ? (
           <Text variant="titleMedium" style={{ color: colors.text.primary }}>
             {locationName}
           </Text>

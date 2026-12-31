@@ -36,11 +36,21 @@ import {
 import { earnMoney } from '../../utils/agentHomeMode';
 import { spacing } from '../../theme/spacing';
 import { LocationEditorBack } from '../../components/business/locations/LocationEditorBack';
+import { BusinessLocationSelector } from '../../components/business/locations/BusinessLocationSelector';
 import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
 type Props = NativeStackScreenProps<BusinessRootStackParamList, 'BusinessLocationSection'>;
 
-export default function BusinessLocationSectionScreen({ route, navigation }: Props) {
+export default function BusinessLocationSectionScreen(props: Props) {
+  return (
+    <BusinessLocationSectionContent
+      key={props.route.params.locationId + ':' + props.route.params.section}
+      {...props}
+    />
+  );
+}
+
+function BusinessLocationSectionContent({ route, navigation }: Props) {
   const { locationId, section } = route.params;
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
@@ -116,6 +126,28 @@ export default function BusinessLocationSectionScreen({ route, navigation }: Pro
       contentContainerStyle={styles.page}
     >
       <LocationEditorBack onPress={() => navigation.goBack()} />
+      {form.existingLocations.length > 0 ? (
+        <BusinessLocationSelector
+          testID="section-location-selector"
+          locations={form.existingLocations}
+          selectedId={locationId}
+          disabled={form.saving || deleting}
+          onSelect={(nextId) => {
+            void confirmUnsavedLeave(
+              t(
+                'business.locations.hub.discardChanges',
+                'You have unsaved changes. Leave without saving?'
+              ),
+              t('common.cancel', 'Cancel'),
+              t('common.leave', 'Leave')
+            ).then((leave) => {
+              if (!leave) return;
+              setUnsavedEditorDirty(false);
+              navigation.setParams({ locationId: nextId, section });
+            });
+          }}
+        />
+      ) : null}
       {form.saveError || deleteError ? (
         <HelperText type="error" visible>
           {form.saveError || deleteError}

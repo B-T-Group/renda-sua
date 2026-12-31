@@ -1,3 +1,8 @@
+import { onStoreSetupChange } from '../../utils/storeSetupEvents';
+import {
+  dashboardCacheKeys as setupCacheKeys,
+  invalidateDashboardCache as invalidateSetupCache,
+} from '../../utils/dashboardDataCache';
 import {
   AccountBalanceWallet as CashReconciliationIcon,
   AdminPanelSettings,
@@ -106,6 +111,42 @@ const BusinessDashboard: React.FC = () => {
   const apiClient = useApiClient();
   const [storeSetupStatus, setStoreSetupStatus] = useState<StoreSetupStatus | null>(null);
   const [finishStoreOpen, setFinishStoreOpen] = useState(false);
+  const [finishStoreLocationId, setFinishStoreLocationId] = useState<
+    string | null
+  >(null);
+  useEffect(
+    () =>
+      onStoreSetupChange((change) => {
+        if (businessId)
+          invalidateSetupCache(setupCacheKeys.locations(businessId));
+        setStoreSetupStatus((prev) => {
+          if (!prev) return prev;
+          const locations = (prev.locations ?? []).map((l) => {
+            const done = change.completed.find(
+              (c) => c.locationId === l.locationId
+            );
+            return done
+              ? {
+                  ...l,
+                  completed: true,
+                  hoursConfirmed: true,
+                  isRestaurant: done.isRestaurant ?? l.isRestaurant,
+                  commissionPricingMode:
+                    done.commissionPricingMode ?? l.commissionPricingMode,
+                }
+              : l;
+          });
+          return {
+            ...prev,
+            locations,
+            completed: locations.length
+              ? locations.every((l) => l.completed)
+              : prev.completed,
+          };
+        });
+      }),
+    [businessId]
+  );
   useEffect(() => {
     if (searchParams.get('welcome_back') === '1') {
       setWelcomeBackBanner(true);
@@ -139,6 +180,7 @@ const BusinessDashboard: React.FC = () => {
           setFinishStoreOpen(true);
           const next = new URLSearchParams(searchParams);
           next.delete('open_setup');
+          setFinishStoreLocationId(null);
           setSearchParams(next, { replace: true });
         }
       })
@@ -750,7 +792,19 @@ const BusinessDashboard: React.FC = () => {
           data-testid="home-two-column"
           sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: 2, alignItems: 'start' }}
         >
-          <Box sx={{ minWidth: 0 }}>{storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} onAddAddress={() => navigate('/onboarding/business')} />) : null}{tabViews}</Box>
+          <Box sx={{ minWidth: 0 }}>
+            {storeSetupStatus && !storeSetupStatus.completed ? (
+              <FinishStoreSetupBanner
+                status={storeSetupStatus}
+                onOpen={(locationId?: string) => {
+                  setFinishStoreLocationId(locationId ?? null);
+                  setFinishStoreOpen(true);
+                }}
+                onAddAddress={() => navigate('/onboarding/business')}
+              />
+            ) : null}
+            {tabViews}
+          </Box>
           <Box data-testid="home-side-column" sx={{ minWidth: 0 }}>
             {firstLoad ? (
               <BusinessHomeSideSkeleton testId="home-side-loading" />
@@ -761,7 +815,17 @@ const BusinessDashboard: React.FC = () => {
         </Box>
       ) : (
         <>
-          {storeSetupStatus && !storeSetupStatus.completed ? (<FinishStoreSetupBanner status={storeSetupStatus} onOpen={() => setFinishStoreOpen(true)} onAddAddress={() => navigate('/onboarding/business')} />) : null}{!firstLoad && boostNudge ? boostNode : null}
+          {storeSetupStatus && !storeSetupStatus.completed ? (
+            <FinishStoreSetupBanner
+              status={storeSetupStatus}
+              onOpen={(locationId?: string) => {
+                setFinishStoreLocationId(locationId ?? null);
+                setFinishStoreOpen(true);
+              }}
+              onAddAddress={() => navigate('/onboarding/business')}
+            />
+          ) : null}
+          {!firstLoad && boostNudge ? boostNode : null}
           {tabViews}
           {!firstLoad ? (
             <>
@@ -810,6 +874,7 @@ const BusinessDashboard: React.FC = () => {
         <FinishStoreSetupDialog
           open={finishStoreOpen}
           status={storeSetupStatus}
+          initialLocationId={finishStoreLocationId}
           onClose={() => setFinishStoreOpen(false)}
           onCompleted={() => {
             setFinishStoreOpen(false);

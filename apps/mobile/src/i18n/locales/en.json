@@ -12981,5 +12981,22 @@
     "hoursMonSat": "Monday to Saturday (08:00–18:00)",
     "hoursEveryDay": "Every day (08:00–20:00)",
     "saveAndContinue": "Save and continue"
+  },
+  "locationPicker": {
+    "restaurant": "Restaurant",
+    "store": "Store",
+    "choose": "Choose a location",
+    "unnamed": "Location",
+    "label": "Location",
+    "change": "Switch location",
+    "settingsTitle": "Location settings",
+    "settingsSubtitle": "Hours, pricing, and details for each location",
+    "loadError": "Could not load locations.",
+    "addAddress": "Add your store address",
+    "finishSetup": "Finish setting up this location",
+    "finishSetupHelp": "Choose pricing and confirm working hours before publishing items.",
+    "allLocations": "All locations and transfers",
+    "ready": "This location is ready.",
+    "manage": "Manage location settings"
   }
 }

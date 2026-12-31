@@ -13901,5 +13901,22 @@
     "actStore": "Articles en boutique",
     "actRestaurant": "Restaurant ou repas",
     "actRentals": "Location d’articles"
+  },
+  "locationPicker": {
+    "restaurant": "Restaurant",
+    "store": "Boutique",
+    "choose": "Choisir un point de vente",
+    "unnamed": "Point de vente",
+    "label": "Point de vente",
+    "change": "Changer de point de vente",
+    "settingsTitle": "Réglages des points de vente",
+    "settingsSubtitle": "Horaires, tarification et détails de chaque point de vente",
+    "loadError": "Impossible de charger les points de vente.",
+    "addAddress": "Ajouter l’adresse de votre boutique",
+    "finishSetup": "Terminer la configuration de ce point de vente",
+    "finishSetupHelp": "Choisissez la tarification et confirmez les horaires avant de publier des articles.",
+    "allLocations": "Tous les points de vente et transferts",
+    "ready": "Ce point de vente est prêt.",
+    "manage": "Gérer les réglages du point de vente"
   }
 }
