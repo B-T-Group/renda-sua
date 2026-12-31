@@ -29,6 +29,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useMarket } from '../../contexts/MarketContext';
+import { useOptionalUserProfileContext } from '../../contexts/UserProfileContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import {
   fetchBusinessOnboardingStatus,
@@ -104,6 +105,7 @@ export const BusinessOnboardingPage: React.FC = () => {
   const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const navigate = useNavigate();
   const apiClient = useApiClient();
+  const userProfileCtx = useOptionalUserProfileContext();
   const { selectedMarket } = useMarket();
 
   const [loading, setLoading] = useState(true);
@@ -263,6 +265,7 @@ export const BusinessOnboardingPage: React.FC = () => {
         name: businessName.trim() || undefined,
       });
       setCreatedLocations(res.locations);
+      void userProfileCtx?.refetch().catch(() => undefined);
       setStep('success');
     } catch (err) {
       setError(
@@ -585,7 +588,7 @@ export const BusinessOnboardingPage: React.FC = () => {
               <Button
                 variant="contained"
                 size="large"
-                onClick={() => navigate('/app?open_setup=1', { replace: true })}
+                onClick={() => navigate('/dashboard?open_setup=1', { replace: true })}
                 data-testid="business-onboarding-finish-store-cta"
                 sx={{ textTransform: 'none', fontWeight: 700, borderRadius: 2.5 }}
               >

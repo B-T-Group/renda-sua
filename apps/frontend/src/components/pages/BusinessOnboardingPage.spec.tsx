@@ -14,6 +14,9 @@ jest.mock('../../hooks/useApiClient', () => ({
   useApiClient: () => stableApiClient,
 }));
 
+jest.mock('../../contexts/UserProfileContext', () => ({
+  useOptionalUserProfileContext: () => ({ refetch: jest.fn().mockResolvedValue(undefined) }),
+}));
 jest.mock('../../contexts/MarketContext', () => ({
   useMarket: () => ({ selectedMarket: { countryCode: 'CM', name: 'Cameroon' } }),
 }));

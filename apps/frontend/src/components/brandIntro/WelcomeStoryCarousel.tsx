@@ -151,6 +151,7 @@ export function WelcomeStoryCarousel({ onHowItWorks }: { onHowItWorks?: () => vo
             <Box sx={{ minWidth: 0 }}>
               <Typography
                 sx={{
+                  color: '#FFFFFF',
                   fontWeight: 700,
                   fontSize: { xs: 17, md: 24 },
                   lineHeight: 1.2,
@@ -161,6 +162,7 @@ export function WelcomeStoryCarousel({ onHowItWorks }: { onHowItWorks?: () => vo
               </Typography>
               <Typography
                 sx={{
+                  color: 'rgba(255,255,255,0.92)',
                   mt: 0.5,
                   fontSize: { xs: 13, md: 16 },
                   lineHeight: 1.3,

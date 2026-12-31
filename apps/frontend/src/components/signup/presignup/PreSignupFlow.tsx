@@ -4,6 +4,7 @@ import EmailOutlined from '@mui/icons-material/EmailOutlined';
 import KeyOutlined from '@mui/icons-material/VpnKeyOutlined';
 import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
 import RestaurantOutlined from '@mui/icons-material/RestaurantOutlined';
+import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import {
   Alert,
@@ -1018,7 +1019,13 @@ export const PreSignupFlow: React.FC<Props> = ({
                 }}
                 data-testid="presignup-context"
               >
-                <StorefrontOutlined sx={{ fontSize: 18, color: 'primary.main' }} />
+                {agent ? (
+                  <DirectionsBikeOutlined sx={{ fontSize: 18, color: 'primary.main' }} />
+                ) : !seller ? (
+                  <ShoppingCartOutlined sx={{ fontSize: 18, color: 'primary.main' }} />
+                ) : (
+                  <StorefrontOutlined sx={{ fontSize: 18, color: 'primary.main' }} />
+                )}
                 <Typography variant="body2" sx={{ flex: 1, fontWeight: 600 }}>
                   {seller && activityLabel
                     ? roleLabel + ' · ' + activityLabel
