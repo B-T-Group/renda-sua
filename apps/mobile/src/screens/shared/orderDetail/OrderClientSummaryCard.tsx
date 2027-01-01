@@ -60,6 +60,8 @@ function SummaryRow({
 
 type Props = {
   order: Order;
+  /** The primary Pay now card at the top of the order handles this payment. */
+  hideRetryPayment?: boolean;
   locale: string;
   cardStyle?: object;
   onRefetch?: () => void | Promise<void>;
@@ -125,6 +127,7 @@ function showRetryPayNow(order: Order): boolean {
 
 export function OrderClientSummaryCard({
   order,
+  hideRetryPayment = false,
   locale,
   cardStyle,
   onRefetch,
@@ -169,8 +172,10 @@ export function OrderClientSummaryCard({
   );
 
   const depositIsPending = isDepositPending(order);
-  const canRetry = showRetryPayNow(order) && !!onRefetch && !!onNotify;
-  const canPayDeposit = depositIsPending && !!onRefetch && !!onNotify && !!onAwaitingPayment;
+  const canRetry =
+    !hideRetryPayment && showRetryPayNow(order) && !!onRefetch && !!onNotify;
+  const canPayDeposit =
+    depositIsPending && !!onRefetch && !!onNotify && !!onAwaitingPayment;
 
   const handleRetryPayment = useCallback(async () => {
     if (!onRefetch || !onNotify) return;

@@ -11,6 +11,11 @@ import {
 } from '../../utils/payAfterConfirm';
 import { useCancellationFee } from '../../hooks/useCancellationFee';
 import {
+  doorstepNextCopy,
+  formatDoorstepAmount,
+  type DoorstepOrder,
+} from '../../utils/doorstepPayment';
+import {
   resolveOrderPhase,
   orderToPhaseInput,
   type OrderPhaseRole,
@@ -26,7 +31,7 @@ const PHASE_DEFAULTS: Record<string, string> = {
 };
 
 interface Props {
-  order: {
+  order: DoorstepOrder & {
     current_status?: string | null;
     fulfillment_method?: string | null;
     payment_timing?: string | null;
@@ -63,6 +68,7 @@ export const OrderPhaseBanner: React.FC<Props> = ({
   const theme = useTheme();
   const info = resolveOrderPhase(orderToPhaseInput(order), role);
   const payByDeadline = role === 'client' ? payAfterPayByDeadline(order) : null;
+  const doorstep = role === 'client' ? doorstepNextCopy(order) : null;
   const [now, setNow] = useState(() => new Date());
   const hasPayBy = payByDeadline != null;
 
@@ -107,7 +113,14 @@ export const OrderPhaseBanner: React.FC<Props> = ({
           {t('orders.nextStep.label', 'Next step')}
         </Typography>
       </Stack>
-      {info.nextStepKey ? (
+      {doorstep ? (
+        <Typography variant="body2" color="text.primary">
+          {t(doorstep.key, doorstep.fallback, {
+            amount: formatDoorstepAmount(order),
+            interpolation: { escapeValue: false },
+          })}
+        </Typography>
+      ) : info.nextStepKey ? (
         <Typography variant="body2" color="text.primary">
           {t(info.nextStepKey, '')}
         </Typography>

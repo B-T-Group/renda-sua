@@ -319,27 +319,45 @@ export class AgentCashLedgerService {
     recordedByUserId: string;
     notes?: string;
   }): Promise<{ inserted: boolean; entryId: string | null }> {
-    const code = String(params.currency || 'XAF').trim().toUpperCase();
     const amount = -Math.abs(Number(params.merchantCashPaid) || 0);
     if (amount === 0) {
       return { inserted: false, entryId: null };
     }
-    const idempotencyKey = `cash_delivery_refusal:${params.orderId}`;
-    return this.insertLedgerEntry({
-      agent_id: params.agentId,
-      order_id: params.orderId,
-      currency: code,
-      entry_type: 'refusal_reimbursement',
-      amount,
-      client_cash_collected: 0,
-      merchant_cash_paid: Math.abs(amount),
-      agent_delivery_pay: 0,
-      idempotency_key: idempotencyKey,
-      notes:
-        params.notes ??
-        'Client refusal / no-show on Cash at Delivery — Rendasua covers merchant cash paid by agent',
-      recorded_by_user_id: params.recordedByUserId,
-    });
+    const res = await this.hasuraSystemService.executeMutation<{
+      reimburse_failed_cash_delivery: Array<{
+        id: string;
+        amount: number | string;
+        reference_id: string | null;
+      }> | null;
+    }>(
+      `mutation ReimburseFailedCashDelivery($args: jsonb!) {
+        reimburse_failed_cash_delivery(args: { p_args: $args }) {
+          id
+          amount
+          reference_id
+        }
+      }`,
+      {
+        args: {
+          order_id: params.orderId,
+          agent_id: params.agentId,
+          merchant_cash_paid: Math.abs(amount),
+          recorded_by_user_id: params.recordedByUserId,
+          notes:
+            params.notes ??
+            'Client refusal / no-show on Cash at Delivery — Rendasua covers merchant cash paid by agent',
+        },
+      }
+    );
+    const credit = res?.reimburse_failed_cash_delivery?.[0];
+    if (
+      !credit?.id ||
+      credit.reference_id !== params.orderId ||
+      Number(credit.amount) !== Math.abs(amount)
+    ) {
+      throw new Error('Cash at Delivery wallet reimbursement returned no valid credit');
+    }
+    return { inserted: true, entryId: credit.id };
   }
 
   async recordRemittanceReceived(params: {

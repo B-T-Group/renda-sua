@@ -49,10 +49,16 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
         if (isPayAtDelivery) {
           alerts.push({
             severity: 'info' as const,
-            message: t(
-              'client.orders.payAtDelivery.pendingInfo',
-              'You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone.'
-            ),
+            message:
+              (order as any).payment_method === 'cash_at_delivery'
+                ? t(
+                    'orders.doorstepPayment.pendingInfo',
+                    'You chose Pay on delivery. Pay the delivery agent when your order arrives.'
+                  )
+                : t(
+                    'client.orders.payAtDelivery.pendingInfo',
+                    'You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone.'
+                  ),
           });
         }
         break;
@@ -172,7 +178,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
             '🚪 Almost there! Your order is out for delivery. Please be available at your delivery address - our agent will arrive soon!'
           ),
         });
-        if (isPayAtDelivery && order.payment_status === 'pending') {
+        if (isPayAtDelivery && order.payment_status === 'pending' && (order as any).payment_method !== 'cash_at_delivery') {
           alerts.push({
             severity: 'warning' as const,
             message: t(
@@ -285,14 +291,14 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           icon={alert.gold ? <NotificationsActive fontSize="inherit" /> : undefined}
           sx={[
             { mb: index < alerts.length - 1 ? 1 : 0 },
-            alert.gold && {
+            alert.gold ? {
               bgcolor: 'accent.tint',
               borderColor: 'accent.main',
               borderWidth: 1.5,
               color: 'accent.text',
               fontWeight: 700,
               '& .MuiAlert-icon': { color: 'accent.text' },
-            },
+            } : {},
           ]}
         >
           {alert.message}

@@ -72,6 +72,15 @@ export interface OrderData {
   pay_after_merchant_confirm?: boolean | null;
   pay_after_agent_assigned?: boolean | null;
   payment_requested_at?: string | null;
+  /** Buyer-only: Mobile Money number saved on this unpaid deferred-payment order. */
+  client_payment_phone?: string | null;
+  /** Buyer-only: the client can start a doorstep Mobile Money payment. */
+  client_doorstep_mobile_money_available?: boolean | null;
+  cash_delivery_pending_mobile_payment?: {
+    initiated_by: 'client' | 'agent';
+    status: string;
+    created_at?: string | null;
+  } | null;
   estimated_delivery_time?: string;
   actual_delivery_time?: string;
   special_instructions?: string;

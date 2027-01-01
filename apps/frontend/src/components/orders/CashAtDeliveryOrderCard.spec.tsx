@@ -47,3 +47,22 @@ it('keeps the merchant optional cash receipt confirmation', async () => {
     )
   );
 });
+
+it('shows the agent a pending Mobile Money payment started by the client', () => {
+  const pending = {
+    ...order,
+    current_status: 'picked_up',
+    client_cash_to_collect: 5950,
+    cash_delivery_pending_mobile_payment: { initiated_by: 'client', status: 'pending' },
+  };
+  const { rerender } = render(<CashAtDeliveryOrderCard order={pending as any} role="agent" />);
+  expect(screen.getByText(/The client started a Mobile Money payment/)).toBeInTheDocument();
+  rerender(
+    <CashAtDeliveryOrderCard
+      order={{ ...pending, current_status: 'out_for_delivery', cash_delivery_pending_mobile_payment: null } as any}
+      role="agent"
+    />
+  );
+  expect(screen.queryByTestId('web-agent-cash-delivery-mobile-pending')).toBeNull();
+  expect(screen.getByTestId('web-agent-cash-delivery-card')).toBeInTheDocument();
+});
