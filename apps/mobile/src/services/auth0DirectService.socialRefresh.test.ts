@@ -30,6 +30,29 @@ describe('social session refresh client', () => {
     expect(body.active_persona).toBe('business');
   });
 
+  it('refreshes a browser social session through the Rendasua backend', async () => {
+    await AsyncStorage.setItem(REFRESH_KEY, 'rs_mobile_browser_refresh_browser');
+    await auth0Direct.setActiveRefreshTokenKey('account-social');
+    await auth0Direct.markSocialIssuingClient();
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: 'invalid_grant' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      auth0Direct.refreshAccessTokenDetailed({ active_persona: 'business' })
+    ).resolves.toEqual({ ok: false, reason: 'invalid_grant' });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(getEnv().apiUrl + '/auth/social/mobile/refresh');
+    expect(JSON.parse(String(init.body))).toEqual({
+      refreshToken: 'rs_mobile_browser_refresh_browser',
+      activePersona: 'business',
+    });
+  });
+
   it('keeps the password client for a saved account that did not use social sign-in', async () => {
     await AsyncStorage.setItem(REFRESH_KEY, 'password-refresh');
     await auth0Direct.setActiveRefreshTokenKey('account-social');

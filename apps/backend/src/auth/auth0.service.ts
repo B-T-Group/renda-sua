@@ -592,9 +592,25 @@ export class Auth0Service {
     });
     const data = (await response.json().catch(() => ({}))) as Record<string, any>;
     if (!response.ok || !data.access_token) {
+      const detail =
+        typeof data.error_description === 'string'
+          ? data.error_description.replace(/[\r\n\t]+/g, ' ').slice(0, 200)
+          : '';
       Logger.warn(
-        `Auth0 native social exchange failed (${input.provider}, ${response.status}): ${data.error || 'unknown'}`
+        `Auth0 native social exchange failed (${input.provider}, ${response.status}): ${data.error || 'unknown'}` +
+          (detail ? ' - ' + detail : '')
       );
+      if (input.provider === 'google' && /nonce required/i.test(detail)) {
+        throw new HttpException(
+          {
+            success: false,
+            code: 'SOCIAL_GOOGLE_NONCE_REQUIRED',
+            error:
+              'Google sign-in failed. Please update the app or try another sign-in method.',
+          },
+          HttpStatus.UNAUTHORIZED
+        );
+      }
       throw new HttpException(
         {
           success: false,

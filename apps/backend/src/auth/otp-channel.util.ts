@@ -9,6 +9,18 @@ export function maskEmailForOtp(email: string | null | undefined): string | unde
   return `${visible}***@${domain}`;
 }
 
+export function isMaskedEmailForOtp(value: string): boolean {
+  const parts = value.split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (!domain || !local.endsWith('***')) return false;
+  const visible = local.slice(0, -3);
+  if (visible.length < 1 || visible.length > 2) return false;
+  // Encoded JSON tokens (JWTs and signed social tokens) must never be forwarded.
+  if (/eyJ[A-Za-z0-9_-]*\./.test(domain)) return false;
+  return !/\s/.test(value);
+}
+
 export function maskPhoneForOtp(
   phone: string | null | undefined
 ): string | undefined {

@@ -51,14 +51,20 @@ describe('social sign-in transition', () => {
       new URL('../services/socialAuthService.ts', import.meta.url),
       'utf8'
     );
-    const google = src.indexOf(
-      "throw new Error('Google sign-in was cancelled')"
+    const browser = readFileSync(
+      new URL('../services/googleBrowserSignIn.ts', import.meta.url),
+      'utf8'
+    );
+    const google = browser.lastIndexOf("'Google sign-in was cancelled'");
+    const googleSuccess = browser.indexOf('onProviderSuccess?.()');
+    const invalid = browser.indexOf("'Google browser sign-in failed'");
+    expect(google).toBeGreaterThan(-1);
+    expect(invalid).toBeGreaterThan(google);
+    expect(googleSuccess).toBeGreaterThan(invalid);
+    expect(browser.indexOf("'/auth/social/mobile/complete'")).toBeGreaterThan(
+      googleSuccess
     );
     const apple = src.indexOf("throw new Error('Apple sign-in was cancelled')");
-    const first = src.indexOf('opts?.onProviderSuccess?.()');
-    const second = src.indexOf('opts?.onProviderSuccess?.()', first + 1);
-    expect(first).toBeGreaterThan(google);
-    expect(first).toBeLessThan(apple);
-    expect(second).toBeGreaterThan(apple);
+    expect(src.indexOf('opts?.onProviderSuccess?.()')).toBeGreaterThan(apple);
   });
 });

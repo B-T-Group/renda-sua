@@ -27,6 +27,7 @@ import { getDefaultLoginMethod, type LoginIdentifierMode } from '../../utils/aut
 import { nationalDigitsToE164, seedPhoneInputFromE164 } from '../../utils/phoneLoginUsername';
 import type { LoginScreenProps } from '../../navigation/types';
 import { getAuthFlowErrorKey } from '../../utils/authErrorI18nKey';
+import { logLoginError, reportLoginError } from '../../utils/friendlyLoginError';
 import {
   keyboardAwareScrollProps,
   useKeyboardVerticalOffset,
@@ -43,7 +44,7 @@ type EmailSignInMode = 'password' | 'otp';
 type LoginStep = 'identifier' | 'channel';
 
 function LoginScreen({ navigation, route }: LoginScreenProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, typography, borderRadius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight();
@@ -86,6 +87,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
   const [phoneNationalDigits, setPhoneNationalDigits] = useState('');
   const [password, setPassword] = useState('');
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [socialErrorVisible, setSocialErrorVisible] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [loginStep, setLoginStep] = useState<LoginStep>('identifier');
   const [pendingContact, setPendingContact] = useState<{
@@ -98,8 +100,14 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
 
   const clearErrors = useCallback(() => {
     setValidationError(null);
+    setSocialErrorVisible(false);
     if (auth.error) auth.clearError();
   }, [auth]);
+
+  const storedAuthError = auth.error;
+  useEffect(() => {
+    if (storedAuthError) logLoginError('login', storedAuthError);
+  }, [storedAuthError]);
 
   const handleEmailChange = useCallback(
     (text: string) => {
@@ -220,7 +228,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
         const contact = { email: emailAddress };
         const optionsResult = await fetchLoginOtpOptions({ email: contact.email });
         if (!optionsResult.ok) {
-          setValidationError(optionsResult.error);
+          setValidationError(reportLoginError(optionsResult.error, Boolean(i18n?.language?.toLowerCase().startsWith('fr')), 'login'));
           return;
         }
         if (optionsResult.options.availableChannels.length <= 1) {
@@ -245,7 +253,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
       const contact = { phoneE164 };
       const optionsResult = await fetchLoginOtpOptions({ phone_number: phoneE164 });
       if (!optionsResult.ok) {
-        setValidationError(optionsResult.error);
+        setValidationError(reportLoginError(optionsResult.error, Boolean(i18n?.language?.toLowerCase().startsWith('fr')), 'login'));
         return;
       }
       if (optionsResult.options.availableChannels.length <= 1) {
@@ -270,6 +278,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
   const handleLogin = async () => {
     if (autoStarting) return;
     setValidationError(null);
+    setSocialErrorVisible(false);
     auth.clearError();
 
     if (loginStep === 'channel' && pendingContact && channelOptions) {
@@ -293,7 +302,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
       const contact = { email: email.trim() };
       const optionsResult = await fetchLoginOtpOptions({ email: contact.email });
       if (!optionsResult.ok) {
-        setValidationError(optionsResult.error);
+        setValidationError(reportLoginError(optionsResult.error, Boolean(i18n?.language?.toLowerCase().startsWith('fr')), 'login'));
         return;
       }
       if (optionsResult.options.availableChannels.length <= 1) {
@@ -322,7 +331,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
     const contact = { phoneE164: e164 };
     const optionsResult = await fetchLoginOtpOptions({ phone_number: e164 });
     if (!optionsResult.ok) {
-      setValidationError(optionsResult.error);
+      setValidationError(reportLoginError(optionsResult.error, Boolean(i18n?.language?.toLowerCase().startsWith('fr')), 'login'));
       return;
     }
     if (optionsResult.options.availableChannels.length <= 1) {
@@ -339,8 +348,14 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
     setLoginStep('channel');
   };
 
+  const showStoredError = Boolean(auth.error) && !socialErrorVisible;
   const displayError =
-    validationError || (auth.error ? t(getAuthFlowErrorKey(auth.error)) : null);
+    validationError ||
+    (showStoredError
+      ? auth.error!.startsWith('savedAccounts.errors.')
+        ? t(auth.error!, t('auth.errors.generic'))
+        : t(getAuthFlowErrorKey(auth.error))
+      : null);
 
   const ctaLabel =
     loginMethod === 'phone' || emailSignInMode === 'otp'
@@ -438,7 +453,12 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
               </Text>
             </Pressable>
           </View>
-          {loginStep !== 'channel' ? <MobileSocialAuthButtons surface="login" /> : null}
+          {loginStep !== 'channel' ? (
+            <MobileSocialAuthButtons
+              surface="login"
+              onErrorChange={setSocialErrorVisible}
+            />
+          ) : null}
           {/* Error banner — always visible at top of form */}
           {displayError ? (
             <NoticeBanner

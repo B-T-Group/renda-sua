@@ -23,6 +23,9 @@ import {
 } from './social-auth.service';
 import type { ClientPlatform } from './platform.decorator';
 import {
+  MobileBrowserSocialCompleteDto,
+  MobileBrowserSocialRefreshDto,
+  MobileBrowserSocialStartDto,
   NativeSocialAuthDto,
   SocialFinishSignupDto,
   SocialLinkConfirmDto,
@@ -128,6 +131,30 @@ export class SocialAuthController {
     @Platform() platform: ClientPlatform
   ) {
     return this.socialAuthService.handleNativeSocial(dto, platform || 'mobile');
+  }
+
+  @Public()
+  @Post('mobile/start')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  startMobileBrowserSocial(@Body() dto: MobileBrowserSocialStartDto) {
+    return this.socialAuthService.startMobileBrowserSocial(dto);
+  }
+
+  @Public()
+  @Post('mobile/complete')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  completeMobileBrowserSocial(@Body() dto: MobileBrowserSocialCompleteDto) {
+    return this.socialAuthService.completeMobileBrowserSocial(dto);
+  }
+
+  @Public()
+  @Post('mobile/refresh')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  refreshMobileBrowserSocial(@Body() dto: MobileBrowserSocialRefreshDto) {
+    return this.socialAuthService.refreshMobileBrowserSocial(dto);
   }
 
   @Public()
