@@ -4424,6 +4424,13 @@ export class OrdersService {
   }
 
   async pickUpOrder(request: OrderStatusChangeRequest) {
+    return this.performPickup(request, false);
+  }
+
+  private async performPickup(
+    request: OrderStatusChangeRequest,
+    batch: boolean
+  ) {
     const user = await this.hasuraUserService.getUser();
     this.requireActivePersona(
       user,
@@ -4443,12 +4450,28 @@ export class OrdersService {
       order,
       'Carrier shipping orders cannot be picked up by delivery agents'
     );
-    if (order.current_status !== 'assigned_to_agent')
+    if (order.current_status !== 'assigned_to_agent') {
+      if (
+        isCashAtDeliveryOrder(order) &&
+        agent.is_internal &&
+        order.current_status === 'picked_up' &&
+        (order as any).merchant_cash_paid_at &&
+        (!(order as any).merchant_cash_paid_by_user_id ||
+          (order as any).merchant_cash_paid_by_user_id === user.id)
+      ) {
+        return {
+          success: true,
+          order,
+          message: 'Order picked up successfully',
+        };
+      }
       throw new HttpException(
         `Cannot pick up order in ${order.current_status} status`,
         HttpStatus.BAD_REQUEST
       );
-    if (isCashAtDeliveryOrder(order)) {
+    }
+    const cashDelivery = isCashAtDeliveryOrder(order);
+    if (cashDelivery) {
       if (!agent.is_internal) {
         throw new HttpException(
           'Only internal delivery agents can pick up Cash at Delivery orders',
@@ -4461,37 +4484,16 @@ export class OrdersService {
       ) {
         throw cashDeliveryDifferentPayingAgentError();
       }
-      if (!(order as any).merchant_cash_paid_at) {
-        if ((request as any).confirmMerchantCashPaid === true) {
-          const merchantCash = resolveOrderMerchantCashAmount(order as any);
-          await this.hasuraSystemService.executeMutation(
-            `mutation StampMerchantCashPaidAtPickup($id: uuid!, $at: timestamptz!, $userId: uuid!, $amount: numeric!) {
-              update_orders(
-                where: { id: { _eq: $id }, merchant_cash_paid_at: { _is_null: true } }
-                _set: {
-                  merchant_cash_paid_at: $at
-                  merchant_cash_paid_by_user_id: $userId
-                  merchant_cash_amount: $amount
-                }
-              ) { affected_rows }
-            }`,
-            {
-              id: request.orderId,
-              at: new Date().toISOString(),
-              userId: user.id,
-              amount: merchantCash,
-            }
-          );
-        } else {
-          throw new HttpException(
-            {
-              error: 'MERCHANT_CASH_PAYMENT_REQUIRED',
-              message:
-                'Confirm that you have paid the merchant in cash before picking up this Cash at Delivery order.',
-            },
-            HttpStatus.BAD_REQUEST
-          );
-        }
+      if (batch && !(order as any).merchant_cash_paid_at) {
+        // Bulk pickup does not show the cash amount due for each order.
+        throw new HttpException(
+          {
+            error: 'MERCHANT_CASH_PAYMENT_REQUIRED',
+            message:
+              'Confirm that you have paid the merchant in cash before picking up this Cash at Delivery order.',
+          },
+          HttpStatus.BAD_REQUEST
+        );
       }
     }
     const paymentTiming = (order as any).payment_timing as
@@ -4506,10 +4508,67 @@ export class OrdersService {
       await this.captureStripeAuthorizedOrderIfNeeded(order);
       await this.processOrderPayment(request.orderId);
     }
-    const updatedOrder = await this.updateOrderStatusWithSingleRetry(
-      request.orderId,
-      'picked_up'
-    );
+    let updatedOrder: any;
+    if (cashDelivery) {
+      const merchantCash = resolveOrderMerchantCashAmount(order as any);
+      let replay = false;
+      let paymentRecorded = false;
+      const options = {
+        cashDeliveryPickup: {
+          agentId: agent.id,
+          userId: user.id,
+          amount: merchantCash,
+          at: new Date().toISOString(),
+          requirePreviousPayment: batch,
+          onPaymentRecorded: () => {
+            paymentRecorded = true;
+          },
+        },
+        onSameStatusReplay: () => {
+          replay = true;
+        },
+      };
+      try {
+        updatedOrder = await this.orderStatusService.updateOrderStatus(
+          request.orderId,
+          'picked_up',
+          options
+        );
+      } catch (error: any) {
+        // Conflicts and authorization failures are final. Retry only transient errors.
+        if (error instanceof HttpException) throw error;
+        this.logger.warn(
+          `Retrying status update for ${request.orderId} to picked_up: ${error?.message}`
+        );
+        replay = false;
+        updatedOrder = await this.orderStatusService.updateOrderStatus(
+          request.orderId,
+          'picked_up',
+          options
+        );
+      }
+      if (replay) {
+        return {
+          success: true,
+          order: updatedOrder,
+          message: 'Order picked up successfully',
+        };
+      }
+      if (paymentRecorded) {
+        await this.createStatusHistoryEntry(
+          request.orderId,
+          'assigned_to_agent',
+          `Internal agent confirmed paying ${merchantCash} ${order.currency || 'XAF'} in cash to merchant`,
+          'agent',
+          user.id
+        );
+      }
+    } else {
+      updatedOrder = await this.updateOrderStatusWithSingleRetry(
+        request.orderId,
+        'picked_up'
+      );
+    }
     await this.createStatusHistoryEntry(
       request.orderId,
       'picked_up',
@@ -4531,7 +4590,7 @@ export class OrdersService {
     request: BatchOrderStatusChangeRequest
   ): Promise<BatchOrderStatusChangeResult> {
     return this.processBatch(request, (orderId) =>
-      this.pickUpOrder({ orderId, notes: request.notes })
+      this.performPickup({ orderId, notes: request.notes }, true)
     );
   }
 
