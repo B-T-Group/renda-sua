@@ -268,6 +268,7 @@ import {
 } from './pickup-noshow.logic';
 import { CashAtPickupService } from './cash-at-pickup.service';
 import { AgentCashLedgerService } from './agent-cash-ledger.service';
+import { AgentCashReimbursementsService } from '../agent-cash-reimbursements/agent-cash-reimbursements.service';
 import {
   CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED,
   CASH_AT_DELIVERY_NO_INTERNAL_AGENT,
@@ -898,6 +899,13 @@ interface AdminCancelContext {
   notes?: string;
 }
 
+export interface CashDeliveryReimbursementSummary {
+  amount: number;
+  currency: string;
+  status: 'pending' | 'approved' | 'rejected';
+  rejection_reason: string | null;
+}
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -988,6 +996,8 @@ export class OrdersService {
     private readonly paymentMethodFeeConfigService?: PaymentMethodFeeConfigService,
     @Optional()
     private readonly agentCashLedgerService?: AgentCashLedgerService,
+    @Optional()
+    private readonly agentCashReimbursementsService?: AgentCashReimbursementsService,
     @Optional()
     private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService
   ) {}
@@ -9184,27 +9194,30 @@ export class OrdersService {
     agentId: string,
     userId: string,
     notes?: string
-  ): Promise<{ amount: number; currency: string } | undefined> {
+  ): Promise<CashDeliveryReimbursementSummary | undefined> {
     if (!isCashAtDeliveryOrder(order) || !(order as any).merchant_cash_paid_at) {
       return;
     }
     const merchantCashPaid = resolveOrderMerchantCashAmount(order as any);
-    let reimbursement: { amount: number; currency: string } | undefined;
-    if (merchantCashPaid > 0 && !this.agentCashLedgerService) {
+    let reimbursement: CashDeliveryReimbursementSummary | undefined;
+    if (merchantCashPaid > 0 && !this.agentCashReimbursementsService) {
       throw new Error('Cash at Delivery reimbursement service is unavailable');
     }
-    if (this.agentCashLedgerService && merchantCashPaid > 0) {
-      await this.agentCashLedgerService.recordRefusalReimbursement({
-        agentId,
+    if (this.agentCashReimbursementsService && merchantCashPaid > 0) {
+      // Subject to Rendasua approval: open (or return) the single pending
+      // reimbursement for this order. The wallet is credited only on approval.
+      const row = await this.agentCashReimbursementsService.requestForFailedOrder({
         orderId: order.id,
-        currency: order.currency || 'XAF',
+        agentId,
         merchantCashPaid,
         recordedByUserId: userId,
         notes: notes || 'Cash at Delivery refusal/no-show covered by Rendasua',
       });
       reimbursement = {
-        amount: merchantCashPaid,
-        currency: String(order.currency || 'XAF').trim().toUpperCase(),
+        amount: Number(row.amount),
+        currency: String(row.currency || order.currency || 'XAF').trim().toUpperCase(),
+        status: row.status,
+        rejection_reason: row.status === 'rejected' ? row.rejection_reason : null,
       };
     }
     if (this.cashAtPickupService && order.client?.user_id && order.client_id) {

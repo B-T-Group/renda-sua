@@ -1,0 +1,5 @@
+function:
+  name: request_failed_cash_delivery_reimbursement
+  schema: public
+configuration:
+  exposed_as: mutation

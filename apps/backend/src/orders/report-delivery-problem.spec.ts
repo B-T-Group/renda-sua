@@ -4,6 +4,7 @@ jest.mock('../notifications/notifications.service', () => ({
 import { OrdersService } from './orders.service';
 import { AgentCashLedgerService } from './agent-cash-ledger.service';
 import { FailedDeliveriesService } from './failed-deliveries.service';
+import { AgentCashReimbursementsService } from '../agent-cash-reimbursements/agent-cash-reimbursements.service';
 
 function harness(overrides: Record<string, any> = {}) {
   const order: any = {
@@ -23,6 +24,8 @@ function harness(overrides: Record<string, any> = {}) {
     ...overrides,
   };
   const wallet = new Map<string, any>();
+  const reimbursements = new Map<string, any>();
+  const adminNotices: string[] = [];
   const failures: any[] = [];
   const strikes = new Set<string>();
   let failRecord = false;
@@ -30,6 +33,9 @@ function harness(overrides: Record<string, any> = {}) {
     executeQuery: jest.fn(async (q: string) => {
       if (q.includes('ValidateFailureReason')) {
         return { delivery_failure_reasons_by_pk: { id: 'reason-1', is_active: true } };
+      }
+      if (q.includes('AgentCashReimbursementByOrder')) {
+        return { agent_cash_reimbursements: [] };
       }
       if (q.includes('FailedDeliveryCaseExists')) {
         return {
@@ -40,6 +46,20 @@ function harness(overrides: Record<string, any> = {}) {
       throw new Error('Unexpected query ' + q);
     }),
     executeMutation: jest.fn(async (q: string, vars: any) => {
+      if (q.includes('RequestFailedCashDeliveryReimbursement')) {
+        const key = vars.args.order_id;
+        if (!reimbursements.has(key)) {
+          reimbursements.set(key, {
+            id: 'reimb-' + key,
+            order_id: key,
+            amount: vars.args.merchant_cash_paid,
+            currency: 'XAF',
+            status: wallet.has(key) ? 'approved' : 'pending',
+            rejection_reason: null,
+          });
+        }
+        return { request_failed_cash_delivery_reimbursement: [reimbursements.get(key)] };
+      }
       if (q.includes('ReimburseFailedCashDelivery')) {
         const key = vars.args.order_id;
         if (!wallet.has(key)) {
@@ -85,6 +105,11 @@ function harness(overrides: Record<string, any> = {}) {
     orderStatusService: { updateOrderStatus },
     createStatusHistoryEntry: history,
     agentCashLedgerService: new AgentCashLedgerService(hasura as any),
+    agentCashReimbursementsService: new AgentCashReimbursementsService(hasura as any, {
+      notifyAdminsAgentCashReimbursementPending: async (p: any) => {
+        adminNotices.push(p.orderId);
+      },
+    } as any),
     cashAtPickupService: {
       recordNoShowStrike: async (p: any) => {
         expect(p.userId).toBe('client-user');
@@ -99,26 +124,31 @@ function harness(overrides: Record<string, any> = {}) {
       notes: 'Client refused to pay',
     });
   return {
-    order, wallet, failures, strikes, hasura, history, service, fail,
+    order, wallet, reimbursements, adminNotices, failures, strikes, hasura, history, service, fail,
     failNextRecord: () => { failRecord = true; },
   };
 }
 
 describe('Agent reports a failed delivery', () => {
-  it('credits the merchant cash advance once and reports the wallet reimbursement on retries', async () => {
+  it('opens one pending reimbursement and credits nothing until Rendasua approves', async () => {
     const h = harness();
     const first = await h.fail();
     const second = await h.fail();
-    expect(first.reimbursement).toEqual({ amount: 5000, currency: 'XAF' });
-    expect(second.reimbursement).toEqual({ amount: 5000, currency: 'XAF' });
-    expect([...h.wallet.values()]).toEqual([
-      { id: 'wallet-credit-1', amount: 5000, reference_id: 'order-1' },
-    ]);
+    const pending = {
+      amount: 5000,
+      currency: 'XAF',
+      status: 'pending',
+      rejection_reason: null,
+    };
+    expect(first.reimbursement).toEqual(pending);
+    expect(second.reimbursement).toEqual(pending);
+    expect(h.reimbursements.size).toBe(1);
+    expect(h.wallet.size).toBe(0);
     expect(h.failures).toHaveLength(1);
     expect(h.strikes.size).toBe(1);
     expect(h.history).toHaveBeenCalledTimes(1);
     expect(h.hasura.executeMutation).toHaveBeenCalledWith(
-      expect.stringContaining('reimburse_failed_cash_delivery'),
+      expect.stringContaining('request_failed_cash_delivery_reimbursement'),
       {
         args: expect.objectContaining({
           order_id: 'order-1',
@@ -127,30 +157,54 @@ describe('Agent reports a failed delivery', () => {
         }),
       }
     );
+    expect(
+      h.hasura.executeMutation.mock.calls.some(([q]: [string]) =>
+        q.includes('reimburse_failed_cash_delivery(')
+      )
+    ).toBe(false);
+  });
+
+  it('returns a rejected reimbursement unchanged on retry and never reopens it', async () => {
+    const h = harness();
+    await h.fail();
+    h.reimbursements.get('order-1').status = 'rejected';
+    h.reimbursements.get('order-1').rejection_reason = 'Receipt missing';
+    const retry = await h.fail();
+    expect(retry.reimbursement).toEqual({
+      amount: 5000,
+      currency: 'XAF',
+      status: 'rejected',
+      rejection_reason: 'Receipt missing',
+    });
+    expect(h.reimbursements.size).toBe(1);
+    expect(h.wallet.size).toBe(0);
   });
 
   it('treats a concurrent duplicate as a replay without recording another failure', async () => {
     const h = harness();
     const results = await Promise.all([h.fail(), h.fail()]);
     expect(results.every((r) => r.success)).toBe(true);
-    expect(h.wallet.size).toBe(1);
+    expect(h.wallet.size).toBe(0);
+    expect(h.reimbursements.size).toBe(1);
     expect(h.failures).toHaveLength(1);
     expect(h.history).toHaveBeenCalledTimes(1);
     expect(h.strikes.size).toBe(1);
   });
 
-  it('still reimburses when saving the failure case fails, and restores the case on retry', async () => {
+  it('still opens the pending reimbursement when saving the failure case fails, and restores the case on retry', async () => {
     const h = harness();
     h.failNextRecord();
     await expect(h.fail()).rejects.toThrow('Could not save failed delivery');
-    expect(h.wallet.size).toBe(1);
+    expect(h.wallet.size).toBe(0);
+    expect(h.reimbursements.size).toBe(1);
     expect(h.failures).toHaveLength(0);
     await expect(h.fail()).resolves.toMatchObject({
       success: true,
-      reimbursement: { amount: 5000, currency: 'XAF' },
+      reimbursement: { amount: 5000, currency: 'XAF', status: 'pending' },
     });
     expect(h.failures).toHaveLength(1);
-    expect(h.wallet.size).toBe(1);
+    expect(h.reimbursements.size).toBe(1);
+    expect(h.wallet.size).toBe(0);
   });
 
   it.each([
@@ -176,20 +230,21 @@ describe('Agent reports a failed delivery', () => {
     expect(h.wallet.size).toBe(0);
   });
 
-  it('does not claim a reimbursement when the wallet credit fails', async () => {
+  it('does not claim a reimbursement when opening the pending reimbursement fails', async () => {
     const h = harness();
     const original = h.hasura.executeMutation.getMockImplementation()!;
     h.hasura.executeMutation.mockImplementation(async (q, vars) => {
-      if (q.includes('ReimburseFailedCashDelivery')) {
-        return { reimburse_failed_cash_delivery: [] } as any;
+      if (q.includes('RequestFailedCashDeliveryReimbursement')) {
+        return { request_failed_cash_delivery_reimbursement: [] } as any;
       }
       return original(q, vars);
     });
-    await expect(h.fail()).rejects.toThrow('wallet reimbursement returned no valid credit');
+    await expect(h.fail()).rejects.toThrow('reimbursement request returned no row');
     expect(h.strikes.size).toBe(0);
     h.hasura.executeMutation.mockImplementation(original);
-    await expect(h.fail()).resolves.toMatchObject({ reimbursement: { amount: 5000 } });
-    expect(h.wallet.size).toBe(1);
+    await expect(h.fail()).resolves.toMatchObject({ reimbursement: { amount: 5000, status: 'pending' } });
+    expect(h.wallet.size).toBe(0);
+    expect(h.reimbursements.size).toBe(1);
   });
 
   it('treats a concurrent duplicate on a prepaid order as success', async () => {

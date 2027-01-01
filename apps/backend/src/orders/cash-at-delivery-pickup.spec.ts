@@ -81,6 +81,16 @@ describe('Cash at Delivery pickup through the real order loader', () => {
       hasuraSystemService,
       commissionsService,
       agentCashLedgerService,
+      agentCashReimbursementsService: {
+        requestForFailedOrder: jest.fn().mockImplementation(async (p: any) => ({
+          id: 'reimb-1',
+          order_id: p.orderId,
+          amount: p.merchantCashPaid,
+          currency: 'XAF',
+          status: 'pending',
+          rejection_reason: null,
+        })),
+      },
       cashAtPickupService,
       orderStatusService,
       pdfService,
@@ -98,6 +108,16 @@ describe('Cash at Delivery pickup through the real order loader', () => {
       order,
       hasuraSystemService,
       agentCashLedgerService,
+      agentCashReimbursementsService: {
+        requestForFailedOrder: jest.fn().mockImplementation(async (p: any) => ({
+          id: 'reimb-1',
+          order_id: p.orderId,
+          amount: p.merchantCashPaid,
+          currency: 'XAF',
+          status: 'pending',
+          rejection_reason: null,
+        })),
+      },
       cashAtPickupService,
     };
   }
@@ -196,7 +216,7 @@ describe('Cash at Delivery pickup through the real order loader', () => {
       failure_reason_id: 'reason-1',
     } as any);
     expect(res.success).toBe(true);
-    expect(agentCashLedgerService.recordRefusalReimbursement).toHaveBeenCalledWith(
+    expect((service as any).agentCashReimbursementsService.requestForFailedOrder).toHaveBeenCalledWith(
       expect.objectContaining({ merchantCashPaid: 10000 })
     );
   });
@@ -249,7 +269,7 @@ describe('Cash at Delivery pickup through the real order loader', () => {
       failure_reason_id: 'reason-1',
       notes: 'Client refused at door',
     } as any);
-    expect(agentCashLedgerService.recordRefusalReimbursement).toHaveBeenCalledWith(
+    expect((service as any).agentCashReimbursementsService.requestForFailedOrder).toHaveBeenCalledWith(
       expect.objectContaining({ merchantCashPaid: 10000 })
     );
   });

@@ -31,6 +31,7 @@ import { CancellationPolicyService } from './cancellation-policy.service';
 import { CheckoutPreflightService } from './checkout-preflight.service';
 import { CashAtPickupService } from './cash-at-pickup.service';
 import { AgentCashLedgerService } from './agent-cash-ledger.service';
+import { AgentCashReimbursementsService } from '../agent-cash-reimbursements/agent-cash-reimbursements.service';
 import { CashAtDeliveryAdminController } from './cash-at-delivery-admin.controller';
 import { CashAtDeliveryAgentController } from './cash-at-delivery-agent.controller';
 import { FailedDeliveriesController } from './failed-deliveries.controller';
@@ -193,6 +194,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     CheckoutPreflightService,
     CashAtPickupService,
     AgentCashLedgerService,
+    AgentCashReimbursementsService,
     CancellationPolicyService,
     OrderCleanupService,
     OrderCleanupCronService,
