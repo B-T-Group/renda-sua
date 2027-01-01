@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { renderWithProviders } from '../../../../__tests__/test-utils';
 import { ThemeProvider } from '../../../../contexts/ThemeContext';
 import { CommissionPricingModeOption } from '../CommissionPricingModeOption';

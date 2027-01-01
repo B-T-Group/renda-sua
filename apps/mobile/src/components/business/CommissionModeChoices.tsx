@@ -178,12 +178,7 @@ export function CommissionModeChoices(props: Props) {
 const styles = StyleSheet.create({
   list: { gap: 8, marginTop: 4 },
   option: { borderRadius: 10, padding: 12 },
-  header: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 4,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   labelGroup: {
     flex: 1,
     flexDirection: 'row',

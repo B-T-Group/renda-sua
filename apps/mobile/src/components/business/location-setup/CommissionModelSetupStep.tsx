@@ -52,9 +52,7 @@ export function CommissionModelSetupStep({
     currency: countryCode
       ? commissionExampleCurrency(countryCode)
       : providedCurrency,
-    ...(countryCode !== undefined
-      ? {}
-      : { commissionPercent: providedPercent }),
+    ...(countryCode !== undefined ? {} : { commissionPercent: providedPercent }),
   });
   const commissionPercent = pricing.rate;
   const currency = pricing.currency;
@@ -100,10 +98,7 @@ export function CommissionModelSetupStep({
             style={styles.prefillIcon}
           />
           <View style={styles.flex}>
-            <Text
-              variant="labelMedium"
-              style={[styles.bold, { color: colors.primary.main }]}
-            >
+            <Text variant="labelMedium" style={[styles.bold, { color: colors.primary.main }]}>
               {t(
                 'locationSetup.prefilledFromPrimary',
                 'Prefilled from your primary location — change if needed'
@@ -140,10 +135,7 @@ export function CommissionModelSetupStep({
             accessibilityRole="button"
             testID="commission-change-restaurant"
           >
-            <Text
-              variant="labelMedium"
-              style={[styles.bold, { color: colors.primary.main }]}
-            >
+            <Text variant="labelMedium" style={[styles.bold, { color: colors.primary.main }]}>
               {t('common.change', 'Change')}
             </Text>
           </Pressable>
@@ -166,10 +158,7 @@ export function CommissionModelSetupStep({
 
       <Text
         variant="bodySmall"
-        style={[
-          styles.footnote,
-          { color: colors.text.secondary, marginTop: spacing.sm },
-        ]}
+        style={[styles.footnote, { color: colors.text.secondary, marginTop: spacing.sm }]}
       >
         {t(
           'locationSetup.commission.footnote',

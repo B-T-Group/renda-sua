@@ -36,9 +36,7 @@ export const CommissionPricingModeCard: React.FC<Props> = ({
   const { t, i18n } = useTranslation();
   const fr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const { enqueueSnackbar } = useSnackbar();
-  const savedMode = normalizeCommissionPricingMode(
-    location.commission_pricing_mode
-  );
+  const savedMode = normalizeCommissionPricingMode(location.commission_pricing_mode);
   const [draftMode, setDraftMode] = useState<CommissionPricingMode>(savedMode);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -92,10 +90,7 @@ export const CommissionPricingModeCard: React.FC<Props> = ({
     <Stack spacing={1.5} data-testid="commission-pricing-mode-card">
       <Box>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-          {t(
-            'business.locations.commissionMode.title',
-            'Commission pricing model'
-          )}
+          {t('business.locations.commissionMode.title', 'Commission pricing model')}
         </Typography>
         {pricing.rate != null ? (
           <Typography variant="body2" color="text.secondary">
@@ -180,10 +175,7 @@ export const CommissionPricingModeCard: React.FC<Props> = ({
             disabled={saving}
             data-testid="commission-mode-confirm-btn"
           >
-            {t(
-              'business.locations.commissionMode.confirmCta',
-              'Confirm switch'
-            )}
+            {t('business.locations.commissionMode.confirmCta', 'Confirm switch')}
           </Button>
         </DialogActions>
       </Dialog>
