@@ -255,7 +255,7 @@ export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
   const skipInitialListFetch = options?.skipInitialListFetch === true;
   const activeOnly = options?.activeOnly === true;
   const [orders, setOrders] = useState<Order[]>([]);
-  const [ordersWithDistance, setOrdersWithDistance] = useState<
+  const [, setOrdersWithDistance] = useState<
     (Order & {
       deliveryDistance: string;
       deliveryEstTime: string;
