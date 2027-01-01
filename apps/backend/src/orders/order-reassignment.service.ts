@@ -10,6 +10,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { emitServerSiteEvent } from '../site-events/server-site-events.helper';
 import { SiteEventsService } from '../site-events/site-events.service';
 import { isoCountryCode } from './delivery-pricing.util';
+import { isCashDeliveryMerchantCashPaid } from './cash-at-delivery.util';
 import { OrderEventsService } from './order-events.service';
 import { OrderOffersService } from './order-offers.service';
 import { DesignatedFirstService } from './designated-first.service';
@@ -48,6 +49,8 @@ interface DedicatedReleaseOrder {
   current_status: string;
   assigned_agent_id: string | null;
   currency: string;
+  payment_method?: string | null;
+  merchant_cash_paid_at?: string | null;
   assignment_source: string | null;
   dedicated_assignment_id: string | null;
   dedicated_release_until: string | null;
@@ -97,6 +100,7 @@ const RELEASE_DEDICATED_AUTO_MUTATION = `
           { assigned_agent_id: { _eq: $agentId } }
           { assignment_source: { _eq: "dedicated_auto" } }
           { dedicated_release_until: { _gt: $now } }
+          { merchant_cash_paid_at: { _is_null: true } }
         ]
       }
       _set: {
@@ -139,6 +143,7 @@ const RELEASE_DESIGNATED_FREE_MUTATION = `
           { assigned_agent_id: { _eq: $agentId } }
           { dispatch_mode: { _eq: "designated_first" } }
           { designated_release_cutoff_at: { _gt: $now } }
+          { merchant_cash_paid_at: { _is_null: true } }
         ]
       }
       _set: {
@@ -206,6 +211,7 @@ const LEAVE_DEDICATED_DROP_MUTATION = `
           { id: { _eq: $id } }
           { current_status: { _eq: "assigned_to_agent" } }
           { assigned_agent_id: { _eq: $agentId } }
+          { merchant_cash_paid_at: { _is_null: true } }
         ]
       }
       _set: {
@@ -442,6 +448,12 @@ export class OrderReassignmentService {
     if (order.current_status !== 'assigned_to_agent' || order.assigned_agent_id !== agentId) {
       return this.refuse('not_assigned', 'This order is not assigned to you, or it was already picked up');
     }
+    if (isCashDeliveryMerchantCashPaid(order)) {
+      return this.refuse(
+        'release_failed',
+        'This Cash at Delivery order cannot be released after the merchant was paid in cash'
+      );
+    }
     if (extra.dispatch_mode !== 'designated_first' || !extra.designated_accepted_at) {
       return this.refuse('not_designated', 'Only a designated order can be released here');
     }
@@ -611,6 +623,13 @@ export class OrderReassignmentService {
       return this.refuse(
         'not_assigned',
         'This order is not assigned to you, or it was already picked up'
+      );
+    }
+    if (isCashDeliveryMerchantCashPaid(order)) {
+      log('refused', { refusal: 'release_failed', cause: 'merchant_cash_paid' });
+      return this.refuse(
+        'release_failed',
+        'This Cash at Delivery order cannot be released after the merchant was paid in cash'
       );
     }
     if (order.assignment_source !== 'dedicated_auto') {
@@ -802,6 +821,7 @@ export class OrderReassignmentService {
       `query DedicatedReleaseOrder($id: uuid!) {
         orders_by_pk(id: $id) {
           id order_number current_status assigned_agent_id currency
+          payment_method merchant_cash_paid_at
           assignment_source dedicated_assignment_id dedicated_release_until dispatch_mode
           pickup_state pickup_due_at pickup_reminder_sent_at pickup_at_risk_at pickup_overdue_at
           pickup_extension_minutes pickup_paused_at pickup_pause_reason pickup_pause_remaining_ms
@@ -947,6 +967,12 @@ export class OrderReassignmentService {
     if (!order || order.assigned_agent_id !== agentId) {
       return this.refuse('not_assigned', 'This order is not assigned to you, or it was already picked up');
     }
+    if (isCashDeliveryMerchantCashPaid(order)) {
+      return this.refuse(
+        'release_failed',
+        'This Cash at Delivery order cannot be released after the merchant was paid in cash'
+      );
+    }
     const dropped = await this.leaveDrop(order);
     if (!dropped) {
       return this.refuse('release_failed', 'Could not reassign scheduled orders');
@@ -1044,6 +1070,13 @@ export class OrderReassignmentService {
     if (!order) {
       return { success: false, message: 'Order not assigned' };
     }
+    if (isCashDeliveryMerchantCashPaid(order)) {
+      return {
+        success: false,
+        message:
+          'This Cash at Delivery order cannot be reassigned after the merchant was paid in cash',
+      };
+    }
     const max = options?.maxReassignments ?? 2;
     if ((order.reassignment_count || 0) >= max) {
       return this.escalateStrikeOut(order);
@@ -1117,6 +1150,13 @@ export class OrderReassignmentService {
     if (!order || order.assigned_agent_id !== agentId) {
       return { success: false, message: 'Not assigned to this agent' };
     }
+    if (isCashDeliveryMerchantCashPaid(order)) {
+      return {
+        success: false,
+        message:
+          'This Cash at Delivery order cannot be released after the merchant was paid in cash',
+      };
+    }
     await this.orderEvents.recordEvent({
       orderId,
       eventType: 'agent_reported_issue',
@@ -1160,6 +1200,7 @@ export class OrderReassignmentService {
               { id: { _eq: $id } }
               { current_status: { _eq: "assigned_to_agent" } }
               { assigned_agent_id: { _eq: $agentId } }
+              { merchant_cash_paid_at: { _is_null: true } }
             ]
           }
           _set: {
@@ -1881,6 +1922,7 @@ export class OrderReassignmentService {
       `query ReassignOrder($id: uuid!) {
         orders_by_pk(id: $id) {
           id order_number current_status assigned_agent_id currency
+          payment_method merchant_cash_paid_at
           reassignment_count pickup_state business_id
           dispatch_mode dispatch_ready_at
           client { user_id user { preferred_language email } }

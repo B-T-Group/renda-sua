@@ -160,6 +160,41 @@ describe('Cash at Delivery pickup through the real order loader', () => {
     });
   });
 
+  it('refuses drop after the merchant was paid in cash', async () => {
+    const { service, hasuraSystemService } = storedHarness({
+      merchant_cash_paid_at: '2027-01-01T03:10:16.556Z',
+    });
+    await expect(service.dropOrder({ orderId: 'order-cod-1' } as any)).rejects.toMatchObject({
+      response: { error: 'CASH_AT_DELIVERY_MERCHANT_CASH_PAID' },
+    });
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('refuses pickup when a different agent already paid the merchant', async () => {
+    const { service } = storedHarness({
+      merchant_cash_paid_at: '2027-01-01T03:10:16.556Z',
+      merchant_cash_paid_by_user_id: 'other-agent-user',
+    });
+    await expect(service.pickUpOrder({ orderId: 'order-cod-1' } as any)).rejects.toMatchObject({
+      response: { error: 'CASH_AT_DELIVERY_DIFFERENT_PAYING_AGENT' },
+    });
+  });
+
+  it('retries refusal reimbursement when failDelivery is repeated after a failed cash order', async () => {
+    const { service, agentCashLedgerService } = storedHarness({
+      current_status: 'failed',
+      merchant_cash_paid_at: '2027-01-01T03:10:16.556Z',
+    });
+    const res = await service.failDelivery({
+      orderId: 'order-cod-1',
+      failure_reason_id: 'reason-1',
+    } as any);
+    expect(res.success).toBe(true);
+    expect(agentCashLedgerService.recordRefusalReimbursement).toHaveBeenCalledWith(
+      expect.objectContaining({ merchantCashPaid: 10000 })
+    );
+  });
+
   it('blocks pickup with MERCHANT_CASH_PAYMENT_REQUIRED when the agent has not confirmed', async () => {
     const { service, db } = storedHarness({
       merchant_cash_paid_at: null,

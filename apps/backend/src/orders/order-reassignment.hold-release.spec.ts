@@ -314,6 +314,41 @@ describe('OrderReassignmentService hold release safety', () => {
     ).toBe(false);
   });
 
+    it('does not unassign a Cash at Delivery order after the merchant was paid in cash', async () => {
+      const { service, executeMutation } = buildService();
+      executeMutation.mockClear();
+      const hasura = (service as any).hasura;
+      const original = hasura.executeQuery.getMockImplementation();
+      hasura.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('ReassignOrder')) {
+          return {
+            orders_by_pk: {
+              id: 'order-1',
+              order_number: 'ORD-1',
+              current_status: 'assigned_to_agent',
+              assigned_agent_id: 'agent-1',
+              currency: 'XAF',
+              payment_method: 'cash_at_delivery',
+              merchant_cash_paid_at: '2027-01-01T03:10:16.556Z',
+              reassignment_count: 0,
+              assigned_agent: { id: 'agent-1', user_id: 'agent-user-1', user: {} },
+              business: { user_id: 'biz-user-1', user: {} },
+              client: { user_id: 'client-user-1', user: {} },
+            },
+          };
+        }
+        return original ? original(query) : {};
+      });
+
+      const result = await service.reassignOrder('order-1', 'pickup_sla');
+
+      expect(result.success).toBe(false);
+      expect(result.message).toMatch(/merchant was paid in cash/);
+      expect(
+        executeMutation.mock.calls.some((c) => String(c[0]).includes('SystemDropOrder'))
+      ).toBe(false);
+    });
+
   it('skips ledger work when hold is not active', async () => {
     const { service, accountsService, executeMutation } = buildService({
       holdStatus: 'cancelled',

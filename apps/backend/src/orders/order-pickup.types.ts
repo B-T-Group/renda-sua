@@ -94,6 +94,8 @@ export interface MonitoredPickupOrder {
   agent_arrived_pickup_at: string | null;
   estimated_delivery_time?: string | null;
   business_id: string;
+  payment_method?: string | null;
+  merchant_cash_paid_at?: string | null;
   client?: {
     user_id?: string;
     user?: {

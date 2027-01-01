@@ -82,6 +82,45 @@ export function isCashAtDeliveryOrder(
   return order?.payment_method === CASH_AT_DELIVERY_PAYMENT_METHOD;
 }
 
+export const CASH_AT_DELIVERY_MERCHANT_CASH_PAID =
+  'CASH_AT_DELIVERY_MERCHANT_CASH_PAID' as const;
+
+export function isCashDeliveryMerchantCashPaid(
+  order:
+    | {
+        payment_method?: string | null;
+        merchant_cash_paid_at?: string | null;
+      }
+    | null
+    | undefined
+): boolean {
+  return isCashAtDeliveryOrder(order) && !!order?.merchant_cash_paid_at;
+}
+
+export function cashDeliveryMerchantCashPaidError(): HttpException {
+  return new HttpException(
+    {
+      success: false,
+      error: CASH_AT_DELIVERY_MERCHANT_CASH_PAID,
+      message:
+        'This Cash at Delivery order cannot be dropped, reassigned, or cancelled after the merchant was paid in cash. Complete pickup or fail the delivery.',
+    },
+    HttpStatus.CONFLICT
+  );
+}
+
+export function cashDeliveryDifferentPayingAgentError(): HttpException {
+  return new HttpException(
+    {
+      success: false,
+      error: 'CASH_AT_DELIVERY_DIFFERENT_PAYING_AGENT',
+      message:
+        'Another agent already paid the merchant in cash for this order.',
+    },
+    HttpStatus.CONFLICT
+  );
+}
+
 /** Cash at Delivery completes only through the agent's dedicated cash confirmation. */
 export const CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED =
   'CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED' as const;

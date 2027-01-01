@@ -5833,7 +5833,10 @@ describe('OrdersService', () => {
         currency: 'XAF',
       });
       hasuraSystemService.executeMutation.mockResolvedValue({
-        update_orders_by_pk: { id: 'order-123', current_status: 'ready_for_pickup', assigned_agent_id: null },
+        update_orders: {
+          affected_rows: 1,
+          returning: [{ id: 'order-123', current_status: 'ready_for_pickup', assigned_agent_id: null }],
+        },
       });
       hasuraSystemService.getAccount.mockResolvedValue({ id: 'account-1', available_balance: 0 });
       jest.spyOn(loose(), 'createStatusHistoryEntry').mockResolvedValue(undefined);
