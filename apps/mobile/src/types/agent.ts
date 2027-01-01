@@ -200,6 +200,9 @@ export interface Order {
     user_id: string;
     user: { first_name?: string; last_name?: string; email?: string; phone_number?: string };
   };
+  agent_arrived_pickup_at?: string | null;
+  /** Server-filtered details of the current agent during an active delivery. */
+  agent_card?: import('../utils/assignedAgentCard').OrderAgentCard | null;
   order_status_history?: Array<{
     id: string;
     status: string;

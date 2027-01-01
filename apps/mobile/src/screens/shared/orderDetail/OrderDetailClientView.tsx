@@ -93,6 +93,7 @@ import { canSignalArrival, hasArrived } from '../../../utils/orderArrived';
 import { ClientArrivalControl } from '../../../components/orders/ClientArrivalControl';
 import { readyAtCopy } from '../../../utils/readyAt';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
+import { AssignedAgentCard } from '../../../components/orders/shared/AssignedAgentCard';
 import {
   buildClientOrderViewModel,
   type ClientOrderViewModel,
@@ -895,16 +896,35 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         ) : null}
 
         {firstOrderJourney ? (
-          <FirstOrderJourneyCard
-            journey={firstOrderJourney}
-            storeAddress={order.business_location?.address}
-            storeName={order.business_location?.name}
-          />
+          <>
+            <FirstOrderJourneyCard
+              journey={firstOrderJourney}
+              storeAddress={order.business_location?.address}
+              storeName={order.business_location?.name}
+            />
+            <AssignedAgentCard
+              order={order}
+              viewer="client"
+              marginBottom={SECTION_GAP}
+              onMessage={() =>
+                navigation.navigate('OrderMessages', {
+                  orderId,
+                  highlightMessageId,
+                })
+              }
+            />
+          </>
         ) : (
           <View style={{ marginBottom: SECTION_GAP }}>
             <ClientOrderJourneyCard
               order={order}
               variant="full"
+              onMessageAgent={() =>
+                navigation.navigate('OrderMessages', {
+                  orderId,
+                  highlightMessageId,
+                })
+              }
             />
             <Pressable
               onPress={() => setProgressOpen((open) => !open)}
