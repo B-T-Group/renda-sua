@@ -62,3 +62,28 @@ it('shows the client cash to collect at delivery from client_cash_to_collect', a
   const { screen } = await show({ ...assignedOrder, current_status: 'out_for_delivery' });
   expect(screen.getByText(/Encaissez 5\s?950\s?FCFA en espèces/)).toBeTruthy();
 });
+
+it.each(['picked_up', 'in_transit', 'out_for_delivery'])(
+  'shows the agent a pending payment started by the client when %s',
+  async (current_status) => {
+    const { screen } = await show({
+      ...assignedOrder,
+      current_status,
+      merchant_cash_paid_at: '2027-01-01T03:10:16Z',
+      cash_delivery_pending_mobile_payment: { initiated_by: 'client', status: 'pending' },
+    });
+    expect(screen.getByTestId('agent-cash-delivery-mobile-pending')).toBeTruthy();
+    expect(screen.getByText(/Le client a demandé un paiement Mobile Money/)).toBeTruthy();
+    expect(screen.queryByText(/Encaissez .* en espèces/)).toBeNull();
+  }
+);
+
+it('shows the agent cash collection again after the mobile payment ends', async () => {
+  const { screen } = await show({
+    ...assignedOrder,
+    current_status: 'out_for_delivery',
+    cash_delivery_pending_mobile_payment: null,
+  });
+  expect(screen.queryByTestId('agent-cash-delivery-mobile-pending')).toBeNull();
+  expect(screen.getByTestId('agent-cash-delivery-card')).toBeTruthy();
+});

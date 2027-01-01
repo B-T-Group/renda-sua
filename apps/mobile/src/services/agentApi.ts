@@ -402,16 +402,36 @@ const orders = {
       phoneNumber?.trim() ? { phone_number: phoneNumber.trim() } : {}
     ),
 
+  /** Client: start or reuse the doorstep Mobile Money request for Pay on delivery. */
+  clientCashDeliveryPayment: (
+    orderId: string,
+    body?: { phone_number?: string; idempotency_key?: string }
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    result?: 'sent' | 'resent' | 'already_pending' | 'paid' | 'wallet';
+    phone_masked?: string | null;
+    payment_transaction?: { transaction_id?: string | null };
+  }> => api.post('/orders/' + orderId + '/client-cash-delivery-payment', body ?? {}),
+
   /** Client: re-initiate pay-now payment (mobile money or Stripe PaymentSheet). */
   retryPayment: (
     orderId: string,
-    body?: { stripe_payment_method?: 'payment_sheet'; phone_number?: string }
+    body?: {
+      stripe_payment_method?: 'payment_sheet';
+      phone_number?: string;
+      idempotency_key?: string;
+      save_phone?: boolean;
+    }
   ): Promise<{
     success: boolean;
     checkout_url?: string;
     payment_intent_client_secret?: string;
     payment_transaction?: { transaction_id?: string | null };
     message?: string;
+    result?: 'sent' | 'resent' | 'already_pending' | 'paid' | 'wallet';
+    phone_masked?: string | null;
+    retry_after_seconds?: number;
   }> => api.post(`/orders/${orderId}/retry-payment`, body ?? {}),
 
   /** 

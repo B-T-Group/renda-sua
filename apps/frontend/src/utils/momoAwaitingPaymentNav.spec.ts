@@ -29,6 +29,21 @@ describe('momoAwaitingPaymentNav', () => {
     );
   });
 
+  it('preserves a custom doorstep payment phone after a refresh', () => {
+    const to = buildMomoAwaitingPaymentTo({
+      orderIds: ['order-1'],
+      phoneE164: '+237670000000',
+      source: 'retry',
+      doorstepPayment: true,
+      doorstepCustomPhone: true,
+    });
+    expect(parseMomoAwaitingPaymentParams(to.search, null)).toMatchObject({
+      phoneE164: '+237670000000',
+      doorstepPayment: true,
+      doorstepCustomPhone: true,
+    });
+  });
+
   it('restores params from search after a refresh (no location.state)', () => {
     sessionStorage.setItem(
       momoAwaitingStorageKey(['ord-1']),
