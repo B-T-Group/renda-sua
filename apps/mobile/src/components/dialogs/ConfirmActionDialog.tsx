@@ -27,6 +27,8 @@ export interface ConfirmActionDialogProps {
    */
   actionsLayout?: 'row' | 'stacked';
   onDismiss: () => void;
+  /** iOS only: called after the native modal has fully dismissed. */
+  onClosed?: () => void;
   onConfirm: () => void;
 }
 
@@ -41,6 +43,7 @@ export function ConfirmActionDialog({
   destructive,
   actionsLayout = 'row',
   onDismiss,
+  onClosed,
   onConfirm,
 }: ConfirmActionDialogProps) {
   const { t } = useTranslation();
@@ -55,6 +58,7 @@ export function ConfirmActionDialog({
       animationType="fade"
       onRequestClose={loading ? undefined : onDismiss}
       statusBarTranslucent
+      onDismiss={onClosed}
     >
       <Pressable
         style={styles.scrim}

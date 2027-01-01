@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,6 +43,8 @@ import { ClientCouldNotConfirmSheet } from '../../../components/dialogs/ClientCo
 import { AgentWaitingForClientCard } from '../../../components/agent/AgentWaitingForClientCard';
 import { DeliveryCompleteSuccessModal } from '../../../components/dialogs/DeliveryCompleteSuccessModal';
 import { ConfirmActionDialog } from '../../../components/dialogs/ConfirmActionDialog';
+import { useConfirmedActionTransition } from '../../../hooks/useConfirmedActionTransition';
+import { createModalDismissWaiter } from '../../../utils/modalDismissWaiter';
 import { ActionLoadingDialog } from '../../../components/feedback/ActionLoadingDialog';
 import { hasCashExceptionBlockingDeposit } from '../../../utils/depositResume';
 import { AgentOrderInlineDelivery } from '../../../components/agent/AgentOrderInlineDelivery';
@@ -224,6 +227,10 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const [claimConfirmHold, setClaimConfirmHold] = useState<number | null>(null);
   const [claimInfoDialog, setClaimInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [lifecycleActionConfirm, setLifecycleActionConfirm] = useState<LifecycleActionKey | null>(null);
+  // The detail confirmation is a Paper dialog, which animates for 220 ms and emits no dismissal event.
+  const { run: runLifecycleTransition, pendingOrderId: dismissingConfirmOrderId } = useConfirmedActionTransition({ fixedDelayMs: 300 });
+  const [cashConfirmDismiss] = useState(() => createModalDismissWaiter());
+  const [cashCollectingOnIos, setCashCollectingOnIos] = useState(false);
   const [showRequestPayAtDeliveryDialog, setShowRequestPayAtDeliveryDialog] = useState(false);
   const [showCashExceptionDialog, setShowCashExceptionDialog] = useState(false);
   const [payAtDeliveryDialogLoading, setPayAtDeliveryDialogLoading] = useState(false);
@@ -281,11 +288,13 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
 
   const handleLifecycleActionConfirm = useCallback(() => {
     const action = lifecycleActionConfirm;
-    setLifecycleActionConfirm(null);
     if (!action) return;
-    if (action === 'pickUp') void runAction(() => pickUp(orderId));
-    else void runAction(() => outForDelivery(orderId));
-  }, [lifecycleActionConfirm, orderId, outForDelivery, pickUp, runAction]);
+    void runLifecycleTransition(orderId, () => setLifecycleActionConfirm(null), () =>
+      action === 'pickUp'
+        ? runAction(() => pickUp(orderId))
+        : runAction(() => outForDelivery(orderId))
+    );
+  }, [lifecycleActionConfirm, orderId, outForDelivery, pickUp, runAction, runLifecycleTransition]);
 
   const handleConfirmDropOrder = useCallback(async () => {
     setDropConfirmVisible(false);
@@ -527,10 +536,14 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const confirmCashCollection = async () => {
     if (!cashDelivery || !cashCopy.known || cashCollectionInFlight.current) return;
     cashCollectionInFlight.current = true;
+    const ios = Platform.OS === 'ios';
+    if (ios) setCashCollectingOnIos(true);
     setActionLoading(true);
     try {
       const res = await agentApi.orders.collectClientCashAndCompleteDelivery(orderId);
+      const dismissed = ios ? cashConfirmDismiss.wait() : null;
       setShowCashCollectionDialog(false);
+      if (dismissed) await dismissed;
       setDeliverySuccessOrder(
         order ? mergeOrderForDeliverySuccess(order, res?.order ?? null) : res?.order ?? null
       );
@@ -541,6 +554,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     } finally {
       cashCollectionInFlight.current = false;
       setActionLoading(false);
+      if (Platform.OS === 'ios') setCashCollectingOnIos(false);
     }
   };
 
@@ -1131,7 +1145,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 },
               ]}
               onPress={() => setLifecycleActionConfirm('pickUp')}
-              disabled={actionLoading || isUnpaidPayAfterAgentAssignedOrder(order)}
+              disabled={actionLoading || dismissingConfirmOrderId != null || isUnpaidPayAfterAgentAssignedOrder(order)}
             >
               <MaterialCommunityIcons name="package-variant" size={20} color={colors.primary.contrast} />
               <Text style={[styles.actionBtnText, { color: colors.primary.contrast }, typography.button]}>
@@ -1143,7 +1157,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
             <Pressable
               style={[styles.actionBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.md }]}
               onPress={() => setLifecycleActionConfirm('outForDelivery')}
-              disabled={actionLoading}
+              disabled={actionLoading || dismissingConfirmOrderId != null}
             >
               <MaterialCommunityIcons name="map-marker-path" size={20} color={colors.primary.contrast} />
               <Text style={[styles.actionBtnText, { color: colors.primary.contrast }, typography.button]}>
@@ -1297,6 +1311,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       {cashDelivery ? (
         <ConfirmActionDialog
           visible={showCashCollectionDialog}
+          onClosed={cashConfirmDismiss.onDismiss}
           title={cashCopy.title}
           message={cashCopy.question}
           cancelLabel={cashCopy.cancel}
@@ -1490,7 +1505,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       </Snackbar>
 
       <ActionLoadingDialog
-        visible={actionLoading || claimLoading}
+        visible={(actionLoading && !cashCollectingOnIos) || claimLoading}
         action={claimLoading && !actionLoading ? 'claim' : 'generic_update'}
         message={
           claimLoading && !actionLoading

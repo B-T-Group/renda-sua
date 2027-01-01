@@ -165,6 +165,11 @@ describe('OrdersService pay-after-confirm retry (#545)', () => {
       hasuraSystemService: hasura,
       hasuraUserService: { getUser: jest.fn().mockResolvedValue({ id: 'client-user', active_persona: 'client' }) },
       mobilePaymentPhonesService: { createForUser: jest.fn().mockResolvedValue({}) },
+      cookedFoodPickupFlow: {
+        unpaidCancelSeconds: jest.fn((o?: { stockTrackedGoods?: boolean }) =>
+          o?.stockTrackedGoods ? 45 * 60 : 3 * 3600
+        ),
+      },
       notificationsService: { sendDuplicatePaymentCreditedPush: jest.fn().mockResolvedValue(undefined) },
       moduleRef: { get: jest.fn().mockReturnValue(processor) },
     });
