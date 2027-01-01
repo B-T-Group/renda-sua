@@ -34,3 +34,6 @@
 - "!include public_catalog_merchant_preview_candidates.yaml"
 - "!include public_complete_cash_delivery_with_momo.yaml"
 - "!include public_reimburse_failed_cash_delivery.yaml"
+- "!include public_request_failed_cash_delivery_reimbursement.yaml"
+- "!include public_approve_agent_cash_reimbursement.yaml"
+- "!include public_reject_agent_cash_reimbursement.yaml"

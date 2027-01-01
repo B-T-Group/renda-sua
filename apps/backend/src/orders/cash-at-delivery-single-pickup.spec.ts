@@ -161,6 +161,16 @@ function harness(overrides: Record<string, any> = {}) {
     hasuraSystemService,
     orderStatusService: status,
     agentCashLedgerService: ledger,
+    agentCashReimbursementsService: {
+      requestForFailedOrder: jest.fn().mockImplementation(async (p: any) => ({
+        id: 'reimb-1',
+        order_id: p.orderId,
+        amount: p.merchantCashPaid,
+        currency: 'XAF',
+        status: 'pending',
+        rejection_reason: null,
+      })),
+    },
     requireActivePersona: jest.fn(),
     requireAgentRecord: jest.fn().mockImplementation((u: any) => u.agent),
     assertNotCarrierShipping: jest.fn(),
@@ -201,7 +211,7 @@ describe('One-step Cash at Delivery pickup', () => {
     expect(h.queue.sendOrderStatusUpdatedMessage).toHaveBeenCalledTimes(1);
     expect(h.pay).not.toHaveBeenCalled();
     expect(h.ledger.recordDeliveryOwed).not.toHaveBeenCalled();
-    expect(h.ledger.recordRefusalReimbursement).not.toHaveBeenCalled();
+    expect((h.service as any).agentCashReimbursementsService.requestForFailedOrder).not.toHaveBeenCalled();
   });
 
   it('returns success for repeated and concurrent pickups without duplicate writes or history', async () => {
@@ -342,7 +352,7 @@ describe('One-step Cash at Delivery pickup', () => {
     await expect(
       h.service.failDelivery({ orderId: h.db.id, failure_reason_id: 'reason-1' } as any)
     ).resolves.toMatchObject({ success: true });
-    expect(h.ledger.recordRefusalReimbursement).toHaveBeenCalledWith(
+    expect((h.service as any).agentCashReimbursementsService.requestForFailedOrder).toHaveBeenCalledWith(
       expect.objectContaining({ agentId: 'agent-int-1', merchantCashPaid: 5000 })
     );
   });

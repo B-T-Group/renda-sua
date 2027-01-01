@@ -9221,6 +9221,143 @@ export class NotificationsService {
     }
   }
 
+
+  /** Agent cash reimbursement approved/rejected by Rendasua: in-app + push to the agent. Never throws. */
+  async notifyAgentCashReimbursementStatus(params: {
+    userId: string;
+    orderId: string;
+    status: 'approved' | 'rejected';
+    amount: number;
+    currency: string;
+    reason?: string | null;
+  }): Promise<void> {
+    const userId = params.userId?.trim();
+    if (!userId) return;
+    let lang: string | null = null;
+    let orderNumber = '';
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        users_by_pk: { preferred_language: string | null } | null;
+        orders_by_pk: { order_number: string | null } | null;
+      }>(
+        `query AgentCashReimbursementNotifyContext($id: uuid!, $orderId: uuid!) {
+          users_by_pk(id: $id) { preferred_language }
+          orders_by_pk(id: $orderId) { order_number }
+        }`,
+        { id: userId, orderId: params.orderId }
+      );
+      lang = res.users_by_pk?.preferred_language ?? null;
+      orderNumber = res.orders_by_pk?.order_number ?? '';
+    } catch {
+      lang = null;
+    }
+    const fr = String(lang ?? '').toLowerCase().startsWith('fr');
+    let amount = `${params.amount} ${params.currency}`;
+    try {
+      amount = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', {
+        style: 'currency',
+        currency: params.currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(params.amount);
+    } catch {
+      // keep plain fallback
+    }
+    const reason = (params.reason ?? '').trim();
+    const orderRef = orderNumber ? `#${orderNumber}` : '';
+    let title: string;
+    let body: string;
+    if (params.status === 'approved') {
+      title = fr ? 'Remboursement approuvé' : 'Reimbursement approved';
+      body = fr
+        ? `Rendasua a approuvé votre remboursement de ${amount}${orderRef ? ` pour la commande ${orderRef}` : ''}. Le montant a été ajouté à votre portefeuille.`
+        : `Rendasua approved your reimbursement of ${amount}${orderRef ? ` for order ${orderRef}` : ''}. It was added to your wallet.`;
+    } else {
+      title = fr ? 'Remboursement refusé' : 'Reimbursement rejected';
+      body = fr
+        ? `Rendasua a refusé votre remboursement de ${amount}${orderRef ? ` pour la commande ${orderRef}` : ''}${reason ? `\u00a0: ${reason}` : ''}.`
+        : `Rendasua rejected your reimbursement of ${amount}${orderRef ? ` for order ${orderRef}` : ''}${reason ? `: ${reason}` : ''}.`;
+    }
+    const path = this.deepLinkService.order(params.orderId).path;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation InsertAgentCashReimbursementMessage($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: `AGENT_CASH_REIMBURSEMENT_${params.status.toUpperCase()}`,
+            message: body,
+            notice_idempotency_key: `agent-cash-reimbursement-${params.status}:${params.orderId}`,
+            message_payload: { path, event: `agent_cash_reimbursement_${params.status}`, title },
+          },
+        }
+      );
+    } catch (error: any) {
+      this.logger.warn(`notifyAgentCashReimbursementStatus in-app failed: ${error?.message ?? error}`);
+    }
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(userId, title, body, {
+        url: path,
+        event: `agent_cash_reimbursement_${params.status}`,
+        orderId: params.orderId,
+      });
+    } catch (error: any) {
+      this.logger.warn(`notifyAgentCashReimbursementStatus push failed: ${error?.message ?? error}`);
+    }
+  }
+
+  /** New pending agent cash reimbursement: alert superusers (push + admin email). Never throws. */
+  async notifyAdminsAgentCashReimbursementPending(params: {
+    reimbursementId: string;
+    orderId: string;
+    amount: number;
+    currency: string;
+    countryCode: string | null;
+  }): Promise<void> {
+    try {
+      const recipients = await this.listSuperuserRecipients();
+      const amount = `${params.amount} ${params.currency}`;
+      const market = params.countryCode ?? '-';
+      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
+      const emails = new Set<string>([adminTo]);
+      for (const recipient of recipients) {
+        if (recipient.email) emails.add(recipient.email);
+      }
+      for (const to of emails) {
+        await this.sendSimpleLifecycleEmail({
+          to,
+          subject: `Agent reimbursement to review: ${amount}`,
+          html: `<p>An agent reimbursement of <strong>${amount}</strong> (market ${market}) for a failed pay-on-delivery order is waiting for review in Admin &gt; Agent reimbursements.</p>`,
+        });
+      }
+      for (const recipient of recipients) {
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            'Agent reimbursement to review',
+            `${amount} (${market}) is waiting for approval.`,
+            {
+              type: 'admin_agent_cash_reimbursement_pending',
+              reimbursementId: params.reimbursementId,
+              orderId: params.orderId,
+            }
+          );
+        } catch (error: any) {
+          this.logger.warn(`notifyAdminsAgentCashReimbursementPending push: ${error?.message ?? String(error)}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyAdminsAgentCashReimbursementPending: ${error?.message ?? String(error)}`);
+    }
+  }
 }
 
 /** Prefix for partner inquiries sent from the public /exports/{cc} page. */

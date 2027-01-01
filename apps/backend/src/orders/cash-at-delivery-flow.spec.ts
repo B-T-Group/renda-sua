@@ -81,6 +81,16 @@ describe('Cash at Delivery flow (OrdersService)', () => {
       hasuraSystemService,
       commissionsService,
       agentCashLedgerService,
+      agentCashReimbursementsService: {
+        requestForFailedOrder: jest.fn().mockImplementation(async (p: any) => ({
+          id: 'reimb-1',
+          order_id: p.orderId,
+          amount: p.merchantCashPaid,
+          currency: 'XAF',
+          status: 'pending',
+          rejection_reason: null,
+        })),
+      },
       cashAtPickupService,
       orderStatusService,
       pdfService,
@@ -98,6 +108,16 @@ describe('Cash at Delivery flow (OrdersService)', () => {
       order,
       hasuraSystemService,
       agentCashLedgerService,
+      agentCashReimbursementsService: {
+        requestForFailedOrder: jest.fn().mockImplementation(async (p: any) => ({
+          id: 'reimb-1',
+          order_id: p.orderId,
+          amount: p.merchantCashPaid,
+          currency: 'XAF',
+          status: 'pending',
+          rejection_reason: null,
+        })),
+      },
       cashAtPickupService,
     };
   }
@@ -168,7 +188,7 @@ describe('Cash at Delivery flow (OrdersService)', () => {
     }
   });
 
-  it('covers refusal on failDelivery by crediting agent -10000 XAF and recording buyer no-show strike', async () => {
+  it('opens a pending refusal reimbursement on failDelivery and records the buyer no-show strike', async () => {
     const { service, hasuraSystemService, agentCashLedgerService, cashAtPickupService } =
       makeHarness({
         order: {
@@ -186,11 +206,10 @@ describe('Cash at Delivery flow (OrdersService)', () => {
     } as any);
 
     expect(res.success).toBe(true);
-    expect(agentCashLedgerService.recordRefusalReimbursement).toHaveBeenCalledWith(
+    expect((service as any).agentCashReimbursementsService.requestForFailedOrder).toHaveBeenCalledWith(
       expect.objectContaining({
         agentId: 'agent-int-1',
         orderId: 'order-cod-1',
-        currency: 'XAF',
         merchantCashPaid: 10000,
       })
     );
