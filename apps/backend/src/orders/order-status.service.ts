@@ -20,6 +20,7 @@ import {
   resolveFeePercent,
 } from './fee-percent.util';
 import { isActivePersona } from '../users/persona.util';
+import { assertNotCashAtDeliveryCompletion } from './cash-at-delivery.util';
 import type { AuthorizedBusinessActor } from './authorized-business-actor';
 
 export type OrderStatusUpdateOptions = {
@@ -101,6 +102,9 @@ export class OrderStatusService {
           id
           order_number
           current_status
+          payment_method
+          cash_collected_at
+          delivery_confirmation_method
           fulfillment_method
           business_id
           deposit_amount
@@ -164,6 +168,19 @@ export class OrderStatusService {
       !isClient
     ) {
       throw new Error('Unauthorized to update this order');
+    }
+
+    if (
+      ['delivered', 'awaiting_client_confirmation', 'pending_auto_complete', 'complete'].includes(
+        newStatus
+      ) &&
+      !(
+        order.current_status === 'complete' &&
+        newStatus === 'complete' &&
+        (order.cash_collected_at || order.delivery_confirmation_method === 'agent_momo_delivery')
+      )
+    ) {
+      assertNotCashAtDeliveryCompletion(order);
     }
 
     // Validate status transitions based on user type and current status

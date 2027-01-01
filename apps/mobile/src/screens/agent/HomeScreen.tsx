@@ -905,7 +905,13 @@ export default function HomeScreen() {
                 prominent
                 testID={`home-active-card-${order.id}`}
                 style={activeOrders.length > 1 ? styles.carouselCard : styles.carouselCardSingle}
-                primaryActionLabel={statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details')}
+                primaryActionLabel={
+                  order.payment_method === 'cash_at_delivery' && order.current_status === 'out_for_delivery'
+                    ? i18n.language?.toLowerCase().startsWith('en')
+                      ? 'Confirm cash received'
+                      : 'Confirmer l’encaissement'
+                    : statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details')
+                }
                 onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
                 onViewDetails={() => goToOrderDetail(order.id)}
                 isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}

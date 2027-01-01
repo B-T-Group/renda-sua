@@ -177,21 +177,13 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
           </Box>
           <Typography variant="body2" color="text.secondary">
             {isFr
-              ? 'Encaissez ce montant total auprès du client, puis confirmez pour terminer la livraison.'
-              : 'Collect this full total in cash from the client, then confirm to complete the delivery.'}
+              ? ((order as any).cash_delivery_mobile_money_available === true
+                  ? 'Encaissez ce montant en espèces ou envoyez une demande Mobile Money au client.'
+                  : 'Encaissez ce montant total auprès du client, puis confirmez pour terminer la livraison.')
+              : ((order as any).cash_delivery_mobile_money_available === true
+                  ? 'Collect this amount in cash or send the client a Mobile Money request.'
+                  : 'Collect this full total in cash from the client, then confirm to complete the delivery.')}
           </Typography>
-          <Button
-            variant="contained"
-            color="success"
-            disabled={busy}
-            onClick={() => runAction(`/orders/${order.id}/cash-delivery/collect-and-complete`)}
-            sx={{ alignSelf: 'flex-start' }}
-          >
-            {isFr
-              ? 'Confirmer l’encaissement et terminer la livraison'
-              : 'Confirm cash collected & complete delivery'}
-          </Button>
-          {error ? <Alert severity="error">{error}</Alert> : null}
         </Stack>
       </Card>
     );

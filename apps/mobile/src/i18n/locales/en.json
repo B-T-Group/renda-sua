@@ -1,5 +1,7 @@
 {
   "checkoutPaymentChoices": {
+    "unifiedDelivery": "Pay on delivery",
+    "unifiedDeliveryDesc": "Pay the courier in cash or Mobile Money on delivery.",
     "deliveryNow": "Pay now with Mobile Money",
     "deliveryNowDesc": "Pay in the app before delivery",
     "deliveryLater": "Pay with Mobile Money on delivery",
@@ -55,11 +57,11 @@
     "PAY_AT_DELIVERY_UNAVAILABLE": "Pay at delivery is not available for all items in this order.",
     "PAY_AT_PICKUP_UNAVAILABLE": "Pay at pickup is not available for all items in this order.",
     "PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED": "Pay at delivery is not supported for card payment sellers.",
-    "CASH_AT_DELIVERY_NO_INTERNAL_AGENT": "Cash at Delivery is currently unavailable because no eligible delivery agent is available nearby.",
-    "CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED": "This order exceeds the limit for Cash at Delivery. Choose another payment method or reduce your order.",
-    "CASH_AT_DELIVERY_DELIVERY_ONLY": "Cash at Delivery is only available for delivery orders.",
-    "CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED": "Cash at Delivery is not available for diaspora orders paid from abroad.",
-    "CASH_AT_DELIVERY_BLOCKED": "Cash at Delivery is not available for your account.",
+    "CASH_AT_DELIVERY_NO_INTERNAL_AGENT": "Pay on delivery is currently unavailable because no eligible delivery agent is available nearby.",
+    "CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED": "This order exceeds the limit for Pay on delivery. Choose another payment method or reduce your order.",
+    "CASH_AT_DELIVERY_DELIVERY_ONLY": "Pay on delivery is only available for delivery orders.",
+    "CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED": "Pay on delivery is not available for diaspora orders paid from abroad.",
+    "CASH_AT_DELIVERY_BLOCKED": "Pay on delivery is not available for your account.",
     "PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED": "Pay at pickup is not supported for card payment sellers. Pay online when placing your order.",
     "PICKUP_UNAVAILABLE": "Store pickup is not available for all items in this order.",
     "SHIPPING_UNAVAILABLE": "Carrier shipping is not available for all items in this order.",
@@ -1326,6 +1328,8 @@
     },
     "delivery": {
       "hero": {
+        "collectCash": "Collect cash from the customer",
+        "collectCashNext": "Collect the full amount in cash, then confirm to complete the delivery.",
         "claim": "Claim this delivery",
         "goPickup": "Go to pickup",
         "pickupDone": "Package picked up",

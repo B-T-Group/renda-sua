@@ -54,6 +54,7 @@ export interface DesignatedOrder {
   subtotal: number | string | null;
   currency: string;
   verified_agent_delivery: boolean | null;
+  payment_method?: string | null;
   coverage_slot_key: string | null;
   dispatch_ready_at: string | null;
   dispatch_round: number | null;
@@ -117,7 +118,7 @@ interface CoverageOrderRow {
 
 const ORDER_FIELDS = `
   id order_number business_id business_location_id current_status assigned_agent_id assignment_source
-  fulfillment_method fulfillment_timing subtotal currency verified_agent_delivery coverage_slot_key
+  fulfillment_method fulfillment_timing subtotal currency verified_agent_delivery payment_method coverage_slot_key
   dispatch_ready_at dispatch_round pickup_by dispatch_mode designated_accepted_at designated_release_cutoff_at
   designated_reminder_sent_at designated_evening_reminder_sent_at designated_confirmed_at designated_unconfirmed_flagged_at
   business { name user_id user { preferred_language } }
@@ -1067,7 +1068,7 @@ export class DesignatedFirstService {
       rail: rail as 'mobile_money' | 'stripe',
       subtotal: Number(order.subtotal) || 0,
       currency: order.currency,
-      verifiedAgentDelivery: order.verified_agent_delivery === true,
+      verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
       excludeOrderId: order.id,
       ignoreSlotPrefs: true,
       ignoreOutstandingOffers: true,
@@ -1526,7 +1527,7 @@ export class DesignatedFirstService {
       rail,
       subtotal: Number(order.subtotal) || 0,
       currency: order.currency,
-      verifiedAgentDelivery: order.verified_agent_delivery === true,
+      verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
       excludeOrderId: order.id,
       slotDate: slot.date,
       capPerSlotDay: true,

@@ -14,6 +14,7 @@ export type AgentCashLedgerEntryType =
   | 'delivery_owed'
   | 'remittance_received'
   | 'refusal_reimbursement'
+  | 'mobile_payment_credit'
   | 'reimbursement_paid'
   | 'manual_adjustment';
 

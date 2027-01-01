@@ -1,3 +1,4 @@
+import { isCashAtDeliveryOrder } from '../orders/cash-at-delivery.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -250,6 +251,8 @@ export class CommissionsService {
    * Distribute item-side commissions and business subtotal (on agent pickup).
    */
   async distributeItemCommissions(order: any): Promise<void> {
+    // Cash at Delivery: the agent already paid the merchant in cash at pickup.
+    if (isCashAtDeliveryOrder(order)) return;
     const netPricing = await this.loadNetPricing(order?.id);
     if (netPricing && Number(netPricing.pricing_version) >= PRICING_VERSION_NET) {
       await this.settleNetPricedItems({ ...order, ...netPricing });
@@ -538,6 +541,8 @@ export class CommissionsService {
    * Distribute delivery fee commissions (on order completion).
    */
   async distributeDeliveryCommissions(order: any): Promise<void> {
+    // Cash at Delivery: agent pay is recorded in the agent cash ledger.
+    if (isCashAtDeliveryOrder(order)) return;
     const breakdown = await this.calculateCommissions(order);
     const rendasuaHQUser = await this.getRendasuaHQUser();
     if (!rendasuaHQUser) {

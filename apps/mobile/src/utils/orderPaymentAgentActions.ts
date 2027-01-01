@@ -13,6 +13,7 @@ export function orderNeedsPayAtDeliveryAgentActions(
     'payment_timing' | 'payment_method' | 'pay_after_merchant_confirm'
   >
 ): boolean {
+  if (order.payment_method === 'cash_at_delivery') return false;
   if (order.pay_after_merchant_confirm === true) return false;
   return (
     order.payment_timing === 'pay_at_delivery' ||

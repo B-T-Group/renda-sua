@@ -64,9 +64,25 @@ describe('web checkout payment labels', () => {
           onlineMethod="MOBILE_MONEY"
         />
       );
-      expect(screen.getByText(label)).toBeInTheDocument();
-      expect(screen.getByText(description)).toBeInTheDocument();
-      expect(screen.getByRole('radio', { name: label })).toBeInTheDocument();
+      const deliveryLabel =
+        lang === 'fr' ? 'Payer maintenant par Mobile Money' : 'Pay now with Mobile Money';
+      expect(screen.getByText(deliveryLabel)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          lang === 'fr'
+            ? 'Payez dans l’application avant la livraison'
+            : 'Pay in the app before delivery'
+        )
+      ).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: deliveryLabel })).toBeInTheDocument();
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(
+        screen.getByText(
+          lang === 'fr'
+            ? 'Payez le livreur en espèces ou par Mobile Money à la livraison.'
+            : 'Pay the courier in cash or Mobile Money on delivery.'
+        )
+      ).toBeInTheDocument();
     }
   );
 
@@ -96,9 +112,11 @@ describe('web checkout payment labels', () => {
         value="online"
         onChange={jest.fn()}
         eligible
+        alwaysShow
         onlineMethod="STRIPE"
       />
     );
+    expect(screen.queryByTestId('payment-option-cash-at-delivery')).not.toBeInTheDocument();
     expect(screen.getByText('Carte bancaire')).toBeInTheDocument();
     expect(
       screen.getByTestId('payment-option-online-delivery').textContent

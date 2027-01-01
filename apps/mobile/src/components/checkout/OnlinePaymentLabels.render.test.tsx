@@ -85,6 +85,12 @@ describe.each(cases)(
           />
         </ThemeProvider>
       );
+      if (method === 'STRIPE') {
+        expect(
+          screen.queryByTestId('payment-option-cash-at-delivery')
+        ).toBeNull();
+        return;
+      }
       expect(screen.getByText(label)).toBeTruthy();
       expect(screen.getByText(description)).toBeTruthy();
       expect(

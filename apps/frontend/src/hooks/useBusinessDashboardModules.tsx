@@ -747,10 +747,10 @@ export function useBusinessDashboardModules({
         path: '/admin/delivery-disputes',
       },
       {
-        title: t('business.dashboard.cashDeliveryModule', 'Cash at Delivery'),
+        title: t('business.dashboard.cashDeliveryModule', 'Pay on delivery'),
         description: t(
           'business.dashboard.cashDeliveryModuleDescription',
-          'Internal agent cash balances, off-platform remittances, and refusal reimbursements'
+          'Internal agent balances for cash and Mobile Money pay-on-delivery orders, remittances, and reimbursements'
         ),
         icon: <AnalyticsIcon sx={{ fontSize: 40 }} />,
         count: null,

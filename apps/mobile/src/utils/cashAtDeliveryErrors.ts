@@ -1,53 +1,73 @@
 import { formatCashAmount } from './cashAtDelivery';
-/** Localized user-facing messages for Cash at Delivery error codes. Keep mobile and web in sync. */
+/** Localized user-facing messages for Pay on delivery error codes. Keep mobile and web in sync. */
 export const CASH_AT_DELIVERY_ERROR_MESSAGES: Record<string, [string, string]> = {
+  "CASH_AT_DELIVERY_MOBILE_MONEY_UNAVAILABLE": [
+    "Mobile Money is not active in this market. Collect cash from the customer.",
+    "Mobile Money n’est pas actif dans ce marché. Encaissez le paiement en espèces auprès du client."
+  ],
+  "CASH_AT_DELIVERY_MOBILE_PAYMENT_RECEIVED": [
+    "The customer already paid by Mobile Money. Do not collect cash from the customer.",
+    "Le client a déjà payé par Mobile Money. N’encaissez pas d’espèces auprès du client."
+  ],
+  "CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED": [
+    "Confirm that you received the exact cash amount from the customer to complete this order.",
+    "Confirmez que vous avez reçu le montant exact en espèces du client pour terminer cette commande."
+  ],
   "MERCHANT_CASH_PAYMENT_REQUIRED": [
     "Confirm that you have paid the merchant in cash before picking up this order.",
     "Confirmez que vous avez payé le commerçant en espèces avant de récupérer cette commande."
   ],
   "CASH_AT_DELIVERY_INTERNAL_AGENT_REQUIRED": [
-    "Only internal delivery agents can handle Cash at Delivery orders.",
-    "Seuls les livreurs internes peuvent traiter les commandes avec paiement en espèces à la livraison."
+    "Only internal delivery agents can handle Pay on delivery orders.",
+    "Seuls les livreurs internes peuvent traiter les commandes avec paiement à la livraison."
   ],
   "CASH_AT_DELIVERY_INVALID_ORDER": [
-    "This action is only available for Cash at Delivery orders.",
-    "Cette action est réservée aux commandes avec paiement en espèces à la livraison."
+    "This action is only available for Pay on delivery orders.",
+    "Cette action est réservée aux commandes avec paiement à la livraison."
   ],
   "CASH_AT_DELIVERY_NOT_AUTHORIZED": [
-    "You are not authorized to perform this action on this Cash at Delivery order.",
-    "Vous n’êtes pas autorisé à effectuer cette action sur cette commande avec paiement en espèces à la livraison."
+    "You are not authorized to perform this action on this Pay on delivery order.",
+    "Vous n’êtes pas autorisé à effectuer cette action sur cette commande avec paiement à la livraison."
   ],
   "CASH_AT_DELIVERY_INVALID_STATUS": [
     "This cash action is not possible at the current stage of the order. Refresh the order and try again.",
     "Cette action sur le paiement en espèces n’est pas possible à l’étape actuelle de la commande. Actualisez la commande et réessayez."
   ],
   "CASH_AT_DELIVERY_ONLINE_PAYMENT_NOT_ALLOWED": [
-    "This order is paid in cash to the delivery agent at delivery and cannot be paid online.",
-    "Cette commande se paie en espèces au livreur à la livraison et ne peut pas être payée en ligne."
+    "Pay the courier in cash or Mobile Money on delivery. This order cannot be paid online at checkout.",
+    "Payez le livreur en espèces ou par Mobile Money à la livraison. Cette commande ne peut pas être payée en ligne au moment de la commande."
   ],
   "CASH_AT_DELIVERY_NO_INTERNAL_AGENT": [
-    "Cash at Delivery is currently unavailable because no eligible delivery agent is available nearby.",
-    "Le paiement en espèces à la livraison est indisponible pour le moment, car aucun livreur disponible ne se trouve à proximité."
+    "Pay on delivery is currently unavailable because no eligible delivery agent is available nearby.",
+    "Le paiement à la livraison est indisponible pour le moment, car aucun livreur disponible ne se trouve à proximité."
   ],
   "AGENT_CASH_OWED_LIMIT_EXCEEDED": [
-    "Cash at Delivery orders are paused until you remit your outstanding cash balance.",
-    "Les commandes avec paiement en espèces à la livraison sont suspendues jusqu’à ce que vous remettiez les espèces que vous devez."
+    "Pay on delivery orders are paused until you remit your outstanding cash balance.",
+    "Les commandes avec paiement à la livraison sont suspendues jusqu’à ce que vous remettiez les espèces que vous devez."
   ],
   "CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED": [
-    "This order exceeds the limit for Cash at Delivery. Choose another payment method or reduce your order.",
-    "Cette commande dépasse le montant maximal autorisé pour le paiement en espèces à la livraison. Choisissez un autre mode de paiement ou réduisez votre commande."
+    "This order exceeds the limit for Pay on delivery. Choose another payment method or reduce your order.",
+    "Cette commande dépasse le montant maximal autorisé pour le paiement à la livraison. Choisissez un autre mode de paiement ou réduisez votre commande."
   ],
   "CASH_AT_DELIVERY_DELIVERY_ONLY": [
-    "Cash at Delivery is only available for delivery orders.",
-    "Le paiement en espèces à la livraison est disponible uniquement pour les commandes livrées."
+    "Pay on delivery is only available for delivery orders.",
+    "Le paiement à la livraison est disponible uniquement pour les commandes livrées."
   ],
   "CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED": [
-    "Cash at Delivery is not available for diaspora orders paid from abroad.",
-    "Le paiement en espèces à la livraison n’est pas disponible pour les commandes de la diaspora payées depuis l’étranger."
+    "Pay on delivery is not available for diaspora orders paid from abroad.",
+    "Le paiement à la livraison n’est pas disponible pour les commandes de la diaspora payées depuis l’étranger."
   ],
   "CASH_AT_DELIVERY_BLOCKED": [
-    "Cash at Delivery is not available for your account.",
-    "Le paiement en espèces à la livraison n’est pas disponible pour votre compte."
+    "Pay on delivery is not available for your account.",
+    "Le paiement à la livraison n’est pas disponible pour votre compte."
+  ],
+  "PAY_AT_DELIVERY_UNAVAILABLE": [
+    "Pay on delivery is not available for one or more items in this order. Choose another payment method.",
+    "Le paiement à la livraison n’est pas disponible pour un ou plusieurs articles de cette commande. Choisissez un autre mode de paiement."
+  ],
+  "PAY_AT_DELIVERY_UNPAID": [
+    "The payment for this order has not been received yet.",
+    "Le paiement de cette commande n’a pas encore été reçu."
   ],
   "PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED": [
     "Pay at delivery is not supported for card payment sellers.",
@@ -123,19 +143,19 @@ export function translateCashAtDeliveryError(
     const fmt = (v: unknown) => formatCashAmount(Number(v), currency, isFr);
     if (code === 'CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED' && body.max_order_amount != null) {
       text = isFr
-        ? `Le paiement en espèces à la livraison est disponible pour les commandes jusqu’à ${fmt(body.max_order_amount)}.`
-        : `Cash at Delivery is available for orders up to ${fmt(body.max_order_amount)}.`;
+        ? `Le paiement à la livraison est disponible pour les commandes jusqu’à ${fmt(body.max_order_amount)}.`
+        : `Pay on delivery is available for orders up to ${fmt(body.max_order_amount)}.`;
     }
     if (code === 'AGENT_CASH_OWED_LIMIT_EXCEEDED' && body.owed_balance != null) {
       text = isFr
-        ? `Les commandes avec paiement en espèces à la livraison sont suspendues jusqu’à ce que vous remettiez les espèces que vous devez (${fmt(body.owed_balance)}).`
-        : `Cash at Delivery orders are paused until you remit your outstanding cash balance (${fmt(body.owed_balance)}).`;
+        ? `Les commandes avec paiement à la livraison sont suspendues jusqu’à ce que vous remettiez les espèces que vous devez (${fmt(body.owed_balance)}).`
+        : `Pay on delivery orders are paused until you remit your outstanding cash balance (${fmt(body.owed_balance)}).`;
     }
   }
   return text;
 }
 
-/** Translates Cash at Delivery errors embedded in successful claim and batch responses. */
+/** Translates Pay on delivery errors embedded in successful claim and batch responses. */
 export function translateEmbeddedCashAtDeliveryErrors<T>(endpoint: string | undefined, data: T, language: string | null | undefined): T {
   if (!endpoint || !data || typeof data !== 'object') return data;
   const path = endpoint.split('?')[0];

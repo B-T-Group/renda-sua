@@ -48,7 +48,7 @@ export const AgentCashLedgerPanel: React.FC = () => {
         </Box>
         {data.balances.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
-            {isFr ? 'Aucun solde espèces en cours.' : 'No outstanding Cash at Delivery balance.'}
+            {isFr ? 'Aucun solde espèces en cours.' : 'No outstanding Pay on delivery balance.'}
           </Typography>
         ) : (
           data.balances.map((b) => (

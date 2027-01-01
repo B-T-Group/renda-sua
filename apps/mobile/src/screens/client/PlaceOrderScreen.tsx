@@ -198,7 +198,6 @@ export default function PlaceOrderScreen() {
   const sellerCountry = item?.business_location?.address?.country?.trim().toUpperCase();
   const pickupEnabled = Boolean(item?.item.pay_at_pickup_enabled);
   const shippingEnabled = Boolean(item?.item.shipping_enabled);
-  const payAtDeliveryEnabled = Boolean(item?.item.pay_on_delivery_enabled);
 
   const [quantity, setQuantity] = useState(() => Math.max(1, Math.floor(routeQuantity ?? 1)));
   const [addressId, setAddressId] = useState('');
@@ -207,8 +206,8 @@ export default function PlaceOrderScreen() {
   const [eatIn, setEatIn] = useState(false);
   // Pickup is the default when available; confirmed immediately.
   const [hasChosenFulfillment, setHasChosenFulfillment] = useState(true);
-  // Default to pay_at_delivery (safe default when momo_pay_now_delivery_enabled may be false)
-  const [payTiming, setPayTiming] = useState<PayTiming>('pay_at_delivery');
+  // Online checkout pays now; pay on delivery is selected as its own payment method.
+  const [payTiming, setPayTiming] = useState<PayTiming>('pay_now');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutPaymentMethod>('online');
   const [instructions, setInstructions] = useState('');
   const [ageConfirmed, setAgeConfirmed] = useState(false);
@@ -347,11 +346,16 @@ export default function PlaceOrderScreen() {
       (cashAtPickupEligible && selectedPaymentMethod === 'cash_at_pickup'));
   const cashAtDeliveryEligible = preflightConfig?.cash_at_delivery_eligible === true;
   const cashAtDeliveryMaxExceeded = preflightConfig?.cash_at_delivery_max_exceeded === true;
+  const payOnDeliveryOnly =
+    preflightConfig?.checkout_method === 'MOBILE_MONEY' &&
+    preflightConfig?.momo_pay_now_delivery_enabled !== true &&
+    preflightConfig?.pay_after_merchant_confirm_eligible !== true;
   const cashAtDeliveryActive =
     fulfillment === 'delivery' &&
     !isDiasporaEarly &&
+    !resolvedIsStripeRail &&
     cashAtDeliveryEligible &&
-    selectedPaymentMethod === 'cash_at_delivery';
+    (selectedPaymentMethod === 'cash_at_delivery' || payOnDeliveryOnly);
   useEffect(() => {
     if (cashOnlyMarket && fulfillment === 'pickup' && selectedPaymentMethod !== 'cash_at_pickup') {
       setSelectedPaymentMethod('cash_at_pickup');
@@ -667,7 +671,7 @@ export default function PlaceOrderScreen() {
         // Pay after kitchen confirm; store pay_now so agents get Complete+PIN.
         setPayTiming('pay_now');
       } else if (momoPayNowEnabled) {
-        if (payTiming === 'pay_at_pickup') {
+        if (payTiming !== 'pay_now') {
           setPayTiming('pay_now');
         }
       } else {
@@ -1638,6 +1642,7 @@ export default function PlaceOrderScreen() {
     // Cooked-food MoMo stays unpaid until the kitchen confirms and sends the request.
     const momoWaitingRequired =
       !createdPayAfter &&
+      !cashAtDeliveryActive &&
       !resolvedIsStripeRail &&
       outcome.type === 'pending' &&
       outcome.paymentRail === 'mobile_money' &&
@@ -2138,12 +2143,9 @@ export default function PlaceOrderScreen() {
             {fulfillmentConfirmed &&
             fulfillment === 'delivery' &&
             !isDiaspora &&
-            (cashAtDeliveryEligible ||
-              cashAtDeliveryMaxExceeded ||
-              (preflightConfig?.checkout_method === 'MOBILE_MONEY' &&
-                payAtDeliveryEnabled &&
-                momoPayNowDeliveryEnabled &&
-                !isCookedFoodMoMoPayAfter)) ? (
+            (preflightConfig?.checkout_method === 'MOBILE_MONEY' ||
+              (!resolvedIsStripeRail &&
+                (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded))) ? (
               <CashAtDeliveryOptionCard
                 value={cashAtDeliveryActive ? 'cash_at_delivery' : selectedPaymentMethod}
                 onChange={setSelectedPaymentMethod}
@@ -2157,7 +2159,6 @@ export default function PlaceOrderScreen() {
                   checkoutMethod: preflightConfig?.checkout_method,
                   isDiaspora,
                   payTiming,
-                  payAtDeliveryAllowed: payAtDeliveryEnabled,
                   payNowEnabled: momoPayNowDeliveryEnabled,
                   payAfterConfirm: isCookedFoodMoMoPayAfter,
                   hasDeposit: depositAmount != null && depositAmount > 0,
@@ -2166,7 +2167,8 @@ export default function PlaceOrderScreen() {
               />
             ) : null}
 
-            {depositAmount != null &&
+            {!cashAtDeliveryActive &&
+            depositAmount != null &&
             depositAmount > 0 &&
             !isCookedFoodOrder &&
             !isDiaspora &&

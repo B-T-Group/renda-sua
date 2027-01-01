@@ -106,13 +106,13 @@ export class CheckoutPreflightDto {
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
 
   @ApiPropertyOptional({
-    enum: ['online', 'cash_at_pickup'],
+    enum: ['online', 'cash_at_pickup', 'cash_at_delivery'],
     description:
-      'Optional payment method override. Use cash_at_pickup for zero-fee Cash at Pickup / Eat-In orders.',
+      'Optional payment method override. Use cash_at_pickup for zero-fee Cash at Pickup / Eat-In orders, or cash_at_delivery for pay on delivery.',
   })
   @IsOptional()
-  @IsIn(['online', 'cash_at_pickup'])
-  payment_method?: 'online' | 'cash_at_pickup';
+  @IsIn(['online', 'cash_at_pickup', 'cash_at_delivery'])
+  payment_method?: 'online' | 'cash_at_pickup' | 'cash_at_delivery';
 
   @ApiPropertyOptional({
     description:

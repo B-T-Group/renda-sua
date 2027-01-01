@@ -76,9 +76,9 @@ export class AssistantAgentToolsService {
     country: string | null
   ): Promise<AssistantToolResult> {
     const agent = await this.hasura.executeQuery<{
-      agents_by_pk: { is_verified: boolean; is_available: boolean } | null;
+      agents_by_pk: { is_verified: boolean; is_available: boolean; is_internal?: boolean } | null;
     }>(AGENT_QUERY, { agentId });
-    const open = await this.openWorkCount(country);
+    const open = await this.openWorkCount(country, agent.agents_by_pk?.is_internal === true);
     const row = agent.agents_by_pk;
     const contract = await this.contractState(agentId);
     return {
@@ -105,11 +105,11 @@ export class AssistantAgentToolsService {
     return { required: flagOn && !signed, signed };
   }
 
-  private async openWorkCount(country: string | null): Promise<number | null> {
+  private async openWorkCount(country: string | null, isInternal: boolean): Promise<number | null> {
     if (!country) return null;
     const result = await this.hasura.executeQuery<{
       orders_aggregate: { aggregate: { count: number } | null };
-    }>(OPEN_WORK_QUERY, { country });
+    }>(isInternal ? OPEN_WORK_QUERY : OPEN_WORK_EXTERNAL_QUERY, { country });
     return result.orders_aggregate?.aggregate?.count ?? 0;
   }
 }
@@ -165,7 +165,7 @@ const EARNINGS_QUERY = `query AssistantAgentEarnings($agentId: uuid!) {
 }`;
 
 const AGENT_QUERY = `query AssistantAgent($agentId: uuid!) {
-  agents_by_pk(id: $agentId) { is_verified is_available }
+  agents_by_pk(id: $agentId) { is_verified is_available is_internal }
 }`;
 
 const CONTRACT_QUERY = `query AssistantAgentContract($agentId: uuid!) {
@@ -188,5 +188,14 @@ const OPEN_WORK_QUERY = `query AssistantOpenWork($country: String!) {
     assigned_agent_id: { _is_null: true }
     current_status: { _eq: "ready_for_pickup" }
     fulfillment_country: { _eq: $country }
+  }) { aggregate { count } }
+}`;
+
+const OPEN_WORK_EXTERNAL_QUERY = `query AssistantOpenWorkExternal($country: String!) {
+  orders_aggregate(where: {
+    assigned_agent_id: { _is_null: true }
+    current_status: { _eq: "ready_for_pickup" }
+    fulfillment_country: { _eq: $country }
+    _or: [{ payment_method: { _is_null: true } }, { payment_method: { _neq: "cash_at_delivery" } }]
   }) { aggregate { count } }
 }`;

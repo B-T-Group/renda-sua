@@ -978,9 +978,13 @@ const CheckoutPage: React.FC = () => {
   const hasActiveOnlineRail = checkoutPreflight?.has_active_online_rail !== false;
   const cashAtPickupEligible = checkoutPreflight?.cash_at_pickup_eligible === true;
   const firstPreflightGroup = checkoutPreflight?.groups?.[0];
+  const checkoutPayOnDeliveryAllowed =
+    checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
+    checkoutPreflight?.diaspora?.is_diaspora !== true;
   const cashAtDeliveryEligible =
-    checkoutPreflight?.cash_at_delivery_eligible === true ||
-    firstPreflightGroup?.cash_at_delivery_eligible === true;
+    checkoutPayOnDeliveryAllowed &&
+    (checkoutPreflight?.cash_at_delivery_eligible ??
+      firstPreflightGroup?.cash_at_delivery_eligible) === true;
   const cashAtDeliveryMaxExceeded =
     checkoutPreflight?.cash_at_delivery_max_exceeded === true ||
     firstPreflightGroup?.cash_at_delivery_max_exceeded === true;
@@ -988,10 +992,14 @@ const CheckoutPage: React.FC = () => {
     checkoutPreflight?.cash_at_delivery_max_order_amount ??
     firstPreflightGroup?.cash_at_delivery_max_order_amount ??
     null;
+  const checkoutPayNowEnabled =
+    (checkoutPreflight?.momo_pay_now_delivery_enabled ??
+      firstPreflightGroup?.momo_pay_now_delivery_enabled) === true;
   const cashAtDeliveryActive =
     fulfillment === 'delivery' &&
     cashAtDeliveryEligible &&
-    selectedPaymentMethod === 'cash_at_delivery';
+    (selectedPaymentMethod === 'cash_at_delivery' ||
+      (!checkoutPayNowEnabled && !cookedFoodMoMoPayAfterConfirm));
   const effectivePaymentMethod = resolveCheckoutPaymentMethodChoice({
     fulfillment,
     selected: selectedPaymentMethod,
@@ -1424,7 +1432,7 @@ const CheckoutPage: React.FC = () => {
         discountCodeToApply,
         isPickup ? false : requiresFastDelivery,
         fastDeliveryFee,
-        paymentTiming,
+        cashAtDeliveryActive ? 'pay_at_delivery' : paymentTiming,
         deliveryWindow && !cookedFoodAsapOnly
           ? {
               slot_id: deliveryWindow.slot_id,
@@ -2003,8 +2011,11 @@ const CheckoutPage: React.FC = () => {
               </Typography>
 
               {/* Cash at Delivery / Online selector on Delivery when internal agent available */}
-              {fulfillment === 'delivery' && (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded) ? (
+              {fulfillment === 'delivery' && checkoutPayOnDeliveryAllowed ? (
                 <CashAtDeliveryPaymentSelector
+                  alwaysShow
+                  payNowEnabled={checkoutPayNowEnabled}
+                  payAfterConfirm={cookedFoodMoMoPayAfterConfirm}
                   value={cashAtDeliveryActive ? 'cash_at_delivery' : 'online'}
                   onChange={setSelectedPaymentMethod}
                   eligible={cashAtDeliveryEligible}

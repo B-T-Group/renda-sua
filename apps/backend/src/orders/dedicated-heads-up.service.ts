@@ -55,6 +55,7 @@ interface HeadsUpOrder {
   subtotal: number | string | null;
   currency: string;
   verified_agent_delivery: boolean | null;
+  payment_method?: string | null;
   coverage_slot_key: string | null;
   dispatch_ready_at: string | null;
   business?: { name?: string | null } | null;
@@ -87,6 +88,7 @@ const HEADS_UP_ORDER_QUERY = `
       subtotal
       currency
       verified_agent_delivery
+      payment_method
       coverage_slot_key
       dispatch_ready_at
       business { name }
@@ -379,7 +381,7 @@ export class DedicatedHeadsUpService {
       rail,
       subtotal: Number(order.subtotal) || 0,
       currency: order.currency,
-      verifiedAgentDelivery: order.verified_agent_delivery === true,
+      verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
       excludeOrderId: order.id,
       slotDate: slot.date,
     });

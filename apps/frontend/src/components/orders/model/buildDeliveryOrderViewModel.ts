@@ -20,6 +20,12 @@ import { deliverByDeadlineAt, pickupDeadlineAt } from './deliveryDeadlines';
 
 function doorstepObjective(order: OrderLike, ctx: OrderViewModelContext): string | null {
   const s = order.current_status;
+  if (
+    (order as { payment_method?: string | null }).payment_method === 'cash_at_delivery' &&
+    (s === 'out_for_delivery' || s === 'awaiting_client_confirmation')
+  ) {
+    return ctx.t('orders.delivery.hero.collectCash', 'Collect cash from the customer');
+  }
   if (s === 'out_for_delivery') {
     return order.uses_legacy_pin === true
       ? ctx.t('orders.delivery.hero.complete', 'Complete delivery')
@@ -168,7 +174,16 @@ export function buildDeliveryOrderViewModel(
   const phase = phaseFor(order, 'agent');
   const claimed = Boolean(order.assigned_agent_id);
   const items = mapItems(order, false);
-  const nextStepMessage = phase.nextStepKey
+  const cashCollectionNextStep =
+    (order as { payment_method?: string | null }).payment_method === 'cash_at_delivery' &&
+    (order.current_status === 'out_for_delivery' ||
+      order.current_status === 'awaiting_client_confirmation');
+  const nextStepMessage = cashCollectionNextStep
+    ? ctx.t(
+        'orders.delivery.hero.collectCashNext',
+        'Collect the full amount in cash, then confirm to complete the delivery.'
+      )
+    : phase.nextStepKey
     ? ctx.t(phase.nextStepKey, '')
     : null;
   const objectiveTitle = objective(order, ctx);

@@ -56,6 +56,7 @@ import {
 } from '../../../utils/agentClaimSetupGate';
 import { mergeOrderForDeliverySuccess } from '../../../utils/mergeOrderForDeliverySuccess';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../../utils/orderPaymentAgentActions';
+import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../../utils/cashAtDelivery';
 import { resolveAmountDueAfterDeposit } from '../../../utils/depositResume';
 import type { OrderDetailScreenProps } from './types';
 import { ExpandableSection } from '../../../components/common/ExpandableSection';
@@ -251,6 +252,11 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     refetchOrders();
     navigation.goBack();
   }, [navigation, refetchOrders]);
+
+  const [showCashCollectionDialog, setShowCashCollectionDialog] = useState(false);
+  const cashCollectionInFlight = useRef(false);
+  const cashDelivery = isCashAtDeliveryOrder(order);
+  const cashCopy = cashCollectionCopy(order as unknown as CashAtDeliveryOrderLike | null, i18n.language);
 
   const refreshAfterOrderAction = useCallback(async () => {
     ordersSignal.notifyStatusChanged();
@@ -453,6 +459,15 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       useLatestSharedPin?: boolean;
       pinMessageId?: string;
     }) => {
+      if (isCashAtDeliveryOrder(order)) {
+        closeCompleteModal();
+        if (!cashCopy.known) {
+          Alert.alert(t('common.error'), cashCopy.missingAmount);
+        } else {
+          setShowCashCollectionDialog(true);
+        }
+        return;
+      }
       const orderSnapshot = order;
       setActionLoading(true);
       setCompleteError(null);
@@ -474,6 +489,8 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     },
     [
       applyOrderFromActionResponse,
+      cashCopy.known,
+      cashCopy.missingAmount,
       closeCompleteModal,
       completeDelivery,
       order,
@@ -502,7 +519,38 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     [finishCompleteDelivery, t]
   );
 
+  const openCashCollectionDialog = () => {
+    if (!cashCopy.known) {
+      Alert.alert(t('common.error'), cashCopy.missingAmount);
+      return;
+    }
+    setShowCashCollectionDialog(true);
+  };
+  const confirmCashCollection = async () => {
+    if (!cashDelivery || !cashCopy.known || cashCollectionInFlight.current) return;
+    cashCollectionInFlight.current = true;
+    setActionLoading(true);
+    try {
+      const res = await agentApi.orders.collectClientCashAndCompleteDelivery(orderId);
+      setShowCashCollectionDialog(false);
+      setDeliverySuccessOrder(
+        order ? mergeOrderForDeliverySuccess(order, res?.order ?? null) : res?.order ?? null
+      );
+      void refreshAfterOrderAction();
+    } catch (e) {
+      setShowCashCollectionDialog(false);
+      Alert.alert(t('common.error'), e instanceof Error ? e.message : cashCopy.error);
+    } finally {
+      cashCollectionInFlight.current = false;
+      setActionLoading(false);
+    }
+  };
+
   const handleMarkDelivered = useCallback(async () => {
+    if (isCashAtDeliveryOrder(order)) {
+      openCashCollectionDialog();
+      return;
+    }
     setActionLoading(true);
     try {
       const latest = (await refetchConfirm()) ?? confirmState;
@@ -523,6 +571,8 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     applyOrderFromActionResponse,
     confirmState,
     markDelivered,
+    openCashCollectionDialog,
+    order,
     orderId,
     refetchConfirm,
     refreshAfterOrderAction,
@@ -531,6 +581,11 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
 
   const handleFallbackSubmit = useCallback(
     async (photos: DeliveryProofPhotoInput[], note: string) => {
+      if (isCashAtDeliveryOrder(order)) {
+        setFallbackSheetVisible(false);
+        openCashCollectionDialog();
+        return;
+      }
       if (photos.length < 1) return;
       setActionLoading(true);
       setFallbackError(null);
@@ -547,7 +602,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         setActionLoading(false);
       }
     },
-    [applyOrderFromActionResponse, clientCouldNotConfirm, orderId, refetchConfirm, refreshAfterOrderAction, t]
+    [applyOrderFromActionResponse, clientCouldNotConfirm, openCashCollectionDialog, order, orderId, refetchConfirm, refreshAfterOrderAction, t]
   );
 
   const closeReportModal = useCallback(() => {
@@ -814,6 +869,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     assignedAgentId: order.assigned_agent_id,
     agentSuspended: agentStatus === 'suspended',
     needsPayAtDeliveryActions,
+    cashAtDelivery: cashDelivery,
     canSubmitFallback: confirmState?.canSubmitFallback === true,
   });
   const showWaitingCard =
@@ -1081,6 +1137,49 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
               </Text>
             </Pressable>
           ) : null}
+          {primaryCta === 'confirmCashCollected' ? (
+            <Pressable
+              accessibilityRole="button"
+              testID="agent-collect-cash-complete-btn"
+              style={[styles.actionBtn, { backgroundColor: '#047857', borderRadius: borderRadius.md, paddingHorizontal: 12 }]}
+              onPress={openCashCollectionDialog}
+              disabled={actionLoading || payAtDeliveryDialogLoading}
+            >
+              {actionLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <MaterialCommunityIcons name="cash-check" size={20} color="#FFFFFF" />
+                  <Text style={[styles.actionBtnText, { color: '#FFFFFF', flexShrink: 1, textAlign: 'center' }, typography.button]}>
+                    {cashCopy.button}
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          ) : null}
+          {primaryCta === 'confirmCashCollected' && canRequestCashDeliveryMobileMoney(order) ? (
+            <Pressable
+              accessibilityRole="button"
+              testID="agent-cash-delivery-mobile-money-btn"
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: '#047857',
+                  borderRadius: borderRadius.md,
+                  paddingHorizontal: 12,
+                },
+              ]}
+              onPress={() => setShowRequestPayAtDeliveryDialog(true)}
+              disabled={actionLoading || payAtDeliveryDialogLoading}
+            >
+              <MaterialCommunityIcons name="cellphone-message" size={20} color="#047857" />
+              <Text style={[styles.actionBtnText, { color: '#047857', flexShrink: 1, textAlign: 'center' }, typography.button]}>
+                {cashCopy.mobileMoneyButton}
+              </Text>
+            </Pressable>
+          ) : null}
           {primaryCta === 'markDelivered' ? (
             <Pressable
               style={[styles.actionBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.md }]}
@@ -1215,8 +1314,23 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         confirming={claimLoading}
       />
 
+      {cashDelivery ? (
+        <ConfirmActionDialog
+          visible={showCashCollectionDialog}
+          title={cashCopy.title}
+          message={cashCopy.question}
+          cancelLabel={cashCopy.cancel}
+          confirmLabel={cashCopy.confirm}
+          loading={actionLoading}
+          onDismiss={() => {
+            if (!cashCollectionInFlight.current) setShowCashCollectionDialog(false);
+          }}
+          onConfirm={() => void confirmCashCollection()}
+        />
+      ) : null}
+
       <RequestPayAtDeliveryDialog
-        visible={showRequestPayAtDeliveryDialog}
+        visible={showRequestPayAtDeliveryDialog && (!cashDelivery || canRequestCashDeliveryMobileMoney(order))}
         order={order ?? null}
         onDismiss={() => setShowRequestPayAtDeliveryDialog(false)}
         onSendRequest={handlePayAtDeliveryRequestSubmit}
@@ -1224,7 +1338,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       />
 
       <MarkPaidCashExceptionDialog
-        visible={showCashExceptionDialog}
+        visible={showCashExceptionDialog && !cashDelivery}
         order={order ?? null}
         onDismiss={() => setShowCashExceptionDialog(false)}
         onConfirm={handleCashExceptionConfirm}

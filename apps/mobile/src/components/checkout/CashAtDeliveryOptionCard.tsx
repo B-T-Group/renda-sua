@@ -43,11 +43,12 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
 
   const unified = onlineMethod === 'MOBILE_MONEY' ? mobileMoneyChoice : undefined;
-  const showCash = eligible || maxExceeded;
-  if (!showCash && !unified?.canChooseTiming) return null;
+  const showCash = onlineMethod !== 'STRIPE' && (eligible || maxExceeded);
+  if (!showCash && !(unified && hasActiveOnlineRail && visibleMobileMoneyDeliveryTimings(unified).length > 0)) return null;
   const onlineCopy = getOnlinePaymentCopy(onlineMethod, t);
 
-  const isCashSelected = value === 'cash_at_delivery' && eligible;
+  const isCashSelected =
+    value === 'cash_at_delivery' && eligible && onlineMethod !== 'STRIPE';
   const capReason =
     maxExceeded && maxOrderAmount != null && maxOrderAmount > 0
       ? getCashAtDeliveryCapReason(maxOrderAmount, currency, isFr)
@@ -184,15 +185,15 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
                 color={eligible ? '#047857' : '#9CA3AF'}
               />
               <Text style={[styles.cardTitle, !eligible && styles.textDisabled]}>
-                {t('checkoutPaymentChoices.cashDelivery', 'Cash at delivery')}
+                {t('checkoutPaymentChoices.unifiedDelivery', 'Pay on delivery')}
               </Text>
             </View>
             <Text style={styles.cardSub}>
               {capReason
                 ? capReason
                 : isFr
-                  ? 'Réglez le montant total en espèces à la livraison. Aucun numéro de téléphone requis.'
-                  : 'Pay the full order total in cash when your order arrives. No phone number required.'}
+                  ? t('checkoutPaymentChoices.unifiedDeliveryDesc', 'Payez le livreur en espèces ou par Mobile Money à la livraison.')
+                  : t('checkoutPaymentChoices.unifiedDeliveryDesc', 'Pay the courier in cash or Mobile Money on delivery.')}
             </Text>
           </View>
         </TouchableOpacity>

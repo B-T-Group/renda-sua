@@ -154,6 +154,39 @@ export class PaymentRoutingService {
     }
   }
 
+  /** Doorstep Mobile Money for Cash at Delivery. Fails closed on lookup errors. */
+  async hasActiveMobileMoney(countryCode: string | null | undefined): Promise<boolean> {
+    const code = String(countryCode ?? '').trim().toUpperCase();
+    if (!code) return false;
+    try {
+      const [response, stripeAllowed] = await Promise.all([
+        this.hasuraService.executeQuery(
+          `query ActiveMobileMoneyForCountry($country: bpchar!) {
+            supported_payment_systems(
+              where: { country: { _eq: $country }, active: { _eq: true } }
+            ) { name }
+          }`,
+          { country: code }
+        ),
+        this.isStripeCountryAllowed(code),
+      ]);
+      const names: string[] = (response?.supported_payment_systems ?? []).map(
+        (row: { name?: string | null }) => String(row.name ?? '').trim().toLowerCase()
+      );
+      if (stripeAllowed && names.includes('stripe')) return false;
+      if (code === 'CM') return names.includes('freemopay');
+      if (code === 'TG') return names.includes('fedapay');
+      return names.some((name) =>
+        ['mypvit', 'freemopay', 'fedapay', 'mtn', 'orange', 'airtel', 'moov', 'wave', 'm-pesa', 'mpesa'].includes(name)
+      );
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to check Mobile Money for ${code}: ${error?.message || error}`
+      );
+      return false;
+    }
+  }
+
   /**
    * Paid promotions: the country is on the Stripe rail (configured in
    * STRIPE_ENABLED_COUNTRIES with an active stripe row) or is a Mobile Money

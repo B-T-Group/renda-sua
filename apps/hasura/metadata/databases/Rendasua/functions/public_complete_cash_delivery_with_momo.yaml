@@ -1,0 +1,5 @@
+function:
+  name: complete_cash_delivery_with_momo
+  schema: public
+configuration:
+  exposed_as: mutation
