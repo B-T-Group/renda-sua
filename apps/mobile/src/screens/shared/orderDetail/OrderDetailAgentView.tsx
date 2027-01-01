@@ -21,7 +21,8 @@ import { useMainTabContentBottomPadding, useTabBarOverlayHeight } from '../../..
 import { useOrderDetail } from '../../../hooks/useOrderDetail';
 import { useAgentOrders } from '../../../hooks/useAgentOrders';
 import { useActiveDeliveryPinForComplete } from '../../../hooks/useActiveDeliveryPinForComplete';
-import { useFailedDeliveryReasons } from '../../../hooks/useFailedDeliveryReasons';
+import { ReportDeliveryProblemButton, ReportDeliveryProblemSheet } from '../../../components/dialogs/ReportDeliveryProblemSheet';
+import { canReportDeliveryProblem } from '../../../utils/deliveryProblem';
 import { useAgentVerificationStatus } from '../../../hooks/useAgentVerificationStatus';
 import { useOpenOrders } from '../../../hooks/useOpenOrders';
 import { useIsStripeRail } from '../../../hooks/useIsStripeRail';
@@ -162,7 +163,6 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     failDelivery,
     refetch: refetchOrders,
   } = useAgentOrders();
-  const { reasons } = useFailedDeliveryReasons('fr');
   const { agentStatus, isVerified, idDocumentStatus, refetch: refetchVerification } =
     useAgentVerificationStatus();
   const { canClaim: ordersCanClaim, refetch: refetchOpenOrders } = useOpenOrders();
@@ -203,8 +203,6 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   }, [order, t, i18n.language, usesLegacyPin]);
   const [actionLoading, setActionLoading] = useState(false);
   const [failModalVisible, setFailModalVisible] = useState(false);
-  const [failReasonId, setFailReasonId] = useState('');
-  const [failNotes, setFailNotes] = useState('');
   const [completeModalVisible, setCompleteModalVisible] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const {
@@ -428,25 +426,24 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     });
   }, [t]);
 
-  const handleFail = useCallback(async () => {
-    if (!failReasonId) {
-      Alert.alert(t('common.error'), t('agent.orders.detail.selectFailureReason', 'Please choose a reason.'));
-      return;
-    }
+  const handleFail = async (failureReasonId: string, notes?: string) => {
     setActionLoading(true);
+    let reimbursement;
     try {
-      const res = await failDelivery(orderId, failReasonId, failNotes || undefined);
+      const res = await failDelivery(orderId, failureReasonId, notes);
       applyOrderFromActionResponse(res);
-      setFailModalVisible(false);
-      setFailReasonId('');
-      setFailNotes('');
-      await refreshAfterOrderAction();
+      reimbursement = res.reimbursement;
     } catch (e) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : t('common.genericError', 'Something went wrong.'));
+      // The order may have changed (for example, the client paid by Mobile Money).
+      void refetchOrder();
+      throw e;
     } finally {
       setActionLoading(false);
     }
-  }, [applyOrderFromActionResponse, failDelivery, orderId, failReasonId, failNotes, refreshAfterOrderAction, t]);
+    if (!reimbursement) setFailModalVisible(false);
+    await refreshAfterOrderAction().catch(() => undefined);
+    return reimbursement;
+  };
 
   const closeCompleteModal = useCallback(() => {
     setCompleteModalVisible(false);
@@ -1221,6 +1218,12 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
               </Text>
             </Pressable>
           ) : null}
+          {canReportDeliveryProblem(order) ? (
+            <ReportDeliveryProblemButton
+              onPress={() => setFailModalVisible(true)}
+              disabled={actionLoading || payAtDeliveryDialogLoading}
+            />
+          ) : null}
           {primaryCta === 'clientCouldNotConfirm' ? (
             <Pressable
               style={[styles.actionBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.md }]}
@@ -1239,66 +1242,14 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      <AppModal visible={failModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: colors.surface, borderRadius: borderRadius.md }]}>
-            <Text style={[styles.modalTitle, { color: colors.text.primary }, typography.h6]}>
-              {t('agent.orders.detail.deliveryFailed')}
-            </Text>
-            <Text style={[styles.modalLabel, { color: colors.text.secondary }, typography.caption]}>
-              {t('agent.orders.detail.failureReason', 'Reason')}
-            </Text>
-            <ScrollView style={styles.reasonList}>
-              {reasons.filter((r) => r.is_active).map((r) => (
-                <Pressable
-                  key={r.id}
-                  style={[
-                    styles.reasonItem,
-                    { borderColor: failReasonId === r.id ? colors.primary.main : colors.divider },
-                  ]}
-                  onPress={() => setFailReasonId(r.id)}
-                >
-                  <Text style={[styles.reasonText, { color: colors.text.primary }, typography.body2]}>
-                    {r.reason_fr ?? r.reason ?? r.reason_en ?? ''}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <Text style={[styles.modalLabel, { color: colors.text.secondary }, typography.caption]}>
-              {t('agent.orders.detail.failureNotesOptional', 'Notes (optional)')}
-            </Text>
-            <TextInput
-              style={[styles.notesInput, { borderColor: colors.divider, color: colors.text.primary }, typography.body2]}
-              value={failNotes}
-              onChangeText={setFailNotes}
-              placeholder={t('agent.orders.detail.failureNotesPlaceholder', 'Notes...')}
-              placeholderTextColor={colors.text.disabled}
-              multiline
-            />
-            <View style={styles.modalActions}>
-              <Pressable
-                style={[styles.modalBtn, { backgroundColor: colors.text.secondary, borderRadius: borderRadius.md }]}
-                onPress={() => {
-                  setFailModalVisible(false);
-                  setFailReasonId('');
-                  setFailNotes('');
-                }}
-              >
-                <Text style={[styles.modalBtnText, { color: colors.primary.contrast }, typography.button]}>{t('common.cancel')}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.modalBtn, { backgroundColor: colors.error.main, borderRadius: borderRadius.md }]}
-                onPress={handleFail}
-                disabled={actionLoading || !failReasonId}
-              >
-                <Text style={[styles.modalBtnText, { color: colors.primary.contrast }, typography.button]}>
-                  {t('agent.orders.detail.confirmFailure', 'Confirm failure')}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </AppModal>
+      <ReportDeliveryProblemSheet
+        visible={failModalVisible}
+        order={order}
+        onDismiss={() => {
+          if (!actionLoading) setFailModalVisible(false);
+        }}
+        onSubmit={handleFail}
+      />
 
       {usesLegacyPin || completeModalVisible ? (
         <CompleteDeliveryPinDialog

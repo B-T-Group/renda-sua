@@ -22,7 +22,6 @@ import { useAgentHomeFocus } from '../../contexts/AgentHomeFocusContext';
 import { useAgentOrders } from '../../hooks/useAgentOrders';
 import { useMyOrdersLive } from '../../hooks/useMyOrdersLive';
 import { useActiveDeliveryPinForComplete } from '../../hooks/useActiveDeliveryPinForComplete';
-import { useFailedDeliveryReasons } from '../../hooks/useFailedDeliveryReasons';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { agentApi } from '../../services/agentApi';
 import type { OrdersStackParamList } from '../shared/orderDetail/types';
@@ -30,7 +29,7 @@ import type { Order } from '../../types/agent';
 import { mergeOrderForDeliverySuccess } from '../../utils/mergeOrderForDeliverySuccess';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
 import { DeliveryCompleteSuccessModal } from '../../components/dialogs/DeliveryCompleteSuccessModal';
-import { FailDeliveryReasonDialog } from '../../components/dialogs/FailDeliveryReasonDialog';
+import { ReportDeliveryProblemSheet } from '../../components/dialogs/ReportDeliveryProblemSheet';
 import { MarkPaidCashExceptionDialog } from '../../components/dialogs/MarkPaidCashExceptionDialog';
 import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayAtDeliveryDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
@@ -108,8 +107,6 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { setOrdersFocused } = useAgentHomeFocus();
   const listBottomPadding = useMainTabContentBottomPadding();
-  const failLang = i18n.language?.startsWith('fr') ? 'fr' : 'en';
-  const { reasons: failReasons } = useFailedDeliveryReasons(failLang);
 
   const {
     categorized,
@@ -170,8 +167,6 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   const [completeSubmitting, setCompleteSubmitting] = useState(false);
   const [deliverySuccessOrder, setDeliverySuccessOrder] = useState<Order | null>(null);
   const [failOrder, setFailOrder] = useState<Order | null>(null);
-  const [failReasonId, setFailReasonId] = useState('');
-  const [failNotes, setFailNotes] = useState('');
   const [failSubmitting, setFailSubmitting] = useState(false);
   const [requestPayOrder, setRequestPayOrder] = useState<Order | null>(null);
   const [cashOrder, setCashOrder] = useState<Order | null>(null);
@@ -289,22 +284,19 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     [closeCompletePinDialog, completeDelivery, completePinOrder, t]
   );
 
-  const handleFailConfirm = useCallback(async () => {
-    if (!failOrder || !failReasonId) return;
+  const handleFailConfirm = useCallback(async (failureReasonId: string, notes?: string) => {
+    if (!failOrder) return;
     setFailSubmitting(true);
     setActionBusyOrderId(failOrder.id);
     try {
-      await failDelivery(failOrder.id, failReasonId, failNotes.trim() || undefined);
-      setFailOrder(null);
-      setFailReasonId('');
-      setFailNotes('');
-    } catch (e: unknown) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+      const res = await failDelivery(failOrder.id, failureReasonId, notes);
+      if (!res.reimbursement) setFailOrder(null);
+      return res.reimbursement;
     } finally {
       setFailSubmitting(false);
       setActionBusyOrderId(null);
     }
-  }, [failDelivery, failNotes, failOrder, failReasonId, t]);
+  }, [failDelivery, failOrder]);
 
   const handlePayAtDeliveryRequest = useCallback(
     async (phoneOverride?: string) => {
@@ -788,17 +780,11 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
         onClose={() => setDeliverySuccessOrder(null)}
       />
 
-      <FailDeliveryReasonDialog
+      <ReportDeliveryProblemSheet
         visible={!!failOrder}
-        orderNumber={failOrder?.order_number ?? ''}
-        reasons={failReasons}
-        selectedReasonId={failReasonId}
-        notes={failNotes}
-        loading={failSubmitting}
-        onSelectReason={setFailReasonId}
-        onChangeNotes={setFailNotes}
-        onDismiss={() => { if (!failSubmitting) { setFailOrder(null); setFailReasonId(''); setFailNotes(''); } }}
-        onConfirm={() => void handleFailConfirm()}
+        order={failOrder}
+        onDismiss={() => { if (!failSubmitting) setFailOrder(null); }}
+        onSubmit={handleFailConfirm}
       />
 
       <RequestPayAtDeliveryDialog

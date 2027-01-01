@@ -8824,7 +8824,8 @@ export class OrdersService {
     order: Orders,
     agent: { id: string },
     userId: string,
-    notes?: string
+    notes?: string,
+    failureReasonId?: string
   ) {
     if (!isCashAtDeliveryOrder(order) || !(order as any).merchant_cash_paid_at) {
       throw new HttpException(
@@ -8832,10 +8833,44 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
-    await this.coverCashDeliveryRefusal(order, agent.id, userId, notes);
+    const reimbursement = await this.coverCashDeliveryRefusal(order, agent.id, userId, notes);
+    // Restore the case if the first attempt stopped after changing the order status.
+    // Never overwrite an existing case.
+    if (failureReasonId) {
+      const existing = await this.hasuraSystemService.executeQuery(
+        `query FailedDeliveryCaseExists($orderId: uuid!, $reasonId: uuid!) {
+          failed_deliveries(where: { order_id: { _eq: $orderId } }, limit: 1) { id }
+          delivery_failure_reasons_by_pk(id: $reasonId) { id }
+        }`,
+        { orderId: order.id, reasonId: failureReasonId }
+      );
+      if (
+        Array.isArray(existing?.failed_deliveries) &&
+        existing.failed_deliveries.length === 0 &&
+        existing.delivery_failure_reasons_by_pk
+      ) {
+        await this.hasuraSystemService.executeMutation(
+          `mutation RestoreFailedDeliveryCase($failedDelivery: failed_deliveries_insert_input!) {
+            insert_failed_deliveries_one(
+              object: $failedDelivery
+              on_conflict: { constraint: failed_deliveries_order_id_key, update_columns: [] }
+            ) { id }
+          }`,
+          {
+            failedDelivery: {
+              order_id: order.id,
+              failure_reason_id: failureReasonId,
+              notes: notes || null,
+              status: 'pending',
+            },
+          }
+        );
+      }
+    }
     return {
       success: true,
       order,
+      ...(reimbursement ? { reimbursement } : {}),
       message: 'Delivery marked as failed',
     };
   }
@@ -8845,11 +8880,15 @@ export class OrdersService {
     agentId: string,
     userId: string,
     notes?: string
-  ): Promise<void> {
+  ): Promise<{ amount: number; currency: string } | undefined> {
     if (!isCashAtDeliveryOrder(order) || !(order as any).merchant_cash_paid_at) {
       return;
     }
     const merchantCashPaid = resolveOrderMerchantCashAmount(order as any);
+    let reimbursement: { amount: number; currency: string } | undefined;
+    if (merchantCashPaid > 0 && !this.agentCashLedgerService) {
+      throw new Error('Cash at Delivery reimbursement service is unavailable');
+    }
     if (this.agentCashLedgerService && merchantCashPaid > 0) {
       await this.agentCashLedgerService.recordRefusalReimbursement({
         agentId,
@@ -8859,6 +8898,10 @@ export class OrdersService {
         recordedByUserId: userId,
         notes: notes || 'Cash at Delivery refusal/no-show covered by Rendasua',
       });
+      reimbursement = {
+        amount: merchantCashPaid,
+        currency: String(order.currency || 'XAF').trim().toUpperCase(),
+      };
     }
     if (this.cashAtPickupService && order.client?.user_id && order.client_id) {
       try {
@@ -8877,6 +8920,7 @@ export class OrdersService {
         );
       }
     }
+    return reimbursement;
   }
 
   async failDelivery(request: OrderStatusChangeRequest) {
@@ -8904,13 +8948,23 @@ export class OrdersService {
         HttpStatus.FORBIDDEN
       );
     if (order.current_status === 'failed') {
-      return this.retryCashDeliveryRefusalReimbursement(order, agent, user.id, request.notes);
+      return this.retryCashDeliveryRefusalReimbursement(order, agent, user.id, request.notes, request.failure_reason_id);
     }
     if (order.current_status !== 'out_for_delivery')
       throw new HttpException(
         `Cannot mark delivery as failed in ${order.current_status} status`,
         HttpStatus.BAD_REQUEST
       );
+
+    if (
+      isCashAtDeliveryOrder(order) &&
+      ((order as any).payment_status === 'paid' || (order as any).cash_collected_at)
+    ) {
+      throw new HttpException(
+        'This order is already paid. Refresh the order and try again.',
+        HttpStatus.CONFLICT
+      );
+    }
 
     // Validate failure reason exists and is active
     const validateFailureReasonQuery = `
@@ -8942,10 +8996,27 @@ export class OrdersService {
     }
 
     // Mark order status as 'failed'
+    let replayed = false;
     const updatedOrder = await this.orderStatusService.updateOrderStatus(
       request.orderId,
-      'failed'
+      'failed',
+      {
+        agentFailDelivery: { agentId: agent.id },
+        onSameStatusReplay: () => {
+          replayed = true;
+        },
+      }
     );
+    if (replayed) {
+      const fresh = await this.getOrderDetails(request.orderId);
+      return this.retryCashDeliveryRefusalReimbursement(
+        fresh ?? order,
+        agent,
+        user.id,
+        request.notes,
+        request.failure_reason_id
+      );
+    }
 
     // Create entry in failed_deliveries table with status 'pending'
     const createFailedDeliveryMutation = `
@@ -8961,35 +9032,48 @@ export class OrdersService {
       }
     `;
 
-    await this.hasuraSystemService.executeMutation(
-      createFailedDeliveryMutation,
-      {
-        failedDelivery: {
-          order_id: request.orderId,
-          failure_reason_id: request.failure_reason_id,
-          notes: request.notes || null,
-          status: 'pending',
-        },
+    try {
+      await this.hasuraSystemService.executeMutation(
+        createFailedDeliveryMutation,
+        {
+          failedDelivery: {
+            order_id: request.orderId,
+            failure_reason_id: request.failure_reason_id,
+            notes: request.notes || null,
+            status: 'pending',
+          },
+        }
+      );
+
+      // Create status history entry
+      await this.createStatusHistoryEntry(
+        request.orderId,
+        'failed',
+        'Delivery failed',
+        'agent',
+        user.id,
+        request.notes
+      );
+    } catch (recordError) {
+      // The order is already failed: still cover the agent's cash advance.
+      try {
+        await this.coverCashDeliveryRefusal(order, agent.id, user.id, request.notes);
+      } catch (coverError: any) {
+        this.logger.error(
+          `Could not reimburse failed Cash at Delivery order ${order.id}: ${coverError?.message ?? coverError}`
+        );
       }
-    );
+      throw recordError;
+    }
 
-    // Create status history entry
-    await this.createStatusHistoryEntry(
-      request.orderId,
-      'failed',
-      'Delivery failed',
-      'agent',
-      user.id,
-      request.notes
-    );
-
-    await this.coverCashDeliveryRefusal(order, agent.id, user.id, request.notes);
+    const reimbursement = await this.coverCashDeliveryRefusal(order, agent.id, user.id, request.notes);
 
     // Note: Hold release is now handled in the resolution workflow, not here
 
     return {
       success: true,
       order: updatedOrder,
+      ...(reimbursement ? { reimbursement } : {}),
       message: 'Delivery marked as failed',
     };
   }

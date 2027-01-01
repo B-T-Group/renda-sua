@@ -400,7 +400,8 @@ export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
       orderId: string,
       status: string,
       notes?: string,
-      failure_reason_id?: string
+      failure_reason_id?: string,
+      onReimbursement?: (reimbursement: { amount: number; currency: string }) => void
     ) => {
       try {
         let response;
@@ -427,8 +428,14 @@ export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
         }
 
         if (response.success) {
+          if (response.reimbursement) onReimbursement?.(response.reimbursement);
           // Refresh all orders after status update
-          await fetchAllOrders();
+          if (status === 'failed') {
+            // The delivery is already failed; a refresh error must not report the action as failed.
+            await fetchAllOrders().catch((err: unknown) => console.error(err));
+          } else {
+            await fetchAllOrders();
+          }
           return response.order;
         } else {
           throw new Error(response.message || 'Failed to update order status');

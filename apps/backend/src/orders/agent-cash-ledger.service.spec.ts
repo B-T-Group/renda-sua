@@ -114,10 +114,12 @@ describe('AgentCashLedgerService', () => {
     );
   });
 
-  it('records refusal_reimbursement as negative merchant cash paid', async () => {
+  it('credits the refusal reimbursement to the agent wallet through the atomic function', async () => {
     const { service, hasuraSystemService } = makeService();
     hasuraSystemService.executeMutation.mockResolvedValueOnce({
-      insert_agent_cash_ledger_one: { id: 'entry-refusal' },
+      reimburse_failed_cash_delivery: [
+        { id: 'entry-refusal', amount: 10000, reference_id: 'order-2' },
+      ],
     });
     const res = await service.recordRefusalReimbursement({
       agentId: 'agent-1',
@@ -130,10 +132,10 @@ describe('AgentCashLedgerService', () => {
     expect(hasuraSystemService.executeMutation).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
-        object: expect.objectContaining({
-          entry_type: 'refusal_reimbursement',
-          amount: -10000,
-          idempotency_key: 'cash_delivery_refusal:order-2',
+        args: expect.objectContaining({
+          agent_id: 'agent-1',
+          order_id: 'order-2',
+          merchant_cash_paid: 10000,
         }),
       })
     );

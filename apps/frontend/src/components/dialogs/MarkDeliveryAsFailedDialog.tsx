@@ -7,18 +7,15 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControl,
   FormControlLabel,
-  InputLabel,
-  MenuItem,
   Radio,
   RadioGroup,
-  Select,
   Stack,
   TextField,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
-import { useSnackbar } from 'notistack';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,188 +23,325 @@ import {
   useFailedDeliveries,
 } from '../../hooks/useFailedDeliveries';
 import type { OrderData } from '../../hooks/useOrderById';
+import {
+  formatCashAmount,
+  isCashAtDeliveryOrder,
+  resolveMerchantCashAmount,
+  type CashAtDeliveryOrderLike,
+} from '../../utils/cashAtDelivery';
+import {
+  deliveryProblemLabel,
+  deliveryProblemReasons,
+  isDeliveryProblemValid,
+} from '../../utils/deliveryProblem';
 
 interface MarkDeliveryAsFailedDialogProps {
   open: boolean;
   order: OrderData;
   onClose: () => void;
-  onConfirm: (failureReasonId: string, notes?: string) => Promise<void>;
+  onConfirm: (
+    failureReasonId: string,
+    notes?: string
+  ) => Promise<{ amount: number; currency: string } | void>;
   loading?: boolean;
 }
 
-const MarkDeliveryAsFailedDialog: React.FC<
-  MarkDeliveryAsFailedDialogProps
-> = ({ open, order, onClose, onConfirm, loading = false }) => {
-  const { t } = useTranslation();
-  const { enqueueSnackbar } = useSnackbar();
-  const { getFailureReasons, loading: reasonsLoading } = useFailedDeliveries();
-
-  const [failureReasons, setFailureReasons] = useState<FailureReason[]>([]);
-  const [selectedReasonId, setSelectedReasonId] = useState<string>('');
-  const [notes, setNotes] = useState<string>('');
-  const confirmLockRef = useRef(false);
+const MarkDeliveryAsFailedDialog: React.FC<MarkDeliveryAsFailedDialogProps> = ({
+  open,
+  order,
+  onClose,
+  onConfirm,
+  loading = false,
+}) => {
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const small = useMediaQuery(theme.breakpoints.down('sm'));
+  const { getFailureReasons } = useFailedDeliveries();
+  const [reasons, setReasons] = useState<FailureReason[]>([]);
+  const [reasonsLoading, setReasonsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [selectedId, setSelectedId] = useState('');
+  const [notes, setNotes] = useState('');
+  const [confirming, setConfirming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reimbursed, setReimbursed] = useState<{
+    amount: number;
+    currency: string;
+  } | null>(null);
+  const lock = useRef(false);
+  const language = i18n?.language ?? 'fr';
+  const lang = language.startsWith('fr') ? 'fr' : 'en';
+  const busy = loading || submitting;
 
   useEffect(() => {
-    if (open) {
-      loadFailureReasons();
-    } else {
-      // Reset form when dialog closes
-      setSelectedReasonId('');
+    if (!open) {
+      setSelectedId('');
       setNotes('');
-    }
-  }, [open]);
-
-  const loadFailureReasons = async () => {
-    try {
-      const reasons = await getFailureReasons('fr'); // Default to French
-      setFailureReasons(reasons);
-    } catch (err: any) {
-      console.error('Error loading failure reasons:', err);
-      enqueueSnackbar(
-        t(
-          'orders.failDelivery.loadReasonsError',
-          'Failed to load failure reasons'
-        ),
-        { variant: 'error' }
-      );
-    }
-  };
-
-  const handleConfirm = async () => {
-    if (!selectedReasonId) {
-      enqueueSnackbar(
-        t(
-          'orders.failDelivery.selectReasonRequired',
-          'Please select a failure reason'
-        ),
-        { variant: 'warning' }
-      );
+      setConfirming(false);
+      setError(null);
+      setReimbursed(null);
       return;
     }
+    let active = true;
+    setReasonsLoading(true);
+    setLoadError(false);
+    getFailureReasons(lang)
+      .then((list) => {
+        if (!active) return;
+        setReasons(list);
+        setLoadError(list.filter((r) => r.is_active !== false).length === 0);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      })
+      .finally(() => {
+        if (active) setReasonsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, lang, attempt, getFailureReasons]);
 
-    if (confirmLockRef.current) return;
-    confirmLockRef.current = true;
+  const visibleReasons = deliveryProblemReasons(reasons, order);
+  const selected = visibleReasons.find((r) => r.id === selectedId);
+  const valid = isDeliveryProblemValid(selected, notes);
+  const label = (r: FailureReason) =>
+    deliveryProblemLabel(r, lang, (key) => String(t(key)));
+
+  const handleConfirm = async () => {
+    if (!confirming || !selected || !valid || lock.current) return;
+    lock.current = true;
+    setSubmitting(true);
+    setError(null);
     try {
-      await onConfirm(selectedReasonId, notes.trim() || undefined);
-    } catch (err: any) {
-      // Error handling is done in parent component
+      const result = await onConfirm(selected.id, notes.trim() || undefined);
+      if (result) setReimbursed(result);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error && err.message
+          ? err.message
+          : String(t('agentDeliveryProblem.submitError'))
+      );
     } finally {
-      confirmLockRef.current = false;
+      lock.current = false;
+      setSubmitting(false);
     }
   };
 
+  const cash = isCashAtDeliveryOrder(order);
+  const cashOrder = order as unknown as CashAtDeliveryOrderLike;
+  const amount = cash ? resolveMerchantCashAmount(cashOrder) : 0;
+  const notesLabel = t(
+    selected?.reason_key === 'other'
+      ? 'agentDeliveryProblem.notesRequired'
+      : 'agentDeliveryProblem.notesOptional'
+  );
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog
+      open={open}
+      onClose={busy ? undefined : onClose}
+      maxWidth="sm"
+      fullWidth
+      sx={
+        small
+          ? {
+              '& .MuiDialog-container': { alignItems: 'flex-end' },
+              '& .MuiDialog-paper': {
+                m: 0,
+                width: '100%',
+                maxWidth: '100%',
+                maxHeight: '90%',
+                borderBottomLeftRadius: 0,
+                borderBottomRightRadius: 0,
+              },
+            }
+          : undefined
+      }
+    >
       <DialogTitle>
-        {t('orders.failDelivery.title', 'Mark Delivery as Failed')}
+        {reimbursed
+          ? t('agentDeliveryProblem.reimbursed', {
+              amount: formatCashAmount(
+                reimbursed.amount,
+                reimbursed.currency,
+                lang === 'fr'
+              ),
+            })
+          : t(
+              confirming
+                ? 'agentDeliveryProblem.confirmTitle'
+                : 'agentDeliveryProblem.title'
+            )}
+        <Typography variant="body2" color="text.secondary">
+          #{order.order_number}
+        </Typography>
       </DialogTitle>
       <DialogContent>
-        <Stack spacing={3} sx={{ mt: 1 }}>
-          {/* Order Information */}
-          <Box>
-            <Typography variant="subtitle1" gutterBottom fontWeight="bold">
-              {t('orders.failDelivery.orderInfo', 'Order Information')}
+        {reimbursed ? (
+          <Stack
+            spacing={2}
+            sx={{ mt: 1 }}
+            data-testid="delivery-problem-reimbursed"
+            role="status"
+          >
+            <Typography color="text.secondary">
+              {t('agentDeliveryProblem.completed')}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {t('orders.failDelivery.orderNumber', 'Order #{{orderNumber}}', {
-                orderNumber: order.order_number,
-              })}
-            </Typography>
-          </Box>
-
-          {/* Failure Reason Selection */}
-          <Box>
-            <Typography variant="subtitle1" gutterBottom fontWeight="bold">
-              {t(
-                'orders.failDelivery.selectReason',
-                'Select Failure Reason'
-              )}{' '}
-              <Typography component="span" color="error">
-                *
+            <Typography>{t('agentDeliveryProblem.returnItem')}</Typography>
+          </Stack>
+        ) : !confirming ? (
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Box>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                {t('agentDeliveryProblem.question')}
               </Typography>
-            </Typography>
-            {reasonsLoading ? (
-              <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
-                <CircularProgress size={24} />
-              </Box>
-            ) : failureReasons.length > 0 ? (
-              <FormControl fullWidth>
-                <RadioGroup
-                  value={selectedReasonId}
-                  onChange={(e) => setSelectedReasonId(e.target.value)}
+              {reasonsLoading ? (
+                <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}>
+                  <CircularProgress size={24} />
+                </Box>
+              ) : loadError ? (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button
+                      color="inherit"
+                      onClick={() => setAttempt((n) => n + 1)}
+                    >
+                      {t('agentDeliveryProblem.retry')}
+                    </Button>
+                  }
                 >
-                  {failureReasons.map((reason) => (
+                  {t('agentDeliveryProblem.loadError')}
+                </Alert>
+              ) : (
+                <RadioGroup
+                  aria-label={String(t('agentDeliveryProblem.question'))}
+                  value={selectedId}
+                  onChange={(e) => setSelectedId(e.target.value)}
+                >
+                  {visibleReasons.map((reason) => (
                     <FormControlLabel
                       key={reason.id}
                       value={reason.id}
                       control={<Radio />}
-                      label={reason.reason}
+                      label={label(reason)}
+                      sx={{
+                        m: 0,
+                        mb: 1,
+                        pr: 1,
+                        border: '1px solid',
+                        borderColor:
+                          selectedId === reason.id ? 'primary.main' : 'divider',
+                        borderRadius: 1,
+                      }}
                     />
                   ))}
                 </RadioGroup>
-              </FormControl>
-            ) : (
-              <Alert severity="error">
-                {t(
-                  'orders.failDelivery.noReasonsAvailable',
-                  'No failure reasons available. Please try again later.'
-                )}
-              </Alert>
-            )}
-          </Box>
-
-          {/* Notes Field */}
-          <TextField
-            label={t('orders.failDelivery.notesLabel', 'Additional Notes (Optional)')}
-            multiline
-            rows={3}
-            fullWidth
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={t(
-              'orders.failDelivery.notesPlaceholder',
-              'Add any additional details about why the delivery failed...'
-            )}
-          />
-
-          {/* Info Alert */}
-          <Alert severity="info">
-            <Stack spacing={1}>
-              <Typography variant="body2">
-                {t(
-                  'orders.failDelivery.info',
-                  'This action will mark the delivery as failed. The business will be notified and must resolve the case.'
-                )}
+              )}
+            </Box>
+            {!reasonsLoading && !loadError ? (
+              <TextField
+                label={notesLabel}
+                multiline
+                minRows={2}
+                fullWidth
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                inputProps={{ maxLength: 1000 }}
+              />
+            ) : null}
+          </Stack>
+        ) : (
+          <Stack
+            spacing={2}
+            sx={{ mt: 1 }}
+            data-testid="delivery-problem-confirmation"
+          >
+            <Typography>
+              <strong>{t('agentDeliveryProblem.reason')}</strong>{' '}
+              {selected ? label(selected) : ''}
+            </Typography>
+            {notes.trim() ? (
+              <Typography sx={{ whiteSpace: 'pre-wrap' }}>
+                <strong>{t('agentDeliveryProblem.note')}</strong> {notes.trim()}
               </Typography>
+            ) : null}
+            <Typography color="text.secondary">
+              {t('agentDeliveryProblem.confirmBody')}
+            </Typography>
+            <Alert severity="info">
               <Typography variant="body2">
-                {t(
-                  'orders.failDelivery.returnItemRefund',
-                  'Please return the item to the business. After the business resolves the case, your deposit hold will be released to your account, and you may receive a partial refund of the delivery fee depending on the failure reason.'
-                )}
+                {t('agentDeliveryProblem.returnItem')}
               </Typography>
-            </Stack>
-          </Alert>
-        </Stack>
+              {cash && cashOrder.merchant_cash_paid_at !== null ? (
+                <Typography variant="body2" sx={{ mt: 1 }}>
+                  {cashOrder.merchant_cash_paid_at && amount > 0
+                    ? t('agentDeliveryProblem.reimbursement', {
+                        amount: formatCashAmount(
+                          amount,
+                          order.currency || 'XAF',
+                          lang === 'fr'
+                        ),
+                      })
+                    : t('agentDeliveryProblem.reimbursementGeneric')}
+                </Typography>
+              ) : null}
+            </Alert>
+            {error ? <Alert severity="error">{error}</Alert> : null}
+          </Stack>
+        )}
       </DialogContent>
-      <DialogActions>
-        <Button type="button" onClick={onClose} disabled={loading}>
-          {t('common.cancel', 'Cancel')}
-        </Button>
-        <Button
-          type="button"
-          onClick={handleConfirm}
-          variant="contained"
-          color="error"
-          disabled={loading || !selectedReasonId || reasonsLoading}
-        >
-          {loading
-            ? t('orders.failDelivery.marking', 'Marking as Failed...')
-            : t('orders.failDelivery.confirm', 'Mark as Failed')}
-        </Button>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        {reimbursed ? (
+          <Button type="button" variant="contained" onClick={onClose}>
+            {t('agentDeliveryProblem.done')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              type="button"
+              color="inherit"
+              disabled={busy}
+              onClick={() => {
+                if (confirming) {
+                  setConfirming(false);
+                  setError(null);
+                } else onClose();
+              }}
+            >
+              {t(
+                confirming
+                  ? 'agentDeliveryProblem.back'
+                  : 'agentDeliveryProblem.cancel'
+              )}
+            </Button>
+            <Button
+              type="button"
+              onClick={() =>
+                confirming ? void handleConfirm() : setConfirming(true)
+              }
+              variant="contained"
+              color={confirming ? 'error' : 'primary'}
+              disabled={busy || !valid || reasonsLoading}
+            >
+              {busy ? (
+                <CircularProgress size={20} color="inherit" />
+              ) : (
+                t(
+                  confirming
+                    ? 'agentDeliveryProblem.confirm'
+                    : 'agentDeliveryProblem.continue'
+                )
+              )}
+            </Button>
+          </>
+        )}
       </DialogActions>
     </Dialog>
   );
 };
 
 export default MarkDeliveryAsFailedDialog;
-

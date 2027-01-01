@@ -243,6 +243,7 @@ export interface OrdersResponse {
 
 export interface OrderActionResponse {
   success: boolean;
+  reimbursement?: { amount: number; currency: string };
   order?: Order;
   message: string;
   pay_after_merchant_confirm?: boolean;

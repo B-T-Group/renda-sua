@@ -27,6 +27,8 @@ import {
 import type { AuthorizedBusinessActor } from './authorized-business-actor';
 
 export type OrderStatusUpdateOptions = {
+  /** Dedicated agent fail-delivery endpoint. */
+  agentFailDelivery?: { agentId: string };
   viaCancelEndpoint?: boolean;
   viaSystem?: boolean;
   /** Admin delivery-dispute resolution: allows disputed → complete | failed (system only). */
@@ -443,6 +445,19 @@ export class OrderStatusService {
     }
 
     const previousStatus = order.current_status;
+    if (options?.agentFailDelivery) {
+      if (
+        newStatus !== 'failed' ||
+        previousStatus !== 'out_for_delivery' ||
+        order.assigned_agent_id !== options.agentFailDelivery.agentId ||
+        (order.payment_method === 'cash_at_delivery' && order.cash_collected_at)
+      ) {
+        throw new HttpException(
+          'Order status already changed. Please refresh and try again.',
+          HttpStatus.CONFLICT
+        );
+      }
+    }
     const assignToAgent =
       previousStatus === 'ready_for_pickup' &&
       newStatus === 'assigned_to_agent' &&

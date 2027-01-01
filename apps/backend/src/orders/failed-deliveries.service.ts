@@ -296,6 +296,7 @@ export class FailedDeliveriesService {
             id
             order_number
             current_status
+            payment_method
             total_amount
             base_delivery_fee
             per_km_delivery_fee
@@ -499,6 +500,57 @@ export class FailedDeliveriesService {
     // failed_deliveries (status pending, resolution_type null) -> resolution_type.
     // A same-type retry resumes after the lease; every money leg below is keyed.
     const resumed = await this.claimResolution(failedDelivery, resolutionType);
+
+    if (order.payment_method === 'cash_at_delivery') {
+      // Rendasua covers refusals and no-shows. The agent's advance was recorded
+      // when the delivery failed. Resolving the case moves no wallet money:
+      // cash-at-delivery holds are bookkeeping only.
+      try {
+        const closed = await this.hasuraSystemService.executeMutation<{
+          update_order_holds: { affected_rows: number } | null;
+        }>(
+          `mutation CloseFailedCashDeliveryHold($orderId: uuid!) {
+            update_order_holds(
+              where: {
+                order_id: { _eq: $orderId }
+                status: { _eq: active }
+                order: {
+                  payment_method: { _eq: "cash_at_delivery" }
+                  current_status: { _eq: failed }
+                }
+              }
+              _set: { status: cancelled, client_hold_amount: 0, delivery_fees: 0 }
+            ) { affected_rows }
+          }`,
+          { orderId: order.id }
+        );
+        if (!closed?.update_order_holds) {
+          throw new Error('Could not close order hold for order ' + order.id);
+        }
+        if (!this.isPerishableOrder(order)) {
+          await this.returns?.openReturn({
+            failedDeliveryId: failedDelivery.id,
+            order,
+            fault: resolutionType,
+            clawbackAmount: 0,
+            restoreInventory:
+              resolutionType === 'item_fault' ? (resolution.restore_inventory ?? true) : true,
+          });
+        }
+      } catch (error) {
+        if (!resumed) await this.releaseResolutionClaim(failedDelivery.id, resolutionType);
+        throw error;
+      }
+      await this.completeResolution(failedDelivery.id, resolutionType, {
+        outcome: resolution.outcome,
+        resolved_by: resolvedBy,
+        resolved_at: new Date().toISOString(),
+      });
+      return {
+        success: true,
+        message: 'Failed delivery resolved successfully',
+      };
+    }
 
     let clientFeeShortfall = 0;
     let claimHeld = true;
