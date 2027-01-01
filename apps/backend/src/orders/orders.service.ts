@@ -12188,6 +12188,9 @@ export class OrdersService {
           payment_source
           cash_collected_at
           cash_collected_by_user_id
+          merchant_cash_amount
+          merchant_cash_paid_at
+          merchant_cash_received_at
           payment_timing
           reconciliation_status
           is_cooked_food_pickup
@@ -12933,6 +12936,10 @@ export class OrdersService {
           payment_source
           cash_collected_at
           cash_collected_by_user_id
+          merchant_cash_amount
+          merchant_cash_paid_at
+          merchant_cash_received_at
+          cash_delivery_commission_amount: commission_amount
           payment_timing
           payment_failed_at
           payment_failure_message
@@ -13065,7 +13072,16 @@ export class OrdersService {
     const result = await this.hasuraSystemService.executeQuery(query, {
       orderId,
     });
-    return result.orders_by_pk;
+    const order = result.orders_by_pk;
+    if (order && 'cash_delivery_commission_amount' in order) {
+      // Only Cash at Delivery needs the saved commission here (ledger breakdown).
+      // Other orders keep their existing settlement behavior.
+      const { cash_delivery_commission_amount, ...rest } = order;
+      return isCashAtDeliveryOrder(rest)
+        ? { ...rest, commission_amount: cash_delivery_commission_amount }
+        : rest;
+    }
+    return order;
   }
 
   /**

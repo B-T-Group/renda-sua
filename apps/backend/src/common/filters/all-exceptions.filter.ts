@@ -27,6 +27,7 @@ import {
 } from '../../database/postgres-error.util';
 import { httpExceptionFromMetaError } from '../../meta-marketing/meta-http-error';
 import { getRequestLogContext } from '../request-context-log.util';
+import { withCashAtDeliveryErrorCode } from './cash-at-delivery-error-code';
 import { redactSensitivePath } from '../redact-sensitive-path.util';
 
 @Catch()
@@ -40,7 +41,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
     const status = this.resolveStatus(exception);
-    const body = this.resolveBody(exception, status);
+    const body = withCashAtDeliveryErrorCode(this.resolveBody(exception, status));
     const logCtx = getRequestLogContext();
 
     this.logException(exception, request, status, logCtx);

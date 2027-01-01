@@ -1,3 +1,4 @@
+import { webOrderErrorField } from '../utils/cashAtDeliveryErrors';
 import { useCallback, useState } from 'react';
 import {
   useOrdersApiPrefix,
@@ -212,7 +213,7 @@ export const useBackendOrders = () => {
         return response.data.order;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to create order';
+          webOrderErrorField(err) || err.message || 'Failed to create order';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -245,7 +246,7 @@ export const useBackendOrders = () => {
         return response.data.order;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to update order status';
         setError(errorMessage);
@@ -285,7 +286,7 @@ export const useBackendOrders = () => {
             : undefined;
         const errorMessage =
           err.response?.data?.message ||
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to confirm order';
         setError(errorMessage);
@@ -357,7 +358,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to complete order preparation';
         setError(errorMessage);
@@ -391,7 +392,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to complete order preparation';
         setError(errorMessage);
@@ -423,7 +424,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to cancel order';
+          webOrderErrorField(err) || err.message || 'Failed to cancel order';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -454,7 +455,7 @@ export const useBackendOrders = () => {
       } catch (err: any) {
         const errorMessage =
           err.response?.data?.message ||
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to mark order busy';
         setError(errorMessage);
@@ -486,7 +487,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to refund order';
+          webOrderErrorField(err) || err.message || 'Failed to refund order';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -517,7 +518,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to get order';
+          webOrderErrorField(err) || err.message || 'Failed to get order';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -547,7 +548,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to pick up order';
+          webOrderErrorField(err) || err.message || 'Failed to pick up order';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -579,7 +580,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to pick up orders';
         setError(errorMessage);
@@ -611,7 +612,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to start transit';
+          webOrderErrorField(err) || err.message || 'Failed to start transit';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -643,7 +644,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to start transit for orders';
         setError(errorMessage);
@@ -677,7 +678,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to mark as out for delivery';
         setError(errorMessage);
@@ -712,7 +713,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to mark orders as out for delivery';
         setError(errorMessage);
@@ -744,7 +745,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error || err.message || 'Failed to deliver order';
+          webOrderErrorField(err) || err.message || 'Failed to deliver order';
         setError(errorMessage);
         throw new Error(errorMessage);
       }
@@ -776,7 +777,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to deliver orders';
         setError(errorMessage);
@@ -810,7 +811,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to mark delivery as failed';
         setError(errorMessage);
@@ -843,7 +844,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to complete pickup';
         setError(errorMessage);
@@ -875,7 +876,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to complete order';
         setError(errorMessage);
@@ -913,7 +914,7 @@ export const useBackendOrders = () => {
         return response.data;
       } catch (err: any) {
         const errorMessage =
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to switch order to store pickup';
         setError(errorMessage);
@@ -948,7 +949,7 @@ export const useBackendOrders = () => {
       } catch (err: any) {
         const errorMessage =
           err.response?.data?.message ||
-          err.response?.data?.error ||
+          webOrderErrorField(err) ||
           err.message ||
           'Failed to send ready reminder';
         setError(errorMessage);
