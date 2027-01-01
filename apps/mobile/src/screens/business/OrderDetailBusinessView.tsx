@@ -24,6 +24,8 @@ import { PickupNoshowSheet } from '../../components/business/PickupNoshowSheet';
 import { FirstOrderJourneyCard } from '../../components/business/FirstOrderJourneyCard';
 import { SectionCard } from '../../components/common/SectionCard';
 import { ContactCard } from '../../components/orders/shared/ContactCard';
+import { AssignedAgentCard } from '../../components/orders/shared/AssignedAgentCard';
+import { visibleAgentCard } from '../../utils/assignedAgentCard';
 import { InfoRow } from '../../components/common/InfoRow';
 import { OrderPhaseBanner } from '../../components/orders/OrderPhaseBanner';
 import { BusinessOrderTableSection } from '../../components/business/BusinessOrderTableSection';
@@ -39,7 +41,6 @@ import { useFailedDeliveryReturn } from '../../hooks/useFailedDeliveryReturn';
 import { SellerReturnSection } from '../../components/failedReturn/SellerReturnSection';
 import { orderMayHaveReturn } from '../../utils/failedDeliveryReturn';
 import {
-  businessOrderAgentLabel,
   isStorePickupOrder,
 } from '../../utils/businessOrderListDisplay';
 import { isCarrierShipping } from '../../utils/fulfillmentMethod';
@@ -156,9 +157,7 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
   const clientPhone = order.client?.user?.phone_number;
   const clientEmail = order.client?.user?.email?.trim() || null;
   const recipient = recipientContact(order);
-  const agentLabel = businessOrderAgentLabel(order);
-  const agentPhone = order.assigned_agent?.user?.phone_number;
-  const agentEmail = order.assigned_agent?.user?.email?.trim() || null;
+  const hasAgentCard = !!visibleAgentCard(order);
   const isPickup = isStorePickupOrder(order);
   const eatIn = isEatInOrder(order);
   const isShipping = isCarrierShipping(order.fulfillment_method);
@@ -197,6 +196,19 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         <CashAtDeliveryMerchantCard order={order as any} onUpdated={() => { void refetch(); }} />
         <OrderArrivedBanner order={order} />
         <BusinessOrderHeroCard order={order} locale={locale} onRefetch={() => void refetch()} />
+        {hasAgentCard ? (
+          <AssignedAgentCard
+            order={order}
+            viewer="business"
+            marginBottom={spacing.sm}
+            onMessage={() =>
+              navigation.navigate('OrderMessages', {
+                orderId,
+                highlightMessageId: route.params.highlightMessageId,
+              })
+            }
+          />
+        ) : null}
         <BusinessOrderTimingCard order={order} locale={locale} />
 
         <BusinessCashPickupBanner
@@ -389,7 +401,8 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
               />
             ) : null}
 
-            {!isPickup && !isShipping ? (
+            {!isPickup && !isShipping && !hasAgentCard && !order.assigned_agent_id &&
+            ['pending_payment', 'pending', 'confirmed', 'preparing', 'ready_for_pickup'].includes(order.current_status) ? (
               <SectionCard
                 title={t('business.orders.card.agent', 'Agent')}
                 style={{ marginBottom: spacing.xs }}
@@ -397,24 +410,8 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
                 <InfoRow
                   icon="account-tie-outline"
                   label={t('common.name', 'Name')}
-                  value={agentLabel ?? t('business.orders.card.unassignedAgent', 'Not assigned yet')}
+                  value={t('business.orders.card.unassignedAgent', 'Not assigned yet')}
                 />
-                {agentEmail ? (
-                  <ContactLinkRow
-                    icon="email-outline"
-                    value={agentEmail}
-                    href={`mailto:${agentEmail}`}
-                    color={colors.primary.main}
-                  />
-                ) : null}
-                {agentPhone ? (
-                  <ContactLinkRow
-                    icon="phone"
-                    value={agentPhone}
-                    href={`tel:${agentPhone}`}
-                    color={colors.primary.main}
-                  />
-                ) : null}
               </SectionCard>
             ) : null}
           </>

@@ -148,17 +148,6 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
             contact={vm.contacts.business}
           />
         </Grid>
-        {vm.contacts.agent ? (
-          <Grid size={{ xs: 12, md: 6 }}>
-            <ContactCard
-              title={t(
-                'orders.client.actions.contactAgent',
-                'Contact delivery agent'
-              )}
-              contact={vm.contacts.agent}
-            />
-          </Grid>
-        ) : null}
       </Grid>
 
       <Stack spacing={2}>

@@ -49,9 +49,16 @@ interface Props {
   };
   role: OrderPhaseRole;
   action?: React.ReactNode;
+  /** Render inside the assigned-agent card without a second frame. */
+  embedded?: boolean;
 }
 
-export const OrderPhaseBanner: React.FC<Props> = ({ order, role, action }) => {
+export const OrderPhaseBanner: React.FC<Props> = ({
+  order,
+  role,
+  action,
+  embedded = false,
+}) => {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const info = resolveOrderPhase(orderToPhaseInput(order), role);
@@ -75,14 +82,18 @@ export const OrderPhaseBanner: React.FC<Props> = ({ order, role, action }) => {
   return (
     <Stack
       spacing={1.5}
-      sx={{
-        p: 2,
-        mb: 2,
-        borderRadius: 2,
-        border: 1,
-        borderColor: alpha(theme.palette.info.main, 0.35),
-        bgcolor: alpha(theme.palette.info.main, 0.08),
-      }}
+      sx={
+        embedded
+          ? { pt: 2, borderTop: 1, borderColor: 'divider' }
+          : {
+              p: 2,
+              mb: 2,
+              borderRadius: 2,
+              border: 1,
+              borderColor: alpha(theme.palette.info.main, 0.35),
+              bgcolor: alpha(theme.palette.info.main, 0.08),
+            }
+      }
     >
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
         <Chip

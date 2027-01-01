@@ -1,4 +1,25 @@
 {
+  "assignedAgentCard": {
+    "label": "Delivery agent",
+    "fallbackName": "Your delivery agent",
+    "photo": "Photo of {{name}}",
+    "verified": "Verified",
+    "ratingA11y": "Rating {{rating}} out of 5. Number of ratings: {{count}}",
+    "call": "Call",
+    "callA11y": "Call {{name}}",
+    "message": "Message",
+    "messageA11y": "Send a message about this order",
+    "callFailedTitle": "Unable to start the call",
+    "callFailed": "Send a message to your delivery agent instead.",
+    "status": {
+      "atStore": "At the store collecting the order",
+      "toStore": "On the way to the store",
+      "businessInTransit": "Picked up the order and delivering it",
+      "inTransit": "Picked up your order and on the way to you",
+      "businessArriving": "Out for delivery",
+      "arriving": "Out for delivery and arriving soon"
+    }
+  },
   "checkoutInlinePhone": {
     "title": "Mobile Money phone number",
     "help": "Enter the number that will receive the payment request. It will be saved for your next orders. No SMS code is required.",

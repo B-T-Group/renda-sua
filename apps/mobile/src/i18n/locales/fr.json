@@ -1,4 +1,25 @@
 {
+  "assignedAgentCard": {
+    "label": "Livreur",
+    "fallbackName": "Votre livreur",
+    "photo": "Photo de {{name}}",
+    "verified": "Vérifié",
+    "ratingA11y": "Note de {{rating}} sur 5. Nombre d’avis : {{count}}",
+    "call": "Appeler",
+    "callA11y": "Appeler {{name}}",
+    "message": "Message",
+    "messageA11y": "Envoyer un message concernant cette commande",
+    "callFailedTitle": "Impossible de lancer l’appel",
+    "callFailed": "Envoyez plutôt un message à votre livreur.",
+    "status": {
+      "atStore": "Sur place pour récupérer la commande",
+      "toStore": "En route vers le magasin",
+      "businessInTransit": "A récupéré la commande et la livre",
+      "inTransit": "A récupéré votre commande et se dirige vers vous",
+      "businessArriving": "En cours de livraison",
+      "arriving": "En cours de livraison, arrivée imminente"
+    }
+  },
   "checkoutPaymentChoices": {
     "unifiedDelivery": "Paiement à la livraison",
     "unifiedDeliveryDesc": "Payez le livreur en espèces ou par Mobile Money à la livraison.",

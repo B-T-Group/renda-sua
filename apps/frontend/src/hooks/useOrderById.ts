@@ -6,6 +6,9 @@ import {
 import { useApiClient } from './useApiClient';
 
 export interface OrderData {
+  agent_arrived_pickup_at?: string | null;
+  /** Server-filtered details of the current agent during an active delivery. */
+  agent_card?: import('../utils/assignedAgentCard').OrderAgentCard | null;
   id: string;
   order_number: string;
   client_id: string;

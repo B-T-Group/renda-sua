@@ -6,12 +6,19 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { OrderJourneyIllustration } from '../illustrations/OrderJourneyIllustrations';
 import type { Order } from '../../types/agent';
 import { isStorePickupOrder } from '../../utils/businessOrderListDisplay';
-import { getClientOrderJourney, type JourneyTone } from '../../utils/clientOrderJourney';
+import {
+  getClientOrderJourney,
+  type JourneyTone,
+} from '../../utils/clientOrderJourney';
 import { PickupStoreLocator } from './PickupStoreLocator';
+import { AssignedAgentCard } from '../orders/shared/AssignedAgentCard';
+import { visibleAgentCard } from '../../utils/assignedAgentCard';
 
 export interface ClientOrderJourneyCardProps {
   order: Order;
   variant: 'compact' | 'full';
+  /** Order detail only: merge the journey into the assigned agent's card. */
+  onMessageAgent?: () => void;
 }
 
 function toneColor(
@@ -24,6 +31,7 @@ function toneColor(
 export function ClientOrderJourneyCard({
   order,
   variant,
+  onMessageAgent,
 }: ClientOrderJourneyCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
@@ -92,6 +100,39 @@ export function ClientOrderJourneyCard({
     );
   }
 
+  if (onMessageAgent && visibleAgentCard(order)) {
+    return (
+      <AssignedAgentCard
+        order={order}
+        viewer="client"
+        onMessage={onMessageAgent}
+      >
+        <Text
+          variant="titleSmall"
+          style={{ color: colors.text.primary, fontWeight: '700' }}
+        >
+          {title}
+        </Text>
+        <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
+          {now}
+        </Text>
+        {next ? (
+          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+            {next}
+          </Text>
+        ) : null}
+        {journey.showPinHint ? (
+          <Text variant="labelSmall" style={{ color: colors.warning.dark }}>
+            {t(
+              'client.orderJourney.pinHint',
+              'Confirm receipt in the app when your order arrives.'
+            )}
+          </Text>
+        ) : null}
+      </AssignedAgentCard>
+    );
+  }
+
   return (
     <View
       style={[
@@ -120,7 +161,11 @@ export function ClientOrderJourneyCard({
       </Text>
       <Text
         variant="bodyMedium"
-        style={{ color: colors.text.primary, textAlign: 'center', marginTop: 6 }}
+        style={{
+          color: colors.text.primary,
+          textAlign: 'center',
+          marginTop: 6,
+        }}
       >
         {now}
       </Text>
@@ -153,7 +198,10 @@ export function ClientOrderJourneyCard({
             marginTop: spacing.sm,
           }}
         >
-          {t('client.orderJourney.pinHint', 'Confirm receipt in the app when your order arrives.')}
+          {t(
+            'client.orderJourney.pinHint',
+            'Confirm receipt in the app when your order arrives.'
+          )}
         </Text>
       ) : null}
     </View>
