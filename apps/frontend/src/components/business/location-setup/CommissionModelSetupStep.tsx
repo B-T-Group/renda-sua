@@ -1,11 +1,5 @@
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
-import {
-  Box,
-  Button,
-  Paper,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Box, Button, Paper, Stack, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -162,7 +156,6 @@ export const CommissionModelSetupStep: React.FC<
         isRestaurant={isRestaurant}
         currency={pricing.currency}
         testIdPrefix="commission-setup"
-        includedBadge={t('locationSetup.commissionModel.recommended', 'Recommended')}
       />
 
       <Typography variant="caption" color="text.secondary">

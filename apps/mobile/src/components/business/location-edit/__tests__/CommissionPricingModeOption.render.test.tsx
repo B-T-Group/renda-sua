@@ -1,5 +1,10 @@
 import React from 'react';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { renderWithProviders } from '../../../../__tests__/test-utils';
 import { ThemeProvider } from '../../../../contexts/ThemeContext';
 import { CommissionPricingModeOption } from '../CommissionPricingModeOption';
@@ -55,4 +60,35 @@ describe('CommissionPricingModeOption', () => {
       expect(onSave).toHaveBeenCalledWith('included_in_price');
     });
   });
+  it.each(['added_to_price', 'included_in_price'] as const)(
+    'marks commission included as recommended and preserves saved mode %s',
+    async (mode) => {
+      const onSave = jest.fn();
+      await wrap(
+        <CommissionPricingModeOption
+          mode={mode}
+          canEdit={true}
+          saving={false}
+          currency="XAF"
+          onSave={onSave}
+        />
+      );
+      const included = within(screen.getByTestId('commission-mode-included'));
+      const added = within(screen.getByTestId('commission-mode-added'));
+      expect(included.getByText(/^(Recommended|Recommandé)$/)).toBeTruthy();
+      expect(added.queryByText(/^(Recommended|Recommandé)$/)).toBeNull();
+      expect(
+        included.getByTestId('commission-included-recommended-reason')
+      ).toBeTruthy();
+      expect(
+        screen.getByTestId(
+          mode === 'added_to_price'
+            ? 'commission-mode-added'
+            : 'commission-mode-included'
+        ).props.accessibilityState.checked
+      ).toBe(true);
+      expect(screen.queryByTestId('commission-mode-save')).toBeNull();
+      expect(onSave).not.toHaveBeenCalled();
+    }
+  );
 });

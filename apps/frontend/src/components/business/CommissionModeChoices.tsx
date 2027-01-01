@@ -39,7 +39,6 @@ interface Props extends CommissionLocationProps {
   onChange: (mode: CommissionPricingMode) => void;
   disabled?: boolean;
   testIdPrefix: 'commission-setup' | 'commission-mode';
-  includedBadge?: string;
 }
 
 export function CommissionModeChoices({
@@ -47,12 +46,19 @@ export function CommissionModeChoices({
   onChange,
   disabled = false,
   testIdPrefix,
-  includedBadge,
   ...location
 }: Props) {
   const { t, i18n } = useTranslation();
   const fr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const pricing = useCommissionLocationPricing(location);
+  const recommended = t(
+    'business.locations.commissionMode.recommended',
+    'Recommended'
+  );
+  const recommendedReason = t(
+    'business.locations.commissionMode.includedRecommendedReason',
+    'Simple prices for your customers'
+  );
   const options: Array<{ mode: CommissionPricingMode; label: string }> = [
     {
       mode: 'added_to_price',
@@ -108,24 +114,44 @@ export function CommissionModeChoices({
                 }}
                 inputProps={
                   {
-                    'aria-label': label,
+                    'aria-label':
+                      mode === 'included_in_price'
+                        ? label + ', ' + recommended
+                        : label,
                     'data-testid': `${testIdPrefix}-radio-${mode}`,
                   } as React.InputHTMLAttributes<HTMLInputElement>
                 }
                 sx={{ p: 0.5 }}
               />
-              <Typography variant="subtitle2" sx={{ fontWeight: 700, flex: 1 }}>
-                {label}
-              </Typography>
-              {mode === 'included_in_price' && includedBadge ? (
-                <Chip
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                  label={includedBadge}
-                />
-              ) : null}
+              <Box
+                sx={{
+                  flex: 1,
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1,
+                }}
+              >
+                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                  {label}
+                </Typography>
+                {mode === 'included_in_price' ? (
+                  <Chip
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                    label={recommended}
+                    data-testid={testIdPrefix + '-recommended-badge'}
+                  />
+                ) : null}
+              </Box>
             </Stack>
+            {mode === 'included_in_price' ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                {recommendedReason}
+              </Typography>
+            ) : null}
             {example ? (
               <Box>
                 <Typography

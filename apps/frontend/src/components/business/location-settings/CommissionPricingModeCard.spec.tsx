@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 import type { BusinessLocation } from '../../../hooks/useBusinessLocations';
 import CommissionPricingModeCard from './CommissionPricingModeCard';
@@ -7,7 +13,11 @@ const mockEnqueueSnackbar = jest.fn();
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultValueOrOpts?: unknown, maybeOpts?: Record<string, unknown>) => {
+    t: (
+      key: string,
+      defaultValueOrOpts?: unknown,
+      maybeOpts?: Record<string, unknown>
+    ) => {
       const template =
         typeof defaultValueOrOpts === 'string' ? defaultValueOrOpts : key;
       const opts =
@@ -15,7 +25,9 @@ jest.mock('react-i18next', () => ({
           ? (defaultValueOrOpts as Record<string, unknown>)
           : maybeOpts;
       if (!opts) return template;
-      return template.replace(/\{\{(\w+)\}\}/g, (_, k) => String(opts[k] ?? ''));
+      return template.replace(/\{\{(\w+)\}\}/g, (_, k) =>
+        String(opts[k] ?? '')
+      );
     },
     i18n: { language: 'en' },
   }),
@@ -38,7 +50,9 @@ jest.mock('../../../hooks/usePublicBusinessPricing', () => ({
   }),
 }));
 
-function makeLocation(overrides: Partial<BusinessLocation> = {}): BusinessLocation {
+function makeLocation(
+  overrides: Partial<BusinessLocation> = {}
+): BusinessLocation {
   return {
     id: 'loc-1',
     name: 'Akwa',
@@ -78,11 +92,15 @@ describe('CommissionPricingModeCard', () => {
     const saveBtn = screen.getByTestId('commission-mode-save-btn');
     expect(saveBtn).toBeDisabled();
 
-    fireEvent.click(screen.getByTestId('commission-mode-option-included_in_price'));
+    fireEvent.click(
+      screen.getByTestId('commission-mode-option-included_in_price')
+    );
     expect(saveBtn).toBeEnabled();
 
     fireEvent.click(saveBtn);
-    expect(screen.getByTestId('commission-mode-confirm-dialog')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('commission-mode-confirm-dialog')
+    ).toBeInTheDocument();
     expect(updateLocation).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId('commission-mode-confirm-btn'));
@@ -101,23 +119,28 @@ describe('CommissionPricingModeCard', () => {
     ['CM', false, 'The client sees 10,700 FCFA.'],
     ['CM', true, 'The client sees 10,500 FCFA.'],
     ['CA', false, 'The client sees 112 CAD.'],
-  ])('shows the example for country %s and restaurant %s', (country, restaurant, text) => {
-    const base = makeLocation();
-    render(
-      <CommissionPricingModeCard
-        location={{
-          ...base,
-          address: { ...base.address, country: country as string },
-          is_restaurant: restaurant as boolean,
-        }}
-        isOwnBusiness
-        updateLocation={jest.fn()}
-      />
-    );
-    expect(
-      screen.getByTestId('commission-example-added_to_price').textContent?.replace(/\u00a0/g, ' ')
-    ).toContain(text);
-  });
+  ])(
+    'shows the example for country %s and restaurant %s',
+    (country, restaurant, text) => {
+      const base = makeLocation();
+      render(
+        <CommissionPricingModeCard
+          location={{
+            ...base,
+            address: { ...base.address, country: country as string },
+            is_restaurant: restaurant as boolean,
+          }}
+          isOwnBusiness
+          updateLocation={jest.fn()}
+        />
+      );
+      expect(
+        screen
+          .getByTestId('commission-example-added_to_price')
+          .textContent?.replace(/\u00a0/g, ' ')
+      ).toContain(text);
+    }
+  );
 
   it('is read-only for non-owners (delegates/managers) with no save button', () => {
     const updateLocation = jest.fn();
@@ -129,15 +152,25 @@ describe('CommissionPricingModeCard', () => {
       />
     );
 
-    expect(screen.getByTestId('commission-mode-owner-only')).toBeInTheDocument();
-    expect(screen.queryByTestId('commission-mode-save-btn')).not.toBeInTheDocument();
-    expect(screen.getByTestId('commission-mode-radio-included_in_price')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('commission-mode-option-included_in_price'));
+    expect(
+      screen.getByTestId('commission-mode-owner-only')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('commission-mode-save-btn')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId('commission-mode-radio-included_in_price')
+    ).toBeDisabled();
+    fireEvent.click(
+      screen.getByTestId('commission-mode-option-included_in_price')
+    );
     expect(updateLocation).not.toHaveBeenCalled();
   });
 
   it('shows owner-only error and reverts selection on 403', async () => {
-    const updateLocation = jest.fn().mockRejectedValue({ response: { status: 403 } });
+    const updateLocation = jest
+      .fn()
+      .mockRejectedValue({ response: { status: 403 } });
     render(
       <CommissionPricingModeCard
         location={makeLocation({ commission_pricing_mode: 'added_to_price' })}
@@ -146,15 +179,47 @@ describe('CommissionPricingModeCard', () => {
       />
     );
 
-    fireEvent.click(screen.getByTestId('commission-mode-option-included_in_price'));
+    fireEvent.click(
+      screen.getByTestId('commission-mode-option-included_in_price')
+    );
     fireEvent.click(screen.getByTestId('commission-mode-save-btn'));
     fireEvent.click(screen.getByTestId('commission-mode-confirm-btn'));
 
     await waitFor(() =>
       expect(
-        screen.getByText('Only the business owner can change the commission pricing model.')
+        screen.getByText(
+          'Only the business owner can change the commission pricing model.'
+        )
       ).toBeInTheDocument()
     );
-    expect(screen.getByTestId('commission-mode-radio-added_to_price')).toBeChecked();
+    expect(
+      screen.getByTestId('commission-mode-radio-added_to_price')
+    ).toBeChecked();
   });
+  it.each(['added_to_price', 'included_in_price'] as const)(
+    'marks commission included as recommended and preserves saved mode %s',
+    (mode) => {
+      const updateLocation = jest.fn();
+      render(
+        <CommissionPricingModeCard
+          location={makeLocation({ commission_pricing_mode: mode })}
+          isOwnBusiness
+          updateLocation={updateLocation}
+        />
+      );
+      const included = screen.getByTestId(
+        'commission-mode-option-included_in_price'
+      );
+      const added = screen.getByTestId('commission-mode-option-added_to_price');
+      expect(within(included).getByText('Recommended')).toBeInTheDocument();
+      expect(within(added).queryByText('Recommended')).not.toBeInTheDocument();
+      expect(
+        within(included).getByText('Simple prices for your customers')
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Default')).not.toBeInTheDocument();
+      expect(screen.getByTestId('commission-mode-radio-' + mode)).toBeChecked();
+      expect(screen.getByTestId('commission-mode-save-btn')).toBeDisabled();
+      expect(updateLocation).not.toHaveBeenCalled();
+    }
+  );
 });

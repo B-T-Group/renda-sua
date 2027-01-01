@@ -53,7 +53,9 @@ export function CommissionPricingModeOption({
   });
   const current = normalizeCommissionPricingMode(mode);
   const [selected, setSelected] = useState<CommissionPricingMode>(current);
-  const [confirmMode, setConfirmMode] = useState<CommissionPricingMode | null>(null);
+  const [confirmMode, setConfirmMode] = useState<CommissionPricingMode | null>(
+    null
+  );
 
   React.useEffect(() => {
     setSelected(current);
@@ -96,7 +98,10 @@ export function CommissionPricingModeOption({
     return (
       <View style={cardStyle} testID="commission-pricing-mode-readonly">
         <Text style={[styles.heading, { color: colors.text.primary }]}>
-          {t('business.locations.commissionMode.title', 'Commission pricing model')}
+          {t(
+            'business.locations.commissionMode.title',
+            'Commission pricing model'
+          )}
         </Text>
         <View
           style={[
@@ -128,7 +133,10 @@ export function CommissionPricingModeOption({
   return (
     <View style={cardStyle} testID="commission-pricing-mode-card">
       <Text style={[styles.heading, { color: colors.text.primary }]}>
-        {t('business.locations.commissionMode.title', 'Commission pricing model')}
+        {t(
+          'business.locations.commissionMode.title',
+          'Commission pricing model'
+        )}
       </Text>
       {rate != null ? (
         <Text
@@ -151,10 +159,6 @@ export function CommissionPricingModeOption({
           isRestaurant={isRestaurant}
           commissionPercent={rate}
           disabled={saving}
-          includedBadge={t(
-            'business.locations.commissionMode.defaultBadge',
-            'Default'
-          )}
           testIDs={{
             added_to_price: 'commission-mode-added',
             included_in_price: 'commission-mode-included',
