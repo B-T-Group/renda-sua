@@ -140,6 +140,7 @@ export default ({ config }: { config: Record<string, unknown> }) => {
         },
       ],
       './plugins/withFirebaseAndroidInit.js',
+      './plugins/withNotificationServiceExtension.js',
       // Meta SDK (AEM / iOS 14.5+ ad deep links). Client token comes from
       // FACEBOOK_CLIENT_TOKEN / EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN; safe when unset.
       ['react-native-fbsdk-next', buildMetaSdkPluginProps()],
