@@ -52,6 +52,12 @@ import BusinessOrderActions from '../orders/business/BusinessOrderActions';
 import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
+import { ClientPayNowAction } from '../orders/ClientPayNowAction';
+import {
+  isAwaitingDeferredPayment,
+  isDeferredPaymentOrder,
+} from '../../utils/deferredPayment';
+import { canClientPayDoorstep } from '../../utils/doorstepPayment';
 import { AssignedAgentCard } from '../orders/AssignedAgentCard';
 import { visibleAgentCard } from '../../utils/assignedAgentCard';
 import { OrderTableSection } from '../orders/OrderTableSection';
@@ -332,7 +338,15 @@ const ManageOrderPageContent: React.FC = () => {
     !eligibility.canRateAgent &&
     !eligibility.canRateClient;
   const phaseBannerAction =
-    persona === 'client' && showPayCta ? (
+    persona === 'client' &&
+    (isAwaitingDeferredPayment(order) || canClientPayDoorstep(order)) ? (
+
+      <ClientPayNowAction key={order.id} order={order} onRefetch={refetch} />
+    ) : persona === 'client' &&
+      isDeferredPaymentOrder(order) &&
+      showPayCta &&
+      order.current_status !== 'pending_payment' ? null : persona ===
+        'client' && showPayCta ? (
       <Button variant="contained" fullWidth onClick={handlePrimaryPhaseAction}>
         {t(primaryLabelKey, primaryLabelDefault)}
       </Button>

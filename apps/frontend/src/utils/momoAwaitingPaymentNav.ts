@@ -9,6 +9,10 @@ export type MobileMoneyAwaitingPaymentState = {
   confirmationState?: Record<string, unknown>;
   /** Local claim-hold payment id when source is claim. */
   claimTransactionId?: string;
+  deferredPayment?: boolean;
+  doorstepPayment?: boolean;
+  doorstepCustomPhone?: boolean;
+  phoneMasked?: string;
 };
 
 export function momoAwaitingStorageKey(orderIds: string[]): string {
@@ -76,6 +80,11 @@ export function buildMomoAwaitingPaymentTo(
   if (state.claimTransactionId) {
     params.set('claimTransactionId', state.claimTransactionId);
   }
+  if (state.deferredPayment) params.set('deferred', '1');
+  if (state.doorstepPayment) params.set('doorstep', '1');
+  if (state.doorstepPayment && state.doorstepCustomPhone)
+    params.set('doorstepCustomPhone', '1');
+  if (state.phoneMasked) params.set('phoneMasked', state.phoneMasked);
   return {
     pathname: '/orders/awaiting-payment',
     search: `?${params.toString()}`,
@@ -99,9 +108,30 @@ export function parseMomoAwaitingPaymentParams(
     : locationState?.orderNumbers;
   const confirmationState =
     locationState?.confirmationState || readMomoAwaitingConfirmation(orderIds);
+  const deferredPayment =
+    query.get('deferred') === '1' || locationState?.deferredPayment === true;
   const claimTransactionId =
-    query.get('claimTransactionId')?.trim() || locationState?.claimTransactionId;
-  return { orderIds, phoneE164, source, orderNumbers, confirmationState, claimTransactionId };
+    query.get('claimTransactionId')?.trim() ||
+    locationState?.claimTransactionId;
+  return {
+    orderIds,
+    phoneE164,
+    source,
+    orderNumbers,
+    confirmationState,
+    claimTransactionId,
+    ...(deferredPayment ? { deferredPayment: true } : {}),
+    ...(query.get('doorstep') === '1' || locationState?.doorstepPayment
+      ? { doorstepPayment: true }
+      : {}),
+    ...(query.get('doorstepCustomPhone') === '1' ||
+    locationState?.doorstepCustomPhone === true
+      ? { doorstepCustomPhone: true }
+      : {}),
+    ...(query.get('phoneMasked') || locationState?.phoneMasked
+      ? { phoneMasked: query.get('phoneMasked') || locationState?.phoneMasked }
+      : {}),
+  };
 }
 
 export function buildClaimAwaitingPaymentTo(input: {

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useTranslation } from 'react-i18next';
+import { doorstepPendingAgentCopy } from '../../utils/doorstepPayment';
 
 import {
   type CashAtDeliveryOrderLike,
@@ -17,8 +18,19 @@ export interface CashAtDeliveryAgentCardProps {
   onUpdated?: () => void | Promise<void>;
 }
 
-export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = ({ order }) => {
+export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = ({ order, onUpdated }) => {
   const { i18n } = useTranslation();
+  const pendingMobile = Boolean((order as any).cash_delivery_pending_mobile_payment);
+  const refresh = React.useRef(onUpdated);
+  refresh.current = onUpdated;
+  // A declined or expired request does not change the order, so refresh while waiting.
+  React.useEffect(() => {
+    if (!pendingMobile) return;
+    const id = setInterval(() => {
+      void refresh.current?.();
+    }, 10000);
+    return () => clearInterval(id);
+  }, [pendingMobile]);
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
   if (!isCashAtDeliveryOrder(order)) return null;
 
@@ -45,6 +57,21 @@ export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = (
           </View>
         ) : null}
         <Text style={styles.desc}>{pickupCopy.description}</Text>
+      </View>
+    );
+  }
+
+  const pendingCopy = doorstepPendingAgentCopy(order as any, i18n.language);
+  if (pendingCopy) {
+    return (
+      <View style={styles.cardPickup} testID="agent-cash-delivery-mobile-pending" accessibilityLiveRegion="polite">
+        <View style={[styles.headerRow, styles.headerPickup]}>
+          <Ionicons name="phone-portrait-outline" size={22} color="#B45309" />
+          <Text style={styles.titlePickup}>
+            {isFr ? 'Paiement Mobile Money en attente' : 'Mobile Money payment pending'}
+          </Text>
+        </View>
+        <Text style={styles.desc}>{pendingCopy}</Text>
       </View>
     );
   }
