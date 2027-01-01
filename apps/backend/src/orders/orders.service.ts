@@ -14414,6 +14414,7 @@ export class OrdersService {
     }
 
     // The settlement is committed. Side effects must not make the provider retry it.
+    await this.runCashDeliverySettlementSideEffects(order);
     try {
       this.emitOrderPaid(order.id);
     } catch (error: any) {
@@ -14593,7 +14594,7 @@ export class OrdersService {
   async completeAfterClientConfirmation(
     orderId: string,
     historyMessage: string,
-    changedByType: string = 'system',
+    changedByType = 'system',
     opts: { fromDisputed?: boolean; changedByUserId?: string | null } = {}
   ): Promise<{ alreadyComplete: boolean; order: Orders | null }> {
     const order = await this.getOrderDetails(orderId);
@@ -14725,7 +14726,7 @@ export class OrdersService {
     status: string,
     notes: string,
     changedByUserId?: string | null,
-    changedByType: string = 'system'
+    changedByType = 'system'
   ): Promise<void> {
     await this.createStatusHistoryEntry(
       orderId,
@@ -21297,6 +21298,74 @@ export class OrdersService {
   }
 
   /**
+   * Post-settlement steps shared by cash and doorstep Mobile Money completion.
+   * Runs only for a newly settled order, so replays do not retroactively pay
+   * historical orders. Each step is independent; failures are alerted.
+   */
+  private async runCashDeliverySettlementSideEffects(order: {
+    id: string;
+  }): Promise<void> {
+    const steps: Array<[string, () => Promise<unknown>]> = [
+      [
+        'partner payout',
+        () =>
+          this.commissionsService.distributeCashDeliveryPartnerCommissions(
+            order.id
+          ),
+      ],
+      [
+        'referral commission',
+        () =>
+          this.commissionsService.accruePortfolioForCompletedOrder(order.id),
+      ],
+      ['hold closure', () => this.closeCashDeliveryHold(order.id)],
+    ];
+    for (const [name, step] of steps) {
+      try {
+        await step();
+      } catch (error: any) {
+        reportMoneyAnomaly(
+          this.logger,
+          'cash_delivery_settlement_failed',
+          'Cash at Delivery ' +
+            name +
+            ' failed for order ' +
+            order.id +
+            ': ' +
+            String(error?.message ?? error),
+          { orderId: order.id, step: name }
+        );
+      }
+    }
+  }
+
+  /** Close the bookkeeping hold without moving wallet funds. */
+  private async closeCashDeliveryHold(orderId: string): Promise<void> {
+    const now = new Date().toISOString();
+    const result = await this.hasuraSystemService.executeMutation<{
+      update_order_holds: { affected_rows: number } | null;
+    }>(
+      'mutation CloseCashDeliveryHold($orderId: uuid!, $set: order_holds_set_input!) { ' +
+        'update_order_holds(where: { order_id: { _eq: $orderId }, status: { _eq: active }, ' +
+        'order: { payment_method: { _eq: "cash_at_delivery" }, current_status: { _eq: complete }, ' +
+        'payment_status: { _eq: "paid" } } }, _set: $set) { affected_rows } }',
+      {
+        orderId,
+        set: {
+          status: 'completed',
+          item_settlement_completed_at: now,
+          delivery_settlement_completed_at: now,
+          client_hold_amount: 0,
+          delivery_fees: 0,
+        },
+      }
+    );
+    if (!result?.update_order_holds) {
+      throw new Error('Could not close order hold for order ' + orderId);
+    }
+  }
+
+  /**
    * Cash at Delivery completion step (agent): assigned internal agent confirms
    * collecting the full cash total (Y) from the client at delivery, marks the order
    * complete, skips all wallet payouts (no double payout), and records Rendasua's
@@ -21445,6 +21514,10 @@ export class OrdersService {
         recordedByUserId: user.id,
         notes,
       });
+    }
+
+    if (!lostCompletionRace) {
+      await this.runCashDeliverySettlementSideEffects(order);
     }
 
     if (lostCompletionRace) {
