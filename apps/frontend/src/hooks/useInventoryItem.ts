@@ -98,6 +98,8 @@ export interface InventoryItem {
     item_variants?: ItemVariant[];
   };
   food_availability?: FoodAvailability | null;
+  /** Item detail only: what the item's store offers. */
+  store_fulfillment?: { delivery: boolean; pickup: boolean; eat_in: boolean } | null;
   business_location: {
     id: string;
     business_id: string;
