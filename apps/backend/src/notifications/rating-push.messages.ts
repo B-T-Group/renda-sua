@@ -99,3 +99,21 @@ export function buildRatePromptPushMessage(params: {
     body: `Rate the items from order ${orderRef}`,
   };
 }
+
+/** Notice sent to the client when the delivery agent rates them. Never includes the agent's comment. */
+export function buildAgentRatedClientMessage(params: {
+  orderNumber: string;
+  preferredLanguage?: string | null;
+}): { title: string; body: string } {
+  if (normalizeLanguage(params.preferredLanguage) === 'fr') {
+    return {
+      title: 'Vous avez reçu une note',
+      body:
+        'Votre livreur a noté votre commande n° ' + params.orderNumber + '.',
+    };
+  }
+  return {
+    title: 'You got a new rating',
+    body: 'Your delivery agent rated your order #' + params.orderNumber + '.',
+  };
+}
