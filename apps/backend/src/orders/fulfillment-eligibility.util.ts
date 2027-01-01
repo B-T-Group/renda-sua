@@ -78,9 +78,7 @@ export function storeFulfillmentSummary(params: {
       cookedFoodOrPayAfter: params.anyCookedFoodItem,
     }),
     pickup: params.anyPickupItem,
-    // Restaurant locations offer eat-in on any pickup item (drinks included).
-    eat_in:
-      params.anyPickupItem &&
-      (params.anyCookedFoodPickupItem || params.locationIsRestaurant === true),
+    // Only restaurant locations offer eat-in, on any pickup item (drinks included).
+    eat_in: params.anyPickupItem && params.locationIsRestaurant === true,
   };
 }
