@@ -52,7 +52,7 @@ WHERE NOT EXISTS (
 );
 
 -- In-app message types for agent assignment and pickup switch notifications.
-INSERT INTO public.message_types (id, description)
+INSERT INTO public.message_types (id, comment)
 VALUES
   ('DELIVERY_AGENT_ASSIGNED', 'Delivery agent assigned or reassigned to a customer order'),
   ('ORDER_SWITCHED_TO_PICKUP', 'Customer switched a delivery order to store pickup')
