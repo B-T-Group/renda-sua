@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { SocialAuthService } from './social-auth.service';
 import { Auth0Service } from './auth0.service';
+import { maskEmailForOtp } from './otp-channel.util';
 
 function makeFakeJwt(claims: Record<string, unknown>): string {
   const h = Buffer.from(JSON.stringify({ alg: 'RS256' })).toString('base64url');
@@ -1181,6 +1182,46 @@ describe('SocialAuthService', () => {
       t.expectNotLinked();
     });
 
+
+    it.each(['google', 'apple'] as const)(
+      'returns the masked email in the %s web link redirect for an admin',
+      async (provider) => {
+        const claims = {
+          sub: provider === 'apple' ? 'apple|social-1' : 'google-oauth2|social-1',
+          email: 'existing@example.com',
+          email_verified: true,
+        };
+        const t = setup({ provider, claims, roles: [{ id: 'role-1' }] });
+        const start = t.service.buildWebAuthorizeRedirect({
+          provider,
+          returnTo: '/app',
+        });
+        const idToken = makeFakeJwt(claims);
+        t.auth0.exchangeAuthorizationCode.mockResolvedValue({
+          access_token: 'at',
+          refresh_token: 'rt',
+          id_token: idToken,
+          expires_in: 3600,
+        });
+        const url = await t.service.handleWebCallback({
+          code: 'web-code',
+          state: new URL(start.authorizeUrl).searchParams.get('state')!,
+          codeVerifier: start.codeVerifier,
+          req: { headers: {}, secure: true } as any,
+          res: { cookie: jest.fn() } as any,
+        });
+        const fragment = new URLSearchParams(new URL(url).hash.slice(1));
+        expect(fragment.get('status')).toBe('link_required');
+        expect(fragment.get('maskedEmail')).toBe('ex***@example.com');
+        expect(fragment.get('maskedPhone')).toBe('••••••1234');
+        expect(fragment.get('channels')).toBe('email,sms');
+        const decoded = decodeURIComponent(url);
+        expect(decoded).not.toContain('existing@example.com');
+        expect(decoded).not.toContain(idToken);
+        t.expectNotLinked();
+      }
+    );
+
     it('rejects a concurrent link of the same identity to another account', async () => {
       const t = setup({
         insertedOwner: 'u-other',
@@ -1244,4 +1285,54 @@ describe('social redirect URLs', () => {
     const redeemed = await (service as any).resolvePendingSocialToken(code);
     expect(redeemed.signed).toBe(signed);
   });
+  it('keeps a masked email in the result URL', async () => {
+    const service = Object.create(SocialAuthService.prototype);
+    for (const email of [
+      'person@example.com',
+      'a@example.com',
+      'person+shop@mail.example.co.uk',
+      'eyJperson@example.com',
+    ]) {
+      const masked = maskEmailForOtp(email)!;
+      const url = service.buildWebResultRedirect('https://app.rendasua.com', {
+        status: 'link_required',
+        maskedEmail: masked,
+      });
+      const fragment = new URLSearchParams(new URL(url).hash.slice(1));
+      expect(fragment.get('maskedEmail')).toBe(masked);
+    }
+  });
+
+  it.each([
+    'person@example.com',
+    'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.signature',
+    'eyJraW5kIjoibGluayJ9.signature',
+    'ab***@example.com@other.com',
+    'ab***@eyJhbGciOiJSUzI1NiJ9.payload.signature',
+    'person***extra@example.com',
+    '***@example.com',
+    'ab***@',
+  ])('drops an unsafe maskedEmail value: %s', (value) => {
+    const service = Object.create(SocialAuthService.prototype);
+    const url = service.buildWebResultRedirect('https://app.rendasua.com', {
+      status: 'link_required',
+      maskedEmail: value,
+    });
+    const fragment = new URLSearchParams(new URL(url).hash.slice(1));
+    expect(fragment.has('maskedEmail')).toBe(false);
+  });
+
+  it('leaves the masked email empty when the account has no email', () => {
+    const service = Object.create(SocialAuthService.prototype);
+    const url = service.buildWebResultRedirect('https://app.rendasua.com', {
+      status: 'link_required',
+      maskedEmail: '',
+      maskedPhone: '••••••1234',
+      channels: 'sms',
+    });
+    const fragment = new URLSearchParams(new URL(url).hash.slice(1));
+    expect(fragment.get('maskedEmail')).toBe('');
+    expect(fragment.get('channels')).toBe('sms');
+  });
 });
+
