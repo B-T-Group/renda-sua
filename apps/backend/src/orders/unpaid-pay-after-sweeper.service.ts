@@ -4,6 +4,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import type { Configuration } from '../config/configuration';
 import { isCookedFoodOrderSnapshot } from '../food/cooked-food-flag.util';
 import { DEFAULT_PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../food/pay-after-confirm.util';
+import { DEFAULT_PAY_AFTER_AGENT_WINDOW_MINUTES, PAY_AFTER_AGENT_WINDOW_MINUTES_KEY } from './pay-after-agent-assigned.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { OrdersService } from './orders.service';
 
@@ -112,7 +113,75 @@ export class UnpaidPayAfterSweeperService {
         );
       }
     }
+    await this.sweepPayAfterAgentAssigned(now, result);
     return result;
+  }
+
+  private async resolveAgentAssignedWindowMinutes(): Promise<number> {
+    try {
+      const data = await this.hasura.executeQuery<{
+        application_configurations: Array<{ number_value?: number | null }>;
+      }>(
+        `query PayAfterAgentWindowConfig($key: String!) {
+          application_configurations(
+            where: {
+              config_key: { _eq: $key }
+              country_code: { _is_null: true }
+              status: { _eq: "active" }
+            }
+            limit: 1
+          ) { number_value }
+        }`,
+        { key: PAY_AFTER_AGENT_WINDOW_MINUTES_KEY }
+      );
+      const val = Number(data?.application_configurations?.[0]?.number_value);
+      if (Number.isFinite(val) && val > 0) return val;
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to load ${PAY_AFTER_AGENT_WINDOW_MINUTES_KEY}, using default: ${error?.message}`
+      );
+    }
+    return DEFAULT_PAY_AFTER_AGENT_WINDOW_MINUTES;
+  }
+
+  private async sweepPayAfterAgentAssigned(
+    now: Date,
+    result: UnpaidSweepResult
+  ): Promise<void> {
+    const windowMin = await this.resolveAgentAssignedWindowMinutes();
+    const graceMin = 5;
+    const cutoff = new Date(now.getTime() - (windowMin + graceMin) * 60 * 1000);
+    const data = await this.hasura.executeQuery<{ orders: Array<{ id: string }> }>(
+      `query OverduePayAfterAgentAssigned($cutoff: timestamptz!, $limit: Int!) {
+        orders(
+          where: {
+            pay_after_agent_assigned: { _eq: true }
+            current_status: { _eq: assigned_to_agent }
+            payment_status: { _nin: ["paid", "authorized"] }
+            payment_requested_at: { _lte: $cutoff }
+          }
+          order_by: { payment_requested_at: asc }
+          limit: $limit
+        ) { id }
+      }`,
+      { cutoff: cutoff.toISOString(), limit: BATCH_LIMIT }
+    );
+    const rows = data?.orders ?? [];
+    result.found += rows.length;
+    for (const { id: orderId } of rows) {
+      try {
+        const outcome = await this.ordersService.cancelUnpaidCookedFoodAfterConfirm(
+          orderId
+        );
+        if (outcome?.cancelled) result.cancelled += 1;
+        else result.skipped += 1;
+      } catch (error: any) {
+        result.failed += 1;
+        this.logger.error(
+          `Unpaid pay-after-agent-assigned sweep could not cancel ${orderId}: ${error?.message}`
+        );
+      }
+    }
   }
 
   private async fetchCandidates(cutoff: Date): Promise<SweepRow[]> {
