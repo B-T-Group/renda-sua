@@ -11078,7 +11078,16 @@
         "pickupOnly": "Le paiement en espèces est disponible uniquement pour le retrait en magasin et sur place."
       }
     },
-    "mixedCommissionPricingModes": "Les articles provenant de points de vente utilisant des modèles de commission différents ne peuvent pas être combinés dans une même commande. Veuillez passer des commandes séparées pour chaque point de vente."
+    "mixedCommissionPricingModes": "Les articles provenant de points de vente utilisant des modèles de commission différents ne peuvent pas être combinés dans une même commande. Veuillez passer des commandes séparées pour chaque point de vente.",
+    "deliveryAddressCheck": {
+      "outOfRange": "Cette adresse est hors de la zone de livraison du magasin.",
+      "noAgent": "Aucun livreur disponible près du magasin pour le moment.",
+      "noAgentPickupHint": "Vous pouvez choisir le retrait en magasin.",
+      "changeAddress": "Changer d’adresse",
+      "checking": "Vérification de la livraison pour cette adresse…",
+      "available": "Livraison disponible à cette adresse.",
+      "chooseAddress": "Choisissez une adresse de livraison pour vérifier la livraison."
+    }
   },
   "recipients": {
     "title": "Destinataires Enregistrés",

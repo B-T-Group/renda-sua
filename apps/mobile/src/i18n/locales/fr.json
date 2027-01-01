@@ -787,7 +787,16 @@
       "help": "Votre commande contient de l’alcool.",
       "required": "Confirmez que vous avez l’âge légal pour continuer"
     },
-    "selectedForPayment": "Sélectionné pour le paiement"
+    "selectedForPayment": "Sélectionné pour le paiement",
+    "deliveryAddressCheck": {
+      "outOfRange": "Cette adresse est hors de la zone de livraison du magasin.",
+      "noAgent": "Aucun livreur disponible près du magasin pour le moment.",
+      "noAgentPickupHint": "Vous pouvez choisir le retrait en magasin.",
+      "changeAddress": "Changer d’adresse",
+      "checking": "Vérification de la livraison pour cette adresse…",
+      "available": "Livraison disponible à cette adresse.",
+      "chooseAddress": "Choisissez une adresse de livraison pour vérifier la livraison."
+    }
   },
   "deposit": {
     "reservationTitle": "Acompte de réservation",

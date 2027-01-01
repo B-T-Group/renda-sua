@@ -2024,6 +2024,7 @@ export class CheckoutPreflightService {
         ...publicResult,
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
       };
       return coverageEnabled
         ? {
@@ -2104,6 +2105,17 @@ export class CheckoutPreflightService {
       estimated_delivery_minutes:
         available && estimates.length > 0 ? Math.max(...estimates) : null,
     };
+    if (!available && perGroup.length > 0) {
+      // Address problems first: changing the address can fix them.
+      const categories = perGroup
+        .filter((a) => a && a.available === false)
+        .map((a) => a?.unavailable_category ?? 'unavailable');
+      aggregate.unavailable_category = categories.includes('out_of_range')
+        ? 'out_of_range'
+        : categories.includes('no_agent')
+          ? 'no_agent'
+          : 'unavailable';
+    }
     // #594: only when some group carries the dedicated fields (flag on).
     if (!perGroup.some((a) => a?.delivery_asap_available !== undefined)) {
       return aggregate;

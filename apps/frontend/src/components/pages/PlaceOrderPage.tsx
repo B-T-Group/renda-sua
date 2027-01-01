@@ -4,7 +4,6 @@ import {
   CheckCircle,
   Close,
   LocalShipping,
-  LocationOn,
   NoteAddOutlined,
   PaymentsOutlined,
   Phone,
@@ -135,7 +134,12 @@ import { ReservationDepositNote } from '../checkout/ReservationDepositNote';
 import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
 import { CheckoutDelayNotes } from '../store/MerchantPresenceLine';
 import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
-import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
+import { CheckoutDeliveryAddressPicker } from '../checkout/CheckoutDeliveryAddressPicker';
+import { DeliveryAddressCheckNotice } from '../checkout/DeliveryAddressCheckNotice';
+import {
+  deliveryAddressCheckStatus,
+} from '../../utils/deliveryAddressCheck';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
 import { isFoodCatalogItem, placeOrderMaxQuantity } from '../../constants/food';
 import { formatMoney } from '../../utils/money';
@@ -947,6 +951,10 @@ const PlaceOrderPage: React.FC = () => {
     return Number.isInteger(raw) && raw >= 1 && raw <= 99 ? raw : 1;
   });
   const [selectedAddressId, setSelectedAddressId] = useState<string>('');
+  // Debounce address switches so changing addresses sends one preflight.
+  const preflightAddressId = useDebouncedValue(selectedAddressId, 300);
+  const addressCheckPending = preflightAddressId !== selectedAddressId;
+  const deliveryAddressPickerRef = useRef<HTMLDivElement | null>(null);
   const [linkedPaymentPhoneId, setLinkedPaymentPhoneId] = useState<string | null>(null);
   const [linkedPaymentPhoneE164, setLinkedPaymentPhoneE164] = useState<string | null>(null);
   const [missingEmailDialogOpen, setMissingEmailDialogOpen] = useState(false);
@@ -1307,9 +1315,11 @@ const PlaceOrderPage: React.FC = () => {
         ? { item_variant_id: toOrderItemVariantId(selectedVariantId) }
         : {}),
     };
-    const address = selectedAddressId
-      ? { delivery_address_id: selectedAddressId }
-      : {};
+    // Pickup never checks a delivery address.
+    const address =
+      preflightAddressId && !isPickupOrder
+        ? { delivery_address_id: preflightAddressId }
+        : {};
     if (isPickupOrder) {
       return {
         items: [line],
@@ -1317,7 +1327,6 @@ const PlaceOrderPage: React.FC = () => {
         payment_timing: itemCountrySupportsStripe
           ? ('pay_now' as const)
           : ('pay_at_pickup' as const),
-        ...address,
       };
     }
     return {
@@ -1331,7 +1340,7 @@ const PlaceOrderPage: React.FC = () => {
     itemCountrySupportsStripe,
     paymentTiming,
     quantity,
-    selectedAddressId,
+    preflightAddressId,
     selectedItem,
     selectedVariantId,
   ]);
@@ -1372,19 +1381,37 @@ const PlaceOrderPage: React.FC = () => {
     () => resolveDeliveryCoverage(checkoutPreflight?.delivery_availability),
     [checkoutPreflight?.delivery_availability]
   );
-  const deliveryOffered =
-    checkoutPreflight?.delivery_availability?.available === true ||
-    deliveryCoverage.scheduledOnly;
+  // Delivery stays offered whatever the default address or agent availability:
+  // availability is checked for the address the shopper selects.
+  const deliveryOffered = true;
   const deliveryRuledOut =
     checkoutPreflight?.delivery_availability?.available === false &&
     !deliveryCoverage.scheduledOnly;
+  const deliveryCheckStatus = deliveryAddressCheckStatus({
+    isDelivery: !isPickupOrder,
+    addressId: selectedAddressId,
+    loading: deliveryCheckLoading || addressCheckPending,
+    availability: checkoutPreflight?.delivery_availability,
+    coverage: deliveryCoverage,
+    preflightLoaded: Boolean(checkoutPreflight),
+  });
+  const focusDeliveryAddressPicker = useCallback(() => {
+    const node = deliveryAddressPickerRef.current;
+    if (!node) return;
+    node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    node.querySelector<HTMLElement>('[role="combobox"], button')?.focus();
+  }, []);
+  const switchToPickupFromUnavailable = useCallback(() => {
+    trackSiteEvent({
+      eventType: SITE_EVENT_CHECKOUT_SWITCHED_TO_PICKUP,
+      metadata: { checkout_mode: 'single' },
+    });
+    setPickupChosenByUser(true);
+    setPickupAtStore(true);
+  }, [trackSiteEvent]);
 
   useEffect(() => {
     if (!selectedItem || deliveryCheckLoading || !checkoutPreflightRequest) return;
-    if (deliveryRuledOut && isPickupEligible) {
-      setPickupAtStore(true);
-      return;
-    }
     if (deliveryOffered && !pickupChosenByUser) {
       setPickupAtStore(false);
     }
@@ -2144,12 +2171,12 @@ const PlaceOrderPage: React.FC = () => {
 
   // Offer delivery only after the shared check returns available. A missing
   // or in-flight result stays blocked so the place button cannot submit it.
-  const deliveryKnownUnavailable = deliveryRuledOut;
-  const showDeliveryUnavailable = deliveryRuledOut && !isPickupOrder;
+  const deliveryKnownUnavailable = deliveryCheckStatus === 'unavailable';
+  // Kept for the order summary: the summary no longer hides delivery.
+  const showDeliveryUnavailable = false;
   const deliveryBlocked =
     !isPickupOrder &&
-    (deliveryCheckLoading ||
-      !deliveryOffered ||
+    (deliveryCheckStatus !== 'available' ||
       (deliveryScheduledOnly && !coveredWindowSelected));
 
   const preflightDeposit = useMemo(() => {
@@ -2186,9 +2213,8 @@ const PlaceOrderPage: React.FC = () => {
 
   const handlePickupChange = useCallback(
     (selected: boolean) => {
-      if (!selected && !deliveryOffered) return;
       setPickupChosenByUser(selected);
-      if (selected && !deliveryOffered) {
+      if (selected && deliveryCheckStatus === 'unavailable') {
         trackSiteEvent({
           eventType: SITE_EVENT_CHECKOUT_SWITCHED_TO_PICKUP,
           metadata: { checkout_mode: 'single' },
@@ -2196,7 +2222,7 @@ const PlaceOrderPage: React.FC = () => {
       }
       setPickupAtStore(selected);
     },
-    [deliveryOffered, trackSiteEvent]
+    [deliveryCheckStatus, trackSiteEvent]
   );
 
   const phoneContinueRef = useRef<(() => Promise<void>) | null>(null);
@@ -2378,14 +2404,6 @@ const PlaceOrderPage: React.FC = () => {
     if (isMobile && step === 0) {
       return (
         <Stack spacing={2}>
-          {showDeliveryUnavailable && (
-            <Alert severity="warning">
-              {t(
-                'orders.deliveryAvailability.unavailable',
-                'Delivery is currently unavailable.'
-              )}
-            </Alert>
-          )}
           {isPickupOrder && selectedItem.business_location && (
             <Card>
               <CardContent sx={{ p: 1.5 }}>
@@ -2449,45 +2467,9 @@ const PlaceOrderPage: React.FC = () => {
             </Card>
           )}
 
-          {/* Delivery Address (merged from former step 3) */}
-          {!isPickupOrder && !showDeliveryUnavailable && (addressesLoading || addresses.length === 0) && (
-            <Card>
-              <CardContent sx={{ p: 1.5 }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    mb: 2,
-                  }}
-                >
-                  <LocationOn color="primary" />
-                  <Typography variant="subtitle1" fontWeight="bold">
-                    {t('orders.deliveryAddress', 'Delivery Address')}
-                  </Typography>
-                </Box>
-
-                {addressesLoading ? (
-                  <Box
-                    sx={{ display: 'flex', justifyContent: 'center', py: 2 }}
-                  >
-                    <CircularProgress />
-                  </Box>
-                ) : (
-                  <DeliveryAddressEmptyState
-                    status={currentLocationStatus}
-                    onUseCurrentLocation={() => void applyCurrentLocation()}
-                    onAddAddress={handleOpenAddressDialog}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          )}
-
           {/* Delivery Options: fast delivery + time slot (merged from former step 1) */}
           {!isPickupOrder &&
-            !showDeliveryUnavailable &&
-            !deliveryScheduledOnly &&
+                        !deliveryScheduledOnly &&
             fastDeliveryConfig &&
             isEnabledForLocation(userCountry, userState) && (
               <Card>
@@ -2504,7 +2486,7 @@ const PlaceOrderPage: React.FC = () => {
               </Card>
             )}
 
-          {!isPickupOrder && !showDeliveryUnavailable && selectedAddress && (
+          {!isPickupOrder && selectedAddress && (
             <Card sx={{ order: 2 }}>
               <CardContent sx={{ p: 2 }}>
                 <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
@@ -3485,6 +3467,37 @@ const PlaceOrderPage: React.FC = () => {
                         : null
                 }
               />
+              {activeStep === 0 && (
+            <Stack spacing={2} sx={{ mt: 2 }}>
+              {/* Delivery Address (merged from former step 3) */}
+              {!isPickupOrder && (
+                <Card>
+                  <CardContent sx={{ p: 1.5 }}>
+                    <CheckoutDeliveryAddressPicker
+                      selectRef={deliveryAddressPickerRef}
+                      addresses={addresses}
+                      loading={addressesLoading}
+                      selectedAddressId={selectedAddressId}
+                      onSelect={setSelectedAddressId}
+                      onAddAddress={handleOpenAddressDialog}
+                      onUseCurrentLocation={() => void applyCurrentLocation()}
+                      currentLocationStatus={currentLocationStatus}
+                    />
+                  </CardContent>
+                </Card>
+              )}
+              {!isPickupOrder && (
+                <DeliveryAddressCheckNotice
+                  status={deliveryCheckStatus}
+                  category={checkoutPreflight?.delivery_availability?.unavailable_category}
+                  pickupAvailable={isPickupEligible}
+                  onChangeAddress={focusDeliveryAddressPicker}
+                  onSwitchToPickup={switchToPickupFromUnavailable}
+                />
+              )}
+
+            </Stack>
+              )}
 
             </Box>
 
@@ -4032,103 +4045,37 @@ const PlaceOrderPage: React.FC = () => {
                 </Card>
               )}
 
-              {showDeliveryUnavailable && (
-                <Alert severity="warning">
-                  {t(
-                    'orders.deliveryAvailability.unavailable',
-                    'Delivery is currently unavailable.'
-                  )}
-                </Alert>
-              )}
 
               {/* Delivery Address Card */}
-              {!isPickupOrder && !showDeliveryUnavailable && (
+              {!isPickupOrder && (
               <Card>
                 <CardContent sx={{ p: 3 }}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                      mb: 3,
-                    }}
-                  >
-                    <LocationOn color="primary" />
-                    <Typography variant="h6" fontWeight="bold">
-                      {t('orders.deliveryAddress', 'Delivery Address')}
-                    </Typography>
-                  </Box>
-
-                  {addressesLoading ? (
-                    <Box
-                      sx={{ display: 'flex', justifyContent: 'center', py: 3 }}
-                    >
-                      <CircularProgress />
-                    </Box>
-                  ) : addresses.length === 0 ? (
-                    <DeliveryAddressEmptyState
-                      status={currentLocationStatus}
-                      onUseCurrentLocation={() => void applyCurrentLocation()}
-                      onAddAddress={handleOpenAddressDialog}
-                    />
-                  ) : (
-                    (() => {
-                      const selectedAddressWrapper =
-                        addresses.find((addr) => addr.address.id === selectedAddressId) ||
-                        addresses[0];
-                      if (!selectedAddressWrapper) return null;
-                      const address = selectedAddressWrapper.address;
-                      return (
-                        <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.50' }}>
-                          <Box
-                            sx={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 0.75,
-                              mb: 0.5,
-                            }}
-                          >
-                            <CheckCircle color="success" fontSize="small" />
-                            <Typography variant="subtitle2" fontWeight="bold">
-                              {t('orders.selectedAddress', 'Selected Address')}
-                            </Typography>
-                          </Box>
-                          <Typography variant="body2" sx={{ lineHeight: 1.45 }}>
-                            {address.address_line_1}
-                            {address.address_line_2
-                              ? `, ${address.address_line_2}`
-                              : ''}
-                            {`, ${address.city}`}
-                            {address.state ? `, ${address.state}` : ''}
-                            {address.postal_code ? ` ${address.postal_code}` : ''}
-                          </Typography>
-                        </Paper>
-                      );
-                    })()
-                  )}
-                  {addresses.length > 0 ? (
-                    <Button
-                      variant="text"
-                      onClick={() => void applyCurrentLocation()}
-                      disabled={currentLocationStatus === 'resolving'}
-                      sx={{ mt: 1 }}
-                    >
-                      {currentLocationStatus === 'resolving'
-                        ? t(
-                            'orders.currentLocationResolving',
-                            'Finding your current location…'
-                          )
-                        : t('orders.useCurrentLocation', 'Use my current location')}
-                    </Button>
-                  ) : null}
+                  <CheckoutDeliveryAddressPicker
+                    selectRef={deliveryAddressPickerRef}
+                    addresses={addresses}
+                    loading={addressesLoading}
+                    selectedAddressId={selectedAddressId}
+                    onSelect={setSelectedAddressId}
+                    onAddAddress={handleOpenAddressDialog}
+                    onUseCurrentLocation={() => void applyCurrentLocation()}
+                    currentLocationStatus={currentLocationStatus}
+                  />
                 </CardContent>
               </Card>
+              )}
+              {!isPickupOrder && (
+                <DeliveryAddressCheckNotice
+                  status={deliveryCheckStatus}
+                  category={checkoutPreflight?.delivery_availability?.unavailable_category}
+                  pickupAvailable={isPickupEligible}
+                  onChangeAddress={focusDeliveryAddressPicker}
+                  onSwitchToPickup={switchToPickupFromUnavailable}
+                />
               )}
 
               {/* Fast Delivery Option Card */}
               {!isPickupOrder &&
-                !showDeliveryUnavailable &&
-                !deliveryScheduledOnly &&
+                                !deliveryScheduledOnly &&
                 fastDeliveryConfig &&
                 isEnabledForLocation(userCountry, userState) && (
                   <Card>
@@ -4146,7 +4093,7 @@ const PlaceOrderPage: React.FC = () => {
                 )}
 
               {/* Delivery Time Window Selection Card */}
-              {!isPickupOrder && !showDeliveryUnavailable && selectedAddress && (
+              {!isPickupOrder && selectedAddress && (
                 <Card>
                   <CardContent sx={{ p: 3 }}>
                     <Typography variant="h6" gutterBottom>

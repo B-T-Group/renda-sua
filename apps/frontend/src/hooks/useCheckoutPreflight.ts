@@ -35,6 +35,8 @@ export interface CheckoutDeliveryAvailability {
   delivery_asap_available?: boolean;
   /** #594 (flag on only): scheduled slots a dedicated agent covers when ASAP is unavailable. */
   dedicated_covered_slots?: DedicatedCoveredSlot[];
+  /** Only when `available` is false: coarse client-safe reason category. */
+  unavailable_category?: 'out_of_range' | 'no_agent' | 'unavailable' | null;
 }
 
 export interface CheckoutPreflightGroup {

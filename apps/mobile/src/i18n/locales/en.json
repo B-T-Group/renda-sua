@@ -779,7 +779,16 @@
       "help": "Your order includes alcohol.",
       "required": "Confirm you’re of legal drinking age to continue"
     },
-    "selectedForPayment": "Selected for payment"
+    "selectedForPayment": "Selected for payment",
+    "deliveryAddressCheck": {
+      "outOfRange": "This address is outside the store’s delivery area.",
+      "noAgent": "No delivery agent is available near the store right now.",
+      "noAgentPickupHint": "You can choose store pickup instead.",
+      "changeAddress": "Change address",
+      "checking": "Checking delivery for this address…",
+      "available": "Delivery is available to this address.",
+      "chooseAddress": "Choose a delivery address to check delivery."
+    }
   },
   "deposit": {
     "reservationTitle": "Reservation deposit",
