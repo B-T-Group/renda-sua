@@ -254,7 +254,17 @@ export class WithdrawalRequestsService {
       minAmount: MANUAL_WITHDRAWAL_MIN_AMOUNT,
       requirePin: pin?.enabled === true,
       payoutMethods: WITHDRAWAL_PAYOUT_METHODS,
-      openRequests: open,
+      openRequests: open.map((r) => {
+        const {
+          idempotency_key: _k,
+          admin_note: _n,
+          approved_by_user_id: _a,
+          paid_by_user_id: _p,
+          rejected_by_user_id: _r,
+          ...rest
+        } = r;
+        return rest;
+      }),
     };
   }
 

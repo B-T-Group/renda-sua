@@ -230,7 +230,15 @@ export class AdminWithdrawalRequestsController {
   }
 }
 
-function stripInternal<T extends { idempotency_key?: string | null }>(row: T) {
-  const { idempotency_key: _k, ...rest } = row;
+/** User-facing rows omit internal bookkeeping and admin identifiers. */
+function stripInternal<T extends object>(row: T) {
+  const {
+    idempotency_key: _k,
+    admin_note: _n,
+    approved_by_user_id: _a,
+    paid_by_user_id: _p,
+    rejected_by_user_id: _r,
+    ...rest
+  } = row as T & Record<string, unknown>;
   return rest;
 }
