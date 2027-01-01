@@ -49,6 +49,7 @@ import {
 } from '../food/restaurant-menu-sections';
 import { shortenProductTitle } from '../common/product-title';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
+import { parseAndValidateOperatingHours } from '../common/operating-hours.util';
 import {
   UPDATABLE_BUSINESS_LOCATION_FIELDS,
   UpdateBusinessLocationDto,
@@ -2797,6 +2798,7 @@ export class BusinessItemsService {
         HttpStatus.BAD_REQUEST
       );
     }
+    await this.assertStoreSetupCompleted(businessId);
     await this.assertItemHasPublishablePrice(businessId, itemId);
     const result = await this.hasuraSystemService.executeMutation<{
       update_items: {
@@ -2830,6 +2832,322 @@ export class BusinessItemsService {
     }
     void this.itemAiReviewService.requestReview(itemId);
     return row;
+  }
+
+  async getStoreSetupStatus(businessId: string): Promise<{
+    completed: boolean;
+    hasLocations: boolean;
+    missingLocation: boolean;
+    locationId: string | null;
+    locationName: string | null;
+    needsRestaurantChoice: boolean;
+    isRestaurant: boolean;
+    commissionPricingMode: string;
+    hoursConfirmed: boolean;
+    signupActivities: string[] | null;
+    country: string | null;
+    locations: Array<{
+      id: string;
+      name: string;
+      isPrimary: boolean;
+      isRestaurant: boolean;
+      commissionPricingMode: string;
+      hoursConfirmed: boolean;
+      storeSetupCompleted: boolean;
+      country: string | null;
+      addressLine: string | null;
+    }>;
+  }> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      businesses_by_pk: {
+        id: string;
+        signup_activities?: string[] | null;
+        business_locations: Array<{
+          id: string;
+          name: string;
+          is_primary: boolean;
+          is_restaurant: boolean;
+          commission_pricing_mode: string;
+          hours_confirmed: boolean;
+          store_setup_completed: boolean;
+          address?: {
+            address_line_1?: string | null;
+            city?: string | null;
+            country?: string | null;
+          } | null;
+        }>;
+      } | null;
+    }>(
+      `query GetBusinessStoreSetupStatus($businessId: uuid!) {
+        businesses_by_pk(id: $businessId) {
+          id
+          signup_activities
+          business_locations(
+            where: { is_active: { _eq: true } }
+            order_by: [{ is_primary: desc }, { created_at: asc }]
+          ) {
+            id
+            name
+            is_primary
+            is_restaurant
+            commission_pricing_mode
+            hours_confirmed
+            store_setup_completed
+            address {
+              address_line_1
+              city
+              country
+            }
+          }
+        }
+      }`,
+      { businessId }
+    );
+    const biz = res?.businesses_by_pk;
+    const rawLocs = biz?.business_locations ?? [];
+    const acts = Array.isArray(biz?.signup_activities) ? biz.signup_activities : null;
+    if (!biz || rawLocs.length === 0) {
+      return {
+        completed: !biz,
+        hasLocations: false,
+        missingLocation: Boolean(biz),
+        locationId: null,
+        locationName: null,
+        needsRestaurantChoice: false,
+        isRestaurant: false,
+        commissionPricingMode: 'included_in_price',
+        hoursConfirmed: false,
+        signupActivities: acts,
+        country: null,
+        locations: [],
+      };
+    }
+    const locations = rawLocs.map((l) => {
+      const addrParts = [l.address?.address_line_1, l.address?.city]
+        .map((p) => p?.trim())
+        .filter(Boolean);
+      return {
+        id: l.id,
+        name: l.name,
+        isPrimary: l.is_primary === true,
+        isRestaurant: l.is_restaurant === true,
+        commissionPricingMode: l.commission_pricing_mode || 'included_in_price',
+        hoursConfirmed: l.hours_confirmed === true,
+        storeSetupCompleted: l.store_setup_completed !== false,
+        country: l.address?.country ?? null,
+        addressLine: addrParts.length > 0 ? addrParts.join(', ') : null,
+      };
+    });
+    const firstIncomplete =
+      locations.find((l) => !l.storeSetupCompleted) ?? locations[0];
+    const allCompleted = locations.every((l) => l.storeSetupCompleted);
+    // Only ask "Is this a restaurant?" when a legacy single-location business
+    // had mixed activities; dual-activity signups already create one restaurant
+    // location and one store location with explicit flags.
+    const needsRestaurantChoice = Boolean(
+      locations.length === 1 && acts && acts.includes('restaurant') && acts.length > 1
+    );
+    return {
+      completed: allCompleted,
+      hasLocations: true,
+      missingLocation: false,
+      locationId: firstIncomplete.id,
+      locationName: firstIncomplete.name,
+      needsRestaurantChoice,
+      isRestaurant: firstIncomplete.isRestaurant,
+      commissionPricingMode: firstIncomplete.commissionPricingMode,
+      hoursConfirmed: firstIncomplete.hoursConfirmed,
+      signupActivities: acts,
+      country: firstIncomplete.country,
+      locations,
+    };
+  }
+
+  async completeStoreSetup(
+    businessId: string,
+    locationId: string,
+    input: {
+      is_restaurant?: boolean;
+      commission_pricing_mode?: 'included_in_price' | 'added_to_price';
+      operating_hours?: Record<string, unknown>;
+      copyToLocationIds?: string[];
+    }
+  ): Promise<{ id: string; store_setup_completed: boolean; is_restaurant: boolean; commission_pricing_mode: string; hours_confirmed: boolean; copiedLocationIds?: string[] }> {
+    const status = await this.getStoreSetupStatus(businessId);
+    const targetFromStatus = status.locations.find((l) => l.id === locationId);
+    let targetIsRestaurant = targetFromStatus?.isRestaurant;
+
+    if (!targetFromStatus) {
+      const check = await this.hasuraSystemService.executeQuery<{
+        business_locations_by_pk: { id: string; business_id: string; is_restaurant: boolean } | null;
+      }>(
+        `query CheckLocOwner($id: uuid!) {
+          business_locations_by_pk(id: $id) { id business_id is_restaurant }
+        }`,
+        { id: locationId }
+      );
+      if (!check?.business_locations_by_pk || check.business_locations_by_pk.business_id !== businessId) {
+        throw new HttpException(
+          { success: false, error: 'Location not found or access denied' },
+          HttpStatus.NOT_FOUND
+        );
+      }
+      targetIsRestaurant = check.business_locations_by_pk.is_restaurant === true;
+    }
+
+    if (status.needsRestaurantChoice && typeof input.is_restaurant !== 'boolean') {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'RESTAURANT_CHOICE_REQUIRED',
+          error: 'Please confirm whether this location is a restaurant.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const mode = input.commission_pricing_mode;
+    if (mode !== 'included_in_price' && mode !== 'added_to_price') {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'COMMISSION_MODE_REQUIRED',
+          error: 'Please choose a commission pricing model.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const isRestaurant =
+      typeof input.is_restaurant === 'boolean'
+        ? input.is_restaurant
+        : Boolean(targetIsRestaurant);
+
+    const parsedHours = parseAndValidateOperatingHours(input.operating_hours, {
+      requireOpenDay: isRestaurant,
+    });
+    if (!parsedHours.ok) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'WORKING_HOURS_INVALID',
+          error: parsedHours.error || 'Please set valid working hours.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const setData: Record<string, unknown> = {
+      is_restaurant: isRestaurant,
+      commission_pricing_mode: mode,
+      operating_hours: parsedHours.value,
+      hours_confirmed: true,
+      store_setup_completed: true,
+    };
+
+    const updated = await this.hasuraSystemService.executeMutation<{
+      update_business_locations_by_pk: {
+        id: string;
+        store_setup_completed: boolean;
+        is_restaurant: boolean;
+        commission_pricing_mode: string;
+        hours_confirmed: boolean;
+      } | null;
+    }>(
+      `mutation CompleteBusinessStoreSetup($id: uuid!, $data: business_locations_set_input!) {
+        update_business_locations_by_pk(pk_columns: { id: $id }, _set: $data) {
+          id
+          store_setup_completed
+          is_restaurant
+          commission_pricing_mode
+          hours_confirmed
+        }
+      }`,
+      { id: locationId, data: setData }
+    );
+
+    if (!updated?.update_business_locations_by_pk) {
+      throw new HttpException(
+        { success: false, error: 'Failed to save store setup' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    const copiedLocationIds: string[] = [];
+    const copyTargets = Array.isArray(input.copyToLocationIds)
+      ? [...new Set(input.copyToLocationIds.filter((id) => id && id !== locationId))]
+      : [];
+    for (const copyId of copyTargets) {
+      const sibling = status.locations.find((l) => l.id === copyId);
+      if (!sibling) continue;
+      const siblingHours = parseAndValidateOperatingHours(input.operating_hours, {
+        requireOpenDay: sibling.isRestaurant,
+      });
+      if (!siblingHours.ok) continue;
+      await this.hasuraSystemService.executeMutation(
+        `mutation CopyBusinessStoreSetup($id: uuid!, $data: business_locations_set_input!) {
+          update_business_locations_by_pk(pk_columns: { id: $id }, _set: $data) {
+            id
+          }
+        }`,
+        {
+          id: copyId,
+          data: {
+            commission_pricing_mode: mode,
+            operating_hours: siblingHours.value,
+            hours_confirmed: true,
+            store_setup_completed: true,
+          },
+        }
+      );
+      copiedLocationIds.push(copyId);
+    }
+
+    void this.invalidateCatalogCache();
+    return {
+      ...updated.update_business_locations_by_pk,
+      ...(copiedLocationIds.length > 0 ? { copiedLocationIds } : {}),
+    };
+  }
+
+  async assertStoreSetupCompleted(
+    businessId: string,
+    locationId?: string
+  ): Promise<void> {
+    const status = await this.getStoreSetupStatus(businessId);
+    if (status.missingLocation) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'STORE_SETUP_INCOMPLETE',
+          error: 'STORE_SETUP_INCOMPLETE',
+          message:
+            'Add your store address and complete the Finish your store checklist before publishing your first item.',
+          missingLocation: true,
+          locationId: null,
+          needsRestaurantChoice: false,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const target = locationId
+      ? status.locations.find((l) => l.id === locationId)
+      : undefined;
+    const incomplete = target ? !target.storeSetupCompleted : !status.completed;
+    if (incomplete) {
+      throw new HttpException(
+        {
+          success: false,
+          code: 'STORE_SETUP_INCOMPLETE',
+          error: 'STORE_SETUP_INCOMPLETE',
+          message:
+            'Complete your Finish your store checklist (commission pricing, working hours, and restaurant type if applicable) before publishing your first item.',
+          locationId: target?.id ?? status.locationId,
+          needsRestaurantChoice: status.needsRestaurantChoice,
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
   }
 
   private async assertItemHasPublishablePrice(

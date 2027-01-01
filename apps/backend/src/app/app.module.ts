@@ -12,6 +12,8 @@ import { LoggingInterceptor } from '../common/interceptors/logging.interceptor';
 import { UserThrottlerGuard } from '../common/guards/user-throttler.guard';
 import { AccountsController } from '../accounts/accounts.controller';
 import { AccountsModule } from '../accounts/accounts.module';
+import { WithdrawalRequestsModule } from '../withdrawal-requests/withdrawal-requests.module';
+import { AgentCashReimbursementsModule } from '../agent-cash-reimbursements/agent-cash-reimbursements.module';
 import { AddressesModule } from '../addresses/addresses.module';
 import { AdminModule } from '../admin/admin.module';
 import { AgentsModule } from '../agents/agents.module';
@@ -180,6 +182,8 @@ import { AppService } from './app.service';
     ReelMediaModule,
     ReelAiReviewModule,
     AccountsModule,
+    WithdrawalRequestsModule,
+    AgentCashReimbursementsModule,
     AddressesModule,
     GoogleModule,
     EmbeddingsModule,

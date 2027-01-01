@@ -65,8 +65,10 @@ export interface DedicatedDispatchOrder {
   subtotal: number | string | null;
   currency: string;
   verified_agent_delivery: boolean | null;
+  payment_method?: string | null;
   coverage_slot_key: string | null;
   dispatch_mode?: string | null;
+  pay_after_agent_assigned?: boolean | null;
   business?: { name?: string | null } | null;
   business_location?: { name?: string | null; address?: { country?: string | null } | null } | null;
   delivery_time_windows?: Array<{
@@ -91,8 +93,10 @@ const DISPATCH_ORDER_QUERY = `
       subtotal
       currency
       verified_agent_delivery
+      payment_method
       coverage_slot_key
       dispatch_mode
+      pay_after_agent_assigned
       business { name }
       business_location { name address { country } }
       delivery_time_windows(order_by: { created_at: desc }, limit: 1) {
@@ -274,7 +278,7 @@ export class DedicatedDispatchService {
         rail,
         subtotal: Number(order.subtotal) || 0,
         currency: order.currency,
-        verifiedAgentDelivery: order.verified_agent_delivery === true,
+        verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
         excludeOrderId: order.id,
         slotDate: slot.date,
       });
@@ -296,7 +300,12 @@ export class DedicatedDispatchService {
       );
       if (reachable.length === 0) return resend ? { kind: 'done' } : none;
 
-      if (!resend && reachable.length === 1 && shouldAutoAssignSole(reachable[0], true)) {
+      if (
+        !resend &&
+        reachable.length === 1 &&
+        order.pay_after_agent_assigned !== true &&
+        shouldAutoAssignSole(reachable[0], true)
+      ) {
         const failure = await this.autoAssign(order, slot, reachable[0], country);
         if (!failure) return { kind: 'auto_assigned', agentId: reachable[0].agentId };
         this.logger.warn(
@@ -384,7 +393,7 @@ export class DedicatedDispatchService {
       rail,
       subtotal: Number(order.subtotal) || 0,
       currency: order.currency,
-      verifiedAgentDelivery: order.verified_agent_delivery === true,
+      verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
       excludeOrderId: order.id,
       // #594 addendum AC-P12: a pref change never invalidates a live offer.
       ignoreSlotPrefs: true,

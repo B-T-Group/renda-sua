@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
+import { finishCountryDetection } from '../utils/countryDetectionReady';
 
 export const DETECTED_COUNTRY_STORAGE_KEY = 'rendasua_detected_country_code';
 export const DETECTED_COUNTRY_EVENT = 'rendasua-detected-country';
@@ -21,11 +22,19 @@ function persistDetectedCountry(code: string): void {
  */
 export function useDetectedCountry(): void {
   const { isAuthenticated } = useSessionAuth();
-
   useEffect(() => {
-    if (isAuthenticated) return;
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    if (localStorage.getItem(DETECTED_COUNTRY_STORAGE_KEY)) return;
+    if (isAuthenticated) {
+      finishCountryDetection();
+      return;
+    }
+    if (typeof window === 'undefined' || !window.localStorage) {
+      finishCountryDetection();
+      return;
+    }
+    if (localStorage.getItem(DETECTED_COUNTRY_STORAGE_KEY)) {
+      finishCountryDetection();
+      return;
+    }
 
     let cancelled = false;
 
@@ -46,6 +55,7 @@ export function useDetectedCountry(): void {
         // Non-blocking: do nothing on failure
       } finally {
         clearTimeout(timeoutId);
+        if (!cancelled) finishCountryDetection();
       }
     };
 

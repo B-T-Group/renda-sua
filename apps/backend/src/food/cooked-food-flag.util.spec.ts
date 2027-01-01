@@ -127,8 +127,8 @@ describe('cooked-food-flag.util', () => {
     ).toBe(false);
   });
 
-  it('allows eat-in only for cooked-food pickup', () => {
-    const cooked = [{ is_cooked_food: true }];
+  it('allows eat-in only for restaurant pickup', () => {
+    const cooked = [{ is_cooked_food: true, location_is_restaurant: true }];
     expect(
       eatInRequestAllowed({
         requested: true,
@@ -181,14 +181,20 @@ describe('cooked-food-flag.util', () => {
       ).toBe(true);
     });
 
-    it('still allows cooked food from a non-restaurant location', () => {
+    it('blocks cooked food from a non-restaurant location', () => {
       expect(
         eatInRequestAllowed({
           requested: true,
           fulfillmentMethod: 'pickup',
           itemFlags: [{ ...foodCategoryDrink, location_is_restaurant: false }],
         })
-      ).toBe(true);
+      ).toBe(false);
+      expect(
+        linesAllowEatIn([{ is_cooked_food: true, location_is_restaurant: false }])
+      ).toBe(false);
+      expect(
+        linesAllowEatIn([dish, { is_cooked_food: true, location_is_restaurant: false }])
+      ).toBe(false);
     });
 
     it('keeps non-restaurant stores blocked from eat-in', () => {

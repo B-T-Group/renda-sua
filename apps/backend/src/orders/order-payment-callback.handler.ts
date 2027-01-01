@@ -122,6 +122,12 @@ export class OrderPaymentCallbackHandler implements PaymentCallbackHandler {
       const order = await this.ordersService.getOrderForProcessingByNumber(
         orderNumber
       );
+      // Cash at Delivery remains collectable in cash after a failed or expired
+      // Mobile Money request. Do not change the order or schedule a payment timeout.
+      if ((order as any).payment_method === 'cash_at_delivery') {
+        this.logger.log(`cash_delivery_momo_failure order=${order.order_number} tx=${transaction.id}`);
+        return;
+      }
       // QA #597 F1: a MoMo failure (e.g. FedaPay expiry ~24h later) only fails the order
       // while the order is still waiting for this payment. Stripe and other callers of
       // onOrderPaymentFailed are not routed through here and keep their behaviour.

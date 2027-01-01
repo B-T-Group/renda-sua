@@ -1,4 +1,6 @@
+import { PhoneRequiredService } from '../users/phone-required.service';
 import {
+  Optional,
   Body,
   Controller,
   Get,
@@ -35,6 +37,10 @@ import {
   cashAtPickupOnlinePaymentNotAllowedError,
   isCashAtPickupOrder,
 } from '../orders/cash-at-pickup.util';
+import {
+  cashAtDeliveryOnlinePaymentNotAllowedError,
+  isCashAtDeliveryOrder,
+} from '../orders/cash-at-delivery.util';
 import { InitiateStripePaymentDto } from './dto/initiate-stripe-payment.dto';
 import { WithdrawStripeDto } from './dto/withdraw-stripe.dto';
 import { StripeCheckoutService } from './stripe-checkout.service';
@@ -66,7 +72,8 @@ export class StripePaymentsController {
     private readonly payoutService: StripePayoutService,
     private readonly checkoutService: StripeCheckoutService,
     private readonly refundService: StripeRefundService,
-    private readonly configService: ConfigService<Configuration>
+    private readonly configService: ConfigService<Configuration>,
+    @Optional() private readonly phoneRequired?: PhoneRequiredService
   ) {}
 
   @Post('initiate')
@@ -113,6 +120,7 @@ export class StripePaymentsController {
   @HttpCode(HttpStatus.CREATED)
   async withdraw(@ReqContext() ctx: RequestContext, @Body() body: WithdrawStripeDto) {
     const user = await this.hasuraUserService.getUser(ctx);
+    await this.phoneRequired?.assertHasPhoneNumber(user.id, 'withdrawal');
     await this.assertAccountBelongsToUser(body.accountId, user.id);
     const result = await this.payoutService.executePayout(
       {
@@ -146,6 +154,12 @@ export class StripePaymentsController {
     if (isCashAtPickupOrder(result.orders?.[0])) {
       throw new HttpException(
         cashAtPickupOnlinePaymentNotAllowedError(),
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (isCashAtDeliveryOrder(result.orders?.[0])) {
+      throw new HttpException(
+        cashAtDeliveryOnlinePaymentNotAllowedError(),
         HttpStatus.BAD_REQUEST
       );
     }

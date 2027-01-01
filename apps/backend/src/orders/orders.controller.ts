@@ -100,7 +100,7 @@ export class OrdersController {
     private readonly quickMessageService: QuickMessageService,
     private readonly clientConfirmDelivery: ClientConfirmDeliveryService,
     private readonly businessOrderSalesService: BusinessOrderSalesService,
-    @Optional() private readonly presence?: MerchantPresenceService
+    @Optional() private readonly presence?: MerchantPresenceService,
   ) {}
 
   // -------------------------------------------------------------------------
@@ -318,7 +318,8 @@ export class OrdersController {
   async createOrder(
     @Body() orderData: CreateOrderRequest,
     @Request() req?: any,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @Headers('accept-language') acceptLanguage?: string
   ) {
     try {
       const isPickup = orderData.fulfillment_method === 'pickup';
@@ -329,9 +330,12 @@ export class OrdersController {
         );
       }
 
-      const order = await this.ordersService.createOrder(
-        this.withRequestMetaCapi(orderData, req, platform)
-      );
+      // The service resolves the payment source and requires a phone only
+      // when that source is Mobile Money.
+      const orderDataWithMeta = this.withRequestMetaCapi(orderData, req, platform);
+      const order = acceptLanguage
+        ? await this.ordersService.createOrder(orderDataWithMeta, acceptLanguage)
+        : await this.ordersService.createOrder(orderDataWithMeta);
 
       return {
         success: true,
@@ -806,6 +810,39 @@ export class OrdersController {
     return this.clientConfirmDelivery.getState(orderId);
   }
 
+  @Post(':id/cash-delivery/agent-confirm-merchant-paid')
+  @ApiOperation({
+    summary: 'Internal agent confirms paying the merchant in cash at pickup (Cash at Delivery)',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  async agentConfirmMerchantCashPaid(@Param('id') orderId: string) {
+    return this.ordersService.confirmMerchantCashPaidByAgent(orderId);
+  }
+
+  @Post(':id/cash-delivery/merchant-confirm-cash-received')
+  @ApiOperation({
+    summary: 'Merchant confirms receiving cash from the internal agent at pickup (Cash at Delivery)',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  async merchantConfirmCashReceived(@Param('id') orderId: string) {
+    return this.ordersService.confirmMerchantCashReceived(orderId);
+  }
+
+  @Post(':id/cash-delivery/collect-and-complete')
+  @ApiOperation({
+    summary: 'Internal agent confirms collecting cash from the client and completes delivery (Cash at Delivery)',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  async collectCashAndCompleteDelivery(
+    @Param('id') orderId: string,
+    @Body() body?: { notes?: string }
+  ) {
+    return this.ordersService.collectClientCashAndCompleteDelivery(
+      orderId,
+      body?.notes
+    );
+  }
+
   @Post(':id/initiate-pay-at-delivery-payment')
   @ApiOperation({
     summary: 'Initiate pay-at-delivery mobile payment (agent only)',
@@ -835,6 +872,24 @@ export class OrdersController {
       orderId,
       body?.phone_number
     );
+  }
+
+  @Post(':id/client-cash-delivery-payment')
+  @ApiOperation({
+    summary: 'Start a doorstep Mobile Money payment for a Pay on delivery order (client only)',
+    description:
+      'The client of a Cash at Delivery order starts the same Mobile Money request as the assigned agent. A live pending request is reused. The order completes only when Mobile Money succeeds.',
+  })
+  @ApiBody({ required: false, type: RetryOrderPaymentDto })
+  async initiateClientCashDeliveryPayment(
+    @Param('id') orderId: string,
+    @Body(new ValidationPipe({ transform: true })) body?: RetryOrderPaymentDto,
+    @Headers('idempotency-key') idempotencyKeyHeader?: string
+  ) {
+    return this.ordersService.initiateClientCashDeliveryPayment(orderId, {
+      phoneNumber: body?.phone_number,
+      idempotencyKey: idempotencyKeyHeader?.trim() || body?.idempotency_key,
+    });
   }
 
   @Post(':id/initiate-pay-at-pickup-payment')
@@ -2178,7 +2233,8 @@ export class OrdersController {
   @Post('claim_order')
   async claimOrder(
     @Body() request: GetOrderRequest,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     return this.ordersService.claimOrder(request, platform);
   }
@@ -2277,7 +2333,8 @@ export class OrdersController {
   })
   async claimOrderWithTopup(
     @Body() request: GetOrderRequest,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     return this.ordersService.claimOrderWithTopup(request, platform);
   }
@@ -2355,7 +2412,8 @@ export class OrdersController {
   })
   async acceptOrderOffer(
     @Body() request: GetOrderRequest,
-    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string
+    @Headers(RENDASUA_PLATFORM_HEADER) platform?: string,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     return this.ordersService.acceptOrderOffer(request, platform);
   }
@@ -2994,3 +3052,4 @@ export class OrdersController {
     };
   }
 }
+

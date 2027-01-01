@@ -13,7 +13,7 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { OrderData } from '../../hooks/useOrderById';
 import { useBackendOrders } from '../../hooks/useBackendOrders';
@@ -27,6 +27,7 @@ import {
   remainingAfterDeposit,
 } from '../../utils/depositRemainder';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
+import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder } from '../../utils/cashAtDelivery';
 import { formatMoney } from '../../utils/money';
 
 interface RequestPayAtDeliveryPaymentDialogProps {
@@ -42,7 +43,7 @@ export default function RequestPayAtDeliveryPaymentDialog({
   onClose,
   onSuccess,
 }: RequestPayAtDeliveryPaymentDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const backendOrders = useBackendOrders();
   const [loading, setLoading] = useState(false);
   const [useDifferentPhone, setUseDifferentPhone] = useState(false);
@@ -60,7 +61,10 @@ export default function RequestPayAtDeliveryPaymentDialog({
     return clientPhone;
   }, [clientPhone, overridePhoneNumber, useDifferentPhone]);
 
-  const isPayAtDelivery = orderNeedsPayAtDeliveryAgentActions(order);
+  const cashDelivery = isCashAtDeliveryOrder(order);
+  const isPayAtDelivery = cashDelivery
+    ? canRequestCashDeliveryMobileMoney(order)
+    : orderNeedsPayAtDeliveryAgentActions(order);
 
   const handleSubmit = async () => {
     setError(null);
@@ -98,7 +102,9 @@ export default function RequestPayAtDeliveryPaymentDialog({
           </Alert>
         ) : (
           <Alert severity="info" sx={{ mb: 2 }}>
-            {depositPaid
+            {cashDelivery
+              ? cashCollectionCopy(order as any, i18n?.language).mobileMoneyHelp
+              : depositPaid
               ? t(
                   'orders.payAtDelivery.requestHelpRemainder',
                   'The client already paid a deposit of {{deposit}} {{currency}}. Request the remaining {{amount}} {{currency}}.',

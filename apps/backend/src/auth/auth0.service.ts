@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { Logger, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import { ManagementClient } from 'auth0';
@@ -349,6 +349,28 @@ export class Auth0Service {
     await client.users.delete({ id: sub });
   }
 
+  /** Whether another Auth0 identity proves verification of the existing account's email. */
+  async isExistingAccountEmailVerified(input: {
+    email: string;
+    userId: string;
+    incomingAuth0UserId: string;
+  }): Promise<boolean> {
+    const client = this.getManagementClient();
+    const { data } = await client.usersByEmail.getByEmail({
+      email: input.email,
+      fields: 'user_id,email,email_verified,app_metadata',
+      include_fields: true,
+    });
+    const email = input.email.trim().toLowerCase();
+    return (data || []).some((user) => {
+      if (!user || user.user_id === input.incomingAuth0UserId) return false;
+      if ((user.email || '').trim().toLowerCase() !== email) return false;
+      if (user.email_verified !== true) return false;
+      const meta = (user.app_metadata || {}) as Record<string, unknown>;
+      return !meta.rendasua_user_id || meta.rendasua_user_id === input.userId;
+    });
+  }
+
   /**
    * Set Rendasua user metadata in Auth0 app_metadata for JWT claim generation.
    * Auth0 Action reads this to set x-hasura-user-id and persona claims.
@@ -365,8 +387,8 @@ export class Auth0Service {
       {
         app_metadata: {
           rendasua_user_id: input.userId,
-          rendasua_default_role: input.defaultRole,
-          rendasua_allowed_roles: input.allowedRoles,
+          ...(input.defaultRole ? { rendasua_default_role: input.defaultRole } : {}),
+          ...(input.allowedRoles ? { rendasua_allowed_roles: input.allowedRoles } : {}),
         },
       }
     );
@@ -436,5 +458,177 @@ export class Auth0Service {
    */
   async refreshTokensForNewUser(refreshToken: string): Promise<Auth0TokenResponse> {
     return this.refreshAccessToken(refreshToken);
+  }
+
+  /**
+   * Exchange an Auth0 OAuth authorization code + PKCE verifier for tokens (Web Social).
+   */
+  async exchangeAuthorizationCode(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+  }): Promise<Auth0TokenResponse> {
+    const auth0 = this.configService.get('auth0', { infer: true });
+    if (!auth0?.domain || !auth0.clientId) {
+      throw new HttpException(
+        { success: false, error: 'Auth0 is not configured' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    const body: Record<string, string> = {
+      grant_type: 'authorization_code',
+      client_id: auth0.clientId,
+      code: input.code,
+      code_verifier: input.codeVerifier,
+      redirect_uri: input.redirectUri,
+    };
+    if (auth0.clientSecret) {
+      body.client_secret = auth0.clientSecret;
+    }
+    const response = await fetch(`https://${auth0.domain}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+    if (!response.ok || !data.access_token) {
+      Logger.warn(
+        `Auth0 authorization_code exchange failed (${response.status}): ${data.error || 'unknown'}`
+      );
+      throw new HttpException(
+        {
+          success: false,
+          code: 'SOCIAL_TOKEN_EXCHANGE_FAILED',
+          error: data.error_description || data.error || 'Social sign-in failed',
+        },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    return data as Auth0TokenResponse;
+  }
+
+  private getNativeSocialApp(): { domain: string; clientId: string } {
+    const auth0 = this.configService.get('auth0', { infer: true });
+    if (!auth0?.domain) {
+      throw new HttpException(
+        { success: false, error: 'Auth0 is not configured' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    const clientId = auth0.nativeClientId?.trim();
+    if (!clientId) {
+      Logger.error(
+        'AUTH0_NATIVE_CLIENT_ID is missing; native social sign-in is unavailable',
+        'Auth0Service'
+      );
+      throw new HttpException(
+        {
+          success: false,
+          code: 'SOCIAL_NATIVE_CLIENT_NOT_CONFIGURED',
+          error:
+            'Native social sign-in is not configured: AUTH0_NATIVE_CLIENT_ID is missing',
+        },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    return { domain: auth0.domain, clientId };
+  }
+
+  /**
+   * Refresh tokens issued to the public Native application.
+   * Auth0 binds refresh tokens to the client that requested them.
+   */
+  async refreshNativeSocialTokens(
+    refreshToken: string,
+    options?: { activePersona?: string }
+  ): Promise<Auth0TokenResponse> {
+    const { domain, clientId } = this.getNativeSocialApp();
+    const body: Record<string, string> = {
+      grant_type: 'refresh_token',
+      client_id: clientId,
+      refresh_token: refreshToken,
+    };
+    if (options?.activePersona) {
+      body.active_persona = options.activePersona;
+    }
+    try {
+      const { data } = await axios.post(`https://${domain}/oauth/token`, body);
+      return data;
+    } catch (error: any) {
+      this.throwMappedAuth0Error(error, 'Failed to refresh access token');
+    }
+  }
+
+  /**
+   * Exchange a native Google ID token or Apple authorization code with Auth0
+   * Token Exchange for Native Social (RFC 8693).
+   */
+  async exchangeNativeSocialToken(input: {
+    provider: 'google' | 'apple';
+    subjectToken: string;
+    userProfile?: string;
+  }): Promise<Auth0TokenResponse> {
+    const { domain, clientId } = this.getNativeSocialApp();
+    const auth0 = this.configService.get('auth0', { infer: true })!;
+    const subjectTokenType =
+      input.provider === 'google'
+        ? 'http://auth0.com/oauth/token-type/google-id-token'
+        : 'http://auth0.com/oauth/token-type/apple-authz-code';
+    const body: Record<string, string> = {
+      grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+      client_id: clientId,
+      subject_token: input.subjectToken,
+      subject_token_type: subjectTokenType,
+      scope: 'openid profile email offline_access',
+      audience: auth0.audience,
+    };
+    if (input.userProfile) {
+      body.user_profile = input.userProfile;
+    }
+    const response = await fetch(`https://${domain}/oauth/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => ({}))) as Record<string, any>;
+    if (!response.ok || !data.access_token) {
+      Logger.warn(
+        `Auth0 native social exchange failed (${input.provider}, ${response.status}): ${data.error || 'unknown'}`
+      );
+      throw new HttpException(
+        {
+          success: false,
+          code: 'SOCIAL_TOKEN_EXCHANGE_FAILED',
+          error: data.error_description || data.error || 'Social sign-in failed',
+        },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    return data as Auth0TokenResponse;
+  }
+
+  /**
+   * Decodes claims from an ID token just returned directly by Auth0 over TLS.
+   */
+  decodeIdTokenClaims(idToken?: string): {
+    sub: string;
+    email?: string;
+    email_verified?: boolean;
+    name?: string;
+    given_name?: string;
+    family_name?: string;
+    is_private_email?: boolean | string;
+    aud?: string | string[];
+    azp?: string;
+  } | null {
+    if (!idToken) return null;
+    const parts = idToken.split('.');
+    if (parts.length < 2) return null;
+    try {
+      const json = Buffer.from(parts[1], 'base64url').toString('utf8');
+      return JSON.parse(json);
+    } catch {
+      return null;
+    }
   }
 }

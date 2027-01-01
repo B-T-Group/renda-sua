@@ -1,3 +1,4 @@
+import { getSiteHostRole } from '../../utils/siteHosts';
 import { useMediaQuery, useTheme } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +13,9 @@ import BottomNavBar, { BottomNavTab } from './BottomNavBar';
 const GuestBottomNav: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
-  const { isAuthenticated } = useSessionAuth();
+  const { isAuthenticated: hasSession } = useSessionAuth();
+  // Marketing host never reads the session: always the guest view.
+  const isAuthenticated = getSiteHostRole() !== 'marketing' && hasSession;
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 

@@ -1,7 +1,14 @@
+import { normalizeSignupLanguage } from '../signup-language.util';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
 
 export class SignupVerifyOtpDto {
+  @ApiPropertyOptional({ enum: ['en', 'fr'], description: 'Active language of the client creating the account' })
+  @IsOptional()
+  @Transform(({ value }) => normalizeSignupLanguage(value))
+  preferred_language?: 'en' | 'fr';
+
   @ApiProperty({ description: 'Opaque signup attempt id from /auth/signup/start' })
   @IsUUID()
   attemptId!: string;

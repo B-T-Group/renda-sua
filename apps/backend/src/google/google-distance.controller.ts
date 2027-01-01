@@ -8,7 +8,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
+import { AddressThrottle } from '../common/guards/user-throttler.guard';
 import { AddressesService } from '../addresses/addresses.service';
 import { Public } from '../auth/public.decorator';
 import { GoogleDistanceService } from './google-distance.service';
@@ -128,7 +128,7 @@ export class GoogleDistanceController {
 
   @Get('geocode')
   @Public()
-  @Throttle({ short: { limit: 30, ttl: 60000 } })
+  @AddressThrottle(30)
   @ApiOperation({ summary: 'Reverse geocode lat/lng to a structured address' })
   @ApiQuery({ name: 'lat', description: 'Latitude (-90 to 90)' })
   @ApiQuery({ name: 'lng', description: 'Longitude (-180 to 180)' })
@@ -180,7 +180,7 @@ export class GoogleDistanceController {
 
   @Get('places-autocomplete')
   @Public()
-  @Throttle({ short: { limit: 30, ttl: 60000 } })
+  @AddressThrottle(30)
   @ApiOperation({
     summary: 'Google Places address predictions for an input string',
     description:
@@ -217,6 +217,15 @@ export class GoogleDistanceController {
     @Query('input') input: string,
     @Query('country') country?: string
   ) {
+    if (
+      (input !== undefined && (typeof input !== 'string' || input.length > 255)) ||
+      (country !== undefined && typeof country !== 'string')
+    ) {
+      throw new HttpException(
+        'Invalid address search parameters',
+        HttpStatus.BAD_REQUEST
+      );
+    }
     if (!input || input.trim().length < 3) {
       return { success: true, predictions: [] };
     }
@@ -233,7 +242,7 @@ export class GoogleDistanceController {
 
   @Get('place-details')
   @Public()
-  @Throttle({ short: { limit: 20, ttl: 60000 } })
+  @AddressThrottle(20)
   @ApiOperation({
     summary: 'Resolve a Google place_id into a structured address',
     description:
@@ -246,14 +255,17 @@ export class GoogleDistanceController {
   })
   @ApiResponse({ status: 429, description: 'Too many requests' })
   async placeDetails(@Query('place_id') placeId: string) {
-    if (!placeId || !placeId.trim()) {
+    if (!placeId || typeof placeId !== 'string' || !placeId.trim()) {
       throw new HttpException('place_id is required', HttpStatus.BAD_REQUEST);
+    }
+    if (placeId.length > 512) {
+      throw new HttpException('Invalid place_id', HttpStatus.BAD_REQUEST);
     }
     try {
       const result = await this.googleDistanceService.placeDetails(placeId);
       return { success: true, result };
-    } catch (error: any) {
-      return { success: false, error: error.message };
+    } catch {
+      return { success: false, error: 'Unable to resolve this address' };
     }
   }
 }

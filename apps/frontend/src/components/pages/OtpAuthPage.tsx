@@ -1,3 +1,5 @@
+import { activeSignupLanguage } from '../../utils/signupLanguage';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import {
   Alert,
   Box,
@@ -386,6 +388,7 @@ const OtpAuthPage: React.FC = () => {
           return;
         }
         const res = await apiClient.post('/auth/signup/verify-otp', {
+          ...activeSignupLanguage(),
           attemptId,
           otp: code,
         });
@@ -489,8 +492,16 @@ const OtpAuthPage: React.FC = () => {
   const alternateChannel = availableChannels.find((c) => c !== channel);
   const displayDestination =
     channel === 'sms'
-      ? maskedPhone || signupPhone || loginPhone
-      : maskedEmail || signupEmail || loginEmail;
+      ? formatOtpDestination(
+          (isSignup ? signupPhone : loginPhone) ||
+            maskedPhone ||
+            signupPhone ||
+            loginPhone
+        )
+      : (isSignup ? signupEmail : loginEmail) ||
+        maskedEmail ||
+        signupEmail ||
+        loginEmail;
 
   const resendCooldownSec = Math.ceil(resendCooldownMs / 1000);
 
@@ -551,7 +562,7 @@ const OtpAuthPage: React.FC = () => {
               onChange={handleOtpChange}
               length={OTP_LENGTH}
               disabled={loading || isExpired}
-              error={wrongCode && !isExpired}
+              error={(wrongCode || !!error) && !isExpired}
               focusFirstToken={focusToken}
               boxHeight={64}
               square

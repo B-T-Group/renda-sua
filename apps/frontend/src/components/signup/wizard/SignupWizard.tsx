@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../../../utils/signupLanguage';
 import {
   Alert,
   Box,
@@ -19,7 +20,6 @@ import {
 } from '../../../constants/marketCountries';
 import { getMetaBrowserContext } from '../../../utils/metaBrowserIds';
 import LoginMethodDialog from '../../auth/LoginMethodDialog';
-import SignupBackdrop from '../illustrations/SignupBackdrop';
 import { buildSignupPayload } from './buildSignupPayload';
 import { SignupWizardUiProvider } from './SignupWizardUiContext';
 import { StepHost } from './StepHost';
@@ -85,7 +85,9 @@ function persistSignupAttemptSession(input: {
   sessionStorage.removeItem('pendingSignupUserId');
 }
 
-export const SignupWizard: React.FC = () => {
+export const SignupWizard: React.FC<{ onBackToAccount?: () => void }> = ({
+  onBackToAccount,
+}) => {
   const { t } = useTranslation();
   const [search] = useSearchParams();
   const navigate = useNavigate();
@@ -226,6 +228,7 @@ export const SignupWizard: React.FC = () => {
       const { data } = await apiClient.post<SignupAttemptStartResponse>(
         '/auth/signup/start',
         {
+          ...activeSignupLanguage(),
           ...payload,
           verification_channel: useSms ? 'sms' : 'email',
           ...getMetaBrowserContext(),
@@ -299,7 +302,6 @@ export const SignupWizard: React.FC = () => {
           flexDirection: 'column',
         }}
       >
-      <SignupBackdrop />
       <Container
         maxWidth="sm"
         sx={{
@@ -354,11 +356,15 @@ export const SignupWizard: React.FC = () => {
                 <WizardChrome
                   steps={wizard.steps}
                   activeIndex={wizard.activeIndex}
-                  isFirst={wizard.isFirst}
+                  isFirst={wizard.isFirst && !onBackToAccount}
                   isLast={wizard.isLast}
                   saving={saving}
                   nextDisabled={contactEmailTaken || contactPhoneBlocked}
-                  onBack={wizard.goBack}
+                  onBack={
+                    wizard.isFirst && onBackToAccount
+                      ? onBackToAccount
+                      : wizard.goBack
+                  }
                   onNext={() => void handleWizardNext()}
                   onCreate={() => void handleCreate()}
                   onLoginClick={() => setLoginDialogOpen(true)}

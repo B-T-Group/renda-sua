@@ -1,3 +1,4 @@
+import i18n from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../config/auth0', () => ({
@@ -78,4 +79,33 @@ describe('apiRequest error codes', () => {
       code: undefined,
     });
   });
+
+  it('translates cash at delivery errors by code in French and English', async () => {
+    const previous = i18n.language;
+    i18n.init?.({ initImmediate: false, lng: 'fr', resources: {} });
+    try {
+      for (const [lang, expected] of [
+        ['fr', 'Confirmez que vous avez payé le commerçant en espèces avant de récupérer cette commande.'],
+        ['en', 'Confirm that you have paid the merchant in cash before picking up this order.'],
+      ]) {
+        await i18n.changeLanguage(lang);
+        vi.stubGlobal(
+          'fetch',
+          vi.fn().mockResolvedValue(
+            jsonResponse(400, {
+              error: 'MERCHANT_CASH_PAYMENT_REQUIRED',
+              message: 'Confirm that you have paid the merchant in cash before picking up this Cash at Delivery order.',
+            })
+          )
+        );
+        await expect(apiRequest('/orders/pick_up', { method: 'POST' })).rejects.toMatchObject({
+          message: expected,
+          code: 'MERCHANT_CASH_PAYMENT_REQUIRED',
+        });
+      }
+    } finally {
+      if (previous) await i18n.changeLanguage(previous);
+    }
+  });
+
 });

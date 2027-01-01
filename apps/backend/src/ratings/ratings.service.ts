@@ -9,7 +9,11 @@ import { ConfigService } from '@nestjs/config';
 import type { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { CreateRatingDto, RatingType } from './dto/create-rating.dto';
+import {
+  CreateRatingDto,
+  RatedEntityType,
+  RatingType,
+} from './dto/create-rating.dto';
 
 // User Profile Types
 interface UserProfile {
@@ -461,6 +465,42 @@ export class RatingsService {
     rating: Rating
   ): Promise<void> {
     try {
+      if (dto.ratingType === RatingType.AGENT_TO_CLIENT) {
+        // Only the order's own client receives this notice.
+        if (
+          !rating?.id ||
+          !order.client_id ||
+          dto.ratedEntityType !== RatedEntityType.CLIENT ||
+          dto.ratedEntityId !== order.client_id
+        ) {
+          return;
+        }
+        const response = await this.hasuraSystemService.executeQuery<{
+          clients_by_pk?: {
+            user_id: string;
+            user?: { preferred_language?: string | null } | null;
+          } | null;
+        }>(
+          `query AgentRatedClientRecipient($clientId: uuid!) {
+            clients_by_pk(id: $clientId) {
+              user_id
+              user { preferred_language }
+            }
+          }`,
+          { clientId: order.client_id }
+        );
+        const client = response?.clients_by_pk;
+        if (!client?.user_id) return;
+        await this.notificationsService.sendAgentRatedClientNotification({
+          recipientUserId: client.user_id,
+          ratingId: rating.id,
+          orderId: order.id,
+          orderNumber: order.order_number,
+          preferredLanguage: client.user?.preferred_language ?? null,
+        });
+        return;
+      }
+
       const recipientUserId = await this.resolveRatedEntityRecipientUserId(
         dto.ratedEntityType,
         dto.ratedEntityId

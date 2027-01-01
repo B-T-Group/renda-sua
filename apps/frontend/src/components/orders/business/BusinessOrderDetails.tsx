@@ -14,6 +14,7 @@ import {
 } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
 import { CashAtPickupMerchantCard } from './CashAtPickupMerchantCard';
+import { CashAtDeliveryOrderCard } from '../CashAtDeliveryOrderCard';
 import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
 import { BusinessEarningsCard, hasBusinessEarnings } from './BusinessEarningsCard';
 
@@ -70,6 +71,7 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
 
   return (
     <Box>
+      <CashAtDeliveryOrderCard order={order as any} role="business" onUpdated={onRefresh} />
       <OrderHeader
         orderNumber={vm.orderNumber}
         status={vm.status}
@@ -124,16 +126,20 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
             contact={vm.customer}
           />
         </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <ContactCard
-            title={t('orders.business.actions.contactAgent', 'Contact agent')}
-            contact={vm.assignedAgent}
-            emptyLabel={t(
-              'orders.business.noAgentAssigned',
-              'No agent assigned yet'
-            )}
-          />
-        </Grid>
+        {!order.assigned_agent_id &&
+        order.fulfillment_method === 'delivery' &&
+        ['pending_payment', 'pending', 'confirmed', 'preparing', 'ready_for_pickup'].includes(order.current_status) ? (
+          <Grid size={{ xs: 12, md: 6 }}>
+            <ContactCard
+              title={t('orders.business.actions.contactAgent', 'Contact agent')}
+              contact={null}
+              emptyLabel={t(
+                'orders.business.noAgentAssigned',
+                'No agent assigned yet'
+              )}
+            />
+          </Grid>
+        ) : null}
       </Grid>
 
       {vm.notes ? (

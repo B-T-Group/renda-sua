@@ -16,6 +16,7 @@ import {
   postLoginDestination,
   withInstalledAppEntry,
 } from './utils/marketingRoutes';
+import { applyCrossHostRedirect } from './utils/siteHosts';
 import { AnalyticsInit } from './components/analytics/AnalyticsInit';
 import AuthSessionObservedTracker from './components/analytics/AuthSessionObservedTracker';
 import PostHogIdentityTracker from './components/analytics/PostHogIdentityTracker';
@@ -26,12 +27,16 @@ import { authorizationParamsWithActivePersona } from './utils/activePersonaStora
 import { CartProvider } from './contexts/CartContext';
 import { LoadingProvider } from './contexts/LoadingContext';
 import { MarketProvider } from './contexts/MarketContext';
+import { expectCountryDetection } from './utils/countryDetectionReady';
+import { readBootstrapCountryCode } from './utils/marketStorage';
 import { AuthGateProvider } from './contexts/AuthGateContext';
+import { restoreSwitchAccountRoute } from './utils/logoutNavigation';
 import { SessionAuthProvider } from './contexts/SessionAuthContext';
 import { UserProfileProvider } from './contexts/UserProfileContext';
 import { ImageEnhancementsProvider } from './hooks/useImageEnhancements';
 import { i18nInitPromise } from './i18n';
 import ApolloProvider from './providers/ApolloProvider';
+import WebSocialSignInOverlay from './components/auth/WebSocialSignInOverlay';
 import { theme } from './theme/theme';
 import {
   registerServiceWorker,
@@ -86,6 +91,10 @@ const Auth0ProviderWithNavigate: React.FC<{ children: React.ReactNode }> = ({
 };
 
 async function bootstrap() {
+  restoreSwitchAccountRoute();
+  // Host split: send app routes on the marketing host (and marketing
+  // pages on the app host) to the right host before anything renders.
+  if (applyCrossHostRedirect()) return;
   withInstalledAppEntry();
   await i18nInitPromise;
   // The root index.html is also served for other routes through a hosting fallback.
@@ -100,6 +109,13 @@ async function bootstrap() {
   const root = ReactDOM.createRoot(
     document.getElementById('root') as HTMLElement
   );
+  // Capture first visits before MarketProvider stores its default market.
+  // Providers outside <App /> also load client flags.
+  try {
+    if (!readBootstrapCountryCode()) expectCountryDetection();
+  } catch {
+    // Storage can be unavailable; client flags then use the default market.
+  }
   root.render(
     <StrictMode>
       <ThemeProvider theme={theme}>
@@ -114,6 +130,7 @@ async function bootstrap() {
                 <AuthGateProvider>
                 <AuthSessionObservedTracker />
                 <UserProfileProvider>
+                  <WebSocialSignInOverlay />
                   <PostHogIdentityTracker />
                   <HeyCatchIdentityTracker />
                   <MarketProvider>

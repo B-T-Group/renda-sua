@@ -554,7 +554,7 @@ export class BusinessDelegationsService {
     email: string,
     expiresAt: string
   ) {
-    const webUrl = this.config.get('publicWebAppUrl') || 'https://rendasua.com';
+    const webUrl = this.config.get('publicAppUrl') || 'https://app.rendasua.com';
     await this.notifications.sendLocationDelegationInviteEmail({
       to: email,
       inviterName: owner.first_name?.trim() || 'A store owner',

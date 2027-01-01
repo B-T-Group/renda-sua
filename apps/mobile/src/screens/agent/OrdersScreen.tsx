@@ -22,7 +22,6 @@ import { useAgentHomeFocus } from '../../contexts/AgentHomeFocusContext';
 import { useAgentOrders } from '../../hooks/useAgentOrders';
 import { useMyOrdersLive } from '../../hooks/useMyOrdersLive';
 import { useActiveDeliveryPinForComplete } from '../../hooks/useActiveDeliveryPinForComplete';
-import { useFailedDeliveryReasons } from '../../hooks/useFailedDeliveryReasons';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { agentApi } from '../../services/agentApi';
 import type { OrdersStackParamList } from '../shared/orderDetail/types';
@@ -30,10 +29,11 @@ import type { Order } from '../../types/agent';
 import { mergeOrderForDeliverySuccess } from '../../utils/mergeOrderForDeliverySuccess';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
 import { DeliveryCompleteSuccessModal } from '../../components/dialogs/DeliveryCompleteSuccessModal';
-import { FailDeliveryReasonDialog } from '../../components/dialogs/FailDeliveryReasonDialog';
+import { ReportDeliveryProblemSheet } from '../../components/dialogs/ReportDeliveryProblemSheet';
 import { MarkPaidCashExceptionDialog } from '../../components/dialogs/MarkPaidCashExceptionDialog';
 import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayAtDeliveryDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
+import { useConfirmedActionTransition } from '../../hooks/useConfirmedActionTransition';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import { OrderCardActive, OrderCardCompact } from '../../components/agent/OrderCardCompact';
 import { OrderMapView } from '../../components/agent/OrderMapView';
@@ -59,6 +59,7 @@ import {
   isAgentListLifecycleBusy,
   type AgentListLifecycleAction,
 } from '../../utils/agentListLifecycleConfirm';
+import { cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
 
 type Nav = NativeStackNavigationProp<OrdersStackParamList, 'OrdersList'>;
 type HubRoute = RouteProp<OrdersStackParamList, 'OrdersList'>;
@@ -107,8 +108,6 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { setOrdersFocused } = useAgentHomeFocus();
   const listBottomPadding = useMainTabContentBottomPadding();
-  const failLang = i18n.language?.startsWith('fr') ? 'fr' : 'en';
-  const { reasons: failReasons } = useFailedDeliveryReasons(failLang);
 
   const {
     categorized,
@@ -163,14 +162,17 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   );
 
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
-  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
+  const {
+    run: runLifecycleTransition,
+    pendingOrderId: dismissingConfirmOrderId,
+    onClosed: onLifecycleConfirmClosed,
+  } = useConfirmedActionTransition();
+  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey; cashMessage?: string } | null>(null);
   const [completePinOrder, setCompletePinOrder] = useState<Order | null>(null);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [completeSubmitting, setCompleteSubmitting] = useState(false);
   const [deliverySuccessOrder, setDeliverySuccessOrder] = useState<Order | null>(null);
   const [failOrder, setFailOrder] = useState<Order | null>(null);
-  const [failReasonId, setFailReasonId] = useState('');
-  const [failNotes, setFailNotes] = useState('');
   const [failSubmitting, setFailSubmitting] = useState(false);
   const [requestPayOrder, setRequestPayOrder] = useState<Order | null>(null);
   const [cashOrder, setCashOrder] = useState<Order | null>(null);
@@ -223,20 +225,21 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     const { orderId, key } = lifecycle;
     const overlayKind: ActionLoadingKind =
       key === 'pickUp' ? 'pick_up' : key === 'startTransit' ? 'start_transit' : 'out_for_delivery';
-    setLifecycle(null);
-    setLoadingOverlayKind(overlayKind);
-    setActionBusyOrderId(orderId);
-    try {
-      if (key === 'pickUp') await pickUp(orderId);
-      else if (key === 'startTransit') await startTransit(orderId);
-      else await outForDelivery(orderId);
-    } catch (e: unknown) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
-    } finally {
-      setActionBusyOrderId(null);
-      setLoadingOverlayKind(null);
-    }
-  }, [lifecycle, outForDelivery, pickUp, startTransit, t]);
+    await runLifecycleTransition(orderId, () => setLifecycle(null), async () => {
+      setLoadingOverlayKind(overlayKind);
+      setActionBusyOrderId(orderId);
+      try {
+        if (key === 'pickUp') await pickUp(orderId);
+        else if (key === 'startTransit') await startTransit(orderId);
+        else await outForDelivery(orderId);
+      } catch (e: unknown) {
+        Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+      } finally {
+        setActionBusyOrderId(null);
+        setLoadingOverlayKind(null);
+      }
+    });
+  }, [lifecycle, runLifecycleTransition, outForDelivery, pickUp, startTransit, t]);
 
   const handleCompleteWithSharedPin = useCallback(async () => {
     const snap = completePinOrder;
@@ -288,22 +291,19 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     [closeCompletePinDialog, completeDelivery, completePinOrder, t]
   );
 
-  const handleFailConfirm = useCallback(async () => {
-    if (!failOrder || !failReasonId) return;
+  const handleFailConfirm = useCallback(async (failureReasonId: string, notes?: string) => {
+    if (!failOrder) return;
     setFailSubmitting(true);
     setActionBusyOrderId(failOrder.id);
     try {
-      await failDelivery(failOrder.id, failReasonId, failNotes.trim() || undefined);
-      setFailOrder(null);
-      setFailReasonId('');
-      setFailNotes('');
-    } catch (e: unknown) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+      const res = await failDelivery(failOrder.id, failureReasonId, notes);
+      if (!res.reimbursement) setFailOrder(null);
+      return res.reimbursement;
     } finally {
       setFailSubmitting(false);
       setActionBusyOrderId(null);
     }
-  }, [failDelivery, failNotes, failOrder, failReasonId, t]);
+  }, [failDelivery, failOrder]);
 
   const handlePayAtDeliveryRequest = useCallback(
     async (phoneOverride?: string) => {
@@ -345,7 +345,14 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
 
   const getPrimaryAction = useCallback(
     (order: Order) => {
-      const onPickUp = () => setLifecycle({ orderId: order.id, key: 'pickUp' });
+      const onPickUp = () =>
+        setLifecycle({
+          orderId: order.id,
+          key: 'pickUp',
+          ...(isCashAtDeliveryOrder(order as unknown as CashAtDeliveryOrderLike)
+            ? { cashMessage: cashPickupCopy(order as unknown as CashAtDeliveryOrderLike, i18n.language).confirmation }
+            : {}),
+        });
       const onStartTransit = () => setLifecycle({ orderId: order.id, key: 'startTransit' });
       const onOutForDelivery = () => setLifecycle({ orderId: order.id, key: 'outForDelivery' });
       const onCompleteDelivery = () => {
@@ -373,10 +380,11 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
       const onRequestPayment = () => setRequestPayOrder(order);
       return primaryActionForOrder(order, { onPickUp, onStartTransit, onOutForDelivery, onCompleteDelivery, onRequestPayment });
     },
-    [markDelivered, t]
+    [i18n.language, markDelivered, t]
   );
 
   const showQuickActionLoadingOverlay =
+    dismissingConfirmOrderId == null &&
     (actionBusyOrderId !== null && completePinOrder === null && failOrder === null && requestPayOrder === null && cashOrder === null);
 
   const sections = useMemo(
@@ -440,7 +448,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     (item: Order, prominent: boolean) => {
       const primaryActionLabel = statusToPrimaryAction(item.current_status, t) ?? t('common.details', 'Details');
       const primaryAction = getPrimaryAction(item);
-      const isBusy = isAgentListLifecycleBusy(item.id, actionBusyOrderId, lifecycle?.orderId);
+      const isBusy = isAgentListLifecycleBusy(item.id, actionBusyOrderId ?? dismissingConfirmOrderId, lifecycle?.orderId);
       return (
         <OrderCardActive
           order={item}
@@ -737,6 +745,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
       {available.dialogs}
       <ConfirmActionDialog
         visible={lifecycle != null}
+        onClosed={onLifecycleConfirmClosed}
         title={
           lifecycle
             ? t(
@@ -746,7 +755,9 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
             : ''
         }
         message={
-          lifecycle
+          lifecycle?.cashMessage
+            ? lifecycle.cashMessage
+            : lifecycle
             ? t(
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageKey,
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageDef
@@ -778,17 +789,11 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
         onClose={() => setDeliverySuccessOrder(null)}
       />
 
-      <FailDeliveryReasonDialog
+      <ReportDeliveryProblemSheet
         visible={!!failOrder}
-        orderNumber={failOrder?.order_number ?? ''}
-        reasons={failReasons}
-        selectedReasonId={failReasonId}
-        notes={failNotes}
-        loading={failSubmitting}
-        onSelectReason={setFailReasonId}
-        onChangeNotes={setFailNotes}
-        onDismiss={() => { if (!failSubmitting) { setFailOrder(null); setFailReasonId(''); setFailNotes(''); } }}
-        onConfirm={() => void handleFailConfirm()}
+        order={failOrder}
+        onDismiss={() => { if (!failSubmitting) setFailOrder(null); }}
+        onSubmit={handleFailConfirm}
       />
 
       <RequestPayAtDeliveryDialog

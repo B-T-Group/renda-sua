@@ -6,11 +6,13 @@ on:
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-ci.yml'
+      - '.github/workflows/deploy-mobile-testflight-dev.yml'
   push:
     branches: [main, prod]
     paths:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-ci.yml'
+      - '.github/workflows/deploy-mobile-testflight-dev.yml'
 
 permissions:
   contents: read

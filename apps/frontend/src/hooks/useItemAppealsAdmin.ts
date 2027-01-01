@@ -93,13 +93,17 @@ export function useItemAppealsAdmin() {
   };
 }
 
-export function useItemAppealsCount() {
+export function useItemAppealsCount(enabled = true) {
   const client = useApiClient();
   const api = useMemo(() => createItemAppealsAdminApi(client), [client]);
   const [counts, setCounts] = useState<AppealQueueCounts | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    if (!enabled) {
+      setCounts(null);
+      return;
+    }
     void api
       .counts()
       .then((next) => {
@@ -111,7 +115,7 @@ export function useItemAppealsCount() {
     return () => {
       cancelled = true;
     };
-  }, [api]);
+  }, [api, enabled]);
 
-  return counts;
+  return enabled ? counts : null;
 }

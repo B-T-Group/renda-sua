@@ -11,7 +11,7 @@ export type CheckoutMethod = 'STRIPE' | 'MOBILE_MONEY';
 export type VerificationMethod = 'EMAIL' | 'PHONE';
 export type PaymentRail = 'stripe' | 'mobile_money';
 export type PaymentTiming = 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
-export type CheckoutPaymentMethod = 'online' | 'cash_at_pickup';
+export type CheckoutPaymentMethod = 'online' | 'cash_at_pickup' | 'cash_at_delivery';
 export type FulfillmentMethod = 'delivery' | 'pickup' | 'shipping';
 
 /** Stable error codes returned by the preflight endpoint and enforced by POST /orders. */
@@ -44,7 +44,6 @@ export type CheckoutErrorCode =
   | 'DISCOUNT_CODE_SELF_USE_NOT_ALLOWED'
   | 'STRIPE_RETRY_UNSUPPORTED'
   | 'MERCHANT_NOT_ACCEPTING_ORDERS'
-  | 'CASH_PICKUP_PHONE_UNVERIFIED'
   | 'CASH_PICKUP_MAX_OPEN_ORDERS'
   | 'CASH_PICKUP_COOLDOWN'
   | 'CASH_PICKUP_DISABLED'
@@ -53,6 +52,8 @@ export type CheckoutErrorCode =
   | 'CASH_AT_PICKUP_PICKUP_ONLY'
   | 'CASH_AT_PICKUP_NOT_ENABLED'
   | 'CASH_AT_PICKUP_DIASPORA_NOT_SUPPORTED'
+  | 'CASH_AT_DELIVERY_NO_INTERNAL_AGENT'
+  | 'CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED'
   | string; // forward-compatible
 
 export interface CookedFoodStoreClosedHourSlot {
@@ -133,6 +134,8 @@ export interface CheckoutDeliveryAvailability {
   delivery_asap_available?: boolean;
   /** #594 (flag on only): scheduled slots a dedicated agent covers when ASAP is unavailable. */
   dedicated_covered_slots?: DedicatedCoveredSlot[];
+  /** Only when `available` is false: coarse client-safe reason category. */
+  unavailable_category?: 'out_of_range' | 'no_agent' | 'unavailable' | null;
 }
 
 export interface CheckoutGroup {
@@ -178,12 +181,21 @@ export interface CheckoutGroup {
   schedule_allowed?: boolean;
   /** True when pay-after applies on MoMo (cooked food or flagged location) — no deposit. */
   pay_after_merchant_confirm_eligible?: boolean;
+  pay_after_agent_assigned_eligible?: boolean;
   /** True when every line is cooked food (kitchen wording); false for flagged-location goods. */
   all_cooked_food?: boolean;
   /** True when Cash at Pickup is eligible for this seller group. */
   cash_at_pickup_eligible?: boolean;
   /** True when this seller group is priced as Cash at Pickup ($0 commission, $0 service fee). */
   cash_at_pickup_active?: boolean;
+  /** True when Cash at Delivery is eligible for this seller group. */
+  cash_at_delivery_eligible?: boolean;
+  /** True when Cash at Delivery is actively selected for this seller group. */
+  cash_at_delivery_active?: boolean;
+  /** Configurable max order total eligible for Cash at Delivery. */
+  cash_at_delivery_max_order_amount?: number | null;
+  /** True when internal agent is available but order total exceeds max order amount. */
+  cash_at_delivery_max_exceeded?: boolean;
   /** True when the seller country has no active online payment rail. */
   cash_only_market?: boolean;
   /** True when the seller country has an active online payment rail. */
@@ -282,6 +294,7 @@ export interface ResolvedCheckoutConfig {
   schedule_allowed?: boolean;
   /** True when every group is cooked-food MoMo pay-after (no deposit). */
   pay_after_merchant_confirm_eligible?: boolean;
+  pay_after_agent_assigned_eligible?: boolean;
   /** Diaspora checkout context (when cross-border or someone-else receiving). */
   diaspora?: CheckoutDiaspora | null;
   /** True when MoMo pay-now for delivery is enabled (default false; hide full pay-now). */
@@ -298,6 +311,10 @@ export interface ResolvedCheckoutConfig {
   cash_at_pickup_eligible?: boolean;
   /** True when this preflight is priced as Cash at Pickup ($0 commission, $0 service fee). */
   cash_at_pickup_active?: boolean;
+  cash_at_delivery_eligible?: boolean;
+  cash_at_delivery_active?: boolean;
+  cash_at_delivery_max_order_amount?: number | null;
+  cash_at_delivery_max_exceeded?: boolean;
   /** True when the market has no active online payment rail (cash-only market). */
   cash_only_market?: boolean;
   /** True when the market has an active online payment rail. */

@@ -35,6 +35,8 @@ import {
   type LocationSettingId,
 } from '../../utils/locationHub';
 import LocationOverview from '../business/locations/LocationOverview';
+import BusinessLocationSelector from '../business/locations/BusinessLocationSelector';
+import CommissionPricingModeCard from '../business/location-settings/CommissionPricingModeCard';
 import { LocationEditorDirtyProvider, useLocationEditorDirty } from '../../contexts/LocationEditorDirtyContext';
 import { useUnsavedLeave } from '../../hooks/useUnsavedLeave';
 import { setUnsavedLeaveGuard } from '../../utils/unsavedLeaveGuard';
@@ -117,7 +119,7 @@ const BusinessLocationSettingsBody: React.FC = () => {
   const { locations, loading, updateLocation, deleteLocation } =
     useBusinessLocations(businessId);
   const location = selectBusinessLocation(locations, locationId);
-  const { dirty } = useLocationEditorDirty();
+  const { dirty, setDirty } = useLocationEditorDirty();
   const confirmLeave = useUnsavedLeave(dirty);
   useEffect(() => {
     setUnsavedLeaveGuard(confirmLeave);
@@ -146,7 +148,12 @@ const BusinessLocationSettingsBody: React.FC = () => {
 
   const backToOverview = () => {
     if (!confirmLeave()) return;
-    if (locationId) navigate(locationOverviewPath(locationId));
+    if (!locationId) return;
+    if (searchParams.get('from') === 'location-settings') {
+      navigate(
+        '/business/location-settings?location=' + encodeURIComponent(locationId)
+      );
+    } else navigate(locationOverviewPath(locationId));
   };
 
   const actions: LocationSectionActions | null = location
@@ -234,6 +241,32 @@ const BusinessLocationSettingsBody: React.FC = () => {
       <Typography variant="h5" sx={{ mb: 0.5 }}>
         {location.name}
       </Typography>
+      <Box sx={{ mt: 1.5 }}>
+        <BusinessLocationSelector
+          locations={locations}
+          value={location.id}
+          onChange={(id) => {
+            if (!confirmLeave()) return;
+            setDirty(false);
+            const target = locations.find((l) => l.id === id);
+            let next: LocationSettingId | undefined = section;
+            if (target && !target.is_restaurant && section === 'tables')
+              next = 'restaurant';
+            if (target && next === 'restaurant' && isViewingOtherBusiness)
+              next = undefined;
+            const search = routerLocation.search;
+            if (next === 'dedicated-agents' && dedicatedPath) {
+              navigate(locationSettingPath(id, 'dedicated-agents', search));
+            } else {
+              navigate(
+                next
+                  ? locationSettingPath(id, next, search)
+                  : locationOverviewPath(id, search)
+              );
+            }
+          }}
+        />
+      </Box>
       {section ? (
         <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 2 }}>
           {locationSettingTitle(section, t)}
@@ -241,7 +274,9 @@ const BusinessLocationSettingsBody: React.FC = () => {
       ) : (
         <Box sx={{ mb: 2 }} />
       )}
-      {editor}
+      <React.Fragment key={location.id + ':' + (section ?? 'overview')}>
+        {editor}
+      </React.Fragment>
     </Box>
   );
 
@@ -318,6 +353,14 @@ function renderEditor(
     );
   }
   if (section === 'restaurant') return <RestaurantSection {...actions} />;
+  if (section === 'commission-pricing')
+    return (
+      <CommissionPricingModeCard
+        location={location}
+        isOwnBusiness={actions.isOwnBusiness}
+        updateLocation={actions.updateLocation}
+      />
+    );
   if (section === 'tables') return <TablesEditor locationId={location.id} />;
   if (section === 'payments') {
     return (

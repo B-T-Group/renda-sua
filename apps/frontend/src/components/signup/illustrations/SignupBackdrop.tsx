@@ -4,9 +4,7 @@ import { brandTokens } from '../../../theme/brandTokens';
 
 const NAVY = brandTokens.secondary.main;
 const BLUE = brandTokens.primary.main;
-const BLUE_LIGHT = brandTokens.primary.light;
 const GOLD = brandTokens.accent.main;
-const TEAL = brandTokens.success.main;
 const SKY = brandTokens.tint.primary;
 
 /**
@@ -71,19 +69,6 @@ export const SignupBackdrop: React.FC = () => (
         <rect x="0" y="8" width="44" height="36" rx="4" fill={GOLD} />
         <rect x="0" y="8" width="44" height="12" rx="3" fill={brandTokens.accent.dark} opacity="0.55" />
         <rect x="18" y="8" width="8" height="36" fill="#FFFFFF" opacity="0.7" />
-      </g>
-
-      {/* bottom-left: storefront */}
-      <g transform="translate(22 690)" opacity="0.45">
-        <rect x="4" y="20" width="52" height="34" rx="3" fill={BLUE_LIGHT} />
-        <path d="M0 20 L8 4 H52 L60 20 Z" fill={NAVY} />
-        <rect x="22" y="32" width="16" height="22" rx="2" fill="#FFFFFF" opacity="0.8" />
-      </g>
-
-      {/* bottom-right: paper plane / delivery */}
-      <g transform="translate(318 676)" opacity="0.5">
-        <path d="M0 22 L52 0 L38 46 L26 30 Z" fill={TEAL} />
-        <path d="M26 30 L52 0 L30 34 Z" fill={brandTokens.success.dark} />
       </g>
 
       {/* sparkles */}

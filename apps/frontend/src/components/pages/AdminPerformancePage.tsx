@@ -51,6 +51,7 @@ import {
   useAdminPerformance,
 } from '../../hooks/useAdminPerformance';
 import { usePermission } from '../../hooks/usePermissions';
+import NoPermission from '../auth/NoPermission';
 
 const PERIOD_LABELS: Record<PerformancePeriod, [string, string]> = {
   this_week: ['admin.performance.periods.thisWeek', 'This week'],
@@ -97,16 +98,7 @@ const AdminPerformancePage: React.FC = () => {
 
   if (profileLoading) return <LoadingScreen open />;
   if (!profile?.business || !canAccess) {
-    return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Typography color="error">
-          {t(
-            'admin.performance.unauthorized',
-            'You are not authorized to access this page'
-          )}
-        </Typography>
-      </Container>
-    );
+    return <NoPermission />;
   }
 
   return (

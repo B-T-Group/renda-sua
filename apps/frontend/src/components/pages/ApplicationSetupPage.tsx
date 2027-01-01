@@ -24,12 +24,12 @@ import { DeliveryTimeSlotsSection } from '../admin/DeliveryTimeSlotsSection';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
 import { SIGNUP_COUNTRY_CODES } from '../../constants/marketCountries';
+import NoPermission from '../auth/NoPermission';
 
 const ApplicationSetupPage: React.FC = () => {
   const { t } = useTranslation();
   const { module: countryStateCity } = useCountryStateCity();
   const {
-    profile,
     loading: profileLoading,
     error: profileError,
   } = useUserProfileContext();
@@ -100,14 +100,12 @@ const ApplicationSetupPage: React.FC = () => {
 
   if (!isBusinessAdmin) {
     return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Alert severity="error">
-          {t(
-            'admin.applicationSetup.unauthorized',
-            'You are not authorized to access the application setup page.'
-          )}
-        </Alert>
-      </Container>
+      <NoPermission
+        message={t(
+          'admin.applicationSetup.unauthorized',
+          'You are not authorized to access the application setup page.'
+        )}
+      />
     );
   }
 

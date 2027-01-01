@@ -1,6 +1,6 @@
 import './src/services/heycatch';
 import './src/i18n';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { ApolloProvider } from '@apollo/client';
 import { SystemBars } from 'react-native-edge-to-edge';
@@ -13,6 +13,8 @@ import { observer } from 'mobx-react-lite';
 import { StripeAppProvider } from './src/components/payments/StripeAppProvider';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { useBrandFonts } from './src/theme/useBrandFonts';
+import { LaunchSplashOverlay } from './src/components/common/LaunchSplashOverlay';
+import { loadFirstLaunchWelcome } from './src/utils/firstLaunchWelcome';
 import { useReducedMotion } from './src/theme/motionHooks';
 import { ClientFlagsProvider } from './src/contexts/ClientFlagsContext';
 import { RootStore, RootStoreProvider } from './src/stores/RootStore';
@@ -22,6 +24,8 @@ import { useStoreUpdateGate } from './src/hooks/useStoreUpdateGate';
 import { AgentActiveDeliveryProvider } from './src/contexts/AgentActiveDeliveryContext';
 import { AgentLocationProvider, useAgentLocation } from './src/contexts/AgentLocationContext';
 import { AgentBackgroundLocationDisclosureDialog } from './src/components/agent/AgentBackgroundLocationDisclosureDialog';
+import { PhoneNumberRequiredModal } from './src/components/auth/PhoneNumberRequiredModal';
+import { PendingBusinessDraftModal } from './src/components/auth/PendingBusinessDraftModal';
 import { useNotificationOpenedOrderNavigation } from './src/hooks/useNotificationOpenedOrderNavigation';
 import { useNotificationOpenedThreadNavigation } from './src/hooks/useNotificationOpenedThreadNavigation';
 import { useNotificationOpenedRentalNavigation } from './src/hooks/useNotificationOpenedRentalNavigation';
@@ -46,6 +50,7 @@ import { useAppDeepLinkNavigation } from './src/hooks/useAppDeepLinkNavigation';
 import { useAuthForegroundRefresh } from './src/hooks/useAuthForegroundRefresh';
 import usePushTokenRegistration from './src/hooks/usePushTokenRegistration';
 import AppNavigator from './src/navigation/AppNavigator';
+import { SocialSigningInOverlay } from './src/components/auth/SocialSigningInOverlay';
 import MaintenanceScreen from './src/screens/shared/MaintenanceScreen';
 import { MAINTENANCE_MODE } from './src/config/maintenance';
 import { OrderOfferOverlay } from './src/components/orderOffer/OrderOfferOverlay';
@@ -87,7 +92,7 @@ function currentPostHogScreen(): string | undefined {
   return undefined;
 }
 
-function AppContentBase() {
+function AppContentBase({ onLaunchReady }: { onLaunchReady: () => void }) {
   const [hydrated, setHydrated] = useState(false);
   const [navReady, setNavReady] = useState(false);
   const { navigationTheme } = useTheme();
@@ -129,6 +134,10 @@ function AppContentBase() {
     if (MAINTENANCE_MODE) return;
     rootStore.hydrate().then(() => setHydrated(true));
   }, []);
+
+  useEffect(() => {
+    if (MAINTENANCE_MODE || navReady) onLaunchReady();
+  }, [navReady, onLaunchReady]);
 
   if (MAINTENANCE_MODE) {
     return (
@@ -177,6 +186,7 @@ function AppContentBase() {
               <PickupReminderOverlay />
               <StorePickupReminderOverlay />
               <PersonaSwitchOverlay />
+              <SocialSigningInOverlay root />
             </SafeAreaProvider>
           </AgentLocationProvider>
         </AgentActiveDeliveryProvider>
@@ -192,11 +202,15 @@ function AgentLocationDialogs() {
     onDisclosureContinue,
   } = useAgentLocation();
   return (
-    <AgentBackgroundLocationDisclosureDialog
+    <>
+                <PhoneNumberRequiredModal />
+                <PendingBusinessDraftModal />
+                <AgentBackgroundLocationDisclosureDialog
       visible={disclosureVisible}
       permissionLoading={disclosurePermissionLoading}
       onContinue={onDisclosureContinue}
     />
+              </>
   );
 }
 
@@ -219,13 +233,17 @@ function ThemedProviders({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   const fontsReady = useBrandFonts();
-  if (!fontsReady) return null;
+  const [launchReady, setLaunchReady] = useState(false);
+  const onLaunchReady = useCallback(() => setLaunchReady(true), []);
+  useEffect(() => {
+    void loadFirstLaunchWelcome();
+  }, []);
   const content = (
       <RootStoreProvider store={rootStore}>
         <ThemeProvider>
           <ApolloProvider client={client}>
             <ThemedProviders>
-              <AppContent />
+              <AppContent onLaunchReady={onLaunchReady} />
             </ThemedProviders>
           </ApolloProvider>
         </ThemeProvider>
@@ -233,12 +251,16 @@ export default function App() {
   );
   return (
     <GestureHandlerRootView style={styles.root}>
-      {isHeyCatchEnabled() ? (
+      {!fontsReady ? null : isHeyCatchEnabled() ? (
         // React Navigation reports screen changes above; capture taps only here.
         <HeyCatchProvider trackScreens={false}>{content}</HeyCatchProvider>
       ) : (
         content
       )}
+      <LaunchSplashOverlay
+        ready={fontsReady && launchReady}
+        signedIn={launchReady && rootStore.auth.isAuthenticated}
+      />
     </GestureHandlerRootView>
   );
 }
@@ -251,3 +273,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+

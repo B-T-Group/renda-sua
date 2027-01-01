@@ -134,6 +134,9 @@ export const AgentEarnChoice: React.FC<Props> = ({
           py: 3,
         }}
       >
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ textAlign: 'right', mb: 1, fontWeight: 600 }}>
+          {t('presignup.stepOf', 'Step {{current}} of {{total}}', { current: 2, total: 2 })}
+        </Typography>
         <Typography variant="h5" fontWeight={700}>
           {t('agent.earnHome.choice.title')}
         </Typography>

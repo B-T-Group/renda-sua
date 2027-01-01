@@ -1,0 +1,5 @@
+function:
+  name: reject_agent_cash_reimbursement
+  schema: public
+configuration:
+  exposed_as: mutation

@@ -135,6 +135,17 @@ export interface Order {
   /** Eat-in: when the customer tapped "I'm here" (null until then, or after Undo). */
   client_arrived_at?: string | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
+  payment_requested_at?: string | null;
+  /** Buyer-only: Mobile Money number saved on this unpaid deferred-payment order. */
+  client_payment_phone?: string | null;
+  /** Buyer-only: the client can start a doorstep Mobile Money payment. */
+  client_doorstep_mobile_money_available?: boolean | null;
+  cash_delivery_pending_mobile_payment?: {
+    initiated_by: 'client' | 'agent';
+    status: string;
+    created_at?: string | null;
+  } | null;
   client_ready_nudge_sent_at?: string | null;
   estimated_delivery_time?: string;
   actual_delivery_time?: string;
@@ -200,6 +211,9 @@ export interface Order {
     user_id: string;
     user: { first_name?: string; last_name?: string; email?: string; phone_number?: string };
   };
+  agent_arrived_pickup_at?: string | null;
+  /** Server-filtered details of the current agent during an active delivery. */
+  agent_card?: import('../utils/assignedAgentCard').OrderAgentCard | null;
   order_status_history?: Array<{
     id: string;
     status: string;
@@ -238,9 +252,11 @@ export interface OrdersResponse {
 
 export interface OrderActionResponse {
   success: boolean;
+  reimbursement?: { amount: number; currency: string; status?: 'pending' | 'approved' | 'rejected' | null; rejection_reason?: string | null };
   order?: Order;
   message: string;
   pay_after_merchant_confirm?: boolean;
+  pay_after_agent_assigned?: boolean;
   ready_in_minutes?: number;
 }
 

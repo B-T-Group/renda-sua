@@ -1,9 +1,13 @@
+import { parseAddressRetryAfter } from './addressRateLimit';
+import { emitPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
 /**
  * Client API REST Rendasua Agent – NestJS backend.
  * Bearer token depuis auth0DirectService (refresh si expiré).
  */
 
 import { Platform } from 'react-native';
+import i18n from 'i18next';
+import { translateCashAtDeliveryError, translateEmbeddedCashAtDeliveryErrors } from '../utils/cashAtDeliveryErrors';
 import { getEnv } from '../config/auth0';
 import { applyBuyerPrices } from '../utils/buyerPrices';
 import Auth0DirectService from './auth0DirectService';
@@ -105,9 +109,20 @@ export function resolveApiUrl(endpoint: string): string {
   return `${baseUrl()}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
 }
 
-function throwApiError(status: number, statusText: string, text: string): never {
+function throwApiError(
+  status: number,
+  statusText: string,
+  text: string,
+  headers?: { get(name: string): string | null }
+): never {
   const errorBody = extractApiErrorBody(text);
-  const errorMessage = errorBody.message ?? `API ${status}: ${statusText}`;
+  let translatedCashError: string | null = null;
+  try {
+    translatedCashError = text ? translateCashAtDeliveryError(JSON.parse(text), i18n.language) : null;
+  } catch {
+    translatedCashError = null;
+  }
+  const errorMessage = translatedCashError ?? errorBody.message ?? `API ${status}: ${statusText}`;
   const error = new Error(errorMessage) as Error & {
     code?: string;
     status?: number;
@@ -132,6 +147,12 @@ function throwApiError(status: number, statusText: string, text: string): never 
       error.retryAfterSeconds = retryAfterSeconds;
     }
   }
+  if (status === 429 && !error.retryAfterSeconds && headers) {
+    error.retryAfterSeconds = parseAddressRetryAfter(
+      headers.get('Retry-After'),
+      headers.get('Retry-After-short')
+    );
+  }
   throw error;
 }
 
@@ -155,9 +176,21 @@ export async function apiRequest<T = unknown>(
   }
 
   const text = await res.text();
-  if (!res.ok) throwApiError(res.status, res.statusText, text);
+  if (!res.ok) {
+    if (res.status === 403 && text) {
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed?.code === 'PHONE_NUMBER_REQUIRED') {
+          emitPhoneNumberRequired(parsed.action);
+        }
+      } catch {
+        // ignore JSON parse failure
+      }
+    }
+    throwApiError(res.status, res.statusText, text, res.headers);
+  }
   if (!text) return undefined as T;
-  return applyBuyerPrices(JSON.parse(text)) as T;
+  return applyBuyerPrices(translateEmbeddedCashAtDeliveryErrors(endpoint, JSON.parse(text), i18n?.language)) as T;
 }
 
 export async function apiRequestBlob(
@@ -208,3 +241,4 @@ export const api = {
     apiRequest<T>(endpoint, { method: 'PATCH', body: body ? JSON.stringify(body) : undefined }),
   delete: <T = unknown>(endpoint: string) => apiRequest<T>(endpoint, { method: 'DELETE' }),
 };
+

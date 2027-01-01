@@ -13,6 +13,8 @@ import { Text } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
+import { AgentCashLedgerCard } from '../../components/agent/AgentCashLedgerCard';
+import { AgentCashReimbursementsList } from '../../components/agent/AgentCashReimbursements';
 import { useAgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
 import { useAgentXafWallet } from '../../hooks/useAgentXafWallet';
 import { resolveDisplayCurrency, useUserCurrency } from '../../hooks/useUserCurrency';
@@ -107,6 +109,10 @@ export default function EarningsScreen() {
         }
         ListHeaderComponent={
           <>
+            <View style={{ paddingHorizontal: spacing.md }}>
+              <AgentCashLedgerCard />
+              <AgentCashReimbursementsList />
+            </View>
             {/* Today's earnings hero */}
             <View
               style={[

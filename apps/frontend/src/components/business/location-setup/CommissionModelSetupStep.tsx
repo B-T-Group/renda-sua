@@ -2,24 +2,21 @@ import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import {
   Box,
   Button,
-  Chip,
   Paper,
-  Radio,
   Stack,
   Typography,
 } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePublicBusinessPricing } from '../../../hooks/usePublicBusinessPricing';
 import {
-  COMMISSION_PRICING_MODE_ADDED,
-  COMMISSION_PRICING_MODE_INCLUDED,
+  CommissionModeChoices,
+  useCommissionLocationPricing,
+} from '../CommissionModeChoices';
+import { formatCommissionRate } from '../../../utils/commissionExample';
+import {
   type CommissionPricingMode,
   normalizeCommissionPricingMode,
-  priceBreakdownForMode,
 } from '../../../utils/buyerPrice';
-import { formatCatalogMoney } from '../../../utils/rentalRequestDisplay';
-import { examplePriceForMarket } from './locationSetupPresets';
 
 export interface CommissionModelSetupStepProps {
   value: CommissionPricingMode;
@@ -47,46 +44,16 @@ export const CommissionModelSetupStep: React.FC<
   hideTitle = false,
 }) => {
   const { t, i18n } = useTranslation();
-  const { pricing } = usePublicBusinessPricing(countryCode);
+  const pricing = useCommissionLocationPricing({
+    country: countryCode,
+    isRestaurant,
+    currency: currencyCode,
+  });
   const selectedMode = normalizeCommissionPricingMode(value);
-
-  const pct = isRestaurant
-    ? pricing?.restaurantCommissionPercent ?? 5
-    : pricing?.itemCommissionPercent ??
-      (countryCode?.trim().toUpperCase() === 'CA' ? 12 : 7);
-
-  const { currency, samplePrice } = examplePriceForMarket(
-    countryCode,
-    currencyCode
-  );
-  const money = (amount: number) =>
-    formatCatalogMoney(amount, currency, i18n?.language);
-
-  const addedBreakdown = priceBreakdownForMode(
-    samplePrice,
-    pct,
-    currency,
-    COMMISSION_PRICING_MODE_ADDED
-  ) ?? {
-    mode: COMMISSION_PRICING_MODE_ADDED,
-    listedPrice: samplePrice,
-    buyerPrice: samplePrice,
-    commissionAmount: 0,
-    merchantNet: samplePrice,
-  };
-
-  const includedBreakdown = priceBreakdownForMode(
-    samplePrice,
-    pct,
-    currency,
-    COMMISSION_PRICING_MODE_INCLUDED
-  ) ?? {
-    mode: COMMISSION_PRICING_MODE_INCLUDED,
-    listedPrice: samplePrice,
-    buyerPrice: samplePrice,
-    commissionAmount: 0,
-    merchantNet: samplePrice,
-  };
+  const pct =
+    pricing.rate == null
+      ? '—'
+      : formatCommissionRate(pricing.rate, i18n?.language);
 
   const businessTypeLabel = isRestaurant
     ? t('locationSetup.commissionModel.typeRestaurant', 'Restaurant')
@@ -103,49 +70,6 @@ export const CommissionModelSetupStep: React.FC<
         '{{type}} · {{pct}}% commission',
         { type: businessTypeLabel, pct }
       );
-
-  const options: Array<{
-    mode: CommissionPricingMode;
-    title: string;
-    badge?: string;
-    subtitle: string;
-    commissionLine: string;
-    buyerPrice: string;
-    merchantNet: string;
-    highlightRow: 'buyer' | 'merchant';
-  }> = [
-    {
-      mode: COMMISSION_PRICING_MODE_ADDED,
-      title: t(
-        'business.locations.commissionMode.addedTitle',
-        'Added to buyer price'
-      ),
-      subtitle: t(
-        'locationSetup.commissionModel.addedSubtitle',
-        'We add our commission on top of your price.'
-      ),
-      commissionLine: `+ ${money(addedBreakdown.commissionAmount)}`,
-      buyerPrice: money(addedBreakdown.buyerPrice),
-      merchantNet: money(addedBreakdown.merchantNet),
-      highlightRow: 'buyer',
-    },
-    {
-      mode: COMMISSION_PRICING_MODE_INCLUDED,
-      title: t(
-        'business.locations.commissionMode.includedTitle',
-        'Included in your price'
-      ),
-      badge: t('locationSetup.commissionModel.recommended', 'Recommended'),
-      subtitle: t(
-        'locationSetup.commissionModel.includedSubtitle',
-        'Buyers pay your price. We deduct our commission from it.'
-      ),
-      commissionLine: `− ${money(includedBreakdown.commissionAmount)}`,
-      buyerPrice: money(includedBreakdown.buyerPrice),
-      merchantNet: money(includedBreakdown.merchantNet),
-      highlightRow: 'merchant',
-    },
-  ];
 
   return (
     <Stack spacing={2} data-testid="commission-model-setup-step">
@@ -231,166 +155,14 @@ export const CommissionModelSetupStep: React.FC<
         ) : null}
       </Box>
 
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        {t(
-          'locationSetup.commissionModel.exampleHeader',
-          'Example: you enter a price of {{amount}}',
-          { amount: money(samplePrice) }
-        )}
-      </Typography>
-
-      <Stack
-        spacing={1.5}
-        role="radiogroup"
-        aria-label={t(
-          'locationSetup.commissionModel.title',
-          'How should Rendasua’s commission work?'
-        )}
-      >
-        {options.map((opt) => {
-          const selected = selectedMode === opt.mode;
-          return (
-            <Paper
-              key={opt.mode}
-              variant="outlined"
-              data-testid={`commission-setup-option-${opt.mode}`}
-              onClick={() => onChange(opt.mode)}
-              sx={{
-                p: 2,
-                borderRadius: 2,
-                borderWidth: selected ? 2 : 1,
-                borderColor: selected ? 'primary.main' : 'divider',
-                bgcolor: selected
-                  ? 'rgba(25, 118, 210, 0.04)'
-                  : 'background.paper',
-                cursor: 'pointer',
-              }}
-            >
-              <Stack
-                direction="row"
-                alignItems="center"
-                spacing={1}
-                sx={{ mb: 0.5 }}
-              >
-                <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                  {opt.title}
-                </Typography>
-                {opt.badge ? (
-                  <Chip
-                    size="small"
-                    color="primary"
-                    variant="outlined"
-                    label={opt.badge}
-                    sx={{ height: 22, fontWeight: 600 }}
-                  />
-                ) : null}
-                <Box sx={{ flex: 1 }} />
-                <Radio
-                  checked={selected}
-                  value={opt.mode}
-                  onChange={() => onChange(opt.mode)}
-                  inputProps={
-                    {
-                      'aria-label': opt.title,
-                      'data-testid': `commission-setup-radio-${opt.mode}`,
-                    } as React.InputHTMLAttributes<HTMLInputElement>
-                  }
-                  sx={{ p: 0.5 }}
-                />
-              </Stack>
-
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mb: 1.5 }}
-              >
-                {opt.subtitle}
-              </Typography>
-
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: 1.5,
-                  bgcolor: 'action.hover',
-                }}
-              >
-                <Stack spacing={0.5}>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2" color="text.secondary">
-                      {t(
-                        'locationSetup.commissionModel.commissionRow',
-                        'Rendasua commission ({{pct}}%)',
-                        { pct }
-                      )}
-                    </Typography>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      {opt.commissionLine}
-                    </Typography>
-                  </Stack>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: opt.highlightRow === 'buyer' ? 700 : 400,
-                        color:
-                          opt.highlightRow === 'buyer'
-                            ? 'text.primary'
-                            : 'text.secondary',
-                      }}
-                    >
-                      {t(
-                        'locationSetup.commissionModel.buyerSeesRow',
-                        'Price buyers see'
-                      )}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: opt.highlightRow === 'buyer' ? 700 : 600,
-                        color:
-                          opt.highlightRow === 'buyer'
-                            ? 'primary.dark'
-                            : 'text.primary',
-                      }}
-                    >
-                      {opt.buyerPrice}
-                    </Typography>
-                  </Stack>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: opt.highlightRow === 'merchant' ? 700 : 400,
-                        color:
-                          opt.highlightRow === 'merchant'
-                            ? 'text.primary'
-                            : 'text.secondary',
-                      }}
-                    >
-                      {t(
-                        'business.locations.commissionMode.youReceiveLabel',
-                        'You receive'
-                      )}
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: opt.highlightRow === 'merchant' ? 700 : 600,
-                        color:
-                          opt.highlightRow === 'merchant'
-                            ? 'primary.dark'
-                            : 'text.primary',
-                      }}
-                    >
-                      {opt.merchantNet}
-                    </Typography>
-                  </Stack>
-                </Stack>
-              </Box>
-            </Paper>
-          );
-        })}
-      </Stack>
+      <CommissionModeChoices
+        value={selectedMode}
+        onChange={onChange}
+        country={countryCode}
+        isRestaurant={isRestaurant}
+        currency={pricing.currency}
+        testIdPrefix="commission-setup"
+      />
 
       <Typography variant="caption" color="text.secondary">
         {t(

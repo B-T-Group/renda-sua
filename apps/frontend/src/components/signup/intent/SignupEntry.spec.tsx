@@ -3,26 +3,29 @@ import { ThemeProvider } from '@mui/material';
 import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { theme } from '../../../theme/theme';
-import { hasSeenRoleIntro, markRoleIntroSeen } from '../../../utils/roleIntroStorage';
-import { hasSeenBrandIntro, markBrandIntroSeen } from '../../../utils/brandIntroStorage';
 import { SignupEntry } from './SignupEntry';
+import { markBrandIntroSeen } from '../../../utils/brandIntroStorage';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, defaultValue?: string) => (typeof defaultValue === 'string' ? defaultValue : key),
+    i18n: { language: 'en' },
   }),
 }));
 jest.mock('../wizard/SignupWizard', () => ({ SignupWizard: () => <div data-testid="wizard" /> }));
+jest.mock('../../common/LanguageSwitcher', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../auth/LoginMethodDialog', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../roleIntro/RoleIntroDialog', () => ({
-  RoleIntroDialog: ({ persona, track, onDone }: any) => (
-    <button data-testid="slides" data-persona={persona} data-track={track} onClick={() => onDone('completed')} />
+jest.mock('../../auth/SocialAuthButtons', () => ({
+  __esModule: true,
+  default: ({ intent, activities }: { intent?: string; activities?: string[] }) => (
+    <div data-testid="social" data-intent={intent} data-activities={(activities || []).join(',')} />
   ),
 }));
-jest.mock('../../brandIntro/BrandIntro', () => ({
-  BrandIntro: ({ onDone }: { onDone: () => void }) => (
-    <button data-testid="brand-intro" onClick={() => onDone()} />
-  ),
+jest.mock('../../../hooks/useCurrentLocation', () => ({
+  useCurrentLocation: () => ({ getCurrentLocation: jest.fn(), loading: false, error: null }),
+}));
+jest.mock('../../../contexts/MarketContext', () => ({
+  useMarket: () => ({ selectedMarket: { countryCode: 'CA', name: 'Canada' } }),
 }));
 
 function Where() {
@@ -40,114 +43,72 @@ const renderAt = (url: string) =>
     </ThemeProvider>
   );
 
-describe('SignupEntry', () => {
-  const scrollTo = jest.fn();
-
+describe('SignupEntry welcome intro (account-first)', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    scrollTo.mockReset();
-    Object.defineProperty(window, 'scrollTo', { writable: true, value: scrollTo });
+    Object.defineProperty(window, 'scrollTo', { writable: true, value: jest.fn() });
   });
 
-  it('scrolls to the top when the brand intro finishes and the chooser opens', () => {
+  it('shows the welcome slides first, and Business card opens the account step directly', () => {
     renderAt('/signup');
     expect(screen.getByTestId('brand-intro')).toBeTruthy();
-    scrollTo.mockClear();
-    fireEvent.click(screen.getByTestId('brand-intro'));
-    expect(screen.getByTestId('signup-intent-chooser')).toBeTruthy();
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    fireEvent.click(screen.getByTestId('brand-intro-row-business'));
+    expect(screen.getByTestId('presignup-account')).toBeTruthy();
+    expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('business_sell');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
   });
 
-  it('shows the brand intro once, then the chooser, and marks it seen', () => {
+  it('Shoppers card opens the account step for Buy or rent', () => {
+    renderAt('/signup');
+    fireEvent.click(screen.getByTestId('brand-intro-row-shopper'));
+    expect(screen.getByTestId('presignup-account')).toBeTruthy();
+    expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('client');
+  });
+
+  it('Agents card opens the account step directly with agent intent', () => {
+    renderAt('/signup');
+    fireEvent.click(screen.getByTestId('brand-intro-row-agent'));
+    expect(screen.getByTestId('presignup-account')).toBeTruthy();
+    expect(screen.getByTestId('social').getAttribute('data-intent')).toBe('agent');
+  });
+
+  it('cards are buttons with an accessible name', () => {
+    renderAt('/signup');
+    const card = screen.getByTestId('brand-intro-row-business');
+    expect(card.tagName).toBe('BUTTON');
+    expect(card.getAttribute('aria-label')).toContain('Sell my products');
+  });
+});
+
+describe('SignupEntry deep links (account-first)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    markBrandIntroSeen();
+    Object.defineProperty(window, 'scrollTo', { writable: true, value: jest.fn() });
+  });
+
+  it('always opens on the combined welcome screen when no intent param is present', () => {
     renderAt('/signup');
     expect(screen.getByTestId('brand-intro')).toBeTruthy();
-    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
-    expect(hasSeenBrandIntro()).toBe(false);
-    fireEvent.click(screen.getByTestId('brand-intro'));
-    expect(hasSeenBrandIntro()).toBe(true);
-    expect(screen.getByText('What would you like to do today?')).toBeTruthy();
-    for (const id of ['buy', 'sell', 'restaurant', 'rent', 'agent']) expect(screen.getByTestId(`signup-intent-${id}`)).toBeTruthy();
-    expect(screen.getByText('Delivery and business agent')).toBeTruthy();
-    expect(screen.queryByTestId('wizard')).toBeNull();
+    for (const id of ['business', 'agent', 'shopper']) {
+      expect(screen.getByTestId('brand-intro-row-' + id)).toBeTruthy();
+    }
+    expect(screen.getByTestId('brand-intro-login')).toBeTruthy();
+    expect(screen.queryByTestId('social')).toBeNull();
   });
 
-  it('landing ?intent= skips the chooser, shows that role\'s slides, then the wizard, and marks them seen', () => {
-    renderAt('/signup?intent=agent');
-    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
-    expect(screen.queryByTestId('wizard')).toBeNull();
-    const slides = screen.getByTestId('slides');
-    expect(slides.getAttribute('data-persona')).toBe('agent');
-    expect(slides.getAttribute('data-track')).toBe('agent');
-    expect(hasSeenRoleIntro('agent')).toBe(false);
-    fireEvent.click(slides);
-    expect(screen.getByTestId('wizard')).toBeTruthy();
-    expect(hasSeenRoleIntro('agent')).toBe(true);
-    expect(screen.getByTestId('where').textContent).toBe('/signup?intent=agent');
-  });
-
-  it('landing ?intent=business_rent shows the rent slides, then signup as business_rent', () => {
-    renderAt('/signup?intent=business_rent');
-    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
-    const slides = screen.getByTestId('slides');
-    expect(slides.getAttribute('data-persona')).toBe('business');
-    expect(slides.getAttribute('data-track')).toBe('rent');
-    fireEvent.click(slides);
-    expect(screen.getByTestId('wizard')).toBeTruthy();
-    expect(hasSeenRoleIntro('business')).toBe(true);
-  });
-
-  it('landing ?intent= goes straight to the wizard when that role was already seen', () => {
-    markRoleIntroSeen('business');
-    renderAt('/signup?intent=business_sell');
-    expect(screen.getByTestId('wizard')).toBeTruthy();
-    expect(screen.queryByTestId('slides')).toBeNull();
-    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
-  });
-
-  it('Agent shows the agent slides, then signup with the agent role, and marks them seen', () => {
-    markBrandIntroSeen();
-    renderAt('/signup');
-    fireEvent.click(screen.getByTestId('signup-intent-agent'));
-    const slides = screen.getByTestId('slides');
-    expect(slides.getAttribute('data-persona')).toBe('agent');
-    expect(hasSeenRoleIntro('agent')).toBe(false);
-    fireEvent.click(slides);
-    expect(screen.getByTestId('where').textContent).toBe('/signup?intent=agent');
-    expect(screen.getByTestId('wizard')).toBeTruthy();
-    expect(hasSeenRoleIntro('agent')).toBe(true);
-  });
-
-  it('Restaurant shows the business slides and opens signup as business_restaurant', () => {
-    markBrandIntroSeen();
-    renderAt('/signup');
-    fireEvent.click(screen.getByTestId('signup-intent-restaurant'));
-    const slides = screen.getByTestId('slides');
-    expect(slides.getAttribute('data-persona')).toBe('business');
-    expect(slides.getAttribute('data-track')).toBe('business');
-    fireEvent.click(slides);
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/signup?intent=business_restaurant'
-    );
-  });
-
-  it('Rent shows the rent slides for a business and opens signup as business_rent', () => {
-    markBrandIntroSeen();
-    renderAt('/signup');
-    fireEvent.click(screen.getByTestId('signup-intent-rent'));
-    const slides = screen.getByTestId('slides');
-    expect(slides.getAttribute('data-persona')).toBe('business');
-    expect(slides.getAttribute('data-track')).toBe('rent');
-    fireEvent.click(slides);
-    expect(screen.getByTestId('where').textContent).toBe('/signup?intent=business_rent');
-  });
-
-  it('skips the slides when that role was already seen on this device', () => {
-    markBrandIntroSeen();
-    markRoleIntroSeen('client');
-    renderAt('/signup');
-    fireEvent.click(screen.getByTestId('signup-intent-buy'));
-    expect(screen.queryByTestId('slides')).toBeNull();
-    expect(screen.getByTestId('where').textContent).toBe('/signup?intent=client');
+  it.each([
+    ['/signup?intent=business', 'business_sell'],
+    ['/signup?intent=sell', 'business_sell'],
+    ['/signup?intent=restaurant', 'business_restaurant'],
+    ['/signup?intent=agent', 'agent'],
+    ['/signup?intent=deliver', 'agent'],
+  ])('deep link %s skips welcome and opens account step with intent %s', (url, expectedIntent) => {
+    renderAt(url);
+    expect(screen.getByTestId('presignup-account')).toBeTruthy();
+    expect(screen.getByTestId('social').getAttribute('data-intent')).toBe(expectedIntent);
   });
 });

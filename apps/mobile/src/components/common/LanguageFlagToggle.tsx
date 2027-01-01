@@ -7,6 +7,9 @@ import { useLanguage } from '../../hooks/useLanguage';
 
 export interface LanguageFlagToggleProps {
   style?: StyleProp<ViewStyle>;
+  /** Mild emphasis on the first welcome screen. */
+  emphasized?: boolean;
+  onLanguageChange?: (from: string, to: string) => void;
 }
 
 /**
@@ -15,7 +18,11 @@ export interface LanguageFlagToggleProps {
  * with a primary tint; inactive segments are desaturated (grayscale on web,
  * faded on native). Works on both iOS and Android.
  */
-export function LanguageFlagToggle({ style }: LanguageFlagToggleProps) {
+export function LanguageFlagToggle({
+  style,
+  emphasized = false,
+  onLanguageChange,
+}: LanguageFlagToggleProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing, borderRadius, shadows } = useTheme();
   const { currentLanguage, changeLanguage, getAvailableLanguages } = useLanguage();
@@ -34,6 +41,7 @@ export function LanguageFlagToggle({ style }: LanguageFlagToggleProps) {
 
   return (
     <View
+      testID={emphasized ? 'language-toggle-emphasized' : undefined}
       style={[
         styles.track,
         shadows.sm,
@@ -42,6 +50,7 @@ export function LanguageFlagToggle({ style }: LanguageFlagToggleProps) {
           borderColor: colors.divider,
           borderRadius: borderRadius.full,
         },
+        emphasized && styles.emphasized,
         style,
       ]}
     >
@@ -51,7 +60,10 @@ export function LanguageFlagToggle({ style }: LanguageFlagToggleProps) {
           <Pressable
             key={lang.code}
             onPress={() => {
-              if (!selected && !switching) void handleSelect(lang.code);
+              if (!selected && !switching) {
+                onLanguageChange?.(currentLanguage ?? '', lang.code);
+                void handleSelect(lang.code);
+              }
             }}
             accessibilityRole="button"
             accessibilityLabel={lang.name}
@@ -69,7 +81,10 @@ export function LanguageFlagToggle({ style }: LanguageFlagToggleProps) {
           >
             <Text
               allowFontScaling={false}
-              style={[styles.flag, selected ? null : styles.flagInactive]}
+              style={[
+                styles.flag,
+                selected || emphasized ? null : styles.flagInactive,
+              ]}
             >
               {lang.flag}
             </Text>
@@ -80,7 +95,12 @@ export function LanguageFlagToggle({ style }: LanguageFlagToggleProps) {
                 typography.caption as TextStyle,
                 selected
                   ? { color: colors.primary.main, fontWeight: '700' }
-                  : { color: colors.text.secondary },
+                  : {
+                      color: emphasized
+                        ? colors.text.primary
+                        : colors.text.secondary,
+                      fontWeight: emphasized ? '600' : undefined,
+                    },
               ]}
             >
               {lang.code.toUpperCase()}
@@ -110,6 +130,11 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderWidth: 1,
     padding: 3,
+  },
+  emphasized: {
+    borderColor: '#F5B91E',
+    borderWidth: 2,
+    padding: 2,
   },
   segment: {
     flexDirection: 'row',

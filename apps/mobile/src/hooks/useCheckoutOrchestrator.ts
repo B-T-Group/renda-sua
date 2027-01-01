@@ -235,11 +235,14 @@ export function useCheckoutOrchestrator(): UseCheckoutOrchestratorResult {
       }
 
       const order = response.order;
-      const isCashAtPickup =
+      const isCashOrder =
         order.payment_method === 'cash_at_pickup' ||
+        order.payment_method === 'cash_at_delivery' ||
         requestedPaymentMethod === 'cash_at_pickup' ||
-        resolvedConfig?.cash_at_pickup_active === true;
-      if (isCashAtPickup) {
+        requestedPaymentMethod === 'cash_at_delivery' ||
+        resolvedConfig?.cash_at_pickup_active === true ||
+        resolvedConfig?.cash_at_delivery_active === true;
+      if (isCashOrder) {
         return {
           type: 'success',
           orderIds: [order.id],
@@ -281,6 +284,7 @@ export function useCheckoutOrchestrator(): UseCheckoutOrchestratorResult {
         try {
           const augmented: CreateOrderPayload =
             payload.payment_method !== 'cash_at_pickup' &&
+            payload.payment_method !== 'cash_at_delivery' &&
             resolvedConfig?.checkout_method === 'STRIPE' &&
             payload.payment_timing === 'pay_now'
               ? { ...payload, stripe_payment_method: 'payment_sheet' }

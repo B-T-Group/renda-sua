@@ -27,6 +27,7 @@ import {
 } from '../../database/postgres-error.util';
 import { httpExceptionFromMetaError } from '../../meta-marketing/meta-http-error';
 import { getRequestLogContext } from '../request-context-log.util';
+import { withCashAtDeliveryErrorCode } from './cash-at-delivery-error-code';
 import { redactSensitivePath } from '../redact-sensitive-path.util';
 
 @Catch()
@@ -40,11 +41,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
     const status = this.resolveStatus(exception);
-    const body = this.resolveBody(exception, status);
+    const body = withCashAtDeliveryErrorCode(this.resolveBody(exception, status));
     const logCtx = getRequestLogContext();
 
     this.logException(exception, request, status, logCtx);
     this.reportToSentry(exception, status, request, logCtx);
+    if (
+      status === HttpStatus.TOO_MANY_REQUESTS &&
+      typeof response.getHeader === 'function' &&
+      !response.getHeader('Retry-After')
+    ) {
+      const retry = (body as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+      if (typeof retry === 'number' && Number.isFinite(retry) && retry > 0) {
+        response.setHeader('Retry-After', String(Math.ceil(retry)));
+      }
+    }
     response.status(status).json(body);
   }
 

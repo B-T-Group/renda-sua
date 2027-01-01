@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../utils/signupLanguage';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from './useApiClient';
@@ -146,6 +147,7 @@ export function useAuthGateOtp() {
             first_name: payload.first_name,
             last_name: payload.last_name,
             accept_terms: payload.accept_terms,
+            ...activeSignupLanguage(),
             user_type_id: 'client',
             personas: ['client'],
             profile: {},

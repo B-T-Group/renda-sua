@@ -207,6 +207,11 @@ select_permissions:
         - payment_source
         - cash_collected_at
         - cash_collected_by_user_id
+        - merchant_cash_paid_at
+        - merchant_cash_paid_by_user_id
+        - merchant_cash_received_at
+        - merchant_cash_received_by_user_id
+        - merchant_cash_amount
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -250,6 +255,8 @@ select_permissions:
         - fulfillment_timing
         - is_cooked_food_pickup
         - pay_after_merchant_confirm
+        - pay_after_agent_assigned
+        - payment_requested_at
         - promised_ready_at
         - promised_fulfill_by
         - delivery_overdue_at
@@ -335,6 +342,11 @@ select_permissions:
         - payment_source
         - cash_collected_at
         - cash_collected_by_user_id
+        - merchant_cash_paid_at
+        - merchant_cash_paid_by_user_id
+        - merchant_cash_received_at
+        - merchant_cash_received_by_user_id
+        - merchant_cash_amount
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -390,6 +402,8 @@ select_permissions:
         - client_arrived_at
         - table_id
         - pay_after_merchant_confirm
+        - pay_after_agent_assigned
+        - payment_requested_at
         - promised_ready_at
         - promised_fulfill_by
         - delivery_overdue_at
@@ -471,6 +485,11 @@ select_permissions:
         - payment_source
         - cash_collected_at
         - cash_collected_by_user_id
+        - merchant_cash_paid_at
+        - merchant_cash_paid_by_user_id
+        - merchant_cash_received_at
+        - merchant_cash_received_by_user_id
+        - merchant_cash_amount
         - payment_timing
         - reconciliation_status
         - cash_exception_reported_by_agent_id
@@ -524,6 +543,8 @@ select_permissions:
         - table_label
         - client_arrived_at
         - pay_after_merchant_confirm
+        - pay_after_agent_assigned
+        - payment_requested_at
         - promised_ready_at
         - promised_fulfill_by
         - delivery_overdue_at

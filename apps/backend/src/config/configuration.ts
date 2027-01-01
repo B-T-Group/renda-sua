@@ -1,3 +1,4 @@
+import { resolvePublicAppUrl, toAppOrigin } from './public-app-url';
 import { Logger } from '@nestjs/common';
 import {
   DEFAULT_TEST_PHONE_SUFFIX,
@@ -142,14 +143,30 @@ export interface Auth0TestUsersConfig {
   phoneSuffix: string;
 }
 
+export interface Auth0SocialConfig {
+  googleConnection: string;
+  appleConnection: string;
+  googleWebClientId: string;
+  googleIosClientId: string;
+  appleServicesId: string;
+  appleTeamId: string;
+  appleKeyId: string;
+  applePrivateKey: string;
+  callbackUrl: string;
+  stateSecret: string;
+}
+
 export interface Auth0Config {
   domain: string;
   audience: string;
   clientId?: string;
   clientSecret?: string;
+  /** Public Auth0 Native application used for mobile native social sign-in. */
+  nativeClientId?: string;
   managementClientId?: string;
   managementClientSecret?: string;
   testUsers: Auth0TestUsersConfig;
+  social?: Auth0SocialConfig;
 }
 
 export interface AuthOtpConfig {
@@ -699,6 +716,8 @@ export interface Configuration {
   GOOGLE_CACHE_TTL: number;
   /** Public web app origin (no trailing slash); OG canonical URLs and share HTML. */
   publicWebAppUrl: string;
+  /** Public app origin (app.rendasua.com / dev-app.rendasua.com); links into the app. */
+  publicAppUrl: string;
   /** Shared secret for Auth0 Actions to authenticate API calls. */
   AUTH0_ACTIONS_SHARED_SECRET: string;
   mobileApp: MobileAppConfig;
@@ -842,6 +861,7 @@ export default (): Configuration => {
     publicWebAppUrl: (
       process.env.PUBLIC_WEB_APP_URL || 'https://rendasua.com'
     ).replace(/\/$/, ''),
+    publicAppUrl: resolvePublicAppUrl(),
     AUTH0_ACTIONS_SHARED_SECRET: process.env.AUTH0_ACTIONS_SHARED_SECRET || '',
     mobileApp: {
       minVersion: (process.env.MOBILE_APP_MIN_VERSION || '').trim(),
@@ -938,11 +958,9 @@ export default (): Configuration => {
         process.env.STRIPE_CONNECT_CLIENT_ID ||
         'ca_UlqXfWRsY9mhe2wRVzdnvLLB7LlCjqx4',
       apiVersion: process.env.STRIPE_API_VERSION || '2024-06-20',
-      appBaseUrl: (
-        process.env.STRIPE_APP_BASE_URL ||
-        process.env.PUBLIC_WEB_APP_URL ||
-        'https://rendasua.com'
-      ).replace(/\/$/, ''),
+      appBaseUrl: process.env.STRIPE_APP_BASE_URL
+        ? toAppOrigin(process.env.STRIPE_APP_BASE_URL)
+        : resolvePublicAppUrl(),
       enabledCountries: (process.env.STRIPE_ENABLED_COUNTRIES || 'CA,US,PH')
         .split(',')
         .map((c) => c.trim().toUpperCase())
@@ -1217,6 +1235,7 @@ export default (): Configuration => {
         process.env.AUTH0_AUDIENCE || 'https://rendasua.ca.auth0.com/api/v2/',
       clientId: process.env.AUTH0_CLIENT_ID,
       clientSecret: process.env.AUTH0_CLIENT_SECRET,
+      nativeClientId: process.env.AUTH0_NATIVE_CLIENT_ID?.trim() || undefined,
       managementClientId: process.env.AUTH0_MGMT_CLIENT_ID || '',
       managementClientSecret: process.env.AUTH0_MGMT_CLIENT_SECRET || '',
       testUsers: {
@@ -1237,6 +1256,25 @@ export default (): Configuration => {
         phoneAllowlist: parseTestAllowlist(process.env.AUTH0_TEST_PHONE_ALLOWLIST),
         phoneSuffix:
           process.env.AUTH0_TEST_PHONE_SUFFIX || DEFAULT_TEST_PHONE_SUFFIX,
+      },
+      social: {
+        googleConnection:
+          process.env.AUTH0_SOCIAL_GOOGLE_CONNECTION || 'google-oauth2',
+        appleConnection:
+          process.env.AUTH0_SOCIAL_APPLE_CONNECTION || 'apple',
+        googleWebClientId: process.env.GOOGLE_OAUTH_WEB_CLIENT_ID || '',
+        googleIosClientId: process.env.GOOGLE_OAUTH_IOS_CLIENT_ID || '',
+        appleServicesId: process.env.APPLE_SERVICES_ID || '',
+        appleTeamId: process.env.APPLE_TEAM_ID || 'A289B23AXW',
+        appleKeyId: process.env.APPLE_KEY_ID || '',
+        applePrivateKey: process.env.APPLE_PRIVATE_KEY || '',
+        callbackUrl:
+          process.env.AUTH0_SOCIAL_CALLBACK_URL ||
+          `${(process.env.API_PUBLIC_URL || 'http://localhost:3000/api').replace(/\/$/, '')}/auth/social/callback`,
+        stateSecret:
+          process.env.AUTH0_SOCIAL_STATE_SECRET ||
+          process.env.AUTH0_CLIENT_SECRET ||
+          '',
       },
     },
     googleCache: {

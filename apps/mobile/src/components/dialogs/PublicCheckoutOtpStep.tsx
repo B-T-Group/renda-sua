@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatOtpDestination } from '../../utils/otpDestination';
+import { PrimaryButton } from '../common/AppButton';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
@@ -9,7 +11,6 @@ import { OtpInput } from '../OtpInput';
 import { getEnv } from '../../config/auth0';
 import { startLoginOtpEmail, startLoginOtpSms } from '../../services/rendasuaLoginOtpService';
 import { resendSignupOtp } from '../../services/rendasuaSignupOtpService';
-import { maskEmail, maskPhoneE164 } from '../../utils/agentProfileDisplay';
 import { getAuthFlowErrorKey } from '../../utils/authErrorI18nKey';
 
 const RESEND_COOLDOWN_SEC = 120;
@@ -121,7 +122,7 @@ function PublicCheckoutOtpStep({ target }: PublicCheckoutOtpStepProps) {
       ? t(getAuthFlowErrorKey(resendError))
       : null;
 
-  const masked = isPhone ? maskPhoneE164(target.value) : maskEmail(target.value);
+  const masked = formatOtpDestination(target.value);
   const subtitleKey = isPhone ? 'auth.otp.subtitle' : 'auth.otp.subtitleEmail';
   const subtitleDefault = isPhone ? 'We sent a code to {{phone}}.' : 'We sent a code to {{email}}.';
   const subtitleParams = isPhone ? { phone: masked } : { email: masked };
@@ -145,7 +146,16 @@ function PublicCheckoutOtpStep({ target }: PublicCheckoutOtpStepProps) {
       </Text>
 
       <View style={styles.otpWrap}>
-        <OtpInput length={otpLength} value={otp} onChange={setOtp} disabled={auth.isLoading} />
+        <OtpInput
+          length={otpLength}
+          value={otp}
+          onChange={(next) => {
+            if (next && auth.error) auth.clearError();
+            setOtp(next);
+          }}
+          disabled={auth.isLoading}
+          hasError={!!displayError}
+        />
       </View>
 
       {displayError ? (
@@ -168,6 +178,14 @@ function PublicCheckoutOtpStep({ target }: PublicCheckoutOtpStepProps) {
       {auth.isLoading ? (
         <ActivityIndicator style={styles.loader} color={colors.primary.main} />
       ) : null}
+
+      <PrimaryButton
+        label={t('auth.otp.verify', 'Verify')}
+        onPress={() => void runVerify(otp)}
+        disabled={otp.length !== otpLength || auth.isLoading || resendBusy}
+        fullWidth
+        style={{ marginBottom: 16 }}
+      />
 
       <Pressable
         onPress={handleResend}

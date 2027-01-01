@@ -84,7 +84,7 @@ export class BusinessItemsController {
     private readonly businessAccountTypeService: BusinessAccountTypeService,
     private readonly foodService: FoodService,
     @Optional()
-    private readonly attestationService?: ItemAiListingAttestationService
+    private readonly attestationService?: ItemAiListingAttestationService,
   ) {}
 
   @Get('business/account-type')
@@ -149,6 +149,46 @@ export class BusinessItemsController {
       { moderationStatus, withRejectionReasons: true }
     );
     return { success: true, data: { items } };
+  }
+
+  @Get('store-setup-status')
+  @ApiOperation({
+    summary: 'Get Finish your store checklist completion status for the primary location',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  async getStoreSetupStatus(@Query('businessId') businessId?: string) {
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const status = await this.businessItemsService.getStoreSetupStatus(
+      ctx.targetBusinessId
+    );
+    return { success: true, data: status };
+  }
+
+  @Post('locations/:locationId/complete-store-setup')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Complete the in-app Finish your store checklist (restaurant type if mixed, commission pricing, working hours)',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  async completeStoreSetup(
+    @Param('locationId') locationId: string,
+    @Query('businessId') businessId: string | undefined,
+    @Body()
+    body: {
+      is_restaurant?: boolean;
+      commission_pricing_mode?: 'included_in_price' | 'added_to_price';
+      operating_hours?: Record<string, unknown>;
+      copyToLocationIds?: string[];
+    }
+  ) {
+    const ctx = await this.accessService.resolveAccess(businessId);
+    const location = await this.businessItemsService.completeStoreSetup(
+      ctx.targetBusinessId,
+      locationId,
+      body
+    );
+    return { success: true, data: { location } };
   }
 
   @Patch('locations/:locationId')
@@ -877,7 +917,8 @@ export class BusinessItemsController {
   @ApiBody({ type: CreateItemDto })
   async createItem(
     @Query('businessId') businessId: string | undefined,
-    @Body() body: CreateItemDto
+    @Body() body: CreateItemDto,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);
     const item = await this.businessItemsService.createItem(
@@ -899,7 +940,8 @@ export class BusinessItemsController {
   @ApiResponse({ status: 404, description: 'Item not found' })
   async publishItem(
     @Param('id') itemId: string,
-    @Query('businessId') businessId: string | undefined
+    @Query('businessId') businessId: string | undefined,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);
     const item = await this.businessItemsService.publishBusinessItem(
@@ -926,7 +968,8 @@ export class BusinessItemsController {
   async quickPublishItem(
     @Param('id') itemId: string,
     @Query('businessId') businessId: string | undefined,
-    @Body() body: QuickPublishDto
+    @Body() body: QuickPublishDto,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);
     const result = await this.businessItemsService.quickPublishBusinessItem(
@@ -1068,7 +1111,8 @@ export class BusinessItemsController {
   async updateItem(
     @Param('itemId') itemId: string,
     @Query('businessId') businessId: string | undefined,
-    @Body() body: UpdateItemDto
+    @Body() body: UpdateItemDto,
+    @ReqContext() reqCtx?: RequestContext
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);
     const item = await this.businessItemsService.updateItem(

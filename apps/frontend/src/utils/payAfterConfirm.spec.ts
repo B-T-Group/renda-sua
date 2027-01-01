@@ -1,7 +1,9 @@
 import {
   PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES,
   formatPayByTime,
+  isUnpaidPayAfterAgentAssignedOrder,
   isUnpaidPayAfterOrder,
+  PAY_AFTER_AGENT_ASSIGNED_UNPAID_CANCEL_MINUTES,
   payByUrgency,
   splitAroundTime,
   payAfterCopyVariantForOrder,
@@ -193,5 +195,31 @@ describe('payAfterConfirm pay-by helpers', () => {
     expect(
       isUnpaidPayAfterOrder({ pay_after_merchant_confirm: false, payment_status: 'pending' })
     ).toBe(false);
+  });
+});
+
+describe('pay_after_agent_assigned web helpers', () => {
+  it('resolveCreatedPayAfter returns true for pay_after_agent_assigned', () => {
+    expect(resolveCreatedPayAfter([{ pay_after_agent_assigned: true }])).toBe(true);
+  });
+
+  it('computes 15-minute deadline from payment_requested_at when assigned_to_agent and unpaid', () => {
+    const requestedAt = '2027-01-01T15:00:00.000Z';
+    const d = payAfterPayByDeadline({
+      pay_after_agent_assigned: true,
+      current_status: 'assigned_to_agent',
+      payment_status: 'pending',
+      payment_requested_at: requestedAt,
+    });
+    expect(d?.getTime()).toBe(
+      new Date(requestedAt).getTime() +
+        PAY_AFTER_AGENT_ASSIGNED_UNPAID_CANCEL_MINUTES * 60_000
+    );
+    expect(
+      isUnpaidPayAfterAgentAssignedOrder({
+        pay_after_agent_assigned: true,
+        payment_status: 'pending',
+      })
+    ).toBe(true);
   });
 });

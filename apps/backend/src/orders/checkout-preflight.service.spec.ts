@@ -66,6 +66,10 @@ function makeInventoryRow(overrides: {
   phoneVerified?: boolean;
   exportAvailable?: boolean;
   moderationStatus?: string;
+  businessAcceptingOrders?: boolean | null;
+  businessPausedUntil?: string | null;
+  locationAcceptingOrders?: boolean | null;
+  locationPausedUntil?: string | null;
 } = {}) {
   const sellerCountry = overrides.sellerCountry ?? 'CM';
   const isStripeCountry = sellerCountry === 'CA';
@@ -84,12 +88,16 @@ function makeInventoryRow(overrides: {
         id: overrides.businessId ?? 'biz-1',
         name: overrides.businessName ?? 'Test Business',
         can_accept_orders: overrides.canAcceptOrders ?? true,
+        accepting_orders: overrides.businessAcceptingOrders,
+        paused_until: overrides.businessPausedUntil,
         user: { id: overrides.ownerUserId ?? 'owner-1' },
       },
       address: { country: sellerCountry },
       mobile_payment_phone: isStripeCountry
         ? null
         : { is_verified: phoneVerified },
+      accepting_orders: overrides.locationAcceptingOrders,
+      paused_until: overrides.locationPausedUntil,
     },
     item: {
       id: 'item-1',
@@ -668,6 +676,147 @@ describe('CheckoutPreflightService', () => {
   // -------------------------------------------------------------------------
   // Delivery fee: preflight quotes what createOrder will charge
   // -------------------------------------------------------------------------
+  describe('Cash at Delivery eligibility by seller payment rail', () => {
+    function setup(country: 'CA' | 'CM', price = 10) {
+      const rail = country === 'CA' ? 'stripe' : 'mobile_money';
+      const row = makeInventoryRow({
+        sellerCountry: country,
+        currency: country === 'CA' ? 'CAD' : 'XAF',
+        payOnDelivery: true,
+        payAtPickup: true,
+        price,
+      });
+      Object.assign(row.business_location.address, {
+        latitude: 45.9016744,
+        longitude: -73.4232639,
+        state: country === 'CA' ? 'Quebec' : 'Centre',
+      });
+      mockInventory([row]);
+      (paymentRoutingService.resolveRailForCountry as jest.Mock).mockImplementation(
+        async (c?: string) => (c === 'CA' ? 'stripe' : 'mobile_money')
+      );
+      const findEligibleAgents = jest.fn().mockResolvedValue([{ agentId: 'internal-agent' }]);
+      const loose = service as any;
+      loose.eligibleAgentsQueryService = { findEligibleAgents };
+      loose.agentCashLedgerService = {
+        getBlockedAgentIds: jest.fn().mockResolvedValue(new Set<string>()),
+        getMaxOrderAmount: jest.fn(async (currency: string) => (currency === 'CAD' ? 150 : 25000)),
+      };
+      return { rail, findEligibleAgents, loose };
+    }
+
+    function dto(country: 'CA' | 'CM', extra: Record<string, unknown> = {}): CheckoutPreflightDto {
+      return {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: country,
+        fulfillment_method: 'delivery',
+        ...extra,
+      } as CheckoutPreflightDto;
+    }
+
+    it.each([10, 1000])('never offers cash at delivery for a Stripe seller (price %i)', async (price) => {
+      const { findEligibleAgents } = setup('CA', price);
+      const result = await service.resolve(dto('CA', { payment_timing: 'pay_now' }), false);
+
+      expect(result.groups).toHaveLength(1);
+      expect(result.groups[0]).toEqual(expect.objectContaining({
+        payment_rail: 'stripe',
+        cash_at_delivery_eligible: false,
+        cash_at_delivery_active: false,
+        cash_at_delivery_max_exceeded: false,
+        cash_at_delivery_max_order_amount: null,
+        allowed_payment_timings: ['pay_now'],
+      }));
+      expect(result.cash_at_delivery_eligible).toBe(false);
+      expect(result.cash_at_delivery_max_exceeded).toBe(false);
+      expect(findEligibleAgents).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { payment_method: 'cash_at_delivery', payment_timing: 'pay_at_delivery' },
+      { payment_method: 'cash_at_delivery', payment_timing: 'pay_now' },
+      { payment_timing: 'pay_at_delivery' },
+    ])('blocks requested payment at delivery for a Stripe seller (%o)', async (extra) => {
+      setup('CA');
+      const result = await service.resolve(dto('CA', extra), false);
+      expect(result.can_proceed).toBe(false);
+      expect(result.groups[0].cash_at_delivery_active).toBe(false);
+      expect(
+        result.blocking_errors.filter((e) => e.code === 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED')
+      ).toHaveLength(1);
+    });
+
+    it('keeps cash at pickup available for a Stripe seller', async () => {
+      setup('CA');
+      const result = await service.resolve(
+        dto('CA', {
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          payment_timing: 'pay_at_pickup',
+        }),
+        false
+      );
+      expect(result.can_proceed).toBe(true);
+      expect(result.cash_at_pickup_eligible).toBe(true);
+      expect(result.cash_at_pickup_active).toBe(true);
+      expect(result.cash_at_delivery_eligible).toBe(false);
+    });
+
+    it('offers cash at delivery for a mobile-money seller at group and checkout level', async () => {
+      const { findEligibleAgents } = setup('CM', 5000);
+      const result = await service.resolve(dto('CM'), false);
+      expect(result.groups[0].cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_max_order_amount).toBe(25000);
+      expect(result.cash_at_delivery_max_exceeded).toBe(false);
+      expect(findEligibleAgents).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the mobile-money cash delivery cap', async () => {
+      setup('CM', 30000);
+      const result = await service.resolve(dto('CM'), false);
+      expect(result.cash_at_delivery_eligible).toBe(false);
+      expect(result.cash_at_delivery_max_exceeded).toBe(true);
+    });
+
+    it('does not offer cash at delivery to a buyer blocked from cash orders', async () => {
+      const { loose } = setup('CM', 5000);
+      hasuraUserService.getUser.mockResolvedValue({ id: 'buyer-1', client: { id: 'client-1' } } as any);
+      loose.cashAtPickupService = {
+        getBuyerCashStanding: jest.fn().mockResolvedValue({
+          eligible: false,
+          blockerCode: 'CASH_PICKUP_DISABLED',
+        }),
+      };
+      const result = await service.resolve(dto('CM'), true);
+      expect(result.groups[0].cash_at_delivery_eligible).toBe(false);
+      expect(result.cash_at_delivery_eligible).toBe(false);
+    });
+
+    it('does not offer cash at delivery when a mixed cart contains a Stripe seller', async () => {
+      setup('CM', 5000);
+      mockInventory([
+        makeInventoryRow({ id: 'inv-1', businessId: 'biz-1', sellerCountry: 'CM' }),
+        makeInventoryRow({ id: 'inv-2', businessId: 'biz-2', sellerCountry: 'CA', currency: 'CAD' }),
+      ]);
+      const result = await service.resolve(
+        dto('CM', {
+          provisional_country: undefined,
+          items: [
+            { business_inventory_id: 'inv-1', quantity: 1 },
+            { business_inventory_id: 'inv-2', quantity: 1 },
+          ],
+        }),
+        false
+      );
+      expect(result.can_proceed).toBe(false);
+      expect(result.cash_at_delivery_eligible).not.toBe(true);
+      for (const g of result.groups ?? []) {
+        if (g.payment_rail === 'stripe') expect(g.cash_at_delivery_eligible).toBe(false);
+      }
+    });
+  });
+
   describe('delivery fee quote', () => {
     const quote = (over: Record<string, unknown> = {}) => ({
       deliveryFee: 8,
@@ -1436,6 +1585,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0]?.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: [slotEntry('2026-10-19', 'afternoon')],
       });
@@ -1452,6 +1602,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: [slotEntry('2026-10-19', 'afternoon')],
       });
@@ -1484,10 +1635,12 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0]?.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
       });
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
       });
       expect(dedicatedCoverage.coveredSlots).not.toHaveBeenCalled();
     });
@@ -1527,6 +1680,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0]?.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [slotEntry('2026-10-19', 'afternoon')],
       });
@@ -1754,6 +1908,71 @@ describe('CheckoutPreflightService', () => {
         (e) => e.code === 'MERCHANT_NOT_ACCEPTING_ORDERS'
       )
     ).toBe(true);
+  });
+
+  it('blocks checkout when the business pause switch is off', async () => {
+    mockInventory([
+      makeInventoryRow({
+        businessAcceptingOrders: false,
+        businessPausedUntil: null,
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')).toBe(
+      true
+    );
+  });
+
+  it('blocks checkout when only the listing location is paused', async () => {
+    mockInventory([
+      makeInventoryRow({
+        locationAcceptingOrders: false,
+        locationPausedUntil: '2099-01-01T00:00:00.000Z',
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(result.can_proceed).toBe(false);
+    expect(result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')).toBe(
+      true
+    );
+  });
+
+  it('allows checkout after a timed merchant pause has expired', async () => {
+    mockInventory([
+      makeInventoryRow({
+        businessAcceptingOrders: false,
+        businessPausedUntil: '2020-01-01T00:00:00.000Z',
+      }),
+    ]);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(
+      result.blocking_errors.some((e) => e.code === 'MERCHANT_PAUSED')
+    ).toBe(false);
   });
 
   describe('food serving and sold-out blockers', () => {
@@ -2695,10 +2914,10 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].eat_in_eligible).toBe(true);
     });
 
-    it('is true for cooked food from a non-restaurant location', async () => {
+    it('is false for cooked food from a non-restaurant location', async () => {
       mockRows([row({ cooked: true, restaurant: false })]);
       const result = await service.resolve(dto, false);
-      expect(result.groups[0].eat_in_eligible).toBe(true);
+      expect(result.groups[0].eat_in_eligible).toBe(false);
     });
 
     it('is false for a non-cooked item from a non-restaurant store', async () => {
@@ -2832,6 +3051,7 @@ describe('CheckoutPreflightService', () => {
       expect(group.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -2839,6 +3059,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -2854,6 +3075,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -2869,6 +3091,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
       });
       expect(dedicatedCoverage.coveredSlots).not.toHaveBeenCalled();
     });
@@ -2902,6 +3125,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: COVERED,
       });
@@ -2951,10 +3175,11 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability?.available).toBe(false);
     });
 
-    it('pay on delivery enabled on the item (flag off): delivery stays offered', async () => {
+    it('pay on delivery enabled on the item (flag off): delivery stays offered with an internal agent', async () => {
       mockFlags({ momo_pay_now_delivery_enabled: false }, [blueRow({ payOnDelivery: true })]);
       (deliveryAvailabilityService.evaluate as jest.Mock).mockResolvedValue(NO_AGENT);
       dedicatedOn();
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
 
       const result = await service.resolve(deliveryDto(), false);
 
@@ -3015,6 +3240,9 @@ describe('CheckoutPreflightService', () => {
       mockFlags({ momo_pay_now_delivery_enabled: false }, [payable, unpayable]);
       (deliveryAvailabilityService.evaluate as jest.Mock).mockResolvedValue(NO_AGENT);
       dedicatedOn();
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockImplementation(
+        async (params: any) => params.group.inventoryRows[0]?.id === 'inv-1'
+      );
 
       const result = await service.resolve(
         deliveryDto([
@@ -3031,12 +3259,14 @@ describe('CheckoutPreflightService', () => {
       expect(byBiz['biz-2']).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -3079,25 +3309,42 @@ describe('CheckoutPreflightService', () => {
       );
     });
 
-    it('calculates deposit for MoMo + XAF + pay_at_delivery', async () => {
+    it('quotes no reservation deposit for unified pay on delivery', async () => {
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
       const dto: CheckoutPreflightDto = {
         items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
         provisional_country: 'CM',
         payment_timing: 'pay_at_delivery',
+        payment_method: 'cash_at_delivery',
       };
 
       const result = await service.resolve(dto, false);
 
       expect(result.can_proceed).toBe(true);
-      expect(result.groups[0]?.deposit_required).toBe(true);
-      expect(result.groups[0]?.deposit_amount).toBe(500); // 5% of the 10000 item
-      expect(result.groups[0]?.deposit_percent).toBe(5);
-      expect(result.groups[0]?.deposit_minimum_applied).toBe(false);
-      expect(result.groups[0]?.amount_due).toBe(9500);
-      expect(result.deposit_required).toBe(true);
-      expect(result.deposit_amount).toBe(500);
-      expect(result.deposit_percent).toBe(5);
-      expect(result.amount_due).toBe(9500);
+      expect(result.cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_active).toBe(true);
+      expect(result.groups[0]?.deposit_required).not.toBe(true);
+      expect(result.deposit_required).not.toBe(true);
+    });
+
+    it('offers pay on delivery when an item has its pay-on-delivery switch off', async () => {
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
+      mockInventory([
+        makeInventoryRow({ sellerCountry: 'CM', payOnDelivery: false, payAtPickup: true }),
+      ]);
+      const result = await service.resolve({
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+        fulfillment_method: 'delivery',
+        payment_timing: 'pay_at_delivery',
+      }, false);
+      expect(result.cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_active).toBe(true);
+      expect(result.groups[0]?.allowed_payment_timings).toContain('pay_at_delivery');
+      expect(result.blocking_errors ?? []).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ code: 'PAY_AT_DELIVERY_UNAVAILABLE' }),
+      ]));
+      expect(result.can_proceed).toBe(true);
     });
 
     it('calculates deposit for MoMo + XAF + pay_at_pickup', async () => {
@@ -3179,6 +3426,7 @@ describe('CheckoutPreflightService', () => {
                   currency: 'XAF',
                   price: 10000,
                   payOnDelivery: true,
+                  payAtPickup: true,
                 }),
               ],
             });
@@ -3196,7 +3444,8 @@ describe('CheckoutPreflightService', () => {
         {
           items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
           provisional_country: 'CM',
-          payment_timing: 'pay_at_delivery',
+          fulfillment_method: 'pickup',
+          payment_timing: 'pay_at_pickup',
         },
         false
       );
@@ -3218,6 +3467,7 @@ describe('CheckoutPreflightService', () => {
                   currency: 'XAF',
                   price: 6000,
                   payOnDelivery: true,
+                  payAtPickup: true,
                   initialDepositEnabled: true,
                   initialDepositPercent: 10,
                 }),
@@ -3241,7 +3491,8 @@ describe('CheckoutPreflightService', () => {
       const dto: CheckoutPreflightDto = {
         items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
         provisional_country: 'CM',
-        payment_timing: 'pay_at_delivery',
+        fulfillment_method: 'pickup',
+          payment_timing: 'pay_at_pickup',
       };
 
       const result = await service.resolve(dto, false);
@@ -3263,6 +3514,7 @@ describe('CheckoutPreflightService', () => {
                   currency: 'XAF',
                   price: 1000,
                   payOnDelivery: true,
+                  payAtPickup: true,
                   initialDepositEnabled: true,
                   initialDepositPercent: 10,
                 }),
@@ -3286,7 +3538,8 @@ describe('CheckoutPreflightService', () => {
       const dto: CheckoutPreflightDto = {
         items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
         provisional_country: 'CM',
-        payment_timing: 'pay_at_delivery',
+        fulfillment_method: 'pickup',
+          payment_timing: 'pay_at_pickup',
       };
 
       const result = await service.resolve(dto, false);
@@ -3303,6 +3556,7 @@ describe('CheckoutPreflightService', () => {
   // -------------------------------------------------------------------------
   describe('momo_pay_now_delivery_enabled flag', () => {
     it('includes pay_now for MoMo + delivery when flag is enabled', async () => {
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
       mockInventory([
         makeInventoryRow({
           sellerCountry: 'CM',
@@ -3350,6 +3604,7 @@ describe('CheckoutPreflightService', () => {
     });
 
     it('excludes pay_now for MoMo + delivery when flag is disabled', async () => {
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
       mockInventory([
         makeInventoryRow({
           sellerCountry: 'CM',

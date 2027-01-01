@@ -1,4 +1,11 @@
+import { firstSignupLanguage, normalizeSignupLanguage } from './signup-language.util';
 import { isBusinessMainInterest } from '../businesses/business-focus.util';
+import {
+  mainInterestFromActivities,
+  normalizeBusinessActivities,
+  saveBusinessSignupActivities,
+  type BusinessActivity,
+} from './business-activities.util';
 import { normalizeBusinessWebsite } from '../businesses/business-website.util';
 import {
   HttpException,
@@ -75,6 +82,7 @@ const SUPERSEDE_OPEN_ATTEMPTS = `
 `;
 
 interface SignupStartPayload {
+  preferred_language?: string;
   first_name: string;
   last_name: string;
   email?: string | null;
@@ -86,6 +94,7 @@ interface SignupStartPayload {
     name?: string;
     main_interest?: 'sell_items' | 'rent_items' | 'both';
     agent_focus?: 'delivery' | 'commercial' | 'both';
+    signup_activities?: string[];
   };
   country?: string;
   store_location?: {
@@ -98,6 +107,7 @@ interface SignupStartPayload {
     is_restaurant?: boolean;
     commission_pricing_mode?: CommissionPricingMode;
     operating_hours?: OperatingHours;
+    store_setup_completed?: boolean;
   };
   address?: {
     address_line_1: string;
@@ -591,7 +601,7 @@ export class SignupService {
   }
 
   async verifySignupOtp(
-    body: { attemptId: string; otp: string },
+    body: { attemptId: string; otp: string; preferred_language?: string },
     platform: ClientPlatform,
     ipAddress?: string,
     userAgent?: string
@@ -674,6 +684,13 @@ export class SignupService {
       };
     }
     this.assertAttemptVerifiable(attempt, platform);
+    const verificationLanguage = firstSignupLanguage(
+      body.preferred_language,
+      attempt.payload.preferred_language
+    );
+    if (verificationLanguage) {
+      attempt.payload = { ...attempt.payload, preferred_language: verificationLanguage };
+    }
     if (attempt.status === 'otp_verified' || attempt.status === 'provisioning') {
       const result = await this.provisionFromVerifiedAttempt(attempt);
       if (platform === 'web') {
@@ -1210,6 +1227,10 @@ export class SignupService {
       ...input,
       email: attempt.email,
       phone_number: attempt.phone_number,
+      preferred_language: firstSignupLanguage(
+        input.preferred_language,
+        attempt.payload.preferred_language
+      ),
       profile: {
         ...(attempt.payload.profile || {}),
         ...(input.profile || {}),
@@ -2060,7 +2081,9 @@ export class SignupService {
     const agentReferralFields =
       this.referralProvisioning.getAgentInsertReferralFields(signupReferral);
     const businessName =
-      payload.profile?.name?.trim() || `${payload.first_name}'s Business`;
+      payload.profile?.name !== undefined
+        ? payload.profile.name.trim()
+        : `${payload.first_name}'s Business`;
     const nestStoreAddress =
       personas.includes('business') &&
       normalizedAddress &&
@@ -2076,14 +2099,23 @@ export class SignupService {
           phone_number: phoneNumber || null,
           email_verified: channel === 'email',
           country: normalizedAddress?.country ?? null,
+          preferred_language: normalizeSignupLanguage(payload.preferred_language),
           personas,
           vehicle_type_id: payload.profile?.vehicle_type_id,
           agent_focus: payload.profile?.agent_focus,
           business_name: businessName,
-          main_interest: payload.profile?.main_interest ?? 'sell_items',
-          main_interest_confirmed: isBusinessMainInterest(
-            payload.profile?.main_interest
-          ),
+          main_interest:
+            payload.profile?.main_interest ??
+            (normalizeBusinessActivities(payload.profile?.signup_activities)
+              ? mainInterestFromActivities(
+                  normalizeBusinessActivities(
+                    payload.profile?.signup_activities
+                  ) as BusinessActivity[]
+                )
+              : 'sell_items'),
+          main_interest_confirmed:
+            isBusinessMainInterest(payload.profile?.main_interest) ||
+            !!normalizeBusinessActivities(payload.profile?.signup_activities),
           ...businessReferralFields,
           ...agentReferralFields,
           ...this.referralProvisioning.clientInsertFields(
@@ -2119,6 +2151,13 @@ export class SignupService {
     });
     await this.publishSignupCampaign(user.id, personas, normalizedAddress?.country, signupReferral);
     await this.saveSignupWebsite(payload, entities);
+    await saveBusinessSignupActivities(
+      this.hasuraSystemService,
+      entities.find((e) => e.type === 'business')?.id,
+      normalizeBusinessActivities(payload.profile?.signup_activities),
+      (message) =>
+        this.logger.warn('signup activities not saved: ' + message)
+    );
     await this.businessProvisioning.scheduleEnsureContractForUser(user.id);
     this.agentContracts?.scheduleForUser(user.id);
     this.emitCompleteRegistration(user, payload);

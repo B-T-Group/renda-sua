@@ -1,5 +1,11 @@
 import { act, render } from '@testing-library/react';
 import {
+  __resetCountryDetectionReady,
+  COUNTRY_DETECTION_WAIT_MS,
+  expectCountryDetection,
+  finishCountryDetection,
+} from '../utils/countryDetectionReady';
+import {
   CLIENT_FLAGS_WAIT_MS,
   __resetClientFlagsCache,
   useClientFlags,
@@ -10,8 +16,9 @@ const mockApiClient = { get: (...args: unknown[]) => mockGet(...args) };
 jest.mock('./useApiClient', () => ({
   useApiClient: () => mockApiClient,
 }));
+let mockCountry: string | null = 'CM';
 jest.mock('../utils/marketStorage', () => ({
-  readBootstrapCountryCode: () => 'CM',
+  readBootstrapCountryCode: () => mockCountry,
 }));
 
 type Seen = { launcher: boolean; loaded: boolean };
@@ -36,13 +43,46 @@ const flagsResponse = (on: boolean) => ({
 });
 
 beforeEach(() => {
+  mockCountry = 'CM';
   jest.useFakeTimers();
   __resetClientFlagsCache();
+  __resetCountryDetectionReady();
   mockGet.mockReset();
 });
 afterEach(() => jest.useRealTimers());
 
 describe('useClientFlags', () => {
+  it('waits for first-visit country detection and makes one request for the detected country', async () => {
+    mockCountry = null;
+    expectCountryDetection();
+    mockGet.mockResolvedValue(flagsResponse(true));
+    const seen: Record<string, Seen> = {};
+    render(<Probe id="first" seen={seen} />);
+    // MarketProvider stores its default while detection is still running.
+    mockCountry = 'CM';
+    render(<Probe id="second" seen={seen} />);
+    expect(mockGet).not.toHaveBeenCalled();
+    mockCountry = 'CA';
+    await act(async () => finishCountryDetection());
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet).toHaveBeenCalledWith('/app-config/client-flags?country=CA');
+    expect(seen.first.launcher).toBe(true);
+    expect(seen.second.launcher).toBe(true);
+  });
+
+  it('uses the default market country if first-visit detection takes too long', async () => {
+    mockCountry = null;
+    expectCountryDetection();
+    mockGet.mockResolvedValue(flagsResponse(true));
+    const seen: Record<string, Seen> = {};
+    render(<Probe id="first" seen={seen} />);
+    await act(async () => {
+      jest.advanceTimersByTime(COUNTRY_DETECTION_WAIT_MS);
+    });
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet).toHaveBeenCalledWith('/app-config/client-flags?country=CM');
+  });
+
   it('dedupes: several consumers share one request per country', async () => {
     const d = deferred<ReturnType<typeof flagsResponse>>();
     mockGet.mockReturnValue(d.promise);

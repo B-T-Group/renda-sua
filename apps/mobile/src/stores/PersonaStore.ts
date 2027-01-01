@@ -13,10 +13,16 @@ import {
 import { derivePersonasFromMeUser, supportedAppPersonas } from '../utils/personaFromMe';
 import Auth0DirectService from '../services/auth0DirectService';
 
+export const PERSONA_LOAD_TIMEOUT_MS = 15000;
+export const PERSONA_LOAD_TIMEOUT = 'PERSONA_LOAD_TIMEOUT';
+export const PERSONA_SESSION_MISSING = 'PERSONA_SESSION_MISSING';
+
 export class PersonaStore {
   private root: RootStore;
   loadState: 'idle' | 'loading' | 'ready' = 'idle';
   private _sessionInFlight = false;
+  private _loadGeneration = 0;
+  private _cancelLoad: (() => void) | null = null;
   needsPersonaSelection = false;
   /** Last persona committed for this session (order detail and other persona-specific UI). */
   activePersona: PersonaSlug = 'agent';
@@ -34,7 +40,7 @@ export class PersonaStore {
 
   constructor(root: RootStore) {
     this.root = root;
-    makeAutoObservable(this, { _sessionInFlight: false });
+    makeAutoObservable(this, { _sessionInFlight: false, _loadGeneration: false, _cancelLoad: false });
   }
 
   get isDelegationContext(): boolean {
@@ -87,8 +93,16 @@ export class PersonaStore {
     );
   }
 
-  reset(): void {
+  private cancelPendingLoad(): void {
+    this._loadGeneration++;
     this._sessionInFlight = false;
+    const cancel = this._cancelLoad;
+    this._cancelLoad = null;
+    cancel?.();
+  }
+
+  reset(): void {
+    this.cancelPendingLoad();
     this.loadState = 'idle';
     this.needsPersonaSelection = false;
     this.activePersona = 'agent';
@@ -111,7 +125,13 @@ export class PersonaStore {
       return;
     }
     const authSub = this.root.auth.user?.id ?? null;
-    if (!authSub) return;
+    if (!authSub) {
+      runInAction(() => {
+        this.loadState = 'ready';
+        this.loadError = PERSONA_SESSION_MISSING;
+      });
+      return;
+    }
     if (this._sessionInFlight) return;
     if (
       this.loadState === 'ready' &&
@@ -124,13 +144,45 @@ export class PersonaStore {
     }
 
     this._sessionInFlight = true;
+    const generation = ++this._loadGeneration;
     runInAction(() => {
       this.loadState = 'loading';
       this.loadError = null;
     });
 
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        if (this._loadGeneration === generation) {
+          this._sessionInFlight = false;
+          this._cancelLoad = null;
+        }
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        if (this._loadGeneration === generation) {
+          this._loadGeneration++;
+          this._sessionInFlight = false;
+          this._cancelLoad = null;
+          runInAction(() => {
+            this.loadError = PERSONA_LOAD_TIMEOUT;
+            this.loadState = 'ready';
+          });
+        }
+        resolve();
+      }, PERSONA_LOAD_TIMEOUT_MS);
+      this._cancelLoad = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      void this.loadPersona(authSub, generation).then(finish, finish);
+    });
+  }
+
+  private async loadPersona(authSub: string, generation: number): Promise<void> {
     try {
       const me = await agentApi.users.getMe();
+      if (generation !== this._loadGeneration) return;
       if (!me.success || !me.user?.id) {
         throw new Error(me.message ?? 'Unable to load profile');
       }
@@ -138,6 +190,7 @@ export class PersonaStore {
       const personas = supportedAppPersonas(derivePersonasFromMeUser(user));
       const delegations = me.delegations ?? user.delegations ?? [];
       await writeHasuraUserId(user.id);
+      if (generation !== this._loadGeneration) return;
 
       if (personas.length === 0 && delegations.length === 0) {
         runInAction(() => {
@@ -167,7 +220,8 @@ export class PersonaStore {
         (resumeCheckoutId || resumeDetailId || resumeCartCheckout) &&
         personas.includes('client')
       ) {
-        await this.commitPersona('client');
+        await this.commitPersona('client', generation);
+        if (generation !== this._loadGeneration) return;
         runInAction(() => {
           this.applyResolvedPersona('client');
           this.lastHydratedAuthSub = authSub;
@@ -178,14 +232,16 @@ export class PersonaStore {
       const totalContexts = personas.length + delegations.length;
       if (totalContexts === 1) {
         if (personas.length === 1) {
-          await this.commitPersona(personas[0]);
+          await this.commitPersona(personas[0], generation);
+          if (generation !== this._loadGeneration) return;
           runInAction(() => {
             this.applyResolvedPersona(personas[0]);
             this.lastHydratedAuthSub = authSub;
           });
           return;
         }
-        await this.commitDelegation(delegations[0].id);
+        await this.commitDelegation(delegations[0].id, generation);
+        if (generation !== this._loadGeneration) return;
         runInAction(() => {
           this.applyResolvedDelegation(delegations[0].id);
           this.lastHydratedAuthSub = authSub;
@@ -194,13 +250,15 @@ export class PersonaStore {
       }
 
       const stored = await readStoredContext();
+      if (generation !== this._loadGeneration) return;
       if (stored?.userId === user.id) {
         if (
           stored.kind === 'persona' &&
           stored.persona &&
           personas.includes(stored.persona)
         ) {
-          await this.commitPersona(stored.persona);
+          await this.commitPersona(stored.persona, generation);
+          if (generation !== this._loadGeneration) return;
           runInAction(() => {
             this.applyResolvedPersona(stored.persona);
             this.lastHydratedAuthSub = authSub;
@@ -211,7 +269,8 @@ export class PersonaStore {
           stored.kind === 'delegation' &&
           delegations.some((d) => d.id === stored.delegationId)
         ) {
-          await this.commitDelegation(stored.delegationId);
+          await this.commitDelegation(stored.delegationId, generation);
+          if (generation !== this._loadGeneration) return;
           runInAction(() => {
             this.applyResolvedDelegation(stored.delegationId);
             this.lastHydratedAuthSub = authSub;
@@ -227,17 +286,44 @@ export class PersonaStore {
         this.lastHydratedAuthSub = authSub;
       });
     } catch (e: any) {
+      if (generation !== this._loadGeneration) return;
       runInAction(() => {
         this.loadError = e instanceof Error ? e.message : 'UNKNOWN';
         this.loadState = 'ready';
       });
-    } finally {
-      this._sessionInFlight = false;
+    }
+  }
+
+  /** Wait for the initial persona load before adding a role to a new account. */
+  async waitForReadySession(timeoutMs = 15000): Promise<void> {
+    if (this.loadState === 'idle') void this.ensureSession();
+    const started = Date.now();
+    while (this.loadState === 'loading' && Date.now() - started < timeoutMs) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    }
+    if (
+      this.loadState !== 'ready' ||
+      this.loadError ||
+      !this.hasuraUserId ||
+      this.lastHydratedAuthSub !== this.root.auth.user?.id
+    ) {
+      await this.retryAfterError();
+    }
+    if (
+      this.loadState !== 'ready' ||
+      this.loadError ||
+      !this.hasuraUserId ||
+      this.lastHydratedAuthSub !== this.root.auth.user?.id
+    ) {
+      throw new Error('PERSONA_NOT_READY');
     }
   }
 
   async retryAfterError(): Promise<void> {
+    this.cancelPendingLoad();
     runInAction(() => {
+      this.needsPersonaSelection = false;
+      this.noSupportedPersonaAccess = false;
       this.loadError = null;
       this.loadState = 'idle';
       this.lastHydratedAuthSub = null;
@@ -333,23 +419,30 @@ export class PersonaStore {
     this.loadState = 'ready';
   }
 
-  private async commitPersona(persona: PersonaSlug): Promise<void> {
+  private async commitPersona(persona: PersonaSlug, generation?: number): Promise<void> {
     const uid = this.hasuraUserId;
     if (!uid) return;
+    const stale = () => generation !== undefined && generation !== this._loadGeneration;
     try {
       await agentApi.users.setActiveContext({ kind: 'persona', persona });
     } catch {
+      if (stale()) return;
       await agentApi.users.setActivePersona(persona);
     }
+    if (stale()) return;
     await writeStoredPersona(uid, persona);
+    if (stale()) return;
     await Auth0DirectService.refreshAccessToken({ active_persona: persona });
   }
 
-  private async commitDelegation(delegationId: string): Promise<void> {
+  private async commitDelegation(delegationId: string, generation?: number): Promise<void> {
     const uid = this.hasuraUserId;
     if (!uid) return;
+    const stale = () => generation !== undefined && generation !== this._loadGeneration;
     await agentApi.users.setActiveContext({ kind: 'delegation', delegationId });
+    if (stale()) return;
     await writeStoredContext({ userId: uid, kind: 'delegation', delegationId });
+    if (stale()) return;
     // Delegation mode: refresh without active_persona so Auth0 defaults to `user`.
     await Auth0DirectService.refreshAccessToken();
   }

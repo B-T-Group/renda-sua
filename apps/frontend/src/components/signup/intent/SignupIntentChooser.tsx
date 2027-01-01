@@ -1,7 +1,9 @@
+import SignupConsentNotice from '../../auth/SignupConsentNotice';
 import { ArrowForward } from '@mui/icons-material';
 import { Box, ButtonBase, Container, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import SocialAuthButtons from '../../auth/SocialAuthButtons';
 import { Trail } from '../../common/Trail';
 import { swiftRadius } from '../../../theme/themeUtils';
 import { SIGNUP_INTENT_CHOICES, type SignupIntentChoice } from './signupIntentChoices';
@@ -152,9 +154,14 @@ export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
           );
         })}
       </Box>
+      <Box sx={{ maxWidth: 420, mx: 'auto', mt: 3 }}>
+        <SocialAuthButtons surface="signup" />
+        <SignupConsentNotice />
+      </Box>
       {footer ? <Box sx={{ mt: 3, [SIGNUP_INTENT_COMPACT_MQ]: { mt: 1 } }}>{footer}</Box> : null}
     </Container>
   );
 };
 
 export default SignupIntentChooser;
+

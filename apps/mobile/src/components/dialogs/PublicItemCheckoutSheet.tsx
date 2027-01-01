@@ -1,3 +1,4 @@
+import { SignupConsentNotice } from '../signup/SignupConsentNotice';
 import { MerchantDelayNote } from '../store/MerchantPresenceLine';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -30,6 +31,8 @@ import {
   postSignupStart,
 } from '../../services/publicAuthApi';
 import PublicCheckoutOtpStep, { type CheckoutOtpTarget } from './PublicCheckoutOtpStep';
+import { saveServerSignupDraftMobile } from '../../services/signupDraftService';
+import { MobileSocialAuthButtons } from '../auth/MobileSocialAuthButtons';
 import type { VerificationMethod } from '../../types/checkout';
 import { useKeyboardFieldNavigation } from '../../hooks/useKeyboardFieldNavigation';
 
@@ -580,6 +583,34 @@ function PublicItemCheckoutSheetComponent({
                         'Almost there — verify your details to place your order and receive updates.'
                       )}
                 </Text>
+
+                <MobileSocialAuthButtons
+                  continueAsShopper
+                  onCancel={() => setSheetMode('login')}
+                  surface={sheetMode === 'login' ? 'login' : 'signup'}
+                  intent="client"
+                  disabled={submitting}
+                  onBeforeStart={async () => {
+                    await auth.setPostAuthResumeForInventoryItem(inventoryItemId, quantity);
+                    try {
+                      const country = String(item.countryCode || phoneCountry || 'CM').toUpperCase();
+                      const saved = await saveServerSignupDraftMobile({
+                        persona: 'client',
+                        country,
+                        acceptedTerms: true,
+                        checkoutIntent: {
+                          inventoryItemId,
+                          quantity,
+                          returnTo: '/items/' + inventoryItemId + '/place_order?anon=1&quantity=' + quantity,
+                        },
+                      });
+                      return saved.draftId;
+                    } catch {
+                      return undefined;
+                    }
+                  }}
+                />
+                <SignupConsentNotice disabled={submitting} />
 
                 {error ? (
                   <Text variant="bodySmall" style={{ color: colors.error.main, marginBottom: 8 }}>

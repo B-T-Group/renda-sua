@@ -44,8 +44,6 @@ export const CHECKOUT_BLOCKER_MESSAGES = {
     'Online delivery payment is not yet available here. Choose Store Pickup or Eat-In with Cash at Pickup.',
   CASH_AT_PICKUP_MAX_AMOUNT_EXCEEDED:
     'This order exceeds this store’s Cash at Pickup limit. Pay online or reduce the order amount.',
-  CASH_PICKUP_PHONE_UNVERIFIED:
-    'Verify your phone number to place Cash at Pickup orders.',
   CASH_PICKUP_MAX_OPEN_ORDERS:
     'You already have the maximum number of open Cash at Pickup orders.',
   CASH_PICKUP_COOLDOWN:
@@ -87,6 +85,16 @@ export const CHECKOUT_BLOCKER_MESSAGES = {
   ITEMS_REQUIRED: 'Add at least one item to continue checkout.',
   MAX_ORDER_QUANTITY_EXCEEDED:
     'You exceeded the maximum order quantity for one or more items. Please reduce the quantity.',
+  CASH_AT_DELIVERY_NO_INTERNAL_AGENT:
+    "Pay on delivery is currently unavailable because no eligible delivery agent is available nearby.",
+  CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED:
+    "This order exceeds the limit for Pay on delivery. Choose another payment method or reduce your order.",
+  CASH_AT_DELIVERY_DELIVERY_ONLY:
+    "Pay on delivery is only available for delivery orders.",
+  CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED:
+    "Pay on delivery is not available for diaspora orders paid from abroad.",
+  CASH_AT_DELIVERY_BLOCKED:
+    "Pay on delivery is not available for your account.",
   CHECKOUT_BLOCKED:
     'Checkout could not proceed. Please review your order and try again.',
 } as const;

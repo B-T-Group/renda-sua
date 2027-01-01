@@ -31,8 +31,13 @@ describe('fulfillment eligibility', () => {
     ).toBe(false);
   });
 
-  it('eat in needs pickup and cooked food on every line', () => {
-    expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: true }])).toBe(true);
+  it('eat in needs pickup and a restaurant location, including for cooked food', () => {
+    expect(
+      linesEatInEligible([
+        { pay_at_pickup_enabled: true, is_cooked_food: true, location_is_restaurant: true },
+      ])
+    ).toBe(true);
+    expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: true }])).toBe(false);
     expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: false }])).toBe(false);
     expect(linesEatInEligible([{ pay_at_pickup_enabled: false, is_cooked_food: true }])).toBe(false);
     expect(linesEatInEligible([])).toBe(false);
@@ -107,7 +112,7 @@ describe('fulfillment eligibility', () => {
     });
   });
 
-  it('store summary offers eat in only with a cooked pickup item', () => {
+  it('store summary does not offer eat in for cooked food at a non-restaurant', () => {
     expect(
       storeFulfillmentSummary({
         ...base,
@@ -115,7 +120,7 @@ describe('fulfillment eligibility', () => {
         anyPickupItem: true,
         anyCookedFoodPickupItem: true,
       })
-    ).toEqual({ delivery: true, pickup: true, eat_in: true });
+    ).toEqual({ delivery: true, pickup: true, eat_in: false });
   });
 
   it('does not offer eat in when cooked food and pickup are different items', () => {

@@ -106,13 +106,13 @@ export class CheckoutPreflightDto {
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
 
   @ApiPropertyOptional({
-    enum: ['online', 'cash_at_pickup'],
+    enum: ['online', 'cash_at_pickup', 'cash_at_delivery'],
     description:
-      'Optional payment method override. Use cash_at_pickup for zero-fee Cash at Pickup / Eat-In orders.',
+      'Optional payment method override. Use cash_at_pickup for zero-fee Cash at Pickup / Eat-In orders, or cash_at_delivery for pay on delivery.',
   })
   @IsOptional()
-  @IsIn(['online', 'cash_at_pickup'])
-  payment_method?: 'online' | 'cash_at_pickup';
+  @IsIn(['online', 'cash_at_pickup', 'cash_at_delivery'])
+  payment_method?: 'online' | 'cash_at_pickup' | 'cash_at_delivery';
 
   @ApiPropertyOptional({
     description:
@@ -301,6 +301,13 @@ export class DeliveryAvailabilityDto {
     nullable: true,
   })
   estimated_delivery_minutes!: number | null;
+
+  @ApiPropertyOptional({
+    enum: ['out_of_range', 'no_agent', 'unavailable'],
+    description:
+      'Only when `available` is false: coarse, client-safe reason category. out_of_range = the checked address is outside the store delivery zone; no_agent = no delivery agent near the store right now; unavailable = anything else. Internal reasons and rule ids are never exposed.',
+  })
+  unavailable_category?: 'out_of_range' | 'no_agent' | 'unavailable';
 
   @ApiPropertyOptional({
     description:
@@ -572,6 +579,12 @@ export class CheckoutGroupDto {
 
   @ApiPropertyOptional({
     description:
+      'True when non-restaurant MoMo Pay Now + Delivery will request payment only after merchant READY and agent acceptance.',
+  })
+  pay_after_agent_assigned_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       'True when every line in this group is cooked food. Clients use it to pick kitchen vs store wording for pay-after copy.',
   })
   all_cooked_food?: boolean;
@@ -585,6 +598,27 @@ export class CheckoutGroupDto {
     description: 'True when this seller group is currently priced as Cash at Pickup ($0 commission, $0 service fee).',
   })
   cash_at_pickup_active?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when Cash at Delivery is eligible for this seller group (internal delivery agent available and under owed limit).',
+  })
+  cash_at_delivery_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'True when Cash at Delivery is actively selected for this seller group.',
+  })
+  cash_at_delivery_active?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Configurable maximum client-payable order total eligible for Cash at Delivery in this currency/country.',
+  })
+  cash_at_delivery_max_order_amount?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'True when an internal agent is available for Cash at Delivery, but the order total exceeds cash_at_delivery_max_order_amount.',
+  })
+  cash_at_delivery_max_exceeded?: boolean;
 
   @ApiPropertyOptional({
     description: 'True when the seller country has no active online payment rail (Cash at Pickup is the sole payment method).',
@@ -604,7 +638,7 @@ export class CheckoutGroupDto {
 
   @ApiPropertyOptional({
     description:
-      'True when the group can be ordered to eat in: every line allows pickup and the lines are all cooked food or all sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
+      'True when the group can be ordered to eat in: every line allows pickup and all lines are sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
   })
   eat_in_eligible?: boolean;
 
@@ -855,6 +889,12 @@ export class CheckoutPreflightResponseDto {
   pay_after_merchant_confirm_eligible?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'True when every seller group is eligible for deferred Pay Now + Delivery (pay after READY and agent acceptance).',
+  })
+  pay_after_agent_assigned_eligible?: boolean;
+
+  @ApiPropertyOptional({
     type: CheckoutDiasporaDto,
     nullable: true,
     description:
@@ -914,6 +954,18 @@ export class CheckoutPreflightResponseDto {
     description: 'True when this preflight is priced as Cash at Pickup ($0 commission, $0 service fee).',
   })
   cash_at_pickup_active?: boolean;
+
+  @ApiPropertyOptional({ description: 'True when every seller group offers Cash at Delivery. Always false for card/Stripe-rail sellers.' })
+  cash_at_delivery_eligible?: boolean;
+
+  @ApiPropertyOptional()
+  cash_at_delivery_active?: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  cash_at_delivery_max_order_amount?: number | null;
+
+  @ApiPropertyOptional()
+  cash_at_delivery_max_exceeded?: boolean;
 
   @ApiPropertyOptional({
     description: 'True when the market has no active online payment rail (cash-only market).',

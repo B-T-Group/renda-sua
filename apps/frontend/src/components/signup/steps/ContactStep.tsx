@@ -360,7 +360,6 @@ export const ContactStep: React.FC = () => {
             value={field.value}
             onChange={(value) => field.onChange(value || '')}
             borderRadius="10px"
-            size="small"
             label={t('signupPage.phoneNumber', 'Phone number')}
             helperText={
               checkingPhone && !phoneTaken ? (
@@ -372,7 +371,7 @@ export const ContactStep: React.FC = () => {
                 errors.contact?.phone?.message ||
                 t(
                   'signupPage.phoneHelperShort',
-                  'Used for verification and order updates.'
+                  'Used for order updates.'
                 )
               )
             }

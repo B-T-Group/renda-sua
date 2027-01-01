@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { GET_ACCOUNT_BY_ID_FOR_USER } from '../hasura/hasura.queries';
+import { phoneRequiredException } from '../users/phone-required.service';
 import { StripePaymentsController } from './stripe-payments.controller';
 
 describe('StripePaymentsController', () => {
@@ -18,6 +19,9 @@ describe('StripePaymentsController', () => {
   let payoutService: {
     executePayout: jest.Mock;
   };
+  let phoneRequired: {
+    assertHasPhoneNumber: jest.Mock;
+  };
 
   beforeEach(() => {
     hasuraUserService = {
@@ -33,6 +37,9 @@ describe('StripePaymentsController', () => {
     payoutService = {
       executePayout: jest.fn(),
     };
+    phoneRequired = {
+      assertHasPhoneNumber: jest.fn().mockResolvedValue(undefined),
+    };
 
     controller = new StripePaymentsController(
       {} as any,
@@ -44,7 +51,8 @@ describe('StripePaymentsController', () => {
       payoutService as any,
       {} as any,
       {} as any,
-      {} as any
+      {} as any,
+      phoneRequired as any
     );
   });
 
@@ -55,6 +63,33 @@ describe('StripePaymentsController', () => {
       accountId: 'account-123',
       description: 'Withdraw balance',
     };
+
+    it('rejects a withdrawal when the account has no phone number', async () => {
+      phoneRequired.assertHasPhoneNumber.mockRejectedValue(
+        phoneRequiredException('withdrawal')
+      );
+
+      let error: HttpException | undefined;
+      try {
+        await controller.withdraw(ctx, request);
+      } catch (caught: any) {
+        error = caught;
+      }
+
+      expect(error).toBeInstanceOf(HttpException);
+      expect(error?.getStatus()).toBe(HttpStatus.FORBIDDEN);
+      expect(error?.getResponse()).toEqual(
+        expect.objectContaining({
+          code: 'PHONE_NUMBER_REQUIRED',
+          action: 'withdrawal',
+        })
+      );
+      expect(phoneRequired.assertHasPhoneNumber).toHaveBeenCalledWith(
+        'user-123',
+        'withdrawal'
+      );
+      expect(payoutService.executePayout).not.toHaveBeenCalled();
+    });
 
     it('rejects withdrawals from accounts not owned by the user', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ accounts: [] });
@@ -174,6 +209,22 @@ describe('StripePaymentsController initiate vs Cash at Pickup', () => {
     paymentEntity: 'order',
     entityId: 'ORD-1',
   } as any;
+
+  it('rejects a Stripe checkout for a Cash at Delivery order', async () => {
+    executeQuery.mockResolvedValue({ orders: [{ payment_method: 'cash_at_delivery' }] });
+    let error: HttpException | undefined;
+    try {
+      await controller.initiate(ctx, body);
+    } catch (caught: any) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(HttpException);
+    expect(error?.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(error?.getResponse()).toMatchObject({
+      error: 'CASH_AT_DELIVERY_ONLINE_PAYMENT_NOT_ALLOWED',
+    });
+    expect(createCheckout).not.toHaveBeenCalled();
+  });
 
   it('rejects a Stripe checkout for a Cash at Pickup order', async () => {
     executeQuery.mockResolvedValue({ orders: [{ payment_method: 'cash_at_pickup' }] });

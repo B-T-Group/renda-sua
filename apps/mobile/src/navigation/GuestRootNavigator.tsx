@@ -9,7 +9,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import type { AuthStackParamList, GuestRootStackParamList, GuestTabParamList } from './types';
 import GuestHomeScreen from '../screens/guest/GuestHomeScreen';
 import LoginScreen from '../screens/shared/LoginScreen';
-import SignupScreen from '../screens/shared/SignupScreen';
+import SignupEntryScreen from '../screens/shared/SignupEntryScreen';
 import ResetPasswordScreen from '../screens/shared/ResetPasswordScreen';
 import OtpVerificationScreen from '../screens/shared/OtpVerificationScreen';
 import AboutScreen from '../screens/shared/AboutScreen';
@@ -83,7 +83,7 @@ function GuestAuthStackScreen({
       <GuestAuthStack.Screen name="Login" component={LoginScreen} />
       <GuestAuthStack.Screen
         name="Signup"
-        component={SignupScreen}
+        component={SignupEntryScreen}
         initialParams={initialSignupParams}
       />
       <GuestAuthStack.Screen name="ResetPassword" component={ResetPasswordScreen} />

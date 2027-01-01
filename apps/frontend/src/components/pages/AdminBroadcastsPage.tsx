@@ -46,6 +46,7 @@ import {
 import ConfirmationModal from '../common/ConfirmationModal';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
+import NoPermission from '../auth/NoPermission';
 
 const LIFECYCLE_OPTIONS = [
   'created',
@@ -274,16 +275,12 @@ const AdminBroadcastsPage: React.FC = () => {
 
   if (!canAccess || !profile?.business) {
     return (
-      <Container maxWidth="xl">
-        <Box sx={{ py: 4 }}>
-          <Alert severity="error">
-            {t(
-              'admin.broadcasts.unauthorized',
-              'You do not have permission to send admin broadcasts.'
-            )}
-          </Alert>
-        </Box>
-      </Container>
+      <NoPermission
+        message={t(
+          'admin.broadcasts.unauthorized',
+          'You do not have permission to send admin broadcasts.'
+        )}
+      />
     );
   }
 

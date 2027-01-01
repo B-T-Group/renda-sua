@@ -341,7 +341,7 @@ export class RestaurantsService {
         toRestaurantDish(d, deals[d.id], row.country, now, loc)
       );
       row.dish_count = Number(loc?.dish_count?.aggregate?.count ?? dishes.length) || 0;
-      row.order_modes = this.orderModes(dishes.length > 0, (loc?.pickup_item?.length ?? 0) > 0);
+      row.order_modes = this.orderModes(dishes.length > 0, (loc?.pickup_item?.length ?? 0) > 0, row.is_restaurant === true);
     }
   }
 
@@ -416,16 +416,17 @@ export class RestaurantsService {
     restaurant.dish_count = dishes.length;
     restaurant.order_modes = this.orderModes(
       true,
-      dishRows.some((d) => d.item?.pay_at_pickup_enabled === true)
+      dishRows.some((d) => d.item?.pay_at_pickup_enabled === true),
+      loc.is_restaurant === true
     );
     return { restaurant, sections: groupMenuSections(dishes, drinks) };
   }
 
   /**
    * Same rule as the store page header (storeFulfillmentSummary): every dish is cooked food,
-   * so delivery is offered; pickup and eat-in need a pay-at-pickup dish.
+   * so delivery is offered; pickup needs a pay-at-pickup dish, and eat-in also needs a restaurant location.
    */
-  private orderModes(hasDishes: boolean, anyPickupDish: boolean) {
+  private orderModes(hasDishes: boolean, anyPickupDish: boolean, isRestaurant: boolean) {
     return storeFulfillmentSummary({
       rail: 'mobile_money',
       momoPayNowDeliveryEnabled: false,
@@ -435,6 +436,7 @@ export class RestaurantsService {
       anyCookedFoodItem: hasDishes,
       anyPickupItem: anyPickupDish,
       anyCookedFoodPickupItem: anyPickupDish,
+      locationIsRestaurant: isRestaurant,
     });
   }
 

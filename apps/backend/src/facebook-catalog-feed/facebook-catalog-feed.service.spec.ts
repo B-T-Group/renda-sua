@@ -11,7 +11,7 @@ describe('FacebookCatalogFeedService', () => {
     hasura = { executeQuery: jest.fn() };
     config = {
       get: jest.fn((key: string) => {
-        if (key === 'publicWebAppUrl') return 'https://rendasua.com';
+        if (key === 'publicAppUrl') return 'https://rendasua.com';
         return undefined;
       }),
     };

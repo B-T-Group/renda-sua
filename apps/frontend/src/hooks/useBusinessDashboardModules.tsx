@@ -132,6 +132,17 @@ export function useBusinessDashboardModules({
         path: '/business/locations',
       },
       {
+        title: t('locationPicker.settingsTitle', 'Location settings'),
+        description: t(
+          'locationPicker.settingsSubtitle',
+          'Hours, pricing, and details for each location'
+        ),
+        icon: <LocationsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.info.main,
+        path: '/business/location-settings',
+      },
+      {
         title: t('delegation.team.title', 'Team'),
         description: t(
           'delegation.team.dashboardDescription',
@@ -697,6 +708,32 @@ export function useBusinessDashboardModules({
         path: '/admin/pending-mobile-payments',
       },
       {
+        title: t('business.dashboard.withdrawalRequestsModule', 'Withdrawal requests'),
+        description: t(
+          'business.dashboard.withdrawalRequestsModuleDescription',
+          'Manual wallet withdrawals from markets without Mobile Money payouts: approve, pay, or reject'
+        ),
+        icon: <PaymentsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.primary.dark,
+        requiredPermission: PlatformPermissions.FINANCIAL_MOBILE_PAYMENTS,
+        section: 'finance',
+        path: '/admin/withdrawal-requests',
+      },
+      {
+        title: t('business.dashboard.cashReimbursementsModule', 'Agent reimbursements'),
+        description: t(
+          'business.dashboard.cashReimbursementsModuleDescription',
+          'Cash agents paid businesses on failed pay-on-delivery orders: approve to credit the agent wallet, or reject'
+        ),
+        icon: <PaymentsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.primary.dark,
+        requiredPermission: PlatformPermissions.FINANCIAL_MOBILE_PAYMENTS,
+        section: 'finance',
+        path: '/admin/cash-reimbursements',
+      },
+      {
         title: t('business.dashboard.accountRechargeModule', 'HQ account recharge'),
         description: t(
           'business.dashboard.accountRechargeModuleDescription',
@@ -734,6 +771,19 @@ export function useBusinessDashboardModules({
         requiredPermission: PlatformPermissions.ORDERS_CROSS_BUSINESS,
         section: 'operations',
         path: '/admin/delivery-disputes',
+      },
+      {
+        title: t('business.dashboard.cashDeliveryModule', 'Pay on delivery'),
+        description: t(
+          'business.dashboard.cashDeliveryModuleDescription',
+          'Internal agent balances for cash and Mobile Money pay-on-delivery orders, remittances, and reimbursements'
+        ),
+        icon: <AnalyticsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.success.main,
+        requiredPermission: PlatformPermissions.ORDERS_CROSS_BUSINESS,
+        section: 'operations',
+        path: '/admin/cash-delivery',
       },
       {
         title: t('business.dashboard.creditsModule', 'Ops follow-ups'),

@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { buildShortReferenceForMyPVit } from './providers/mypvit.service';
 import { normalizeProviderMessage } from './normalize-provider-message';
 import { safeErrorMessage } from '../common/utils/safe-error-log.util';
+import { PhoneAutoVerificationService } from '../users/phone-auto-verification.service';
 
 function uniqueEntityIds(entityIds: string[]): string[] {
   return [...new Set(entityIds.map((id) => id.trim()).filter(Boolean))];
@@ -131,7 +132,19 @@ export interface PendingClaimOrderTransaction {
 export class MobilePaymentsDatabaseService {
   private readonly logger = new Logger(MobilePaymentsDatabaseService.name);
 
-  constructor(private readonly hasuraService: HasuraSystemService) {}
+  constructor(
+    private readonly hasuraService: HasuraSystemService,
+    @Optional()
+    private readonly phoneAutoVerification?: PhoneAutoVerificationService
+  ) {}
+
+  /** Best effort: a successful Mobile Money payment from the owner's own number verifies that phone. */
+  private async noteSuccessfulPayment(
+    tx: MobilePaymentTransaction | null | undefined
+  ): Promise<void> {
+    if (!this.phoneAutoVerification || tx?.status !== 'success') return;
+    await this.phoneAutoVerification.markVerifiedFromMobileMoneyPayment(tx);
+  }
 
   /**
    * Create a new mobile payment transaction
@@ -241,7 +254,11 @@ export class MobilePaymentsDatabaseService {
         mutation,
         variables
       );
-      return response.update_mobile_payment_transactions_by_pk;
+      const updated = response.update_mobile_payment_transactions_by_pk;
+      if (data.status === 'success') {
+        await this.noteSuccessfulPayment(updated);
+      }
+      return updated;
     } catch (error) {
       this.logger.error(`Failed to update mobile payment transaction: ${safeErrorMessage(error)}`);
       throw error;
@@ -630,7 +647,18 @@ export class MobilePaymentsDatabaseService {
         },
       }
     );
-    return (response.update_mobile_payment_transactions?.affected_rows ?? 0) > 0;
+    const moved =
+      (response.update_mobile_payment_transactions?.affected_rows ?? 0) > 0;
+    if (moved && data.status === 'success') {
+      try {
+        await this.noteSuccessfulPayment(await this.getTransactionById(id));
+      } catch (error) {
+        this.logger.warn(
+          `Phone auto-verification lookup skipped: ${safeErrorMessage(error)}`
+        );
+      }
+    }
+    return moved;
   }
 
   /** Retry-created order payment attempts since `sinceIso` (rate limit, #545). */

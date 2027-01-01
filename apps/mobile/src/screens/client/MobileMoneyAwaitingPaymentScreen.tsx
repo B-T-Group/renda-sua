@@ -17,6 +17,7 @@ import type {
   MobileMoneyAwaitingPaymentParams,
 } from '../../navigation/types';
 import { agentApi } from '../../services/agentApi';
+import { randomUUID } from '../../utils/uuid';
 import { useStore } from '../../stores/RootStore';
 import { checkoutReturnReset } from '../../utils/checkoutReturnReset';
 import { maskPhoneE164 } from '../../utils/maskPhoneE164';
@@ -48,6 +49,10 @@ export default function MobileMoneyAwaitingPaymentScreen() {
     amountDue: amountDueParam,
     currency: currencyParam,
     checkoutReturn,
+    phoneMasked,
+    deferredPayment,
+    doorstepPayment,
+    doorstepCustomPhone,
   } = route.params;
   const { state, error, stop, restart } = useMobileMoneyPaymentPoll(orderIds, {
     // Pickup remainder / full-pay must poll payment_status, not deposit_status.
@@ -62,6 +67,7 @@ export default function MobileMoneyAwaitingPaymentScreen() {
   const [retryError, setRetryError] = useState<string | null>(null);
   const [currentPhone, setCurrentPhone] = useState(phoneE164);
   const [editPhoneDialogVisible, setEditPhoneDialogVisible] = useState(false);
+  const [phoneEdited, setPhoneEdited] = useState(false);
   const [savingPhone, setSavingPhone] = useState(false);
   const [orderData, setOrderData] = useState<{
     deposit_amount?: number;
@@ -78,7 +84,13 @@ export default function MobileMoneyAwaitingPaymentScreen() {
         }
       : null
   );
-  const masked = useMemo(() => maskPhoneE164(currentPhone), [currentPhone]);
+  const masked = useMemo(
+    () =>
+      phoneMasked && currentPhone === phoneE164
+        ? phoneMasked
+        : maskPhoneE164(currentPhone),
+    [currentPhone, phoneE164, phoneMasked]
+  );
 
   // Enrich from GET /orders/:id — route params often omit amountDue (preflight
   // keeps it on groups only). Need total_amount + deposit to compute remainder.
@@ -195,9 +207,24 @@ export default function MobileMoneyAwaitingPaymentScreen() {
           } else if (source === 'pickup') {
             return agentApi.orders.initiatePayAtPickupPayment(id, phone);
           } else {
+            if (doorstepPayment) {
+              return agentApi.orders.clientCashDeliveryPayment(id, {
+                idempotency_key: randomUUID(),
+                ...(phone && (phoneEdited || doorstepCustomPhone)
+                  ? { phone_number: phone }
+                  : {}),
+              });
+            }
             return agentApi.orders.retryPayment(
               id,
-              phone ? { phone_number: phone } : {}
+              deferredPayment
+                ? {
+                    idempotency_key: randomUUID(),
+                    ...(phone && phoneEdited ? { phone_number: phone } : {}),
+                  }
+                : phone
+                ? { phone_number: phone }
+                : {}
             );
           }
         })
@@ -223,10 +250,8 @@ export default function MobileMoneyAwaitingPaymentScreen() {
       setSavingPhone(true);
       try {
         setCurrentPhone(newPhoneE164);
+        setPhoneEdited(true);
         setEditPhoneDialogVisible(false);
-      } catch (e: unknown) {
-        // If there's an error, keep the dialog open
-        throw e;
       } finally {
         setSavingPhone(false);
       }
@@ -451,6 +476,16 @@ export default function MobileMoneyAwaitingPaymentScreen() {
                 ? t(
                     'orders.momoAwaiting.paidBodyPickup',
                     'Your payment went through. You can collect your order at the store.'
+                  )
+                : doorstepPayment
+                ? t(
+                    'orders.doorstepPayment.completed',
+                    'Your payment went through and your order is complete.'
+                  )
+                : deferredPayment
+                ? t(
+                    'orders.momoAwaiting.paidBodyDeferred',
+                    'Your payment went through. You can follow your order on the order page.'
                   )
                 : t(
                     'orders.momoAwaiting.paidBodyWaitingForStore',

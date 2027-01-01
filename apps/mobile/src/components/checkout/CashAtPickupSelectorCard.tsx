@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { CheckoutBlocker, CheckoutPaymentMethod } from '../../types/checkout';
 import { formatMoney } from '../../utils/money';
 import { getCashAtPickupBlockerCopy } from '../../utils/cashAtPickup';
+import { getOnlinePaymentCopy, type OnlinePaymentMethod } from '../../utils/onlinePaymentCopy';
 
 export interface CashAtPickupSelectorCardProps {
   selectedMethod: CheckoutPaymentMethod;
@@ -14,6 +15,9 @@ export interface CashAtPickupSelectorCardProps {
   cashEligible: boolean;
   cashOnlyMarket: boolean;
   hasActiveOnlineRail: boolean;
+  onlineMethod?: OnlinePaymentMethod;
+  /** True for the Mobile Money pickup flow, which pays at the store. */
+  mobileMoneyAtPickup?: boolean;
   maxCashOrderAmount?: number | null;
   currency?: string;
   blocker?: CheckoutBlocker | null;
@@ -25,6 +29,8 @@ export function CashAtPickupSelectorCard({
   cashEligible,
   cashOnlyMarket,
   hasActiveOnlineRail,
+  onlineMethod,
+  mobileMoneyAtPickup = false,
   maxCashOrderAmount,
   currency = 'XAF',
   blocker,
@@ -37,6 +43,19 @@ export function CashAtPickupSelectorCard({
   const showOnlineOption = hasActiveOnlineRail && !cashOnlyMarket;
   const cashSelected = cashOnlyMarket || selectedMethod === 'cash_at_pickup';
   const blockerCopy = getCashAtPickupBlockerCopy(blocker, t);
+  const onlineCopy =
+    onlineMethod === 'MOBILE_MONEY' && mobileMoneyAtPickup
+      ? {
+          label: t(
+            'checkoutPaymentChoices.pickupMobileMoney',
+            'Pay with Mobile Money at pickup'
+          ),
+          description: t(
+            'checkoutPaymentChoices.pickupMobileMoneyDesc',
+            'When your order is ready, pay in the app with Mobile Money and collect your order from the store.'
+          ),
+        }
+      : getOnlinePaymentCopy(onlineMethod, t);
 
   return (
     <View
@@ -80,10 +99,10 @@ export function CashAtPickupSelectorCard({
           />
           <View style={styles.optionText}>
             <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '600' }}>
-              {t('cashAtPickup.checkout.onlineLabel', 'Online Payment')}
+              {onlineCopy?.label ?? t('cashAtPickup.checkout.onlineLabel', 'Online Payment')}
             </Text>
             <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-              {t('cashAtPickup.checkout.onlineDesc', 'Pay in-app with Mobile Money or card')}
+              {onlineCopy?.description ?? t('cashAtPickup.checkout.onlineDesc', 'Pay in-app with Mobile Money or card')}
             </Text>
           </View>
         </Pressable>
@@ -112,7 +131,9 @@ export function CashAtPickupSelectorCard({
         <View style={styles.optionText}>
           <View style={styles.optionTitleRow}>
             <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
-              {t('cashAtPickup.checkout.cashLabel', 'Cash at Pickup')}
+              {onlineMethod === 'MOBILE_MONEY' && mobileMoneyAtPickup
+                ? t('checkoutPaymentChoices.cashPickup', 'Cash at pickup')
+                : t('cashAtPickup.checkout.cashLabel', 'Cash at Pickup')}
             </Text>
             <View style={[styles.freePill, { backgroundColor: colors.success.main + '1F' }]}>
               <Text variant="labelSmall" style={{ color: colors.success.main, fontWeight: '700' }}>

@@ -1,8 +1,6 @@
-import EmailOutlined from '@mui/icons-material/EmailOutlined';
-import SmsOutlined from '@mui/icons-material/SmsOutlined';
 import { Alert, Box, Button, Link, Stack, TextField, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import {
@@ -13,6 +11,7 @@ import {
 import { getAuthOtpCodeLength } from '../../config/authConfig';
 import { useLoginPhoneEntry } from '../../hooks/useLoginPhoneEntry';
 import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
+import SocialAuthButtons from './SocialAuthButtons';
 
 export interface AuthGateIdentifierStepProps {
   disabled?: boolean;
@@ -21,6 +20,8 @@ export interface AuthGateIdentifierStepProps {
   onValidationError: (message: string) => void;
   onSubmit: (payload: { email?: string; phone_number?: string }) => void;
   onUniversalLoginFallback?: () => void;
+  /** Where social sign-in should return the user. */
+  returnTo?: string;
 }
 
 const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
@@ -30,6 +31,7 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
   onValidationError,
   onSubmit,
   onUniversalLoginFallback,
+  returnTo,
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -42,6 +44,13 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
   );
   const [emailValue, setEmailValue] = useState('');
   const phone = useLoginPhoneEntry();
+
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const revealSubmit = () => {
+    window.setTimeout(() => {
+      submitRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    }, 300);
+  };
 
   const submit = useCallback(() => {
     onClearError();
@@ -69,10 +78,13 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
     onSubmit({ email: trimmed });
   }, [emailValue, identifierMode, onClearError, onSubmit, onValidationError, phone, t]);
 
-  const PrimaryIcon = identifierMode === 'phone' ? SmsOutlined : EmailOutlined;
-
   return (
-    <Stack spacing={2}>
+    <Stack spacing={1.5}>
+      <SocialAuthButtons
+        surface="login"
+        returnTo={returnTo}
+        disabled={disabled}
+      />
       {error && (
         <Alert severity="error" onClose={onClearError}>
           {error}
@@ -83,46 +95,10 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
           border: 1,
           borderColor: 'divider',
           borderRadius: 2.5,
-          p: 2,
+          p: 1.5,
           bgcolor: alpha(theme.palette.primary.main, 0.03),
         }}
       >
-        <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ mb: 2 }}>
-          <Box
-            sx={{
-              width: 44,
-              height: 44,
-              borderRadius: '50%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              bgcolor: alpha(theme.palette.primary.main, 0.12),
-              color: 'primary.main',
-            }}
-          >
-            <PrimaryIcon fontSize="small" />
-          </Box>
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="subtitle1" fontWeight={700}>
-              {identifierMode === 'phone'
-                ? t('auth.phoneLoginTitle', 'Continue with phone')
-                : t('auth.emailOtpLoginTitle', 'Continue with email code')}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {identifierMode === 'phone'
-                ? t(
-                    'auth.gate.hintPhone',
-                    'We’ll text you a {{count}}-digit code.',
-                    { count: otpLen }
-                  )
-                : t(
-                    'auth.gate.hintEmail',
-                    'We’ll email you a {{count}}-digit code.',
-                    { count: otpLen }
-                  )}
-            </Typography>
-          </Box>
-        </Stack>
         {identifierMode === 'phone' ? (
           <Box
             component="form"
@@ -154,13 +130,24 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
             placeholder={t('auth.emailPlaceholder', 'you@example.com')}
             value={emailValue}
             onChange={(e) => setEmailValue(e.target.value)}
+            onKeyDown={(e: React.KeyboardEvent) => {
+              if (e.key === 'Enter' && !disabled) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            onFocus={revealSubmit}
             disabled={disabled}
-            autoFocus
-            inputProps={{ inputMode: 'email' }}
+            inputProps={{ inputMode: 'email', 'aria-label': t('auth.emailPlaceholder', 'you@example.com') }}
           />
         )}
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+          {identifierMode === 'phone'
+            ? t('auth.gate.hintPhone', 'We’ll text you a {{count}}-digit code.', { count: otpLen })
+            : t('auth.gate.hintEmail', 'We’ll email you a {{count}}-digit code.', { count: otpLen })}
+        </Typography>
       </Box>
-      <Button variant="contained" size="large" disabled={disabled} onClick={submit}>
+      <Button ref={submitRef} variant="contained" size="large" disabled={disabled} onClick={submit}>
         {t('auth.sendCodeButton', 'Send code')}
       </Button>
       <Button

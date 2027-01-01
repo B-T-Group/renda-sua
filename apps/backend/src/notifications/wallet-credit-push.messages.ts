@@ -352,17 +352,88 @@ export function buildOrderBusyPushMessage(params: {
 export function buildOrderNoAgentPushMessage(params: {
   orderNumber: string;
   preferredLanguage?: string | null;
+  canSwitchToPickup?: boolean;
+}): { title: string; body: string } {
+  const locale = normalizeLanguage(params.preferredLanguage);
+  const canPickup = params.canSwitchToPickup !== false;
+  if (locale === 'fr') {
+    return {
+      title: 'Aucun livreur disponible',
+      body: canPickup
+        ? `Votre commande ${params.orderNumber} est prête\u00A0! Malheureusement, nous n’avons trouvé aucun livreur disponible dans votre zone. Vous pouvez choisir de récupérer votre commande directement en magasin.`
+        : `Votre commande ${params.orderNumber} est prête, mais nous n’avons trouvé aucun livreur disponible dans votre zone. Touchez pour voir vos options.`,
+    };
+  }
+  return {
+    title: 'No delivery agent available',
+    body: canPickup
+      ? `Your order ${params.orderNumber} is ready! Unfortunately, we couldn't find an available delivery agent in your area. You can choose to pick up your order directly from the store instead.`
+      : `Your order ${params.orderNumber} is ready, but we couldn't find an available delivery agent in your area. Tap to see your options.`,
+  };
+}
+
+export function buildDeliveryAgentAssignedPushMessage(params: {
+  orderNumber: string;
+  agentName: string;
+  preferredLanguage?: string | null;
+  isReassignment?: boolean;
+  paymentRequested?: boolean;
+}): { title: string; body: string } {
+  const locale = normalizeLanguage(params.preferredLanguage);
+  const name = params.agentName.trim() || (locale === 'fr' ? 'Votre livreur' : 'A delivery agent');
+  if (locale === 'fr') {
+    const title = params.isReassignment
+      ? 'Nouveau livreur assigné\u00A0!'
+      : 'Livreur assigné\u00A0!';
+    const base = params.isReassignment
+      ? `${name} a été assigné pour livrer votre commande ${params.orderNumber}.`
+      : `${name} a été assigné pour livrer votre commande ${params.orderNumber}.`;
+    const paySuffix = params.paymentRequested
+      ? ' Veuillez effectuer votre paiement pour lancer la livraison.'
+      : '';
+    return { title, body: `${base}${paySuffix}` };
+  }
+  const title = params.isReassignment
+    ? 'New delivery agent assigned!'
+    : 'Delivery agent assigned!';
+  const base = `${name} has been assigned to deliver your order ${params.orderNumber}.`;
+  const paySuffix = params.paymentRequested
+    ? ' Please complete your payment to start the delivery.'
+    : '';
+  return { title, body: `${base}${paySuffix}` };
+}
+
+export function buildAgentOrderPaidPushMessage(params: {
+  orderNumber: string;
+  preferredLanguage?: string | null;
 }): { title: string; body: string } {
   const locale = normalizeLanguage(params.preferredLanguage);
   if (locale === 'fr') {
     return {
-      title: 'Aucun livreur disponible',
-      body: `Nous n'avons pas encore trouvé de livreur pour la commande ${params.orderNumber}. Touchez pour voir vos options.`,
+      title: 'Paiement reçu\u00A0— prêt pour le retrait',
+      body: `Le client a payé la commande ${params.orderNumber}. Vous pouvez vous rendre en magasin pour la récupérer.`,
     };
   }
   return {
-    title: 'No delivery agent found',
-    body: `We couldn't find an available delivery agent for order ${params.orderNumber} yet. Tap to see your options.`,
+    title: 'Payment received — ready for pickup',
+    body: `The client has paid for order ${params.orderNumber}. You can head to the store to pick it up.`,
+  };
+}
+
+export function buildMerchantSwitchedToPickupPushMessage(params: {
+  orderNumber: string;
+  preferredLanguage?: string | null;
+}): { title: string; body: string } {
+  const locale = normalizeLanguage(params.preferredLanguage);
+  if (locale === 'fr') {
+    return {
+      title: `Commande ${params.orderNumber} passée en retrait en magasin`,
+      body: `Le client a choisi de récupérer la commande ${params.orderNumber} directement en magasin.`,
+    };
+  }
+  return {
+    title: `Order ${params.orderNumber} switched to store pickup`,
+    body: `The client chose to pick up order ${params.orderNumber} directly from your store.`,
   };
 }
 

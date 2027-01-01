@@ -103,3 +103,11 @@ describe('getEnv public overrides', () => {
     expect(env.auth0Config.clientId).toBe('aIAEhMVPX6ENAdVU2gzZguYJYhlp2xCM');
   });
 });
+
+describe('getApiUrl', () => {
+  it('is exported and returns the active API base URL (native social sign-in and signup drafts call it)', async () => {
+    const mod = await import('./auth0');
+    expect(typeof mod.getApiUrl).toBe('function');
+    expect(mod.getApiUrl()).toBe(getEnv().apiUrl);
+  });
+});

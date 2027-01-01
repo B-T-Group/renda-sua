@@ -25,6 +25,13 @@ import {
   type WizardStepId,
 } from './types';
 import { loadSignupDraft, useSignupDraft } from './useSignupDraft';
+import { useMarket } from '../../../contexts/MarketContext';
+import { resolveTypedStoreAddress } from '../../../utils/resolveTypedStoreAddress';
+import {
+  loadPresignup,
+  mainInterestForActivities,
+  restaurantAnswerForActivities,
+} from '../presignup/presignupStorage';
 
 function isValidEmailFormat(email: string): boolean {
   const s = email.trim();
@@ -85,6 +92,7 @@ export function useSignupWizard({
   );
 
   const draft = useMemo(() => loadSignupDraft(), []);
+  const presignup = useMemo(() => loadPresignup(), []);
 
   const defaultValues = useMemo((): SignupFormValues => {
     if (draft?.values) {
@@ -140,6 +148,30 @@ export function useSignupWizard({
     };
   }, [draft, signupIntent]);
 
+  const initialValues = useMemo((): SignupFormValues => {
+    if (!presignup) return defaultValues;
+    const isBusiness = presignup.role === 'business';
+    const activities = isBusiness ? presignup.activities : [];
+    const impliedRestaurant = restaurantAnswerForActivities(activities);
+    return {
+      ...defaultValues,
+      personas: [presignup.role],
+      business: {
+        ...defaultValues.business,
+        name: isBusiness && presignup.businessName.trim()
+          ? presignup.businessName.trim()
+          : defaultValues.business.name,
+        mainInterest: activities.length
+          ? mainInterestForActivities(activities)
+          : defaultValues.business.mainInterest,
+        referralAgentCode:
+          presignup.referralCode.trim() || defaultValues.business.referralAgentCode,
+      },
+      isRestaurant:
+        impliedRestaurant !== null ? impliedRestaurant : defaultValues.isRestaurant,
+    };
+  }, [defaultValues, presignup]);
+
   const [activeStepId, setActiveStepId] = useState<WizardStepId>(() => {
     const restored = draft?.activeStepId;
     if (restored && VALID_STEP_IDS.has(restored)) {
@@ -154,13 +186,13 @@ export function useSignupWizard({
     () =>
       zodResolver(
         buildSignupSchema({ postalCodeRequired })
-      ) as Resolver<SignupFormValues>,
+      ) as unknown as Resolver<SignupFormValues>,
     [postalCodeRequired]
   );
 
   const form = useForm<SignupFormValues>({
     mode: 'onTouched',
-    defaultValues,
+    defaultValues: initialValues,
     shouldUnregister: false,
     resolver,
   });
@@ -177,6 +209,9 @@ export function useSignupWizard({
     [countries]
   );
 
+  const { selectedMarket, hydrated: marketHydrated } = useMarket();
+  const marketCountry = (selectedMarket?.countryCode || '').toUpperCase();
+
   useEffect(() => {
     if (!signupCountries.length) return;
     if (
@@ -185,8 +220,16 @@ export function useSignupWizard({
     ) {
       return;
     }
-    form.setValue('country', signupCountries[0].code, { shouldDirty: false });
-  }, [country, form, signupCountries]);
+    // Follow the country selected or detected in the header, not the first
+    // signup country in the list (which can be unrelated, e.g. Benin).
+    if (!marketHydrated) return;
+    const preferred = signupCountries.find(
+      (c) => c.code.toUpperCase() === marketCountry
+    );
+    form.setValue('country', (preferred ?? signupCountries[0]).code, {
+      shouldDirty: false,
+    });
+  }, [country, form, signupCountries, marketHydrated, marketCountry]);
 
   const countryConfig = useMemo(() => {
     const code = (country || '').toUpperCase();
@@ -203,8 +246,13 @@ export function useSignupWizard({
         personas,
         country,
         countryConfig,
+        skipPersonas:
+          Boolean(presignup) &&
+          (!personas.includes('business') || Boolean(presignup?.businessName.trim())),
+        skipRestaurant:
+          restaurantAnswerForActivities(presignup?.activities ?? []) !== null,
       }),
-    [personas, country, countryConfig]
+    [personas, country, countryConfig, presignup]
   );
 
   useEffect(() => {
@@ -240,6 +288,37 @@ export function useSignupWizard({
       const ok = await form.trigger(['personas', 'business.name']);
       if (!ok) return false;
     } else if (step.id === 'storeLocation') {
+      // Typed an address without picking a suggestion: resolve it instead of
+      // failing validation on city/region fields that are not on screen.
+      const typedStreet = form.getValues('storeLocation.street').trim();
+      const needsResolve =
+        Boolean(typedStreet) &&
+        (!form.getValues('storeLocation.city').trim() ||
+          !form.getValues('storeLocation.region').trim() ||
+          (postalCodeRequired &&
+            !form.getValues('storeLocation.postalCode').trim()));
+      if (needsResolve) {
+        const resolved = await resolveTypedStoreAddress(
+          typedStreet,
+          form.getValues('country') || ''
+        );
+        if (resolved) {
+          form.setValue('storeLocation.street', resolved.street, { shouldDirty: true });
+          form.setValue('storeLocation.region', resolved.region, { shouldDirty: true });
+          form.setValue('storeLocation.city', resolved.city, { shouldDirty: true });
+          if (resolved.postalCode) {
+            form.setValue('storeLocation.postalCode', resolved.postalCode, {
+              shouldDirty: true,
+            });
+          }
+          form.clearErrors([
+            'storeLocation.street',
+            'storeLocation.city',
+            'storeLocation.region',
+            'storeLocation.postalCode',
+          ]);
+        }
+      }
       const fields: Array<
         | 'storeLocation.street'
         | 'storeLocation.city'
@@ -252,12 +331,25 @@ export function useSignupWizard({
       ];
       if (postalCodeRequired) fields.push('storeLocation.postalCode');
       const ok = await form.trigger(fields);
-      if (!ok) return false;
-      if (
+      const postalMissing =
         postalCodeRequired &&
-        !form.getValues('storeLocation.postalCode').trim()
-      ) {
-        form.setError('storeLocation.postalCode', { message: 'Required' });
+        !form.getValues('storeLocation.postalCode').trim();
+      if (!ok || postalMissing) {
+        if (typedStreet) {
+          // City/region inputs are hidden until an address is picked or manual
+          // entry is opened, so explain on the visible search field.
+          form.setError('storeLocation.street', {
+            message:
+              'storeAddressNotFound',
+          });
+        } else {
+          form.setError('storeLocation.street', {
+            message: 'storeAddressRequired',
+          });
+        }
+        if (postalMissing) {
+          form.setError('storeLocation.postalCode', { message: 'Required' });
+        }
         return false;
       }
     } else if (step.id === 'restaurant') {

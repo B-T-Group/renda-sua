@@ -11,7 +11,6 @@ import {
   IconButton,
   Skeleton,
   Stack,
-  TextField,
   Typography,
   useMediaQuery,
   useTheme,
@@ -35,7 +34,6 @@ import { useOrderRatings } from '../../hooks/useOrderRatings';
 import { useOrderRatingEligibility } from '../../hooks/useOrderRatingEligibility';
 import { useOrderRefunds, type RefundRequestDetail } from '../../hooks/useOrderRefunds';
 import { useStripeConnect } from '../../hooks/useStripeConnect';
-import ConfirmationModal from '../common/ConfirmationModal';
 import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import DeliveryTrackingMap from '../delivery/DeliveryTrackingMap';
 import OrderRatingsDisplay from '../common/OrderRatingsDisplay';
@@ -47,6 +45,7 @@ import AgentOrderAlerts from '../orders/AgentOrderAlerts';
 import BusinessOrderAlerts from '../orders/BusinessOrderAlerts';
 import ClientOrderAlerts from '../orders/ClientOrderAlerts';
 import AgentReturnSection from '../orders/failedReturn/AgentReturnSection';
+import { AgentCashReimbursementStatusCard } from '../agent/AgentCashReimbursements';
 import DeliveryOverdueAlert from '../orders/failedReturn/DeliveryOverdueAlert';
 import SellerReturnSection from '../orders/failedReturn/SellerReturnSection';
 import { isDeliveryOverdue } from '../../utils/failedDeliveryReturn';
@@ -54,6 +53,14 @@ import BusinessOrderActions from '../orders/business/BusinessOrderActions';
 import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
+import { ClientPayNowAction } from '../orders/ClientPayNowAction';
+import {
+  isAwaitingDeferredPayment,
+  isDeferredPaymentOrder,
+} from '../../utils/deferredPayment';
+import { canClientPayDoorstep } from '../../utils/doorstepPayment';
+import { AssignedAgentCard } from '../orders/AssignedAgentCard';
+import { visibleAgentCard } from '../../utils/assignedAgentCard';
 import { OrderTableSection } from '../orders/OrderTableSection';
 import { OrderArrivalSection } from '../orders/OrderArrivalSection';
 import { OrderJourneyTimeline } from '../orders/OrderJourneyTimeline';
@@ -125,7 +132,6 @@ const ManageOrderPageContent: React.FC = () => {
   const { enqueueSnackbar } = useSnackbar();
   const {
     retryOrderPayment,
-    loading: actionLoading,
   } = useBackendOrders();
   const { status: connectStatus } = useStripeConnect();
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
@@ -315,7 +321,8 @@ const ManageOrderPageContent: React.FC = () => {
     phaseInfo.primaryActionId === 'pay' &&
     order.payment_status !== 'paid' &&
     (order.payment_timing === 'pay_now' ||
-      order.pay_after_merchant_confirm === true);
+      order.pay_after_merchant_confirm === true ||
+      order.pay_after_agent_assigned === true);
   const canShowRatePrimary = !!(
     eligibility?.canRateAgent ||
     eligibility?.canRateItem ||
@@ -332,7 +339,15 @@ const ManageOrderPageContent: React.FC = () => {
     !eligibility.canRateAgent &&
     !eligibility.canRateClient;
   const phaseBannerAction =
-    persona === 'client' && showPayCta ? (
+    persona === 'client' &&
+    (isAwaitingDeferredPayment(order) || canClientPayDoorstep(order)) ? (
+
+      <ClientPayNowAction key={order.id} order={order} onRefetch={refetch} />
+    ) : persona === 'client' &&
+      isDeferredPaymentOrder(order) &&
+      showPayCta &&
+      order.current_status !== 'pending_payment' ? null : persona ===
+        'client' && showPayCta ? (
       <Button variant="contained" fullWidth onClick={handlePrimaryPhaseAction}>
         {t(primaryLabelKey, primaryLabelDefault)}
       </Button>
@@ -476,12 +491,22 @@ const ManageOrderPageContent: React.FC = () => {
       )}
       {persona === 'agent' && <AgentOrderAlerts order={order as never} />}
       {persona === 'agent' && <AgentReturnSection order={order} />}
+      {persona === 'agent' && order ? (
+        <AgentCashReimbursementStatusCard
+          orderId={order.id}
+          refreshKey={order.current_status}
+          enabled={
+            order.current_status === 'failed' &&
+            (order as { payment_method?: string | null }).payment_method === 'cash_at_delivery'
+          }
+        />
+      ) : null}
       {persona === 'business' && (
         <SellerReturnSection order={order} enabled={!isDelegationContext} />
       )}
       <OrderTableSection
         order={order}
-        persona={persona}
+        persona={persona === 'business' ? 'business' : 'client'}
         onUpdated={() => void refetch()}
       />
       <OrderArrivalSection
@@ -600,7 +625,20 @@ const ManageOrderPageContent: React.FC = () => {
             </Typography>
           </Box>
 
-          {(persona === 'client' ||
+          {(persona === 'client' || persona === 'business') && visibleAgentCard(order) ? (
+            <AssignedAgentCard
+              order={order}
+              viewer={persona}
+              onMessage={canSeeMessages ? () => navigate(messagesPath) : undefined}
+            >
+              <OrderPhaseBanner
+                order={order}
+                role={persona}
+                action={phaseBannerAction}
+                embedded
+              />
+            </AssignedAgentCard>
+          ) : (persona === 'client' ||
             persona === 'business' ||
             persona === 'agent') && (
             <OrderPhaseBanner
@@ -760,22 +798,17 @@ const ManageOrderPageContent: React.FC = () => {
         }}
       />
 
-      <CancellationReasonModal
-        open={cancelModalOpen}
-        onClose={() => setCancelModalOpen(false)}
-        order={order}
-        persona={persona}
-        onSuccess={handleCancelSuccess}
-        onError={handleCancelError}
-      />
+      {persona === 'client' || persona === 'business' ? (
+        <CancellationReasonModal
+          open={cancelModalOpen}
+          onClose={() => setCancelModalOpen(false)}
+          order={order}
+          persona={persona}
+          onSuccess={handleCancelSuccess}
+          onError={handleCancelError}
+        />
+      ) : null}
 
-      <ConfirmationModal
-        open={false}
-        title=""
-        message=""
-        onConfirm={() => {}}
-        onCancel={() => {}}
-      />
     </>
   );
 };

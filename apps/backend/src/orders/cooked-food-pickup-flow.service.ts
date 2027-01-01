@@ -26,6 +26,8 @@ export type CookedFoodPickupOrderRow = {
   fulfillment_timing?: string | null;
   is_cooked_food_pickup?: boolean | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
+  payment_requested_at?: string | null;
   estimated_prep_minutes?: number | null;
   promised_ready_at?: string | null;
   business_id: string;
@@ -315,18 +317,28 @@ export class CookedFoodPickupFlowService {
     if (!order) {
       return { success: false, shouldCancel: false, reason: 'order_not_found' };
     }
+    if (
+      order.payment_status === 'paid' ||
+      order.payment_status === 'authorized'
+    ) {
+      return { success: true, shouldCancel: false, reason: 'already_paid' };
+    }
+    if (order.pay_after_agent_assigned === true) {
+      if (order.current_status !== 'assigned_to_agent') {
+        return {
+          success: true,
+          shouldCancel: false,
+          reason: 'not_awaiting_payment',
+        };
+      }
+      return { success: true, shouldCancel: true };
+    }
     if (!this.isPayAfterMerchantConfirm(order)) {
       return {
         success: true,
         shouldCancel: false,
         reason: 'not_pay_after_confirm',
       };
-    }
-    if (
-      order.payment_status === 'paid' ||
-      order.payment_status === 'authorized'
-    ) {
-      return { success: true, shouldCancel: false, reason: 'already_paid' };
     }
     if (order.current_status !== 'confirmed') {
       return {
@@ -365,7 +377,7 @@ export class CookedFoodPickupFlowService {
         orders_by_pk(id: $id) {
           id order_number current_status payment_status payment_timing
           fulfillment_method fulfillment_timing
-          is_cooked_food_pickup pay_after_merchant_confirm
+          is_cooked_food_pickup pay_after_merchant_confirm pay_after_agent_assigned payment_requested_at
           estimated_prep_minutes promised_ready_at
           business_id business_location_id
           business { user_id user { preferred_language } }

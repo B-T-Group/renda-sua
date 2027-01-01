@@ -16,6 +16,9 @@ export interface GeocodingResult {
   postal_code: string;
   address_line_1?: string;
   country_code?: string;
+  latitude?: number;
+  longitude?: number;
+  place_id?: string;
 }
 
 export interface PlacePrediction {
@@ -615,7 +618,7 @@ export class GoogleDistanceService {
     const url = 'https://maps.googleapis.com/maps/api/place/details/json';
     const params = {
       place_id: placeId,
-      fields: 'address_component,formatted_address',
+      fields: 'address_component,formatted_address,geometry,place_id',
       key: this.apiKey,
     };
     const response = await axios.get(url, { params });
@@ -635,7 +638,21 @@ export class GoogleDistanceService {
     ]);
     const route = this.getAddressComponent(components, ['route']);
     const addressLine1 = [streetNumber, route].filter(Boolean).join(' ');
+    const location = result.geometry?.location;
+    const hasCoordinates =
+      typeof location?.lat === 'number' &&
+      typeof location?.lng === 'number' &&
+      Number.isFinite(location.lat) &&
+      Number.isFinite(location.lng) &&
+      Math.abs(location.lat) <= 90 &&
+      Math.abs(location.lng) <= 180;
     return {
+      ...(hasCoordinates
+        ? { latitude: location.lat, longitude: location.lng }
+        : {}),
+      ...(typeof result.place_id === 'string' && result.place_id
+        ? { place_id: result.place_id }
+        : {}),
       formatted_address: result.formatted_address || '',
       city:
         this.getAddressComponent(components, ['locality', 'sublocality']) || '',

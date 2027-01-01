@@ -171,8 +171,18 @@ export const BusinessRefundRequestsPage = lazy(() =>
 export const DeliveryConfirmPage = lazy(() =>
   import('../components/pages/DeliveryConfirmPage')
 );
+export const AdminCashDeliveryPage = lazy(() =>
+  import('../components/pages/admin/AdminCashDeliveryPage')
+);
+
 export const AdminDeliveryDisputesPage = lazy(() =>
   import('../components/pages/AdminDeliveryDisputesPage')
+);
+export const AdminWithdrawalRequestsPage = lazy(() =>
+  import('../components/pages/admin/AdminWithdrawalRequestsPage')
+);
+export const AdminCashReimbursementsPage = lazy(() =>
+  import('../components/pages/admin/AdminCashReimbursementsPage')
 );
 export const AdminRefundsPage = lazy(() =>
   import('../components/pages/AdminRefundsPage')
@@ -209,6 +219,9 @@ export const UrlProductImportPage = lazy(() =>
 );
 export const BusinessLocationsPage = lazy(() =>
   import('../components/pages/BusinessLocationsPage')
+);
+export const BusinessLocationMenuSettingsPage = lazy(
+  () => import('../components/pages/BusinessLocationMenuSettingsPage')
 );
 export const BusinessLocationSettingsPage = lazy(() =>
   import('../components/pages/BusinessLocationSettingsPage')

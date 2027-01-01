@@ -28,7 +28,12 @@ import {
   normalizeCommissionPricingMode,
   type CommissionPricingMode,
 } from '../../utils/buyerPrice';
-import { invalidateLocationsCache, publishLocationPricingChange } from '../../utils/locationsListCache';
+import {
+  cachedLocationsSnapshot,
+  invalidateLocationsCache,
+  isLocationsCacheFresh,
+  publishLocationPricingChange,
+} from '../../utils/locationsListCache';
 import { getDashboardCacheGeneration } from '../../utils/dashboardDataCache';
 import type { OperatingHours } from '../../utils/operatingHours';
 import {
@@ -150,9 +155,23 @@ export function useBusinessLocationForm(
   const [location, setLocation] = useState<BusinessLocation | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
-        const res = await businessApi.locations.list();
+        const cached =
+          locationId && isLocationsCacheFresh()
+            ? cachedLocationsSnapshot()
+            : null;
+        const res = cached
+          ? {
+              success: true,
+              data: {
+                business_locations: cached.value,
+                primary_address_country: cached.primaryAddressCountry,
+              },
+            }
+          : await businessApi.locations.list();
+        if (cancelled) return;
         if (!res.success) return;
         setPrimaryCountry(res.data.primary_address_country ?? null);
         setExistingLocations(res.data.business_locations ?? []);
@@ -203,10 +222,18 @@ export function useBusinessLocationForm(
           latitude: loc.address.latitude ? Number(loc.address.latitude) : undefined,
           longitude: loc.address.longitude ? Number(loc.address.longitude) : undefined,
         });
+      } catch {
+        if (!cancelled)
+          setSaveError(
+            t('locationPicker.loadError', 'Could not load locations.')
+          );
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [locationId]);
 
   useEffect(() => {
@@ -366,6 +393,7 @@ export function useBusinessLocationForm(
       setSaveError(null);
       try {
         await businessApi.locations.update(locationId, payload);
+        invalidateLocationsCache();
         const res = await businessApi.locations.list();
         const next = res.data?.business_locations?.find((item) => item.id === locationId);
         if (next) setLocation(next);
@@ -564,6 +592,7 @@ export function useBusinessLocationForm(
   );
 
   return {
+    existingLocations,
     loading,
     saving,
     uploadingLogo,

@@ -20,6 +20,13 @@ const STORAGE_KEYS = {
 };
 const TOKENS_JSON_KEY = `${STORAGE_PREFIX}tokens`;
 
+
+const ISSUING_CLIENT_PREFIX = `${STORAGE_PREFIX}issuingClient:`;
+
+function issuingClientStorageKey(refreshKey: string | null): string {
+  return `${ISSUING_CLIENT_PREFIX}${refreshKey || 'default'}`;
+}
+
 const AUTH0_CONNECTION = 'Username-Password-Authentication';
 
 const AUTH0_SCOPES =
@@ -266,7 +273,7 @@ export class Auth0DirectService {
             tokenRequestBody(
               {
                 grant_type: 'refresh_token',
-                client_id: auth0Config.clientId,
+                client_id: await this.getRefreshClientId(),
                 refresh_token: refreshToken,
               },
               activePersona
@@ -300,11 +307,27 @@ export class Auth0DirectService {
       const token = await AsyncStorage.getItem(STORAGE_KEYS.accessToken);
       if (token) {
         const { auth0Config } = getEnv();
-        await fetch(`https://${auth0Config.domain}/oauth/revoke`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ client_id: auth0Config.clientId, token }),
-        });
+        // Revocation is best effort; an offline network must not prevent local sign-out.
+        const controller = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            fetch(`https://${auth0Config.domain}/oauth/revoke`, {
+              method: 'POST',
+              signal: controller.signal,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ client_id: auth0Config.clientId, token }),
+            }),
+            new Promise<void>((resolve) => {
+              timer = setTimeout(() => {
+                controller.abort();
+                resolve();
+              }, 5000);
+          }),
+        ]);
+        } finally {
+            if (timer) clearTimeout(timer);
+          }
       }
     } catch {}
     await this.clearSessionTokens();
@@ -365,6 +388,31 @@ export class Auth0DirectService {
       ),
       this.saveUser(params.user),
     ]);
+  }
+
+
+  async setIssuingClientId(clientId: string): Promise<void> {
+    await AsyncStorage.setItem(issuingClientStorageKey(this.activeRefreshTokenKey), clientId);
+  }
+
+  async markSocialIssuingClient(): Promise<void> {
+    const { auth0Config } = getEnv();
+    await this.setIssuingClientId(auth0Config.nativeClientId || auth0Config.clientId);
+  }
+
+  async markPasswordIssuingClient(): Promise<void> {
+    const { auth0Config } = getEnv();
+    await this.setIssuingClientId(auth0Config.clientId);
+  }
+
+  async getRefreshClientId(): Promise<string> {
+    const { auth0Config } = getEnv();
+    if (!this.activeRefreshTokenKey) {
+      await this.hydrateActiveRefreshTokenKey();
+    }
+    const stored = await AsyncStorage.getItem(issuingClientStorageKey(this.activeRefreshTokenKey));
+    if (stored && stored === auth0Config.nativeClientId) return auth0Config.nativeClientId;
+    return auth0Config.clientId;
   }
 
   async saveTokens(tokens: Auth0Tokens): Promise<void> {

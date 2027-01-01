@@ -1,3 +1,4 @@
+import { activeSignupLanguage } from '../utils/signupLanguage';
 /**
  * Unauthenticated auth-related Nest endpoints (availability, deferred signup).
  */
@@ -55,6 +56,7 @@ export interface SignupStartPayload {
     agent_focus?: 'delivery' | 'commercial' | 'both';
     name?: string;
     main_interest?: SignupMainInterest;
+    signup_activities?: Array<'store' | 'restaurant' | 'rentals'>;
   };
   /** ISO 3166-1 alpha-2 — preferred over address.country for full signup. */
   country?: string;
@@ -123,7 +125,7 @@ export async function getEmailAvailability(
 export async function postSignupStart(
   payload: SignupStartPayload
 ): Promise<SignupAttemptStartResponse> {
-  return publicApiPost<SignupAttemptStartResponse>('/auth/signup/start', payload, {
+  return publicApiPost<SignupAttemptStartResponse>('/auth/signup/start', { ...payload, ...activeSignupLanguage() }, {
     headers: { 'x-rendasua-platform': Platform.OS },
   });
 }
@@ -142,5 +144,5 @@ export async function postSignupVerifyOtp(input: {
   attemptId: string;
   otp: string;
 }): Promise<SignupVerifyOtpResponse> {
-  return publicApiPost<SignupVerifyOtpResponse>('/auth/signup/verify-otp', input);
+  return publicApiPost<SignupVerifyOtpResponse>('/auth/signup/verify-otp', { ...input, ...activeSignupLanguage() });
 }

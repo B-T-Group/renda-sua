@@ -39,6 +39,7 @@ import {
 import { CountryOnboardingWizard } from '../admin/CountryOnboardingWizard';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
+import NoPermission from '../auth/NoPermission';
 
 const PaymentMethodFeesTab = lazy(() => import('../admin/PaymentMethodFeesTab'));
 
@@ -193,14 +194,12 @@ const CountryOnboardingPage: React.FC = () => {
 
   if (!canAccess) {
     return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-        <Typography variant="h6" color="error">
-          {t(
-            'admin.countryOnboarding.unauthorized',
-            'You are not authorized to access the country onboarding page'
-          )}
-        </Typography>
-      </Container>
+      <NoPermission
+        message={t(
+          'admin.countryOnboarding.unauthorized',
+          'You are not authorized to access the country onboarding page'
+        )}
+      />
     );
   }
 

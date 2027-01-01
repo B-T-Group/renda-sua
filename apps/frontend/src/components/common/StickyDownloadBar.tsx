@@ -1,3 +1,4 @@
+import { getSiteHostRole } from '../../utils/siteHosts';
 import { Close, GetApp } from '@mui/icons-material';
 import { Box, Button, IconButton, Slide, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import React, { useEffect, useState } from 'react';
@@ -12,7 +13,9 @@ const StickyDownloadBar: React.FC = () => {
   const { t } = useTranslation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const { isAuthenticated } = useSessionAuth();
+  const { isAuthenticated: hasSession } = useSessionAuth();
+  // Marketing host never reads the session: always the guest view.
+  const isAuthenticated = getSiteHostRole() !== 'marketing' && hasSession;
   const { dismissed, dismiss } = useAppDownloadBanner();
   const { detectedOS } = useAppStoreLinks();
   const { trackSiteEvent } = useTrackSiteEvent();

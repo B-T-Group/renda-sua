@@ -19,7 +19,7 @@ export interface CheckoutProgressStepperProps {
 const DEFAULT_ICONS: Record<string, IconName> = {
   cart: 'cart-outline',
   checkout: 'map-marker-outline',
-  pay: 'credit-card-outline',
+  pay: 'clipboard-text-outline',
 };
 
 /**
@@ -100,11 +100,12 @@ export function CheckoutProgressStepper({
 
             <Text
               variant="labelSmall"
-              numberOfLines={1}
+              numberOfLines={2}
               style={[
                 typography.caption,
                 {
                   marginTop: spacing.xxs,
+                  textAlign: 'center',
                   color:
                     isCurrent || isCompleted
                       ? colors.text.primary

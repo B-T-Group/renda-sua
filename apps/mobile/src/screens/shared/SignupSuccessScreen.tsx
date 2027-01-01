@@ -60,7 +60,8 @@ function nextStepsFor(persona: WelcomePersona, t: TFunction): WelcomeNextStep[] 
 }
 
 function SignupSuccessScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isFr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const { auth } = useStore();
@@ -71,15 +72,39 @@ function SignupSuccessScreen() {
     return 'client';
   }, [auth.signupWelcomePersona]);
 
-  const title = t('auth.signupWelcome.title', "You're in!");
-  const body = personaBody(persona, t);
+  const createdLocations = auth.createdOnboardingLocations ?? [];
+  const isNewBusinessStores = persona === 'business' && createdLocations.length > 0;
+
+  const title = isNewBusinessStores
+    ? createdLocations.length > 1
+      ? isFr
+        ? 'Vos boutiques sont prêtes'
+        : 'Your stores are ready'
+      : isFr
+      ? 'Votre boutique est prête'
+      : 'Your store is ready'
+    : t('auth.signupWelcome.title', "You're in!");
+
+  const body = isNewBusinessStores
+    ? isFr
+      ? 'Ajoutez vos horaires et vos paramètres de tarification pour commencer à publier.'
+      : 'Set your hours and pricing model to start publishing items.'
+    : personaBody(persona, t);
+
   const steps = useMemo(() => nextStepsFor(persona, t), [persona, t]);
 
-  const handleContinue = () => {
+  const handlePrimaryCta = () => {
+    if (isNewBusinessStores) {
+      auth.requestOpenFinishStore();
+    }
     auth.dismissSignupWelcome();
     if (persona === 'agent') {
       openAgentDashboard();
     }
+  };
+
+  const handleGoDashboard = () => {
+    auth.dismissSignupWelcome();
   };
 
   return (
@@ -87,7 +112,7 @@ function SignupSuccessScreen() {
       style={[
         styles.root,
         {
-          backgroundColor: colors.background,
+          backgroundColor: colors.pageBackground,
           paddingTop: insets.top + spacing.lg,
           paddingBottom: Math.max(insets.bottom, spacing.lg),
         },
@@ -131,53 +156,130 @@ function SignupSuccessScreen() {
           </Text>
         </View>
 
-        <SignupWelcomeNextSteps steps={steps} />
+        {isNewBusinessStores ? (
+          <View style={{ gap: 10 }} testID="signup-success-locations">
+            {createdLocations.map((loc) => {
+              const addr = [
+                loc.address?.street,
+                loc.address?.city,
+                loc.address?.region,
+              ]
+                .filter(Boolean)
+                .join(', ');
+              return (
+                <View
+                  key={loc.id}
+                  testID={`signup-success-location-${loc.isRestaurant ? 'restaurant' : 'store'}`}
+                  style={[
+                    styles.locationCard,
+                    {
+                      backgroundColor: colors.surface,
+                      borderColor: colors.divider,
+                    },
+                  ]}
+                >
+                  <View style={styles.locationRow}>
+                    <Text
+                      style={[styles.locationName, { color: colors.text.primary }]}
+                    >
+                      {loc.name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.typeBadge,
+                        {
+                          borderColor: loc.isRestaurant
+                            ? '#ED6C02'
+                            : colors.primary.main,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '600',
+                          color: loc.isRestaurant ? '#ED6C02' : colors.primary.main,
+                        }}
+                      >
+                        {loc.isRestaurant
+                          ? 'Restaurant'
+                          : isFr
+                          ? 'Boutique'
+                          : 'Store'}
+                      </Text>
+                    </View>
+                  </View>
+                  {addr ? (
+                    <Text
+                      style={{ color: colors.text.secondary, fontSize: 13, marginTop: 4 }}
+                    >
+                      {addr}
+                    </Text>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          <SignupWelcomeNextSteps steps={steps} />
+        )}
+
         {persona === 'agent' ? <AgentSignupQuickTips /> : null}
       </ScrollView>
 
-      <View style={[styles.footer, { paddingHorizontal: spacing.lg }]}>
+      <View style={[styles.footer, { paddingHorizontal: spacing.lg, gap: 8 }]}>
         <Button
           mode="contained"
-          onPress={handleContinue}
+          onPress={handlePrimaryCta}
           contentStyle={styles.ctaContent}
           testID="signup-success-continue"
         >
-          {personaCta(persona, t)}
+          {isNewBusinessStores
+            ? isFr
+              ? 'Finaliser votre boutique'
+              : 'Finish your store'
+            : personaCta(persona, t)}
         </Button>
+        {isNewBusinessStores ? (
+          <Button
+            mode="text"
+            onPress={handleGoDashboard}
+            testID="signup-success-dashboard"
+          >
+            {isFr ? 'Aller au tableau de bord' : 'Go to dashboard'}
+          </Button>
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
+  root: { flex: 1 },
+  header: { alignItems: 'center', marginBottom: 8 },
+  scrollContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 16 },
+  hero: { alignItems: 'center' },
+  title: { textAlign: 'center', fontWeight: '700' },
+  body: { textAlign: 'center', lineHeight: 22 },
+  footer: { paddingTop: 12 },
+  ctaContent: { height: 48 },
+  locationCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 14,
   },
-  header: {
+  locationRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    justifyContent: 'space-between',
+    gap: 8,
   },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: 16,
-  },
-  hero: {
-    alignItems: 'center',
-  },
-  title: {
-    textAlign: 'center',
-    fontWeight: '700',
-  },
-  body: {
-    textAlign: 'center',
-    lineHeight: 22,
-  },
-  footer: {
-    paddingTop: 12,
-  },
-  ctaContent: {
-    height: 48,
+  locationName: { fontSize: 15, fontWeight: '700', flex: 1 },
+  typeBadge: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
   },
 });
 

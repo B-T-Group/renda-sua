@@ -56,7 +56,10 @@ const MobileMoneyAwaitingPaymentPage: React.FC = () => {
   const { state, error, stop, restart } = source === 'claim' ? claimPoll : orderPoll;
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
-  const masked = useMemo(() => maskPhoneE164(phoneE164), [phoneE164]);
+  const masked = useMemo(
+    () => params.phoneMasked || maskPhoneE164(phoneE164),
+    [phoneE164, params.phoneMasked]
+  );
 
   const leaveToOrder = () => {
     stop();
@@ -91,6 +94,11 @@ const MobileMoneyAwaitingPaymentPage: React.FC = () => {
           orderIds.map((id) =>
             source === 'pickup'
               ? backendOrders.initiatePayAtPickupPayment(id, phone)
+              : params.doorstepPayment
+              ? apiClient.post(
+                '/orders/' + id + '/client-cash-delivery-payment',
+                params.doorstepCustomPhone && phone ? { phone_number: phone } : {}
+              )
               : backendOrders.retryOrderPayment(id)
           )
         );
@@ -181,6 +189,16 @@ const MobileMoneyAwaitingPaymentPage: React.FC = () => {
               ? t(
                   'orders.momoAwaiting.paidBodyPickup',
                   'Your payment went through. You can collect your order at the store.'
+                )
+              : params.doorstepPayment
+              ? t(
+                  'orders.doorstepPayment.completed',
+                  'Your payment went through and your order is complete.'
+                )
+              : params.deferredPayment
+              ? t(
+                  'orders.momoAwaiting.paidBodyDeferred',
+                  'Your payment went through. You can follow your order on the order page.'
                 )
               : t(
                   'orders.momoAwaiting.paidBodyCheckout',

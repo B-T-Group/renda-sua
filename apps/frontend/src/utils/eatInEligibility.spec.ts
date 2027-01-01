@@ -13,8 +13,8 @@ describe('preflightGroupsAllowEatIn', () => {
     ).toBe(false);
   });
 
-  it('falls back to all_cooked_food on an older backend', () => {
-    expect(preflightGroupsAllowEatIn([{ all_cooked_food: true }])).toBe(true);
+  it('does not infer eat-in from cooked food when the server flag is missing', () => {
+    expect(preflightGroupsAllowEatIn([{ all_cooked_food: true }])).toBe(false);
     expect(preflightGroupsAllowEatIn([{ all_cooked_food: false }])).toBe(false);
   });
 

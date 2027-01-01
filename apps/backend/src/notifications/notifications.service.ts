@@ -2,6 +2,7 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { deliveryConfirmPushData } from './delivery-confirm-link.util';
 import { ConfigService } from '@nestjs/config';
 import { Expo, ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
+import { sanitizePublicPushImageUrl } from '../orders/pay-after-agent-assigned.util';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { Resend } from 'resend';
@@ -115,6 +116,9 @@ import {
   buildOrderBusyPushMessage,
   buildEatInUnavailablePushMessage,
   buildOrderNoAgentPushMessage,
+  buildDeliveryAgentAssignedPushMessage,
+  buildAgentOrderPaidPushMessage,
+  buildMerchantSwitchedToPickupPushMessage,
   buildPendingPaymentCleanupDigestPushMessage,
   buildRentalStartPinSharedPushMessage,
   buildDeliveryPinSharedPushMessage,
@@ -140,6 +144,7 @@ import {
 } from './order-table-push.messages';
 import { buildClientReadyPushMessage } from './order-ready-client-push.messages';
 import {
+  buildAgentRatedClientMessage,
   buildRatePromptPushMessage,
   buildRatingReceivedPushMessage,
   type RatePromptKind,
@@ -266,6 +271,8 @@ export interface ExpoPushOptions {
   sound?: string | null;
   channelId?: string;
   ttlSeconds?: number;
+  richContent?: { image?: string };
+  mutableContent?: boolean;
 }
 
 /** One at-risk order, addressed to everyone who can intervene on it. */
@@ -3212,6 +3219,80 @@ export class NotificationsService {
       });
     } catch (error: any) {
       this.logger.warn(`insertPaymentProgramMessage: ${error?.message ?? error}`);
+    }
+  }
+
+  /** In-app notice and push to the client, once per agent rating. Never throws. */
+  async sendAgentRatedClientNotification(params: {
+    recipientUserId: string;
+    ratingId: string;
+    orderId: string;
+    orderNumber: string;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const recipientUserId = params.recipientUserId?.trim();
+    if (!recipientUserId || !params.ratingId) return;
+
+    const { title, body } = buildAgentRatedClientMessage({
+      orderNumber: params.orderNumber,
+      preferredLanguage: params.preferredLanguage,
+    });
+    const payload: Record<string, unknown> = {
+      type: 'agent_rated_client',
+      url: '/orders/' + params.orderId,
+      path: '/orders/' + params.orderId,
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      ratingId: params.ratingId,
+      persona: 'client',
+    };
+
+    try {
+      const inserted = await this.hasuraSystemService.executeMutation<{
+        insert_user_messages_one?: { id: string } | null;
+      }>(
+        `mutation InsertAgentRatedClientNotice($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: {
+              constraint: user_messages_notice_idempotency_key_key
+              update_columns: []
+            }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: recipientUserId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: 'AGENT_RATED_CLIENT',
+            message: title + '\n' + body,
+            message_payload: { ...payload, title },
+            is_immutable: true,
+            notice_idempotency_key: 'agent_rated_client:' + params.ratingId,
+          },
+        }
+      );
+      // Only the call that created the in-app notice sends the push.
+      if (!inserted?.insert_user_messages_one?.id) return;
+    } catch (error: any) {
+      this.logger.warn(
+        `InsertAgentRatedClientNotice failed for order ${params.orderId}: ${
+          error?.message ?? String(error)
+        }`
+      );
+      return;
+    }
+
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(recipientUserId, title, body, payload);
+    } catch (error: any) {
+      this.logger.warn(
+        `sendAgentRatedClientNotification push failed for order ${params.orderId}: ${
+          error?.message ?? String(error)
+        }`
+      );
     }
   }
 
@@ -6615,6 +6696,7 @@ export class NotificationsService {
     const { title, body } = buildOrderNoAgentPushMessage({
       orderNumber: params.orderNumber,
       preferredLanguage: params.preferredLanguage,
+      canSwitchToPickup: params.canSwitchToPickup,
     });
     try {
       await this.sendPushNotificationByUserId(userId, title, body, {
@@ -6627,6 +6709,254 @@ export class NotificationsService {
       });
     } catch (error: any) {
       this.logger.warn(`sendOrderNoAgentPush failed: ${error?.message ?? String(error)}`);
+    }
+  }
+
+  /**
+   * Notify the customer when a delivery agent explicitly accepts/is assigned to
+   * their order (or when a new agent is reassigned). Deduplicated at the DB level
+   * via user_messages.notice_idempotency_key so retries never send duplicates.
+   */
+  async sendDeliveryAgentAssignedNotification(params: {
+    clientUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    agentId: string;
+    agentName: string;
+    agentPhotoUrl?: string | null;
+    estimatedDeliveryTime?: string | null;
+    preferredLanguage?: string | null;
+    isReassignment?: boolean;
+    paymentRequested?: boolean;
+    dedupeKey: string;
+  }): Promise<{ sent: boolean; deduplicated: boolean }> {
+    const userId = params.clientUserId?.trim();
+    if (!userId) return { sent: false, deduplicated: false };
+
+    const safePhotoUrl = sanitizePublicPushImageUrl(params.agentPhotoUrl);
+    const { title, body } = buildDeliveryAgentAssignedPushMessage({
+      orderNumber: params.orderNumber,
+      agentName: params.agentName,
+      preferredLanguage: params.preferredLanguage,
+      isReassignment: params.isReassignment,
+      paymentRequested: params.paymentRequested,
+    });
+
+    const message = JSON.stringify({
+      i18nKey: params.isReassignment
+        ? 'orders.agentAssigned.reassignedMessage'
+        : 'orders.agentAssigned.message',
+      params: {
+        agentName: params.agentName,
+        orderNumber: params.orderNumber,
+      },
+      title,
+      body,
+    });
+
+    const payload: Record<string, unknown> = {
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      agentId: params.agentId,
+      agentName: params.agentName,
+      ...(safePhotoUrl ? { agentPhotoUrl: safePhotoUrl } : {}),
+      ...(params.estimatedDeliveryTime
+        ? { estimatedDeliveryTime: params.estimatedDeliveryTime }
+        : {}),
+      isReassignment: Boolean(params.isReassignment),
+      paymentRequested: Boolean(params.paymentRequested),
+    };
+
+    try {
+      const insertRes = await this.hasuraSystemService.executeMutation<{
+        insert_user_messages_one?: { id: string } | null;
+      }>(
+        `mutation InsertAgentAssignedNotice($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: {
+              constraint: user_messages_notice_idempotency_key_key
+              update_columns: []
+            }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message,
+            message_type: 'DELIVERY_AGENT_ASSIGNED',
+            message_payload: payload,
+            is_immutable: true,
+            notice_idempotency_key: params.dedupeKey,
+          },
+        }
+      );
+
+      // on_conflict do nothing returns null when this dedupeKey was already recorded.
+      if (!insertRes?.insert_user_messages_one?.id) {
+        return { sent: false, deduplicated: true };
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `InsertAgentAssignedNotice failed for order ${params.orderId}: ${error?.message ?? String(error)}`
+      );
+    }
+
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) {
+      return { sent: true, deduplicated: false };
+    }
+
+    try {
+      const pushData: Record<string, unknown> = {
+        type: 'delivery_agent_assigned',
+        url: `/orders/${params.orderId}`,
+        orderId: params.orderId,
+        orderNumber: params.orderNumber,
+        persona: 'client',
+        agentId: params.agentId,
+        agentName: params.agentName,
+        ...(safePhotoUrl ? { imageUrl: safePhotoUrl, agentPhotoUrl: safePhotoUrl } : {}),
+        ...(params.estimatedDeliveryTime
+          ? { estimatedDeliveryTime: params.estimatedDeliveryTime }
+          : {}),
+        isReassignment: String(Boolean(params.isReassignment)),
+        paymentRequested: String(Boolean(params.paymentRequested)),
+      };
+      const pushOptions: ExpoPushOptions = safePhotoUrl
+        ? {
+            priority: 'high',
+            sound: 'default',
+            richContent: { image: safePhotoUrl },
+            mutableContent: true,
+          }
+        : { priority: 'high', sound: 'default' };
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        pushData,
+        pushOptions
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendDeliveryAgentAssignedNotification push failed: ${error?.message ?? String(error)}`
+      );
+    }
+    return { sent: true, deduplicated: false };
+  }
+
+  /**
+   * Notify the assigned agent that the client completed payment on a deferred
+   * Pay Now delivery order, so they can now head to the store for pickup.
+   */
+  async sendAgentOrderPaidPush(params: {
+    agentUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.agentUserId?.trim();
+    if (!userId) return;
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    const { title, body } = buildAgentOrderPaidPushMessage({
+      orderNumber: params.orderNumber,
+      preferredLanguage: params.preferredLanguage,
+    });
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          type: 'order_paid_ready_for_pickup',
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          persona: 'agent',
+        },
+        { priority: 'high', sound: 'default' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendAgentOrderPaidPush failed: ${error?.message ?? String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Notify the merchant when a customer switches an order from delivery to store pickup.
+   */
+  async sendMerchantOrderSwitchedToPickupNotification(params: {
+    businessUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.businessUserId?.trim();
+    if (!userId) return;
+    const { title, body } = buildMerchantSwitchedToPickupPushMessage({
+      orderNumber: params.orderNumber,
+      preferredLanguage: params.preferredLanguage,
+    });
+    const dedupeKey = `switch_to_pickup:${params.orderId}`;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation InsertSwitchToPickupNotice($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: {
+              constraint: user_messages_notice_idempotency_key_key
+              update_columns: []
+            }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message: JSON.stringify({
+              i18nKey: 'orders.switchedToPickup.merchantMessage',
+              params: { orderNumber: params.orderNumber },
+              title,
+              body,
+            }),
+            message_type: 'ORDER_SWITCHED_TO_PICKUP',
+            message_payload: {
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+            },
+            is_immutable: true,
+            notice_idempotency_key: dedupeKey,
+          },
+        }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `InsertSwitchToPickupNotice failed for ${params.orderId}: ${error?.message ?? String(error)}`
+      );
+    }
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          type: 'order_switched_to_pickup',
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          persona: 'business',
+        },
+        { priority: 'high', sound: 'default' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendMerchantOrderSwitchedToPickupNotification push failed: ${error?.message ?? String(error)}`
+      );
     }
   }
 
@@ -6683,6 +7013,10 @@ export class NotificationsService {
         ...(pushOptions?.ttlSeconds !== undefined
           ? { ttl: pushOptions.ttlSeconds }
           : {}),
+        ...(pushOptions?.richContent?.image
+          ? { richContent: { image: pushOptions.richContent.image } }
+          : {}),
+        ...(pushOptions?.mutableContent ? { mutableContent: true } : {}),
       }));
       const chunks = expo.chunkPushNotifications(messages);
       let sent = 0;
@@ -8728,6 +9062,300 @@ export class NotificationsService {
         }`
       );
       // Don't throw - this runs in background
+    }
+  }
+
+  /** Manual withdrawal request status change: in-app message + push, in the user's language. Never throws. */
+  async notifyWithdrawalRequestStatus(params: {
+    userId: string;
+    requestId: string;
+    status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
+    amount: number;
+    currency: string;
+    reason?: string | null;
+    reference?: string | null;
+  }): Promise<void> {
+    const userId = params.userId?.trim();
+    if (!userId) return;
+    let lang: string | null = null;
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        users_by_pk: { preferred_language: string | null } | null;
+      }>(
+        `query WithdrawalRequestUserLang($id: uuid!) { users_by_pk(id: $id) { preferred_language } }`,
+        { id: userId }
+      );
+      lang = res.users_by_pk?.preferred_language ?? null;
+    } catch {
+      lang = null;
+    }
+    const fr = String(lang ?? '').toLowerCase().startsWith('fr');
+    let amount = `${params.amount} ${params.currency}`;
+    try {
+      amount = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', {
+        style: 'currency',
+        currency: params.currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(params.amount);
+    } catch {
+      // keep plain fallback
+    }
+    const reason = (params.reason ?? '').trim();
+    const reference = (params.reference ?? '').trim();
+    const copy: Record<string, { title: string; body: string }> = fr
+      ? {
+          pending: {
+            title: 'Demande de retrait reçue',
+            body: `Votre demande de retrait de ${amount} a été envoyée. Le montant est réservé jusqu’à son traitement.`,
+          },
+          approved: {
+            title: 'Demande de retrait approuvée',
+            body: `Votre demande de retrait de ${amount} a été approuvée. Le paiement sera effectué sous peu.`,
+          },
+          paid: {
+            title: 'Retrait payé',
+            body: `Votre retrait de ${amount} a été payé${reference ? ` (référence\u00a0: ${reference})` : ''}.`,
+          },
+          rejected: {
+            title: 'Demande de retrait refusée',
+            body: `Votre demande de retrait de ${amount} a été refusée${reason ? `\u00a0: ${reason}` : ''}. Le montant a été remis dans votre portefeuille.`,
+          },
+          cancelled: {
+            title: 'Demande de retrait annulée',
+            body: `Votre demande de retrait de ${amount} a été annulée. Le montant a été remis dans votre portefeuille.`,
+          },
+        }
+      : {
+          pending: {
+            title: 'Withdrawal request received',
+            body: `Your withdrawal request for ${amount} was sent. The amount is reserved until it is processed.`,
+          },
+          approved: {
+            title: 'Withdrawal request approved',
+            body: `Your withdrawal request for ${amount} was approved. Payment will be sent shortly.`,
+          },
+          paid: {
+            title: 'Withdrawal paid',
+            body: `Your withdrawal of ${amount} was paid${reference ? ` (reference: ${reference})` : ''}.`,
+          },
+          rejected: {
+            title: 'Withdrawal request rejected',
+            body: `Your withdrawal request for ${amount} was rejected${reason ? `: ${reason}` : ''}. The amount is back in your wallet.`,
+          },
+          cancelled: {
+            title: 'Withdrawal request cancelled',
+            body: `Your withdrawal request for ${amount} was cancelled. The amount is back in your wallet.`,
+          },
+        };
+    const { title, body } = copy[params.status] ?? copy.pending;
+    const path = this.deepLinkService.wallet().path;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation InsertWithdrawalRequestMessage($object: user_messages_insert_input!) {
+          insert_user_messages_one(object: $object) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'account',
+            entity_id: params.requestId,
+            message_type: `WITHDRAWAL_REQUEST_${params.status.toUpperCase()}`,
+            message: body,
+            message_payload: { path, event: `withdrawal_request_${params.status}`, title },
+          },
+        }
+      );
+    } catch (error: any) {
+      this.logger.warn(`notifyWithdrawalRequestStatus in-app failed: ${error?.message ?? error}`);
+    }
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(userId, title, body, {
+        url: path,
+        event: `withdrawal_request_${params.status}`,
+        requestId: params.requestId,
+      });
+    } catch (error: any) {
+      this.logger.warn(`notifyWithdrawalRequestStatus push failed: ${error?.message ?? error}`);
+    }
+  }
+
+  /** New manual withdrawal request: alert superusers (push + admin email). Never throws. */
+  async notifyAdminsWithdrawalRequestCreated(params: {
+    requestId: string;
+    amount: number;
+    currency: string;
+    countryCode: string | null;
+  }): Promise<void> {
+    try {
+      const recipients = await this.listSuperuserRecipients();
+      const amount = `${params.amount} ${params.currency}`;
+      const market = params.countryCode ?? '-';
+      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
+      const emails = new Set<string>([adminTo]);
+      for (const recipient of recipients) {
+        if (recipient.email) emails.add(recipient.email);
+      }
+      for (const to of emails) {
+        await this.sendSimpleLifecycleEmail({
+          to,
+          subject: `New withdrawal request: ${amount}`,
+          html: `<p>A manual withdrawal request for <strong>${amount}</strong> (market ${market}) is waiting for review in Admin &gt; Withdrawal requests.</p>`,
+        });
+      }
+      for (const recipient of recipients) {
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            'New withdrawal request',
+            `${amount} (${market}) is waiting for review.`,
+            { type: 'admin_withdrawal_request_created', requestId: params.requestId }
+          );
+        } catch (error: any) {
+          this.logger.warn(`notifyAdminsWithdrawalRequestCreated push: ${error?.message ?? String(error)}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyAdminsWithdrawalRequestCreated: ${error?.message ?? String(error)}`);
+    }
+  }
+
+
+  /** Agent cash reimbursement approved/rejected by Rendasua: in-app + push to the agent. Never throws. */
+  async notifyAgentCashReimbursementStatus(params: {
+    userId: string;
+    orderId: string;
+    status: 'approved' | 'rejected';
+    amount: number;
+    currency: string;
+    reason?: string | null;
+  }): Promise<void> {
+    const userId = params.userId?.trim();
+    if (!userId) return;
+    let lang: string | null = null;
+    let orderNumber = '';
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        users_by_pk: { preferred_language: string | null } | null;
+        orders_by_pk: { order_number: string | null } | null;
+      }>(
+        `query AgentCashReimbursementNotifyContext($id: uuid!, $orderId: uuid!) {
+          users_by_pk(id: $id) { preferred_language }
+          orders_by_pk(id: $orderId) { order_number }
+        }`,
+        { id: userId, orderId: params.orderId }
+      );
+      lang = res.users_by_pk?.preferred_language ?? null;
+      orderNumber = res.orders_by_pk?.order_number ?? '';
+    } catch {
+      lang = null;
+    }
+    const fr = String(lang ?? '').toLowerCase().startsWith('fr');
+    let amount = `${params.amount} ${params.currency}`;
+    try {
+      amount = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', {
+        style: 'currency',
+        currency: params.currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(params.amount);
+    } catch {
+      // keep plain fallback
+    }
+    const reason = (params.reason ?? '').trim();
+    const orderRef = orderNumber ? `#${orderNumber}` : '';
+    let title: string;
+    let body: string;
+    if (params.status === 'approved') {
+      title = fr ? 'Remboursement approuvé' : 'Reimbursement approved';
+      body = fr
+        ? `Rendasua a approuvé votre remboursement de ${amount}${orderRef ? ` pour la commande ${orderRef}` : ''}. Le montant a été ajouté à votre portefeuille.`
+        : `Rendasua approved your reimbursement of ${amount}${orderRef ? ` for order ${orderRef}` : ''}. It was added to your wallet.`;
+    } else {
+      title = fr ? 'Remboursement refusé' : 'Reimbursement rejected';
+      body = fr
+        ? `Rendasua a refusé votre remboursement de ${amount}${orderRef ? ` pour la commande ${orderRef}` : ''}${reason ? `\u00a0: ${reason}` : ''}.`
+        : `Rendasua rejected your reimbursement of ${amount}${orderRef ? ` for order ${orderRef}` : ''}${reason ? `: ${reason}` : ''}.`;
+    }
+    const path = this.deepLinkService.order(params.orderId).path;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation InsertAgentCashReimbursementMessage($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: `AGENT_CASH_REIMBURSEMENT_${params.status.toUpperCase()}`,
+            message: body,
+            notice_idempotency_key: `agent-cash-reimbursement-${params.status}:${params.orderId}`,
+            message_payload: { path, event: `agent_cash_reimbursement_${params.status}`, title },
+          },
+        }
+      );
+    } catch (error: any) {
+      this.logger.warn(`notifyAgentCashReimbursementStatus in-app failed: ${error?.message ?? error}`);
+    }
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(userId, title, body, {
+        url: path,
+        event: `agent_cash_reimbursement_${params.status}`,
+        orderId: params.orderId,
+      });
+    } catch (error: any) {
+      this.logger.warn(`notifyAgentCashReimbursementStatus push failed: ${error?.message ?? error}`);
+    }
+  }
+
+  /** New pending agent cash reimbursement: alert superusers (push + admin email). Never throws. */
+  async notifyAdminsAgentCashReimbursementPending(params: {
+    reimbursementId: string;
+    orderId: string;
+    amount: number;
+    currency: string;
+    countryCode: string | null;
+  }): Promise<void> {
+    try {
+      const recipients = await this.listSuperuserRecipients();
+      const amount = `${params.amount} ${params.currency}`;
+      const market = params.countryCode ?? '-';
+      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
+      const emails = new Set<string>([adminTo]);
+      for (const recipient of recipients) {
+        if (recipient.email) emails.add(recipient.email);
+      }
+      for (const to of emails) {
+        await this.sendSimpleLifecycleEmail({
+          to,
+          subject: `Agent reimbursement to review: ${amount}`,
+          html: `<p>An agent reimbursement of <strong>${amount}</strong> (market ${market}) for a failed pay-on-delivery order is waiting for review in Admin &gt; Agent reimbursements.</p>`,
+        });
+      }
+      for (const recipient of recipients) {
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            'Agent reimbursement to review',
+            `${amount} (${market}) is waiting for approval.`,
+            {
+              type: 'admin_agent_cash_reimbursement_pending',
+              reimbursementId: params.reimbursementId,
+              orderId: params.orderId,
+            }
+          );
+        } catch (error: any) {
+          this.logger.warn(`notifyAdminsAgentCashReimbursementPending push: ${error?.message ?? String(error)}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyAdminsAgentCashReimbursementPending: ${error?.message ?? String(error)}`);
     }
   }
 }

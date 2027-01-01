@@ -6,6 +6,7 @@ import {
 } from './cookedFoodOrder';
 import { isCarrierShipping } from './fulfillmentMethod';
 import { isEatInOrder, tableCore } from './orderTable';
+import { doorstepNextCopy, formatDoorstepAmount } from './doorstepPayment';
 
 export type JourneyTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -643,6 +644,22 @@ function isRefundStatus(status: string): boolean {
 
 /** Maps an order to the client-facing journey stage shown on list/detail. */
 export function getClientOrderJourney(order: Order): ClientOrderJourney {
+  const journey = resolveClientOrderJourney(order);
+  if (isCarrierShipping(order.fulfillment_method)) return journey;
+  const doorstep = doorstepNextCopy(order);
+  if (!doorstep) return journey;
+  return {
+    ...journey,
+    nextKey: doorstep.key,
+    nextDefault: doorstep.fallback,
+    interpolation: {
+      ...journey.interpolation,
+      amount: formatDoorstepAmount(order),
+    },
+  };
+}
+
+function resolveClientOrderJourney(order: Order): ClientOrderJourney {
   const status = order.current_status || '';
   const pickup = isPickup(order);
   const eatIn = pickup && isEatInOrder(order);

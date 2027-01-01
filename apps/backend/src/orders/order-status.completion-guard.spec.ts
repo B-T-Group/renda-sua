@@ -165,6 +165,34 @@ describe('OrderStatusService completion guard (F1/F2)', () => {
     });
   });
 
+  describe('Cash at Delivery completion gate', () => {
+    const cashOrder = (current_status: string) => ({
+      ...order(current_status),
+      payment_method: 'cash_at_delivery',
+      cash_collected_at: null,
+      delivery_confirmation_method: null,
+    });
+
+    it.each(['delivered', 'awaiting_client_confirmation', 'pending_auto_complete', 'complete'])(
+      'blocks a generic %s update until cash is collected',
+      async (newStatus) => {
+        hasura.executeQuery.mockResolvedValue({
+          orders_by_pk: cashOrder('out_for_delivery'),
+        });
+
+        await expect(
+          service.updateOrderStatus('order-1', newStatus, { viaCompleteDelivery: true })
+        ).rejects.toMatchObject({
+          status: HttpStatus.CONFLICT,
+          response: expect.objectContaining({
+            error: 'CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED',
+          }),
+        });
+        expect(hasura.executeMutation).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   describe('build fix: ensureSingleStatusRowUpdated is the 409 path', () => {
     it('throws 409 for a 0-row non-completion update', async () => {
       users.getUser.mockResolvedValue({ id: 'biz-user', business: { id: 'biz-1' }, active_persona: 'business' });

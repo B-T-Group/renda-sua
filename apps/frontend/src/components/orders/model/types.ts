@@ -181,6 +181,8 @@ export interface OrderLike {
   eat_in_unavailable?: boolean | null;
   table_label?: string | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
+  payment_requested_at?: string | null;
   uses_legacy_pin?: boolean | null;
   acceptance_deadline_at?: string | null;
   estimated_delivery_time?: string | null;

@@ -1,3 +1,4 @@
+import BusinessOnboardingPage from '../components/pages/BusinessOnboardingPage';
 import RestaurantPromptHost from '../components/business/restaurant-prompt/RestaurantPromptHost';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { AssistantChatProvider } from '../contexts/AssistantChatContext';
@@ -31,6 +32,7 @@ import GuestBottomNav from '../components/layout/GuestBottomNav';
 import Header from '../components/layout/Header';
 import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import AppRedirect from '../components/pages/AppRedirect';
+import { SocialAuthResultPage } from '../components/pages/SocialAuthResultPage';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 import { useAgentOnboarding } from '../hooks/useAgentOnboarding';
 
@@ -43,7 +45,8 @@ import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
 import RememberBrowseLane from '../components/routing/RememberBrowseLane';
 import SmartHome from '../components/routing/SmartHome';
-import { isAppHomeEntry, isMarketingPath } from '../utils/marketingRoutes';
+import { getSiteHostRole } from '../utils/siteHosts';
+import CrossHostRedirect from '../components/routing/CrossHostRedirect';
 import SmartOrders from '../components/routing/SmartOrders';
 import { useAgentLocationTracker } from '../hooks/useAgentLocationTracker';
 import { useAgentLocationConsent } from '../hooks/useAgentLocationConsent';
@@ -113,20 +116,21 @@ function App() {
     }
   }, [completeOnboarding, refetch]);
 
+  const hostRole = getSiteHostRole();
+  // Marketing host: always the guest homepage chrome, the session is not read.
   const isHomePage =
-    location.pathname === '/' &&
-    !isAppHomeEntry(location.pathname, location.search);
-  const isSignupPage = location.pathname === '/signup';
+    location.pathname === '/' && (hostRole === 'marketing' || !isAuthenticated);
+  const isSignupPage = location.pathname === '/signup' || location.pathname === '/onboarding/business';
   // Standalone print page: no site chrome, so nothing covers the poster or its QR.
   const isStorePosterPage = isStorePosterRoute(location.pathname);
 
   // Determine which bottom nav should be visible (only one at a time)
   const earnFlowCovering = useAgentEarnFlowCovering();
-  const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering && !isStorePosterPage;
-  const showClientBottomNav = userType === 'client' && isMobile && !isStorePosterPage;
+  const showAgentBottomNav = hostRole !== 'marketing' && userType === 'agent' && isMobile && !earnFlowCovering && !isStorePosterPage;
+  const showClientBottomNav = hostRole !== 'marketing' && userType === 'client' && isMobile && !isStorePosterPage;
   // Suppress guest bottom nav on homepage (it competes with the scroll story) and on /signup
   // (the chooser already has a log-in link; an 80px nav would push the four goals off a small phone).
-  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage && !isSignupPage && !isStorePosterPage;
+  const showGuestBottomNav = (hostRole === 'marketing' || !isAuthenticated) && isMobile && !isHomePage && !isSignupPage && !isStorePosterPage;
   const hasMobileBottomNav =
     showAgentBottomNav || showClientBottomNav || showGuestBottomNav;
   const whatsappBottomOffset = hasMobileBottomNav ? 92 : 24;
@@ -195,7 +199,7 @@ function App() {
     if (path.startsWith('/auth/')) {
       return;
     }
-    if (isMarketingPath(path) && !isAppHomeEntry(path, location.search)) {
+    if (hostRole === 'marketing') {
       return;
     }
     navigate('/select-persona', { replace: true });
@@ -284,6 +288,7 @@ function App() {
             <Suspense fallback={<RouteSuspenseFallback />}>
               <AgentContractLock>
               <RememberBrowseLane />
+              <CrossHostRedirect />
               <Routes>
             <Route path="/" element={<SmartHome />} />
             {/* Legacy marketing page — redirect to homepage */}
@@ -296,10 +301,19 @@ function App() {
             <Route path="/become-a-delivery-agent" element={<LazyPages.AgentLandingPage />} />
             <Route
               path="/auth/login"
-              element={<Navigate to={isAuthenticated ? '/?openApp=1' : '/'} replace />}
+              element={<Navigate to="/" replace />}
             />
             <Route path="/auth/otp" element={<LazyPages.OtpAuthPage />} />
+            <Route path="/auth/social-result" element={<SocialAuthResultPage />} />
             <Route path="/signup" element={<LazyPages.SignupPage />} />
+            <Route
+              path="/onboarding/business"
+              element={
+                <ProtectedRoute>
+                  <BusinessOnboardingPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/invite/:token"
               element={<LazyPages.InviteAcceptPage />}
@@ -550,6 +564,16 @@ function App() {
               }
             />
 
+            {/* Legacy business dashboard links from earlier signups and referrals */}
+            <Route
+              path="/business/dashboard"
+              element={
+                <ProtectedRoute>
+                  <Navigate to="/app" replace />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Smart dashboard route */}
             <Route
               path="/dashboard"
@@ -697,6 +721,18 @@ function App() {
               <Route
                 path="/admin/delivery-disputes"
                 element={<LazyPages.AdminDeliveryDisputesPage />}
+              />
+              <Route
+                path="/admin/cash-delivery"
+                element={<LazyPages.AdminCashDeliveryPage />}
+              />
+              <Route
+                path="/admin/withdrawal-requests"
+                element={<LazyPages.AdminWithdrawalRequestsPage />}
+              />
+              <Route
+                path="/admin/cash-reimbursements"
+                element={<LazyPages.AdminCashReimbursementsPage />}
               />
               <Route
                 path="/admin/refunds"
@@ -997,6 +1033,14 @@ function App() {
               element={
                 <ProtectedRoute>
                   <LazyPages.BusinessRefundRequestsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/business/location-settings"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessLocationMenuSettingsPage />
                 </ProtectedRoute>
               }
             />
@@ -1404,15 +1448,12 @@ function App() {
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}
-          isSignedIn={isAuthenticated}
+          isSignedIn={hostRole !== 'marketing' && isAuthenticated}
         />
 
         {/* Agent Onboarding - Forces onboarding for agents who haven't completed it */}
         <AgentOnboardingModal
-          open={
-            agentNeedsOnboarding &&
-            !(isMarketingPath(location.pathname) && !isAppHomeEntry(location.pathname, location.search))
-          }
+          open={agentNeedsOnboarding && hostRole !== 'marketing'}
           onComplete={handleOnboardingComplete}
           loading={onboardingLoading}
         />
@@ -1426,7 +1467,7 @@ function App() {
 
         <StorePickupReminderOverlay />
         <OrderReadyReminderOverlay />
-        <RoleIntroGate isAuthenticated={isAuthenticated} />
+        <RoleIntroGate isAuthenticated={hostRole !== 'marketing' && isAuthenticated} />
         {/* Hidden on /signup: after the intro, leftover scroll made this "Open in App"
             bar appear and cover Rent / Agent on small phones. */}
         {!isSignupPage && !isStorePosterPage && <StickyDownloadBar />}
@@ -1441,3 +1482,4 @@ function App() {
 }
 
 export default App;
+

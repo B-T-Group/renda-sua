@@ -278,7 +278,7 @@ export class BoostMetaService {
 
     let creativeId = boost.meta_creative_id;
     if (!creativeId) {
-      const origin = this.config.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+      const origin = this.config.get('publicAppUrl', { infer: true }) || 'https://app.rendasua.com';
       const location = boost.business_location;
       creativeId = (
         await this.metaCall('creative', () => this.meta.createCatalogCreative({

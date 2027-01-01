@@ -43,6 +43,7 @@ import { resolveAgentOrderPrimaryAction } from '../../utils/agentOrderPrimaryAct
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
 import { SimpleMessageDialog } from '../../components/dialogs/SimpleMessageDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
+import { useConfirmedActionTransition } from '../../hooks/useConfirmedActionTransition';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
 import { DeliveryCompleteSuccessModal } from '../../components/dialogs/DeliveryCompleteSuccessModal';
 import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayAtDeliveryDialog';
@@ -55,6 +56,7 @@ import {
   isAgentListLifecycleBusy,
   type AgentListLifecycleAction,
 } from '../../utils/agentListLifecycleConfirm';
+import { cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
 import { OrderCardCompact } from '../../components/agent/OrderCardCompact';
 import { OrderCardActive } from '../../components/agent/OrderCardCompact';
 import { statusToPrimaryAction } from '../../components/agent/DeliveryStatusIndicator';
@@ -217,7 +219,12 @@ export default function HomeScreen() {
     completeDelivery,
     initiatePayAtDeliveryPayment,
   } = useAgentOrders({ activeOnly: true, enabled: showDelivery });
-  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
+  const {
+    run: runLifecycleTransition,
+    pendingOrderId: dismissingConfirmOrderId,
+    onClosed: onLifecycleConfirmClosed,
+  } = useConfirmedActionTransition();
+  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey; cashMessage?: string } | null>(null);
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
   const [completePinOrder, setCompletePinOrder] = useState<Order | null>(null);
@@ -534,18 +541,19 @@ export default function HomeScreen() {
     const { orderId, key } = lifecycle;
     const overlay: ActionLoadingKind =
       key === 'pickUp' ? 'pick_up' : key === 'startTransit' ? 'start_transit' : 'out_for_delivery';
-    setLifecycle(null);
-    setLoadingOverlayKind(overlay);
-    setActionBusyOrderId(orderId);
-    try {
-      await runLifecycleAction(orderId, key);
-    } catch (e: unknown) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
-    } finally {
-      setActionBusyOrderId(null);
-      setLoadingOverlayKind(null);
-    }
-  }, [lifecycle, runLifecycleAction, t]);
+    await runLifecycleTransition(orderId, () => setLifecycle(null), async () => {
+      setLoadingOverlayKind(overlay);
+      setActionBusyOrderId(orderId);
+      try {
+        await runLifecycleAction(orderId, key);
+      } catch (e: unknown) {
+        Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+      } finally {
+        setActionBusyOrderId(null);
+        setLoadingOverlayKind(null);
+      }
+    });
+  }, [lifecycle, runLifecycleTransition, runLifecycleAction, t]);
 
   const closeCompletePinDialog = useCallback(() => {
     setCompletePinOrder(null);
@@ -656,7 +664,13 @@ export default function HomeScreen() {
       });
       switch (action) {
         case 'pickUp':
-          setLifecycle({ orderId: order.id, key: 'pickUp' });
+          setLifecycle({
+            orderId: order.id,
+            key: 'pickUp',
+            ...(isCashAtDeliveryOrder(order as unknown as CashAtDeliveryOrderLike)
+              ? { cashMessage: cashPickupCopy(order as unknown as CashAtDeliveryOrderLike, i18n.language).confirmation }
+              : {}),
+          });
           return;
         case 'startTransit':
           setLifecycle({ orderId: order.id, key: 'startTransit' });
@@ -674,7 +688,7 @@ export default function HomeScreen() {
           goToOrderDetail(order.id);
       }
     },
-    [goToOrderDetail, startCompleteDelivery]
+    [goToOrderDetail, i18n.language, startCompleteDelivery]
   );
 
   const goToAvailableOrders = useCallback(() => {
@@ -905,10 +919,16 @@ export default function HomeScreen() {
                 prominent
                 testID={`home-active-card-${order.id}`}
                 style={activeOrders.length > 1 ? styles.carouselCard : styles.carouselCardSingle}
-                primaryActionLabel={statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details')}
+                primaryActionLabel={
+                  order.payment_method === 'cash_at_delivery' && order.current_status === 'out_for_delivery'
+                    ? i18n.language?.toLowerCase().startsWith('en')
+                      ? 'Confirm cash received'
+                      : 'Confirmer l’encaissement'
+                    : statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details')
+                }
                 onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
                 onViewDetails={() => goToOrderDetail(order.id)}
-                isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}
+                isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId ?? dismissingConfirmOrderId, lifecycle?.orderId)}
               />
             )}
           />
@@ -1189,6 +1209,7 @@ export default function HomeScreen() {
       {claim.dialogs}
       <ConfirmActionDialog
         visible={lifecycle != null}
+        onClosed={onLifecycleConfirmClosed}
         title={
           lifecycle
             ? t(
@@ -1198,7 +1219,9 @@ export default function HomeScreen() {
             : ''
         }
         message={
-          lifecycle
+          lifecycle?.cashMessage
+            ? lifecycle.cashMessage
+            : lifecycle
             ? t(
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageKey,
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageDef
@@ -1236,8 +1259,9 @@ export default function HomeScreen() {
       />
       <ActionLoadingDialog
         visible={
-          loadingOverlayKind != null ||
-          (actionBusyOrderId !== null && !completePinVisible && requestPayOrder === null)
+          dismissingConfirmOrderId == null &&
+          (loadingOverlayKind != null ||
+            (actionBusyOrderId !== null && !completePinVisible && requestPayOrder === null))
         }
         action={loadingOverlayKind ?? 'generic_update'}
         message={undefined}

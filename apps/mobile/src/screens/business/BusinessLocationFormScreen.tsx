@@ -366,6 +366,7 @@ export default function BusinessLocationFormScreen({ route, navigation }: Props)
 
         {step === 'commissionModel' ? (
           <CommissionModelSetupStep
+            countryCode={locationCountry}
             value={form.commissionPricingMode}
             onChange={form.setCommissionPricingMode}
             isRestaurant={form.isRestaurant === true}

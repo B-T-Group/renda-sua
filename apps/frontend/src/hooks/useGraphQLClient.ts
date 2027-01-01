@@ -87,7 +87,7 @@ export const useGraphQLClient = () => {
         });
       } catch (error) {
         console.error('Error getting authenticated client:', error);
-        await logout();
+        await logout({ reason: 'expired' });
         return null;
       }
     }, [isAuthenticated, getAccessToken, logout]);

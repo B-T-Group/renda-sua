@@ -104,6 +104,7 @@ import AnonymousBuyNowDialog from '../dialogs/AnonymousBuyNowDialog';
 import VariantSelector from '../common/VariantSelector';
 import { RestockAlertPdpSection } from '../common/RestockAlertPdpSection';
 import { useRestockAlertsEnabled } from '../../hooks/useRestockAlerts';
+import { canonicalAppOrigin } from '../../utils/siteHosts';
 import SEOHead from '../seo/SEOHead';
 import { buildInventoryItemSeoShareUrl } from '../../utils/buildInventoryItemSeoShareUrl';
 import {
@@ -136,11 +137,6 @@ const formatCurrency = (amount: number, currency = 'USD') => {
 };
 
 const SEO_DESC_MAX = 160;
-
-function clientOrigin(): string {
-  if (typeof window === 'undefined') return 'https://rendasua.com';
-  return window.location.origin;
-}
 
 function toAbsoluteUrl(origin: string, url: string | null | undefined): string | null {
   const u = url?.trim();
@@ -806,8 +802,7 @@ export default function ItemDetailPage() {
 
   const itemDetailSeo = React.useMemo(() => {
     if (!id) return null;
-    const origin = clientOrigin();
-    const canonical = `${origin}/items/${id}`;
+    const canonical = `${canonicalAppOrigin()}/items/${id}`;
     const defaultOg = 'https://rendasua.com/og-image.jpg';
 
     if (loading) {

@@ -3,6 +3,7 @@ export type AgentOrderPrimaryCtaId =
   | 'pickUp'
   | 'outForDelivery'
   | 'requestPayment'
+  | 'confirmCashCollected'
   | 'markDelivered'
   | 'clientCouldNotConfirm';
 
@@ -11,6 +12,7 @@ export type AgentOrderPrimaryCtaInput = {
   assignedAgentId?: string | null;
   agentSuspended?: boolean;
   needsPayAtDeliveryActions?: boolean;
+  cashAtDelivery?: boolean;
   /** GET /delivery-confirmation — fallback CTA only when this is true. */
   canSubmitFallback?: boolean;
 };
@@ -26,6 +28,12 @@ export function resolveAgentOrderPrimaryCta(
   if (status === 'assigned_to_agent') return 'pickUp';
   // POST /orders/out_for_delivery accepts picked_up and in_transit (start_transit is optional).
   if (status === 'picked_up' || status === 'in_transit') return 'outForDelivery';
+  if (
+    input.cashAtDelivery &&
+    (status === 'out_for_delivery' || status === 'awaiting_client_confirmation')
+  ) {
+    return 'confirmCashCollected';
+  }
   if (status === 'out_for_delivery') {
     return input.needsPayAtDeliveryActions ? 'requestPayment' : 'markDelivered';
   }

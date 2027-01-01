@@ -23,7 +23,7 @@ const getDevelopmentEnvironment = () => {
     isLocal: false,
     apiUrl:
       process.env.REACT_APP_API_URL || 'https://dev.api.rendasua.com/api',
-    webAppOrigin: 'https://dev.rendasua.com',
+    webAppOrigin: 'https://dev-app.rendasua.com',
     googleMapsBrowserApiKey:
       process.env.REACT_APP_GOOGLE_MAPS_API_KEY ||
       'AIzaSyDpI80RcSNpjLNybedvZ62QFyV4485tiyI',

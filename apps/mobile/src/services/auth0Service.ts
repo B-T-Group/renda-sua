@@ -1,3 +1,4 @@
+import Auth0DirectService from './auth0DirectService';
 /**
  * Service Auth0 pour l'application mobile BT Groupe
  * Utilise expo-auth-session pour l'authentification
@@ -213,7 +214,7 @@ export class Auth0Service {
           tokenRequestBody(
             {
               grant_type: 'refresh_token',
-              client_id: AUTH0_CLIENT_ID,
+              client_id: await Auth0DirectService.getRefreshClientId(),
               refresh_token: refreshToken,
             },
             await readLoginActivePersona()

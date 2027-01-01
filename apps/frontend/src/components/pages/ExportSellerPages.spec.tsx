@@ -100,7 +100,7 @@ describe('ExportSellersPage', () => {
     expect(screen.getByTestId('export-sellers-context').textContent).toBe('From Canada · 1 sellers');
     expect(screen.getByTestId('export-sellers-search')).toBeTruthy();
     expect(screen.getByTestId('export-seller-row').getAttribute('href')).toBe('/exports/ca/sellers/loc-1');
-    expect(lastSeo().canonical).toBe('https://rendasua.com/exports/ca/sellers');
+    expect(lastSeo().canonical).toBe('https://app.rendasua.com/exports/ca/sellers');
     expect(lastSeo().noindex).toBe(false);
     expect(mockTrack).toHaveBeenCalledWith('exports_sellers_list_viewed', { total: 1 });
   });
@@ -131,7 +131,7 @@ describe('ExportSellerPage', () => {
     expect(screen.getByText('5 export items')).toBeTruthy();
     expect(screen.getByTestId('export-seller-search')).toBeTruthy();
     expect(screen.getByTestId('card').textContent).toBe('Maple syrup|public_export_catalog');
-    expect(lastSeo().canonical).toBe('https://rendasua.com/exports/ca/sellers/loc-1');
+    expect(lastSeo().canonical).toBe('https://app.rendasua.com/exports/ca/sellers/loc-1');
     expect(lastSeo().noindex).toBe(false);
     expect((lastSeo().structuredData?.about as { name: string }).name).toBe('Maple Ridge Foods');
     expect(mockTrack).toHaveBeenCalledWith('exports_seller_page_viewed', { location_id: 'loc-1', item_count: 5 });
@@ -141,7 +141,7 @@ describe('ExportSellerPage', () => {
     renderAt('/exports/sellers/loc-1');
     expect(mockItems).toHaveBeenCalledWith(expect.not.objectContaining({ origin_country: expect.anything() }));
     expect(screen.getByTestId('card').textContent).toBe('Maple syrup|in-app');
-    expect(lastSeo().canonical).toBe('https://rendasua.com/exports/ca/sellers/loc-1');
+    expect(lastSeo().canonical).toBe('https://app.rendasua.com/exports/ca/sellers/loc-1');
     expect(lastSeo().noindex).toBe(true);
   });
 

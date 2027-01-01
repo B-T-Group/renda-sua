@@ -37,6 +37,21 @@
       "android": {
         "buildType": "app-bundle"
       }
+    },
+    "testflight-dev": {
+      "extends": "production",
+      "distribution": "store",
+      "channel": "testflight-dev",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_ENV": "dev",
+        "EXPO_PUBLIC_API_URL": "https://dev.api.rendasua.com/api",
+        "EXPO_PUBLIC_HASURA_URL": "https://hasura-dev.rendasua.com/v1/graphql",
+        "EXPO_PUBLIC_AUTH0_DOMAIN": "rendasua.ca.auth0.com",
+        "EXPO_PUBLIC_AUTH0_CLIENT_ID": "KkXPODOPy753EuBeaFttZk148wyMkvJ4",
+        "EXPO_PUBLIC_AUTH0_AUDIENCE": "https://rendasua.ca.auth0.com/api/v2/",
+        "EXPO_PUBLIC_WEB_APP_ORIGIN": "https://dev-app.rendasua.com"
+      }
     }
   },
   "submit": {
@@ -46,6 +61,11 @@
         "track": "internal",
         "releaseStatus": "completed"
       },
+      "ios": {
+        "ascAppId": "6760085423"
+      }
+    },
+    "testflight-dev": {
       "ios": {
         "ascAppId": "6760085423"
       }

@@ -317,7 +317,10 @@ export default function LocationOverview({
                   ? t('business.locations.hub.payAfterOn', 'Customers pay after you confirm')
                   : location.allow_cash_at_pickup === false
                     ? t('business.locations.hub.payAtOrder', 'Customers pay when they order')
-                    : t('business.locations.cashAtPickup.onSummary', 'Online payment & Cash at Pickup')
+                    : t(
+                        'business.locations.cashAtPickup.mobileMoneyOnSummary',
+                        'Mobile Money payment & Cash at Pickup'
+                      )
           }
           onClick={() => go('customer-pay')}
         />

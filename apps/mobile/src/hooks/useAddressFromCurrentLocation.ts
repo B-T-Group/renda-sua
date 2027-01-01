@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import * as Location from 'expo-location';
 import { requestForegroundPermission } from '../utils/agentLocationPermissionFlow';
-import { reverseGeocode } from '../services/googleMapsApi';
+import { reverseGeocode, reverseGeocodePublic } from '../services/googleMapsApi';
 import { alignGeocodeToCscFields } from '../utils/addressRegionMatch';
 import type { DeliveryAddressFormValue } from '../components/forms/DeliveryAddressForm';
 
@@ -25,7 +25,7 @@ const EMPTY: DeliveryAddressFormValue = {
   country: '',
 };
 
-export function useAddressFromCurrentLocation(): AddressFromLocationResult {
+export function useAddressFromCurrentLocation(anonymous = false): AddressFromLocationResult {
   const [status, setStatus] = useState<AddressFromLocationStatus>('idle');
   const [detectedValue, setDetectedValue] = useState<DeliveryAddressFormValue | null>(null);
 
@@ -33,7 +33,13 @@ export function useAddressFromCurrentLocation(): AddressFromLocationResult {
     setStatus('detecting');
     setDetectedValue(null);
 
-    const granted = await requestForegroundPermission();
+    let granted: boolean;
+    try {
+      granted = await requestForegroundPermission();
+    } catch {
+      setStatus('failed');
+      return { value: null, status: 'failed' };
+    }
     if (!granted) {
       setStatus('denied');
       return { value: null, status: 'denied' };
@@ -55,7 +61,9 @@ export function useAddressFromCurrentLocation(): AddressFromLocationResult {
 
     let geocoded = null;
     try {
-      geocoded = await reverseGeocode(coords.latitude, coords.longitude);
+      geocoded = anonymous
+        ? await reverseGeocodePublic(coords.latitude, coords.longitude)
+        : await reverseGeocode(coords.latitude, coords.longitude);
     } catch {
       setStatus('failed');
       return { value: null, status: 'failed' };
@@ -66,7 +74,16 @@ export function useAddressFromCurrentLocation(): AddressFromLocationResult {
       return { value: null, status: 'failed' };
     }
 
-    const aligned = await alignGeocodeToCscFields(geocoded);
+    let aligned: { country: string; state: string; city: string };
+    try {
+      aligned = await alignGeocodeToCscFields(geocoded);
+    } catch {
+      aligned = {
+        country: geocoded.country_code || '',
+        state: geocoded.state || '',
+        city: geocoded.city || '',
+      };
+    }
     const value: DeliveryAddressFormValue = {
       ...EMPTY,
       address_line_1: geocoded.address_line_1 || geocoded.formatted_address || '',
@@ -81,7 +98,7 @@ export function useAddressFromCurrentLocation(): AddressFromLocationResult {
     setDetectedValue(value);
     setStatus('success');
     return { value, status: 'success' };
-  }, []);
+  }, [anonymous]);
 
   const reset = useCallback(() => {
     setStatus('idle');

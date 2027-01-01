@@ -62,6 +62,11 @@
   "guardedAllowlist": {
     "@react-native-community/netinfo": "src/utils/safeNetInfo.ts",
     "react-native-fbsdk-next": "src/utils/safeFacebookSdk.ts",
-    "expo-camera": "src/utils/safeCamera.ts"
+    "expo-camera": "src/utils/safeCamera.ts",
+    "@react-native-google-signin/google-signin": "src/services/socialAuthService.ts",
+    "expo-apple-authentication": "src/services/socialAuthService.ts",
+    "expo-image-manipulator": "src/utils/photoQualityCheck.ts",
+    "expo-print": "src/utils/posterPdfExport.ts",
+    "expo-sharing": "src/utils/posterPdfExport.ts"
   }
 }

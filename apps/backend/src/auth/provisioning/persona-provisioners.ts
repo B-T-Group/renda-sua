@@ -240,6 +240,11 @@ function buildBusinessFragment(
         'hours_confirmed: $bl_hours_confirmed'
       );
     }
+    if (store.store_setup_completed !== undefined) {
+      varDecls.push('$bl_store_setup_completed: Boolean!');
+      vars.bl_store_setup_completed = store.store_setup_completed;
+      locationFields.push('store_setup_completed: $bl_store_setup_completed');
+    }
     locationFields.push(`address: {
           data: {
             address_line_1: $addr_line1,

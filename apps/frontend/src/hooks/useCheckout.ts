@@ -1,3 +1,5 @@
+import i18n from 'i18next';
+import { isPhoneRequiredError, localizedPurchasePhoneMessage } from '../utils/checkoutPhoneError';
 import { preflightBlockerText, translateCheckoutBlocker } from '../utils/checkoutBlockerText';
 import { useSnackbar } from 'notistack';
 import { useCallback, useState } from 'react';
@@ -33,7 +35,7 @@ interface CreateOrderRequest {
   requires_fast_delivery?: boolean;
   discount_code?: string;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
-  payment_method?: 'online' | 'cash_at_pickup';
+  payment_method?: 'online' | 'cash_at_pickup' | 'cash_at_delivery';
   eat_in?: boolean;
   delivery_window?: {
     slot_id: string;
@@ -76,6 +78,7 @@ interface OrderResult {
   payment_method?: string;
   /** Resolved by the create call (authoritative; the preflight may be stale). */
   pay_after_merchant_confirm?: boolean;
+  pay_after_agent_assigned?: boolean;
 }
 
 function buildMetaPixelPurchaseFromCart(
@@ -125,6 +128,9 @@ export function parseCheckoutApiError(
   t: (key: string, defaultValue: string) => string
 ): string {
   const data = err?.response?.data;
+  if (isPhoneRequiredError(err)) {
+    return localizedPurchasePhoneMessage(i18n.language, t);
+  }
   if (data?.error !== 'MIXED_COMMISSION_PRICING_MODES') {
     const localized = translateCheckoutBlocker(
       data?.blockerCode || data?.error,
@@ -189,7 +195,7 @@ export const useCheckout = () => {
       mobilePaymentPhoneId?: string,
       eatIn?: boolean,
       alcoholAgeConfirmed?: boolean,
-      paymentMethod?: 'online' | 'cash_at_pickup'
+      paymentMethod?: 'online' | 'cash_at_pickup' | 'cash_at_delivery'
     ): Promise<OrderResult[]> => {
       if (!apiClient) {
         throw new Error('API client not available');

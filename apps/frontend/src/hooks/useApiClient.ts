@@ -1,4 +1,7 @@
+import i18n from 'i18next';
+import { translateCashAtDeliveryError, translateEmbeddedCashAtDeliveryErrors } from '../utils/cashAtDeliveryErrors';
 import { applyBuyerPrices } from '../utils/buyerPrices';
+import { dispatchPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useCallback, useMemo } from 'react';
 import { environment } from '../config/environment';
@@ -99,6 +102,25 @@ function shouldSkipGlobalLoadingForUrl(url: string | undefined): boolean {
   return false;
 }
 
+// Compatibility with API deployments that returned 401 for authorization errors.
+const LEGACY_AUTHORIZATION_DENIALS = new Set([
+  'Access denied. Required privileges missing.',
+  'Access denied. Admin privileges required.',
+  'Persona is not enabled for this account',
+  'Active persona does not match an enabled profile for this account',
+  'JWT default role is not in allowed roles',
+  'No persona profiles found for this user',
+]);
+
+function responseErrorMessage(error: AxiosError): string | undefined {
+  const data = error.response?.data;
+  if (data && typeof data === 'object' && 'message' in data) {
+    const message = (data as { message?: unknown }).message;
+    return typeof message === 'string' ? message : undefined;
+  }
+  return undefined;
+}
+
 export const useApiClient = (): AxiosInstance => {
   const { isAuthenticated, getAccessToken, logout } = useSessionAuth();
 
@@ -118,7 +140,7 @@ export const useApiClient = (): AxiosInstance => {
       return await getAccessToken();
     } catch (error) {
       console.error('Token refresh failed, logging out:', error);
-      await logout();
+      await logout({ reason: 'expired' });
       throw error;
     }
   }, [refreshToken, getAccessToken, logout]);
@@ -167,6 +189,11 @@ export const useApiClient = (): AxiosInstance => {
         }
         // Clients see the buyer price (see utils/buyerPrices.ts).
         applyBuyerPrices(response.data);
+        response.data = translateEmbeddedCashAtDeliveryErrors(
+          response.config?.url,
+          response.data,
+          i18n.language
+        );
         return response;
       },
       async (error: AxiosError) => {
@@ -175,15 +202,50 @@ export const useApiClient = (): AxiosInstance => {
           hideLoading();
         }
 
+        const phoneRequired = error.response?.data as
+          | { code?: string; action?: string }
+          | undefined;
+        if (
+          error.response?.status === 403 &&
+          phoneRequired?.code === 'PHONE_NUMBER_REQUIRED'
+        ) {
+          dispatchPhoneNumberRequired(phoneRequired.action);
+        }
+
+        const status = error.response?.status;
+        const message = responseErrorMessage(error);
+        // A missing persona or permission is not an invalid session.
+        if (
+          status === 401 &&
+          isAuthenticated &&
+          message !== undefined &&
+          LEGACY_AUTHORIZATION_DENIALS.has(message)
+        ) {
+          return Promise.reject(error);
+        }
+        // A stale token may gain its persona role after one refresh.
+        const missingPersonaRole =
+          (status === 401 || status === 403) &&
+          message === 'Missing or invalid x-hasura-default-role in JWT';
+
         // Handle 401 Unauthorized errors (only for authenticated users)
-        if (error.response?.status === 401 && isAuthenticated) {
+        if ((status === 401 || missingPersonaRole) && isAuthenticated) {
+          const originalRequest = error.config as (typeof error.config & { _retriedAfterRefresh?: boolean }) | undefined;
+          if (originalRequest?._retriedAfterRefresh) {
+            if (missingPersonaRole) {
+              return Promise.reject(error);
+            }
+            console.error('Request still unauthorized after one token refresh');
+            await logout({ reason: 'expired' });
+            return Promise.reject(error);
+          }
           console.log('Token expired, attempting refresh...');
           try {
             const newToken = await handleTokenRefresh();
 
-            // Retry the original request with new token
-            const originalRequest = error.config;
+            // Retry the original request once with the refreshed token.
             if (originalRequest && newToken) {
+              originalRequest._retriedAfterRefresh = true;
               originalRequest.headers.Authorization = `Bearer ${newToken}`;
               applyActiveContextHeaders(originalRequest.headers, newToken);
               return instance.request(originalRequest);
@@ -193,6 +255,15 @@ export const useApiClient = (): AxiosInstance => {
             // Don't redirect here as handleTokenRefresh already handles it
             throw refreshError;
           }
+        }
+
+        const cashError = translateCashAtDeliveryError(error.response?.data, i18n.language);
+        if (cashError && error.response) {
+          error.response.data = {
+            ...(error.response.data as Record<string, unknown>),
+            message: cashError,
+          };
+          error.message = cashError;
         }
 
         return Promise.reject(error);
@@ -207,7 +278,9 @@ export const useApiClient = (): AxiosInstance => {
     handleTokenRefresh,
     getValidToken,
     getAccessToken,
+    logout,
   ]);
 
   return apiClient;
 };
+

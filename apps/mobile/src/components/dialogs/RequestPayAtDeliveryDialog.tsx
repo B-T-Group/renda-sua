@@ -8,6 +8,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { Order } from '../../types/agent';
 import { getDeviceDefaultCountryCode } from '../../utils/deviceDefaultCountry';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
+import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder } from '../../utils/cashAtDelivery';
 import { e164ToCountryAndNational, nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { resolveAmountDueAfterDeposit } from '../../utils/depositResume';
 import { formatMoney } from '../../utils/money';
@@ -28,7 +29,7 @@ export function RequestPayAtDeliveryDialog({
   onSendRequest,
   submitting,
 }: RequestPayAtDeliveryDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const [useDifferentPhone, setUseDifferentPhone] = useState(false);
   const [countryIso, setCountryIso] = useState<CountryCode>(() => getDeviceDefaultCountryCode());
@@ -60,7 +61,12 @@ export function RequestPayAtDeliveryDialog({
     }
   }, [visible, order?.id, order?.client?.user?.phone_number]);
 
-  const eligible = order ? orderNeedsPayAtDeliveryAgentActions(order) : false;
+  const cashDelivery = isCashAtDeliveryOrder(order);
+  const eligible = order
+    ? cashDelivery
+      ? canRequestCashDeliveryMobileMoney(order)
+      : orderNeedsPayAtDeliveryAgentActions(order)
+    : false;
   const clientPhone = order?.client?.user?.phone_number?.trim() ?? '';
   const depositPaid =
     !!order && (order.deposit_amount ?? 0) > 0 && order.deposit_status === 'paid';
@@ -101,7 +107,9 @@ export function RequestPayAtDeliveryDialog({
           ) : (
             <>
               <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginBottom: 12 }}>
-                {showRemainder
+                {cashDelivery
+                  ? cashCollectionCopy(order, i18n?.language).mobileMoneyHelp
+                  : showRemainder
                   ? t('agent.orders.payAtDelivery.requestHelpRemainder', {
                       defaultValue:
                         'The client already paid a deposit of {{deposit}}. Request the remaining {{amount}}.',

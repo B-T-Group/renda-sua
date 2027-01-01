@@ -209,7 +209,7 @@ describe('public item link (/items/:id/seo)', () => {
     });
     await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
-      `https://rendasua.com/items/${ITEM_ID}/seo`
+      `https://app.rendasua.com/items/${ITEM_ID}/seo`
     );
     expect(mockNav.dispatch).not.toHaveBeenCalled();
     expect(mockStore.persona.selectPersona).not.toHaveBeenCalled();
@@ -240,7 +240,7 @@ describe('public item link (/items/:id/seo)', () => {
       });
       await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1));
       expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
-        `https://rendasua.com/items/${ITEM_ID}/seo`
+        `https://app.rendasua.com/items/${ITEM_ID}/seo`
       );
       expect(mockNav.dispatch).not.toHaveBeenCalled();
       expect(mockStore.persona.selectPersona).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe('delegation store share link', () => {
     });
     await waitFor(() => expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1));
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
-      `https://rendasua.com/store/${STORE_ID}`
+      `https://app.rendasua.com/store/${STORE_ID}`
     );
     expect(mockNav.dispatch).not.toHaveBeenCalled();
     expect(mockStore.persona.selectPersona).not.toHaveBeenCalled();

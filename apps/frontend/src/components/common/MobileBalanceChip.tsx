@@ -29,6 +29,9 @@ import {
   useUserProfileContext,
 } from '../../contexts/UserProfileContext';
 import WithdrawModal from '../business/WithdrawModal';
+import ManualWithdrawalRequestDialog, {
+  useManualWithdrawalGate,
+} from '../wallet/ManualWithdrawalRequestDialog';
 import PendingWithdrawalsPanel from './PendingWithdrawalsPanel';
 import { formatMoney } from '../../utils/money';
 
@@ -96,6 +99,7 @@ const MobileBalanceChip: React.FC<MobileBalanceChipProps> = ({ inverted }) => {
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false);
+  const manualWithdrawal = useManualWithdrawalGate(isStripeRail);
   const [transactionsDrawerOpen, setTransactionsDrawerOpen] = useState(false);
   const [transactions, setTransactions] = useState<AccountTransaction[]>([]);
   const [transactionsLoading, setTransactionsLoading] = useState(false);
@@ -237,7 +241,9 @@ const MobileBalanceChip: React.FC<MobileBalanceChipProps> = ({ inverted }) => {
 
   const handleWithdrawClick = () => {
     handleClose();
-    setWithdrawModalOpen(true);
+    void manualWithdrawal.resolve(walletAccount?.id, () =>
+      setWithdrawModalOpen(true)
+    );
   };
 
   const handleWithdrawClose = () => setWithdrawModalOpen(false);
@@ -345,7 +351,9 @@ const MobileBalanceChip: React.FC<MobileBalanceChipProps> = ({ inverted }) => {
         <MenuItem onClick={handleViewTransactions} sx={{ py: 1.5 }}>
           {t('accounts.viewTransactions')}
         </MenuItem>
-        {displayAccount && displayAccount.available_balance > 0 && (
+        {displayAccount &&
+          (displayAccount.available_balance > 0 ||
+            (!isStripeRail && displayAccount.withheld_balance > 0)) && (
           <MenuItem
             onClick={handleWithdrawClick}
             disabled={(isStripeRail && !stripeReady) || hasPendingWithdrawals}
@@ -468,6 +476,20 @@ const MobileBalanceChip: React.FC<MobileBalanceChipProps> = ({ inverted }) => {
           </>
         )}
       </Menu>
+
+      {walletAccount && (
+        <ManualWithdrawalRequestDialog
+          open={manualWithdrawal.manualOpen}
+          accountId={walletAccount.id}
+          currency={walletAccount.currency}
+          options={manualWithdrawal.options}
+          onClose={manualWithdrawal.closeManual}
+          onChanged={(message) => {
+            enqueueSnackbar(message, { variant: 'success' });
+            void refetchAccounts();
+          }}
+        />
+      )}
 
       {walletAccount && (
         <WithdrawModal

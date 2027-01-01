@@ -179,7 +179,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
             sm: 0,
           },
           px: { xs: 2, sm: 0 },
-          bgcolor: 'transparent',
+          bgcolor: { xs: '#F2F6FC', sm: 'transparent' },
         }}
       >
         <Stack direction="row" spacing={1.5} alignItems="center">

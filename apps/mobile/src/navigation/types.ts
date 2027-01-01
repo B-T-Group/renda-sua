@@ -149,6 +149,14 @@ export type MobileMoneyAwaitingPaymentParams = {
   currency?: string;
   /** Deposit fail/timeout: return to Place Order or cart checkout. */
   checkoutReturn?: MobileMoneyCheckoutReturn;
+  /** Actual destination returned by the retry endpoint (display only). */
+  phoneMasked?: string;
+  /** Payment started from an order that was confirmed or assigned before payment. */
+  deferredPayment?: boolean;
+  /** Client-initiated doorstep payment for a unified Pay on delivery order. */
+  doorstepPayment?: boolean;
+  /** The client selected a different number for this doorstep payment. */
+  doorstepCustomPhone?: boolean;
 };
 
 /** Guest shell: root stack (tabs + item detail). */
@@ -419,6 +427,7 @@ export type BusinessRootStackParamList = {
     | { transferRequestId?: string; hoursUpdated?: boolean }
     | undefined;
   BusinessLocationDetail: { locationId: string };
+  BusinessLocationSettings: { locationId?: string } | undefined;
   BusinessTeam: undefined;
   BusinessLocationForm: { locationId?: string };
   BusinessLocationSection: { locationId: string; section: string };

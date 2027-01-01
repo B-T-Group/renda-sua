@@ -287,8 +287,8 @@ function initialsFrom(title: string): string {
 
 function webOrigin(apiUrl: string): string {
   return apiUrl.includes('localhost') || apiUrl.includes('dev.api')
-    ? 'https://dev.rendasua.com'
-    : 'https://rendasua.com';
+    ? 'https://dev-app.rendasua.com'
+    : 'https://app.rendasua.com';
 }
 
 export function openAssistantCard(

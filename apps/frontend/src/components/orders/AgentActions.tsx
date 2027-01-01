@@ -38,8 +38,13 @@ import { resolveAgentOrderPrimaryCta } from '../../utils/resolveAgentOrderPrimar
 import { resolveUsesLegacyPin } from '../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../types/deliveryConfirmation';
 import MarkDeliveryAsFailedDialog from '../dialogs/MarkDeliveryAsFailedDialog';
+import { formatCashAmount } from '../../utils/cashAtDelivery';
+import type { DeliveryProblemReimbursement } from '../../utils/deliveryProblem';
 import RequestPayAtDeliveryPaymentDialog from '../dialogs/RequestPayAtDeliveryPaymentDialog';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
+import { isUnpaidPayAfterAgentAssignedOrder } from '../../utils/payAfterConfirm';
+import { useApiClient } from '../../hooks/useApiClient';
+import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
 import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
 import ClaimOrderDialog from './ClaimOrderDialog';
 import { formatMoney } from '../../utils/money';
@@ -62,7 +67,11 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   onShowNotification,
   mobileView = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const apiClient = useApiClient();
+  const [showCashCollectionDialog, setShowCashCollectionDialog] = useState(false);
+  const cashDelivery = isCashAtDeliveryOrder(order);
+  const cashCopy = cashCollectionCopy(order as unknown as CashAtDeliveryOrderLike, i18n?.language);
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
   const { phones: momoPhones } = useMobilePaymentPhones(true);
@@ -104,6 +113,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     assignedAgentId: order.assigned_agent_id,
     agentSuspended: profile?.agent?.status === 'suspended',
     needsPayAtDeliveryActions: orderNeedsPayAtDeliveryAgentActions(order),
+    cashAtDelivery: cashDelivery,
     canSubmitFallback: confirmState?.canSubmitFallback === true,
   });
   const [claimHoldAmount, setClaimHoldAmount] = useState(
@@ -481,35 +491,6 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     setConfirmationOpen(true);
   };
 
-  const handleInitiatePayAtDeliveryPayment = async () => {
-    if (actionInFlightRef.current) return;
-    actionInFlightRef.current = true;
-    setLoading(true);
-    try {
-      await backendOrders.initiatePayAtDeliveryPayment(order.id);
-      onShowNotification?.(
-        t(
-          'orderActions.payAtDeliveryPaymentInitiated',
-          'Payment request sent to the client'
-        ),
-        'success'
-      );
-      onActionComplete?.();
-    } catch (error: any) {
-      onShowNotification?.(
-        error?.message ||
-          t(
-            'orderActions.payAtDeliveryPaymentFailed',
-            'Failed to initiate payment'
-          ),
-        'error'
-      );
-    } finally {
-      setLoading(false);
-      actionInFlightRef.current = false;
-    }
-  };
-
   const handleSubmitCashException = async () => {
     if (actionInFlightRef.current) return;
     actionInFlightRef.current = true;
@@ -578,13 +559,15 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     notes?: string
   ) => {
     if (!profile?.id) {
-      onShowNotification?.(
-        t('messages.agentProfileNotFound', 'Agent profile not found'),
-        'error'
+      throw new Error(
+        String(t('messages.agentProfileNotFound', 'Agent profile not found'))
       );
-      return;
     }
-
+    if (actionInFlightRef.current) {
+      throw new Error(String(t('agentDeliveryProblem.submitError')));
+    }
+    let failure: unknown = null;
+    let reimbursement: DeliveryProblemReimbursement | undefined;
     await runExclusiveAction(async () => {
       setLoading(true);
       try {
@@ -592,24 +575,75 @@ const AgentActions: React.FC<AgentActionsProps> = ({
           order.id,
           'failed',
           notes,
-          failureReasonId
+          failureReasonId,
+          (value) => {
+            reimbursement = value;
+          }
         );
+        if (!reimbursement) setShowFailDeliveryDialog(false);
         onShowNotification?.(
-          t(
-            'messages.orderStatusUpdated',
-            'Order marked as failed successfully'
-          ),
+          reimbursement
+            ? String(
+                t(
+                reimbursement.status === 'approved'
+                  ? 'agentDeliveryProblem.approvedCredited'
+                  : reimbursement.status === 'rejected'
+                    ? 'agentDeliveryProblem.rejectedResult'
+                    : 'agentDeliveryProblem.reimbursed', {
+                  amount: formatCashAmount(
+                    reimbursement.amount,
+                    reimbursement.currency,
+                    i18n?.language?.startsWith('fr') ?? false
+                  ),
+                })
+              )
+            : String(
+                t(
+                  'messages.orderStatusUpdated',
+                  'Order marked as failed successfully'
+                )
+              ),
           'success'
         );
-        setShowFailDeliveryDialog(false);
+        onActionComplete?.();
+      } catch (error: unknown) {
+        failure = error;
+      } finally {
+        setLoading(false);
+      }
+    });
+    if (failure) throw failure;
+    return reimbursement;
+  };
+
+  const handleCancelStatusUpdate = () => {
+    setConfirmationOpen(false);
+    setPendingAction(null);
+  };
+
+  const openCashCollectionDialog = () => {
+    if (!cashCopy.known) {
+      onShowNotification?.(cashCopy.missingAmount, 'error');
+      return;
+    }
+    setShowCashCollectionDialog(true);
+  };
+
+  const confirmCashCollection = async () => {
+    if (!cashDelivery || !cashCopy.known || !apiClient) return;
+    await runExclusiveAction(async () => {
+      setLoading(true);
+      try {
+        await apiClient.post('/orders/' + order.id + '/cash-delivery/collect-and-complete', {});
+        setShowCashCollectionDialog(false);
+        onShowNotification?.(cashCopy.success, 'success');
         onActionComplete?.();
       } catch (error: any) {
+        setShowCashCollectionDialog(false);
         onShowNotification?.(
-          error.message ||
-            t(
-              'messages.orderStatusUpdateError',
-              'Failed to mark delivery as failed'
-            ),
+          (typeof error?.response?.data?.message === 'string' && error.response.data.message) ||
+            error?.message ||
+            cashCopy.error,
           'error'
         );
       } finally {
@@ -618,12 +652,11 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     });
   };
 
-  const handleCancelStatusUpdate = () => {
-    setConfirmationOpen(false);
-    setPendingAction(null);
-  };
-
   const handleMarkDelivered = async () => {
+    if (cashDelivery) {
+      openCashCollectionDialog();
+      return;
+    }
     if (actionInFlightRef.current) return;
     actionInFlightRef.current = true;
     setLoading(true);
@@ -651,6 +684,11 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   };
 
   const handleFallbackSubmit = async (photos: DeliveryProofPhotoInput[]) => {
+    if (cashDelivery) {
+      setShowFallbackDialog(false);
+      openCashCollectionDialog();
+      return;
+    }
     if (photos.length < 1) return;
     setLoading(true);
     setFallbackError(null);
@@ -703,12 +741,16 @@ const AgentActions: React.FC<AgentActionsProps> = ({
         });
         break;
 
-      case 'assigned_to_agent':
+      case 'assigned_to_agent': {
+        const waitingForClientPay = isUnpaidPayAfterAgentAssignedOrder(order);
         actions.push({
-          label: t('orderActions.pickUp', 'Pick Up'),
+          label: waitingForClientPay
+            ? t('orderActions.waitingForClientPayment', 'Waiting for client payment')
+            : t('orderActions.pickUp', 'Pick Up'),
           action: handlePickUp,
           color: 'success' as const,
           icon: <CheckCircle />,
+          disabled: waitingForClientPay,
         });
         actions.push({
           label: t('orderActions.dropOrder', 'Drop Order'),
@@ -717,6 +759,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
           icon: <Cancel />,
         });
         break;
+      }
 
       case 'picked_up':
         // Only show "Mark as In Transit" if feature flag is enabled
@@ -752,7 +795,24 @@ const AgentActions: React.FC<AgentActionsProps> = ({
         break;
 
       case 'out_for_delivery':
-        if (orderNeedsPayAtDeliveryAgentActions(order)) {
+        if (cashDelivery) {
+          actions.push({
+            label: cashCopy.button,
+            action: openCashCollectionDialog,
+            color: 'success' as const,
+            icon: <CheckCircle />,
+            isCashCollection: true,
+          });
+          if (canRequestCashDeliveryMobileMoney(order)) {
+            actions.push({
+              label: cashCopy.mobileMoneyButton,
+              action: () => setShowRequestPaymentDialog(true),
+              color: 'success' as const,
+              icon: <CheckCircle />,
+              isSecondaryCashDelivery: true,
+            });
+          }
+        } else if (orderNeedsPayAtDeliveryAgentActions(order)) {
           actions.push({
             label: t('orderActions.requestPayment', 'Request payment'),
             action: () => setShowRequestPaymentDialog(true),
@@ -775,16 +835,30 @@ const AgentActions: React.FC<AgentActionsProps> = ({
             icon: <CheckCircle />,
           });
         }
-        actions.push({
-          label: t('orderActions.markAsFailed', 'Mark as Failed'),
-          action: () => handleStatusUpdate('failed'),
-          color: 'error' as const,
-          icon: <Cancel />,
-        });
+        if (
+          order.payment_method !== 'cash_at_delivery' ||
+          order.payment_status !== 'paid'
+        ) {
+          actions.push({
+            label: t('agentDeliveryProblem.action', 'Report a problem'),
+            action: () => handleStatusUpdate('failed'),
+            color: 'inherit' as const,
+            icon: null,
+            isReportProblem: true,
+          });
+        }
         break;
 
       case 'awaiting_client_confirmation':
-        if (primaryCta === 'clientCouldNotConfirm') {
+        if (cashDelivery) {
+          actions.push({
+            label: cashCopy.button,
+            action: openCashCollectionDialog,
+            color: 'success' as const,
+            icon: <CheckCircle />,
+            isCashCollection: true,
+          });
+        } else if (primaryCta === 'clientCouldNotConfirm') {
           actions.push({
             label: t('orders.clientConfirm.agentFallbackCta', "Client couldn't confirm"),
             action: () => {
@@ -808,7 +882,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   const availableActions = getAvailableActions();
 
   const showWaiting =
-    order.current_status === 'awaiting_client_confirmation' ||
+    (!cashDelivery && order.current_status === 'awaiting_client_confirmation') ||
     order.current_status === 'pending_auto_complete';
   const payAtDeliveryPaid =
     order.payment_timing === 'pay_at_delivery' &&
@@ -841,14 +915,20 @@ const AgentActions: React.FC<AgentActionsProps> = ({
             <Button
               key={index}
               type="button"
-              variant={mobileView ? 'contained' : isClaimAction ? 'contained' : 'outlined'}
+              variant={(action as any).isReportProblem ? 'text' : (action as any).isSecondaryCashDelivery ? 'outlined' : mobileView ? 'contained' : isClaimAction || (action as any).isCashCollection ? 'contained' : 'outlined'}
               color={action.color}
               onClick={action.action}
               disabled={loading || action.disabled}
-              startIcon={loading ? <CircularProgress size={16} /> : action.icon}
+              startIcon={(action as any).isReportProblem ? undefined : loading ? <CircularProgress size={16} /> : action.icon}
               size={mobileView ? 'large' : isClaimAction ? 'large' : 'medium'}
               fullWidth={mobileView}
-              sx={{
+              sx={(action as any).isReportProblem ? {
+                flexBasis: '100%',
+                alignSelf: 'center',
+                color: 'text.secondary',
+                textTransform: 'none',
+                boxShadow: 'none',
+              } : {
                 minWidth: mobileView ? 'auto' : isClaimAction ? 180 : 120,
                 fontSize: mobileView
                   ? '0.9rem'
@@ -904,6 +984,22 @@ const AgentActions: React.FC<AgentActionsProps> = ({
         loading={loading}
         error={claimError}
       />
+
+      {cashDelivery ? (
+        <ConfirmationModal
+          open={showCashCollectionDialog}
+          title={cashCopy.title}
+          message={cashCopy.question}
+          confirmText={cashCopy.confirm}
+          cancelText={cashCopy.cancel}
+          confirmColor="success"
+          loading={loading}
+          onConfirm={() => void confirmCashCollection()}
+          onCancel={() => {
+            if (!actionInFlightRef.current) setShowCashCollectionDialog(false);
+          }}
+        />
+      ) : null}
 
       <ConfirmationModal
         open={showClaimConfirmation}

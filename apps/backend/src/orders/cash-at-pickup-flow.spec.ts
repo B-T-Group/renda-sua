@@ -5,6 +5,7 @@ jest.mock('../notifications/notifications.service', () => ({
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import { BusinessVerificationService } from '../business-verification/business-verification.service';
 import { OrdersService } from './orders.service';
+import { CashAtPickupService } from './cash-at-pickup.service';
 
 describe('Cash at Pickup end-to-end backend flows', () => {
   describe('PaymentRoutingService.hasActiveOnlinePaymentRail', () => {
@@ -270,6 +271,8 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       hasActiveOnlineRail?: boolean;
       allowCashAtPickup?: boolean;
       maxCashOrderAmount?: number | null;
+      noPhone?: boolean;
+      strikes?: Array<{ id: string; created_at: string }>;
       standing?: {
         eligible: boolean;
         blockerCode: string | null;
@@ -340,6 +343,13 @@ describe('Cash at Pickup end-to-end backend flows', () => {
           if (q.includes('StripeCountries')) {
             return Promise.resolve({ supported_payment_systems: [{ country: 'CA' }] });
           }
+          if (q.includes('GetBuyerCashStanding')) {
+            return Promise.resolve({
+              client_cash_pickup_strikes: opts.strikes ?? [],
+              open_orders: { aggregate: { count: 0 } },
+              completed_orders: { aggregate: { count: 0 } },
+            });
+          }
           return Promise.resolve({ application_configurations: [] });
         }),
         getAccount: jest.fn().mockResolvedValue({ available_balance: 0 }),
@@ -347,8 +357,8 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       const hasuraUser = {
         getUser: jest.fn().mockResolvedValue({
           id: 'buyer-1',
-          phone_number: '+237670000000',
-          phone_number_verified: true,
+          phone_number: opts.noPhone ? null : '+237670000000',
+          phone_number_verified: !opts.noPhone,
           client: { id: 'client-1' },
         }),
       };
@@ -406,6 +416,10 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         ),
       };
 
+      const cashService = opts.noPhone
+        ? new CashAtPickupService(hasuraSystem as never)
+        : cashAtPickupSvc;
+
       const service = new CheckoutPreflightService(
         hasuraSystem,
         hasuraUser,
@@ -426,7 +440,7 @@ describe('Cash at Pickup end-to-end backend flows', () => {
         undefined,
         undefined,
         undefined,
-        cashAtPickupSvc
+        cashService
       );
       return { service, serviceFeeSvc };
     }
@@ -448,6 +462,52 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       expect(res.groups[0].service_fee).toBe(0);
       expect(res.groups[0].total).toBe(10000);
       expect(serviceFeeSvc.resolve).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { country: 'CM', hasActiveOnlineRail: true },
+      { country: 'TG', hasActiveOnlineRail: false },
+    ])(
+      'allows Cash at Pickup in $country without a phone and keeps account suspensions',
+      async ({ country, hasActiveOnlineRail }) => {
+        const request = {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup' as const,
+          payment_method: 'cash_at_pickup' as const,
+          provisional_country: country,
+        };
+        const { service } = makePreflight({ country, hasActiveOnlineRail, noPhone: true });
+        const res = await service.resolve(request, true);
+        expect(res.blocking_errors).toEqual([]);
+        expect(res.can_proceed).toBe(true);
+        expect(res.cash_at_pickup_active).toBe(true);
+        expect(res.requires_payment_phone).toBe(false);
+        expect(res.groups[0].requires_payment_phone).toBe(false);
+
+        const strikes = [1, 2, 3].map((id) => ({
+          id: String(id),
+          created_at: new Date().toISOString(),
+        }));
+        const suspended = makePreflight({ country, hasActiveOnlineRail, noPhone: true, strikes });
+        const blocked = await suspended.service.resolve(request, true);
+        expect(blocked.can_proceed).toBe(false);
+        expect(blocked.blocking_errors.map((b) => b.code)).toContain('CASH_PICKUP_DISABLED');
+      }
+    );
+
+    it('still reports that Mobile Money checkout needs a phone', async () => {
+      const { service } = makePreflight({ country: 'CM', hasActiveOnlineRail: true, noPhone: true });
+      const res = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+          payment_method: 'online',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(res.requires_payment_phone).toBe(true);
+      expect(res.groups[0].requires_payment_phone).toBe(true);
     });
 
     it('rejects Cash at Pickup for delivery orders', async () => {
@@ -562,7 +622,43 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       expect(res.blocking_errors.some((b: any) => b.code === 'CASH_PICKUP_COOLDOWN')).toBe(true);
       expect(res.cash_at_pickup_standing?.cooldown_until).toBe('2027-01-07T00:00:00.000Z');
     });
+    it('charges commission and the service fee for Cash at Delivery (unlike Cash at Pickup)', async () => {
+      const { service, serviceFeeSvc } = makePreflight({ country: 'CM', hasActiveOnlineRail: true });
+      const res = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'delivery',
+          payment_method: 'cash_at_delivery',
+          payment_timing: 'pay_at_delivery',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(res.cash_at_pickup_active).not.toBe(true);
+      expect(res.groups[0].cash_at_delivery_active).toBe(true);
+      // 5 000 business price + 7% commission = 5 350 buyer price.
+      expect(res.groups[0].subtotal).toBe(5350);
+      expect(res.groups[0].service_fee).toBe(500);
+      expect(serviceFeeSvc.resolve).toHaveBeenCalled();
+    });
+
+    it('keeps Cash at Pickup at 0% commission and no service fee', async () => {
+      const { service } = makePreflight({ country: 'CM', hasActiveOnlineRail: true });
+      const res = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(res.cash_at_pickup_active).toBe(true);
+      expect(res.groups[0].subtotal).toBe(5000);
+      expect(res.groups[0].service_fee).toBe(0);
+    });
   });
+
 });
 
 describe('OrdersService.createOrder Cash at Pickup pickup-only check order', () => {

@@ -59,7 +59,7 @@ export function formatReminderItemLabel(itemName: string, itemCount: number): st
  * French typographic clock: "8 h 30", "14 h 30", or "8 h" on the hour.
  * Non-breaking spaces around "h", same convention as clockLabel in businessHomeOrders.
  */
-function formatFrenchClock(hour: number, minute: number): string {
+export function formatFrenchClock(hour: number, minute: number): string {
   const h = String(hour);
   return minute === 0 ? `${h}\u00a0h` : `${h}\u00a0h\u00a0${String(minute).padStart(2, '0')}`;
 }

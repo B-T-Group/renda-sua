@@ -1,15 +1,30 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { observer } from 'mobx-react-lite';
 import { InteractionManager, View, StyleSheet } from 'react-native';
 import { useStore } from '../stores/RootStore';
+import {
+  isSocialAddPhonePromptActive,
+  subscribeSocialAddPhonePromptActive,
+} from '../utils/phoneNumberRequiredEvents';
 
 import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
+import BusinessOnboardingScreen from '../screens/shared/onboarding/BusinessOnboardingScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
-import { BrandIntroScreen } from '../screens/shared/onboarding/BrandIntroScreen';
+import SocialSignupRoleScreen from '../screens/shared/onboarding/SocialSignupRoleScreen';
+import AgentOnboardingScreen from '../screens/shared/onboarding/AgentOnboardingScreen';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
+import {
+  PreSignupFlowScreen,
+  type PresignupRole,
+} from '../screens/shared/onboarding/PreSignupFlowScreen';
 import { PersonalizeScreen } from '../screens/shared/onboarding/PersonalizeScreen';
 import type { PersonaIntent } from '../constants/onboarding';
 import { buildFtueSignupPrefill, saveFtueSignupPrefill } from '../utils/ftueSignupPrefill';
@@ -57,6 +72,11 @@ type PreSignupFlow = {
 function AppNavigatorContent() {
   const { auth, persona, savedAccounts, ftue } = useStore();
   const [enablingBio, setEnablingBio] = useState(false);
+  const socialPhonePromptActive = useSyncExternalStore(
+    subscribeSocialAddPhonePromptActive,
+    isSocialAddPhonePromptActive,
+    isSocialAddPhonePromptActive
+  );
   const [guestLaunch, setGuestLaunch] = useState<GuestLaunch | null>(null);
   /**
    * Before signup: the one-question personalise step for the chosen role, then that role's
@@ -65,6 +85,12 @@ function AppNavigatorContent() {
   const [preSignup, setPreSignup] = useState<PreSignupFlow | null>(null);
   /** Back from the personalise step shows the chooser again (onboarding is already marked done). */
   const [chooserAgain, setChooserAgain] = useState(false);
+  /** Redesigned pre-signup steps after the role choice (activities, business name, account). */
+  const [presignupRole, setPresignupRole] = useState<{
+    role: PresignupRole;
+    activities?: Array<'store' | 'restaurant' | 'rentals'>;
+    stage?: 'activities' | 'businessName' | 'account';
+  } | null>(null);
 
   useEffect(() => {
     if (auth.isAuthenticated) {
@@ -108,8 +134,15 @@ function AppNavigatorContent() {
         setGuestLaunch({ preferBrowse: true });
         return;
       }
-      // One question first, then the role intro (once per role per device), then signup.
-      setPreSignup({ plan, intent: result.intent, step: 'personalize', value: '' });
+      // Redesign: no personalise question or intro slides before signup.
+      // Sell opens "What do you offer?"; Buy or rent / Deliver and earn open "Create your account".
+      void saveFtueSignupPrefill(null);
+      if (result.intent === 'sell') setPresignupRole({ role: 'business' });
+      else if (result.intent === 'restaurant')
+        setPresignupRole({ role: 'business', activities: ['restaurant'], stage: 'account' });
+      else if (result.intent === 'rent')
+        setPresignupRole({ role: 'business', activities: ['rentals'], stage: 'account' });
+      else setPresignupRole({ role: result.intent === 'deliver' ? 'agent' : 'client' });
     },
     []
   );
@@ -129,6 +162,26 @@ function AppNavigatorContent() {
   );
 
   if (!auth.isAuthenticated) {
+    if (presignupRole && !guestLaunch) {
+      const role = presignupRole.role;
+      return (
+        <PreSignupFlowScreen
+          key={'presignup-' + role + (presignupRole.stage ?? '')}
+          role={role}
+          initialStage={presignupRole.stage}
+          initialActivities={presignupRole.activities}
+          onBackToChooser={() => {
+            setPresignupRole(null);
+            setChooserAgain(true);
+          }}
+          onLogin={() => {
+            setPresignupRole(null);
+            setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
+          }}
+        />
+      );
+    }
+
     if (preSignup && !guestLaunch) {
       const { plan } = preSignup;
       if (preSignup.step === 'personalize') {
@@ -162,15 +215,18 @@ function AppNavigatorContent() {
     }
 
     if (chooserAgain && !guestLaunch) {
-      return <FirstRunOnboardingScreen revisit onFinished={handleOnboardingFinished} />;
+      return <FirstRunOnboardingScreen revisit onFinished={handleOnboardingFinished} onLogin={() => {
+            setChooserAgain(false);
+            setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
+          }} />;
     }
 
     // FTUE first (including upgrades), even when Continue-as accounts exist.
     if (!guestLaunch && ftue.shouldShowOnboarding) {
-      if (ftue.shouldShowBrandIntro) {
-        return <BrandIntroScreen onDone={() => void ftue.markBrandIntroSeen()} />;
-      }
-      return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} />;
+      return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} onLogin={() => {
+            setChooserAgain(false);
+            setGuestLaunch({ preferBrowse: false, initialAuthRoute: 'Login' });
+          }} />;
     }
 
     if (guestLaunch) {
@@ -193,6 +249,16 @@ function AppNavigatorContent() {
   }
 
   const mainContent = (() => {
+    if (auth.hasSocialSignupOnboarding) {
+      return auth.socialSignupOnboarding?.agentOnboarding ? (
+        <AgentOnboardingScreen />
+      ) : (
+        <SocialSignupRoleScreen />
+      );
+    }
+    if (auth.businessOnboardingPending) {
+      return <BusinessOnboardingScreen />;
+    }
     if (auth.signupWelcomePending) {
       // New account only: the role intro slides come first, once per role.
       const introPersona = auth.signupWelcomePersona ?? 'client';
@@ -234,7 +300,11 @@ function AppNavigatorContent() {
     <>
       {mainContent}
       <EnableBiometricSheet
-        visible={auth.biometricPromptPending && auth.isAuthenticated}
+        visible={
+          auth.biometricPromptPending &&
+          auth.isAuthenticated &&
+          !socialPhonePromptActive
+        }
         onEnable={() => void handleEnableBiometric()}
         onDismiss={handleDismissBiometric}
         loading={enablingBio}

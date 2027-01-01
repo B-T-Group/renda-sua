@@ -5,6 +5,8 @@ import { AgentHoldService } from '../agents/agent-hold.service';
 import { CommissionsService } from '../commissions/commissions.service';
 import type { Configuration } from '../config/configuration';
 import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
+import { AgentCashLedgerService } from './agent-cash-ledger.service';
+import { isCashAtDeliveryOrder } from './cash-at-delivery.util';
 import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
 import { normalizeDeliveryCountryCode } from './delivery-pricing.util';
 import { resolveDispatchRadiusKm } from './dispatch-radius.util';
@@ -37,6 +39,7 @@ interface OfferOrderDetails {
   assigned_agent_id: string | null;
   fulfillment_method: string | null;
   currency: string;
+  payment_method?: string | null;
   verified_agent_delivery: boolean;
   dispatch_ready_at: string | null;
   dispatch_round: number;
@@ -150,7 +153,9 @@ export class OrderOffersService {
     @Optional()
     private readonly dedicatedDispatch?: DedicatedDispatchService,
     @Optional()
-    private readonly designatedFirst?: DesignatedFirstService
+    private readonly designatedFirst?: DesignatedFirstService,
+    @Optional()
+    private readonly agentCashLedgerService?: AgentCashLedgerService
   ) {}
 
   private get ttlSeconds(): number {
@@ -612,6 +617,11 @@ export class OrderOffersService {
             _and: [
               { order_id: { _eq: $orderId } }
               { agent_id: { _eq: $agentId } }
+              { _or: [
+                { agent: { is_internal: { _eq: true } } }
+                { order: { payment_method: { _is_null: true } } }
+                { order: { payment_method: { _neq: "cash_at_delivery" } } }
+              ] }
               { status: { _eq: "offered" } }
               { expires_at: { _gt: $now } }
             ]
@@ -647,6 +657,11 @@ export class OrderOffersService {
             _and: [
               { order_id: { _eq: $orderId } }
               { agent_id: { _eq: $agentId } }
+              { _or: [
+                { agent: { is_internal: { _eq: true } } }
+                { order: { payment_method: { _is_null: true } } }
+                { order: { payment_method: { _neq: "cash_at_delivery" } } }
+              ] }
             ]
           }
           limit: 1
@@ -710,6 +725,11 @@ export class OrderOffersService {
               { expires_at: { _gt: $now } }
               { order: { current_status: { _eq: "ready_for_pickup" } } }
               { order: { assigned_agent_id: { _is_null: true } } }
+              { _or: [
+                { agent: { is_internal: { _eq: true } } }
+                { order: { payment_method: { _is_null: true } } }
+                { order: { payment_method: { _neq: "cash_at_delivery" } } }
+              ] }
             ]
           }
           order_by: { created_at: desc }
@@ -1024,6 +1044,7 @@ export class OrderOffersService {
           assigned_agent_id
           fulfillment_method
           currency
+          payment_method
           verified_agent_delivery
           dispatch_ready_at
           dispatch_round
@@ -1059,21 +1080,35 @@ export class OrderOffersService {
     const businessCountry = order.business_location?.address?.country;
     const businessState = order.business_location?.address?.state;
 
+    const isCashDelivery = isCashAtDeliveryOrder(order);
     const candidates = await this.eligibleAgentsQueryService.findEligibleAgents(
       {
         originLat: pickupLat,
         originLon: pickupLon,
         targetCountry: businessCountry ?? '',
         targetState: businessState ?? '',
-        internalOnly: order.verified_agent_delivery,
+        internalOnly: order.verified_agent_delivery || isCashDelivery,
         maxDistanceKm,
       }
     );
 
+    const owedBlocked =
+      isCashDelivery && this.agentCashLedgerService && candidates.length > 0
+        ? await this.agentCashLedgerService.getBlockedAgentIds(
+            candidates.map((c) => c.agentId),
+            order.currency || 'XAF'
+          )
+        : new Set<string>();
+
     // #594 PR 6: an agent who declined its dedicated offer or released its auto-assignment isn't offered it again.
     const excluded = await this.dedicatedDeclinedAgentIds(order.id);
     const eligible: CandidateAgent[] = candidates
-      .filter((c) => c.userId != null && !excluded.has(c.agentId))
+      .filter(
+        (c) =>
+          c.userId != null &&
+          !excluded.has(c.agentId) &&
+          !owedBlocked.has(c.agentId)
+      )
       .map((c) => ({
         agentId: c.agentId,
         userId: c.userId as string,

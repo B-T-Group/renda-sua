@@ -705,6 +705,26 @@ describe('OrderCleanupService', () => {
       ).toBe(false);
     });
 
+    it('skips a Cash at Delivery order after the merchant was paid in cash', async () => {
+      mockQueries([
+        {
+          ...notStarted,
+          payment_method: 'cash_at_delivery',
+          merchant_cash_paid_at: '2026-08-03T12:50:00.000Z',
+        },
+      ]);
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(0);
+      expect(
+        hasura.executeMutation.mock.calls.some((c) =>
+          String(c[0]).includes('CleanupClaimCancel')
+        )
+      ).toBe(false);
+    });
+
     it('skips an order whose manual-capture card was taken during pickup', async () => {
       mockQueries([
         {

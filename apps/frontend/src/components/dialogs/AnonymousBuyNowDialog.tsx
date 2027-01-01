@@ -1,3 +1,5 @@
+import { activeSignupLanguage } from '../../utils/signupLanguage';
+import SignupConsentNotice from '../auth/SignupConsentNotice';
 import { useAuth0 } from '@auth0/auth0-react';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
@@ -28,6 +30,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
 import LoginMethodDialog from '../auth/LoginMethodDialog';
+import SocialAuthButtons from '../auth/SocialAuthButtons';
+import { saveServerSignupDraft } from '../../utils/signupDraftApi';
 import {
   getDialCodeForActiveCountry,
   isActivePhoneCountry,
@@ -153,8 +157,29 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
   const returnToPathWithAnon = useMemo(() => {
     const params = new URLSearchParams({ anon: '1' });
     if (variantId) params.set('variantId', variantId);
+    if (item.quantity && item.quantity > 1) params.set('quantity', String(item.quantity));
     return `/items/${inventoryItemId}/place_order?${params.toString()}`;
-  }, [inventoryItemId, variantId]);
+  }, [inventoryItemId, variantId, item.quantity]);
+
+  const handleBeforeSocialCheckout = useCallback(async (): Promise<string | undefined> => {
+    try {
+      const country = (phoneCountry || selectedMarket?.countryCode || 'CM').toUpperCase();
+      const saved = await saveServerSignupDraft({
+        persona: 'client',
+        country,
+        acceptedTerms: true,
+        checkoutIntent: {
+          inventoryItemId,
+          quantity: item.quantity ?? 1,
+          ...(variantId ? { variantId } : {}),
+          returnTo: returnToPathWithAnon,
+        },
+      });
+      return saved.draftId;
+    } catch {
+      return undefined;
+    }
+  }, [inventoryItemId, item.quantity, phoneCountry, returnToPathWithAnon, selectedMarket?.countryCode, variantId]);
 
   useEffect(() => {
     const marketCountry = normalizeCountryCode(selectedMarket?.countryCode);
@@ -309,6 +334,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
           return;
         }
         await apiClient.post('/auth/signup/start', {
+          ...activeSignupLanguage(),
           first_name: firstNameTrimmed,
           last_name: lastNameTrimmed,
           email: null,
@@ -342,6 +368,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
       }
 
       const signupRes = await apiClient.post('/auth/signup/start', {
+        ...activeSignupLanguage(),
         first_name: firstNameTrimmed,
         last_name: lastNameTrimmed,
         email: emailNormalized,
@@ -573,6 +600,17 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
 
           {variantSlot}
 
+          <Box data-testid="checkout-social-auth">
+            <SocialAuthButtons
+              surface="signup"
+              intent="client"
+              returnTo={returnToPathWithAnon}
+              disabled={submitting}
+              onBeforeStart={handleBeforeSocialCheckout}
+            />
+            <SignupConsentNotice />
+          </Box>
+
           {/* Name fields */}
           <Stack direction="row" spacing={1.5}>
             <TextField
@@ -640,7 +678,7 @@ const AnonymousBuyNowDialog: React.FC<AnonymousBuyNowDialogProps> = ({
               <Typography variant="caption" color="text.secondary">
                 {t(
                   'public.items.checkoutDialog.phonePreview',
-                  'We will use {{phone}} for account verification and order updates.',
+                  'We will use {{phone}} for order updates.',
                   { phone: phoneE164 || `${phoneDialCode}...` }
                 )}
               </Typography>

@@ -11,6 +11,11 @@ import {
 } from '../../utils/payAfterConfirm';
 import { useCancellationFee } from '../../hooks/useCancellationFee';
 import {
+  doorstepNextCopy,
+  formatDoorstepAmount,
+  type DoorstepOrder,
+} from '../../utils/doorstepPayment';
+import {
   resolveOrderPhase,
   orderToPhaseInput,
   type OrderPhaseRole,
@@ -26,7 +31,7 @@ const PHASE_DEFAULTS: Record<string, string> = {
 };
 
 interface Props {
-  order: {
+  order: DoorstepOrder & {
     current_status?: string | null;
     fulfillment_method?: string | null;
     payment_timing?: string | null;
@@ -36,6 +41,9 @@ interface Props {
     reconciliation_status?: string | null;
     is_cooked_food_pickup?: boolean | null;
     pay_after_merchant_confirm?: boolean | null;
+    pay_after_agent_assigned?: boolean | null;
+    payment_requested_at?: string | null;
+    assigned_at?: string | null;
     order_items?: Array<{
       is_cooked_food?: boolean | null;
       item?: { is_cooked_food?: boolean | null } | null;
@@ -46,13 +54,21 @@ interface Props {
   };
   role: OrderPhaseRole;
   action?: React.ReactNode;
+  /** Render inside the assigned-agent card without a second frame. */
+  embedded?: boolean;
 }
 
-export const OrderPhaseBanner: React.FC<Props> = ({ order, role, action }) => {
+export const OrderPhaseBanner: React.FC<Props> = ({
+  order,
+  role,
+  action,
+  embedded = false,
+}) => {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const info = resolveOrderPhase(orderToPhaseInput(order), role);
   const payByDeadline = role === 'client' ? payAfterPayByDeadline(order) : null;
+  const doorstep = role === 'client' ? doorstepNextCopy(order) : null;
   const [now, setNow] = useState(() => new Date());
   const hasPayBy = payByDeadline != null;
 
@@ -72,14 +88,18 @@ export const OrderPhaseBanner: React.FC<Props> = ({ order, role, action }) => {
   return (
     <Stack
       spacing={1.5}
-      sx={{
-        p: 2,
-        mb: 2,
-        borderRadius: 2,
-        border: 1,
-        borderColor: alpha(theme.palette.info.main, 0.35),
-        bgcolor: alpha(theme.palette.info.main, 0.08),
-      }}
+      sx={
+        embedded
+          ? { pt: 2, borderTop: 1, borderColor: 'divider' }
+          : {
+              p: 2,
+              mb: 2,
+              borderRadius: 2,
+              border: 1,
+              borderColor: alpha(theme.palette.info.main, 0.35),
+              bgcolor: alpha(theme.palette.info.main, 0.08),
+            }
+      }
     >
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
         <Chip
@@ -93,7 +113,14 @@ export const OrderPhaseBanner: React.FC<Props> = ({ order, role, action }) => {
           {t('orders.nextStep.label', 'Next step')}
         </Typography>
       </Stack>
-      {info.nextStepKey ? (
+      {doorstep ? (
+        <Typography variant="body2" color="text.primary">
+          {t(doorstep.key, doorstep.fallback, {
+            amount: formatDoorstepAmount(order),
+            interpolation: { escapeValue: false },
+          })}
+        </Typography>
+      ) : info.nextStepKey ? (
         <Typography variant="body2" color="text.primary">
           {t(info.nextStepKey, '')}
         </Typography>

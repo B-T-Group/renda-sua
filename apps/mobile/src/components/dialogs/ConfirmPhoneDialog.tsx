@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { formatOtpDestination } from '../../utils/otpDestination';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -413,7 +414,7 @@ export function ConfirmPhoneDialog({
                 <>
                   <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginBottom: 4 }}>
                     {t('auth.otp.subtitle', 'We sent a code to {{phone}}.', {
-                      phone: maskedPhone || maskPhoneE164(phone),
+                      phone: formatOtpDestination(phone || maskedPhone),
                     })}
                   </Text>
                   <Text variant="bodySmall" style={{ color: colors.text.secondary, marginBottom: 16 }}>
@@ -431,7 +432,7 @@ export function ConfirmPhoneDialog({
                     }}
                     length={otpLength}
                     disabled={working || isLocked || showExpired}
-                    hasError={error?.kind === 'wrongCode'}
+                    hasError={(!!error && !isLocked) || showExpired}
                     autoFocus
                   />
 
@@ -451,6 +452,18 @@ export function ConfirmPhoneDialog({
                     />
                   ) : errorText ? (
                     <ErrorLine text={errorText} color={colors.error.main} />
+                  ) : null}
+
+                  {!isLocked && busy !== 'confirm' ? (
+                    <PrimaryButton
+                      label={t('auth.otp.verify', 'Verify')}
+                      onPress={() => void confirmCode(code)}
+                      disabled={
+                        code.length !== otpLength || working || showExpired
+                      }
+                      fullWidth
+                      style={{ marginTop: 16 }}
+                    />
                   ) : null}
 
                   {!isLocked ? (

@@ -1,3 +1,4 @@
+import { isCashAtDeliveryOrder } from '../orders/cash-at-delivery.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -18,6 +19,29 @@ import { CommissionConfigService } from './commission-config.service';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
 import { fromMinor, percentOfMinor, roundToMinor, toMinor } from './money-rounding';
 import { commissionPercentToBps, PRICING_VERSION_NET } from '../order-pricing/order-pricing.util';
+
+interface CashDeliveryPartnerOrder {
+  id: string;
+  order_number: string;
+  payment_method: string;
+  payment_status: string | null;
+  current_status: string;
+  delivery_confirmation_method: string | null;
+  currency: string;
+  subtotal: number;
+  pricing_version: number | null;
+  commission_amount: number | null;
+  base_delivery_fee: number | null;
+  per_km_delivery_fee: number | null;
+  delivery_fee_waived: boolean | null;
+  business_location_id: string | null;
+}
+
+interface CashDeliveryPartnerShare {
+  type: 'item_sale' | 'base_delivery_fee' | 'per_km_delivery_fee';
+  amount: number;
+  percentage: number;
+}
 
 @Injectable()
 export class CommissionsService {
@@ -250,12 +274,158 @@ export class CommissionsService {
    * Distribute item-side commissions and business subtotal (on agent pickup).
    */
   async distributeItemCommissions(order: any): Promise<void> {
+    // Cash at Delivery: the agent already paid the merchant in cash at pickup.
+    if (isCashAtDeliveryOrder(order)) return;
     const netPricing = await this.loadNetPricing(order?.id);
     if (netPricing && Number(netPricing.pricing_version) >= PRICING_VERSION_NET) {
       await this.settleNetPricedItems({ ...order, ...netPricing });
       return;
     }
     await this.settleItemCommissions(order, false);
+  }
+
+  /**
+   * Pay only active partners for a completed Cash at Delivery order (cash or
+   * doorstep Mobile Money). Same shares and idempotency keys as online settlement.
+   * Partner shares come from Rendasua's portion; agent cash debt is unchanged.
+   * Merchant and agent receive no wallet payout here.
+   */
+  async distributeCashDeliveryPartnerCommissions(
+    orderId: string
+  ): Promise<void> {
+    const order = await this.loadCompletedCashDeliveryForPartners(orderId);
+    if (!order) return;
+    const partners = await this.getActivePartners();
+    if (partners.length === 0) return;
+
+    const failures: string[] = [];
+    for (const partner of partners) {
+      const shares: CashDeliveryPartnerShare[] = [
+        {
+          type: 'item_sale',
+          amount: await this.cashDeliveryPartnerItemShare(order, partner),
+          percentage: partner.item_commission,
+        },
+      ];
+      if (!order.delivery_fee_waived) {
+        shares.push(
+          {
+            type: 'base_delivery_fee',
+            amount: this.partnerDeliveryShare(
+              Number(order.base_delivery_fee) || 0,
+              partner.base_delivery_fee_commission,
+              order.currency
+            ),
+            percentage: partner.base_delivery_fee_commission,
+          },
+          {
+            type: 'per_km_delivery_fee',
+            amount: this.partnerDeliveryShare(
+              Number(order.per_km_delivery_fee) || 0,
+              partner.per_km_delivery_fee_commission,
+              order.currency
+            ),
+            percentage: partner.per_km_delivery_fee_commission,
+          }
+        );
+      }
+      for (const share of shares) {
+        if (!(share.amount > 0)) continue;
+        try {
+          await this.payCashDeliveryPartnerShare(order, partner, share);
+        } catch (error: any) {
+          failures.push(String(error?.message ?? error));
+        }
+      }
+    }
+    if (failures.length > 0) {
+      throw new Error(
+        'Cash at Delivery partner payout failed for order ' +
+          order.order_number +
+          ': ' +
+          failures.join('; ')
+      );
+    }
+  }
+
+  private async payCashDeliveryPartnerShare(
+    order: CashDeliveryPartnerOrder,
+    partner: Partners,
+    share: CashDeliveryPartnerShare
+  ): Promise<void> {
+    const pay = () =>
+      this.payCommission(
+        order,
+        partner.user_id,
+        'partner',
+        share.type,
+        share.amount,
+        order.currency,
+        share.percentage
+      );
+    try {
+      await pay();
+    } catch (error: any) {
+      this.logger.warn(
+        'Retrying Cash at Delivery partner payout for order ' +
+          order.order_number +
+          ': ' +
+          String(error?.message ?? error)
+      );
+      await pay();
+    }
+  }
+
+  private async loadCompletedCashDeliveryForPartners(
+    orderId: string
+  ): Promise<CashDeliveryPartnerOrder | null> {
+    const query =
+      'query CashDeliveryPartnerOrder($id: uuid!) { orders_by_pk(id: $id) { ' +
+      'id order_number payment_method payment_status current_status ' +
+      'delivery_confirmation_method currency subtotal pricing_version commission_amount ' +
+      'base_delivery_fee per_km_delivery_fee delivery_fee_waived business_location_id } }';
+    const result = await this.hasuraSystemService.executeQuery<{
+      orders_by_pk: CashDeliveryPartnerOrder | null;
+    }>(query, { id: orderId });
+    const order = result?.orders_by_pk;
+    if (
+      !order ||
+      !isCashAtDeliveryOrder(order) ||
+      order.current_status !== 'complete' ||
+      order.payment_status !== 'paid' ||
+      !['agent_cash_delivery', 'agent_momo_delivery'].includes(
+        order.delivery_confirmation_method ?? ''
+      )
+    ) {
+      return null;
+    }
+    return order;
+  }
+
+  private async cashDeliveryPartnerItemShare(
+    order: CashDeliveryPartnerOrder,
+    partner: Partners
+  ): Promise<number> {
+    if (Number(order.pricing_version) >= PRICING_VERSION_NET) {
+      const commissionMinor = Math.max(
+        0,
+        toMinor(Number(order.commission_amount) || 0, order.currency)
+      );
+      return fromMinor(
+        percentOfMinor(commissionMinor, partner.item_commission),
+        order.currency
+      );
+    }
+    const config = await this.getCommissionConfigs(
+      order.business_location_id ?? null
+    );
+    const split = this.splitItemSubtotal(
+      Number(order.subtotal) || 0,
+      config.rendasuaItemCommissionPercentage,
+      [partner],
+      order.currency
+    );
+    return split.partnerShares[0]?.amount ?? 0;
   }
 
   /**
@@ -538,6 +708,8 @@ export class CommissionsService {
    * Distribute delivery fee commissions (on order completion).
    */
   async distributeDeliveryCommissions(order: any): Promise<void> {
+    // Cash at Delivery: agent pay is recorded in the agent cash ledger.
+    if (isCashAtDeliveryOrder(order)) return;
     const breakdown = await this.calculateCommissions(order);
     const rendasuaHQUser = await this.getRendasuaHQUser();
     if (!rendasuaHQUser) {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -21,6 +21,12 @@ import { useUserCurrency } from '../../hooks/useUserCurrency';
 import { useWalletAccountActions } from '../../hooks/useWalletAccountActions';
 import { AgentAccountTransactionsDialog } from '../../components/dialogs/AgentAccountTransactionsDialog';
 import { AgentWithdrawDialog } from '../../components/dialogs/AgentWithdrawDialog';
+import { ManualWithdrawalRequestDialog } from '../../components/dialogs/ManualWithdrawalRequestDialog';
+import { AgentCashReimbursementsList } from '../../components/agent/AgentCashReimbursements';
+import {
+  withdrawalRequestsApi,
+  type WithdrawalOptions,
+} from '../../services/withdrawalRequestsApi';
 import { ClientTopUpDialog } from '../../components/dialogs/ClientTopUpDialog';
 import { PriceText } from '../../components/common/PriceText';
 import { WalletAccountCard } from '../../components/wallet/WalletAccountCard';
@@ -51,7 +57,7 @@ function UserAccountsScreenBase({
 } = {}) {
   const { t } = useTranslation();
   const { colors, typography, borderRadius, spacing } = useTheme();
-  const { auth } = useStore();
+  const { auth, persona } = useStore();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   const { me, refetch: refetchMe } = useProfileMe(!!auth.isAuthenticated);
   const { currency: meCurrency } = useUserCurrency(!!auth.isAuthenticated);
@@ -86,6 +92,9 @@ function UserAccountsScreenBase({
   const [txOpen, setTxOpen] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [manualWithdrawOpen, setManualWithdrawOpen] = useState(false);
+  const resolvingWithdrawRef = useRef(false);
+  const [manualOptions, setManualOptions] = useState<WithdrawalOptions | null>(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [activeAccount, setActiveAccount] = useState<AccountInfoRow | null>(null);
 
@@ -142,10 +151,34 @@ function UserAccountsScreenBase({
     [refetch]
   );
 
-  const openWithdraw = useCallback((account: AccountInfoRow) => {
-    setActiveAccount(account);
-    setWithdrawOpen(true);
-  }, []);
+  const openWithdraw = useCallback(
+    (account: AccountInfoRow) => {
+      setActiveAccount(account);
+      if (isStripeRail) {
+        setWithdrawOpen(true);
+        return;
+      }
+      // Ask the API which payout path this market offers (one request, on tap only).
+      // Markets without Mobile Money or Stripe payouts use manual withdrawal requests.
+      if (resolvingWithdrawRef.current) return;
+      resolvingWithdrawRef.current = true;
+      withdrawalRequestsApi
+        .options(account.id)
+        .then((res) => {
+          if (res?.data?.mode === 'manual_request') {
+            setManualOptions(res.data);
+            setManualWithdrawOpen(true);
+          } else {
+            setWithdrawOpen(true);
+          }
+        })
+        .catch(() => setWithdrawOpen(true))
+        .finally(() => {
+          resolvingWithdrawRef.current = false;
+        });
+    },
+    [isStripeRail]
+  );
 
   const openTopUp = useCallback((account: AccountInfoRow) => {
     setActiveAccount(account);
@@ -322,6 +355,7 @@ function UserAccountsScreenBase({
                 {renderCards(personalAccounts)}
               </View>
             ) : null}
+            {persona.activePersona === 'agent' ? <AgentCashReimbursementsList /> : null}
             {locationAccounts.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
                 <LocationsWalletSectionHeader />
@@ -338,6 +372,17 @@ function UserAccountsScreenBase({
         )}
       </ScrollView>
 
+      <ManualWithdrawalRequestDialog
+        visible={manualWithdrawOpen}
+        accountId={activeAccount?.id ?? null}
+        currency={activeAccount?.currency ?? 'XAF'}
+        options={manualOptions}
+        onDismiss={() => setManualWithdrawOpen(false)}
+        onChanged={(message) => {
+          actions.setSnack(message);
+          void refetch();
+        }}
+      />
       <AgentAccountTransactionsDialog
         visible={txOpen}
         onDismiss={() => setTxOpen(false)}
@@ -355,6 +400,7 @@ function UserAccountsScreenBase({
         mode={isStripeRail ? 'stripe' : 'mobile_money'}
         accountId={activeAccount?.id}
         isLocationAccount={!!activeAccount && !isLegacyWallet(activeAccount)}
+        needsAccountPhone={!String(me?.phone_number || '').trim()}
         onConfirm={async (amount, phoneE164, pin) => {
           if (!activeAccount) {
             return {

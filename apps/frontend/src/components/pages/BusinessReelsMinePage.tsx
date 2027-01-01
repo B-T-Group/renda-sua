@@ -404,7 +404,7 @@ const BusinessReelsMinePage: React.FC = () => {
 
       <Button
         sx={{ mt: 3, textTransform: 'none', fontWeight: 700 }}
-        onClick={() => navigate('/business/dashboard')}
+        onClick={() => navigate('/dashboard')}
       >
         {t('common.back', 'Back')}
       </Button>

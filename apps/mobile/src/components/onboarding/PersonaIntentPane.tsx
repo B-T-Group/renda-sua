@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -10,6 +10,7 @@ import { PersonaIntentCard } from './PersonaIntentCard';
 
 type Props = {
   onSelect: (intent: PersonaIntent) => void;
+  onLogin?: () => void;
 };
 
 type IntentIcon =
@@ -42,35 +43,19 @@ const CARDS: Array<{
     titleKey: 'ftue.intent.sell',
     titleDefault: 'Sell',
     subtitleKey: 'ftue.intent.sellSubtitle',
-    subtitleDefault: 'Open your store in minutes',
-  },
-  {
-    intent: 'restaurant',
-    icon: 'silverware-fork-knife',
-    titleKey: 'ftue.intent.restaurant',
-    titleDefault: 'Restaurant',
-    subtitleKey: 'ftue.intent.restaurantSubtitle',
-    subtitleDefault: 'Put your menu online',
-  },
-  {
-    intent: 'rent',
-    icon: 'key-variant',
-    titleKey: 'ftue.intent.rent',
-    titleDefault: 'Rent out',
-    subtitleKey: 'ftue.intent.rentSubtitle',
-    subtitleDefault: 'Rent out your items',
+    subtitleDefault: 'Store, restaurant or rentals',
   },
   {
     intent: 'deliver',
     icon: 'moped',
     titleKey: 'ftue.intent.agent',
-    titleDefault: 'Agent',
+    titleDefault: 'Deliver and earn',
     subtitleKey: 'ftue.intent.agentSubtitle',
     subtitleDefault: 'Delivery and business agent',
   },
 ];
 
-export function PersonaIntentPane({ onSelect }: Props) {
+export function PersonaIntentPane({ onSelect, onLogin }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const { height } = useWindowDimensions();
@@ -110,7 +95,7 @@ export function PersonaIntentPane({ onSelect }: Props) {
             { color: colors.text.primary },
           ]}
         >
-          {t('ftue.intent.title', 'What would you like to do today?')}
+          {t('presignup.roleTitle', 'What would you like to do?')}
         </Text>
         <Text
           style={[
@@ -118,7 +103,7 @@ export function PersonaIntentPane({ onSelect }: Props) {
             { color: colors.text.secondary, marginTop: compact ? spacing.xxs : spacing.xs },
           ]}
         >
-          {t('ftue.intent.subtitle', 'Pick one to see how Rendasua works for you.')}
+          {t('presignup.roleSubtitle', 'Choose an option to get started.')}
         </Text>
       </View>
       {CARDS.map((c) => (
@@ -143,11 +128,20 @@ export function PersonaIntentPane({ onSelect }: Props) {
       >
         {t('ftue.intent.explore', 'Explore without an account')}
       </Button>
+      {onLogin ? (
+        <Pressable onPress={onLogin} hitSlop={8} accessibilityRole="link" testID="intent-login" style={styles.login}>
+          <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
+            {t('presignup.alreadyAccount', 'Already have an account?')}{' '}
+            <Text style={{ color: colors.primary.main, fontWeight: '700' }}>{t('presignup.logIn', 'Log in')}</Text>
+          </Text>
+        </Pressable>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  login: { marginTop: 8, paddingVertical: 8 },
   scroll: { flex: 1 },
   content: { flexGrow: 1 },
   compactTitle: { fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
