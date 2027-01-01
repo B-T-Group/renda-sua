@@ -78,6 +78,7 @@ interface OrderResult {
   payment_method?: string;
   /** Resolved by the create call (authoritative; the preflight may be stale). */
   pay_after_merchant_confirm?: boolean;
+  pay_after_agent_assigned?: boolean;
 }
 
 function buildMetaPixelPurchaseFromCart(

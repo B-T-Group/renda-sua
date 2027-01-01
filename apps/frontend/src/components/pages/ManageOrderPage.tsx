@@ -314,7 +314,8 @@ const ManageOrderPageContent: React.FC = () => {
     phaseInfo.primaryActionId === 'pay' &&
     order.payment_status !== 'paid' &&
     (order.payment_timing === 'pay_now' ||
-      order.pay_after_merchant_confirm === true);
+      order.pay_after_merchant_confirm === true ||
+      order.pay_after_agent_assigned === true);
   const canShowRatePrimary = !!(
     eligibility?.canRateAgent ||
     eligibility?.canRateItem ||
@@ -480,7 +481,7 @@ const ManageOrderPageContent: React.FC = () => {
       )}
       <OrderTableSection
         order={order}
-        persona={persona}
+        persona={persona === 'business' ? 'business' : 'client'}
         onUpdated={() => void refetch()}
       />
       <OrderArrivalSection
@@ -782,6 +783,7 @@ const ManageOrderPageContent: React.FC = () => {
           onError={handleCancelError}
         />
       ) : null}
+
     </>
   );
 };

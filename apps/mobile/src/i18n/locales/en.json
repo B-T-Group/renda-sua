@@ -1533,7 +1533,7 @@
     "package": "Package",
     "noAgent": {
       "title": "We couldn't find a nearby courier",
-      "description": "Order #{{orderNumber}} is ready, but no delivery agent has picked it up yet. You can switch to store pickup with the delivery fee waived, or cancel the order.",
+      "description": "Your order {{orderNumber}} is ready! Unfortunately, we couldn't find an available delivery agent in your area. You can choose to pick up your order directly from the store instead.",
       "bannerTitle": "We couldn't find a nearby courier",
       "bannerBody": "Switch to store pickup (fee waived) or cancel the order.",
       "viewOptions": "View options",
@@ -1698,7 +1698,10 @@
       "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
       "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
       "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you’ve been served.",
-      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request."
+      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request.",
+      "assignedPayAfterClient": "A delivery agent accepted your order. Complete your Mobile Money payment to start delivery.",
+      "assignedWaitClientPayAgent": "Waiting for the client to complete Mobile Money payment before pickup.",
+      "assignedWaitClientPayBusiness": "A delivery agent is assigned. Waiting for the client to complete payment before pickup."
     },
     "busy": {
       "banner": "The merchant is experiencing higher demand than usual. Estimated preparation time: {{minutes}} minutes.",
@@ -8121,7 +8124,8 @@
         "reportPickupTitle": "Report a problem?",
         "reportPickupMessage": "This releases the order so another agent can take it. Your hold will be released without a reliability penalty.",
         "reportPickupConfirm": "Release order",
-        "reportPickupError": "Could not release this order."
+        "reportPickupError": "Could not release this order.",
+        "waitingForClientPaymentBanner": "Waiting for client payment — You can pick up this order once the client completes payment."
       },
       "payAtDelivery": {
         "requestPayment": "Request payment",

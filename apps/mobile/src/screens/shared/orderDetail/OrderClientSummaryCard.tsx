@@ -107,6 +107,14 @@ function showRetryPayNow(order: Order): boolean {
   ) {
     return true;
   }
+  if (
+    order.pay_after_agent_assigned === true &&
+    order.current_status === 'assigned_to_agent' &&
+    order.payment_status !== 'paid' &&
+    order.payment_status !== 'authorized'
+  ) {
+    return true;
+  }
   return (
     order.current_status === 'pending_payment' &&
     order.payment_timing === 'pay_now' &&

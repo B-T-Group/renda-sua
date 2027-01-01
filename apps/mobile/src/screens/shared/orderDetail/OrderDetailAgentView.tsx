@@ -56,6 +56,7 @@ import {
 } from '../../../utils/agentClaimSetupGate';
 import { mergeOrderForDeliverySuccess } from '../../../utils/mergeOrderForDeliverySuccess';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../../utils/orderPaymentAgentActions';
+import { isUnpaidPayAfterAgentAssignedOrder } from '../../../utils/payAfterConfirm';
 import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../../utils/cashAtDelivery';
 import { resolveAmountDueAfterDeposit } from '../../../utils/depositResume';
 import type { OrderDetailScreenProps } from './types';
@@ -1101,11 +1102,39 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
               )}
             </Pressable>
           ) : null}
+          {order.current_status === 'assigned_to_agent' &&
+          isUnpaidPayAfterAgentAssignedOrder(order) ? (
+            <View
+              style={{
+                backgroundColor: colors.warning.light,
+                borderRadius: borderRadius.md,
+                padding: 10,
+                marginBottom: 8,
+              }}
+            >
+              <Text style={{ color: colors.warning.dark, fontWeight: '600', fontSize: 13 }}>
+                {t(
+                  'agent.orders.detail.waitingForClientPaymentBanner',
+                  'Waiting for client payment — You can pick up this order once the client completes payment.'
+                )}
+              </Text>
+            </View>
+          ) : null}
           {primaryCta === 'pickUp' ? (
             <Pressable
-              style={[styles.actionBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.md }]}
+              style={[
+                styles.actionBtn,
+                {
+                  backgroundColor: colors.primary.main,
+                  borderRadius: borderRadius.md,
+                  opacity:
+                    actionLoading || isUnpaidPayAfterAgentAssignedOrder(order)
+                      ? 0.5
+                      : 1,
+                },
+              ]}
               onPress={() => setLifecycleActionConfirm('pickUp')}
-              disabled={actionLoading}
+              disabled={actionLoading || isUnpaidPayAfterAgentAssignedOrder(order)}
             >
               <MaterialCommunityIcons name="package-variant" size={20} color={colors.primary.contrast} />
               <Text style={[styles.actionBtnText, { color: colors.primary.contrast }, typography.button]}>

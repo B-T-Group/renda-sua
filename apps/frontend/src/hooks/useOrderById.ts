@@ -70,6 +70,8 @@ export interface OrderData {
   /** Eat-in: when the customer tapped "I'm here" (null until then, or after Undo). */
   client_arrived_at?: string | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
+  payment_requested_at?: string | null;
   estimated_delivery_time?: string;
   actual_delivery_time?: string;
   special_instructions?: string;
