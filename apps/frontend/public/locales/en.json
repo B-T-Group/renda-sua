@@ -8096,7 +8096,8 @@
     "sending": "Sending...",
     "title": "Messages",
     "viewAll": "View All Messages",
-    "viewBoost": "View boost"
+    "viewBoost": "View boost",
+    "viewRatedOrder": "View order"
   },
   "nav": {
     "rentals": "Rentals",
