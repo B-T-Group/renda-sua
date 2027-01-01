@@ -223,3 +223,72 @@ export class SocialFinishSignupDto {
   @IsIn(BUSINESS_ACTIVITIES as unknown as string[], { each: true })
   businessActivities?: string[];
 }
+
+export class MobileBrowserSocialStartDto {
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  codeChallenge!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  preferred_language?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  intent?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  referralCode?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  surface?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsArray()
+  @IsIn(BUSINESS_ACTIVITIES as unknown as string[], { each: true })
+  businessActivities?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{16,64}$/)
+  draftId?: string;
+}
+
+export class MobileBrowserSocialCompleteDto {
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43}$/)
+  code!: string;
+
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{43,128}$/)
+  codeVerifier!: string;
+}
+
+export class MobileBrowserSocialRefreshDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(10)
+  @MaxLength(4096)
+  refreshToken!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  activePersona?: string;
+}

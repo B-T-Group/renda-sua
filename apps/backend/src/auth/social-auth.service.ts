@@ -13,7 +13,7 @@ import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { SiteEventsService } from '../site-events/site-events.service';
 import type { PersonaId } from '../users/persona.types';
 import { PlatformRoles } from '../rbac/platform-permissions';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { emitAuthSiteEvent } from './auth-site-events.helper';
 import type { ClientPlatform } from './platform.decorator';
 import { Auth0Service, type Auth0TokenResponse } from './auth0.service';
@@ -56,6 +56,9 @@ import {
   type SocialProvider,
 } from './social-token.util';
 import type {
+  MobileBrowserSocialCompleteDto,
+  MobileBrowserSocialRefreshDto,
+  MobileBrowserSocialStartDto,
   NativeSocialAuthDto,
   SocialFinishSignupDto,
   SocialLinkConfirmDto,
@@ -65,6 +68,21 @@ import type {
 export interface SocialProvidersStatus {
   google: boolean;
   apple: boolean;
+}
+
+export const MOBILE_BROWSER_REFRESH_PREFIX = 'rs_mobile_browser_refresh_';
+const MOBILE_BROWSER_RETURN_URL = 'rendasua://social-auth-callback';
+
+interface MobileBrowserStatePayload extends Record<string, unknown> {
+  kind: 'mobile_browser_state';
+  flowId: string;
+}
+
+interface MobileBrowserFlow {
+  codeVerifier: string;
+  mobileChallenge: string;
+  nonce: string;
+  input: MobileBrowserSocialStartDto;
 }
 
 interface WebStatePayload extends Record<string, unknown> {
@@ -95,6 +113,8 @@ interface SocialPendingIdentity {
   expiresIn?: number;
   /** Set by the server when tokens were issued to the Auth0 Native application. */
   native?: boolean;
+  /** Mobile browser sign-in; tokens were issued to the Auth0 web application. */
+  browserMobile?: boolean;
 }
 
 interface LinkTokenPayload extends Record<string, unknown> {
@@ -362,6 +382,14 @@ export class SocialAuthService {
     res: Response;
   }): Promise<string> {
     const webBase = this.getPublicWebAppUrl();
+    const mobileState = verifySocialToken<MobileBrowserStatePayload>(
+      input.state,
+      this.getStateSecret()
+    );
+    if (mobileState?.kind === 'mobile_browser_state') {
+      return this.handleMobileBrowserCallback(input, mobileState);
+    }
+
     const statePayload = verifySocialToken<WebStatePayload>(
       input.state,
       this.getStateSecret()
@@ -616,6 +644,256 @@ export class SocialAuthService {
       surface: dto.surface || 'mobile',
     });
 
+    return this.formatNativeOutcome(outcome);
+  }
+
+  /**
+   * Mobile Google sign-in through Auth0's browser flow. Auth0 requires a nonce
+   * in native Google ID tokens, which the installed Google SDK cannot supply.
+   * Reuses the registered Auth0 web callback. Only a one-time, PKCE-bound code
+   * is returned through the app's deep link.
+   */
+  async startMobileBrowserSocial(
+    dto: MobileBrowserSocialStartDto
+  ): Promise<{ authorizeUrl: string }> {
+    this.assertProviderConfigured('google');
+    const auth0 = this.configService.get('auth0', { infer: true });
+    if (!auth0?.domain || !auth0.clientId) {
+      throw new HttpException(
+        { success: false, error: 'Auth0 is not configured' },
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    const social = this.getSocialConfig();
+    const { codeVerifier, codeChallenge } = generatePkcePair();
+    const flowId =
+      'mobile-browser-start:' + randomBytes(32).toString('base64url');
+    const nonce = randomBytes(32).toString('base64url');
+    const flow: MobileBrowserFlow = {
+      codeVerifier,
+      mobileChallenge: dto.codeChallenge,
+      nonce,
+      input: {
+        codeChallenge: dto.codeChallenge,
+        preferred_language: normalizeSignupLanguage(dto.preferred_language),
+        intent: dto.intent,
+        referralCode: dto.referralCode,
+        surface: dto.surface,
+        businessActivities: dto.businessActivities,
+        draftId: dto.draftId,
+      },
+    };
+    await this.sessionStore.putSocialPending(
+      flowId,
+      JSON.stringify(flow),
+      STATE_TOKEN_TTL_SECONDS
+    );
+    const state = signSocialToken<MobileBrowserStatePayload>(
+      { kind: 'mobile_browser_state', flowId },
+      this.getStateSecret(),
+      STATE_TOKEN_TTL_SECONDS
+    );
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: auth0.clientId,
+      connection: social.googleConnection,
+      redirect_uri: social.callbackUrl,
+      scope: 'openid profile email offline_access',
+      audience: auth0.audience,
+      state,
+      nonce,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+    });
+    emitAuthSiteEvent(
+      this.siteEvents,
+      'auth_social_started',
+      'mobile',
+      { provider: 'google', surface: dto.surface || 'mobile' },
+      { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+    );
+    return {
+      authorizeUrl:
+        'https://' + auth0.domain + '/authorize?' + params.toString(),
+    };
+  }
+
+  private async handleMobileBrowserCallback(
+    input: { code?: string; error?: string },
+    state: MobileBrowserStatePayload
+  ): Promise<string> {
+    const failed = (reason: string) =>
+      MOBILE_BROWSER_RETURN_URL +
+      '?' +
+      new URLSearchParams({ error: reason }).toString();
+    const stored =
+      typeof state.flowId === 'string' &&
+      state.flowId.startsWith('mobile-browser-start:')
+        ? await this.sessionStore.takeSocialPending(state.flowId)
+        : null;
+    if (!stored) return failed('expired');
+
+    const reason = input.error === 'access_denied' ? 'cancelled' : 'failed';
+    try {
+      if (input.error || !input.code) throw new Error('authorization failed');
+      const flow = JSON.parse(stored) as MobileBrowserFlow;
+      const tokens = await this.auth0.exchangeAuthorizationCode({
+        code: input.code,
+        codeVerifier: flow.codeVerifier,
+        redirectUri: this.getSocialConfig().callbackUrl,
+      });
+      const auth0 = this.configService.get('auth0', { infer: true });
+      const claims = this.auth0.decodeIdTokenClaims(tokens.id_token) as
+        | (Record<string, unknown> & { sub: string })
+        | null;
+      const audiences = Array.isArray(claims?.aud)
+        ? (claims?.aud as unknown[])
+        : [claims?.aud];
+      if (
+        !claims?.sub ||
+        !auth0?.clientId ||
+        !audiences.includes(auth0.clientId) ||
+        (claims.azp !== undefined && claims.azp !== auth0.clientId) ||
+        claims.iss !== 'https://' + auth0.domain + '/' ||
+        claims.nonce !== flow.nonce ||
+        typeof claims.exp !== 'number' ||
+        claims.exp <= Math.floor(Date.now() / 1000)
+      ) {
+        throw new Error('invalid identity response');
+      }
+      const outcome = await this.resolveSocialIdentity({
+        provider: 'google',
+        tokens,
+        intent: flow.input.intent,
+        businessActivities: normalizeBusinessActivities(
+          flow.input.businessActivities
+        ),
+        referralCode: flow.input.referralCode,
+        returnTo: '/app',
+        draftId: flow.input.draftId,
+        preferredLanguage: normalizeSignupLanguage(
+          flow.input.preferred_language
+        ),
+        platform: 'mobile',
+        browserMobile: true,
+        surface: flow.input.surface || 'mobile',
+      });
+      const code = randomBytes(32).toString('base64url');
+      await this.sessionStore.putSocialPending(
+        'mobile-browser-result:' + code,
+        JSON.stringify({
+          mobileChallenge: flow.mobileChallenge,
+          result: this.formatNativeOutcome(outcome),
+        }),
+        120
+      );
+      return (
+        MOBILE_BROWSER_RETURN_URL +
+        '?' +
+        new URLSearchParams({ code }).toString()
+      );
+    } catch (error: unknown) {
+      const payload =
+        error instanceof HttpException ? error.getResponse() : null;
+      const code =
+        payload && typeof payload === 'object' && 'code' in payload
+          ? String((payload as { code: unknown }).code)
+          : reason;
+      this.logger.warn('Mobile browser Google sign-in failed: ' + code);
+      emitAuthSiteEvent(
+        this.siteEvents,
+        'auth_social_failed',
+        'mobile',
+        { provider: 'google', reason, surface: 'mobile' },
+        { viewerType: 'anonymous', viewerId: 'anonymous', jwtVerified: false }
+      );
+      return failed(reason);
+    }
+  }
+
+  async completeMobileBrowserSocial(
+    dto: MobileBrowserSocialCompleteDto
+  ): Promise<ReturnType<SocialAuthService['formatNativeOutcome']>> {
+    const key = 'mobile-browser-result:' + dto.code;
+    const expired = () =>
+      new HttpException(
+        {
+          success: false,
+          code: 'TOKEN_EXPIRED',
+          error: 'Sign-in session expired. Please try again.',
+        },
+        HttpStatus.UNAUTHORIZED
+      );
+    const stored = await this.sessionStore.getSocialPending(key);
+    if (!stored) throw expired();
+    const pending = JSON.parse(stored) as {
+      mobileChallenge: string;
+      result: ReturnType<SocialAuthService['formatNativeOutcome']>;
+    };
+    const actual = Buffer.from(
+      createHash('sha256').update(dto.codeVerifier).digest('base64url')
+    );
+    const expected = Buffer.from(pending.mobileChallenge || '');
+    if (
+      actual.length !== expected.length ||
+      !timingSafeEqual(actual, expected)
+    ) {
+      throw expired();
+    }
+    const claimed = await this.sessionStore.takeSocialPending(key);
+    if (!claimed) throw expired();
+    return pending.result;
+  }
+
+  async refreshMobileBrowserSocial(
+    dto: MobileBrowserSocialRefreshDto
+  ): Promise<Auth0TokenResponse> {
+    if (!dto.refreshToken.startsWith(MOBILE_BROWSER_REFRESH_PREFIX)) {
+      throw new HttpException(
+        { success: false, error: 'invalid_grant' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+    const refreshToken = dto.refreshToken.slice(
+      MOBILE_BROWSER_REFRESH_PREFIX.length
+    );
+    try {
+      const tokens = await this.auth0.refreshAccessToken(refreshToken, {
+        activePersona: dto.activePersona,
+      });
+      return {
+        access_token: tokens.access_token,
+        id_token: tokens.id_token,
+        expires_in: tokens.expires_in,
+        token_type: tokens.token_type || 'Bearer',
+        refresh_token:
+          MOBILE_BROWSER_REFRESH_PREFIX +
+          (tokens.refresh_token || refreshToken),
+      };
+    } catch (error: unknown) {
+      const status =
+        error instanceof HttpException
+          ? error.getStatus()
+          : HttpStatus.SERVICE_UNAVAILABLE;
+      this.logger.warn('Mobile browser social refresh failed: ' + status);
+      throw new HttpException(
+        {
+          success: false,
+          error:
+            status === 400 || status === 401 || status === 403
+              ? 'invalid_grant'
+              : 'temporarily_unavailable',
+        },
+        status === 400 || status === 401 || status === 403
+          ? HttpStatus.UNAUTHORIZED
+          : HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+  }
+
+  private formatNativeOutcome(
+    outcome: Awaited<ReturnType<SocialAuthService['resolveSocialIdentity']>>
+  ) {
     if (outcome.status === 'signed_in') {
       return {
         success: true,
@@ -771,7 +1049,7 @@ export class SocialAuthService {
 
     // Native sign-in returns tokens in JSON. Derive this from the signed pending
     // identity so mobile clients that omit X-Client-Platform still get a session.
-    if (resolved.identity.native) platform = 'mobile';
+    if (resolved.identity.native || resolved.identity.browserMobile) platform = 'mobile';
 
     emitAuthSiteEvent(
       this.siteEvents,
@@ -839,7 +1117,7 @@ export class SocialAuthService {
       );
     }
 
-    if (payload.identity.native) platform = 'mobile';
+    if (payload.identity.native || payload.identity.browserMobile) platform = 'mobile';
     if (!payload.identity?.providerSub) {
       throw new HttpException(
         { success: false, code: 'TOKEN_EXPIRED', error: 'Social sign-up session expired. Please try again.' },
@@ -1112,6 +1390,7 @@ export class SocialAuthService {
     platform: ClientPlatform;
     surface: string;
     native?: boolean;
+    browserMobile?: boolean;
   }) {
     const claims = this.auth0.decodeIdTokenClaims(input.tokens.id_token);
     if (!claims?.sub) {
@@ -1157,6 +1436,7 @@ export class SocialAuthService {
       idToken: input.tokens.id_token,
       expiresIn: input.tokens.expires_in,
       ...(input.native ? { native: true } : {}),
+      ...(input.browserMobile ? { browserMobile: true } : {}),
     };
 
     const draft = input.draftId && this.signupDrafts
@@ -2025,6 +2305,32 @@ export class SocialAuthService {
   }
 
   private async syncAuth0MetadataAndRefresh(
+    userId: string,
+    auth0Sub: string,
+    identity: SocialPendingIdentity,
+    personas?: PersonaId[]
+  ): Promise<Auth0TokenResponse> {
+    const tokens = await this.refreshSocialIdentityTokens(
+      userId,
+      auth0Sub,
+      identity,
+      personas
+    );
+    if (identity.browserMobile) {
+      return {
+        ...tokens,
+        id_token: tokens.id_token || identity.idToken,
+        refresh_token:
+          tokens.refresh_token || identity.refreshToken
+            ? MOBILE_BROWSER_REFRESH_PREFIX +
+              (tokens.refresh_token || identity.refreshToken)
+            : undefined,
+      };
+    }
+    return tokens;
+  }
+
+  private async refreshSocialIdentityTokens(
     userId: string,
     auth0Sub: string,
     identity: SocialPendingIdentity,
