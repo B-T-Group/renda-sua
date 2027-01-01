@@ -984,11 +984,11 @@ const PlaceOrderPage: React.FC = () => {
   const [activeStep, setActiveStep] = useState(0);
   const steps = isMobile
     ? [
-        t('orders.step.deliveryOptionsAndAddress', 'Delivery & Address'),
+        t('orders.step.receiveAndAddress', 'Pickup or delivery & address'),
         t('orders.step.review', 'Review & Place Order'),
       ]
     : [
-        t('orders.step.deliveryOptions', 'Delivery Options'),
+        t('orders.step.receiveOptions', 'Pickup or delivery'),
         t('orders.step.address', 'Delivery Address'),
         t('orders.step.review', 'Review & Place Order'),
       ];
@@ -1344,13 +1344,15 @@ const PlaceOrderPage: React.FC = () => {
       preflightRefreshKey
     );
 
-  // Eat in / take out: cooked-food item, or any item sold by a restaurant location
-  // (server eat_in_eligible from preflight). Falls back to the item flag while
-  // preflight has not answered or on an older backend.
+  // Eat in / take out: only restaurant locations (server eat_in_eligible from
+  // preflight). Before preflight answers, use the store summary already loaded
+  // with the item.
   const preflightEatIn = checkoutPreflight?.groups?.[0]?.eat_in_eligible;
   const eatInAvailable =
     isPickupEligible &&
-    (typeof preflightEatIn === 'boolean' ? preflightEatIn : cookedFoodAsapOnly);
+    (typeof preflightEatIn === 'boolean'
+      ? preflightEatIn
+      : selectedItem?.store_fulfillment?.eat_in === true);
 
   const currentPreflightCheckoutMethod = getPreflightCheckoutMethod(checkoutPreflight);
   useEffect(() => {

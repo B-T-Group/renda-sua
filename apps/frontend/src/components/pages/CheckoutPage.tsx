@@ -1012,8 +1012,8 @@ const CheckoutPage: React.FC = () => {
       setSelectedPaymentMethod('online');
     }
   }, [fulfillment, selectedPaymentMethod]);
-  // Eat in / take out: every group is pickup-eligible and its lines are all cooked
-  // food or all from a restaurant location (server eat_in_eligible).
+  // Eat in / take out: every group is pickup-eligible and all lines are from a
+  // restaurant location (server eat_in_eligible).
   const eatInAvailable =
     pickupEligible && preflightGroupsAllowEatIn(preflightGroups);
 

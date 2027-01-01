@@ -386,17 +386,19 @@ function FoodPictureChoice({
       }}
     >
       {children}
-      {active ? (
-        <Text
-          numberOfLines={1}
-          style={[
-            typography.caption,
-            { fontWeight: '700', textAlign: 'center', color: colors.primary.main },
-          ]}
-        >
-          {label}
-        </Text>
-      ) : null}
+      <Text
+        numberOfLines={2}
+        style={[
+          typography.caption,
+          {
+            fontWeight: active ? '700' : '600',
+            textAlign: 'center',
+            color: active ? colors.primary.main : colors.text.primary,
+          },
+        ]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

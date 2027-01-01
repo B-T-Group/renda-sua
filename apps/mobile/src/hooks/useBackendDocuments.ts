@@ -34,7 +34,7 @@ async function resolveFileSize(file: PickedUploadFile): Promise<number> {
 export function useBackendDocuments(enabled = true) {
   const [documents, setDocuments] = useState<BackendUserDocument[]>([]);
   const [documentTypes, setDocumentTypes] = useState<BackendDocumentType[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(enabled);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,10 +44,13 @@ export function useBackendDocuments(enabled = true) {
     setError(null);
     try {
       const [typesRes, uploadsRes] = await Promise.all([
-        api.get<{ success: boolean; data: { documentTypes: BackendDocumentType[] } }>(
-          '/uploads/document-types'
+        api.get<{
+          success: boolean;
+          data: { documentTypes: BackendDocumentType[] };
+        }>('/uploads/document-types'),
+        api.get<{ success: boolean; data: { uploads: BackendUserDocument[] } }>(
+          '/uploads/me'
         ),
-        api.get<{ success: boolean; data: { uploads: BackendUserDocument[] } }>('/uploads/me'),
       ]);
       setDocumentTypes(typesRes.data?.documentTypes ?? []);
       setDocuments(uploadsRes.data?.uploads ?? []);
@@ -63,7 +66,10 @@ export function useBackendDocuments(enabled = true) {
   }, [load]);
 
   const uploadFile = useCallback(
-    async (documentTypeId: number, file: PickedUploadFile): Promise<boolean> => {
+    async (
+      documentTypeId: number,
+      file: PickedUploadFile
+    ): Promise<boolean> => {
       setUploading(true);
       setError(null);
       try {
@@ -101,6 +107,47 @@ export function useBackendDocuments(enabled = true) {
     [load]
   );
 
+  const deleteDocument = useCallback(
+    async (documentId: string): Promise<boolean> => {
+      try {
+        const res = await api.delete<{ success: boolean }>(
+          '/uploads/' + encodeURIComponent(documentId)
+        );
+        if (!res?.success) return false;
+        setDocuments((prev) => prev.filter((doc) => doc.id !== documentId));
+        return true;
+      } catch {
+        // The backend can remove the record even if removing the stored file fails.
+        await load();
+        return false;
+      }
+    },
+    [load]
+  );
+
+  const updateDocumentNote = useCallback(
+    async (documentId: string, note: string): Promise<boolean> => {
+      try {
+        const res = await api.patch<{
+          success: boolean;
+          data?: { note?: string };
+        }>('/uploads/' + encodeURIComponent(documentId) + '/note', { note });
+        if (!res?.success) return false;
+        setDocuments((prev) =>
+          prev.map((doc) =>
+            doc.id === documentId
+              ? { ...doc, note: res.data?.note ?? note }
+              : doc
+          )
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    []
+  );
+
   return {
     documents,
     documentTypes,
@@ -109,5 +156,7 @@ export function useBackendDocuments(enabled = true) {
     error,
     refetch: load,
     uploadFile,
+    deleteDocument,
+    updateDocumentNote,
   };
 }

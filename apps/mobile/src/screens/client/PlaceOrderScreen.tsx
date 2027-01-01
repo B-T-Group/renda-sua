@@ -913,15 +913,15 @@ export default function PlaceOrderScreen() {
   // Deposit UI only when the server quotes a deposit. Cooked-food orders never
   // take a reservation deposit.
   const isCookedFoodOrder = item != null && isFoodCatalogItem(item);
-  // Eat in / take out: cooked-food item, or any item sold by a restaurant location
-  // (server eat_in_eligible from preflight). Falls back to the item flag while
-  // preflight has not answered or on an older backend.
+  // Eat in / take out: only restaurant locations (server eat_in_eligible from
+  // preflight). Before preflight answers, use the store summary already loaded
+  // with the item.
   const preflightEatIn = preflightConfig?.groups?.[0]?.eat_in_eligible;
   const eatInAvailable =
     pickupEnabled &&
     (typeof preflightEatIn === 'boolean'
       ? preflightEatIn
-      : Boolean(item && isFoodCatalogItem(item)));
+      : item?.store_fulfillment?.eat_in === true);
 
   const isDepositPath = useMemo(() => {
     return isMoMoDepositCheckoutPath({
@@ -1810,9 +1810,9 @@ export default function PlaceOrderScreen() {
       >
         <CheckoutProgressStepper
           steps={[
-            { key: 'buy', label: t('checkout.progress.buy', 'Buy now') },
-            { key: 'checkout', label: t('checkout.progress.checkout', 'Checkout') },
-            { key: 'pay', label: t('checkout.progress.pay', 'Pay') },
+            { key: 'buy', label: t('checkout.progress.buy', 'Item') },
+            { key: 'checkout', label: t('checkout.progress.receive', 'Pickup or delivery') },
+            { key: 'pay', label: t('checkout.progress.review', 'Review') },
           ]}
           currentStep={checkoutStep === 'review' ? 'pay' : 'checkout'}
         />

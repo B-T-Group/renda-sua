@@ -288,8 +288,8 @@ export default observer(function CartCheckoutScreen() {
     const groups = preflightConfig?.groups ?? [];
     return groups.length > 0 && groups.every((g) => g.pickup_eligible === true);
   }, [preflightConfig]);
-  // Eat in / take out: every group is pickup-eligible and its lines are all cooked
-  // food or all from a restaurant location (server eat_in_eligible).
+  // Eat in / take out: every group is pickup-eligible and all lines are from a
+  // restaurant location (server eat_in_eligible).
   const eatInAvailable =
     pickupEligible && preflightGroupsAllowEatIn(preflightConfig?.groups);
 
@@ -1553,8 +1553,8 @@ export default observer(function CartCheckoutScreen() {
         <CheckoutProgressStepper
           steps={[
             { key: 'cart', label: t('checkout.progress.cart', 'Cart') },
-            { key: 'checkout', label: t('checkout.progress.checkout', 'Checkout') },
-            { key: 'pay', label: t('checkout.progress.pay', 'Pay') },
+            { key: 'checkout', label: t('checkout.progress.receive', 'Pickup or delivery') },
+            { key: 'pay', label: t('checkout.progress.review', 'Review') },
           ]}
           currentStep={checkoutStep === 'review' ? 'pay' : 'checkout'}
         />
