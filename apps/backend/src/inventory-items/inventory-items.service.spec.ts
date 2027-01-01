@@ -1205,9 +1205,9 @@ describe('InventoryItemsService.attachStoreFulfillment (item page)', () => {
     expect((await setup({ cooked: [{ id: 'x' }] }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
   });
 
-  it('keeps eat-in when the store has cooked pickup items', async () => {
+  it('hides eat-in when a non-restaurant store has cooked pickup items', async () => {
     const out = await setup({ cookedPickup: [{ id: 'c' }] }).service.attachStoreFulfillment(baseItem(), false);
-    expect(out.store_fulfillment.eat_in).toBe(true);
+    expect(out.store_fulfillment.eat_in).toBe(false);
   });
 
   it('does no lookup when the item does not offer pickup, is an export item, or in owner preview', async () => {
@@ -1453,7 +1453,7 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
         phone: '+237670000000',
         email: null,
         address: expect.objectContaining({ line: 'Rue de la Joie', city: 'Douala', latitude: 4.05, longitude: 9.7 }),
-        fulfillment: { delivery: true, pickup: true, eat_in: true },
+        fulfillment: { delivery: true, pickup: true, eat_in: false },
         following: true,
         timezone: 'Africa/Douala',
       })

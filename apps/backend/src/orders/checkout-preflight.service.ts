@@ -1356,7 +1356,7 @@ export class CheckoutPreflightService {
         has_active_online_rail: hasActiveOnlineRail,
         max_cash_order_amount: cashCapCheck.maxAmount,
         // Eat in / take out choice: pickup-eligible group whose lines are all
-        // cooked food or all sold by a restaurant location (same rule as createOrder).
+        // sold by a restaurant location (same rule as createOrder).
         eat_in_eligible:
           allPayAtPickup &&
           linesAllowEatIn(
