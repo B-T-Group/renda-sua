@@ -123,7 +123,6 @@ export const CommissionPricingModeCard: React.FC<Props> = ({
         country={location.address?.country}
         isRestaurant={location.is_restaurant === true}
         testIdPrefix="commission-mode"
-        includedBadge={t('business.locations.commissionMode.defaultBadge', 'Default')}
       />
 
       <Typography variant="caption" color="text.secondary">

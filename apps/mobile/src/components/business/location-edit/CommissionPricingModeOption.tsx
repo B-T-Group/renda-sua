@@ -151,10 +151,6 @@ export function CommissionPricingModeOption({
           isRestaurant={isRestaurant}
           commissionPercent={rate}
           disabled={saving}
-          includedBadge={t(
-            'business.locations.commissionMode.defaultBadge',
-            'Default'
-          )}
           testIDs={{
             added_to_price: 'commission-mode-added',
             included_in_price: 'commission-mode-included',

@@ -150,7 +150,6 @@ export function CommissionModelSetupStep({
         isRestaurant={isRestaurant}
         commissionPercent={commissionPercent}
         disabled={disabled}
-        includedBadge={t('locationSetup.commission.recommended', 'Recommended')}
         testIDs={{
           added_to_price: 'setup-commission-added',
           included_in_price: 'setup-commission-included',

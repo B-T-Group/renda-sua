@@ -67,15 +67,22 @@ interface Props extends CommissionLocationProps {
   onChange: (mode: CommissionPricingMode) => void;
   disabled?: boolean;
   testIDs?: Record<CommissionPricingMode, string>;
-  includedBadge?: string;
 }
 
 export function CommissionModeChoices(props: Props) {
-  const { value, onChange, disabled = false, testIDs, includedBadge } = props;
+  const { value, onChange, disabled = false, testIDs } = props;
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const fr = Boolean(i18n?.language?.toLowerCase().startsWith('fr'));
   const pricing = useCommissionLocationPricing(props);
+  const recommended = t(
+    'business.locations.commissionMode.recommended',
+    'Recommended'
+  );
+  const recommendedReason = t(
+    'business.locations.commissionMode.includedRecommendedReason',
+    'Simple prices for your customers'
+  );
   const options: Array<{ mode: CommissionPricingMode; label: string }> = [
     {
       mode: 'added_to_price',
@@ -122,25 +129,40 @@ export function CommissionModeChoices(props: Props) {
                   color={colors.primary.main}
                 />
               </View>
-              <Text style={[styles.label, { color: colors.text.primary }]}>
-                {label}
-              </Text>
-              {mode === 'included_in_price' && includedBadge ? (
-                <View
-                  style={[
-                    styles.badge,
-                    { backgroundColor: colors.primarySubtle },
-                  ]}
-                >
-                  <Text
-                    variant="labelSmall"
-                    style={{ color: colors.primary.main }}
+              <View style={styles.labelGroup}>
+                <Text style={[styles.label, { color: colors.text.primary }]}>
+                  {label}
+                </Text>
+                {mode === 'included_in_price' ? (
+                  <View
+                    style={[
+                      styles.badge,
+                      { backgroundColor: colors.primarySubtle },
+                    ]}
                   >
-                    {includedBadge}
-                  </Text>
-                </View>
-              ) : null}
+                    <Text
+                      variant="labelSmall"
+                      style={{ color: colors.primary.main }}
+                    >
+                      {recommended}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
+            {mode === 'included_in_price' ? (
+              <Text
+                variant="bodySmall"
+                testID="commission-included-recommended-reason"
+                style={{
+                  color: colors.text.secondary,
+                  marginTop: 6,
+                  lineHeight: 19,
+                }}
+              >
+                {recommendedReason}
+              </Text>
+            ) : null}
             <CommissionExample
               mode={mode}
               rate={pricing.rate}
@@ -157,6 +179,14 @@ const styles = StyleSheet.create({
   list: { gap: 8, marginTop: 4 },
   option: { borderRadius: 10, padding: 12 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  label: { flex: 1, fontWeight: '700' },
+  labelGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 4,
+  },
+  label: { flexShrink: 1, fontWeight: '700' },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
 });

@@ -162,7 +162,6 @@ export const CommissionModelSetupStep: React.FC<
         isRestaurant={isRestaurant}
         currency={pricing.currency}
         testIdPrefix="commission-setup"
-        includedBadge={t('locationSetup.commissionModel.recommended', 'Recommended')}
       />
 
       <Typography variant="caption" color="text.secondary">
