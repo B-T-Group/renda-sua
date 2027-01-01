@@ -15,6 +15,7 @@ import type {
 import { OrdersService } from '../orders/orders.service';
 import { OrderAcceptanceService } from '../orders/order-acceptance.service';
 import { GET_ORDERS } from '../orders/orders.queries';
+import { withPrivateAssignedAgent } from '../orders/agent-contact-privacy.util';
 import {
   buildOrdersCursorWhere,
   finishOrdersPage,
@@ -68,7 +69,14 @@ export class DelegateOrdersService {
       GET_ORDERS,
       { filters: this.listWhere(ctx, filters) }
     );
-    const shown = this.applyFilters(result.orders ?? [], filters);
+    const shown = this.applyFilters(result.orders ?? [], filters).map(
+      (order: any) =>
+        withPrivateAssignedAgent(order, {
+          persona: 'business',
+          businessId: ctx.businessId,
+          userId: ctx.userId,
+        })
+    );
     return this.orders.withBusinessItemsAmounts(shown);
   }
 
@@ -88,7 +96,15 @@ export class DelegateOrdersService {
     const paged = finishOrdersPage(result.orders ?? [], page.pageSize);
     return {
       ...paged,
-      orders: await this.orders.withBusinessItemsAmounts(paged.orders),
+      orders: await this.orders.withBusinessItemsAmounts(
+        paged.orders.map((order: any) =>
+          withPrivateAssignedAgent(order, {
+            persona: 'business',
+            businessId: ctx.businessId,
+            userId: ctx.userId,
+          })
+        )
+      ),
     };
   }
 

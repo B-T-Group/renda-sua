@@ -367,6 +367,12 @@ import {
   withClientSafeStatusHistory,
 } from './order-status-history.util';
 import {
+  canViewAssignedAgent,
+  isActiveAgentOrder,
+  withPrivateAssignedAgent,
+  type AgentViewer,
+} from './agent-contact-privacy.util';
+import {
   ADMIN_CANCEL_LEASE_MS,
   ADMIN_CANCEL_NON_REPEATABLE,
   type AdminCancelKind,
@@ -2662,7 +2668,7 @@ export class OrdersService {
       readyInMinutes
     );
     return {
-      order: await this.getOrderDetails(orderId),
+      order: await this.getActionOrderWithoutAgentDetails(orderId),
       message: `Order confirmed. Ready in ${readyInMinutes} minutes.`,
       payAfterConfirm: false,
     };
@@ -2682,7 +2688,7 @@ export class OrdersService {
       await this.finalizeCookedFoodPayAfterConfirm(fresh);
       // Already collected (wallet or zero). Do not show the phone-request step.
       return {
-        order: await this.getOrderDetails(orderId),
+        order: await this.getActionOrderWithoutAgentDetails(orderId),
         message: 'Order confirmed. Payment received. Start preparing now.',
         payAfterConfirm: false,
       };
@@ -3071,7 +3077,7 @@ export class OrdersService {
     }
     return {
       success: true,
-      order: await this.getOrderDetails(orderId),
+      order: await this.getActionOrderWithoutAgentDetails(orderId),
       message: repricing
         ? 'Order switched to store pickup; delivery fee waived and the lower pickup commission refunded'
         : 'Order switched to store pickup; delivery fee waived',
@@ -6101,7 +6107,7 @@ export class OrdersService {
       );
       return {
         success: true,
-        order: await this.getOrderDetails(orderId),
+        order: await this.getActionOrderWithoutAgentDetails(orderId),
         message: 'Order completed',
       };
     }
@@ -11312,9 +11318,20 @@ export class OrdersService {
     const visibleOrders =
       persona === 'client'
         ? ordersWithPendingClaimMetadata.map((order) =>
-            withClientSafeStatusHistory(order, user.id)
+            withPrivateAssignedAgent(withClientSafeStatusHistory(order, user.id), {
+              persona: 'client',
+              userId: user.id,
+            })
           )
-        : ordersWithPendingClaimMetadata;
+        : persona === 'business'
+          ? ordersWithPendingClaimMetadata.map((order) =>
+              withPrivateAssignedAgent(order, {
+                persona: 'business',
+                businessId: user.business?.id ?? null,
+                userId: user.id,
+              })
+            )
+          : ordersWithPendingClaimMetadata;
 
     // Business cards show what the business is paid for the items on orders placed before
     // net pricing (the payout, not the buyer subtotal). Never includes the service fee.
@@ -12579,9 +12596,43 @@ export class OrdersService {
       }
     `;
 
-    const result = await this.hasuraSystemService.executeQuery(query, {
-      orderId,
-    });
+    // Load the agent's rating in the same request, only for an active delivery.
+    const ratingAgentId: string | null =
+      !isAgent &&
+      (accessReason === 'order_client' || accessReason === 'business_owner') &&
+      isActiveAgentOrder(order as any)
+        ? (order as any).assigned_agent_id
+        : null;
+    let result: any;
+    if (ratingAgentId) {
+      const close = query.lastIndexOf('}');
+      const detailQuery =
+        query
+          .slice(0, close)
+          .replace(
+            'query GetOrderById($orderId: uuid!)',
+            'query GetOrderById($orderId: uuid!, $agentRatingId: uuid!)'
+          ) +
+        `        rating_aggregates(
+          where: {
+            entity_type: { _eq: "agent" }
+            entity_id: { _eq: $agentRatingId }
+          }
+          limit: 1
+        ) {
+          average_rating
+          total_ratings
+        }
+      }`;
+      result = await this.hasuraSystemService.executeQuery(detailQuery, {
+        orderId,
+        agentRatingId: ratingAgentId,
+      });
+    } else {
+      result = await this.hasuraSystemService.executeQuery(query, {
+        orderId,
+      });
+    }
 
     const orderData = result.orders_by_pk;
     if (!orderData) {
@@ -12619,7 +12670,7 @@ export class OrdersService {
         ? (await this.withBuyerReliability([orderData]))[0]
         : orderData;
 
-    return {
+    const response = {
       ...withDeliveryContact(orderForViewer),
       access_reason: accessReason,
       // What the client paid, tax included, computed like the client receipt.
@@ -12640,6 +12691,55 @@ export class OrdersService {
           }
         : {}),
     };
+
+    if (isActivePersona(user, 'client') || isActivePersona(user, 'business')) {
+      const viewer: AgentViewer = isActivePersona(user, 'client')
+        ? { persona: 'client', userId: user.id }
+        : {
+            persona: 'business',
+            businessId: user.business?.id ?? null,
+            userId: user.id,
+          };
+      let rating = result.rating_aggregates?.[0] ?? null;
+      // Reassigned between the two reads: never show the previous agent's rating.
+      if (canViewAssignedAgent(orderData, viewer)) {
+        if (ratingAgentId !== orderData.assigned_agent_id) {
+          rating = await this.getAgentRating(orderData.assigned_agent_id);
+        }
+      } else {
+        rating = null;
+      }
+      return withPrivateAssignedAgent(response, viewer, {
+        includeCard: true,
+        rating,
+      });
+    }
+    return response;
+  }
+
+  /** Indexed lookup (unique entity_type + entity_id). A missing rating must not break the order. */
+  private async getAgentRating(agentId: string): Promise<any> {
+    try {
+      const res: any = await this.hasuraSystemService.executeQuery(
+        `query GetAssignedAgentRating($agentRatingId: uuid!) {
+          rating_aggregates(
+            where: {
+              entity_type: { _eq: "agent" }
+              entity_id: { _eq: $agentRatingId }
+            }
+            limit: 1
+          ) {
+            average_rating
+            total_ratings
+          }
+        }`,
+        { agentRatingId: agentId }
+      );
+      return res?.rating_aggregates?.[0] ?? null;
+    } catch {
+      this.logger.warn('Could not load agent rating');
+      return null;
+    }
   }
 
   /**
@@ -13274,6 +13374,27 @@ export class OrdersService {
   }
 
   /**
+   * Action responses for merchant confirmation and store pickup never need
+   * the delivery agent's personal data. The order detail endpoint provides
+   * the current agent card when a delivery is active.
+   */
+  private async getActionOrderWithoutAgentDetails(
+    orderId: string
+  ): Promise<Orders | null> {
+    const order = await this.getOrderDetails(orderId);
+    if (!order || !(order as any).assigned_agent) return order;
+    const agent = (order as any).assigned_agent;
+    return {
+      ...order,
+      assigned_agent: {
+        ...(agent.id ? { id: agent.id } : {}),
+        ...(agent.user_id ? { user_id: agent.user_id } : {}),
+        user: null,
+      },
+    } as unknown as Orders;
+  }
+
+  /**
    * Get agent earnings for a specific order. Only the assigned agent can access.
    */
   async getOrderAgentEarnings(orderId: string): Promise<{
@@ -13533,7 +13654,23 @@ export class OrdersService {
       );
     }
 
-    return order;
+    const user = await this.hasuraUserService.getUser();
+    let viewer: AgentViewer = { persona: 'client', userId: null };
+    if (isActivePersona(user, 'client')) {
+      viewer = { persona: 'client', userId: user.id };
+    } else if (isActivePersona(user, 'business')) {
+      viewer = {
+        persona: 'business',
+        businessId: user.business?.id ?? null,
+        userId: user.id,
+      };
+    }
+    return isActivePersona(user, 'client')
+      ? withPrivateAssignedAgent(
+          withClientSafeStatusHistory(order as any, user.id),
+          viewer
+        )
+      : withPrivateAssignedAgent(order as any, viewer);
   }
 
   /**
