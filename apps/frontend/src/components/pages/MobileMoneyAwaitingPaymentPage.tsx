@@ -97,7 +97,7 @@ const MobileMoneyAwaitingPaymentPage: React.FC = () => {
               : params.doorstepPayment
               ? apiClient.post(
                 '/orders/' + id + '/client-cash-delivery-payment',
-                {}
+                params.doorstepCustomPhone && phone ? { phone_number: phone } : {}
               )
               : backendOrders.retryOrderPayment(id)
           )

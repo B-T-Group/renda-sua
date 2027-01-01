@@ -208,6 +208,7 @@ export function ClientPayNowAction({
           ...(doorstep
             ? {
                 doorstepPayment: true,
+                ...(explicitPhone ? { doorstepCustomPhone: true } : {}),
                 phoneMasked: result.phone_masked || undefined,
               }
             : {}),

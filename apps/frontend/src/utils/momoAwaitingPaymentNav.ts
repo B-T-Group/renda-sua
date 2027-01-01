@@ -11,6 +11,7 @@ export type MobileMoneyAwaitingPaymentState = {
   claimTransactionId?: string;
   deferredPayment?: boolean;
   doorstepPayment?: boolean;
+  doorstepCustomPhone?: boolean;
   phoneMasked?: string;
 };
 
@@ -81,6 +82,8 @@ export function buildMomoAwaitingPaymentTo(
   }
   if (state.deferredPayment) params.set('deferred', '1');
   if (state.doorstepPayment) params.set('doorstep', '1');
+  if (state.doorstepPayment && state.doorstepCustomPhone)
+    params.set('doorstepCustomPhone', '1');
   if (state.phoneMasked) params.set('phoneMasked', state.phoneMasked);
   return {
     pathname: '/orders/awaiting-payment',
@@ -120,6 +123,10 @@ export function parseMomoAwaitingPaymentParams(
     ...(deferredPayment ? { deferredPayment: true } : {}),
     ...(query.get('doorstep') === '1' || locationState?.doorstepPayment
       ? { doorstepPayment: true }
+      : {}),
+    ...(query.get('doorstepCustomPhone') === '1' ||
+    locationState?.doorstepCustomPhone === true
+      ? { doorstepCustomPhone: true }
       : {}),
     ...(query.get('phoneMasked') || locationState?.phoneMasked
       ? { phoneMasked: query.get('phoneMasked') || locationState?.phoneMasked }

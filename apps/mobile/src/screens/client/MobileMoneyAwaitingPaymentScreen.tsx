@@ -52,6 +52,7 @@ export default function MobileMoneyAwaitingPaymentScreen() {
     phoneMasked,
     deferredPayment,
     doorstepPayment,
+    doorstepCustomPhone,
   } = route.params;
   const { state, error, stop, restart } = useMobileMoneyPaymentPoll(orderIds, {
     // Pickup remainder / full-pay must poll payment_status, not deposit_status.
@@ -209,7 +210,9 @@ export default function MobileMoneyAwaitingPaymentScreen() {
             if (doorstepPayment) {
               return agentApi.orders.clientCashDeliveryPayment(id, {
                 idempotency_key: randomUUID(),
-                ...(phone && phoneEdited ? { phone_number: phone } : {}),
+                ...(phone && (phoneEdited || doorstepCustomPhone)
+                  ? { phone_number: phone }
+                  : {}),
               });
             }
             return agentApi.orders.retryPayment(

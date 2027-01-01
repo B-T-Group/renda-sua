@@ -152,6 +152,7 @@ export function ClientPayNowCard({
         isDepositOrder: false,
         deferredPayment: true,
         ...(doorstep ? { doorstepPayment: true } : {}),
+        ...(doorstep && explicitPhone ? { doorstepCustomPhone: true } : {}),
       });
     } catch (e: unknown) {
       const status = (e as { status?: number } | null)?.status;

@@ -155,6 +155,8 @@ export type MobileMoneyAwaitingPaymentParams = {
   deferredPayment?: boolean;
   /** Client-initiated doorstep payment for a unified Pay on delivery order. */
   doorstepPayment?: boolean;
+  /** The client selected a different number for this doorstep payment. */
+  doorstepCustomPhone?: boolean;
 };
 
 /** Guest shell: root stack (tabs + item detail). */
