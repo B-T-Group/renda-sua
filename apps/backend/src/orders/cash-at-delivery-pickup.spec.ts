@@ -117,6 +117,12 @@ describe('Cash at Delivery pickup through the real order loader', () => {
         db.current_status = status;
         return { ...db };
       }),
+      orderStatusService: {
+        updateOrderStatus: jest.fn(async (_id: string, status: string) => {
+          db.current_status = status;
+          return { ...db };
+        }),
+      },
     });
     h.hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
       if (!String(query).includes('query GetOrder(')) {
@@ -195,20 +201,26 @@ describe('Cash at Delivery pickup through the real order loader', () => {
     );
   });
 
-  it('blocks pickup with MERCHANT_CASH_PAYMENT_REQUIRED when the agent has not confirmed', async () => {
+  it('picks up in one step when the merchant already confirmed receiving cash', async () => {
     const { service, db } = storedHarness({
       merchant_cash_paid_at: null,
       merchant_cash_received_at: '2027-01-01T03:10:16.556Z',
     });
-    let caught: any;
-    try {
-      await service.pickUpOrder({ orderId: 'order-cod-1' } as any);
-    } catch (e) {
-      caught = e;
-    }
-    expect(caught).toBeInstanceOf(HttpException);
-    expect(caught.getResponse()).toMatchObject({ error: 'MERCHANT_CASH_PAYMENT_REQUIRED' });
-    expect(db.current_status).toBe('assigned_to_agent');
+    await expect(service.pickUpOrder({ orderId: 'order-cod-1' })).resolves.toMatchObject({
+      success: true,
+    });
+    expect(db.current_status).toBe('picked_up');
+    expect((service as any).orderStatusService.updateOrderStatus).toHaveBeenCalledWith(
+      'order-cod-1',
+      'picked_up',
+      expect.objectContaining({
+        cashDeliveryPickup: expect.objectContaining({
+          agentId: 'agent-int-1',
+          userId: 'user-agent-1',
+          amount: 10000,
+        }),
+      })
+    );
   });
 
   it('records the stored commission and service fee in the delivery ledger breakdown', async () => {

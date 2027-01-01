@@ -20,7 +20,10 @@ import {
   resolveFeePercent,
 } from './fee-percent.util';
 import { isActivePersona } from '../users/persona.util';
-import { assertNotCashAtDeliveryCompletion } from './cash-at-delivery.util';
+import {
+  assertNotCashAtDeliveryCompletion,
+  cashDeliveryDifferentPayingAgentError,
+} from './cash-at-delivery.util';
 import type { AuthorizedBusinessActor } from './authorized-business-actor';
 
 export type OrderStatusUpdateOptions = {
@@ -49,6 +52,19 @@ export type OrderStatusUpdateOptions = {
   adminCancelToken?: string;
   /** Invoked when current_status already equals the requested status. */
   onSameStatusReplay?: () => void;
+  /**
+   * Dedicated pickup endpoint, Cash at Delivery only. Writes the merchant cash
+   * handoff and picked_up in one conditional transaction.
+   */
+  cashDeliveryPickup?: {
+    agentId: string;
+    userId: string;
+    amount: number;
+    at: string;
+    /** Batch pickup still requires a previously recorded merchant payment. */
+    requirePreviousPayment?: boolean;
+    onPaymentRecorded?: () => void;
+  };
   /**
    * PIN or overwrite completion from POST /orders/complete-delivery.
    * Allows out_for_delivery / awaiting_client_confirmation / pending_auto_complete → complete
@@ -103,6 +119,11 @@ export class OrderStatusService {
           order_number
           current_status
           payment_method
+          ${
+            options?.cashDeliveryPickup
+              ? 'merchant_cash_paid_at merchant_cash_paid_by_user_id merchant_cash_amount'
+              : ''
+          }
           cash_collected_at
           delivery_confirmation_method
           fulfillment_method
@@ -261,6 +282,164 @@ export class OrderStatusService {
         newStatus,
         validTransitions
       );
+    }
+
+    const cashPickup = options?.cashDeliveryPickup;
+    if (cashPickup) {
+      const previousStatus = order.current_status;
+      if (
+        newStatus !== 'picked_up' ||
+        previousStatus !== 'assigned_to_agent' ||
+        order.payment_method !== 'cash_at_delivery' ||
+        order.assigned_agent_id !== cashPickup.agentId ||
+        user.id !== cashPickup.userId
+      ) {
+        throw new HttpException(
+          'Order status already changed. Please refresh and try again.',
+          HttpStatus.CONFLICT
+        );
+      }
+      if (
+        order.merchant_cash_paid_by_user_id &&
+        order.merchant_cash_paid_by_user_id !== cashPickup.userId
+      ) {
+        throw cashDeliveryDifferentPayingAgentError();
+      }
+      const rowFields = `
+        affected_rows
+        returning {
+          id
+          order_number
+          current_status
+          assigned_agent_id
+          merchant_cash_paid_at
+          merchant_cash_paid_by_user_id
+          merchant_cash_amount
+          updated_at
+        }`;
+      const guard = `
+        id: { _eq: $orderId }
+        current_status: { _eq: assigned_to_agent }
+        assigned_agent_id: { _eq: $agentId }
+        payment_method: { _eq: "cash_at_delivery" }
+        _or: [
+          { merchant_cash_paid_by_user_id: { _is_null: true } }
+          { merchant_cash_paid_by_user_id: { _eq: $userId } }
+        ]`;
+      const stamp = !cashPickup.requirePreviousPayment;
+      // Hasura runs every root field of a Postgres mutation in one transaction,
+      // in order. Both writes require assigned_to_agent, so at most one matches.
+      const mutation = `
+        mutation CashDeliveryPickup(
+          $orderId: uuid!
+          $agentId: uuid!
+          $userId: uuid!
+          ${stamp ? '$at: timestamptz! $amount: numeric!' : ''}
+        ) {
+          ${
+            stamp
+              ? `paidNow: update_orders(
+            where: {
+              ${guard}
+              merchant_cash_paid_at: { _is_null: true }
+            }
+            _set: {
+              current_status: picked_up
+              merchant_cash_paid_at: $at
+              merchant_cash_paid_by_user_id: $userId
+              merchant_cash_amount: $amount
+              updated_at: "now()"
+            }
+          ) { ${rowFields} }`
+              : ''
+          }
+          paidBefore: update_orders(
+            where: {
+              ${guard}
+              merchant_cash_paid_at: { _is_null: false }
+            }
+            _set: {
+              current_status: picked_up
+              updated_at: "now()"
+            }
+          ) { ${rowFields} }
+        }`;
+      type Result = { affected_rows: number; returning: any[] } | null;
+      const result = await this.hasuraSystemService.executeMutation<{
+        paidNow?: Result;
+        paidBefore?: Result;
+      }>(mutation, {
+        orderId,
+        agentId: cashPickup.agentId,
+        userId: cashPickup.userId,
+        ...(stamp ? { at: cashPickup.at, amount: cashPickup.amount } : {}),
+      });
+      const nowRows = result?.paidNow?.affected_rows ?? 0;
+      const beforeRows = result?.paidBefore?.affected_rows ?? 0;
+      if (nowRows + beforeRows !== 1) {
+        const fresh = await this.hasuraSystemService.executeQuery(
+          `query CashDeliveryPickupState($orderId: uuid!) {
+            orders_by_pk(id: $orderId) {
+              id
+              order_number
+              current_status
+              assigned_agent_id
+              payment_method
+              merchant_cash_paid_at
+              merchant_cash_paid_by_user_id
+              merchant_cash_amount
+              updated_at
+            }
+          }`,
+          { orderId }
+        );
+        const current = fresh?.orders_by_pk;
+        if (
+          current?.merchant_cash_paid_by_user_id &&
+          current.merchant_cash_paid_by_user_id !== cashPickup.userId
+        ) {
+          throw cashDeliveryDifferentPayingAgentError();
+        }
+        if (
+          current &&
+          current.current_status === 'picked_up' &&
+          current.assigned_agent_id === cashPickup.agentId &&
+          current.payment_method === 'cash_at_delivery' &&
+          current.merchant_cash_paid_at
+        ) {
+          options?.onSameStatusReplay?.();
+          return current;
+        }
+        throw new HttpException(
+          'Order status already changed. Please refresh and try again.',
+          HttpStatus.CONFLICT
+        );
+      }
+      const row =
+        nowRows === 1
+          ? result.paidNow!.returning[0]
+          : result.paidBefore!.returning[0];
+      if (nowRows === 1) cashPickup.onPaymentRecorded?.();
+      try {
+        await this.orderQueueService.sendOrderStatusUpdatedMessage(
+          orderId,
+          previousStatus,
+          newStatus,
+          user.id
+        );
+      } catch (error) {
+        this.logger.error(
+          'Failed to send order.status.updated message to SQS for order ' +
+            orderId +
+            ' (' +
+            previousStatus +
+            ' -> ' +
+            newStatus +
+            '): ' +
+            (error instanceof Error ? error.message : String(error))
+        );
+      }
+      return row;
     }
 
     const previousStatus = order.current_status;
@@ -593,12 +772,38 @@ export class OrderStatusService {
    * must 409 so only one request runs refund and inventory side effects).
    */
   private replaySameStatus(
-    order: { id: string; current_status: string },
+    order: {
+      id: string;
+      current_status: string;
+      assigned_agent_id?: string | null;
+      payment_method?: string | null;
+      merchant_cash_paid_at?: string | null;
+      merchant_cash_paid_by_user_id?: string | null;
+    },
     newStatus: string,
     options?: OrderStatusUpdateOptions
   ): { id: string; current_status: string } | null {
     if (newStatus === 'cancelled') return null;
     if (order.current_status !== newStatus) return null;
+    const cashPickup = options?.cashDeliveryPickup;
+    if (cashPickup) {
+      if (
+        order.merchant_cash_paid_by_user_id &&
+        order.merchant_cash_paid_by_user_id !== cashPickup.userId
+      ) {
+        throw cashDeliveryDifferentPayingAgentError();
+      }
+      if (
+        order.assigned_agent_id !== cashPickup.agentId ||
+        order.payment_method !== 'cash_at_delivery' ||
+        !order.merchant_cash_paid_at
+      ) {
+        throw new HttpException(
+          'Order status already changed. Please refresh and try again.',
+          HttpStatus.CONFLICT
+        );
+      }
+    }
     this.logger.log(`Order ${order.id} already ${newStatus}; skipping transition`);
     options?.onSameStatusReplay?.();
     return order;
