@@ -1358,6 +1358,14 @@ waived delivery fee: agent/partner shares unchanged ; HQ = 0 ; customer pays 0  
 ```
 Worked example, CM, 5 km (fee 500 + 5×100 = 500+500 → capped at `max_delivery_fee` 1000), verified agent with DB base share 50 / per-km 20, no partners: agent = 250 + 100 = **350**, HQ = 250 + 400 = **650**. With the code defaults (verified base 0) agent = 100, HQ = 900. Which one is live in prod is **[?]**.
 
+#### Assigned delivery agent card (client and business)
+
+> **Last verified:** 2027-01-01 (branch feat/pe437-client-assigned-agent-card, backend + mobile + web, no migration, no feature flag).
+
+On mobile and web, the client and business order details show the same assigned-agent card while a delivery order has a current agent in assigned_to_agent, picked_up, in_transit or out_for_delivery. The card shows the agent's photo (default avatar if missing or unloadable), full name, verified badge, rating when available, and delivery status, with **Call** (tel:, hidden when the agent has no phone) and **Message** (the existing order chat). It replaces the client's tracking hero and the business contact section, and follows reassignment through the existing live updates. The business never receives additional client pricing through this card.
+
+The backend enforces this in GET /orders/:id, GET /orders (including delegate lists) and GET /orders/number/:orderNumber: only the order's own client and the owning business (or its authorized delegate) receive the current agent's name, photo and phone, and only during those statuses. The agent's email is not returned to them. Before assignment reaches those statuses and once the order is delivered, completed, cancelled or failed, the personal details are removed, including previous agents in the status history. The card data is included in the existing order-detail response; the rating is read in the same Hasura request. Direct Hasura select permissions on agents and users remain limited to each user's own rows. Internal agent and platform-admin access is unchanged.
+
 ### 3.4 Scenario tables
 
 Legend: **C** = client account, **A** = agent account, **B** = business location account, **HQ** = Rendasua account, **P** = partner account.
