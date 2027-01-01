@@ -279,6 +279,9 @@ import {
   assertNotCashAtDeliveryCompletion,
   cashAtDeliveryConfirmationRequiredError,
   cashDeliveryMobilePaymentReceivedError,
+  cashDeliveryDifferentPayingAgentError,
+  cashDeliveryMerchantCashPaidError,
+  isCashDeliveryMerchantCashPaid,
 } from './cash-at-delivery.util';
 import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
 import {
@@ -4452,6 +4455,12 @@ export class OrdersService {
           HttpStatus.FORBIDDEN
         );
       }
+      if (
+        (order as any).merchant_cash_paid_by_user_id &&
+        (order as any).merchant_cash_paid_by_user_id !== user.id
+      ) {
+        throw cashDeliveryDifferentPayingAgentError();
+      }
       if (!(order as any).merchant_cash_paid_at) {
         if ((request as any).confirmMerchantCashPaid === true) {
           const merchantCash = resolveOrderMerchantCashAmount(order as any);
@@ -8589,6 +8598,65 @@ export class OrdersService {
     );
   }
 
+  private async retryCashDeliveryRefusalReimbursement(
+    order: Orders,
+    agent: { id: string },
+    userId: string,
+    notes?: string
+  ) {
+    if (!isCashAtDeliveryOrder(order) || !(order as any).merchant_cash_paid_at) {
+      throw new HttpException(
+        `Cannot mark delivery as failed in ${order.current_status} status`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    await this.coverCashDeliveryRefusal(order, agent.id, userId, notes);
+    return {
+      success: true,
+      order,
+      message: 'Delivery marked as failed',
+    };
+  }
+
+  private async coverCashDeliveryRefusal(
+    order: Orders,
+    agentId: string,
+    userId: string,
+    notes?: string
+  ): Promise<void> {
+    if (!isCashAtDeliveryOrder(order) || !(order as any).merchant_cash_paid_at) {
+      return;
+    }
+    const merchantCashPaid = resolveOrderMerchantCashAmount(order as any);
+    if (this.agentCashLedgerService && merchantCashPaid > 0) {
+      await this.agentCashLedgerService.recordRefusalReimbursement({
+        agentId,
+        orderId: order.id,
+        currency: order.currency || 'XAF',
+        merchantCashPaid,
+        recordedByUserId: userId,
+        notes: notes || 'Cash at Delivery refusal/no-show covered by Rendasua',
+      });
+    }
+    if (this.cashAtPickupService && order.client?.user_id && order.client_id) {
+      try {
+        await this.cashAtPickupService.recordNoShowStrike({
+          userId: order.client.user_id,
+          clientId: order.client_id,
+          orderId: order.id,
+          businessId: order.business_id,
+          businessLocationId: order.business_location_id,
+          recordedByUserId: userId,
+          notes: notes || 'Cash at Delivery client refusal or no-show',
+        });
+      } catch (strikeErr: any) {
+        this.logger.warn(
+          `Failed to record buyer cash strike for failed Cash at Delivery order ${order.id}: ${strikeErr?.message}`
+        );
+      }
+    }
+  }
+
   async failDelivery(request: OrderStatusChangeRequest) {
     const user = await this.hasuraUserService.getUser();
     this.requireActivePersona(
@@ -8613,6 +8681,9 @@ export class OrdersService {
         'Only the assigned agent can mark this delivery as failed',
         HttpStatus.FORBIDDEN
       );
+    if (order.current_status === 'failed') {
+      return this.retryCashDeliveryRefusalReimbursement(order, agent, user.id, request.notes);
+    }
     if (order.current_status !== 'out_for_delivery')
       throw new HttpException(
         `Cannot mark delivery as failed in ${order.current_status} status`,
@@ -8690,38 +8761,7 @@ export class OrdersService {
       request.notes
     );
 
-    // Cash at Delivery: Rendasua always covers what the internal agent paid the merchant in cash.
-    // Record an idempotent refusal_reimbursement ledger credit (-X) and a buyer no-show strike.
-    if (isCashAtDeliveryOrder(order) && (order as any).merchant_cash_paid_at) {
-      const merchantCashPaid = resolveOrderMerchantCashAmount(order as any);
-      if (this.agentCashLedgerService && merchantCashPaid > 0) {
-        await this.agentCashLedgerService.recordRefusalReimbursement({
-          agentId: agent.id,
-          orderId: order.id,
-          currency: order.currency || 'XAF',
-          merchantCashPaid,
-          recordedByUserId: user.id,
-          notes: request.notes || 'Cash at Delivery refusal/no-show covered by Rendasua',
-        });
-      }
-      if (this.cashAtPickupService && order.client?.user_id && order.client_id) {
-        try {
-          await this.cashAtPickupService.recordNoShowStrike({
-            userId: order.client.user_id,
-            clientId: order.client_id,
-            orderId: order.id,
-            businessId: order.business_id,
-            businessLocationId: order.business_location_id,
-            recordedByUserId: user.id,
-            notes: request.notes || 'Cash at Delivery client refusal or no-show',
-          });
-        } catch (strikeErr: any) {
-          this.logger.warn(
-            `Failed to record buyer cash strike for failed Cash at Delivery order ${order.id}: ${strikeErr?.message}`
-          );
-        }
-      }
-    }
+    await this.coverCashDeliveryRefusal(order, agent.id, user.id, request.notes);
 
     // Note: Hold release is now handled in the resolution workflow, not here
 
@@ -9974,6 +10014,9 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
+    if (isCashDeliveryMerchantCashPaid(order as any)) {
+      throw cashDeliveryMerchantCashPaidError();
+    }
 
     // Create appropriate status history entry based on who cancelled
     const cancelledBy = isBusinessOwner ? 'business' : 'client';
@@ -10587,6 +10630,9 @@ export class OrdersService {
     ) {
       throw adminPrePickupRefusal(order.current_status);
     }
+    if (isCashDeliveryMerchantCashPaid(order as any)) {
+      throw cashDeliveryMerchantCashPaidError();
+    }
     const ctx: AdminCancelContext = {
       kind: 'full_refund',
       order,
@@ -10811,6 +10857,9 @@ export class OrdersService {
       !isAdminPrePickupCancellableStatus(order.current_status)
     ) {
       throw adminPrePickupRefusal(order.current_status);
+    }
+    if (isCashDeliveryMerchantCashPaid(order as any)) {
+      throw cashDeliveryMerchantCashPaidError();
     }
     return order;
   }
@@ -12875,19 +12924,41 @@ export class OrdersService {
         HttpStatus.FORBIDDEN
       );
     }
-    // Clear assigned_agent_id and set status to ready_for_pickup
+    if (isCashDeliveryMerchantCashPaid(order as any)) {
+      throw cashDeliveryMerchantCashPaidError();
+    }
+    // Clear assigned_agent_id and set status to ready_for_pickup.
+    // merchant_cash_paid_at must still be null so a cash handoff cannot be dropped.
     const mutation = `
-      mutation DropOrder($orderId: uuid!) {
-        update_orders_by_pk(pk_columns: {id: $orderId}, _set: {assigned_agent_id: null, current_status: "ready_for_pickup"}) {
-          id
-          current_status
-          assigned_agent_id
+      mutation DropOrder($orderId: uuid!, $agentId: uuid!) {
+        update_orders(
+          where: {
+            id: { _eq: $orderId }
+            current_status: { _eq: assigned_to_agent }
+            assigned_agent_id: { _eq: $agentId }
+            merchant_cash_paid_at: { _is_null: true }
+          }
+          _set: { assigned_agent_id: null, current_status: ready_for_pickup }
+        ) {
+          affected_rows
+          returning { id current_status assigned_agent_id }
         }
       }
     `;
     const result = await this.hasuraSystemService.executeMutation(mutation, {
       orderId: request.orderId,
+      agentId: agent.id,
     });
+    if (Number(result?.update_orders?.affected_rows ?? 0) !== 1) {
+      const fresh = await this.getOrderDetails(request.orderId);
+      if (isCashDeliveryMerchantCashPaid(fresh as any)) {
+        throw cashDeliveryMerchantCashPaidError();
+      }
+      throw new HttpException(
+        'The order changed before it could be dropped. Refresh and try again.',
+        HttpStatus.CONFLICT
+      );
+    }
     // Coverage Take reopens leftover `accepted` dedicated rows. Decline this
     // agent and clear designated stamps so they cannot reclaim and the next
     // agent does not inherit their cutoff/strike window (#770 sibling).
@@ -12920,7 +12991,11 @@ export class OrdersService {
     await this.orderPickupMonitorService.clearMonitoring(request.orderId);
     return {
       success: true,
-      order: result.update_orders_by_pk,
+      order: result.update_orders?.returning?.[0] ?? {
+        id: request.orderId,
+        current_status: 'ready_for_pickup',
+        assigned_agent_id: null,
+      },
       message: 'Order dropped and made available for other agents.',
     };
   }

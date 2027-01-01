@@ -25,12 +25,15 @@ import {
 import { OrderQueueService } from './order-queue.service';
 import { releaseReservedInventory } from './release-reserved-inventory.util';
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
+import { isCashDeliveryMerchantCashPaid } from './cash-at-delivery.util';
 
 const PICKUP_FLIGHT_QUERY = `
   query AgentPickupInFlight($orderId: uuid!, $orderNumber: String!) {
     orders_by_pk(id: $orderId) {
       payment_source
       payment_captured_at
+      payment_method
+      merchant_cash_paid_at
       order_holds(limit: 1) { item_settlement_completed_at item_settlement_claimed_at }
     }
     stripe_payment_transactions(
@@ -48,6 +51,8 @@ const PICKUP_FLIGHT_QUERY = `
 interface PickupFlightRow {
   payment_source?: string | null;
   payment_captured_at?: string | null;
+  payment_method?: string | null;
+  merchant_cash_paid_at?: string | null;
   capture_method?: string | null;
   order_holds?: Array<{
     item_settlement_completed_at?: string | null;
@@ -678,6 +683,7 @@ export class OrderCleanupService {
     const row = await this.loadPickupFlight(order);
     if (!row) return true;
     if (this.itemSettlementStarted(row)) return true;
+    if (isCashDeliveryMerchantCashPaid(row)) return true;
     return this.manualCaptureDuringPickup(row);
   }
 
@@ -994,6 +1000,7 @@ export class OrderCleanupService {
             _and: [
               { id: { _eq: $orderId } }
               { current_status: { _eq: $expectedStatus } }
+              { merchant_cash_paid_at: { _is_null: true } }
               ${
                 requireUnpaid
                   ? `{ _or: [

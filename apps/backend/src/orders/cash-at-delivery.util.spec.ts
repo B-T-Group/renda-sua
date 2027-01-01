@@ -6,6 +6,7 @@ import {
   defaultCashAtDeliveryMaxOrderAmount,
   isCashAtDeliveryOrder,
   isCashAtDeliveryRequested,
+  isCashDeliveryMerchantCashPaid,
   resolveOrderMerchantCashAmount,
 } from './cash-at-delivery.util';
 
@@ -18,6 +19,25 @@ describe('cash-at-delivery.util', () => {
     expect(isCashAtDeliveryRequested({ payment_method: 'cash_at_delivery' })).toBe(true);
     expect(isCashAtDeliveryRequested({ payment_method: ' CASH_AT_DELIVERY ' })).toBe(true);
     expect(isCashAtDeliveryRequested({ payment_method: 'online' })).toBe(false);
+
+    expect(
+      isCashDeliveryMerchantCashPaid({
+        payment_method: 'cash_at_delivery',
+        merchant_cash_paid_at: '2027-01-01T03:10:16.556Z',
+      })
+    ).toBe(true);
+    expect(
+      isCashDeliveryMerchantCashPaid({
+        payment_method: 'cash_at_delivery',
+        merchant_cash_paid_at: null,
+      })
+    ).toBe(false);
+    expect(
+      isCashDeliveryMerchantCashPaid({
+        payment_method: 'mobile_money',
+        merchant_cash_paid_at: '2027-01-01T03:10:16.556Z',
+      })
+    ).toBe(false);
   });
 
   it('computes exact XAF shop example (added_to_price, 7% commission, 80% agent delivery)', () => {
