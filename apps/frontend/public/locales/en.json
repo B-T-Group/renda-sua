@@ -9137,7 +9137,9 @@
       "deliveryOptions": "Delivery Options",
       "deliveryOptionsAndAddress": "Delivery & Address",
       "quantity": "Quantity",
-      "review": "Review & Place Order"
+      "review": "Review & Place Order",
+      "receiveOptions": "Pickup or delivery",
+      "receiveAndAddress": "Pickup or delivery & address"
     },
     "step1": "Check your mobile phone for a payment request notification",
     "step2": "Confirm the payment request to authorize the transaction",
@@ -11247,8 +11249,8 @@
     "itemCount": "{{count}} item(s)",
     "steps": {
       "cart": "Cart",
-      "checkout": "Checkout",
-      "pay": "Pay"
+      "checkout": "Pickup or delivery",
+      "pay": "Review"
     },
     "deliveryEstimate": "Usually 1–3 hrs · fee shown at checkout",
     "placeOrder": "Place order",

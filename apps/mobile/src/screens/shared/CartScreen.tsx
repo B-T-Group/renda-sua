@@ -178,8 +178,8 @@ export default observer(function CartScreen() {
             <CheckoutProgressStepper
               steps={[
                 { key: 'cart', label: t('checkout.progress.cart', 'Cart') },
-                { key: 'checkout', label: t('checkout.progress.checkout', 'Checkout') },
-                { key: 'pay', label: t('checkout.progress.pay', 'Pay') },
+                { key: 'checkout', label: t('checkout.progress.receive', 'Pickup or delivery') },
+                { key: 'pay', label: t('checkout.progress.review', 'Review') },
               ]}
               currentStep="cart"
             />
