@@ -98,7 +98,7 @@ export interface GetOrderRequest {
 export interface OrderStatusChangeResponse {
   success: boolean;
   order: any;
-  reimbursement?: { amount: number; currency: string };
+  reimbursement?: { amount: number; currency: string; status?: 'pending' | 'approved' | 'rejected' | null; rejection_reason?: string | null };
   message: string;
   holdAmount?: number; // For agent operations
   pay_after_merchant_confirm?: boolean;

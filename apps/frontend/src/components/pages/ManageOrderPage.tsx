@@ -45,6 +45,7 @@ import AgentOrderAlerts from '../orders/AgentOrderAlerts';
 import BusinessOrderAlerts from '../orders/BusinessOrderAlerts';
 import ClientOrderAlerts from '../orders/ClientOrderAlerts';
 import AgentReturnSection from '../orders/failedReturn/AgentReturnSection';
+import { AgentCashReimbursementStatusCard } from '../agent/AgentCashReimbursements';
 import DeliveryOverdueAlert from '../orders/failedReturn/DeliveryOverdueAlert';
 import SellerReturnSection from '../orders/failedReturn/SellerReturnSection';
 import { isDeliveryOverdue } from '../../utils/failedDeliveryReturn';
@@ -490,6 +491,16 @@ const ManageOrderPageContent: React.FC = () => {
       )}
       {persona === 'agent' && <AgentOrderAlerts order={order as never} />}
       {persona === 'agent' && <AgentReturnSection order={order} />}
+      {persona === 'agent' && order ? (
+        <AgentCashReimbursementStatusCard
+          orderId={order.id}
+          refreshKey={order.current_status}
+          enabled={
+            order.current_status === 'failed' &&
+            (order as { payment_method?: string | null }).payment_method === 'cash_at_delivery'
+          }
+        />
+      ) : null}
       {persona === 'business' && (
         <SellerReturnSection order={order} enabled={!isDelegationContext} />
       )}

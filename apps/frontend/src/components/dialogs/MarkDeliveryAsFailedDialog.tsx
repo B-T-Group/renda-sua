@@ -33,6 +33,7 @@ import {
   deliveryProblemLabel,
   deliveryProblemReasons,
   isDeliveryProblemValid,
+  type DeliveryProblemReimbursement,
 } from '../../utils/deliveryProblem';
 
 interface MarkDeliveryAsFailedDialogProps {
@@ -42,7 +43,7 @@ interface MarkDeliveryAsFailedDialogProps {
   onConfirm: (
     failureReasonId: string,
     notes?: string
-  ) => Promise<{ amount: number; currency: string } | void>;
+  ) => Promise<DeliveryProblemReimbursement | void>;
   loading?: boolean;
 }
 
@@ -66,10 +67,8 @@ const MarkDeliveryAsFailedDialog: React.FC<MarkDeliveryAsFailedDialogProps> = ({
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reimbursed, setReimbursed] = useState<{
-    amount: number;
-    currency: string;
-  } | null>(null);
+  const [reimbursed, setReimbursed] =
+    useState<DeliveryProblemReimbursement | null>(null);
   const lock = useRef(false);
   const language = i18n?.language ?? 'fr';
   const lang = language.startsWith('fr') ? 'fr' : 'en';
@@ -163,13 +162,23 @@ const MarkDeliveryAsFailedDialog: React.FC<MarkDeliveryAsFailedDialogProps> = ({
     >
       <DialogTitle>
         {reimbursed
-          ? t('agentDeliveryProblem.reimbursed', {
-              amount: formatCashAmount(
-                reimbursed.amount,
-                reimbursed.currency,
-                lang === 'fr'
-              ),
-            })
+          ? reimbursed.status === 'approved'
+            ? t('agentDeliveryProblem.approvedCredited', {
+                amount: formatCashAmount(
+                  reimbursed.amount,
+                  reimbursed.currency,
+                  lang === 'fr'
+                ),
+              })
+            : reimbursed.status === 'rejected'
+              ? t('agentDeliveryProblem.rejectedResult')
+              : t('agentDeliveryProblem.reimbursed', {
+                  amount: formatCashAmount(
+                    reimbursed.amount,
+                    reimbursed.currency,
+                    lang === 'fr'
+                  ),
+                })
           : t(
               confirming
                 ? 'agentDeliveryProblem.confirmTitle'
@@ -191,6 +200,18 @@ const MarkDeliveryAsFailedDialog: React.FC<MarkDeliveryAsFailedDialogProps> = ({
               {t('agentDeliveryProblem.completed')}
             </Typography>
             <Typography>{t('agentDeliveryProblem.returnItem')}</Typography>
+            {!reimbursed.status || reimbursed.status === 'pending' ? (
+              <Typography color="text.secondary">
+                {t('agentDeliveryProblem.pendingReview')}
+              </Typography>
+            ) : null}
+            {reimbursed.status === 'rejected' && reimbursed.rejection_reason ? (
+              <Typography color="text.secondary">
+                {t('agentDeliveryProblem.rejectionReason', {
+                  reason: reimbursed.rejection_reason,
+                })}
+              </Typography>
+            ) : null}
           </Stack>
         ) : !confirming ? (
           <Stack spacing={2} sx={{ mt: 1 }}>

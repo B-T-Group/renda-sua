@@ -39,6 +39,7 @@ import { resolveUsesLegacyPin } from '../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../types/deliveryConfirmation';
 import MarkDeliveryAsFailedDialog from '../dialogs/MarkDeliveryAsFailedDialog';
 import { formatCashAmount } from '../../utils/cashAtDelivery';
+import type { DeliveryProblemReimbursement } from '../../utils/deliveryProblem';
 import RequestPayAtDeliveryPaymentDialog from '../dialogs/RequestPayAtDeliveryPaymentDialog';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
 import { isUnpaidPayAfterAgentAssignedOrder } from '../../utils/payAfterConfirm';
@@ -566,7 +567,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
       throw new Error(String(t('agentDeliveryProblem.submitError')));
     }
     let failure: unknown = null;
-    let reimbursement: { amount: number; currency: string } | undefined;
+    let reimbursement: DeliveryProblemReimbursement | undefined;
     await runExclusiveAction(async () => {
       setLoading(true);
       try {
@@ -583,7 +584,12 @@ const AgentActions: React.FC<AgentActionsProps> = ({
         onShowNotification?.(
           reimbursement
             ? String(
-                t('agentDeliveryProblem.reimbursed', {
+                t(
+                reimbursement.status === 'approved'
+                  ? 'agentDeliveryProblem.approvedCredited'
+                  : reimbursement.status === 'rejected'
+                    ? 'agentDeliveryProblem.rejectedResult'
+                    : 'agentDeliveryProblem.reimbursed', {
                   amount: formatCashAmount(
                     reimbursement.amount,
                     reimbursement.currency,

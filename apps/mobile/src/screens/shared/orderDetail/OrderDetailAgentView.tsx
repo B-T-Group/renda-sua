@@ -80,6 +80,7 @@ import { resolveAgentOrderPrimaryCta } from '../../../utils/resolveAgentOrderPri
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
 import { useFailedDeliveryReturn } from '../../../hooks/useFailedDeliveryReturn';
 import { AgentReturnCard } from '../../../components/failedReturn/AgentReturnCard';
+import { AgentCashReimbursementStatusCard } from '../../../components/agent/AgentCashReimbursements';
 import { orderMayHaveReturn } from '../../../utils/failedDeliveryReturn';
 import { captureAndUploadDeliveryProof } from '../../../services/deliveryProofUpload';
 import { resolveUsesLegacyPin } from '../../../utils/deliveryConfirmationUi';
@@ -957,6 +958,17 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         ) : null}
 
         {failedReturn && order ? <AgentReturnCard order={order} ret={failedReturn} /> : null}
+
+        {order ? (
+          <AgentCashReimbursementStatusCard
+            orderId={order.id}
+            refreshKey={order.current_status}
+            enabled={
+              order.current_status === 'failed' &&
+              isCashAtDeliveryOrder(order as CashAtDeliveryOrderLike)
+            }
+          />
+        ) : null}
 
         <DesignatedOrderCard
           orderId={order?.id}

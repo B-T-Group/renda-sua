@@ -252,7 +252,7 @@ export interface OrdersResponse {
 
 export interface OrderActionResponse {
   success: boolean;
-  reimbursement?: { amount: number; currency: string };
+  reimbursement?: { amount: number; currency: string; status?: 'pending' | 'approved' | 'rejected' | null; rejection_reason?: string | null };
   order?: Order;
   message: string;
   pay_after_merchant_confirm?: boolean;

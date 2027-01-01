@@ -18,17 +18,21 @@
     "reason": "Reason:",
     "note": "Note:",
     "returnItem": "Please return the item to the business.",
-    "reimbursement": "Rendasua will credit your Rendasua wallet with the {{amount}} you paid the business in cash.",
-    "reimbursementGeneric": "Rendasua will reimburse any cash you paid the business to your Rendasua wallet.",
+    "reimbursement": "You paid the business {{amount}} in cash. After review, Rendasua will refund it to your wallet.",
+    "reimbursementGeneric": "You paid the business in cash. After review, Rendasua will refund it to your wallet.",
     "confirm": "Mark delivery as failed",
     "back": "Back",
     "cancel": "Cancel",
     "loadError": "Could not load the reasons. Please try again.",
     "retry": "Try again",
     "submitError": "Could not mark the delivery as failed. Please try again.",
-    "reimbursed": "{{amount}} reimbursed to your wallet",
+    "reimbursed": "Refund of {{amount}} pending review",
     "completed": "Delivery marked as failed.",
-    "done": "Done"
+    "done": "Done",
+    "pendingReview": "Rendasua will review your refund and credit your wallet once it is approved.",
+    "approvedCredited": "{{amount}} refunded to your wallet",
+    "rejectedResult": "Rendasua did not approve this refund.",
+    "rejectionReason": "Reason: {{reason}}"
   },
   "assignedAgentCard": {
     "label": "Delivery agent",
@@ -5081,7 +5085,9 @@
       "manageItemAppeals": "Item appeals",
       "manageItemAppealsDescription": "Review merchant appeals of rejected sale items. Oldest SLA first.",
       "manageInspectionDisputes": "Inspection disputes",
-      "manageInspectionDisputesDescription": "Review rental condition disputes, record a decision, or confirm a missing handback."
+      "manageInspectionDisputesDescription": "Review rental condition disputes, record a decision, or confirm a missing handback.",
+      "cashReimbursementsModule": "Agent reimbursements",
+      "cashReimbursementsModuleDescription": "Cash agents paid businesses on failed pay-on-delivery orders: approve to credit the agent wallet, or reject"
     },
     "clientCities": {
       "seoTitle": "Where your clients are from",
@@ -14276,5 +14282,41 @@
     "ledgerReleased": "Reserved amount returned to the wallet.",
     "ledgerHeld": "Amount reserved in the wallet.",
     "ledgerMissing": "Amount not reserved yet."
+  },
+  "agentCashReimbursements": {
+    "status": {
+      "pending": "Pending review by Rendasua",
+      "approved": "Approved, credited to your wallet",
+      "rejected": "Rejected"
+    },
+    "orderTitle": "Cash refund of {{amount}}",
+    "listTitle": "Cash refunds for failed deliveries",
+    "amount": "Amount"
+  },
+  "adminCashReimbursements": {
+    "title": "Agent reimbursements",
+    "subtitle": "Cash the agent paid the business on a failed pay-on-delivery order. Approving credits the agent wallet once; rejecting credits nothing.",
+    "all": "All",
+    "loadFailed": "Could not load agent reimbursements.",
+    "actionFailed": "The action could not be completed.",
+    "reasonRequired": "Enter a reason for the rejection.",
+    "empty": "No agent reimbursements here.",
+    "date": "Requested",
+    "order": "Order",
+    "agent": "Agent",
+    "country": "Country",
+    "status": "Status",
+    "review": "Review",
+    "view": "View",
+    "showing": "Showing {{shown}} of {{total}}",
+    "failureReason": "Failure reason",
+    "agentNote": "Agent note",
+    "merchantCashPaidAt": "Merchant paid in cash",
+    "reviewedAt": "Reviewed",
+    "reason": "Rejection reason",
+    "approveHint": "Approve only if the agent paid the business in cash. The amount is credited to the agent wallet once.",
+    "approve": "Approve and credit wallet",
+    "reject": "Reject",
+    "confirmReject": "Confirm rejection"
   }
 }

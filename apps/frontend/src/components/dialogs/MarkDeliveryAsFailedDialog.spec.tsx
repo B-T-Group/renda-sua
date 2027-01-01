@@ -56,8 +56,8 @@ beforeEach(() => {
   );
 });
 
-it('requires an Other note and confirmation, then shows the wallet reimbursement', async () => {
-  const submit = jest.fn().mockResolvedValue({ amount: 5000, currency: 'XAF' });
+it('requires an Other note and confirmation, then shows the refund pending review', async () => {
+  const submit = jest.fn().mockResolvedValue({ amount: 5000, currency: 'XAF', status: 'pending' });
   const close = jest.fn();
   render(<MarkDeliveryAsFailedDialog open order={order} onClose={close} onConfirm={submit} />);
   fireEvent.click(await screen.findByLabelText('Autre'));
@@ -69,7 +69,7 @@ it('requires an Other note and confirmation, then shows the wallet reimbursement
   fireEvent.click(next);
   expect(submit).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Marquer la livraison comme échouée' }));
-  expect(await screen.findByText(/5.000.*FCFA remboursés sur votre portefeuille/)).toBeTruthy();
+  expect(await screen.findByText(/Remboursement de 5.000.*FCFA en attente de vérification/)).toBeTruthy();
   expect(submit).toHaveBeenCalledTimes(1);
   expect(submit).toHaveBeenCalledWith('other', 'Portail fermé');
   fireEvent.click(screen.getByRole('button', { name: 'Terminé' }));

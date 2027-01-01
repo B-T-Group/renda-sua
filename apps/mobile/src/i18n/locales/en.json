@@ -18,17 +18,21 @@
     "reason": "Reason:",
     "note": "Note:",
     "returnItem": "Please return the item to the business.",
-    "reimbursement": "Rendasua will credit your Rendasua wallet with the {{amount}} you paid the business in cash.",
-    "reimbursementGeneric": "Rendasua will reimburse any cash you paid the business to your Rendasua wallet.",
+    "reimbursement": "You paid the business {{amount}} in cash. After review, Rendasua will refund it to your wallet.",
+    "reimbursementGeneric": "You paid the business in cash. After review, Rendasua will refund it to your wallet.",
     "confirm": "Mark delivery as failed",
     "back": "Back",
     "cancel": "Cancel",
     "loadError": "Could not load the reasons. Please try again.",
     "retry": "Try again",
     "submitError": "Could not mark the delivery as failed. Please try again.",
-    "reimbursed": "{{amount}} reimbursed to your wallet",
+    "reimbursed": "Refund of {{amount}} pending review",
     "completed": "Delivery marked as failed.",
-    "done": "Done"
+    "done": "Done",
+    "pendingReview": "Rendasua will review your refund and credit your wallet once it is approved.",
+    "approvedCredited": "{{amount}} refunded to your wallet",
+    "rejectedResult": "Rendasua did not approve this refund.",
+    "rejectionReason": "Reason: {{reason}}"
   },
   "assignedAgentCard": {
     "label": "Delivery agent",
@@ -13362,5 +13366,15 @@
       "rejected": "Rejected",
       "cancelled": "Cancelled"
     }
+  },
+  "agentCashReimbursements": {
+    "status": {
+      "pending": "Pending review by Rendasua",
+      "approved": "Approved, credited to your wallet",
+      "rejected": "Rejected"
+    },
+    "orderTitle": "Cash refund of {{amount}}",
+    "listTitle": "Cash refunds for failed deliveries",
+    "amount": "Amount"
   }
 }

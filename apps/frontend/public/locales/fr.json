@@ -18,17 +18,21 @@
     "reason": "Motif :",
     "note": "Note :",
     "returnItem": "Veuillez ramener l’article au commerçant.",
-    "reimbursement": "Rendasua créditera votre portefeuille Rendasua des {{amount}} que vous avez payés en espèces au commerçant.",
-    "reimbursementGeneric": "Rendasua remboursera sur votre portefeuille Rendasua l’argent que vous avez payé en espèces au commerçant.",
+    "reimbursement": "Vous avez payé {{amount}} en espèces au commerçant. Après vérification, Rendasua vous le remboursera sur votre portefeuille.",
+    "reimbursementGeneric": "Vous avez payé le commerçant en espèces. Après vérification, Rendasua vous le remboursera sur votre portefeuille.",
     "confirm": "Marquer la livraison comme échouée",
     "back": "Retour",
     "cancel": "Annuler",
     "loadError": "Impossible de charger les motifs. Veuillez réessayer.",
     "retry": "Réessayer",
     "submitError": "Impossible de marquer la livraison comme échouée. Veuillez réessayer.",
-    "reimbursed": "{{amount}} remboursés sur votre portefeuille",
+    "reimbursed": "Remboursement de {{amount}} en attente de vérification",
     "completed": "Livraison marquée comme échouée.",
-    "done": "Terminé"
+    "done": "Terminé",
+    "pendingReview": "Rendasua vérifiera votre remboursement et créditera votre portefeuille une fois qu’il sera approuvé.",
+    "approvedCredited": "{{amount}} remboursés sur votre portefeuille",
+    "rejectedResult": "Rendasua n’a pas approuvé ce remboursement.",
+    "rejectionReason": "Motif : {{reason}}"
   },
   "assignedAgentCard": {
     "label": "Livreur",
@@ -4753,7 +4757,9 @@
       "manageItemAppeals": "Contestations d’articles",
       "manageItemAppealsDescription": "Examinez les contestations des commerçants pour les articles refusés. Les SLA les plus anciens d’abord.",
       "manageInspectionDisputes": "Litiges d’état des lieux",
-      "manageInspectionDisputesDescription": "Examinez les litiges d’état des lieux, enregistrez une décision, ou confirmez une remise manquante."
+      "manageInspectionDisputesDescription": "Examinez les litiges d’état des lieux, enregistrez une décision, ou confirmez une remise manquante.",
+      "cashReimbursementsModule": "Remboursements des livreurs",
+      "cashReimbursementsModuleDescription": "Argent payé en espèces aux commerçants par les livreurs pour des livraisons échouées : approuver pour créditer le portefeuille du livreur, ou refuser"
     },
     "clientCities": {
       "seoTitle": "D’où viennent vos clients",
@@ -14254,5 +14260,41 @@
     "ledgerReleased": "Montant réservé retourné dans le portefeuille.",
     "ledgerHeld": "Montant réservé dans le portefeuille.",
     "ledgerMissing": "Montant pas encore réservé."
+  },
+  "agentCashReimbursements": {
+    "status": {
+      "pending": "En attente de vérification par Rendasua",
+      "approved": "Approuvé, crédité sur votre portefeuille",
+      "rejected": "Refusé"
+    },
+    "orderTitle": "Remboursement en espèces de {{amount}}",
+    "listTitle": "Remboursements en espèces pour les livraisons échouées",
+    "amount": "Montant"
+  },
+  "adminCashReimbursements": {
+    "title": "Remboursements des livreurs",
+    "subtitle": "Argent que le livreur a payé au commerçant pour une commande en paiement à la livraison dont la livraison a échoué. L’approbation crédite le portefeuille du livreur une seule fois ; le refus ne crédite rien.",
+    "all": "Tous",
+    "loadFailed": "Impossible de charger les remboursements des livreurs.",
+    "actionFailed": "L’action n’a pas pu être effectuée.",
+    "reasonRequired": "Indiquez un motif de refus.",
+    "empty": "Aucun remboursement de livreur ici.",
+    "date": "Demandé le",
+    "order": "Commande",
+    "agent": "Livreur",
+    "country": "Pays",
+    "status": "Statut",
+    "review": "Examiner",
+    "view": "Voir",
+    "showing": "{{shown}} sur {{total}} affichés",
+    "failureReason": "Motif de l’échec",
+    "agentNote": "Note du livreur",
+    "merchantCashPaidAt": "Commerçant payé en espèces le",
+    "reviewedAt": "Examiné le",
+    "reason": "Motif du refus",
+    "approveHint": "Approuvez seulement si le livreur a payé le commerçant en espèces. Le montant est crédité une seule fois sur le portefeuille du livreur.",
+    "approve": "Approuver et créditer le portefeuille",
+    "reject": "Refuser",
+    "confirmReject": "Confirmer le refus"
   }
 }
