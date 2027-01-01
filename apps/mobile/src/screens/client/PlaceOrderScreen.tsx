@@ -20,7 +20,6 @@ import {
   ActivityIndicator,
   Button,
   IconButton,
-  SegmentedButtons,
   Snackbar,
   Text,
   TextInput,
@@ -64,6 +63,10 @@ import { PayerChargeSummary } from '../../components/checkout/PayerChargeSummary
 import { CheckoutChoiceSummary } from '../../components/checkout/CheckoutChoiceSummary';
 import { CashAtPickupSelectorCard } from '../../components/checkout/CashAtPickupSelectorCard';
 import { CashAtDeliveryOptionCard } from '../../components/checkout/CashAtDeliveryOptionCard';
+import {
+  checkoutSubmitLabel,
+  resolveMobileMoneyDeliveryChoice,
+} from '../../utils/checkoutPaymentChoices';
 import type { CheckoutPaymentMethod } from '../../types/checkout';
 import {
   getCashAtPickupBlockerCopy,
@@ -1068,7 +1071,10 @@ export default function PlaceOrderScreen() {
     if (serviceFee > 0) {
       lines.push({
         label: t('checkout.serviceFee', 'Service fee'),
-        hint: t('checkout.serviceFeeHint', 'Helps us run secure checkout'),
+        hint:
+          cashAtPickupActive || cashAtDeliveryActive
+            ? undefined
+            : t('checkout.serviceFeeHint', 'Helps us run secure checkout'),
         value: formatCatalogMoney(serviceFee, currency),
         tone: 'secondary',
       });
@@ -1139,6 +1145,8 @@ export default function PlaceOrderScreen() {
     fulfillment,
     grandTotal,
     lineSubtotal,
+    cashAtPickupActive,
+    cashAtDeliveryActive,
     serviceFee,
     preflightConfig?.purchase_credits?.total,
     preflightConfig?.tax_notice,
@@ -1679,7 +1687,7 @@ export default function PlaceOrderScreen() {
           params: {
             orderNumbers: [orderNumber],
             orderIds: outcome.orderIds,
-            paymentTiming: payTiming,
+            paymentTiming: cashAtDeliveryActive ? 'pay_at_delivery' : cashAtPickupActive ? 'pay_at_pickup' : payTiming,
             paymentCompleted,
             cardAuthorized,
             fulfillment,
@@ -1713,6 +1721,8 @@ export default function PlaceOrderScreen() {
     linkedMoMo.linkedPhone?.phone_e164,
     inlinePhone.saved?.e164,
     payTiming,
+    cashAtDeliveryActive,
+    cashAtPickupActive,
     placeSingleOrder,
     preflightConfig,
     quantity,
@@ -1928,6 +1938,7 @@ export default function PlaceOrderScreen() {
               discountAmount={discountAmount}
               grandTotal={Number((grandTotal + serviceFee).toFixed(2))}
               serviceFee={serviceFee}
+              hideServiceFeeHint={cashAtPickupActive || cashAtDeliveryActive}
               depositAmount={depositAmount}
               showDepositBreakdown={depositAmount != null && depositAmount > 0}
               showTaxAtCheckoutNotice={
@@ -2119,6 +2130,7 @@ export default function PlaceOrderScreen() {
                 cashOnlyMarket={cashOnlyMarket}
                 hasActiveOnlineRail={hasActiveOnlineRail}
                 onlineMethod={preflightConfig?.checkout_method}
+                mobileMoneyAtPickup={payTiming === 'pay_at_pickup' && !isCookedFoodMoMoPayAfter}
                 maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
                 currency={currency}
                 blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
@@ -2128,7 +2140,12 @@ export default function PlaceOrderScreen() {
             {fulfillmentConfirmed &&
             fulfillment === 'delivery' &&
             !isDiaspora &&
-            (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded) ? (
+            (cashAtDeliveryEligible ||
+              cashAtDeliveryMaxExceeded ||
+              (preflightConfig?.checkout_method === 'MOBILE_MONEY' &&
+                payAtDeliveryEnabled &&
+                momoPayNowDeliveryEnabled &&
+                !isCookedFoodMoMoPayAfter)) ? (
               <CashAtDeliveryOptionCard
                 value={cashAtDeliveryActive ? 'cash_at_delivery' : selectedPaymentMethod}
                 onChange={setSelectedPaymentMethod}
@@ -2138,6 +2155,16 @@ export default function PlaceOrderScreen() {
                 currency={currency}
                 hasActiveOnlineRail={hasActiveOnlineRail}
                 onlineMethod={preflightConfig?.checkout_method}
+                mobileMoneyChoice={resolveMobileMoneyDeliveryChoice({
+                  checkoutMethod: preflightConfig?.checkout_method,
+                  isDiaspora,
+                  payTiming,
+                  payAtDeliveryAllowed: payAtDeliveryEnabled,
+                  payNowEnabled: momoPayNowDeliveryEnabled,
+                  payAfterConfirm: isCookedFoodMoMoPayAfter,
+                  hasDeposit: depositAmount != null && depositAmount > 0,
+                })}
+                onSelectMobileMoneyTiming={setPayTiming}
               />
             ) : null}
 
@@ -2211,23 +2238,6 @@ export default function PlaceOrderScreen() {
               </View>
             ) : null}
 
-            {fulfillmentConfirmed &&
-            fulfillment === 'delivery' &&
-            payAtDeliveryEnabled &&
-            !isDiaspora &&
-            momoPayNowDeliveryEnabled &&
-            !isCookedFoodMoMoPayAfter ? (
-              <GuidedCheckoutCard title={t('client.placeOrder.paymentTiming', 'Payment')}>
-                <SegmentedButtons
-                  value={payTiming === 'pay_at_delivery' ? 'pad' : 'now'}
-                  onValueChange={(v) => setPayTiming(v === 'pad' ? 'pay_at_delivery' : 'pay_now')}
-                  buttons={[
-                    { value: 'now', label: t('client.placeOrder.payNow', 'Pay now') },
-                    { value: 'pad', label: t('client.placeOrder.payAtDelivery', 'Pay at delivery') },
-                  ]}
-                />
-              </GuidedCheckoutCard>
-            ) : null}
 
             {fulfillmentConfirmed && preflightConfig && !cashAtPickupActive && !cashAtDeliveryActive ? (
               <>
@@ -2407,17 +2417,19 @@ export default function PlaceOrderScreen() {
           />
         ) : (
           <CheckoutStickyActionBar
-            label={
-              resolvedIsStripeRail
-                ? t('checkout.payNow', 'Pay now')
-                : depositAmount != null && depositAmount > 0
+            label={checkoutSubmitLabel({
+              t,
+              isStripeRail: resolvedIsStripeRail,
+              isCash: cashAtPickupActive || cashAtDeliveryActive,
+              payTiming,
+              payAfterConfirm: isCookedFoodMoMoPayAfter,
+              depositLabel:
+                depositAmount != null && depositAmount > 0
                   ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
                       amount: formatMoney(depositAmount, currency),
                     })
-                  : isCookedFoodMoMoPayAfter || payTiming !== 'pay_now'
-                    ? t('client.placeOrder.submit', 'Place order')
-                    : t('checkout.payWithMoMo', 'Pay with MoMo')
-            }
+                  : null,
+            })}
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
             totalLabel={stickyTotalLabel}
             onPress={() => { if (!submitting) void onSubmit(); }}

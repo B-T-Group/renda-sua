@@ -1,4 +1,17 @@
 {
+  "checkoutPaymentChoices": {
+    "deliveryNow": "Pay now with Mobile Money",
+    "deliveryNowDesc": "Pay in the app before delivery",
+    "deliveryLater": "Pay with Mobile Money on delivery",
+    "deliveryLaterDesc": "When the agent arrives, approve the Mobile Money payment request on your phone.",
+    "deliveryLaterDepositDesc": "Pay a deposit now. When the agent arrives, approve the Mobile Money payment for the remaining amount.",
+    "payAfter": "Pay with Mobile Money after confirmation",
+    "payAfterDesc": "The store confirms your order first. Then approve the Mobile Money payment request on your phone.",
+    "cashDelivery": "Cash at delivery",
+    "pickupMobileMoney": "Pay with Mobile Money at pickup",
+    "pickupMobileMoneyDesc": "When your order is ready, pay in the app with Mobile Money and collect your order from the store.",
+    "cashPickup": "Cash at pickup"
+  },
   "checkoutInlinePhone": {
     "title": "Mobile Money phone number",
     "help": "Enter the number that will receive the payment request. It will be saved for your next orders. No SMS code is required.",
