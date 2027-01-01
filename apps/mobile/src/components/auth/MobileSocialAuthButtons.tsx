@@ -41,6 +41,10 @@ import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../../stores/RootStore';
 import {
+  isSocialCancellation,
+  reportLoginError,
+} from '../../utils/friendlyLoginError';
+import {
   confirmSocialLinkOtp,
   finishSocialSignupNative,
   getAvailableNativeSocialProviders,
@@ -71,6 +75,7 @@ export interface MobileSocialAuthButtonsProps {
   onBeforeStart?: () => void | string | null | Promise<void | string | null>;
   /** Called after cancelling a pending social signup, to return to Login. */
   onCancel?: () => void;
+  onErrorChange?: (visible: boolean) => void;
   /** Checkout already identifies this user as a shopper. */
   continueAsShopper?: boolean;
 }
@@ -86,6 +91,7 @@ export const MobileSocialAuthButtons: React.FC<
   draftId,
   disabled = false,
   onBeforeStart,
+  onErrorChange,
   onCancel,
   continueAsShopper = false,
 }) => {
@@ -106,6 +112,11 @@ export const MobileSocialAuthButtons: React.FC<
     pickDefaultPhoneCountry()
   );
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    onErrorChange?.(Boolean(error));
+    return () => onErrorChange?.(false);
+  }, [error, onErrorChange]);
+
   // Pending link / finish modals
   const [linkState, setLinkState] = useState<Extract<
     SocialAuthOutcome,
@@ -280,6 +291,10 @@ export const MobileSocialAuthButtons: React.FC<
 
   const handleStart = async (provider: 'google' | 'apple') => {
     setError(null);
+    if (surface === 'login') {
+      auth.clearError?.();
+      onErrorChange?.(false);
+    }
     setBusy(true);
     const attempt = createSocialAttempt(() => void handleStart(provider));
     try {
@@ -309,12 +324,12 @@ export const MobileSocialAuthButtons: React.FC<
     } catch (e: any) {
       if (!attempt.current()) return;
       attempt.hide();
-      setError(
-        e?.message ||
-          (isFr
-            ? 'La connexion a échoué. Veuillez réessayer.'
-            : 'Sign-in failed. Please try again.')
-      );
+      if (isSocialCancellation(e)) {
+        setError(null);
+      } else {
+        setError(reportLoginError(e, Boolean(isFr), 'signin'));
+        if (surface === 'login') onErrorChange?.(true);
+      }
     } finally {
       attempt.finish();
     }
@@ -333,7 +348,7 @@ export const MobileSocialAuthButtons: React.FC<
       });
       setLinkCodeSent(true);
     } catch (e: any) {
-      setError(e?.message || 'Failed to send code');
+      setError(reportLoginError(e, Boolean(isFr), 'send'));
     } finally {
       setBusy(false);
     }
@@ -361,7 +376,7 @@ export const MobileSocialAuthButtons: React.FC<
     } catch (e: any) {
       if (!attempt.current()) return;
       attempt.hide();
-      setError(e?.message || 'Invalid code');
+      setError(reportLoginError(e, Boolean(isFr), 'link'));
     } finally {
       linkConfirmRef.current = false;
       attempt.finish();
@@ -423,7 +438,7 @@ export const MobileSocialAuthButtons: React.FC<
     } catch (e: any) {
       if (!attempt.current()) return;
       attempt.hide();
-      setError(e?.message || copy.createFailed);
+      setError(reportLoginError(e, Boolean(isFr), 'finish'));
     } finally {
       finishingRef.current = false;
       attempt.finish();
