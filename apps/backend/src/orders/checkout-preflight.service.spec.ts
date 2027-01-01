@@ -676,6 +676,147 @@ describe('CheckoutPreflightService', () => {
   // -------------------------------------------------------------------------
   // Delivery fee: preflight quotes what createOrder will charge
   // -------------------------------------------------------------------------
+  describe('Cash at Delivery eligibility by seller payment rail', () => {
+    function setup(country: 'CA' | 'CM', price = 10) {
+      const rail = country === 'CA' ? 'stripe' : 'mobile_money';
+      const row = makeInventoryRow({
+        sellerCountry: country,
+        currency: country === 'CA' ? 'CAD' : 'XAF',
+        payOnDelivery: true,
+        payAtPickup: true,
+        price,
+      });
+      Object.assign(row.business_location.address, {
+        latitude: 45.9016744,
+        longitude: -73.4232639,
+        state: country === 'CA' ? 'Quebec' : 'Centre',
+      });
+      mockInventory([row]);
+      (paymentRoutingService.resolveRailForCountry as jest.Mock).mockImplementation(
+        async (c?: string) => (c === 'CA' ? 'stripe' : 'mobile_money')
+      );
+      const findEligibleAgents = jest.fn().mockResolvedValue([{ agentId: 'internal-agent' }]);
+      const loose = service as any;
+      loose.eligibleAgentsQueryService = { findEligibleAgents };
+      loose.agentCashLedgerService = {
+        getBlockedAgentIds: jest.fn().mockResolvedValue(new Set<string>()),
+        getMaxOrderAmount: jest.fn(async (currency: string) => (currency === 'CAD' ? 150 : 25000)),
+      };
+      return { rail, findEligibleAgents, loose };
+    }
+
+    function dto(country: 'CA' | 'CM', extra: Record<string, unknown> = {}): CheckoutPreflightDto {
+      return {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: country,
+        fulfillment_method: 'delivery',
+        ...extra,
+      } as CheckoutPreflightDto;
+    }
+
+    it.each([10, 1000])('never offers cash at delivery for a Stripe seller (price %i)', async (price) => {
+      const { findEligibleAgents } = setup('CA', price);
+      const result = await service.resolve(dto('CA', { payment_timing: 'pay_now' }), false);
+
+      expect(result.groups).toHaveLength(1);
+      expect(result.groups[0]).toEqual(expect.objectContaining({
+        payment_rail: 'stripe',
+        cash_at_delivery_eligible: false,
+        cash_at_delivery_active: false,
+        cash_at_delivery_max_exceeded: false,
+        cash_at_delivery_max_order_amount: null,
+        allowed_payment_timings: ['pay_now'],
+      }));
+      expect(result.cash_at_delivery_eligible).toBe(false);
+      expect(result.cash_at_delivery_max_exceeded).toBe(false);
+      expect(findEligibleAgents).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { payment_method: 'cash_at_delivery', payment_timing: 'pay_at_delivery' },
+      { payment_method: 'cash_at_delivery', payment_timing: 'pay_now' },
+      { payment_timing: 'pay_at_delivery' },
+    ])('blocks requested payment at delivery for a Stripe seller (%o)', async (extra) => {
+      setup('CA');
+      const result = await service.resolve(dto('CA', extra), false);
+      expect(result.can_proceed).toBe(false);
+      expect(result.groups[0].cash_at_delivery_active).toBe(false);
+      expect(
+        result.blocking_errors.filter((e) => e.code === 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED')
+      ).toHaveLength(1);
+    });
+
+    it('keeps cash at pickup available for a Stripe seller', async () => {
+      setup('CA');
+      const result = await service.resolve(
+        dto('CA', {
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          payment_timing: 'pay_at_pickup',
+        }),
+        false
+      );
+      expect(result.can_proceed).toBe(true);
+      expect(result.cash_at_pickup_eligible).toBe(true);
+      expect(result.cash_at_pickup_active).toBe(true);
+      expect(result.cash_at_delivery_eligible).toBe(false);
+    });
+
+    it('offers cash at delivery for a mobile-money seller at group and checkout level', async () => {
+      const { findEligibleAgents } = setup('CM', 5000);
+      const result = await service.resolve(dto('CM'), false);
+      expect(result.groups[0].cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_max_order_amount).toBe(25000);
+      expect(result.cash_at_delivery_max_exceeded).toBe(false);
+      expect(findEligibleAgents).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the mobile-money cash delivery cap', async () => {
+      setup('CM', 30000);
+      const result = await service.resolve(dto('CM'), false);
+      expect(result.cash_at_delivery_eligible).toBe(false);
+      expect(result.cash_at_delivery_max_exceeded).toBe(true);
+    });
+
+    it('does not offer cash at delivery to a buyer blocked from cash orders', async () => {
+      const { loose } = setup('CM', 5000);
+      hasuraUserService.getUser.mockResolvedValue({ id: 'buyer-1', client: { id: 'client-1' } } as any);
+      loose.cashAtPickupService = {
+        getBuyerCashStanding: jest.fn().mockResolvedValue({
+          eligible: false,
+          blockerCode: 'CASH_PICKUP_DISABLED',
+        }),
+      };
+      const result = await service.resolve(dto('CM'), true);
+      expect(result.groups[0].cash_at_delivery_eligible).toBe(false);
+      expect(result.cash_at_delivery_eligible).toBe(false);
+    });
+
+    it('does not offer cash at delivery when a mixed cart contains a Stripe seller', async () => {
+      setup('CM', 5000);
+      mockInventory([
+        makeInventoryRow({ id: 'inv-1', businessId: 'biz-1', sellerCountry: 'CM' }),
+        makeInventoryRow({ id: 'inv-2', businessId: 'biz-2', sellerCountry: 'CA', currency: 'CAD' }),
+      ]);
+      const result = await service.resolve(
+        dto('CM', {
+          provisional_country: undefined,
+          items: [
+            { business_inventory_id: 'inv-1', quantity: 1 },
+            { business_inventory_id: 'inv-2', quantity: 1 },
+          ],
+        }),
+        false
+      );
+      expect(result.can_proceed).toBe(false);
+      expect(result.cash_at_delivery_eligible).not.toBe(true);
+      for (const g of result.groups ?? []) {
+        if (g.payment_rail === 'stripe') expect(g.cash_at_delivery_eligible).toBe(false);
+      }
+    });
+  });
+
   describe('delivery fee quote', () => {
     const quote = (over: Record<string, unknown> = {}) => ({
       deliveryFee: 8,
