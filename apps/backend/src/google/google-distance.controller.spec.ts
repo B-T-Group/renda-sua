@@ -63,3 +63,43 @@ describe('GoogleDistanceController.reverseGeocode', () => {
     });
   });
 });
+
+describe('GoogleDistanceController.placesAutocomplete', () => {
+  let controller: GoogleDistanceController;
+  let placesAutocomplete: jest.Mock;
+
+  beforeEach(() => {
+    placesAutocomplete = jest.fn().mockResolvedValue([{ description: 'Yaounde' }]);
+    controller = new GoogleDistanceController(
+      { placesAutocomplete } as any,
+      {} as any
+    );
+  });
+
+  it('rejects oversized or non-string search parameters', async () => {
+    await expect(
+      controller.placesAutocomplete('x'.repeat(256), 'CM')
+    ).rejects.toMatchObject({ status: HttpStatus.BAD_REQUEST });
+    await expect(
+      controller.placesAutocomplete('Yaounde', ['CM'] as any)
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(placesAutocomplete).not.toHaveBeenCalled();
+  });
+
+  it('returns no predictions for a short query without calling Google', async () => {
+    await expect(controller.placesAutocomplete('  ya')).resolves.toEqual({
+      success: true,
+      predictions: [],
+    });
+    expect(placesAutocomplete).not.toHaveBeenCalled();
+  });
+
+  it('returns predictions for a valid public search', async () => {
+    await expect(controller.placesAutocomplete('Yaounde', 'CM')).resolves.toEqual({
+      success: true,
+      predictions: [{ description: 'Yaounde' }],
+    });
+    expect(placesAutocomplete).toHaveBeenCalledWith('Yaounde', 'CM');
+  });
+});
+

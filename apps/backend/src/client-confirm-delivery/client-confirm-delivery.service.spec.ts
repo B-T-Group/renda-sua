@@ -187,6 +187,40 @@ describe('ClientConfirmDeliveryService', () => {
     );
   });
 
+  it('blocks markDelivered and confirmReceipt on Cash at Delivery orders', async () => {
+    const cash = deliveryOrder({ payment_method: 'cash_at_delivery' });
+    const agent = buildService();
+    agent.repo.loadOrder.mockResolvedValue(cash);
+    await expect(agent.svc.markDelivered('order-1')).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        error: 'CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED',
+      }),
+    });
+    expect(agent.orderStatus.updateOrderStatus).not.toHaveBeenCalled();
+
+    const client = buildService();
+    client.users.getUser.mockResolvedValue({
+      id: 'client-user',
+      active_persona: 'client',
+      client: { id: 'c1' },
+    });
+    client.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({
+        payment_method: 'cash_at_delivery',
+        current_status: AWAITING_CLIENT_CONFIRMATION,
+      })
+    );
+    await expect(client.svc.confirmReceipt('order-1')).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        error: 'CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED',
+      }),
+    });
+    expect(client.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
+    expect(client.repo.stampConfirmationMethod).not.toHaveBeenCalled();
+  });
+
   it('rejects markDelivered and confirm while pay-at-delivery is unpaid', async () => {
     const unpaid = deliveryOrder({
       payment_timing: 'pay_at_delivery',
@@ -579,6 +613,22 @@ describe('ClientConfirmDeliveryService', () => {
         { photoUrl: 'https://x', capturedAt: '', latitude: 0, longitude: 0 },
       ] as any)
     ).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it('does not auto-complete a Cash at Delivery order waiting on photo fallback', async () => {
+    const ctx = buildService();
+    ctx.repo.dueAutoComplete.mockResolvedValue(['cash-1']);
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({
+        id: 'cash-1',
+        current_status: PENDING_AUTO_COMPLETE,
+        payment_method: 'cash_at_delivery',
+      })
+    );
+
+    await expect(ctx.svc.autoCompleteDue()).resolves.toEqual({ completed: 0 });
+    expect(ctx.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
+    expect(ctx.repo.stampConfirmationMethod).not.toHaveBeenCalled();
   });
 
   it('autoCompleteDue completes pending orders and skips others', async () => {
@@ -1316,6 +1366,16 @@ describe('MoMo Delivered → client Complete', () => {
       expect(stampOrder).toBeGreaterThan(completeOrder);
       expect(ctx.notifier.sendAutoCompleted).toHaveBeenCalledWith('order-1', 24);
       expect(ctx.repo.stampReportWindow).toHaveBeenCalled();
+    });
+
+    it('does not auto-complete a Cash at Delivery order', async () => {
+      const ctx = momoCtx();
+      ctx.repo.dueMomoAutoComplete.mockResolvedValue(['order-1']);
+      ctx.repo.loadOrder.mockResolvedValue(
+        due({ payment_method: 'cash_at_delivery', payment_status: 'paid' })
+      );
+      expect((await ctx.svc.autoCompleteDue(NOW)).completed).toBe(0);
+      expect(ctx.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
     });
 
     it('does not auto-complete an unpaid pay-at-delivery order', async () => {

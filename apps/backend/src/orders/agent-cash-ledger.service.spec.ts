@@ -139,6 +139,83 @@ describe('AgentCashLedgerService', () => {
     );
   });
 
+  it('records a refusal reimbursement only up to the amount due', async () => {
+    const { service, hasuraSystemService } = makeService();
+    const mockBalance = (owed: number) => {
+      hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('GetAgentCashBalance')) {
+          return {
+            agent_cash_balances_by_pk: {
+              agent_id: 'agent-1',
+              currency: 'XAF',
+              owed_balance: owed,
+              updated_at: '2026-12-31T12:00:00Z',
+            },
+          };
+        }
+        return {
+          application_configurations: [
+            { config_key: 'agent_cash_owed_limit_xaf', number_value: 50000 },
+          ],
+        };
+      });
+    };
+
+    await expect(
+      service.recordReimbursementPaid({
+        agentId: 'agent-1',
+        currency: 'XAF',
+        amount: 0,
+        recordedByUserId: 'admin-1',
+      })
+    ).rejects.toBeInstanceOf(HttpException);
+
+    mockBalance(0);
+    await expect(
+      service.recordReimbursementPaid({
+        agentId: 'agent-1',
+        currency: 'XAF',
+        amount: 1000,
+        recordedByUserId: 'admin-1',
+      })
+    ).rejects.toThrow('Agent does not have a reimbursement due balance');
+
+    mockBalance(-1000);
+    await expect(
+      service.recordReimbursementPaid({
+        agentId: 'agent-1',
+        currency: 'XAF',
+        amount: 1001,
+        recordedByUserId: 'admin-1',
+      })
+    ).rejects.toThrow('exceeds reimbursement due');
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+
+    mockBalance(-1000);
+    hasuraSystemService.executeMutation.mockResolvedValueOnce({
+      insert_agent_cash_ledger_one: { id: 'reimburse-1' },
+    });
+    const res = await service.recordReimbursementPaid({
+      agentId: 'agent-1',
+      currency: 'xaf',
+      amount: 1000,
+      recordedByUserId: 'admin-1',
+      idempotencyKey: 'cash_reimbursement:fixed',
+    });
+    expect(res.inserted).toBe(true);
+    expect(hasuraSystemService.executeMutation).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        object: expect.objectContaining({
+          entry_type: 'reimbursement_paid',
+          amount: 1000,
+          currency: 'XAF',
+          idempotency_key: 'cash_reimbursement:fixed',
+        }),
+      })
+    );
+  });
+
   it('records partial remittance received by ops and rejects non-positive amounts', async () => {
     const { service, hasuraSystemService } = makeService();
     await expect(

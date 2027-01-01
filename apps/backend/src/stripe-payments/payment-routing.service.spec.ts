@@ -338,6 +338,57 @@ describe('PaymentRoutingService', () => {
     });
   });
 
+  describe('hasActiveMobileMoney', () => {
+    const systems = (names: string[]) => ({
+      supported_payment_systems: names.map((name) => ({ name })),
+    });
+
+    it('fails closed for a blank country without querying Hasura', async () => {
+      await expect(service.hasActiveMobileMoney(undefined)).resolves.toBe(false);
+      await expect(service.hasActiveMobileMoney('  ')).resolves.toBe(false);
+      expect(hasuraService.executeQuery).not.toHaveBeenCalled();
+    });
+
+    it('requires FreemoPay in Cameroon and FedaPay in Togo', async () => {
+      hasuraService.executeQuery.mockResolvedValue(systems(['FreemoPay']));
+      await expect(service.hasActiveMobileMoney(' cm ')).resolves.toBe(true);
+
+      hasuraService.executeQuery.mockResolvedValue(systems(['orange']));
+      await expect(service.hasActiveMobileMoney('CM')).resolves.toBe(false);
+
+      hasuraService.executeQuery.mockResolvedValue(systems(['fedapay']));
+      await expect(service.hasActiveMobileMoney('TG')).resolves.toBe(true);
+
+      hasuraService.executeQuery.mockResolvedValue(systems(['freemopay']));
+      await expect(service.hasActiveMobileMoney('TG')).resolves.toBe(false);
+    });
+
+    it('accepts a known Mobile Money provider in other markets', async () => {
+      hasuraService.executeQuery.mockResolvedValue(systems(['mtn']));
+      await expect(service.hasActiveMobileMoney('GA')).resolves.toBe(true);
+
+      hasuraService.executeQuery.mockResolvedValue(systems(['cash']));
+      await expect(service.hasActiveMobileMoney('GA')).resolves.toBe(false);
+    });
+
+    it('refuses doorstep Mobile Money when the country is on the Stripe rail', async () => {
+      hasuraService.executeQuery.mockResolvedValue(systems(['stripe', 'mtn']));
+      await expect(service.hasActiveMobileMoney('CA')).resolves.toBe(false);
+    });
+
+    it('fails closed when the Mobile Money lookup throws', async () => {
+      const loggerError = jest
+        .spyOn((service as any).logger, 'error')
+        .mockImplementation();
+      hasuraService.executeQuery.mockRejectedValue(new Error('hasura down'));
+
+      await expect(service.hasActiveMobileMoney('CM')).resolves.toBe(false);
+      expect(loggerError).toHaveBeenCalledWith(
+        'Failed to check Mobile Money for CM: hasura down'
+      );
+    });
+  });
+
   it('resolves Stripe rail via DB-driven country_onboarding_configs even when not in STRIPE_ENABLED_COUNTRIES env', async () => {
     const hasura = {
       executeQuery: jest.fn().mockResolvedValue({
