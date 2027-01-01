@@ -28,6 +28,17 @@ import { useUserMessages, UserMessage } from '../../hooks/useUserMessages';
 import { MessageDetailDialog } from '../common/MessageDetailDialog';
 import { boostNotificationPathOrCreate as boostNotificationPath } from '../../utils/boostNotificationLink';
 
+function agentRatingOrderPath(message: UserMessage | null | undefined): string | null {
+  if (
+    message?.message_type !== 'AGENT_RATED_CLIENT' ||
+    message.entity_type !== 'order' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.entity_id)
+  ) {
+    return null;
+  }
+  return '/orders/' + message.entity_id;
+}
+
 interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
@@ -327,12 +338,18 @@ export const MessagesCenterPage: React.FC = () => {
                                 <Grid size={{ xs: 12, md: 6, lg: 4 }} key={message.id}>
                                   <Card
                                     variant="outlined"
-                                    onClick={boostNotificationPath(message) ? () => openBoost(message) : undefined}
+                                    onClick={
+                                      boostNotificationPath(message)
+                                        ? () => openBoost(message)
+                                        : agentRatingOrderPath(message)
+                                          ? () => navigate(agentRatingOrderPath(message) as string)
+                                          : undefined
+                                    }
                                     sx={{
                                       height: '100%',
                                       transition: 'all 0.2s',
                                       '&:hover': { boxShadow: 2 },
-                                      ...(boostNotificationPath(message) ? { cursor: 'pointer' } : {}),
+                                      ...(boostNotificationPath(message) || agentRatingOrderPath(message) ? { cursor: 'pointer' } : {}),
                                     }}
                                   >
                                     <CardContent>
@@ -368,6 +385,21 @@ export const MessagesCenterPage: React.FC = () => {
                                       >
                                         {message.message}
                                       </Typography>
+
+                                      {agentRatingOrderPath(message) && (
+                                        <Button
+                                          size="small"
+                                          variant="outlined"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            const path = agentRatingOrderPath(message);
+                                            if (path) navigate(path);
+                                          }}
+                                          sx={{ mb: 1 }}
+                                        >
+                                          {t('messages.viewRatedOrder', 'View order')}
+                                        </Button>
+                                      )}
 
                                       {boostNotificationPath(message) && (
                                         <Button

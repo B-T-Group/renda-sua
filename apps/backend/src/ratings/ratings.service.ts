@@ -493,7 +493,6 @@ export class RatingsService {
         if (!client?.user_id) return;
         await this.notificationsService.sendAgentRatedClientNotification({
           recipientUserId: client.user_id,
-          raterUserId: rater.id,
           ratingId: rating.id,
           orderId: order.id,
           orderNumber: order.order_number,
