@@ -1,4 +1,17 @@
 {
+  "checkoutPaymentChoices": {
+    "deliveryNow": "Pay now with Mobile Money",
+    "deliveryNowDesc": "Pay in the app before delivery",
+    "deliveryLater": "Pay with Mobile Money on delivery",
+    "deliveryLaterDesc": "When the agent arrives, approve the Mobile Money payment request on your phone.",
+    "deliveryLaterDepositDesc": "Pay a deposit now. When the agent arrives, approve the Mobile Money payment for the remaining amount.",
+    "payAfter": "Pay with Mobile Money after confirmation",
+    "payAfterDesc": "The store confirms your order first. Then approve the Mobile Money payment request on your phone.",
+    "cashDelivery": "Cash at delivery",
+    "pickupMobileMoney": "Pay with Mobile Money at pickup",
+    "pickupMobileMoneyDesc": "When your order is ready, pay in the app with Mobile Money and collect your order from the store.",
+    "cashPickup": "Cash at pickup"
+  },
   "checkoutInlinePhone": {
     "title": "Mobile Money phone number",
     "help": "Enter the number that will receive the payment request. It will be saved for your next orders. No SMS code is required.",
@@ -779,7 +792,16 @@
       "help": "Your order includes alcohol.",
       "required": "Confirm you’re of legal drinking age to continue"
     },
-    "selectedForPayment": "Selected for payment"
+    "selectedForPayment": "Selected for payment",
+    "deliveryAddressCheck": {
+      "outOfRange": "This address is outside the store’s delivery area.",
+      "noAgent": "No delivery agent is available near the store right now.",
+      "noAgentPickupHint": "You can choose store pickup instead.",
+      "changeAddress": "Change address",
+      "checking": "Checking delivery for this address…",
+      "available": "Delivery is available to this address.",
+      "chooseAddress": "Choose a delivery address to check delivery."
+    }
   },
   "deposit": {
     "reservationTitle": "Reservation deposit",

@@ -1585,6 +1585,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0]?.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: [slotEntry('2026-10-19', 'afternoon')],
       });
@@ -1601,6 +1602,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: [slotEntry('2026-10-19', 'afternoon')],
       });
@@ -1633,10 +1635,12 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0]?.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
       });
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
       });
       expect(dedicatedCoverage.coveredSlots).not.toHaveBeenCalled();
     });
@@ -1676,6 +1680,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0]?.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [slotEntry('2026-10-19', 'afternoon')],
       });
@@ -3046,6 +3051,7 @@ describe('CheckoutPreflightService', () => {
       expect(group.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -3053,6 +3059,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -3068,6 +3075,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
@@ -3083,6 +3091,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
       });
       expect(dedicatedCoverage.coveredSlots).not.toHaveBeenCalled();
     });
@@ -3116,6 +3125,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: COVERED,
       });
@@ -3245,12 +3255,14 @@ describe('CheckoutPreflightService', () => {
       expect(byBiz['biz-2']).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'unavailable',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });
       expect(result.delivery_availability).toEqual({
         available: false,
         estimated_delivery_minutes: null,
+        unavailable_category: 'no_agent',
         delivery_asap_available: false,
         dedicated_covered_slots: [],
       });

@@ -41,7 +41,7 @@ import { useAddressManager } from '../../hooks/useAddressManager';
 import { useCurrentLocationAddress } from '../../hooks/useCurrentLocationAddress';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useCheckout } from '../../hooks/useCheckout';
-import { useCheckoutPreflight } from '../../hooks/useCheckoutPreflight';
+import { useCheckoutPreflightState } from '../../hooks/useCheckoutPreflight';
 import { CashAtPickupPaymentSelector } from '../checkout/CashAtPickupPaymentSelector';
 import { CashAtDeliveryPaymentSelector } from '../checkout/CashAtDeliveryPaymentSelector';
 import {
@@ -88,6 +88,12 @@ import DiasporaCheckoutBanner from '../checkout/DiasporaCheckoutBanner';
 import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
 import { CheckoutDelayNotes } from '../store/MerchantPresenceLine';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
+import { DeliveryAddressCheckNotice } from '../checkout/DeliveryAddressCheckNotice';
+import {
+  deliveryAddressCheckBlocks,
+  deliveryAddressCheckStatus,
+} from '../../utils/deliveryAddressCheck';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import PayerChargeSummary from '../checkout/PayerChargeSummary';
 import RecipientDetailsSection from '../checkout/RecipientDetailsSection';
 import CheckoutProgressStepper from '../common/CheckoutProgressStepper';
@@ -712,6 +718,10 @@ const CheckoutPage: React.FC = () => {
   const [selectedAddressId, setSelectedAddressId] = useState<string>(
     reorderPrefill?.deliveryAddressId ?? ''
   );
+  // Debounce address switches so changing addresses sends one preflight.
+  const preflightAddressId = useDebouncedValue(selectedAddressId, 300);
+  const addressCheckPending = preflightAddressId !== selectedAddressId;
+  const deliveryAddressPickerRef = useRef<HTMLDivElement | null>(null);
   const [linkedPaymentPhoneId, setLinkedPaymentPhoneId] = useState<string | null>(null);
   const [linkedPaymentPhoneE164, setLinkedPaymentPhoneE164] = useState<string | null>(null);
   const [momoPhoneError, setMomoPhoneError] = useState<string | null>(null);
@@ -827,8 +837,8 @@ const CheckoutPage: React.FC = () => {
       ...(fulfillment === 'pickup'
         ? { payment_method: selectedPaymentMethod }
         : {}),
-      ...(fulfillment === 'delivery' && selectedAddressId
-        ? { delivery_address_id: selectedAddressId }
+      ...(fulfillment === 'delivery' && preflightAddressId
+        ? { delivery_address_id: preflightAddressId }
         : {}),
       // Omit timing so the server infers PAD when MoMo pay-now delivery is off.
       ...(recipientActive ? { sending_to_someone_else: true } : {}),
@@ -838,14 +848,17 @@ const CheckoutPage: React.FC = () => {
     cartItems,
     fulfillment,
     selectedPaymentMethod,
-    selectedAddressId,
+    preflightAddressId,
     recipientActive,
     recipientPayload,
   ]);
 
   const [preflightRefreshKey, setPreflightRefreshKey] = useState(0);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
-  const checkoutPreflight = useCheckoutPreflight(
+  const {
+    config: checkoutPreflight,
+    loading: checkoutPreflightLoading,
+  } = useCheckoutPreflightState(
     checkoutPreflightRequest,
     cartItems.length > 0,
     preflightRefreshKey
@@ -1043,10 +1056,17 @@ const CheckoutPage: React.FC = () => {
   }, [preflightGroups, cookedFoodMoMoPayAfterConfirm, cookedFoodAsapOnly]);
 
   // Reason-blind delivery availability (aggregated + per seller group).
-  const deliveryUnavailable =
-    fulfillment === 'delivery' &&
-    checkoutPreflight?.delivery_availability?.available === false &&
-    !deliveryCoverage.scheduledOnly;
+  // Delivery stays offered whatever the default address or agent availability.
+  // It is checked for the address the shopper selects, after delivery is chosen.
+  const deliveryCheckStatus = deliveryAddressCheckStatus({
+    isDelivery: fulfillment === 'delivery',
+    addressId: selectedAddressId,
+    loading: checkoutPreflightLoading || addressCheckPending,
+    availability: checkoutPreflight?.delivery_availability,
+    coverage: deliveryCoverage,
+    preflightLoaded: Boolean(checkoutPreflight),
+  });
+  const deliveryUnavailable = deliveryCheckStatus === 'unavailable';
   // #594: ASAP is out but a dedicated agent covers some slots: schedule only.
   const deliveryScheduledOnly =
     fulfillment === 'delivery' && deliveryCoverage.scheduledOnly;
@@ -1360,7 +1380,7 @@ const CheckoutPage: React.FC = () => {
     if (placingOrderRef.current) return;
     const isPickup = fulfillment === 'pickup';
     if (!isPickup && !selectedAddressId) return;
-    if (!isPickup && deliveryUnavailable) return;
+    if (!isPickup && deliveryAddressCheckBlocks(deliveryCheckStatus)) return;
     if (!isPickup && deliveryScheduledOnly && !coveredWindowSelected) return;
 
     if (
@@ -1678,7 +1698,7 @@ const CheckoutPage: React.FC = () => {
                     value={
                       fulfillment === 'delivery' ? 'delivery' : eatIn ? 'eat_in' : 'take_out'
                     }
-                    showDelivery={!deliveryUnavailable}
+                    showDelivery
                     disabled={checkoutLoading}
                     onChange={(value) => {
                       if (value === 'delivery') {
@@ -1729,43 +1749,10 @@ const CheckoutPage: React.FC = () => {
                 </Box>
               )}
 
-              {/* Delivery unavailable (reason-blind) */}
-              {deliveryUnavailable && (
-                <Alert
-                  severity="warning"
-                  sx={{ mb: 3 }}
-                  action={
-                    pickupEligible ? (
-                      <Button
-                        color="inherit"
-                        size="small"
-                        onClick={handleSwitchToPickup}
-                      >
-                        {t('checkout.fulfillmentPickup', 'Store pickup')}
-                      </Button>
-                    ) : undefined
-                  }
-                >
-                  {t(
-                    'orders.deliveryAvailability.unavailable',
-                    'Delivery is currently unavailable.'
-                  )}
-                  {pickupEligible && (
-                    <>
-                      {' '}
-                      {t(
-                        'orders.deliveryAvailability.pickupInstead',
-                        'You can still pick up this order at the store.'
-                      )}
-                    </>
-                  )}
-                </Alert>
-              )}
-
               {fulfillment === 'delivery' && (
                 <>
                   {/* Address Selection */}
-                  <Box sx={{ mb: 3 }}>
+                  <Box sx={{ mb: 3 }} ref={deliveryAddressPickerRef}>
                     <Typography variant="subtitle1" sx={{ mb: 2 }}>
                       {diasporaNeedsRecipientAddress
                         ? t(
@@ -1899,6 +1886,18 @@ const CheckoutPage: React.FC = () => {
                       </Typography>
                     ) : null}
                   </Box>
+
+                  <DeliveryAddressCheckNotice
+                    status={deliveryCheckStatus}
+                    category={checkoutPreflight?.delivery_availability?.unavailable_category}
+                    pickupAvailable={pickupEligible}
+                    onChangeAddress={() => {
+                      const node = deliveryAddressPickerRef.current;
+                      node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      node?.querySelector<HTMLElement>('[role="combobox"], button')?.focus();
+                    }}
+                    onSwitchToPickup={handleSwitchToPickup}
+                  />
 
                   {/* Fast Delivery Option */}
                   {!deliveryScheduledOnly &&
@@ -2261,7 +2260,7 @@ const CheckoutPage: React.FC = () => {
                   (!String(profile?.phone_number || '').trim() && Boolean(profile) && !savedCheckoutPhone))) ||
               (fulfillment === 'delivery' &&
                 (!selectedAddressId ||
-                  deliveryUnavailable ||
+                  deliveryAddressCheckBlocks(deliveryCheckStatus) ||
                   (deliveryScheduledOnly && !coveredWindowSelected)))
             }
             sx={{

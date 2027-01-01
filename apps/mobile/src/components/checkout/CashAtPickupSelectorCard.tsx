@@ -16,6 +16,8 @@ export interface CashAtPickupSelectorCardProps {
   cashOnlyMarket: boolean;
   hasActiveOnlineRail: boolean;
   onlineMethod?: OnlinePaymentMethod;
+  /** True for the Mobile Money pickup flow, which pays at the store. */
+  mobileMoneyAtPickup?: boolean;
   maxCashOrderAmount?: number | null;
   currency?: string;
   blocker?: CheckoutBlocker | null;
@@ -28,6 +30,7 @@ export function CashAtPickupSelectorCard({
   cashOnlyMarket,
   hasActiveOnlineRail,
   onlineMethod,
+  mobileMoneyAtPickup = false,
   maxCashOrderAmount,
   currency = 'XAF',
   blocker,
@@ -40,7 +43,19 @@ export function CashAtPickupSelectorCard({
   const showOnlineOption = hasActiveOnlineRail && !cashOnlyMarket;
   const cashSelected = cashOnlyMarket || selectedMethod === 'cash_at_pickup';
   const blockerCopy = getCashAtPickupBlockerCopy(blocker, t);
-  const onlineCopy = getOnlinePaymentCopy(onlineMethod, t);
+  const onlineCopy =
+    onlineMethod === 'MOBILE_MONEY' && mobileMoneyAtPickup
+      ? {
+          label: t(
+            'checkoutPaymentChoices.pickupMobileMoney',
+            'Pay with Mobile Money at pickup'
+          ),
+          description: t(
+            'checkoutPaymentChoices.pickupMobileMoneyDesc',
+            'When your order is ready, pay in the app with Mobile Money and collect your order from the store.'
+          ),
+        }
+      : getOnlinePaymentCopy(onlineMethod, t);
 
   return (
     <View
@@ -116,7 +131,9 @@ export function CashAtPickupSelectorCard({
         <View style={styles.optionText}>
           <View style={styles.optionTitleRow}>
             <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
-              {t('cashAtPickup.checkout.cashLabel', 'Cash at Pickup')}
+              {onlineMethod === 'MOBILE_MONEY' && mobileMoneyAtPickup
+                ? t('checkoutPaymentChoices.cashPickup', 'Cash at pickup')
+                : t('cashAtPickup.checkout.cashLabel', 'Cash at Pickup')}
             </Text>
             <View style={[styles.freePill, { backgroundColor: colors.success.main + '1F' }]}>
               <Text variant="labelSmall" style={{ color: colors.success.main, fontWeight: '700' }}>

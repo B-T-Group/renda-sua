@@ -17953,10 +17953,11 @@ export class OrdersService {
       }
     }
 
-    // Cash pickup is never a Mobile Money payment. Stripe deferred-payment
+    // Cash is never a Mobile Money payment. Stripe deferred-payment
     // requests are rejected below as unsupported for card payment sellers.
     if (
       !isCashAtPickup &&
+      !isCashAtDelivery &&
       railResolution.rail !== 'stripe' &&
       (paymentTiming === 'pay_at_delivery' ||
         paymentTiming === 'pay_at_pickup') &&
@@ -17983,6 +17984,7 @@ export class OrdersService {
     if (
       locationPayAtConfirm &&
       !cookedFoodFulfillment &&
+      !isCashAtDelivery &&
       paymentTiming !== 'pay_now' &&
       !railResolution.isDiaspora &&
       railResolution.rail === 'mobile_money' &&
@@ -18102,7 +18104,7 @@ export class OrdersService {
       );
     }
     const eatIn = orderData.eat_in === true;
-    const payAfterMerchantConfirm = isCashAtPickup
+    const payAfterMerchantConfirm = isCashAtPickup || isCashAtDelivery
       ? false
       : resolvePayAfterConfirm({
       lines: itemCookedFlags,
@@ -18124,7 +18126,8 @@ export class OrdersService {
     if (
       paymentTiming === 'pay_at_delivery' &&
       (cookedFoodFulfillment || locationPayAtConfirm) &&
-      !payAfterMerchantConfirm
+      !payAfterMerchantConfirm &&
+      !isCashAtDelivery
     ) {
       const anyNotEligible = businessInventories.some(
         (inv) => inv?.item?.pay_on_delivery_enabled !== true
@@ -18892,6 +18895,7 @@ export class OrdersService {
 
     if (
       isCashAtPickup ||
+      isCashAtDelivery ||
       (!payAfterMerchantConfirm &&
         !cookedFoodFulfillment &&
         (paymentTiming === 'pay_at_delivery' ||

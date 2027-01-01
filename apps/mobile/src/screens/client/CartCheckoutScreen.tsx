@@ -3,6 +3,12 @@ import { CheckoutDelayNotes } from '../../components/store/MerchantPresenceLine'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { payAfterCopyVariantForPreflight, resolveCreatedPayAfter } from '../../utils/payAfterConfirm';
 import { resolveDeliveryCoverage } from '../../utils/checkoutPresentation';
+import {
+  deliveryAddressCheckBlocks,
+  deliveryAddressCheckStatus,
+} from '../../utils/deliveryAddressCheck';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { DeliveryAddressCheckNotice } from '../../components/place-order/DeliveryAddressCheckNotice';
 import type { CountryCode } from 'libphonenumber-js';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { AppModal } from '../../components/common/AppModal';
@@ -21,7 +27,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Button,
-  SegmentedButtons,
   Snackbar,
   Text,
   TextInput,
@@ -74,6 +79,10 @@ import { PayerChargeSummary } from '../../components/checkout/PayerChargeSummary
 import { CheckoutChoiceSummary } from '../../components/checkout/CheckoutChoiceSummary';
 import { CashAtPickupSelectorCard } from '../../components/checkout/CashAtPickupSelectorCard';
 import { CashAtDeliveryOptionCard } from '../../components/checkout/CashAtDeliveryOptionCard';
+import {
+  checkoutSubmitLabel,
+  resolveMobileMoneyDeliveryChoice,
+} from '../../utils/checkoutPaymentChoices';
 import type { CheckoutPaymentMethod } from '../../types/checkout';
 import {
   getCashAtPickupBlockerCopy,
@@ -199,6 +208,13 @@ export default observer(function CartCheckoutScreen() {
   const [deliveryWindow, setDeliveryWindow] = useState<ClientDeliveryWindowPayload | null>(null);
   const [deliveryWindowLabel, setDeliveryWindowLabel] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const deliveryAddressBlockY = useRef(0);
+  const scrollToDeliveryAddress = useCallback(() => {
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, deliveryAddressBlockY.current - 16),
+      animated: true,
+    });
+  }, []);
   const [addAddressModalVisible, setAddAddressModalVisible] = useState(false);
   const [addAddressForm, setAddAddressForm] = useState<DeliveryAddressFormValue>(BLANK_ADDRESS_FORM);
   const [addAddressSaving, setAddAddressSaving] = useState(false);
@@ -230,20 +246,24 @@ export default observer(function CartCheckoutScreen() {
     [addresses, fulfillment, fulfillmentCountryIso]
   );
   const deliveryAddressId = usableDeliveryAddressId(addressId, addressesForDelivery);
+  // Debounce address switches so tapping through addresses sends one preflight.
+  const preflightAddressId = useDebouncedValue(deliveryAddressId, 300);
+  const addressCheckPending = preflightAddressId !== deliveryAddressId;
 
   const preflightRequest = useMemo(() => {
     if (cartItemsForPreflight.length === 0) return null;
-    const address = deliveryAddressId
-      ? { delivery_address_id: deliveryAddressId }
-      : {};
-    if (fulfillmentNeedsAddress(fulfillment) && deliveryAddressId) {
+    const address =
+      preflightAddressId && fulfillmentNeedsAddress(fulfillment)
+        ? { delivery_address_id: preflightAddressId }
+        : {};
+    if (fulfillmentNeedsAddress(fulfillment) && preflightAddressId) {
       return {
         items: cartItemsForPreflight,
         fulfillment_method: fulfillment,
         ...address,
       };
     }
-    if (provisionalCountry || deliveryAddressId) {
+    if (provisionalCountry || address.delivery_address_id) {
       return {
         items: cartItemsForPreflight,
         fulfillment_method: fulfillment,
@@ -253,7 +273,7 @@ export default observer(function CartCheckoutScreen() {
       };
     }
     return null;
-  }, [cartItemsForPreflight, deliveryAddressId, fulfillment, provisionalCountry, selectedPaymentMethod]);
+  }, [cartItemsForPreflight, preflightAddressId, fulfillment, provisionalCountry, selectedPaymentMethod]);
   const {
     config: preflightConfig,
     loading: preflightLoading,
@@ -400,14 +420,19 @@ export default observer(function CartCheckoutScreen() {
     () => resolveDeliveryCoverage(preflightConfig?.delivery_availability),
     [preflightConfig?.delivery_availability]
   );
-  const deliveryOffered =
-    preflightConfig?.delivery_availability?.available === true ||
-    deliveryCoverage.scheduledOnly;
-  const deliveryKnownUnavailable =
-    !preflightLoading &&
-    Boolean(preflightConfig) &&
-    preflightConfig?.delivery_availability?.available !== true &&
-    !deliveryCoverage.scheduledOnly;
+  // Delivery stays offered whatever the default address or agent availability:
+  // the shopper picks delivery, then an address, and only then is delivery
+  // checked for that address (see deliveryCheckStatus below).
+  const deliveryOffered = true;
+  const deliveryCheckStatus = deliveryAddressCheckStatus({
+    isDelivery: fulfillment === 'delivery',
+    addressId: deliveryAddressId,
+    loading: preflightLoading || addressCheckPending,
+    availability: preflightConfig?.delivery_availability,
+    coverage: deliveryCoverage,
+    preflightLoaded: Boolean(preflightConfig),
+  });
+  const deliveryKnownUnavailable = deliveryCheckStatus === 'unavailable';
 
   // Funnel analytics: track the first time the unavailable notice is shown.
   const unavailableTrackedRef = useRef(false);
@@ -424,30 +449,13 @@ export default observer(function CartCheckoutScreen() {
     setHasChosenFulfillment(true);
   }, []);
 
-  useEffect(() => {
-    if (preflightLoading || !preflightConfig) return;
-    if (!deliveryOffered && fulfillment === 'delivery') {
-      if (pickupEligible) switchToPickupFromUnavailable();
-      else if (shippingEligible) setFulfillment('shipping');
-    }
-  }, [
-    deliveryOffered,
-    fulfillment,
-    pickupEligible,
-    preflightConfig,
-    preflightLoading,
-    shippingEligible,
-    switchToPickupFromUnavailable,
-  ]);
-
   const chooseFulfillment = useCallback(
     (value: Fulfillment) => {
-      if (value === 'delivery' && !deliveryOffered) return;
       setFulfillment(value);
       if (value !== 'pickup') setEatIn(false);
       setHasChosenFulfillment(true);
     },
-    [deliveryOffered]
+    []
   );
 
   useEffect(() => {
@@ -829,7 +837,10 @@ export default observer(function CartCheckoutScreen() {
     if (serviceFee > 0) {
       lines.push({
         label: t('checkout.serviceFee', 'Service fee'),
-        hint: t('checkout.serviceFeeHint', 'Helps us run secure checkout'),
+        hint:
+          cashAtPickupActive || cashAtDeliveryActive
+            ? undefined
+            : t('checkout.serviceFeeHint', 'Helps us run secure checkout'),
         value: formatCatalogMoney(serviceFee, currency),
         tone: 'secondary',
       });
@@ -901,6 +912,8 @@ export default observer(function CartCheckoutScreen() {
     fulfillmentConfirmed,
     grandTotal,
     preflightConfig?.purchase_credits?.total,
+    cashAtPickupActive,
+    cashAtDeliveryActive,
     serviceFee,
     preflightConfig?.tax_notice,
     subtotal,
@@ -1071,7 +1084,7 @@ export default observer(function CartCheckoutScreen() {
     }
     if (!deliveryAddressId || !deliveryScheduleOk || feeLoading) return false;
     if (stripeDeliveryAddressIncomplete) return false;
-    if (!deliveryOffered) return false;
+    if (deliveryAddressCheckBlocks(deliveryCheckStatus)) return false;
     if (inlinePhone.missing || inlinePhone.show) return false;
     return true;
   }, [
@@ -1079,7 +1092,7 @@ export default observer(function CartCheckoutScreen() {
     deliveryAddressId,
     checkoutBlocker,
     deliveryScheduleOk,
-    deliveryOffered,
+    deliveryCheckStatus,
     feeLoading,
     fulfillment,
     fulfillmentConfirmed,
@@ -1118,12 +1131,12 @@ export default observer(function CartCheckoutScreen() {
     }
     if (!deliveryAddressId || !deliveryScheduleOk || feeLoading) return false;
     if (stripeDeliveryAddressIncomplete) return false;
-    if (!deliveryOffered) return false;
+    if (deliveryAddressCheckBlocks(deliveryCheckStatus)) return false;
     return true;
   }, [
     checkoutBlocker,
     deliveryAddressId,
-    deliveryOffered,
+    deliveryCheckStatus,
     deliveryScheduleOk,
     feeLoading,
     fulfillment,
@@ -1446,7 +1459,7 @@ export default observer(function CartCheckoutScreen() {
           params: {
             orderNumbers: outcome.orderNumbers,
             orderIds: outcome.orderIds,
-            paymentTiming: payTiming,
+            paymentTiming: cashAtDeliveryActive ? 'pay_at_delivery' : cashAtPickupActive ? 'pay_at_pickup' : payTiming,
             paymentCompleted,
             cardAuthorized,
             fulfillment,
@@ -1474,6 +1487,8 @@ export default observer(function CartCheckoutScreen() {
     meUser?.phone_number,
     navigation,
     payTiming,
+    cashAtDeliveryActive,
+    cashAtPickupActive,
     placeCartOrders,
     preflightConfig,
     singleBusiness,
@@ -1685,30 +1700,6 @@ export default observer(function CartCheckoutScreen() {
               <View style={{ marginBottom: spacing.sm }}>{scrollFulfillment}</View>
             ) : null}
 
-            {fulfillment === 'delivery' && deliveryKnownUnavailable ? (
-              <NoticeBanner
-                style={{ marginBottom: spacing.sm }}
-                tone="warning"
-                icon="truck-remove-outline"
-                message={
-                  pickupEligible
-                    ? t(
-                        'client.placeOrder.deliveryUnavailablePickup',
-                        'Delivery is currently unavailable. You can still pick up this order at the store.'
-                      )
-                    : t(
-                        'client.placeOrder.deliveryUnavailable',
-                        'Delivery is currently unavailable.'
-                      )
-                }
-                actionLabel={
-                  pickupEligible
-                    ? t('client.placeOrder.switchToPickup', 'Switch to pickup')
-                    : undefined
-                }
-                onAction={pickupEligible ? switchToPickupFromUnavailable : undefined}
-              />
-            ) : null}
 
             {windowSectionVisible && fulfillment === 'pickup' ? (
               <GuidedCheckoutCard
@@ -1741,6 +1732,11 @@ export default observer(function CartCheckoutScreen() {
             ) : null}
 
             {fulfillmentConfirmed && fulfillmentNeedsAddress(fulfillment) && !sendingOrderHome ? (
+              <View
+                onLayout={(e) => {
+                  deliveryAddressBlockY.current = e.nativeEvent.layout.y;
+                }}
+              >
               <PlaceOrderDeliveryAddressBlock
                 addresses={addressesForDelivery}
                 selectedId={deliveryAddressId}
@@ -1775,7 +1771,19 @@ export default observer(function CartCheckoutScreen() {
                     : undefined
                 }
               />
+              </View>
             ) : null}
+
+            {fulfillmentConfirmed && fulfillment === 'delivery' && !sendingOrderHome ? (
+              <DeliveryAddressCheckNotice
+                status={deliveryCheckStatus}
+                category={preflightConfig?.delivery_availability?.unavailable_category}
+                pickupAvailable={pickupEligible}
+                onChangeAddress={scrollToDeliveryAddress}
+                onSwitchToPickup={switchToPickupFromUnavailable}
+              />
+            ) : null}
+
 
             {fulfillmentConfirmed &&
             fulfillmentNeedsAddress(fulfillment) &&
@@ -1834,6 +1842,7 @@ export default observer(function CartCheckoutScreen() {
                 cashOnlyMarket={cashOnlyMarket}
                 hasActiveOnlineRail={hasActiveOnlineRail}
                 onlineMethod={preflightConfig?.checkout_method}
+                mobileMoneyAtPickup={payTiming === 'pay_at_pickup' && !isCookedFoodMoMoPayAfter}
                 maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
                 currency={preflightConfig?.groups?.[0]?.currency}
                 blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
@@ -1843,7 +1852,12 @@ export default observer(function CartCheckoutScreen() {
             {fulfillmentConfirmed &&
             fulfillment === 'delivery' &&
             !isDiaspora &&
-            (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded) ? (
+            (cashAtDeliveryEligible ||
+              cashAtDeliveryMaxExceeded ||
+              (preflightConfig?.checkout_method === 'MOBILE_MONEY' &&
+                payAtDeliveryAllowed &&
+                momoPayNowDeliveryEnabled &&
+                !isCookedFoodMoMoPayAfter)) ? (
               <CashAtDeliveryOptionCard
                 value={cashAtDeliveryActive ? 'cash_at_delivery' : selectedPaymentMethod}
                 onChange={setSelectedPaymentMethod}
@@ -1853,6 +1867,16 @@ export default observer(function CartCheckoutScreen() {
                 currency={currency}
                 hasActiveOnlineRail={hasActiveOnlineRail}
                 onlineMethod={preflightConfig?.checkout_method}
+                mobileMoneyChoice={resolveMobileMoneyDeliveryChoice({
+                  checkoutMethod: preflightConfig?.checkout_method,
+                  isDiaspora,
+                  payTiming,
+                  payAtDeliveryAllowed,
+                  payNowEnabled: momoPayNowDeliveryEnabled,
+                  payAfterConfirm: isCookedFoodMoMoPayAfter,
+                  hasDeposit: depositAmount != null && depositAmount > 0,
+                })}
+                onSelectMobileMoneyTiming={setPayTiming}
               />
             ) : null}
 
@@ -1912,26 +1936,6 @@ export default observer(function CartCheckoutScreen() {
               </View>
             ) : null}
 
-            {fulfillmentConfirmed &&
-            fulfillment === 'delivery' &&
-            payAtDeliveryAllowed &&
-            !isDiaspora &&
-            momoPayNowDeliveryEnabled &&
-            !isCookedFoodMoMoPayAfter ? (
-              <View style={[styles.block, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md }]}>
-                <Text variant="titleSmall" style={{ marginBottom: spacing.sm }}>
-                  {t('client.placeOrder.paymentTiming', 'Payment')}
-                </Text>
-                <SegmentedButtons
-                  value={payTiming === 'pay_at_delivery' ? 'pad' : 'now'}
-                  onValueChange={(v) => setPayTiming(v === 'pad' ? 'pay_at_delivery' : 'pay_now')}
-                  buttons={[
-                    { value: 'now', label: t('client.placeOrder.payNow', 'Pay now') },
-                    { value: 'pad', label: t('client.placeOrder.payAtDelivery', 'Pay at delivery') },
-                  ]}
-                />
-              </View>
-            ) : null}
 
             {fulfillmentConfirmed && isDiaspora && diasporaContext?.payer_charge_estimate ? (
               <View style={[styles.block, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md }]}>
@@ -2127,17 +2131,19 @@ export default observer(function CartCheckoutScreen() {
           />
         ) : (
           <CheckoutStickyActionBar
-            label={
-              resolvedIsStripeRail
-                ? t('checkout.payNow', 'Pay now')
-                : depositAmount != null && depositAmount > 0
+            label={checkoutSubmitLabel({
+              t,
+              isStripeRail: resolvedIsStripeRail,
+              isCash: cashAtPickupActive || cashAtDeliveryActive,
+              payTiming,
+              payAfterConfirm: isCookedFoodMoMoPayAfter,
+              depositLabel:
+                depositAmount != null && depositAmount > 0
                   ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
                       amount: formatMoney(depositAmount, currency),
                     })
-                  : isCookedFoodMoMoPayAfter
-                    ? t('client.placeOrder.submit', 'Place order')
-                    : t('checkout.payWithMoMo', 'Pay with MoMo')
-            }
+                  : null,
+            })}
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
             totalLabel={stickyTotalLabel}
             onPress={() => { if (!submitting) void onSubmit(); }}

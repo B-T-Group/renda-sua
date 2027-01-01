@@ -43,6 +43,7 @@ export interface PlaceOrderSummaryCardProps {
   grandTotal: number;
   /** Flat service fee already included in grandTotal. Hidden when 0. */
   serviceFee?: number;
+  hideServiceFeeHint?: boolean;
   showTaxAtCheckoutNotice?: boolean;
   /** Deposit amount (when deposit path is active). */
   depositAmount?: number | null;
@@ -95,6 +96,7 @@ export function PlaceOrderSummaryCard({
   discountAmount,
   grandTotal,
   serviceFee = 0,
+  hideServiceFeeHint = false,
   showTaxAtCheckoutNotice = false,
   depositAmount,
   showDepositBreakdown,
@@ -279,9 +281,11 @@ export function PlaceOrderSummaryCard({
                   <Text variant="bodyMedium" style={{ fontWeight: '600' }}>
                     {formatCatalogMoney(serviceFee, currency)}
                   </Text>
-                  <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-                    {t('checkout.serviceFeeHint', 'Helps us run secure checkout')}
-                  </Text>
+                  {!hideServiceFeeHint ? (
+                    <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                      {t('checkout.serviceFeeHint', 'Helps us run secure checkout')}
+                    </Text>
+                  ) : null}
                 </View>
               </Row>
             ) : null}

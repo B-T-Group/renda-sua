@@ -68,10 +68,37 @@ export interface DeliveryAvailabilityResult {
   metadata?: Record<string, unknown>;
 }
 
-/** Client-safe shape. Intentionally carries no reason. */
+/**
+ * Client-safe category for why delivery is unavailable for the checked address.
+ * Coarse on purpose: internal reasons and rule ids are never sent to clients.
+ * - out_of_range: the address is outside the store's delivery zone.
+ * - no_agent: no delivery agent is available near the store right now.
+ * - unavailable: anything else.
+ */
+export type DeliveryUnavailableCategory =
+  | 'out_of_range'
+  | 'no_agent'
+  | 'unavailable';
+
+export function toDeliveryUnavailableCategory(
+  reason: DeliveryUnavailableReason | null | undefined
+): DeliveryUnavailableCategory {
+  switch (reason) {
+    case DeliveryUnavailableReason.DELIVERY_RADIUS_EXCEEDED:
+      return 'out_of_range';
+    case DeliveryUnavailableReason.NO_ELIGIBLE_AGENT:
+      return 'no_agent';
+    default:
+      return 'unavailable';
+  }
+}
+
+/** Client-safe shape. Carries no internal reason or rule id. */
 export interface DeliveryAvailabilityPublicDto {
   available: boolean;
   estimated_delivery_minutes: number | null;
+  /** Only when `available` is false. */
+  unavailable_category?: DeliveryUnavailableCategory;
 }
 
 export type DeliveryAvailabilityRuleOutcome =
@@ -108,8 +135,12 @@ export const DELIVERY_AVAILABILITY_RULES = Symbol(
 export function toPublicDeliveryAvailability(
   result: DeliveryAvailabilityResult
 ): DeliveryAvailabilityPublicDto {
-  return {
+  const dto: DeliveryAvailabilityPublicDto = {
     available: result.available,
     estimated_delivery_minutes: result.estimatedDeliveryMinutes,
   };
+  if (!result.available) {
+    dto.unavailable_category = toDeliveryUnavailableCategory(result.reason);
+  }
+  return dto;
 }
