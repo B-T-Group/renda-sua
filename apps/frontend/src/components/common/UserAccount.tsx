@@ -39,6 +39,9 @@ import { useStripeConnect } from '../../hooks/useStripeConnect';
 import { useStripeWithdraw } from '../../hooks/useStripeWithdraw';
 import TopUpModal from '../business/TopUpModal';
 import WithdrawModal from '../business/WithdrawModal';
+import ManualWithdrawalRequestDialog, {
+  useManualWithdrawalGate,
+} from '../wallet/ManualWithdrawalRequestDialog';
 import PendingWithdrawalsPanel from './PendingWithdrawalsPanel';
 import { resolveTopUpRequest } from '../../utils/topUpRouting';
 import { formatMoney } from '../../utils/money';
@@ -132,6 +135,7 @@ const UserAccount: React.FC<UserAccountProps> = ({
   // Stripe-enabled countries withdraw to a connected Stripe account instead of
   // mobile money. The control is only enabled once Connect is active.
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
+  const manualWithdrawal = useManualWithdrawalGate(isStripeRail);
   const stripeConnected = !!connectStatus?.connected;
   const stripeReady =
     stripeConnected &&
@@ -344,7 +348,9 @@ const UserAccount: React.FC<UserAccountProps> = ({
   };
 
   const handleWithdraw = () => {
-    setWithdrawModalOpen(true);
+    void manualWithdrawal.resolve(account?.id ?? accountId, () =>
+      setWithdrawModalOpen(true)
+    );
   };
 
   const handleTopUpConfirm = async (
@@ -683,6 +689,20 @@ const UserAccount: React.FC<UserAccountProps> = ({
         currency={account.currency}
         loading={topUpLoading || airtelLoading || mobilePaymentsLoading}
         onConfirm={handleTopUpConfirm}
+      />
+
+      {/* Manual withdrawal request (markets without Mobile Money or Stripe payouts) */}
+      <ManualWithdrawalRequestDialog
+        open={manualWithdrawal.manualOpen}
+        accountId={account?.id ?? accountId}
+        currency={account?.currency ?? 'XAF'}
+        options={manualWithdrawal.options}
+        onClose={manualWithdrawal.closeManual}
+        onChanged={(message) => {
+          setPendingSnack(message);
+          void refetch();
+          void onRefresh?.();
+        }}
       />
 
       {/* Withdraw Modal */}
