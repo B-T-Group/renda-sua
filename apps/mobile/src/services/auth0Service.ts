@@ -6,6 +6,10 @@ import Auth0DirectService from './auth0DirectService';
 
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import {
+  isMobileBrowserRefreshToken,
+  refreshMobileBrowserSession,
+} from './mobileBrowserRefresh';
 import * as Crypto from 'expo-crypto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { env } from '../config/auth0';
@@ -205,7 +209,9 @@ export class Auth0Service {
         return null;
       }
 
-      const response = await fetch(`https://${AUTH0_DOMAIN}/oauth/token`, {
+      const response = isMobileBrowserRefreshToken(refreshToken)
+        ? await refreshMobileBrowserSession(refreshToken, await readLoginActivePersona())
+        : await fetch(`https://${AUTH0_DOMAIN}/oauth/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

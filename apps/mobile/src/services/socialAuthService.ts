@@ -2,6 +2,7 @@ import { activeSignupLanguage } from '../utils/signupLanguage';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { getApiUrl } from '../config/auth0';
+import { runGoogleBrowserSignIn } from './googleBrowserSignIn';
 
 export type SocialProvider = 'google' | 'apple';
 
@@ -94,7 +95,6 @@ function getExtraConfig(): { googleWebClientId: string; googleIosClientId: strin
   };
 }
 
-let googleConfigured = false;
 
 /**
  * Returns which native social providers can be shown on this device.
@@ -156,40 +156,21 @@ export async function signInWithGoogleNative(opts?: {
   draftId?: string;
   onProviderSuccess?: () => void;
 }): Promise<SocialAuthOutcome> {
-  const GoogleSignin = loadGoogleSigninModule();
-  const { googleWebClientId, googleIosClientId } = getExtraConfig();
-  if (!GoogleSignin || !googleWebClientId) {
-    throw new Error('Google sign-in is not configured on this build');
-  }
-  if (!googleConfigured) {
-    GoogleSignin.configure({
-      webClientId: googleWebClientId,
-      iosClientId: googleIosClientId || undefined,
-      offlineAccess: false,
-    });
-    googleConfigured = true;
-  }
-  if (Platform.OS === 'android' && GoogleSignin.hasPlayServices) {
-    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  }
-  const response = await GoogleSignin.signIn();
-  const idToken = response?.data?.idToken ?? response?.idToken;
-  if (!idToken) {
-    throw new Error('Google sign-in was cancelled');
-  }
-  opts?.onProviderSuccess?.();
-  return postSocialJson<SocialAuthOutcome>('/auth/social/native', {
-    ...activeSignupLanguage(),
-    provider: 'google',
-    idToken,
-    intent: opts?.intent,
-    businessActivities: opts?.businessActivities?.length
-      ? opts.businessActivities
-      : undefined,
-    referralCode: opts?.referralCode,
-    surface: opts?.surface || 'mobile',
-    ...(opts?.draftId ? { draftId: opts.draftId } : {}),
-  });
+  // Both platforms use a Google SDK that cannot provide the nonce Auth0 requires.
+  return runGoogleBrowserSignIn<SocialAuthOutcome>(
+    postSocialJson,
+    {
+      ...activeSignupLanguage(),
+      intent: opts?.intent,
+      businessActivities: opts?.businessActivities?.length
+        ? opts.businessActivities
+        : undefined,
+      referralCode: opts?.referralCode,
+      surface: opts?.surface || 'mobile',
+      ...(opts?.draftId ? { draftId: opts.draftId } : {}),
+    },
+    opts?.onProviderSuccess
+  );
 }
 
 export async function signInWithAppleNative(opts?: {

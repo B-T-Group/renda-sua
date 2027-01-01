@@ -277,6 +277,13 @@ export function useAppDeepLinkNavigation(navReady: boolean): void {
 
   const queue = useRef((url: string | null) => {
     if (!url) return;
+    // The authentication browser session consumes this callback itself.
+    if (
+      url === 'rendasua://social-auth-callback' ||
+      url.startsWith('rendasua://social-auth-callback?')
+    ) {
+      return;
+    }
     if (isInviteUrl(url)) {
       void WebBrowser.openBrowserAsync(url);
       return;

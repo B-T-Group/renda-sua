@@ -178,7 +178,7 @@ describe('social signing-in screen', () => {
   });
 
   it.each(['Network failed', 'Google sign-in was cancelled'])(
-    'returns to login and shows the error: %s',
+    'returns to login without exposing the raw error: %s',
     async (message) => {
       const provider = deferred<unknown>();
       google.mockImplementation((opts: { onProviderSuccess: () => void }) => {
@@ -187,7 +187,14 @@ describe('social signing-in screen', () => {
       });
       await start();
       await act(async () => provider.reject(new Error(message)));
-      expect(await screen.findByText(message)).toBeTruthy();
+      expect(screen.queryByText(message)).toBeNull();
+      const friendly =
+        'Connection problem. Check your network and try again.';
+      if (message === 'Network failed') {
+        expect(await screen.findByText(friendly)).toBeTruthy();
+      } else {
+        expect(screen.queryByText(/Sign-in failed/)).toBeNull();
+      }
       expect(screen.queryByTestId('social-signing-in-overlay')).toBeNull();
       expect(screen.getByText('Continue with Google')).toBeTruthy();
     }
