@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../hooks/useApiClient';
 import {
   type CashAtDeliveryOrderLike,
+  cashPickupCopy,
   formatCashAmount,
   isCashAtDeliveryOrder,
   resolveMerchantCashAmount,
@@ -27,8 +28,6 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
   const apiClient = useApiClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Server accepted the agent confirmation; covers a refresh that has not landed yet.
-  const [confirmedLocally, setConfirmedLocally] = useState(false);
 
   if (!isCashAtDeliveryOrder(order)) return null;
 
@@ -37,12 +36,11 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
   const merchantCash = resolveMerchantCashAmount(order);
   const clientCash = resolveClientCashToCollect(order);
 
-  const runAction = async (url: string, onSuccess?: () => void) => {
+  const runAction = async (url: string) => {
     setBusy(true);
     setError(null);
     try {
       await apiClient.post(url, {});
-      onSuccess?.();
       await onUpdated?.();
     } catch (err: any) {
       setError(
@@ -108,8 +106,8 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
 
   // Agent role
   if (status === 'assigned_to_agent') {
-    const formattedX = formatCashAmount(merchantCash, currency, isFr);
-    const paid = Boolean(order.merchant_cash_paid_at) || confirmedLocally;
+    const pickupCopy = cashPickupCopy(order, i18n.language);
+    const paid = Boolean(order.merchant_cash_paid_at);
     return (
       <Card
         variant="outlined"
@@ -117,19 +115,12 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
         data-testid="web-agent-cash-pickup-card"
       >
         <Stack spacing={1.25}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
             <PaymentsOutlined color="warning" />
             <Typography variant="subtitle1" fontWeight={700} color="warning.dark">
-              {isFr
-                ? `Payez ${formattedX} en espèces au commerçant`
-                : `Pay the merchant ${formattedX} in cash`}
+              {pickupCopy.title}
             </Typography>
           </Box>
-          <Typography variant="body2" color="text.secondary">
-            {isFr
-              ? 'Remettez exactement ce montant en espèces au commerçant au retrait, puis confirmez ci-dessous.'
-              : 'Hand this exact cash amount to the merchant at pickup, then confirm below.'}
-          </Typography>
           {paid ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'success.dark' }}>
               <CheckCircleOutline fontSize="small" />
@@ -137,22 +128,10 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
                 {isFr ? 'Paiement en espèces au commerçant confirmé' : 'Merchant cash payment confirmed'}
               </Typography>
             </Box>
-          ) : (
-            <Button
-              variant="contained"
-              color="warning"
-              disabled={busy}
-              onClick={() =>
-                runAction(`/orders/${order.id}/cash-delivery/agent-confirm-merchant-paid`, () =>
-                  setConfirmedLocally(true)
-                )
-              }
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              {isFr ? 'Confirmer le paiement en espèces' : 'Confirm cash paid'}
-            </Button>
-          )}
-          {error ? <Alert severity="error">{error}</Alert> : null}
+          ) : null}
+          <Typography variant="body2" color="text.secondary">
+            {pickupCopy.description}
+          </Typography>
         </Stack>
       </Card>
     );

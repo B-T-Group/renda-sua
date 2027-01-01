@@ -56,7 +56,7 @@ import {
 } from '../../../utils/agentClaimSetupGate';
 import { mergeOrderForDeliverySuccess } from '../../../utils/mergeOrderForDeliverySuccess';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../../utils/orderPaymentAgentActions';
-import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../../utils/cashAtDelivery';
+import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../../utils/cashAtDelivery';
 import { resolveAmountDueAfterDeposit } from '../../../utils/depositResume';
 import type { OrderDetailScreenProps } from './types';
 import { ExpandableSection } from '../../../components/common/ExpandableSection';
@@ -1375,9 +1375,11 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 </Dialog.Title>,
                 <Dialog.Content key="lifecycle-confirm-content">
                   <PaperText variant="bodyMedium" style={{ color: colors.text.secondary }}>
-                    {t(LIFECYCLE_ACTION_CONFIRM[lifecycleActionConfirm].messageKey, {
-                      defaultValue: LIFECYCLE_ACTION_CONFIRM[lifecycleActionConfirm].messageDef,
-                    })}
+                    {lifecycleActionConfirm === 'pickUp' && cashDelivery
+                      ? cashPickupCopy(order as unknown as CashAtDeliveryOrderLike, i18n.language).confirmation
+                      : t(LIFECYCLE_ACTION_CONFIRM[lifecycleActionConfirm].messageKey, {
+                          defaultValue: LIFECYCLE_ACTION_CONFIRM[lifecycleActionConfirm].messageDef,
+                        })}
                   </PaperText>
                 </Dialog.Content>,
                 <Dialog.Actions key="lifecycle-confirm-actions">

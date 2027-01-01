@@ -59,6 +59,7 @@ import {
   isAgentListLifecycleBusy,
   type AgentListLifecycleAction,
 } from '../../utils/agentListLifecycleConfirm';
+import { cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
 
 type Nav = NativeStackNavigationProp<OrdersStackParamList, 'OrdersList'>;
 type HubRoute = RouteProp<OrdersStackParamList, 'OrdersList'>;
@@ -163,7 +164,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   );
 
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
-  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
+  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey; cashMessage?: string } | null>(null);
   const [completePinOrder, setCompletePinOrder] = useState<Order | null>(null);
   const [completeError, setCompleteError] = useState<string | null>(null);
   const [completeSubmitting, setCompleteSubmitting] = useState(false);
@@ -345,7 +346,14 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
 
   const getPrimaryAction = useCallback(
     (order: Order) => {
-      const onPickUp = () => setLifecycle({ orderId: order.id, key: 'pickUp' });
+      const onPickUp = () =>
+        setLifecycle({
+          orderId: order.id,
+          key: 'pickUp',
+          ...(isCashAtDeliveryOrder(order as unknown as CashAtDeliveryOrderLike)
+            ? { cashMessage: cashPickupCopy(order as unknown as CashAtDeliveryOrderLike, i18n.language).confirmation }
+            : {}),
+        });
       const onStartTransit = () => setLifecycle({ orderId: order.id, key: 'startTransit' });
       const onOutForDelivery = () => setLifecycle({ orderId: order.id, key: 'outForDelivery' });
       const onCompleteDelivery = () => {
@@ -373,7 +381,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
       const onRequestPayment = () => setRequestPayOrder(order);
       return primaryActionForOrder(order, { onPickUp, onStartTransit, onOutForDelivery, onCompleteDelivery, onRequestPayment });
     },
-    [markDelivered, t]
+    [i18n.language, markDelivered, t]
   );
 
   const showQuickActionLoadingOverlay =
@@ -746,7 +754,9 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
             : ''
         }
         message={
-          lifecycle
+          lifecycle?.cashMessage
+            ? lifecycle.cashMessage
+            : lifecycle
             ? t(
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageKey,
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageDef
