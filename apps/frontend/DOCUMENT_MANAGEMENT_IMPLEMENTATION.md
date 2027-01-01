@@ -1,3 +1,11 @@
+# Current document page (2026-12-31)
+
+The web `/documents` page (`src/components/pages/DocumentManagementPage.tsx`) and the mobile `DocumentsScreen` show the signed-in user's documents grouped by category, with a To complete section, status, primary actions and secondary actions. The former `DocumentList` and `DocumentUpload` components were removed; the page now contains its own translated upload dialog. `useDocumentManagement` remains in use by `CompleteProfile`. See `docs/platform-capabilities.md`.
+
+The notes below describe the original implementation and may not match the current page.
+
+---
+
 # Document Management System Implementation
 
 ## Overview

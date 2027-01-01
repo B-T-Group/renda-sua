@@ -29,7 +29,7 @@ function loadExpoPrint(): any | null {
   }
 }
 
-function loadExpoSharing(): any | null {
+export function loadExpoSharing(): any | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     return require('expo-sharing');
