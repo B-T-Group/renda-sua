@@ -13319,5 +13319,48 @@
       "pay_slip": "Pay slip",
       "employment_letter": "Employment letter"
     }
+  },
+  "withdrawalRequests": {
+    "title": "Request a withdrawal",
+    "intro": "Mobile Money withdrawals are not available in your country yet. Send a request and our team will pay you manually.",
+    "available": "Available: {{amount}}",
+    "openTitle": "Your open requests",
+    "historyTitle": "Past requests",
+    "amount": "Amount",
+    "methodLabel": "How should we pay you?",
+    "details": "Payout details",
+    "detailsHintBank": "Bank name, account holder and account number",
+    "detailsHintMobile": "Mobile wallet phone number and account name",
+    "detailsHintCash": "City and a contact name for the cash pickup",
+    "detailsHintOther": "Tell us how you want to receive the money",
+    "note": "Note (optional)",
+    "pin": "Withdrawal PIN",
+    "submit": "Send request",
+    "cancelRequest": "Cancel request",
+    "created": "Withdrawal request sent. The amount is reserved until it is processed.",
+    "cancelled": "Withdrawal request cancelled. The amount is back in your wallet.",
+    "failed": "The request could not be sent. Try again.",
+    "cancelFailed": "The request could not be cancelled.",
+    "invalidAmount": "Enter a valid amount.",
+    "minAmount": "The minimum withdrawal is {{amount}}.",
+    "insufficient": "This amount is more than your available balance.",
+    "detailsRequired": "Enter where we should send the money.",
+    "mobilePhoneRequired": "Enter the mobile wallet phone number in the payout details.",
+    "pinRequired": "Enter your 4-digit withdrawal PIN.",
+    "pinInvalid": "Incorrect withdrawal PIN.",
+    "reference": "Ref. {{reference}}",
+    "method": {
+      "bank_transfer": "Bank transfer",
+      "mobile_wallet": "Mobile wallet",
+      "cash_pickup": "Cash pickup",
+      "other": "Other"
+    },
+    "status": {
+      "pending": "Pending review",
+      "approved": "Approved, payment on the way",
+      "paid": "Paid",
+      "rejected": "Rejected",
+      "cancelled": "Cancelled"
+    }
   }
 }

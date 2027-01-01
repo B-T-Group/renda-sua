@@ -13337,5 +13337,48 @@
       "pay_slip": "Bulletin de paie",
       "employment_letter": "Attestation d’emploi"
     }
+  },
+  "withdrawalRequests": {
+    "title": "Demander un retrait",
+    "intro": "Les retraits par Mobile Money ne sont pas encore offerts dans votre pays. Envoyez une demande et notre équipe vous paiera manuellement.",
+    "available": "Disponible : {{amount}}",
+    "openTitle": "Vos demandes en cours",
+    "historyTitle": "Demandes passées",
+    "amount": "Montant",
+    "methodLabel": "Comment voulez-vous être payé ?",
+    "details": "Coordonnées de paiement",
+    "detailsHintBank": "Nom de la banque, titulaire et numéro de compte",
+    "detailsHintMobile": "Numéro de téléphone du portefeuille mobile et nom du titulaire",
+    "detailsHintCash": "Ville et nom d’une personne à contacter pour le retrait en espèces",
+    "detailsHintOther": "Indiquez comment vous voulez recevoir l’argent",
+    "note": "Note (facultatif)",
+    "pin": "NIP de retrait",
+    "submit": "Envoyer la demande",
+    "cancelRequest": "Annuler la demande",
+    "created": "Demande de retrait envoyée. Le montant est réservé jusqu’à son traitement.",
+    "cancelled": "Demande de retrait annulée. Le montant est de retour dans votre portefeuille.",
+    "failed": "La demande n’a pas pu être envoyée. Réessayez.",
+    "cancelFailed": "La demande n’a pas pu être annulée.",
+    "invalidAmount": "Entrez un montant valide.",
+    "minAmount": "Le retrait minimum est de {{amount}}.",
+    "insufficient": "Ce montant dépasse votre solde disponible.",
+    "detailsRequired": "Indiquez où nous devons envoyer l’argent.",
+    "mobilePhoneRequired": "Entrez le numéro de téléphone du portefeuille mobile dans les coordonnées de paiement.",
+    "pinRequired": "Entrez votre NIP de retrait à 4 chiffres.",
+    "pinInvalid": "NIP de retrait incorrect.",
+    "reference": "Réf. {{reference}}",
+    "method": {
+      "bank_transfer": "Virement bancaire",
+      "mobile_wallet": "Portefeuille mobile",
+      "cash_pickup": "Retrait en espèces",
+      "other": "Autre"
+    },
+    "status": {
+      "pending": "En attente de traitement",
+      "approved": "Approuvée, paiement à venir",
+      "paid": "Payée",
+      "rejected": "Refusée",
+      "cancelled": "Annulée"
+    }
   }
 }

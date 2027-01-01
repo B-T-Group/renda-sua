@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -21,6 +21,11 @@ import { useUserCurrency } from '../../hooks/useUserCurrency';
 import { useWalletAccountActions } from '../../hooks/useWalletAccountActions';
 import { AgentAccountTransactionsDialog } from '../../components/dialogs/AgentAccountTransactionsDialog';
 import { AgentWithdrawDialog } from '../../components/dialogs/AgentWithdrawDialog';
+import { ManualWithdrawalRequestDialog } from '../../components/dialogs/ManualWithdrawalRequestDialog';
+import {
+  withdrawalRequestsApi,
+  type WithdrawalOptions,
+} from '../../services/withdrawalRequestsApi';
 import { ClientTopUpDialog } from '../../components/dialogs/ClientTopUpDialog';
 import { PriceText } from '../../components/common/PriceText';
 import { WalletAccountCard } from '../../components/wallet/WalletAccountCard';
@@ -86,6 +91,9 @@ function UserAccountsScreenBase({
   const [txOpen, setTxOpen] = useState(false);
   const [txLoading, setTxLoading] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [manualWithdrawOpen, setManualWithdrawOpen] = useState(false);
+  const resolvingWithdrawRef = useRef(false);
+  const [manualOptions, setManualOptions] = useState<WithdrawalOptions | null>(null);
   const [topUpOpen, setTopUpOpen] = useState(false);
   const [activeAccount, setActiveAccount] = useState<AccountInfoRow | null>(null);
 
@@ -142,10 +150,34 @@ function UserAccountsScreenBase({
     [refetch]
   );
 
-  const openWithdraw = useCallback((account: AccountInfoRow) => {
-    setActiveAccount(account);
-    setWithdrawOpen(true);
-  }, []);
+  const openWithdraw = useCallback(
+    (account: AccountInfoRow) => {
+      setActiveAccount(account);
+      if (isStripeRail) {
+        setWithdrawOpen(true);
+        return;
+      }
+      // Ask the API which payout path this market offers (one request, on tap only).
+      // Markets without Mobile Money or Stripe payouts use manual withdrawal requests.
+      if (resolvingWithdrawRef.current) return;
+      resolvingWithdrawRef.current = true;
+      withdrawalRequestsApi
+        .options(account.id)
+        .then((res) => {
+          if (res?.data?.mode === 'manual_request') {
+            setManualOptions(res.data);
+            setManualWithdrawOpen(true);
+          } else {
+            setWithdrawOpen(true);
+          }
+        })
+        .catch(() => setWithdrawOpen(true))
+        .finally(() => {
+          resolvingWithdrawRef.current = false;
+        });
+    },
+    [isStripeRail]
+  );
 
   const openTopUp = useCallback((account: AccountInfoRow) => {
     setActiveAccount(account);
@@ -338,6 +370,17 @@ function UserAccountsScreenBase({
         )}
       </ScrollView>
 
+      <ManualWithdrawalRequestDialog
+        visible={manualWithdrawOpen}
+        accountId={activeAccount?.id ?? null}
+        currency={activeAccount?.currency ?? 'XAF'}
+        options={manualOptions}
+        onDismiss={() => setManualWithdrawOpen(false)}
+        onChanged={(message) => {
+          actions.setSnack(message);
+          void refetch();
+        }}
+      />
       <AgentAccountTransactionsDialog
         visible={txOpen}
         onDismiss={() => setTxOpen(false)}

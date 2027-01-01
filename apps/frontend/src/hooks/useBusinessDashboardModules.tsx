@@ -708,6 +708,19 @@ export function useBusinessDashboardModules({
         path: '/admin/pending-mobile-payments',
       },
       {
+        title: t('business.dashboard.withdrawalRequestsModule', 'Withdrawal requests'),
+        description: t(
+          'business.dashboard.withdrawalRequestsModuleDescription',
+          'Manual wallet withdrawals from markets without Mobile Money payouts: approve, pay, or reject'
+        ),
+        icon: <PaymentsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.primary.dark,
+        requiredPermission: PlatformPermissions.FINANCIAL_MOBILE_PAYMENTS,
+        section: 'finance',
+        path: '/admin/withdrawal-requests',
+      },
+      {
         title: t('business.dashboard.accountRechargeModule', 'HQ account recharge'),
         description: t(
           'business.dashboard.accountRechargeModuleDescription',
