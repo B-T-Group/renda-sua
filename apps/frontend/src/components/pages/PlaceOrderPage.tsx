@@ -1384,9 +1384,6 @@ const PlaceOrderPage: React.FC = () => {
   // Delivery stays offered whatever the default address or agent availability:
   // availability is checked for the address the shopper selects.
   const deliveryOffered = true;
-  const deliveryRuledOut =
-    checkoutPreflight?.delivery_availability?.available === false &&
-    !deliveryCoverage.scheduledOnly;
   const deliveryCheckStatus = deliveryAddressCheckStatus({
     isDelivery: !isPickupOrder,
     addressId: selectedAddressId,
@@ -1419,7 +1416,6 @@ const PlaceOrderPage: React.FC = () => {
     checkoutPreflightRequest,
     deliveryCheckLoading,
     deliveryOffered,
-    deliveryRuledOut,
     isPickupEligible,
     pickupChosenByUser,
     selectedItem,
@@ -2355,7 +2351,7 @@ const PlaceOrderPage: React.FC = () => {
     if (isMobile) {
       switch (step) {
         case 0: // Delivery Options & Address (merged)
-          if (showDeliveryUnavailable) return false;
+          if (!isPickupOrder && deliveryCheckStatus !== 'available') return false;
           return isPickupOrder || (!!selectedAddressId && addresses.length > 0);
         case 1: // Review & Place Order (includes quantity)
           return quantity >= 1 && !!canPlaceOrder;
@@ -2367,7 +2363,7 @@ const PlaceOrderPage: React.FC = () => {
       case 0: // Delivery Options
         return true; // Optional fields
       case 1: // Delivery Address
-        if (showDeliveryUnavailable) return false;
+        if (!isPickupOrder && deliveryCheckStatus !== 'available') return false;
         return isPickupOrder || (!!selectedAddressId && addresses.length > 0);
       case 2: // Review & Place Order (includes quantity)
         return quantity >= 1 && !!canPlaceOrder;
