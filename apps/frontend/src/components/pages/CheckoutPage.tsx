@@ -89,7 +89,10 @@ import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
 import { CheckoutDelayNotes } from '../store/MerchantPresenceLine';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import { DeliveryAddressCheckNotice } from '../checkout/DeliveryAddressCheckNotice';
-import { deliveryAddressCheckStatus } from '../../utils/deliveryAddressCheck';
+import {
+  deliveryAddressCheckBlocks,
+  deliveryAddressCheckStatus,
+} from '../../utils/deliveryAddressCheck';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import PayerChargeSummary from '../checkout/PayerChargeSummary';
 import RecipientDetailsSection from '../checkout/RecipientDetailsSection';
@@ -1377,7 +1380,7 @@ const CheckoutPage: React.FC = () => {
     if (placingOrderRef.current) return;
     const isPickup = fulfillment === 'pickup';
     if (!isPickup && !selectedAddressId) return;
-    if (!isPickup && deliveryUnavailable) return;
+    if (!isPickup && deliveryAddressCheckBlocks(deliveryCheckStatus)) return;
     if (!isPickup && deliveryScheduledOnly && !coveredWindowSelected) return;
 
     if (
@@ -2257,7 +2260,7 @@ const CheckoutPage: React.FC = () => {
                   (!String(profile?.phone_number || '').trim() && Boolean(profile) && !savedCheckoutPhone))) ||
               (fulfillment === 'delivery' &&
                 (!selectedAddressId ||
-                  deliveryUnavailable ||
+                  deliveryAddressCheckBlocks(deliveryCheckStatus) ||
                   (deliveryScheduledOnly && !coveredWindowSelected)))
             }
             sx={{
