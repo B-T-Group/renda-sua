@@ -99,7 +99,6 @@ function Harness(props: {
           checkoutMethod: rail,
           isDiaspora: false,
           payTiming: timing,
-          payAtDeliveryAllowed: rail === 'MOBILE_MONEY',
           payNowEnabled: props.payNowEnabled !== false,
           payAfterConfirm: false,
           hasDeposit: props.hasDeposit,

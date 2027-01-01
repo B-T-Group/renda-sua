@@ -4,7 +4,6 @@ import { OrderOffersService } from './order-offers.service';
 import {
   isCashAtDeliveryOrder,
   isLegacyPayAtDeliveryRequest,
-  payOnDeliveryItemsAllowed,
 } from './cash-at-delivery.util';
 
 describe('unified pay on delivery', () => {
@@ -48,23 +47,6 @@ describe('unified pay on delivery', () => {
     expect(isCashAtDeliveryOrder({ payment_method: 'pay_on_delivery' })).toBe(
       false
     );
-  });
-
-  it('requires every item to allow pay on delivery', () => {
-    expect(
-      payOnDeliveryItemsAllowed([
-        { item: { pay_on_delivery_enabled: true } },
-        { item: { pay_on_delivery_enabled: true } },
-      ])
-    ).toBe(true);
-    expect(
-      payOnDeliveryItemsAllowed([
-        { item: { pay_on_delivery_enabled: true } },
-        { item: { pay_on_delivery_enabled: false } },
-      ])
-    ).toBe(false);
-    expect(payOnDeliveryItemsAllowed([{}])).toBe(false);
-    expect(payOnDeliveryItemsAllowed([])).toBe(false);
   });
 
   describe('claiming and accepting', () => {

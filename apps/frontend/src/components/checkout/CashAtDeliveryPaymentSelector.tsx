@@ -62,7 +62,7 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
               ? 'Payez dans l’application avant la livraison'
               : 'Pay in the app before delivery',
           }
-      : null;
+      : getOnlinePaymentCopy(onlineMethod, t);
 
   const isCashSelected = value === 'cash_at_delivery' && eligible && deliveryPaymentAllowed;
   const capReason =

@@ -275,8 +275,6 @@ import {
   isCashAtDeliveryOrder,
   isCashAtDeliveryRequested,
   isLegacyPayAtDeliveryRequest,
-  payOnDeliveryItemsAllowed,
-  PAY_AT_DELIVERY_UNAVAILABLE,
   resolveOrderMerchantCashAmount,
   assertNotCashAtDeliveryCompletion,
   cashAtDeliveryConfirmationRequiredError,
@@ -17789,17 +17787,7 @@ export class OrdersService {
       cashAtDeliveryRequested && fulfillmentMethod === 'delivery';
 
     if (isCashAtDelivery) {
-      if (!payOnDeliveryItemsAllowed(businessInventories)) {
-        throw new HttpException(
-          {
-            success: false,
-            error: PAY_AT_DELIVERY_UNAVAILABLE,
-            message:
-              'Pay at delivery is not enabled for one or more items in this order',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
+      // Unified pay on delivery ignores the item-level pay_on_delivery_enabled switch.
       if (this.cashAtPickupService) {
         const standing = await this.cashAtPickupService.getBuyerCashStanding({
           userId: user.id,

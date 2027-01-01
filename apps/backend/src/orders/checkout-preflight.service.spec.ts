@@ -3240,6 +3240,9 @@ describe('CheckoutPreflightService', () => {
       mockFlags({ momo_pay_now_delivery_enabled: false }, [payable, unpayable]);
       (deliveryAvailabilityService.evaluate as jest.Mock).mockResolvedValue(NO_AGENT);
       dedicatedOn();
+      jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockImplementation(
+        async (params: any) => params.group.inventoryRows[0]?.id === 'inv-1'
+      );
 
       const result = await service.resolve(
         deliveryDto([
@@ -3324,7 +3327,7 @@ describe('CheckoutPreflightService', () => {
       expect(result.deposit_required).not.toBe(true);
     });
 
-    it('hides pay on delivery when an item does not allow it', async () => {
+    it('offers pay on delivery when an item has its pay-on-delivery switch off', async () => {
       jest.spyOn(service as any, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
       mockInventory([
         makeInventoryRow({ sellerCountry: 'CM', payOnDelivery: false, payAtPickup: true }),
@@ -3335,10 +3338,13 @@ describe('CheckoutPreflightService', () => {
         fulfillment_method: 'delivery',
         payment_timing: 'pay_at_delivery',
       }, false);
-      expect(result.cash_at_delivery_eligible).toBe(false);
-      expect(result.blocking_errors).toEqual(expect.arrayContaining([
+      expect(result.cash_at_delivery_eligible).toBe(true);
+      expect(result.cash_at_delivery_active).toBe(true);
+      expect(result.groups[0]?.allowed_payment_timings).toContain('pay_at_delivery');
+      expect(result.blocking_errors ?? []).not.toEqual(expect.arrayContaining([
         expect.objectContaining({ code: 'PAY_AT_DELIVERY_UNAVAILABLE' }),
       ]));
+      expect(result.can_proceed).toBe(true);
     });
 
     it('calculates deposit for MoMo + XAF + pay_at_pickup', async () => {

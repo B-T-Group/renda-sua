@@ -198,7 +198,6 @@ export default function PlaceOrderScreen() {
   const sellerCountry = item?.business_location?.address?.country?.trim().toUpperCase();
   const pickupEnabled = Boolean(item?.item.pay_at_pickup_enabled);
   const shippingEnabled = Boolean(item?.item.shipping_enabled);
-  const payAtDeliveryEnabled = Boolean(item?.item.pay_on_delivery_enabled);
 
   const [quantity, setQuantity] = useState(() => Math.max(1, Math.floor(routeQuantity ?? 1)));
   const [addressId, setAddressId] = useState('');
@@ -2160,7 +2159,6 @@ export default function PlaceOrderScreen() {
                   checkoutMethod: preflightConfig?.checkout_method,
                   isDiaspora,
                   payTiming,
-                  payAtDeliveryAllowed: payAtDeliveryEnabled,
                   payNowEnabled: momoPayNowDeliveryEnabled,
                   payAfterConfirm: isCookedFoodMoMoPayAfter,
                   hasDeposit: depositAmount != null && depositAmount > 0,

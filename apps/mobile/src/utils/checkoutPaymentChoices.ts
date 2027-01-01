@@ -17,7 +17,6 @@ export function resolveMobileMoneyDeliveryChoice(params: {
   checkoutMethod?: 'STRIPE' | 'MOBILE_MONEY';
   isDiaspora: boolean;
   payTiming: CheckoutTiming;
-  payAtDeliveryAllowed: boolean;
   payNowEnabled: boolean;
   payAfterConfirm: boolean;
   hasDeposit?: boolean;

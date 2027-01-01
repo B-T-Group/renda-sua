@@ -24,7 +24,6 @@ const delivery = {
   checkoutMethod: 'MOBILE_MONEY' as const,
   isDiaspora: false,
   payTiming: 'pay_at_delivery' as CheckoutTiming,
-  payAtDeliveryAllowed: true,
   payNowEnabled: true,
   payAfterConfirm: false,
 };
@@ -48,14 +47,6 @@ describe('Mobile Money delivery choices', () => {
     })!;
     expect(choice.canChooseTiming).toBe(false);
     expect(visibleMobileMoneyDeliveryTimings(choice)).toEqual(visible);
-  });
-
-  it('does not offer a second timing when pay at delivery is not allowed', () => {
-    const choice = resolveMobileMoneyDeliveryChoice({
-      ...delivery,
-      payAtDeliveryAllowed: false,
-    })!;
-    expect(choice.canChooseTiming).toBe(false);
   });
 
   it('leaves card and diaspora checkout unchanged', () => {

@@ -3096,7 +3096,8 @@ describe('OrdersService', () => {
         { name: 'older client', method: 'online' as const },
       ])('enforces unified eligibility ($name)', async ({ method }) => {
         for (const [extra, error] of [
-          [{ itemDisabled: true }, 'PAY_AT_DELIVERY_UNAVAILABLE'],
+          [{ itemDisabled: true, noInternalAgent: true }, 'CASH_AT_DELIVERY_NO_INTERNAL_AGENT'],
+          [{ itemDisabled: true, price: 40000 }, 'CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED'],
           [{ noInternalAgent: true }, 'CASH_AT_DELIVERY_NO_INTERNAL_AGENT'],
           [{ price: 40000 }, 'CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED'],
         ] as Array<[Record<string, unknown>, string]>) {
@@ -3107,6 +3108,22 @@ describe('OrdersService', () => {
           expect(r.insertVars).toBeNull();
           expect(r.error?.getResponse?.()).toEqual(expect.objectContaining({ error }));
         }
+      });
+
+      it.each([
+        { name: 'current client', method: 'cash_at_delivery' as const },
+        { name: 'older client', method: 'online' as const },
+      ])('ignores the item pay-on-delivery switch for unified orders ($name)', async ({ method }) => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method, timing: 'pay_at_delivery', mobileMoney: true, price: 4000, itemDisabled: true },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(expect.objectContaining({
+          paymentTiming: 'pay_at_delivery',
+          paymentMethod: 'cash_at_delivery',
+        }));
+        expect(r.mobilePaymentInitiate).not.toHaveBeenCalled();
       });
 
       it('keeps pay after confirmation for older clients ordering cooked food', async () => {

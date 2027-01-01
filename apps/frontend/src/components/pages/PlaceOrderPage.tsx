@@ -4220,10 +4220,6 @@ const PlaceOrderPage: React.FC = () => {
                                   'orders.pickup.storePayAfterConfirmHint',
                                   'After the store confirms, we’ll send a Mobile Money payment request to your phone. Approve it within 45 minutes or the order is cancelled automatically.'
                                 )
-                            : paymentTiming === 'pay_at_delivery'
-                              ? (i18n.language || 'fr').startsWith('fr')
-                                ? 'Payez le livreur en espèces ou par Mobile Money à la livraison.'
-                                : 'Pay the courier in cash or Mobile Money on delivery.'
                               : paymentTiming === 'pay_at_pickup'
                                 ? t(
                                     'orders.pickup.clientPaymentHint',

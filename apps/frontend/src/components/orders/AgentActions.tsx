@@ -488,35 +488,6 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     setConfirmationOpen(true);
   };
 
-  const handleInitiatePayAtDeliveryPayment = async () => {
-    if (actionInFlightRef.current) return;
-    actionInFlightRef.current = true;
-    setLoading(true);
-    try {
-      await backendOrders.initiatePayAtDeliveryPayment(order.id);
-      onShowNotification?.(
-        t(
-          'orderActions.payAtDeliveryPaymentInitiated',
-          'Payment request sent to the client'
-        ),
-        'success'
-      );
-      onActionComplete?.();
-    } catch (error: any) {
-      onShowNotification?.(
-        error?.message ||
-          t(
-            'orderActions.payAtDeliveryPaymentFailed',
-            'Failed to initiate payment'
-          ),
-        'error'
-      );
-    } finally {
-      setLoading(false);
-      actionInFlightRef.current = false;
-    }
-  };
-
   const handleSubmitCashException = async () => {
     if (actionInFlightRef.current) return;
     actionInFlightRef.current = true;

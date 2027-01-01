@@ -118,8 +118,6 @@ export function assertNotCashAtDeliveryCompletion(
   }
 }
 
-export const PAY_AT_DELIVERY_UNAVAILABLE = 'PAY_AT_DELIVERY_UNAVAILABLE' as const;
-
 /**
  * New pay-on-delivery orders all use payment_timing=pay_at_delivery and
  * payment_method=cash_at_delivery. Older clients that send only the timing are
@@ -143,12 +141,6 @@ export function isLegacyPayAtDeliveryRequest(params: {
     (params.input?.payment_timing === 'pay_at_delivery' ||
       method === 'pay_on_delivery' && params.input?.payment_timing !== 'pay_now')
   );
-}
-
-export function payOnDeliveryItemsAllowed(
-  rows: Array<{ item?: { pay_on_delivery_enabled?: boolean | null } | null } | null | undefined>
-): boolean {
-  return rows.length > 0 && rows.every((row) => row?.item?.pay_on_delivery_enabled === true);
 }
 
 export function isCashAtDeliveryRequested(input: {

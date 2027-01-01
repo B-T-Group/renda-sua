@@ -978,7 +978,6 @@ export default observer(function CartCheckoutScreen() {
           </GuidedCheckoutCard>
         );
 
-  const payAtDeliveryAllowed = useMemo(() => cart.items.every((l) => l.itemData.payOnDeliveryEnabled), [cart.items]);
 
   const wizardPhase = useMemo((): 'loading' | 'address' | 'checkout' => {
     if (addrLoading || profileLoading || stripeRailLoading) return 'loading';
@@ -1874,7 +1873,6 @@ export default observer(function CartCheckoutScreen() {
                   checkoutMethod: preflightConfig?.checkout_method,
                   isDiaspora,
                   payTiming,
-                  payAtDeliveryAllowed,
                   payNowEnabled: momoPayNowDeliveryEnabled,
                   payAfterConfirm: isCookedFoodMoMoPayAfter,
                   hasDeposit: depositAmount != null && depositAmount > 0,

@@ -120,7 +120,6 @@ import {
   defaultCashAtDeliveryMaxOrderAmount,
   isCashAtDeliveryRequested,
   isLegacyPayAtDeliveryRequest,
-  payOnDeliveryItemsAllowed,
 } from './cash-at-delivery.util';
 import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
 import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
@@ -824,7 +823,6 @@ export class CheckoutPreflightService {
       });
       const cashAtDeliveryRequested =
         isCashAtDeliveryRequested(dto) || mappedPayAtDelivery;
-      const payOnDeliveryItems = payOnDeliveryItemsAllowed(group.inventoryRows);
       // Card/Stripe-rail sellers never offer any payment-at-delivery option.
       const cashAtDeliverySupportedByRail = rail === 'mobile_money';
       const internalAgentAvailableForCashDelivery =
@@ -840,8 +838,7 @@ export class CheckoutPreflightService {
         cashAtDeliverySupportedByRail &&
         !isDiaspora &&
         fulfillment !== 'shipping' &&
-        internalAgentAvailableForCashDelivery &&
-        payOnDeliveryItems;
+        internalAgentAvailableForCashDelivery;
       const cashAtDeliveryActive =
         cashAtDeliverySupportedByRail &&
         cashAtDeliveryRequested &&
@@ -868,11 +865,6 @@ export class CheckoutPreflightService {
         blockers.push({
           code: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
           message: 'Cash at Delivery is not available for card payment sellers.',
-        });
-      } else if (cashAtDeliveryRequested && !payOnDeliveryItems) {
-        blockers.push({
-          code: 'PAY_AT_DELIVERY_UNAVAILABLE',
-          message: 'Pay at delivery is not enabled for one or more items in this order',
         });
       } else if (cashAtDeliveryRequested && !internalAgentAvailableForCashDelivery) {
         blockers.push({
@@ -942,12 +934,14 @@ export class CheckoutPreflightService {
       }
       
       if (
-        allPayOnDelivery &&
         rail !== 'stripe' &&
-        (cashAtDeliveryEligible || locationPayAfter || isCookedFoodFulfillmentOrder({
-          fulfillmentMethod: fulfillment,
-          itemFlags: group.inventoryRows.map((row: any) => row.item),
-        }))
+        (cashAtDeliveryEligible ||
+          (allPayOnDelivery &&
+            (locationPayAfter ||
+              isCookedFoodFulfillmentOrder({
+                fulfillmentMethod: fulfillment,
+                itemFlags: group.inventoryRows.map((row: any) => row.item),
+              }))))
       ) allowedPaymentTimings.push('pay_at_delivery');
       if (allPayAtPickup && rail !== 'stripe') allowedPaymentTimings.push('pay_at_pickup');
 
@@ -1374,7 +1368,7 @@ export class CheckoutPreflightService {
               rail,
               momoPayNowDeliveryEnabled,
               locationPayAfter: deliveryLocationPayAfter,
-              allPayOnDelivery,
+              allPayOnDelivery: cashAtDeliveryEligible,
               cookedFoodOrPayAfter:
                 groupHasCookedFood ||
                 groupIsCookedFood ||
