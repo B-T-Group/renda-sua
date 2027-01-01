@@ -17584,6 +17584,21 @@ export class OrdersService {
       payerCountry: trustedPayer.payer_country,
     });
 
+    if (isCashAtDelivery && railResolution.rail === 'stripe') {
+      throw new HttpException(
+        {
+          success: false,
+          error: railResolution.isDiaspora
+            ? 'CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED'
+            : 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
+          message: railResolution.isDiaspora
+            ? 'Cash at Delivery is not available for diaspora orders paid from abroad.'
+            : 'Cash at Delivery is not available for card payment sellers.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     // #594 AC-E1: nobody nearby, so delivery stands only if a dedicated agent
     // covers the chosen slot for this cart (AgentInRegionRule dedicated pass).
     let coverageSlotKey: string | null = null;

@@ -806,8 +806,10 @@ export class CheckoutPreflightService {
         !isDiaspora;
 
       const cashAtDeliveryRequested = isCashAtDeliveryRequested(dto);
+      // Card/Stripe-rail sellers never offer any payment-at-delivery option.
+      const cashAtDeliverySupportedByRail = rail === 'mobile_money';
       const internalAgentAvailableForCashDelivery =
-        !isDiaspora && fulfillment !== 'shipping'
+        cashAtDeliverySupportedByRail && !isDiaspora && fulfillment !== 'shipping'
           ? await this.hasAvailableInternalAgentForCashDelivery({
               group,
               currency,
@@ -816,10 +818,12 @@ export class CheckoutPreflightService {
             })
           : false;
       const cashAtDeliveryEligible =
+        cashAtDeliverySupportedByRail &&
         !isDiaspora &&
         fulfillment !== 'shipping' &&
         internalAgentAvailableForCashDelivery;
       const cashAtDeliveryActive =
+        cashAtDeliverySupportedByRail &&
         cashAtDeliveryRequested &&
         fulfillment === 'delivery' &&
         !isDiaspora;
@@ -839,6 +843,11 @@ export class CheckoutPreflightService {
           code: 'CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED',
           message:
             'Cash at Delivery is not available for diaspora orders paid from abroad.',
+        });
+      } else if (cashAtDeliveryRequested && !cashAtDeliverySupportedByRail) {
+        blockers.push({
+          code: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
+          message: 'Cash at Delivery is not available for card payment sellers.',
         });
       } else if (cashAtDeliveryRequested && !internalAgentAvailableForCashDelivery) {
         blockers.push({
@@ -956,7 +965,11 @@ export class CheckoutPreflightService {
           message: `Pay at pickup is not available for all items from ${group.businessName || businessId}.`,
         });
       }
-      if (requestedTiming === 'pay_at_delivery' && rail === 'stripe' && !cashAtDeliveryActive) {
+      if (
+        requestedTiming === 'pay_at_delivery' &&
+        rail === 'stripe' &&
+        !(cashAtDeliveryRequested && fulfillment === 'delivery')
+      ) {
         blockers.push({
           code: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
           message: `Pay at delivery is not supported for card payment sellers.`,
@@ -1611,6 +1624,24 @@ export class CheckoutPreflightService {
         groups.length > 0 &&
         groups.every((g) => g.cash_at_pickup_eligible === true),
       cash_at_pickup_active: anyCashAtPickupActive,
+      // Mobile checkout reads these top-level fields. Computed after the buyer
+      // cash standing check has updated the individual seller groups.
+      cash_at_delivery_eligible:
+        groups.length > 0 &&
+        groups.every(
+          (g) => g.payment_rail === 'mobile_money' && g.cash_at_delivery_eligible === true
+        ),
+      cash_at_delivery_active:
+        groups.length > 0 &&
+        groups.every(
+          (g) => g.payment_rail === 'mobile_money' && g.cash_at_delivery_active === true
+        ),
+      cash_at_delivery_max_order_amount:
+        groups[0]?.cash_at_delivery_max_order_amount ?? null,
+      cash_at_delivery_max_exceeded:
+        groups.length > 0 &&
+        groups.every((g) => g.payment_rail === 'mobile_money') &&
+        groups.some((g) => g.cash_at_delivery_max_exceeded === true),
       cash_only_market:
         groups.length > 0 && groups.every((g) => g.cash_only_market === true),
       has_active_online_rail:

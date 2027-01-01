@@ -2667,6 +2667,15 @@ describe('OrdersService', () => {
      * (or the HttpException the gate threw), plus the availability contexts.
      */
     async function place(opts: {
+      cashDelivery?: {
+        method?: 'cash_at_delivery' | 'cash_at_pickup' | 'online';
+        timing?: 'pay_at_delivery' | 'pay_at_pickup' | 'pay_now';
+        pickup?: boolean;
+        cooked?: boolean;
+        price?: number;
+        diaspora?: boolean;
+        mobileMoney?: boolean;
+      };
       flag: boolean;
       window?: typeof WINDOW | null;
       evaluate: (ctx: EvalCtx) => unknown;
@@ -2729,6 +2738,80 @@ describe('OrdersService', () => {
           }),
         } as never);
       }
+      const collectionFee = jest.fn().mockResolvedValue({
+        feeAmount: 0.6, bearer: 'CUSTOMER', rateBps: 290,
+      });
+      const stripeCheckout = opts.cashDelivery
+        ? jest.spyOn(loose, 'createStripeOrderCheckout').mockResolvedValue({})
+        : jest.fn();
+      const stripeIntent = opts.cashDelivery
+        ? jest.spyOn(loose, 'createStripeOrderPaymentIntent').mockResolvedValue({})
+        : jest.fn();
+      const walletFinalize = opts.cashDelivery
+        ? jest.spyOn(loose, 'finalizeClientOrderPayment').mockResolvedValue(undefined)
+        : jest.fn();
+      if (opts.cashDelivery) {
+        const c = opts.cashDelivery;
+        loose.paymentRoutingService.resolveRailForCountry = jest.fn(
+          async (country?: string) => (country === 'CA' && !c.diaspora && !c.mobileMoney ? 'stripe' : 'mobile_money')
+        );
+        const address = {
+          country: 'CA', city: "L'Assomption", state: 'Quebec',
+          address_line_1: '3810 Rue Magnan', postal_code: 'J5W 0L1',
+          latitude: 45.9016744, longitude: -73.4232639,
+        };
+        loose.__stripeCashInventory = (() => {
+          const inv = inventoryFixture();
+          inv.selling_price = c.price ?? 10;
+          inv.business_location.address = address;
+          inv.business_location.business.user.country = 'CA';
+          inv.item.currency = 'CAD';
+          inv.item.pay_on_delivery_enabled = true;
+          Object.assign(inv.item, { is_cooked_food: c.cooked === true });
+          return inv;
+        })();
+        hasuraUserService.getUser.mockResolvedValue({ ...mockClientUser, phone_number: null });
+        hasuraSystemService.getAllUserAddresses.mockResolvedValue([{ id: 'address-ded', ...address }] as never);
+        loose.paymentRoutingService.resolveOrderRail.mockResolvedValue({
+          rail: 'stripe', source: c.diaspora ? 'payer' : 'seller', isDiaspora: c.diaspora === true,
+        });
+        loose.paymentRoutingService.hasActiveOnlinePaymentRail = jest.fn().mockResolvedValue(true);
+        loose.paymentRoutingService.getUserCountryCode.mockResolvedValue('CA');
+        loose.paymentRoutingService.getBusinessCountryCode.mockResolvedValue('CA');
+        loose.paymentRoutingService.resolveTrustedPayerCountry.mockResolvedValue('CA');
+        jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue('');
+        jest.spyOn(loose, 'calculateItemDeliveryFee').mockResolvedValue({
+          baseDeliveryFee: 5, perKmDeliveryFee: 0, deliveryFee: 5, method: 'flat_fee', currency: 'CAD', country: 'CA',
+        });
+        loose.paymentMethodFeeConfigService = { computeCollectionFee: collectionFee };
+        loose.cashAtPickupService = { getBuyerCashStanding: jest.fn().mockResolvedValue({ eligible: true }) };
+        loose.serviceFeeService = { ...loose.serviceFeeService, resolve: jest.fn().mockResolvedValue(0.99) };
+        loose.agentCashLedgerService = { getMaxOrderAmount: jest.fn().mockResolvedValue(150) };
+        jest.spyOn(loose, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(true);
+        if (c.mobileMoney) {
+          const mmAddress = {
+            country: 'CM', city: 'Douala', state: 'Littoral',
+            address_line_1: '1 Rue', postal_code: '00237',
+            latitude: 4.06, longitude: 9.71,
+          };
+          const inv = loose.__stripeCashInventory;
+          inv.business_location.address = mmAddress;
+          inv.business_location.business.user.country = 'CM';
+          inv.item.currency = 'XAF';
+          hasuraSystemService.getAllUserAddresses.mockResolvedValue([{ id: 'address-ded', ...mmAddress }] as never);
+          loose.paymentRoutingService.resolveOrderRail.mockResolvedValue(
+            c.diaspora
+              ? { rail: 'stripe', source: 'payer', isDiaspora: true }
+              : { rail: 'mobile_money', source: 'seller', isDiaspora: false }
+          );
+          loose.paymentRoutingService.getUserCountryCode.mockResolvedValue('CM');
+          loose.paymentRoutingService.getBusinessCountryCode.mockResolvedValue('CM');
+          loose.paymentRoutingService.resolveTrustedPayerCountry.mockResolvedValue('CM');
+          loose.paymentMethodFeeConfigService = { computeCollectionFee: jest.fn().mockResolvedValue(null) };
+          loose.agentCashLedgerService = { getMaxOrderAmount: jest.fn().mockResolvedValue(25000) };
+          jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue('+237670000000');
+        }
+      }
       const isEnabled = jest.fn(async (country?: string | null) => opts.flag && country === 'CM');
       loose.dedicatedAgentsConfig = { isEnabled };
       const coveredSlots = jest.fn(async () => opts.offered ?? [{ slot_id: WINDOW.slot_id, date: WINDOW.preferred_date }]);
@@ -2755,7 +2838,7 @@ describe('OrdersService', () => {
         baseDeliveryFeeBeforeDiscount: 500,
       });
       hasuraSystemService.executeQuery
-        .mockResolvedValueOnce({ business_inventory: [inventoryFixture()] })
+        .mockResolvedValueOnce({ business_inventory: [opts.cashDelivery ? loose.__stripeCashInventory : inventoryFixture()] })
         .mockResolvedValueOnce({ supported_payment_systems: [] })
         .mockResolvedValueOnce({ item_deals: [] });
       const scheduleForOrder = jest.fn().mockResolvedValue(undefined);
@@ -2787,8 +2870,18 @@ describe('OrdersService', () => {
         return {};
       });
       let error: unknown = null;
+      let created: unknown = null;
       try {
-        if (opts.phoneCheck) {
+        if (opts.cashDelivery) {
+          const c = opts.cashDelivery;
+          created = await service.createOrder({
+            fulfillment_method: c.pickup ? 'pickup' : 'delivery',
+            payment_timing: c.timing ?? 'pay_at_delivery',
+            ...(c.method ? { payment_method: c.method } : {}),
+            items: [{ business_inventory_id: 'inventory-ded-1', quantity: 1 }],
+            ...(c.pickup ? {} : { delivery_address_id: 'address-ded' }),
+          });
+        } else if (opts.phoneCheck) {
           await service.createOrder({
             fulfillment_method: 'pickup',
             payment_timing: opts.phoneCheck.timing ?? 'pay_now',
@@ -2815,6 +2908,11 @@ describe('OrdersService', () => {
         scheduleForOrder,
         coveredSlots,
         compensate,
+        created,
+        collectionFee,
+        stripeCheckout,
+        stripeIntent,
+        walletFinalize,
       };
     }
 
@@ -2893,6 +2991,74 @@ describe('OrdersService', () => {
         expect(r.insertVars).toEqual(
           expect.objectContaining({ paymentSource: 'mobile_payment' })
         );
+      });
+    });
+
+    describe('Cash at Delivery for Stripe-rail sellers', () => {
+      const nearby = () => NEARBY;
+
+      it.each([
+        { name: 'regular item', c: { method: 'cash_at_delivery' as const } },
+        { name: 'cooked food', c: { method: 'cash_at_delivery' as const, cooked: true } },
+        { name: 'pay_now timing', c: { method: 'cash_at_delivery' as const, timing: 'pay_now' as const } },
+        { name: 'generic deferred payment', c: { method: 'online' as const, timing: 'pay_at_delivery' as const } },
+      ])('rejects payment at delivery ($name)', async ({ c }) => {
+        const r = await place({
+          flag: false, complete: true, evaluate: nearby, cashDelivery: c,
+        });
+        expect(r.insertVars).toBeNull();
+        expect(r.error?.getResponse?.()).toEqual(expect.objectContaining({
+          error: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
+        }));
+        expect(r.stripeCheckout).not.toHaveBeenCalled();
+        expect(r.stripeIntent).not.toHaveBeenCalled();
+        expect(r.walletFinalize).not.toHaveBeenCalled();
+      });
+
+      it('still rejects generic non-cash pay at pickup', async () => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method: 'online', timing: 'pay_at_pickup', pickup: true },
+        });
+        expect(r.insertVars).toBeNull();
+        expect(r.error?.getResponse?.()).toEqual(expect.objectContaining({
+          error: 'PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED',
+        }));
+      });
+
+      it('still creates cash at pickup orders without a phone number', async () => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method: 'cash_at_pickup', timing: 'pay_at_pickup', pickup: true },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(expect.objectContaining({
+          paymentMethod: 'cash_at_pickup', paymentSource: 'cash',
+        }));
+      });
+
+      it('creates cash at delivery orders for mobile-money sellers', async () => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method: 'cash_at_delivery', mobileMoney: true, price: 4000 },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(expect.objectContaining({
+          paymentMethod: 'cash_at_delivery',
+          paymentSource: 'cash',
+          paymentTiming: 'pay_at_delivery',
+        }));
+      });
+
+      it('rejects diaspora cash delivery', async () => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method: 'cash_at_delivery', diaspora: true, mobileMoney: true },
+        });
+        expect(r.insertVars).toBeNull();
+        expect(r.error?.getResponse?.()).toEqual(expect.objectContaining({
+          error: 'CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED',
+        }));
       });
     });
 

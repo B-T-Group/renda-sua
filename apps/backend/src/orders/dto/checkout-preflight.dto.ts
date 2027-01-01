@@ -936,6 +936,18 @@ export class CheckoutPreflightResponseDto {
   })
   cash_at_pickup_active?: boolean;
 
+  @ApiPropertyOptional({ description: 'True when every seller group offers Cash at Delivery. Always false for card/Stripe-rail sellers.' })
+  cash_at_delivery_eligible?: boolean;
+
+  @ApiPropertyOptional()
+  cash_at_delivery_active?: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  cash_at_delivery_max_order_amount?: number | null;
+
+  @ApiPropertyOptional()
+  cash_at_delivery_max_exceeded?: boolean;
+
   @ApiPropertyOptional({
     description: 'True when the market has no active online payment rail (cash-only market).',
   })
