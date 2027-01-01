@@ -344,8 +344,8 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   }, [orderId, refetchOrder, requestPickupDelay, t]);
 
   const moreItems = useMemo(
-    () =>
-      order
+    () => {
+      const items = order
         ? agentOrderDetailMoreItems({
             status: order.current_status,
             assignedAgentId: order.assigned_agent_id,
@@ -353,7 +353,12 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
             needsPayAtDeliveryActions: orderNeedsPayAtDeliveryAgentActions(order),
             cashExceptionBlocked: hasCashExceptionBlockingDeposit(order),
           })
-        : [],
+        : [];
+      // Same rule as the Report a problem button (hidden once a pay-on-delivery order is paid).
+      return canReportDeliveryProblem(order)
+        ? items
+        : items.filter((id) => id !== 'failDelivery');
+    },
     [order]
   );
 
