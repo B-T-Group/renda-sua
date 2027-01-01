@@ -33,3 +33,4 @@
 - "!include public_claim_boost_promote_nudge.yaml"
 - "!include public_catalog_merchant_preview_candidates.yaml"
 - "!include public_complete_cash_delivery_with_momo.yaml"
+- "!include public_reimburse_failed_cash_delivery.yaml"
