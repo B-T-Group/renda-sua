@@ -210,6 +210,22 @@ describe('StripePaymentsController initiate vs Cash at Pickup', () => {
     entityId: 'ORD-1',
   } as any;
 
+  it('rejects a Stripe checkout for a Cash at Delivery order', async () => {
+    executeQuery.mockResolvedValue({ orders: [{ payment_method: 'cash_at_delivery' }] });
+    let error: HttpException | undefined;
+    try {
+      await controller.initiate(ctx, body);
+    } catch (caught: any) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(HttpException);
+    expect(error?.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(error?.getResponse()).toMatchObject({
+      error: 'CASH_AT_DELIVERY_ONLINE_PAYMENT_NOT_ALLOWED',
+    });
+    expect(createCheckout).not.toHaveBeenCalled();
+  });
+
   it('rejects a Stripe checkout for a Cash at Pickup order', async () => {
     executeQuery.mockResolvedValue({ orders: [{ payment_method: 'cash_at_pickup' }] });
     let error: HttpException | undefined;
