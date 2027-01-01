@@ -130,8 +130,10 @@ const ManualWithdrawalRequestDialog: React.FC<ManualWithdrawalRequestDialogProps
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [requests, setRequests] = useState<WithdrawalRequestRow[]>([]);
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
+  // Available balance can change while the dialog is open (e.g. after a cancel).
+  const [availableOverride, setAvailableOverride] = useState<number | null>(null);
 
-  const available = options?.availableBalance ?? 0;
+  const available = availableOverride ?? options?.availableBalance ?? 0;
   const minAmount = options?.minAmount ?? 150;
   const requirePin = options?.requirePin === true;
   const cur = (options?.currency || currency || 'XAF').toUpperCase();
@@ -171,6 +173,7 @@ const ManualWithdrawalRequestDialog: React.FC<ManualWithdrawalRequestDialogProps
     setPin('');
     setError(null);
     setIdemKey(newIdempotencyKey());
+    setAvailableOverride(null);
     setRequests(options?.openRequests ?? []);
     void loadRequests();
   }, [open, options, loadRequests]);
@@ -271,7 +274,7 @@ const ManualWithdrawalRequestDialog: React.FC<ManualWithdrawalRequestDialogProps
     setError(null);
     try {
       await apiClient.post(`/withdrawal-requests/${id}/cancel`, {});
-      await loadRequests();
+      await Promise.all([loadRequests(), refreshAvailable()]);
       onChanged(
         t('withdrawalRequests.cancelled', 'Withdrawal request cancelled. The amount is back in your wallet.')
       );
@@ -282,6 +285,20 @@ const ManualWithdrawalRequestDialog: React.FC<ManualWithdrawalRequestDialogProps
       setCancellingId(null);
     }
   };
+
+  /** Re-reads the available balance after a cancel released a reservation. */
+  const refreshAvailable = useCallback(async () => {
+    if (!apiClient || !accountId) return;
+    try {
+      const res = await apiClient.get(`/accounts/${accountId}/withdrawal-options`);
+      const data = res.data?.data as WithdrawalOptions | undefined;
+      if (data && Number.isFinite(Number(data.availableBalance))) {
+        setAvailableOverride(Number(data.availableBalance));
+      }
+    } catch {
+      // keep the last known balance
+    }
+  }, [apiClient, accountId]);
 
   const openRequests = requests.filter((r) => r.status === 'pending' || r.status === 'approved');
   const pastRequests = requests

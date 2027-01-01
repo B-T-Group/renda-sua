@@ -61,8 +61,10 @@ export function ManualWithdrawalRequestDialog({
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [requests, setRequests] = useState<WithdrawalRequestRow[]>([]);
   const [idemKey, setIdemKey] = useState(newIdempotencyKey);
+  // Available balance can change while the dialog is open (e.g. after a cancel).
+  const [availableOverride, setAvailableOverride] = useState<number | null>(null);
 
-  const available = options?.availableBalance ?? 0;
+  const available = availableOverride ?? options?.availableBalance ?? 0;
   const minAmount = options?.minAmount ?? 150;
   const requirePin = options?.requirePin === true;
   const cur = (options?.currency || currency || 'XAF').toUpperCase();
@@ -86,6 +88,7 @@ export function ManualWithdrawalRequestDialog({
     setPin('');
     setError('');
     setIdemKey(newIdempotencyKey());
+    setAvailableOverride(null);
     setRequests(options?.openRequests ?? []);
     void loadRequests();
   }, [visible, options, loadRequests]);
@@ -205,7 +208,7 @@ export function ManualWithdrawalRequestDialog({
     setError('');
     try {
       await withdrawalRequestsApi.cancel(id);
-      await loadRequests();
+      await Promise.all([loadRequests(), refreshAvailable()]);
       onChanged(
         t('withdrawalRequests.cancelled', 'Withdrawal request cancelled. The amount is back in your wallet.')
       );
@@ -217,6 +220,18 @@ export function ManualWithdrawalRequestDialog({
       setCancellingId(null);
     }
   };
+
+  /** Re-reads the available balance after a cancel released a reservation. */
+  const refreshAvailable = useCallback(async () => {
+    if (!accountId) return;
+    try {
+      const res = await withdrawalRequestsApi.options(accountId);
+      const value = Number(res?.data?.availableBalance);
+      if (Number.isFinite(value)) setAvailableOverride(value);
+    } catch {
+      // keep the last known balance
+    }
+  }, [accountId]);
 
   const openRequests = requests.filter((r) => r.status === 'pending' || r.status === 'approved');
   const pastRequests = requests.filter((r) => r.status !== 'pending' && r.status !== 'approved').slice(0, 5);
