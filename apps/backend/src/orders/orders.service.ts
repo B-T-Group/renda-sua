@@ -1427,6 +1427,15 @@ export class OrdersService {
         ...restOrder
       } = order;
 
+      // Cash at Delivery: the agent must see the exact cash to hand the
+      // merchant at pickup (X) and the cash to collect from the client (Y).
+      const cashAtDeliveryFields = isCashAtDeliveryOrder(order)
+        ? {
+            merchant_cash_amount: resolveOrderMerchantCashAmount(order),
+            client_cash_to_collect: Number(order.total_amount) || 0,
+          }
+        : {};
+
       // Agents must not see GMV (total_amount), but need remainder when deposit is paid/applied
       const depositPaid =
         this.depositCalculationService.isDepositCollected(order);
@@ -1468,6 +1477,7 @@ export class OrdersService {
       return withDeliveryContactForFulfiller({
         ...restOrder,
         ...(amountDue != null ? { amount_due: amountDue } : {}),
+        ...cashAtDeliveryFields,
         delivery_commission: earnings.totalEarnings,
         agent_hold_amount: agentHoldAmount,
         order_items: orderItems,
@@ -11919,6 +11929,13 @@ export class OrdersService {
           payment_source
           cash_collected_at
           cash_collected_by_user_id
+          merchant_cash_amount
+          merchant_cash_paid_at
+          merchant_cash_received_at
+          business_net_total
+          merchant_items_subtotal
+          item_tax_amount
+          commission_amount
           payment_timing
           reconciliation_status
           is_cooked_food_pickup
