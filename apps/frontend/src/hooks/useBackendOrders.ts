@@ -59,7 +59,7 @@ export interface OrderStatusChangeRequest {
   orderId: string;
   notes?: string;
   failure_reason_id?: string; // Required for fail_delivery endpoint
-  cancellationReasonId: number; // Required for cancel endpoint
+  cancellationReasonId?: number; // Required for cancel endpoint
 }
 
 export interface CompleteDeliveryRequest {
@@ -98,6 +98,7 @@ export interface GetOrderRequest {
 export interface OrderStatusChangeResponse {
   success: boolean;
   order: any;
+  reimbursement?: { amount: number; currency: string };
   message: string;
   holdAmount?: number; // For agent operations
   pay_after_merchant_confirm?: boolean;

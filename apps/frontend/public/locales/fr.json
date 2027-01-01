@@ -1,4 +1,35 @@
 {
+  "agentDeliveryProblem": {
+    "action": "Signaler un problème",
+    "title": "Signaler un problème",
+    "question": "Que s’est-il passé ?",
+    "reasons": {
+      "client_unreachable": "Client injoignable",
+      "client_refused_to_pay": "Le client a refusé de payer",
+      "client_refused_to_collect": "Le client a refusé la commande",
+      "address_not_found": "Adresse introuvable ou inaccessible",
+      "other": "Autre"
+    },
+    "notesOptional": "Note (facultative)",
+    "notesRequired": "Décrivez le problème (obligatoire)",
+    "continue": "Continuer",
+    "confirmTitle": "Marquer cette livraison comme échouée ?",
+    "confirmBody": "Le client et le commerçant seront informés.",
+    "reason": "Motif :",
+    "note": "Note :",
+    "returnItem": "Veuillez ramener l’article au commerçant.",
+    "reimbursement": "Rendasua créditera votre portefeuille Rendasua des {{amount}} que vous avez payés en espèces au commerçant.",
+    "reimbursementGeneric": "Rendasua remboursera sur votre portefeuille Rendasua l’argent que vous avez payé en espèces au commerçant.",
+    "confirm": "Marquer la livraison comme échouée",
+    "back": "Retour",
+    "cancel": "Annuler",
+    "loadError": "Impossible de charger les motifs. Veuillez réessayer.",
+    "retry": "Réessayer",
+    "submitError": "Impossible de marquer la livraison comme échouée. Veuillez réessayer.",
+    "reimbursed": "{{amount}} remboursés sur votre portefeuille",
+    "completed": "Livraison marquée comme échouée.",
+    "done": "Terminé"
+  },
   "assignedAgentCard": {
     "label": "Livreur",
     "fallbackName": "Votre livreur",

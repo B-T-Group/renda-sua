@@ -1,4 +1,35 @@
 {
+  "agentDeliveryProblem": {
+    "action": "Report a problem",
+    "title": "Report a problem",
+    "question": "What happened?",
+    "reasons": {
+      "client_unreachable": "Client unreachable",
+      "client_refused_to_pay": "Client refused to pay",
+      "client_refused_to_collect": "Client refused the order",
+      "address_not_found": "Address not found or inaccessible",
+      "other": "Other"
+    },
+    "notesOptional": "Note (optional)",
+    "notesRequired": "Describe the problem (required)",
+    "continue": "Continue",
+    "confirmTitle": "Mark this delivery as failed?",
+    "confirmBody": "The client and the business will be notified.",
+    "reason": "Reason:",
+    "note": "Note:",
+    "returnItem": "Please return the item to the business.",
+    "reimbursement": "Rendasua will credit your Rendasua wallet with the {{amount}} you paid the business in cash.",
+    "reimbursementGeneric": "Rendasua will reimburse any cash you paid the business to your Rendasua wallet.",
+    "confirm": "Mark delivery as failed",
+    "back": "Back",
+    "cancel": "Cancel",
+    "loadError": "Could not load the reasons. Please try again.",
+    "retry": "Try again",
+    "submitError": "Could not mark the delivery as failed. Please try again.",
+    "reimbursed": "{{amount}} reimbursed to your wallet",
+    "completed": "Delivery marked as failed.",
+    "done": "Done"
+  },
   "assignedAgentCard": {
     "label": "Delivery agent",
     "fallbackName": "Your delivery agent",
