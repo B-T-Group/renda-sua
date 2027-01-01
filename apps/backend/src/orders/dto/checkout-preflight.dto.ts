@@ -625,7 +625,7 @@ export class CheckoutGroupDto {
 
   @ApiPropertyOptional({
     description:
-      'True when the group can be ordered to eat in: every line allows pickup and the lines are all cooked food or all sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
+      'True when the group can be ordered to eat in: every line allows pickup and all lines are sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
   })
   eat_in_eligible?: boolean;
 

@@ -2768,10 +2768,10 @@ describe('CheckoutPreflightService', () => {
       expect(result.groups[0].eat_in_eligible).toBe(true);
     });
 
-    it('is true for cooked food from a non-restaurant location', async () => {
+    it('is false for cooked food from a non-restaurant location', async () => {
       mockRows([row({ cooked: true, restaurant: false })]);
       const result = await service.resolve(dto, false);
-      expect(result.groups[0].eat_in_eligible).toBe(true);
+      expect(result.groups[0].eat_in_eligible).toBe(false);
     });
 
     it('is false for a non-cooked item from a non-restaurant store', async () => {
