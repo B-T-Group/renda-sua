@@ -10,11 +10,7 @@ import {
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as WebBrowser from 'expo-web-browser';
-import {
-  useNavigation,
-  useRoute,
-  type ParamListBase,
-} from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Button,
@@ -78,6 +74,13 @@ type SheetState =
   | { kind: 'source'; type: BackendDocumentType; replacing?: boolean }
   | { kind: 'actions'; doc: BackendUserDocument };
 
+type DocumentNavigationRoutes = {
+  AgentAgreement: undefined;
+  BusinessMerchantAgreement: undefined;
+  BusinessSetupStepSuccess: { step: 'identity'; variant: 'continue' };
+  BusinessMainTabs: { screen: 'BusinessDashboard' };
+};
+
 interface PreviewState {
   doc: BackendUserDocument;
   url: string | null;
@@ -98,12 +101,8 @@ function UserDocumentsView({
 }) {
   const { t, i18n } = useTranslation();
   const { colors, typography, borderRadius } = useTheme();
-  const navigation = useNavigation<
-    NativeStackNavigationProp<ParamListBase>
-  >() as unknown as {
-    navigate: (screen: string, params?: object) => void;
-    replace: (screen: string, params?: object) => void;
-  };
+  const navigation =
+    useNavigation<NativeStackNavigationProp<DocumentNavigationRoutes>>();
   const {
     documents,
     documentTypes,
@@ -289,17 +288,16 @@ function UserDocumentsView({
         setSnackbar(t('documentLibrary.uploadSuccess'));
         if (neededId) {
           await refetchBusinessStatus();
-          navigation.replace(
-            'BusinessSetupStepSuccess' as never,
-            { step: 'identity', variant: 'continue' } as never
-          );
+          navigation.replace('BusinessSetupStepSuccess', {
+            step: 'identity',
+            variant: 'continue',
+          });
           return;
         }
         if (returnToDashboard) {
-          navigation.navigate(
-            'BusinessMainTabs' as never,
-            { screen: 'BusinessDashboard' } as never
-          );
+          navigation.navigate('BusinessMainTabs', {
+            screen: 'BusinessDashboard',
+          });
         }
       } else {
         setSnackbar(t('documentLibrary.uploadError'));

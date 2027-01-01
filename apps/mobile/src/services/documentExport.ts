@@ -1,5 +1,6 @@
 import { Platform, Share } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
+import { loadExpoSharing } from '../utils/posterPdfExport';
 
 export interface ExportableDocument {
   id: string;
@@ -16,12 +17,8 @@ type SharingModule = {
 };
 
 function loadSharing(): SharingModule | null {
-  try {
-    // Optional so the screen still works on builds without the native module.
-    return require('expo-sharing');
-  } catch {
-    return null;
-  }
+  // This guard also protects binaries released before native sharing was added.
+  return loadExpoSharing();
 }
 
 function safeFileName(doc: ExportableDocument): string {
