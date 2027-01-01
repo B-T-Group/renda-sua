@@ -13925,7 +13925,8 @@
   "menuTab": {
     "footerTerms": "Conditions",
     "footerPrivacy": "Confidentialité",
-    "modeLabel": "Mode : {{mode}}",
+    "modeLabel": "Mode : {{mode}}"
+  },
   "documentLibrary": {
     "title": "Mes documents",
     "subtitleBusiness": "Vos pièces d’identité, documents d’entreprise, accords et reçus.",

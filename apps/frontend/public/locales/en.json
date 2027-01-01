@@ -13947,7 +13947,8 @@
   "menuTab": {
     "footerTerms": "Terms",
     "footerPrivacy": "Privacy",
-    "modeLabel": "Mode: {{mode}}",
+    "modeLabel": "Mode: {{mode}}"
+  },
   "documentLibrary": {
     "title": "My documents",
     "subtitleBusiness": "Your identity documents, business papers, agreements and receipts.",
