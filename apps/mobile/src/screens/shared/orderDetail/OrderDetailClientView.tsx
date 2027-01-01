@@ -86,6 +86,9 @@ import {
   canSeeRendaCharacter,
 } from '../../../utils/assistantLauncher';
 import { OrderClientSummaryCard } from './OrderClientSummaryCard';
+import { ClientPayNowCard } from './ClientPayNowCard';
+import { isAwaitingDeferredPayment } from '../../../utils/deferredPayment';
+import { canClientPayDoorstep } from '../../../utils/doorstepPayment';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
 import { ClientTableCard, EatInChip } from '../../../components/orders/OrderTableCard';
 import { clientTableLabel, clientTableState, isEatInOrder } from '../../../utils/orderTable';
@@ -512,7 +515,10 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   // Cash at Pickup: the store collects the cash and completes the order (or reports a
   // no-show), so the client never gets "Pay now" or "Complete order" here.
   const cashAtPickup = isCashAtPickupOrder(order);
+  const awaitingDeferredPayment =
+    isAwaitingDeferredPayment(order) && !depositIsPending;
   const showStickyPrimary =
+    !(awaitingDeferredPayment && stickyPrimaryId === 'pay') &&
     [
       'pay',
       'rate',
@@ -867,6 +873,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
         {/* ── Timeline ─────────────────────────────────────────────────── */}
         <EatInUnavailableNotice order={order} />
+        {awaitingDeferredPayment ? (
+          <ClientPayNowCard
+            key={order.id}
+            order={order}
+            onRefetch={() => void refetch()}
+            onNotify={(msg) => setSnack(msg)}
+            onAwaitingPayment={(params) =>
+              navigation.navigate('MobileMoneyAwaitingPayment', params)
+            }
+          />
+        ) : null}
 
         <ClientOrderHeroCard
           order={order}
@@ -960,7 +977,21 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           </View>
         )}
 
-        {!firstOrderJourney && payAfterPayByDeadline(order) ? (
+        {canClientPayDoorstep(order) ? (
+          <ClientPayNowCard
+            key={order.id}
+            order={order}
+            onRefetch={() => void refetch()}
+            onNotify={(msg) => setSnack(msg)}
+            onAwaitingPayment={(params) =>
+              navigation.navigate('MobileMoneyAwaitingPayment', params)
+            }
+          />
+        ) : null}
+
+        {!awaitingDeferredPayment &&
+        !firstOrderJourney &&
+        payAfterPayByDeadline(order) ? (
           <OrderPhaseBanner order={order} role="client" omitNextStep />
         ) : null}
 
@@ -1123,6 +1154,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         <View onLayout={(event) => { paymentSectionY.current = event.nativeEvent.layout.y; }}>
           <OrderClientSummaryCard
             order={order}
+            hideRetryPayment={awaitingDeferredPayment}
             locale={locale}
             cardStyle={styles.section}
             onRefetch={() => void refetch()}

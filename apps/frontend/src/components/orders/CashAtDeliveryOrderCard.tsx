@@ -3,6 +3,7 @@ import { Alert, Box, Button, Card, Stack, Typography } from '@mui/material';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../hooks/useApiClient';
+import { doorstepPendingAgentCopy } from '../../utils/doorstepPayment';
 import {
   type CashAtDeliveryOrderLike,
   cashPickupCopy,
@@ -28,6 +29,20 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
   const apiClient = useApiClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pendingMobile =
+    role === 'agent' && Boolean((order as any).cash_delivery_pending_mobile_payment);
+  const refresh = React.useRef(onUpdated);
+  React.useEffect(() => {
+    refresh.current = onUpdated;
+  });
+  // A declined or expired request does not change the order, so refresh while waiting.
+  React.useEffect(() => {
+    if (!pendingMobile) return;
+    const id = setInterval(() => {
+      void refresh.current?.();
+    }, 10000);
+    return () => clearInterval(id);
+  }, [pendingMobile]);
 
   if (!isCashAtDeliveryOrder(order)) return null;
 
@@ -105,6 +120,22 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
   }
 
   // Agent role
+  const pendingCopy = doorstepPendingAgentCopy(order as any, i18n.language);
+  if (pendingCopy) {
+    return (
+      <Alert
+        severity="info"
+        sx={{ mb: 2 }}
+        data-testid="web-agent-cash-delivery-mobile-pending"
+      >
+        <Typography variant="subtitle2" fontWeight={700}>
+          {isFr ? 'Paiement Mobile Money en attente' : 'Mobile Money payment pending'}
+        </Typography>
+        {pendingCopy}
+      </Alert>
+    );
+  }
+
   if (status === 'assigned_to_agent') {
     const pickupCopy = cashPickupCopy(order, i18n.language);
     const paid = Boolean(order.merchant_cash_paid_at);

@@ -1429,6 +1429,36 @@
         "pst": "TVP"
       }
     },
+    "doorstepPayment": {
+      "next": "À l’arrivée du livreur, payez-lui {{amount}} en espèces, ou par Mobile Money avec le bouton « Payer maintenant ».",
+      "nextCashOnly": "À l’arrivée du livreur, payez-lui {{amount}} en espèces.",
+      "pendingInfo": "Vous avez choisi le paiement à la livraison. Payez le livreur à l’arrivée de votre commande.",
+      "pending": "Une demande de paiement Mobile Money attend votre approbation sur votre téléphone.",
+      "completed": "Votre paiement a bien été reçu et votre commande est terminée."
+    },
+    "payNowDeferred": {
+      "cta": "Payer maintenant",
+      "sendTo": "Demande Mobile Money au {{phone}}",
+      "phoneRequired": "Ajoutez un numéro Mobile Money pour recevoir la demande de paiement.",
+      "change": "Modifier",
+      "add": "Ajouter",
+      "payBy": "Payez avant {{time}}.",
+      "chooseTitle": "Numéro Mobile Money",
+      "chooseBodySimple": "Choisissez le numéro qui recevra la demande de paiement.",
+      "country": "Pays",
+      "newPhone": "Nouveau numéro Mobile Money",
+      "usePhone": "Utiliser ce numéro",
+      "wallet": "Payé avec votre portefeuille Rendasua.",
+      "paid": "Paiement reçu.",
+      "error": "Impossible d’envoyer la demande de paiement. Veuillez réessayer.",
+      "expired": "Le délai de paiement de cette commande est terminé.",
+      "notPayable": "Cette commande ne peut plus être payée.",
+      "notReady": "Le paiement sera disponible dès que votre commande sera confirmée et prête à être payée.",
+      "invalidPhone": "Ce numéro ne peut pas recevoir de demande Mobile Money pour cette commande.",
+      "rateLimited": "Une demande de paiement a été envoyée récemment ou trop de demandes ont été envoyées. Patientez un peu avant de réessayer.",
+      "uncertain": "Nous n’avons pas pu confirmer l’état de votre dernière demande de paiement. Réessayez dans une minute.",
+      "providerRejected": "Mobile Money n’a pas pu envoyer la demande. Vérifiez le numéro et réessayez."
+    },
     "retryPayment": {
       "cta": "Réessayer le paiement",
       "success": "Nouvelle demande de paiement envoyée. Vérifiez votre téléphone pour approuver.",
@@ -1458,6 +1488,7 @@
       "paidTitle": "Paiement confirmé",
       "paidBodyCheckout": "Votre paiement a réussi. Le commerçant confirmera ensuite votre commande.",
       "paidBodyPickup": "Votre paiement a réussi. Vous pouvez récupérer votre commande au magasin.",
+      "paidBodyDeferred": "Votre paiement a été effectué. Vous pouvez suivre votre commande sur la page de la commande.",
       "failedTitle": "Paiement échoué",
       "failedBody": "La demande de paiement mobile n’a pas abouti. Vous pouvez réessayer ou revenir à votre commande.",
       "timeoutTitle": "Toujours en attente",
