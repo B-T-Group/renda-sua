@@ -11,7 +11,6 @@ import {
   IconButton,
   Skeleton,
   Stack,
-  TextField,
   Typography,
   useMediaQuery,
   useTheme,
@@ -125,7 +124,6 @@ const ManageOrderPageContent: React.FC = () => {
   const { enqueueSnackbar } = useSnackbar();
   const {
     retryOrderPayment,
-    loading: actionLoading,
   } = useBackendOrders();
   const { status: connectStatus } = useStripeConnect();
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
@@ -482,7 +480,7 @@ const ManageOrderPageContent: React.FC = () => {
       )}
       <OrderTableSection
         order={order}
-        persona={persona}
+        persona={persona === 'business' ? 'business' : 'client'}
         onUpdated={() => void refetch()}
       />
       <OrderArrivalSection
@@ -774,8 +772,8 @@ const ManageOrderPageContent: React.FC = () => {
         open={false}
         title=""
         message=""
-        onConfirm={() => {}}
-        onCancel={() => {}}
+        onConfirm={() => undefined}
+        onCancel={() => undefined}
       />
     </>
   );

@@ -9,6 +9,7 @@ export function orderNeedsPayAtDeliveryAgentActions(order: {
   payment_timing?: string | null;
   payment_method?: string | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
 }): boolean {
   if (order.payment_method === 'cash_at_delivery') return false;
   if (order.pay_after_merchant_confirm === true || order.pay_after_agent_assigned === true) return false;

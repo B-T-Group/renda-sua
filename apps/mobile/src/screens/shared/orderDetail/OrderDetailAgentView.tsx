@@ -1108,8 +1108,8 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
               style={{
                 backgroundColor: colors.warning.light,
                 borderRadius: borderRadius.md,
-                padding: spacing.sm,
-                marginBottom: spacing.xs,
+                padding: 10,
+                marginBottom: 8,
               }}
             >
               <Text style={{ color: colors.warning.dark, fontWeight: '600', fontSize: 13 }}>
