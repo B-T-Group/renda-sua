@@ -34,6 +34,7 @@ import { FailDeliveryReasonDialog } from '../../components/dialogs/FailDeliveryR
 import { MarkPaidCashExceptionDialog } from '../../components/dialogs/MarkPaidCashExceptionDialog';
 import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayAtDeliveryDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
+import { useConfirmedActionTransition } from '../../hooks/useConfirmedActionTransition';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import { OrderCardActive, OrderCardCompact } from '../../components/agent/OrderCardCompact';
 import { OrderMapView } from '../../components/agent/OrderMapView';
@@ -164,6 +165,11 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   );
 
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
+  const {
+    run: runLifecycleTransition,
+    pendingOrderId: dismissingConfirmOrderId,
+    onClosed: onLifecycleConfirmClosed,
+  } = useConfirmedActionTransition();
   const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey; cashMessage?: string } | null>(null);
   const [completePinOrder, setCompletePinOrder] = useState<Order | null>(null);
   const [completeError, setCompleteError] = useState<string | null>(null);
@@ -224,20 +230,21 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     const { orderId, key } = lifecycle;
     const overlayKind: ActionLoadingKind =
       key === 'pickUp' ? 'pick_up' : key === 'startTransit' ? 'start_transit' : 'out_for_delivery';
-    setLifecycle(null);
-    setLoadingOverlayKind(overlayKind);
-    setActionBusyOrderId(orderId);
-    try {
-      if (key === 'pickUp') await pickUp(orderId);
-      else if (key === 'startTransit') await startTransit(orderId);
-      else await outForDelivery(orderId);
-    } catch (e: unknown) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
-    } finally {
-      setActionBusyOrderId(null);
-      setLoadingOverlayKind(null);
-    }
-  }, [lifecycle, outForDelivery, pickUp, startTransit, t]);
+    await runLifecycleTransition(orderId, () => setLifecycle(null), async () => {
+      setLoadingOverlayKind(overlayKind);
+      setActionBusyOrderId(orderId);
+      try {
+        if (key === 'pickUp') await pickUp(orderId);
+        else if (key === 'startTransit') await startTransit(orderId);
+        else await outForDelivery(orderId);
+      } catch (e: unknown) {
+        Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+      } finally {
+        setActionBusyOrderId(null);
+        setLoadingOverlayKind(null);
+      }
+    });
+  }, [lifecycle, runLifecycleTransition, outForDelivery, pickUp, startTransit, t]);
 
   const handleCompleteWithSharedPin = useCallback(async () => {
     const snap = completePinOrder;
@@ -385,6 +392,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
   );
 
   const showQuickActionLoadingOverlay =
+    dismissingConfirmOrderId == null &&
     (actionBusyOrderId !== null && completePinOrder === null && failOrder === null && requestPayOrder === null && cashOrder === null);
 
   const sections = useMemo(
@@ -448,7 +456,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     (item: Order, prominent: boolean) => {
       const primaryActionLabel = statusToPrimaryAction(item.current_status, t) ?? t('common.details', 'Details');
       const primaryAction = getPrimaryAction(item);
-      const isBusy = isAgentListLifecycleBusy(item.id, actionBusyOrderId, lifecycle?.orderId);
+      const isBusy = isAgentListLifecycleBusy(item.id, actionBusyOrderId ?? dismissingConfirmOrderId, lifecycle?.orderId);
       return (
         <OrderCardActive
           order={item}
@@ -745,6 +753,7 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
       {available.dialogs}
       <ConfirmActionDialog
         visible={lifecycle != null}
+        onClosed={onLifecycleConfirmClosed}
         title={
           lifecycle
             ? t(

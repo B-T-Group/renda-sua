@@ -43,6 +43,7 @@ import { resolveAgentOrderPrimaryAction } from '../../utils/agentOrderPrimaryAct
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
 import { SimpleMessageDialog } from '../../components/dialogs/SimpleMessageDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
+import { useConfirmedActionTransition } from '../../hooks/useConfirmedActionTransition';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
 import { DeliveryCompleteSuccessModal } from '../../components/dialogs/DeliveryCompleteSuccessModal';
 import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayAtDeliveryDialog';
@@ -218,6 +219,11 @@ export default function HomeScreen() {
     completeDelivery,
     initiatePayAtDeliveryPayment,
   } = useAgentOrders({ activeOnly: true, enabled: showDelivery });
+  const {
+    run: runLifecycleTransition,
+    pendingOrderId: dismissingConfirmOrderId,
+    onClosed: onLifecycleConfirmClosed,
+  } = useConfirmedActionTransition();
   const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey; cashMessage?: string } | null>(null);
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
@@ -535,18 +541,19 @@ export default function HomeScreen() {
     const { orderId, key } = lifecycle;
     const overlay: ActionLoadingKind =
       key === 'pickUp' ? 'pick_up' : key === 'startTransit' ? 'start_transit' : 'out_for_delivery';
-    setLifecycle(null);
-    setLoadingOverlayKind(overlay);
-    setActionBusyOrderId(orderId);
-    try {
-      await runLifecycleAction(orderId, key);
-    } catch (e: unknown) {
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
-    } finally {
-      setActionBusyOrderId(null);
-      setLoadingOverlayKind(null);
-    }
-  }, [lifecycle, runLifecycleAction, t]);
+    await runLifecycleTransition(orderId, () => setLifecycle(null), async () => {
+      setLoadingOverlayKind(overlay);
+      setActionBusyOrderId(orderId);
+      try {
+        await runLifecycleAction(orderId, key);
+      } catch (e: unknown) {
+        Alert.alert(t('common.error'), e instanceof Error ? e.message : String(e));
+      } finally {
+        setActionBusyOrderId(null);
+        setLoadingOverlayKind(null);
+      }
+    });
+  }, [lifecycle, runLifecycleTransition, runLifecycleAction, t]);
 
   const closeCompletePinDialog = useCallback(() => {
     setCompletePinOrder(null);
@@ -921,7 +928,7 @@ export default function HomeScreen() {
                 }
                 onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
                 onViewDetails={() => goToOrderDetail(order.id)}
-                isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}
+                isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId ?? dismissingConfirmOrderId, lifecycle?.orderId)}
               />
             )}
           />
@@ -1202,6 +1209,7 @@ export default function HomeScreen() {
       {claim.dialogs}
       <ConfirmActionDialog
         visible={lifecycle != null}
+        onClosed={onLifecycleConfirmClosed}
         title={
           lifecycle
             ? t(
@@ -1251,8 +1259,9 @@ export default function HomeScreen() {
       />
       <ActionLoadingDialog
         visible={
-          loadingOverlayKind != null ||
-          (actionBusyOrderId !== null && !completePinVisible && requestPayOrder === null)
+          dismissingConfirmOrderId == null &&
+          (loadingOverlayKind != null ||
+            (actionBusyOrderId !== null && !completePinVisible && requestPayOrder === null))
         }
         action={loadingOverlayKind ?? 'generic_update'}
         message={undefined}
