@@ -83,7 +83,7 @@ export const CheckoutDeliveryAddressPicker: React.FC<CheckoutDeliveryAddressPick
                   <Typography variant="body2">
                     {addr.address.address_line_1}
                     {addr.address.is_primary
-                      ? ` · ${t('checkout.defaultAddress', 'Default')}`
+                      ? ` · ${t('addresses.primary', 'Default')}`
                       : ''}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
