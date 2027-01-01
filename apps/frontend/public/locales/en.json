@@ -11406,7 +11406,16 @@
         "pickupOnly": "Cash at Pickup is only available for store pickup and eat-in orders."
       }
     },
-    "mixedCommissionPricingModes": "Items from store locations with different pricing models cannot be combined in the same order. Please place separate orders for each location."
+    "mixedCommissionPricingModes": "Items from store locations with different pricing models cannot be combined in the same order. Please place separate orders for each location.",
+    "deliveryAddressCheck": {
+      "outOfRange": "This address is outside the store’s delivery area.",
+      "noAgent": "No delivery agent is available near the store right now.",
+      "noAgentPickupHint": "You can choose store pickup instead.",
+      "changeAddress": "Change address",
+      "checking": "Checking delivery for this address…",
+      "available": "Delivery is available to this address.",
+      "chooseAddress": "Choose a delivery address to check delivery."
+    }
   },
   "recipients": {
     "title": "Saved Recipients",

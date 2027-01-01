@@ -303,6 +303,13 @@ export class DeliveryAvailabilityDto {
   estimated_delivery_minutes!: number | null;
 
   @ApiPropertyOptional({
+    enum: ['out_of_range', 'no_agent', 'unavailable'],
+    description:
+      'Only when `available` is false: coarse, client-safe reason category. out_of_range = the checked address is outside the store delivery zone; no_agent = no delivery agent near the store right now; unavailable = anything else. Internal reasons and rule ids are never exposed.',
+  })
+  unavailable_category?: 'out_of_range' | 'no_agent' | 'unavailable';
+
+  @ApiPropertyOptional({
     description:
       '#594, only when dedicated agents are enabled for the seller country: whether ASAP delivery passes today\'s rules (same value as `available`). Named apart from the store-hours `asap_available`.',
   })

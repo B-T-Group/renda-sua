@@ -3,6 +3,12 @@ import { CheckoutDelayNotes } from '../../components/store/MerchantPresenceLine'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { payAfterCopyVariantForPreflight, resolveCreatedPayAfter } from '../../utils/payAfterConfirm';
 import { resolveDeliveryCoverage } from '../../utils/checkoutPresentation';
+import {
+  deliveryAddressCheckBlocks,
+  deliveryAddressCheckStatus,
+} from '../../utils/deliveryAddressCheck';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { DeliveryAddressCheckNotice } from '../../components/place-order/DeliveryAddressCheckNotice';
 import type { CountryCode } from 'libphonenumber-js';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { AppModal } from '../../components/common/AppModal';
@@ -213,6 +219,13 @@ export default function PlaceOrderScreen() {
   const [deliveryWindow, setDeliveryWindow] = useState<ClientDeliveryWindowPayload | null>(null);
   const [deliveryWindowLabel, setDeliveryWindowLabel] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const deliveryAddressBlockY = useRef(0);
+  const scrollToDeliveryAddress = useCallback(() => {
+    scrollRef.current?.scrollTo({
+      y: Math.max(0, deliveryAddressBlockY.current - 16),
+      animated: true,
+    });
+  }, []);
   const [addAddressModalVisible, setAddAddressModalVisible] = useState(false);
   const [addAddressForm, setAddAddressForm] = useState<DeliveryAddressFormValue>(BLANK_ADDRESS_FORM);
   const [addAddressSaving, setAddAddressSaving] = useState(false);
@@ -247,6 +260,9 @@ export default function PlaceOrderScreen() {
     [addresses, fulfillment, fulfillmentCountryIso]
   );
   const deliveryAddressId = usableDeliveryAddressId(addressId, addressesForDelivery);
+  // Debounce address switches so tapping through addresses sends one preflight.
+  const preflightAddressId = useDebouncedValue(deliveryAddressId, 300);
+  const addressCheckPending = preflightAddressId !== deliveryAddressId;
 
   const basePreflightRequest = useMemo(() => {
     if (!item) return null;
@@ -256,10 +272,11 @@ export default function PlaceOrderScreen() {
       quantity,
       ...(orderVariantId ? { item_variant_id: orderVariantId } : {}),
     };
-    const address = deliveryAddressId
-      ? { delivery_address_id: deliveryAddressId }
-      : {};
-    if (deliveryAddressId && fulfillmentNeedsAddress(fulfillment)) {
+    const address =
+      preflightAddressId && fulfillmentNeedsAddress(fulfillment)
+        ? { delivery_address_id: preflightAddressId }
+        : {};
+    if (preflightAddressId && fulfillmentNeedsAddress(fulfillment)) {
       return {
         items: [line],
         fulfillment_method: fulfillment,
@@ -276,7 +293,7 @@ export default function PlaceOrderScreen() {
     }
     return null;
   }, [
-    deliveryAddressId,
+    preflightAddressId,
     fulfillment,
     item,
     quantity,
@@ -351,14 +368,19 @@ export default function PlaceOrderScreen() {
     () => resolveDeliveryCoverage(preflightConfig?.delivery_availability),
     [preflightConfig?.delivery_availability]
   );
-  const deliveryOffered =
-    preflightConfig?.delivery_availability?.available === true ||
-    deliveryCoverage.scheduledOnly;
-  const deliveryKnownUnavailable =
-    !preflightLoading &&
-    Boolean(preflightConfig) &&
-    preflightConfig?.delivery_availability?.available !== true &&
-    !deliveryCoverage.scheduledOnly;
+  // Delivery stays offered whatever the default address or agent availability:
+  // the shopper picks delivery, then an address, and only then is delivery
+  // checked for that address (see deliveryCheckStatus below).
+  const deliveryOffered = true;
+  const deliveryCheckStatus = deliveryAddressCheckStatus({
+    isDelivery: fulfillment === 'delivery',
+    addressId: deliveryAddressId,
+    loading: preflightLoading || addressCheckPending,
+    availability: preflightConfig?.delivery_availability,
+    coverage: deliveryCoverage,
+    preflightLoaded: Boolean(preflightConfig),
+  });
+  const deliveryKnownUnavailable = deliveryCheckStatus === 'unavailable';
 
   // Funnel analytics: track the first time the unavailable notice is shown.
   const unavailableTrackedRef = useRef(false);
@@ -375,30 +397,13 @@ export default function PlaceOrderScreen() {
     setHasChosenFulfillment(true);
   }, []);
 
-  // When delivery is not offered and pickup exists, auto-select pickup.
-  useEffect(() => {
-    if (preflightLoading || !preflightConfig) return;
-    if (deliveryOffered || fulfillment !== 'delivery') return;
-    if (pickupEnabled) switchToPickupFromUnavailable();
-    else if (shippingEnabled) setFulfillment('shipping');
-  }, [
-    deliveryOffered,
-    fulfillment,
-    pickupEnabled,
-    preflightConfig,
-    preflightLoading,
-    shippingEnabled,
-    switchToPickupFromUnavailable,
-  ]);
-
   const chooseFulfillment = useCallback(
     (value: Fulfillment) => {
-      if (value === 'delivery' && !deliveryOffered) return;
       setFulfillment(value);
       if (value !== 'pickup') setEatIn(false);
       setHasChosenFulfillment(true);
     },
-    [deliveryOffered]
+    []
   );
 
   // If pickup isn't offered, move to shipping or delivery only once delivery is known.
@@ -1283,7 +1288,7 @@ export default function PlaceOrderScreen() {
     if (checkoutBlocker) return false;
     if (preflightRequest && preflightLoading) return false;
     if (stripeDeliveryAddressIncomplete) return false;
-    if (fulfillment === 'delivery' && !deliveryOffered) return false;
+    if (fulfillment === 'delivery' && deliveryAddressCheckBlocks(deliveryCheckStatus)) return false;
     if (fulfillment === 'shipping' && (!preflightConfig || !shippingEligible)) {
       return false;
     }
@@ -1297,7 +1302,7 @@ export default function PlaceOrderScreen() {
     deliveryAddressId,
     checkoutBlocker,
     deliveryScheduleOk,
-    deliveryOffered,
+    deliveryCheckStatus,
     fulfillment,
     fulfillmentConfirmed,
     item,
@@ -1332,7 +1337,7 @@ export default function PlaceOrderScreen() {
     if (checkoutBlocker) return false;
     if (preflightRequest && preflightLoading) return false;
     if (stripeDeliveryAddressIncomplete) return false;
-    if (fulfillment === 'delivery' && !deliveryOffered) return false;
+    if (fulfillment === 'delivery' && deliveryAddressCheckBlocks(deliveryCheckStatus)) return false;
     if (fulfillment === 'shipping' && (!preflightConfig || !shippingEligible)) {
       return false;
     }
@@ -1342,7 +1347,7 @@ export default function PlaceOrderScreen() {
     checkoutBlocker,
     dbVariants.length,
     deliveryAddressId,
-    deliveryOffered,
+    deliveryCheckStatus,
     deliveryScheduleOk,
     fulfillment,
     fulfillmentConfirmed,
@@ -1984,30 +1989,6 @@ export default function PlaceOrderScreen() {
               <View style={{ marginBottom: spacing.sm }}>{scrollFulfillment}</View>
             ) : null}
 
-            {fulfillment === 'delivery' && deliveryKnownUnavailable ? (
-              <NoticeBanner
-                style={{ marginBottom: spacing.sm }}
-                tone="warning"
-                icon="truck-remove-outline"
-                message={
-                  pickupEnabled
-                    ? t(
-                        'client.placeOrder.deliveryUnavailablePickup',
-                        'Delivery is currently unavailable. You can still pick up this order at the store.'
-                      )
-                    : t(
-                        'client.placeOrder.deliveryUnavailable',
-                        'Delivery is currently unavailable.'
-                      )
-                }
-                actionLabel={
-                  pickupEnabled
-                    ? t('client.placeOrder.switchToPickup', 'Switch to pickup')
-                    : undefined
-                }
-                onAction={pickupEnabled ? switchToPickupFromUnavailable : undefined}
-              />
-            ) : null}
 
             {windowSectionVisible && fulfillment === 'pickup' ? (
               <GuidedCheckoutCard
@@ -2040,6 +2021,11 @@ export default function PlaceOrderScreen() {
             ) : null}
 
             {fulfillmentConfirmed && fulfillmentNeedsAddress(fulfillment) && !sendingOrderHome ? (
+              <View
+                onLayout={(e) => {
+                  deliveryAddressBlockY.current = e.nativeEvent.layout.y;
+                }}
+              >
               <PlaceOrderDeliveryAddressBlock
                 addresses={addressesForDelivery}
                 selectedId={deliveryAddressId}
@@ -2074,7 +2060,19 @@ export default function PlaceOrderScreen() {
                     : undefined
                 }
               />
+              </View>
             ) : null}
+
+            {fulfillmentConfirmed && fulfillment === 'delivery' && !sendingOrderHome ? (
+              <DeliveryAddressCheckNotice
+                status={deliveryCheckStatus}
+                category={preflightConfig?.delivery_availability?.unavailable_category}
+                pickupAvailable={pickupEnabled}
+                onChangeAddress={scrollToDeliveryAddress}
+                onSwitchToPickup={switchToPickupFromUnavailable}
+              />
+            ) : null}
+
 
             {stripeDeliveryAddressIncomplete && !sendingOrderHome ? (
               <NoticeBanner
