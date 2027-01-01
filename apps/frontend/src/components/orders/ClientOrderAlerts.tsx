@@ -291,14 +291,14 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           icon={alert.gold ? <NotificationsActive fontSize="inherit" /> : undefined}
           sx={[
             { mb: index < alerts.length - 1 ? 1 : 0 },
-            alert.gold && {
+            alert.gold ? {
               bgcolor: 'accent.tint',
               borderColor: 'accent.main',
               borderWidth: 1.5,
               color: 'accent.text',
               fontWeight: 700,
               '& .MuiAlert-icon': { color: 'accent.text' },
-            },
+            } : {},
           ]}
         >
           {alert.message}
