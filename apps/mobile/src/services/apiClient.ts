@@ -6,6 +6,8 @@ import { emitPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
  */
 
 import { Platform } from 'react-native';
+import i18n from 'i18next';
+import { translateCashAtDeliveryError, translateEmbeddedCashAtDeliveryErrors } from '../utils/cashAtDeliveryErrors';
 import { getEnv } from '../config/auth0';
 import { applyBuyerPrices } from '../utils/buyerPrices';
 import Auth0DirectService from './auth0DirectService';
@@ -114,7 +116,13 @@ function throwApiError(
   headers?: { get(name: string): string | null }
 ): never {
   const errorBody = extractApiErrorBody(text);
-  const errorMessage = errorBody.message ?? `API ${status}: ${statusText}`;
+  let translatedCashError: string | null = null;
+  try {
+    translatedCashError = text ? translateCashAtDeliveryError(JSON.parse(text), i18n.language) : null;
+  } catch {
+    translatedCashError = null;
+  }
+  const errorMessage = translatedCashError ?? errorBody.message ?? `API ${status}: ${statusText}`;
   const error = new Error(errorMessage) as Error & {
     code?: string;
     status?: number;
@@ -182,7 +190,7 @@ export async function apiRequest<T = unknown>(
     throwApiError(res.status, res.statusText, text, res.headers);
   }
   if (!text) return undefined as T;
-  return applyBuyerPrices(JSON.parse(text)) as T;
+  return applyBuyerPrices(translateEmbeddedCashAtDeliveryErrors(endpoint, JSON.parse(text), i18n?.language)) as T;
 }
 
 export async function apiRequestBlob(

@@ -3,6 +3,7 @@ import { assertOrderPurchasePhone, phoneRequiredException } from '../users/phone
 import { clientOrderTotals } from './client-order-totals.util';
 import { withBusinessItemsAmount } from './business-items-amount.util';
 import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { withCashAtDeliveryErrorCode } from '../common/filters/cash-at-delivery-error-code';
 import { ModuleRef } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -397,6 +398,7 @@ export interface BatchOrderStatusChangeItemResult {
   orderId: string;
   success: boolean;
   message: string;
+  code?: string;
   // The updated order object (shape depends on the underlying operation)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   order?: any;
@@ -483,6 +485,9 @@ export interface PayAfterRetryResponse {
 
 export interface ClaimAvailabilityResponse {
   success: boolean;
+  code?: string;
+  currency?: string;
+  owed_balance?: number;
   orderOpenStatus: boolean;
   hasEnoughFundsForHold: boolean;
   needsTopUpToClaim: boolean;
@@ -1377,7 +1382,21 @@ export class OrdersService {
       } catch (error: any) {
         const message =
           error?.response?.data?.error || error.message || 'Unknown error';
-        results.push({ orderId, success: false, message });
+        const response =
+          error instanceof HttpException ? error.getResponse() : null;
+        const body =
+          response && typeof response === 'object'
+            ? (response as Record<string, unknown>)
+            : { message: error?.message };
+        const coded = withCashAtDeliveryErrorCode(body) as Record<string, unknown>;
+        const code =
+          typeof coded.code === 'string'
+            ? coded.code
+            : typeof coded.error === 'string' &&
+                /^[A-Z][A-Z0-9_]+$/.test(coded.error)
+              ? coded.error
+              : undefined;
+        results.push({ orderId, success: false, message, ...(code ? { code } : {}) });
       }
     }
 
@@ -11680,15 +11699,20 @@ export class OrdersService {
         order.currency || 'XAF'
       );
       if (cashBal.blocked) {
-        return this.createClaimAvailabilityFailure(
-          holdAmount,
-          `Cash at Delivery orders are paused until you remit your outstanding cash balance (${cashBal.owed_balance} ${cashBal.currency}).`,
-          holdPercentage,
-          rawHoldAmount,
-          ceilingApplied,
-          ceilingXaf,
-          0
-        );
+        return {
+          code: 'AGENT_CASH_OWED_LIMIT_EXCEEDED',
+          currency: cashBal.currency || order.currency || 'XAF',
+          owed_balance: cashBal.owed_balance,
+          ...this.createClaimAvailabilityFailure(
+              holdAmount,
+              `Cash at Delivery orders are paused until you remit your outstanding cash balance (${cashBal.owed_balance} ${cashBal.currency}).`,
+              holdPercentage,
+              rawHoldAmount,
+              ceilingApplied,
+              ceilingXaf,
+              0
+          ),
+        };
       }
     }
 
@@ -12188,6 +12212,9 @@ export class OrdersService {
           payment_source
           cash_collected_at
           cash_collected_by_user_id
+          merchant_cash_amount
+          merchant_cash_paid_at
+          merchant_cash_received_at
           payment_timing
           reconciliation_status
           is_cooked_food_pickup
@@ -12933,6 +12960,10 @@ export class OrdersService {
           payment_source
           cash_collected_at
           cash_collected_by_user_id
+          merchant_cash_amount
+          merchant_cash_paid_at
+          merchant_cash_received_at
+          cash_delivery_commission_amount: commission_amount
           payment_timing
           payment_failed_at
           payment_failure_message
@@ -13065,7 +13096,16 @@ export class OrdersService {
     const result = await this.hasuraSystemService.executeQuery(query, {
       orderId,
     });
-    return result.orders_by_pk;
+    const order = result.orders_by_pk;
+    if (order && 'cash_delivery_commission_amount' in order) {
+      // Only Cash at Delivery needs the saved commission here (ledger breakdown).
+      // Other orders keep their existing settlement behavior.
+      const { cash_delivery_commission_amount, ...rest } = order;
+      return isCashAtDeliveryOrder(rest)
+        ? { ...rest, commission_amount: cash_delivery_commission_amount }
+        : rest;
+    }
+    return order;
   }
 
   /**
