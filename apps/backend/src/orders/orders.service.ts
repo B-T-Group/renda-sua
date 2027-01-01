@@ -18063,7 +18063,7 @@ export class OrdersService {
         {
           success: false,
           message:
-            'Eat in is only available for pickup orders of cooked food or from a restaurant',
+            'Eat in is only available for pickup orders from a restaurant',
           error: 'EAT_IN_NOT_AVAILABLE',
         },
         HttpStatus.BAD_REQUEST
