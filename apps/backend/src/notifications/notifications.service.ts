@@ -2,6 +2,7 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { deliveryConfirmPushData } from './delivery-confirm-link.util';
 import { ConfigService } from '@nestjs/config';
 import { Expo, ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
+import { sanitizePublicPushImageUrl } from '../orders/pay-after-agent-assigned.util';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { Resend } from 'resend';
@@ -115,6 +116,9 @@ import {
   buildOrderBusyPushMessage,
   buildEatInUnavailablePushMessage,
   buildOrderNoAgentPushMessage,
+  buildDeliveryAgentAssignedPushMessage,
+  buildAgentOrderPaidPushMessage,
+  buildMerchantSwitchedToPickupPushMessage,
   buildPendingPaymentCleanupDigestPushMessage,
   buildRentalStartPinSharedPushMessage,
   buildDeliveryPinSharedPushMessage,
@@ -266,6 +270,8 @@ export interface ExpoPushOptions {
   sound?: string | null;
   channelId?: string;
   ttlSeconds?: number;
+  richContent?: { image?: string };
+  mutableContent?: boolean;
 }
 
 /** One at-risk order, addressed to everyone who can intervene on it. */
@@ -6615,6 +6621,7 @@ export class NotificationsService {
     const { title, body } = buildOrderNoAgentPushMessage({
       orderNumber: params.orderNumber,
       preferredLanguage: params.preferredLanguage,
+      canSwitchToPickup: params.canSwitchToPickup,
     });
     try {
       await this.sendPushNotificationByUserId(userId, title, body, {
@@ -6627,6 +6634,254 @@ export class NotificationsService {
       });
     } catch (error: any) {
       this.logger.warn(`sendOrderNoAgentPush failed: ${error?.message ?? String(error)}`);
+    }
+  }
+
+  /**
+   * Notify the customer when a delivery agent explicitly accepts/is assigned to
+   * their order (or when a new agent is reassigned). Deduplicated at the DB level
+   * via user_messages.notice_idempotency_key so retries never send duplicates.
+   */
+  async sendDeliveryAgentAssignedNotification(params: {
+    clientUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    agentId: string;
+    agentName: string;
+    agentPhotoUrl?: string | null;
+    estimatedDeliveryTime?: string | null;
+    preferredLanguage?: string | null;
+    isReassignment?: boolean;
+    paymentRequested?: boolean;
+    dedupeKey: string;
+  }): Promise<{ sent: boolean; deduplicated: boolean }> {
+    const userId = params.clientUserId?.trim();
+    if (!userId) return { sent: false, deduplicated: false };
+
+    const safePhotoUrl = sanitizePublicPushImageUrl(params.agentPhotoUrl);
+    const { title, body } = buildDeliveryAgentAssignedPushMessage({
+      orderNumber: params.orderNumber,
+      agentName: params.agentName,
+      preferredLanguage: params.preferredLanguage,
+      isReassignment: params.isReassignment,
+      paymentRequested: params.paymentRequested,
+    });
+
+    const message = JSON.stringify({
+      i18nKey: params.isReassignment
+        ? 'orders.agentAssigned.reassignedMessage'
+        : 'orders.agentAssigned.message',
+      params: {
+        agentName: params.agentName,
+        orderNumber: params.orderNumber,
+      },
+      title,
+      body,
+    });
+
+    const payload: Record<string, unknown> = {
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      agentId: params.agentId,
+      agentName: params.agentName,
+      ...(safePhotoUrl ? { agentPhotoUrl: safePhotoUrl } : {}),
+      ...(params.estimatedDeliveryTime
+        ? { estimatedDeliveryTime: params.estimatedDeliveryTime }
+        : {}),
+      isReassignment: Boolean(params.isReassignment),
+      paymentRequested: Boolean(params.paymentRequested),
+    };
+
+    try {
+      const insertRes = await this.hasuraSystemService.executeMutation<{
+        insert_user_messages_one?: { id: string } | null;
+      }>(
+        `mutation InsertAgentAssignedNotice($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: {
+              constraint: user_messages_notice_idempotency_key_key
+              update_columns: []
+            }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message,
+            message_type: 'DELIVERY_AGENT_ASSIGNED',
+            message_payload: payload,
+            is_immutable: true,
+            notice_idempotency_key: params.dedupeKey,
+          },
+        }
+      );
+
+      // on_conflict do nothing returns null when this dedupeKey was already recorded.
+      if (!insertRes?.insert_user_messages_one?.id) {
+        return { sent: false, deduplicated: true };
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `InsertAgentAssignedNotice failed for order ${params.orderId}: ${error?.message ?? String(error)}`
+      );
+    }
+
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) {
+      return { sent: true, deduplicated: false };
+    }
+
+    try {
+      const pushData: Record<string, unknown> = {
+        type: 'delivery_agent_assigned',
+        url: `/orders/${params.orderId}`,
+        orderId: params.orderId,
+        orderNumber: params.orderNumber,
+        persona: 'client',
+        agentId: params.agentId,
+        agentName: params.agentName,
+        ...(safePhotoUrl ? { imageUrl: safePhotoUrl, agentPhotoUrl: safePhotoUrl } : {}),
+        ...(params.estimatedDeliveryTime
+          ? { estimatedDeliveryTime: params.estimatedDeliveryTime }
+          : {}),
+        isReassignment: String(Boolean(params.isReassignment)),
+        paymentRequested: String(Boolean(params.paymentRequested)),
+      };
+      const pushOptions: ExpoPushOptions = safePhotoUrl
+        ? {
+            priority: 'high',
+            sound: 'default',
+            richContent: { image: safePhotoUrl },
+            mutableContent: true,
+          }
+        : { priority: 'high', sound: 'default' };
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        pushData,
+        pushOptions
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendDeliveryAgentAssignedNotification push failed: ${error?.message ?? String(error)}`
+      );
+    }
+    return { sent: true, deduplicated: false };
+  }
+
+  /**
+   * Notify the assigned agent that the client completed payment on a deferred
+   * Pay Now delivery order, so they can now head to the store for pickup.
+   */
+  async sendAgentOrderPaidPush(params: {
+    agentUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.agentUserId?.trim();
+    if (!userId) return;
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    const { title, body } = buildAgentOrderPaidPushMessage({
+      orderNumber: params.orderNumber,
+      preferredLanguage: params.preferredLanguage,
+    });
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          type: 'order_paid_ready_for_pickup',
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          persona: 'agent',
+        },
+        { priority: 'high', sound: 'default' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendAgentOrderPaidPush failed: ${error?.message ?? String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Notify the merchant when a customer switches an order from delivery to store pickup.
+   */
+  async sendMerchantOrderSwitchedToPickupNotification(params: {
+    businessUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.businessUserId?.trim();
+    if (!userId) return;
+    const { title, body } = buildMerchantSwitchedToPickupPushMessage({
+      orderNumber: params.orderNumber,
+      preferredLanguage: params.preferredLanguage,
+    });
+    const dedupeKey = `switch_to_pickup:${params.orderId}`;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation InsertSwitchToPickupNotice($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: {
+              constraint: user_messages_notice_idempotency_key_key
+              update_columns: []
+            }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message: JSON.stringify({
+              i18nKey: 'orders.switchedToPickup.merchantMessage',
+              params: { orderNumber: params.orderNumber },
+              title,
+              body,
+            }),
+            message_type: 'ORDER_SWITCHED_TO_PICKUP',
+            message_payload: {
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+            },
+            is_immutable: true,
+            notice_idempotency_key: dedupeKey,
+          },
+        }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `InsertSwitchToPickupNotice failed for ${params.orderId}: ${error?.message ?? String(error)}`
+      );
+    }
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          type: 'order_switched_to_pickup',
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          persona: 'business',
+        },
+        { priority: 'high', sound: 'default' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendMerchantOrderSwitchedToPickupNotification push failed: ${error?.message ?? String(error)}`
+      );
     }
   }
 
@@ -6683,6 +6938,10 @@ export class NotificationsService {
         ...(pushOptions?.ttlSeconds !== undefined
           ? { ttl: pushOptions.ttlSeconds }
           : {}),
+        ...(pushOptions?.richContent?.image
+          ? { richContent: { image: pushOptions.richContent.image } }
+          : {}),
+        ...(pushOptions?.mutableContent ? { mutableContent: true } : {}),
       }));
       const chunks = expo.chunkPushNotifications(messages);
       let sent = 0;

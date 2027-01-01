@@ -28,9 +28,18 @@ describe('UnpaidPayAfterSweeperService', () => {
     orderConfig: Record<string, number> | null = {
       cookedFoodUnpaidCancelHours: 3,
       payAfterGoodsUnpaidCancelMinutes: 45,
-    }
+    },
+    agentAssignedRows: any[] = []
   ) {
-    const executeQuery = jest.fn().mockResolvedValue({ orders: rows });
+    const executeQuery = jest.fn().mockImplementation(async (query: string) => {
+      if (query.includes('application_configurations')) {
+        return { application_configurations: [{ number_value: 15 }] };
+      }
+      if (query.includes('pay_after_agent_assigned')) {
+        return { orders: agentAssignedRows };
+      }
+      return { orders: rows };
+    });
     const ordersService = {
       cancelUnpaidCookedFoodAfterConfirm:
         cancel ?? jest.fn().mockResolvedValue({ cancelled: true }),
@@ -139,5 +148,14 @@ describe('UnpaidPayAfterSweeperService', () => {
     );
     const res = await service.runOnce(NOW);
     expect(res).toEqual({ found: 3, cancelled: 1, skipped: 1, failed: 1 });
+  });
+
+  it('sweeps overdue unpaid pay_after_agent_assigned orders past payment_requested_at + window + grace', async () => {
+    const { service, ordersService } = setup([], undefined, undefined, [
+      { id: 'deferred-1', payment_requested_at: minsAgo(25) },
+    ]);
+    const res = await service.runOnce(NOW);
+    expect(ordersService.cancelUnpaidCookedFoodAfterConfirm).toHaveBeenCalledWith('deferred-1');
+    expect(res).toEqual({ found: 1, cancelled: 1, skipped: 0, failed: 0 });
   });
 });

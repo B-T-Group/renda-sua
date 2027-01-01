@@ -27,13 +27,18 @@ export class OrderPickupMonitorService {
     private readonly riskMonitor: OrderRiskMonitorService
   ) {}
 
-  async startMonitoring(orderId: string): Promise<void> {
+  async startMonitoring(
+    orderId: string,
+    options?: { anchorAt?: Date }
+  ): Promise<void> {
     const order = await this.fetchOrder(orderId);
     if (!order || order.current_status !== 'assigned_to_agent') return;
     const config = await this.loadConfig();
-    const assignedAt = order.assigned_at
-      ? new Date(order.assigned_at)
-      : new Date();
+    const assignedAt = options?.anchorAt
+      ? options.anchorAt
+      : order.assigned_at
+        ? new Date(order.assigned_at)
+        : new Date();
     const dueAt = this.computePickupDueAt(order, assignedAt, config);
     await this.persistMonitoringStart(orderId, assignedAt, dueAt);
     await this.orderEvents.recordEvent({
