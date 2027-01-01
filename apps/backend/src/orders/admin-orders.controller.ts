@@ -672,7 +672,10 @@ export class AdminOrdersController {
     @Param('orderId') orderId: string,
     @Body() body: SendOrderContactEmailDto
   ) {
-    const order = await this.requireOrder(orderId);
+    const order = await this.requireOrder(
+      orderId,
+      body.recipient_type === 'agent'
+    );
     const to = this.recipientUser(order, body.recipient_type)?.email;
     if (!to) {
       throw new HttpException('Recipient email not found', HttpStatus.BAD_REQUEST);
@@ -697,7 +700,10 @@ export class AdminOrdersController {
     @Param('orderId') orderId: string,
     @Body() body: SendOrderContactSmsDto
   ) {
-    const order = await this.requireOrder(orderId);
+    const order = await this.requireOrder(
+      orderId,
+      body.recipient_type === 'agent'
+    );
     const phone = this.recipientUser(order, body.recipient_type)?.phone_number;
     if (!phone) {
       throw new HttpException('Recipient phone not found', HttpStatus.BAD_REQUEST);
@@ -709,12 +715,22 @@ export class AdminOrdersController {
     return { success: true, message: 'SMS sent successfully' };
   }
 
-  private async requireOrder(orderId: string): Promise<any> {
+  private async requireOrder(
+    orderId: string,
+    contactAgent = false
+  ): Promise<any> {
     const scope = await this.geo.require(PlatformPermissions.ORDERS_CROSS_BUSINESS);
     await this.geo.assertOrder(scope, orderId);
     const order = await this.ordersService.getOrderById(orderId);
     if (!order) {
       throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    if (contactAgent) {
+      return {
+        ...order,
+        assigned_agent:
+          await this.ordersService.getAgentContactForPlatformSupport(orderId),
+      };
     }
     return order;
   }
