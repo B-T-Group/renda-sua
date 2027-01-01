@@ -1,0 +1,64 @@
+table:
+  name: withdrawal_requests
+  schema: public
+object_relationships:
+  - name: account
+    using:
+      foreign_key_constraint_on: account_id
+  - name: user
+    using:
+      foreign_key_constraint_on: user_id
+  - name: approved_by_user
+    using:
+      foreign_key_constraint_on: approved_by_user_id
+  - name: paid_by_user
+    using:
+      foreign_key_constraint_on: paid_by_user_id
+  - name: rejected_by_user
+    using:
+      foreign_key_constraint_on: rejected_by_user_id
+select_permissions:
+  - role: agent
+    permission:
+      columns: &own_columns
+        - id
+        - account_id
+        - amount
+        - currency
+        - payout_method
+        - payout_details
+        - note
+        - status
+        - payment_reference
+        - rejection_reason
+        - approved_at
+        - paid_at
+        - rejected_at
+        - cancelled_at
+        - created_at
+        - updated_at
+      filter:
+        user_id:
+          _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: business
+    permission:
+      columns: *own_columns
+      filter:
+        user_id:
+          _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: client
+    permission:
+      columns: *own_columns
+      filter:
+        user_id:
+          _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: user
+    permission:
+      columns: *own_columns
+      filter:
+        user_id:
+          _eq: X-Hasura-User-Id
+      allow_aggregations: true

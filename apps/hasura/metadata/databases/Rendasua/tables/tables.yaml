@@ -280,3 +280,4 @@
 - "!include public_user_auth_identities.yaml"
 - "!include public_agent_cash_balances.yaml"
 - "!include public_agent_cash_ledger.yaml"
+- "!include public_withdrawal_requests.yaml"
