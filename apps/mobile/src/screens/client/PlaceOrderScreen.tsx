@@ -2118,6 +2118,7 @@ export default function PlaceOrderScreen() {
                 cashEligible={cashAtPickupEligible}
                 cashOnlyMarket={cashOnlyMarket}
                 hasActiveOnlineRail={hasActiveOnlineRail}
+                onlineMethod={preflightConfig?.checkout_method}
                 maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
                 currency={currency}
                 blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
@@ -2136,6 +2137,7 @@ export default function PlaceOrderScreen() {
                 maxOrderAmount={preflightConfig?.cash_at_delivery_max_order_amount}
                 currency={currency}
                 hasActiveOnlineRail={hasActiveOnlineRail}
+                onlineMethod={preflightConfig?.checkout_method}
               />
             ) : null}
 

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import type { CheckoutPaymentMethod } from '../../types/checkout';
 import { getCashAtDeliveryCapReason } from '../../utils/cashAtDelivery';
+import { getOnlinePaymentCopy, type OnlinePaymentMethod } from '../../utils/onlinePaymentCopy';
 
 export interface CashAtDeliveryOptionCardProps {
   value: CheckoutPaymentMethod;
@@ -13,6 +14,7 @@ export interface CashAtDeliveryOptionCardProps {
   maxOrderAmount?: number | null;
   currency?: string;
   hasActiveOnlineRail?: boolean;
+  onlineMethod?: OnlinePaymentMethod;
   disabled?: boolean;
 }
 
@@ -24,12 +26,14 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
   maxOrderAmount,
   currency = 'XAF',
   hasActiveOnlineRail = true,
+  onlineMethod,
   disabled = false,
 }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
 
   if (!eligible && !maxExceeded) return null;
+  const onlineCopy = getOnlinePaymentCopy(onlineMethod, t);
 
   const isCashSelected = value === 'cash_at_delivery' && eligible;
   const capReason =
@@ -59,12 +63,13 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
           />
           <View style={styles.cardBody}>
             <Text style={styles.cardTitle}>
-              {isFr ? 'Paiement en ligne' : 'Pay online'}
+              {onlineCopy?.label ?? (isFr ? 'Paiement en ligne' : 'Pay online')}
             </Text>
             <Text style={styles.cardSub}>
-              {isFr
-                ? 'Payez directement depuis l’application.'
-                : 'Pay directly in the app.'}
+              {onlineCopy?.description ??
+                (isFr
+                  ? 'Payez directement depuis l’application.'
+                  : 'Pay directly in the app.')}
             </Text>
           </View>
         </TouchableOpacity>

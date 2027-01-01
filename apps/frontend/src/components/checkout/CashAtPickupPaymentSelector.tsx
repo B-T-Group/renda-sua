@@ -21,6 +21,8 @@ import {
   formatCashPickupBlockerMessage,
 } from '../../utils/cashAtPickup';
 
+import { getOnlinePaymentCopy } from '../../utils/onlinePaymentCopy';
+
 export interface CashAtPickupPaymentSelectorProps {
   value: CheckoutPaymentMethodChoice;
   onChange: (next: CheckoutPaymentMethodChoice) => void;
@@ -53,6 +55,10 @@ export const CashAtPickupPaymentSelector: React.FC<
   onSwitchToPickup,
 }) => {
   const { t } = useTranslation();
+  const mobileMoneyCopy =
+    onlineMethod === 'MOBILE_MONEY'
+      ? getOnlinePaymentCopy(onlineMethod, t)
+      : null;
   const showOnlineOption = hasActiveOnlineRail && !cashOnlyMarket;
   const showCashOption = cashOnlyMarket || cashAtPickupEligible;
 
@@ -94,24 +100,26 @@ export const CashAtPickupPaymentSelector: React.FC<
               onChange={() => onChange('online')}
               disabled={disabled}
               inputProps={{
-                'aria-label': t(
-                  'checkout.cashAtPickup.onlineOptionLabel',
-                  'Online payment'
-                ),
+                'aria-label':
+                  mobileMoneyCopy?.label ??
+                  (onlineMethod === 'STRIPE'
+                    ? t('checkout.stripeMethod', 'Credit or Debit Card')
+                    : t(
+                        'checkout.cashAtPickup.onlineOptionLabel',
+                        'Online payment'
+                      )),
               }}
             />
             <CreditCard color={!isCashSelected ? 'primary' : 'action'} />
             <Box sx={{ flex: 1 }}>
               <Typography variant="body1" fontWeight={600}>
-                {onlineMethod === 'MOBILE_MONEY'
-                  ? t('checkout.mobileMoneyMethod', 'Mobile Money')
+                {mobileMoneyCopy
+                  ? mobileMoneyCopy.label
                   : t('checkout.stripeMethod', 'Credit or Debit Card')}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {t(
-                  'checkout.cashAtPickup.onlineOptionSub',
-                  'Pay now in the app'
-                )}
+                {mobileMoneyCopy?.description ??
+                  t('checkout.cashAtPickup.onlineOptionSub', 'Pay now in the app')}
               </Typography>
             </Box>
           </Card>
@@ -227,7 +235,12 @@ export const CashAtPickupPaymentSelector: React.FC<
                 size="small"
                 onClick={() => onChange('online')}
               >
-                {t('checkout.cashAtPickup.switchToOnline', 'Pay online')}
+                {onlineMethod === 'MOBILE_MONEY'
+                  ? t(
+                      'checkout.cashAtPickup.switchToMobileMoney',
+                      'Pay with Mobile Money'
+                    )
+                  : t('checkout.cashAtPickup.switchToOnline', 'Pay online')}
               </Button>
             ) : undefined
           }

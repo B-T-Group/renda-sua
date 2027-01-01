@@ -2080,7 +2080,7 @@ const CheckoutPage: React.FC = () => {
                     <Box sx={{ flex: 1 }}>
                       <Typography variant="body1" fontWeight={600}>
                         {checkoutPreflight.checkout_method === 'MOBILE_MONEY'
-                          ? t('checkout.mobileMoneyMethod', 'Mobile Money · Cameroon')
+                          ? t('checkout.cashAtPickup.mobileMoneyLabel', 'Mobile Money payment')
                           : t('checkout.stripeMethod', 'Credit or Debit Card')}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">

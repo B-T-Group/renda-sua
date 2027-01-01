@@ -6546,6 +6546,7 @@
         "saved": "Paramètre espèces au retrait enregistré",
         "saveFailed": "Impossible d’enregistrer les paramètres espèces au retrait.",
         "lockedSummary": "Espèces au retrait actif (0 % commission)",
+        "mobileMoneyOnSummary": "Paiement Mobile Money et espèces au retrait",
         "onSummary": "Paiement en ligne et espèces au retrait",
         "offSummary": "Paiement en ligne uniquement"
       },
@@ -11052,6 +11053,11 @@
     "useSavedPhone": "Utiliser {{phone}}",
     "merchantPaused": "Ce marchand n’accepte temporairement pas de commandes. Réessayez plus tard.",
     "cashAtPickup": {
+      "mobileMoneyLabel": "Paiement Mobile Money",
+      "mobileMoneyDesc": "Payez dans l’application avec Mobile Money",
+      "cardLabel": "Paiement par carte",
+      "cardDesc": "Payez dans l’application par carte",
+      "switchToMobileMoney": "Payer par Mobile Money",
       "onlineOptionLabel": "Paiement en ligne",
       "onlineOptionSub": "Payer maintenant dans l’application",
       "optionTitle": "Espèces au retrait",

@@ -12781,6 +12781,10 @@
   "cashAtPickup": {
     "checkout": {
       "title": "How would you like to pay?",
+      "mobileMoneyLabel": "Mobile Money payment",
+      "mobileMoneyDesc": "Pay in the app with Mobile Money",
+      "cardLabel": "Card payment",
+      "cardDesc": "Pay in the app with a card",
       "onlineLabel": "Online Payment",
       "onlineDesc": "Pay in-app with Mobile Money or card",
       "cashLabel": "Cash at Pickup",
