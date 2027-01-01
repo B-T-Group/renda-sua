@@ -13919,5 +13919,10 @@
     "allLocations": "Tous les points de vente et transferts",
     "ready": "Ce point de vente est prêt.",
     "manage": "Gérer les réglages du point de vente"
+  },
+  "menuTab": {
+    "footerTerms": "Conditions",
+    "footerPrivacy": "Confidentialité",
+    "modeLabel": "Mode : {{mode}}"
   }
 }

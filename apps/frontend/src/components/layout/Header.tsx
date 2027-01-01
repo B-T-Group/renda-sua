@@ -9,7 +9,6 @@ import {
     Menu,
     MoreVert,
     People,
-    Person,
     ShoppingCart,
     Storefront,
     SwapHoriz,
@@ -629,7 +628,19 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
         {isAuthenticated && (
           <>
             <ListItem sx={{ px: 2, py: 1 }}>
-              <Box sx={{ width: '100%' }}>
+              <Box
+                component={RouterLink}
+                to="/profile"
+                onClick={handleDrawerToggle}
+                aria-label={t('auth.profile', 'Profile')}
+                data-testid="drawer-profile-header"
+                sx={{
+                  display: 'block',
+                  width: '100%',
+                  textDecoration: 'none',
+                  color: 'inherit',
+                }}
+              >
                 <Box
                   sx={{
                     display: 'flex',
@@ -688,11 +699,11 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 >
                   {isDelegationContext
                     ? t('delegation.context.accountLabel', 'Location access')
-                    : userType === 'business'
-                      ? 'Business Account'
-                      : userType === 'client'
-                        ? 'Client Account'
-                        : 'User Account'}
+                    : userType
+                      ? t('menuTab.modeLabel', 'Mode: {{mode}}', {
+                          mode: personaLabel(userType),
+                        })
+                      : 'User Account'}
                 </Typography>
                 {/* User Balance for Mobile */}
                 {!isDelegationContext && (
@@ -718,19 +729,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
         {isAuthenticated && (
           <>
             <Divider sx={{ my: 2 }} />
-            <ListItem disablePadding>
-              <ListItemButton
-                component={RouterLink}
-                to="/profile"
-                onClick={handleDrawerToggle}
-                sx={{ borderRadius: 1, mx: 1 }}
-              >
-                <ListItemIcon>
-                  <Person />
-                </ListItemIcon>
-                <ListItemText primary={t('auth.profile', 'Profile')} />
-              </ListItemButton>
-            </ListItem>
             {userType === 'business' && profile?.business && (
               <ListItem disablePadding>
                 <ListItemButton
@@ -842,6 +840,37 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                 <ListItemText primary={t('auth.logout', 'Log out')} />
               </ListItemButton>
             </ListItem>
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                gap: 1,
+                px: 2,
+                py: 1,
+              }}
+            >
+              <Typography
+                component={RouterLink}
+                to="/terms"
+                onClick={handleDrawerToggle}
+                variant="body2"
+                color="text.secondary"
+              >
+                {t('menuTab.footerTerms', 'Terms')}
+              </Typography>
+              <Typography variant="body2" color="text.disabled">
+                ·
+              </Typography>
+              <Typography
+                component={RouterLink}
+                to="/privacy"
+                onClick={handleDrawerToggle}
+                variant="body2"
+                color="text.secondary"
+              >
+                {t('menuTab.footerPrivacy', 'Privacy')}
+              </Typography>
+            </Box>
           </>
         )}
       </List>
@@ -1118,11 +1147,20 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                     }}
                   >
                     <Box
+                      component={RouterLink}
+                      to="/profile"
+                      onClick={handleUserMenuClose}
+                      aria-label={t('auth.profile', 'Profile')}
+                      data-testid="account-menu-profile-header"
                       sx={{
+                        display: 'block',
                         px: 2,
                         py: 1.5,
                         borderBottom: 1,
                         borderColor: 'divider',
+                        textDecoration: 'none',
+                        color: 'inherit',
+                        '&:hover': { bgcolor: 'action.hover' },
                       }}
                     >
                       <Box
@@ -1173,11 +1211,11 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                       <Typography variant="caption" color="text.secondary">
                         {isDelegationContext
                           ? t('delegation.context.accountLabel', 'Location access')
-                          : userType === 'business'
-                            ? 'Business Account'
-                            : userType === 'client'
-                              ? 'Client Account'
-                              : 'User Account'}
+                          : userType
+                            ? t('menuTab.modeLabel', 'Mode: {{mode}}', {
+                                mode: personaLabel(userType),
+                              })
+                            : 'User Account'}
                       </Typography>
                       {userType === 'agent' && profile?.agent?.id && (
                         <Box sx={{ mt: 0.5 }}>
@@ -1196,18 +1234,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                         </Box>
                       )}
                     </Box>
-
-                    <MenuItem
-                      component={RouterLink}
-                      to="/profile"
-                      onClick={handleUserMenuClose}
-                      sx={{ py: 1.5 }}
-                    >
-                      <ListItemIcon>
-                        <Person fontSize="small" />
-                      </ListItemIcon>
-                      {t('auth.profile')}
-                    </MenuItem>
 
                     {userType === 'business' && profile?.business && (
                       <MenuItem
@@ -1247,7 +1273,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                       <ListItemIcon>
                         <Description fontSize="small" />
                       </ListItemIcon>
-                      Documents
+                      {t('common.documents', 'Documents')}
                     </MenuItem>
 
                     {hasAdminAccess ? (
@@ -1317,6 +1343,39 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
                       ))}
 
                     <Divider />
+
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        gap: 1,
+                        px: 2,
+                        py: 1,
+                      }}
+                    >
+                      <Typography
+                        component={RouterLink}
+                        to="/terms"
+                        onClick={handleUserMenuClose}
+                        variant="body2"
+                        color="text.secondary"
+                      >
+                        {t('menuTab.footerTerms', 'Terms')}
+                      </Typography>
+                      <Typography variant="body2" color="text.disabled">
+                        ·
+                      </Typography>
+                      <Typography
+                        component={RouterLink}
+                        to="/privacy"
+                        onClick={handleUserMenuClose}
+                        variant="body2"
+                        color="text.secondary"
+                      >
+                        {t('menuTab.footerPrivacy', 'Privacy')}
+                      </Typography>
+                    </Box>
+
 
                     <MenuItem
                       {...navLinkProps(marketingHref('/'))}

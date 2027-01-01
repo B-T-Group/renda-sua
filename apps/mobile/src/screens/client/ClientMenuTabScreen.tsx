@@ -1,31 +1,27 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Text } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import { useManualAppUpdateCheck } from '../../hooks/useManualAppUpdateCheck';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
-import Logo from '../../components/Logo';
-import { PersonaQuickSwitch } from '../../components/persona/PersonaQuickSwitch';
-import { MenuLanguageSwitcher } from '../../components/menu/MenuLanguageSwitcher';
+import { MenuModeRow } from '../../components/menu/MenuModeRow';
+import { MenuLanguageRow } from '../../components/menu/MenuLanguageRow';
+import { MenuQuickTiles } from '../../components/menu/MenuQuickTiles';
+import { MenuFooter } from '../../components/menu/MenuFooter';
 import { TabAwareSnackbar } from '../../components/feedback/TabAwareSnackbar';
 import { UserMenuRow } from '../../components/common/UserMenuRow';
 import { UserMenuSection } from '../../components/common/UserMenuSection';
 import { MyRatingMenuRow } from '../../components/rating/MyRatingMenuRow';
 import { UserProfileHeaderCard } from '../../components/common/UserProfileHeaderCard';
-import { AccountSettingsSection } from '../../components/auth/AccountSettingsSection';
 import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
 import { useLogoutAccountSheet } from '../../hooks/useLogoutAccountSheet';
-import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
-import { formatAppFooterLabel } from '../../utils/appVersion';
 import type { ClientAppNavScreen } from '../../navigation/ClientRootNavigator';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
-import { PERSONA_ACCENT } from '../../constants/personaTheme';
 
 const ROOT_STACK_SCREENS: ClientAppNavScreen[] = [
   'ClientAccounts',
@@ -48,7 +44,7 @@ const ROOT_STACK_SCREENS: ClientAppNavScreen[] = [
 
 function ClientMenuTabScreenBase() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
+  const { colors, spacing } = useTheme();
   const { auth } = useStore();
   const tabScrollBottomPad = useMainTabContentBottomPadding(40);
   const {
@@ -93,16 +89,6 @@ function ClientMenuTabScreenBase() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Persona identity header */}
-        <View style={styles.header}>
-          <Logo />
-          <Text
-            style={[styles.personaLabel, { color: PERSONA_ACCENT.client ?? colors.primary.main }]}
-          >
-            {t('persona.clientTitle', 'Client')}
-          </Text>
-        </View>
-
         {auth.user ? (
           <UserProfileHeaderCard
             displayName={agentDisplayName(auth.user)}
@@ -113,36 +99,43 @@ function ClientMenuTabScreenBase() {
           />
         ) : null}
 
-        <PersonaQuickSwitch />
+        <MenuQuickTiles
+          tiles={[
+            {
+              key: 'wallet',
+              icon: 'wallet-outline',
+              label: t('menuTab.walletSection', 'Wallet'),
+              onPress: () => goTo('ClientAccounts'),
+            },
+            {
+              key: 'favorites',
+              icon: 'heart-outline',
+              label: t('menuTab.tiles.favorites', 'Favorites'),
+              onPress: () => goTo('UserLikes'),
+            },
+            {
+              key: 'following',
+              icon: 'store-outline',
+              label: t('menuTab.tiles.following', 'Following'),
+              onPress: () => goTo('FollowingStores'),
+            },
+            {
+              key: 'messages',
+              icon: 'message-text-outline',
+              label: t('nav.messages', 'Messages'),
+              onPress: () => goTo('Messages'),
+            },
+          ]}
+        />
 
-        <UserMenuSection>
-          <MenuLanguageSwitcher />
-        </UserMenuSection>
+        <MenuModeRow />
 
-        <UserMenuSection title={t('menuTab.sections.account', 'Account')}>
-          <UserMenuRow
-            icon="account-outline"
-            label={t('nav.profile', 'Profile')}
-            subtitle={t('menuTab.profileSubtitle', 'Personal info and addresses')}
-            onPress={() => goTo('Profile')}
-          />
+        <UserMenuSection title={t('menuTab.sections.purchases', 'My purchases')}>
           <UserMenuRow
             icon="account-multiple-outline"
             label={t('nav.manageRecipients', 'Saved recipients')}
             subtitle={t('menuTab.recipientsSubtitle', 'Manage diaspora order recipients')}
             onPress={() => goTo('ManageRecipients')}
-          />
-          <UserMenuRow
-            icon="heart-outline"
-            label={t('items.likes.title', 'Your favorites')}
-            subtitle={t('items.likes.menuSubtitle', 'Items you saved')}
-            onPress={() => goTo('UserLikes')}
-          />
-          <UserMenuRow
-            icon="store-outline"
-            label={t('client.following.title', 'Following')}
-            subtitle={t('client.following.menuSubtitle', 'Stores you follow')}
-            onPress={() => goTo('FollowingStores')}
           />
           <UserMenuRow
             icon="hand-wave-outline"
@@ -162,13 +155,6 @@ function ClientMenuTabScreenBase() {
             )}
             onPress={() => goTo('ClientExportOrders')}
           />
-          <AccountSettingsSection />
-          <UserMenuRow
-            icon="file-document-multiple-outline"
-            label={t('nav.documents', 'Documents')}
-            subtitle={t('menuTab.documentsSubtitle', 'ID verification documents')}
-            onPress={() => goTo('Documents')}
-          />
           <MyRatingMenuRow persona="client" onPress={() => goTo('MyRatings')} />
         </UserMenuSection>
 
@@ -176,30 +162,16 @@ function ClientMenuTabScreenBase() {
           <UserMenuRow
             icon="wallet-outline"
             label={t('menuTab.accountsTitle', 'My wallet')}
-            subtitle={t('menuTab.accountsSubtitle', 'Top up and withdraw')}
+            subtitle={t(
+              'menuTab.walletHubSubtitle',
+              'Balance, store credits and cash advance'
+            )}
             onPress={() => goTo('ClientAccounts')}
-          />
-          <UserMenuRow
-            icon="ticket-percent-outline"
-            label={t('accounts.purchaseCredits.title', 'Store credits')}
-            subtitle={t(
-              'accounts.purchaseCredits.menuSubtitle',
-              'Credits that apply at checkout'
-            )}
-            onPress={() => goTo('UserPurchaseCredits')}
-          />
-          <UserMenuRow
-            icon="cash-fast"
-            label={t('accounts.cashAdvance.title', 'Cash advance')}
-            subtitle={t(
-              'accounts.cashAdvance.menuSubtitle',
-              'View limit and draw to wallet'
-            )}
-            onPress={() => goTo('UserPaymentPrograms')}
           />
         </UserMenuSection>
 
         <UserMenuSection title={t('menuTab.sections.settings', 'Settings')}>
+          <MenuLanguageRow />
           <UserMenuRow
             icon="bell-outline"
             label={t('notifications.preferences.title', 'Notification preferences')}
@@ -209,33 +181,20 @@ function ClientMenuTabScreenBase() {
             )}
             onPress={() => goTo('NotificationPreferences')}
           />
+          <UserMenuRow
+            icon="file-document-multiple-outline"
+            label={t('nav.documents', 'Documents')}
+            subtitle={t('menuTab.documentsSubtitle', 'ID verification documents')}
+            onPress={() => goTo('Documents')}
+          />
         </UserMenuSection>
 
-        <UserMenuSection title={t('menuTab.sections.support', 'Support')}>
-          <UserMenuRow
-            icon="message-text-outline"
-            label={t('nav.messages', 'Messages')}
-            subtitle={t('menuTab.messagesSubtitle', 'Message center')}
-            onPress={() => goTo('Messages')}
-          />
+        <UserMenuSection title={t('menuTab.sections.help', 'Help')}>
           <UserMenuRow
             icon="ticket-outline"
             label={t('nav.supportTickets', 'Support tickets')}
             subtitle={t('menuTab.supportTicketsSubtitle', 'Support and complaints')}
             onPress={() => goTo('SupportTickets')}
-          />
-        </UserMenuSection>
-
-        <UserMenuSection title={t('menuTab.sections.legal', 'Legal')}>
-          <UserMenuRow
-            icon="file-document-outline"
-            label={t('nav.terms', 'Terms of service')}
-            onPress={() => goTo('Terms')}
-          />
-          <UserMenuRow
-            icon="shield-lock-outline"
-            label={t('nav.privacy', 'Privacy Policy')}
-            onPress={() => goTo('Privacy')}
           />
           <UserMenuRow
             icon="help-circle-outline"
@@ -257,33 +216,12 @@ function ClientMenuTabScreenBase() {
           />
         </UserMenuSection>
 
-        {/* Logout */}
-        <Pressable
-          onPress={handleLogout}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.logoutBtn,
-            {
-              backgroundColor: colors.error.main + '0e',
-              borderColor: colors.error.main + '40',
-              ...swiftRadius.card,
-              marginBottom: spacing.xl,
-              opacity: pressed ? 0.85 : 1,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons name="logout" size={20} color={colors.error.main} />
-          <Text variant="bodyMedium" style={[styles.logoutLabel, { color: colors.error.main }]}>
-            {t('auth.logout', 'Log out')}
-          </Text>
-        </Pressable>
-
-        <View style={[styles.footer, { borderTopColor: colors.divider }]}>
-          <Text variant="bodySmall" style={[styles.footerText, { color: colors.text.disabled }]}>
-            {formatAppFooterLabel('Rendasua')}
-          </Text>
-          <MenuConnectedServer color={colors.text.disabled} />
-        </View>
+        <MenuFooter
+          productName="Rendasua"
+          onTerms={() => goTo('Terms')}
+          onPrivacy={() => goTo('Privacy')}
+          onLogout={handleLogout}
+        />
       </ScrollView>
 
       <TabAwareSnackbar visible={!!updateSnack} onDismiss={dismissUpdateSnack} duration={5000}>
@@ -307,28 +245,4 @@ export default observer(ClientMenuTabScreenBase);
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: {},
-  header: { alignItems: 'center', marginBottom: 20 },
-  personaLabel: {
-    marginTop: 6,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-  },
-  logoutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 14,
-    borderWidth: 1,
-    justifyContent: 'center',
-  },
-  logoutLabel: { fontWeight: '700' },
-  footer: {
-    paddingTop: 20,
-    paddingBottom: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-  },
-  footerText: { letterSpacing: 0.3 },
 });
