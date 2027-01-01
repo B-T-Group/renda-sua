@@ -233,4 +233,14 @@ describe('Cash at Delivery pickup through the real order loader', () => {
     const other = { message: 'Order not found' };
     expect(withCashAtDeliveryErrorCode(other)).toBe(other);
   });
+  it('includes the error code in failed batch pickup results', async () => {
+    const h = storedHarness({ merchant_cash_paid_at: null });
+    const res = await h.service.pickUpOrderBatch({ orderIds: ['order-cod-1'] } as any);
+    expect(res.results[0]).toMatchObject({
+      orderId: 'order-cod-1',
+      success: false,
+      code: 'MERCHANT_CASH_PAYMENT_REQUIRED',
+    });
+  });
+
 });

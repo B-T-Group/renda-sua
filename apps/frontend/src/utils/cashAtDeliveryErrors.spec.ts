@@ -1,4 +1,4 @@
-import { CASH_AT_DELIVERY_ERROR_MESSAGES, translateCashAtDeliveryError } from './cashAtDeliveryErrors';
+import { CASH_AT_DELIVERY_ERROR_MESSAGES, translateEmbeddedCashAtDeliveryErrors, translateCashAtDeliveryError } from './cashAtDeliveryErrors';
 import { translateCheckoutBlocker } from './checkoutBlockerText';
 
 describe('cash at delivery error translations', () => {
@@ -45,5 +45,31 @@ describe('cash at delivery error translations', () => {
     ]) {
       expect(translateCheckoutBlocker(code, (key) => key)).toBe('checkoutBlockers.' + code);
     }
+  });
+  it('translates cash errors embedded in claim availability and batch results', () => {
+    const claim = translateEmbeddedCashAtDeliveryErrors(
+      '/orders/o1/claim-availability',
+      { code: 'AGENT_CASH_OWED_LIMIT_EXCEEDED', owed_balance: 5000, currency: 'XAF', message: 'paused' },
+      'fr'
+    );
+    expect(claim.message).toContain('remettiez');
+    const batch = translateEmbeddedCashAtDeliveryErrors(
+      '/orders/batch/pick_up',
+      {
+        results: [
+          { orderId: 'a', success: false, code: 'MERCHANT_CASH_PAYMENT_REQUIRED', message: 'Confirm' },
+          { orderId: 'b', success: true, message: 'Picked up' },
+          { orderId: 'c', success: false, message: 'Other error' },
+        ],
+      },
+      'fr'
+    );
+    expect(batch.results.map((r) => r.message)).toEqual([
+      'Confirmez que vous avez payé le commerçant en espèces avant de récupérer cette commande.',
+      'Picked up',
+      'Other error',
+    ]);
+    const other = { code: 'MERCHANT_CASH_PAYMENT_REQUIRED', message: 'unchanged' };
+    expect(translateEmbeddedCashAtDeliveryErrors('/orders/o1', other, 'fr')).toBe(other);
   });
 });

@@ -1,5 +1,5 @@
 import i18n from 'i18next';
-import { translateCashAtDeliveryError } from '../utils/cashAtDeliveryErrors';
+import { translateCashAtDeliveryError, translateEmbeddedCashAtDeliveryErrors } from '../utils/cashAtDeliveryErrors';
 import { applyBuyerPrices } from '../utils/buyerPrices';
 import { dispatchPhoneNumberRequired } from '../utils/phoneNumberRequiredEvents';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
@@ -189,6 +189,11 @@ export const useApiClient = (): AxiosInstance => {
         }
         // Clients see the buyer price (see utils/buyerPrices.ts).
         applyBuyerPrices(response.data);
+        response.data = translateEmbeddedCashAtDeliveryErrors(
+          response.config?.url,
+          response.data,
+          i18n.language
+        );
         return response;
       },
       async (error: AxiosError) => {

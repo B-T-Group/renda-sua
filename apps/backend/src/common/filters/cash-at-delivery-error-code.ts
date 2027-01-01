@@ -8,6 +8,7 @@ const EXACT: Record<string, string> = {
   "Only internal delivery agents can complete Cash at Delivery orders": 'CASH_AT_DELIVERY_INTERNAL_AGENT_REQUIRED',
   "This action is only valid for Cash at Delivery orders": 'CASH_AT_DELIVERY_INVALID_ORDER',
   "Only agent users can confirm paying merchant cash": 'CASH_AT_DELIVERY_NOT_AUTHORIZED',
+  "Only agent users can view their cash ledger": 'CASH_AT_DELIVERY_NOT_AUTHORIZED',
   "Only the assigned agent can confirm merchant cash payment": 'CASH_AT_DELIVERY_NOT_AUTHORIZED',
   "Only business users can confirm cash receipt from the delivery agent": 'CASH_AT_DELIVERY_NOT_AUTHORIZED',
   "Only agent users can complete Cash at Delivery orders": 'CASH_AT_DELIVERY_NOT_AUTHORIZED',

@@ -134,3 +134,25 @@ export function translateCashAtDeliveryError(
   }
   return text;
 }
+
+/** Translates Cash at Delivery errors embedded in successful claim and batch responses. */
+export function translateEmbeddedCashAtDeliveryErrors<T>(endpoint: string | undefined, data: T, language: string | null | undefined): T {
+  if (!endpoint || !data || typeof data !== 'object') return data;
+  const path = endpoint.split('?')[0];
+  const body = data as Record<string, any>;
+  if (/\/orders\/[^/]+\/claim-availability$/.test(path)) {
+    const translated = translateCashAtDeliveryError(body, language);
+    return (translated ? { ...body, message: translated } : data) as T;
+  }
+  if (/\/orders\/batch\/[^/]+$/.test(path) && Array.isArray(body.results)) {
+    return {
+      ...body,
+      results: body.results.map((item: any) => {
+        if (!item || item.success !== false) return item;
+        const translated = translateCashAtDeliveryError(item, language);
+        return translated ? { ...item, message: translated } : item;
+      }),
+    } as T;
+  }
+  return data;
+}
