@@ -1947,7 +1947,12 @@
       "agentOrders": "Orders",
       "dashboard": "Home"
     },
-    "privacy": "Privacy Policy"
+    "privacy": "Privacy Policy",
+    "earnings": "Earnings",
+    "supportTickets": "Support tickets",
+    "messages": "Messages",
+    "documents": "Documents",
+    "faq": "FAQ"
   },
   "public": {
     "items": {
@@ -2198,7 +2203,9 @@
       "account": "Account",
       "support": "Support",
       "legal": "Legal",
-      "payments": "Payments"
+      "payments": "Payments",
+      "purchases": "My purchases",
+      "help": "Help"
     },
     "walletSection": "Wallet",
     "profile": "Profile",
@@ -2222,7 +2229,19 @@
     "updateUnavailableDisabled": "Updates are not enabled for this build.",
     "updateUpToDate": "You are on the latest version.",
     "updateReloading": "Update downloaded. Restarting…",
-    "updateCheckFailed": "Could not check for updates."
+    "updateCheckFailed": "Could not check for updates.",
+    "tiles": {
+      "favorites": "Favorites",
+      "following": "Following",
+      "catalog": "Catalog"
+    },
+    "walletHubSubtitle": "Balance, store credits and cash advance",
+    "modeLabel": "Mode: {{mode}}",
+    "modeChange": "Change",
+    "modeSheetTitle": "Mode and accounts",
+    "modeSheetEmpty": "You are using your only mode.",
+    "footerTerms": "Terms",
+    "footerPrivacy": "Privacy"
   },
   "documents": {
     "title": "My documents",
@@ -8870,7 +8889,9 @@
         "unhelpful": "Unhelpful staff",
         "overpriced": "Overpriced"
       }
-    }
+    },
+    "ratingCount": "{{count}} rating",
+    "ratingCount_plural": "{{count}} ratings"
   },
   "rentals": {
     "commission": {

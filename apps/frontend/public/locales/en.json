@@ -13944,6 +13944,11 @@
     "ready": "This location is ready.",
     "manage": "Manage location settings"
   },
+  "menuTab": {
+    "footerTerms": "Terms",
+    "footerPrivacy": "Privacy",
+    "modeLabel": "Mode: {{mode}}"
+  },
   "documentLibrary": {
     "title": "My documents",
     "subtitleBusiness": "Your identity documents, business papers, agreements and receipts.",

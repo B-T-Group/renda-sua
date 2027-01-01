@@ -1912,7 +1912,12 @@
       "agentOrders": "Commandes",
       "dashboard": "Accueil"
     },
-    "privacy": "Politique de confidentialité"
+    "privacy": "Politique de confidentialité",
+    "earnings": "Gains",
+    "supportTickets": "Tickets d’assistance",
+    "messages": "Messages",
+    "documents": "Documents",
+    "faq": "FAQ"
   },
   "public": {
     "items": {
@@ -2163,7 +2168,9 @@
       "account": "Compte",
       "support": "Assistance",
       "legal": "Mentions légales",
-      "payments": "Paiements"
+      "payments": "Paiements",
+      "purchases": "Mes achats",
+      "help": "Aide"
     },
     "walletSection": "Portefeuille",
     "profile": "Profil",
@@ -2187,7 +2194,19 @@
     "updateUnavailableDisabled": "Les mises à jour ne sont pas activées pour cette version.",
     "updateUpToDate": "Vous utilisez la dernière version.",
     "updateReloading": "Mise à jour téléchargée. Redémarrage…",
-    "updateCheckFailed": "Impossible de rechercher des mises à jour."
+    "updateCheckFailed": "Impossible de rechercher des mises à jour.",
+    "tiles": {
+      "favorites": "Favoris",
+      "following": "Suivis",
+      "catalog": "Catalogue"
+    },
+    "walletHubSubtitle": "Solde, crédits boutique et avance de fonds",
+    "modeLabel": "Mode : {{mode}}",
+    "modeChange": "Changer",
+    "modeSheetTitle": "Mode et comptes",
+    "modeSheetEmpty": "Vous utilisez votre seul mode.",
+    "footerTerms": "Conditions",
+    "footerPrivacy": "Confidentialité"
   },
   "documents": {
     "title": "Mes documents",
@@ -8835,7 +8854,9 @@
         "unhelpful": "Personnel peu serviable",
         "overpriced": "Trop cher"
       }
-    }
+    },
+    "ratingCount": "{{count}} évaluation",
+    "ratingCount_plural": "{{count}} évaluations"
   },
   "cancellation": {
     "preview": {
