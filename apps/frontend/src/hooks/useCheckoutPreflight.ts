@@ -73,6 +73,7 @@ export interface CheckoutPreflightGroup {
   eat_in_eligible?: boolean;
   may_delay_confirmation?: boolean;
   pay_after_merchant_confirm_eligible?: boolean;
+  pay_after_agent_assigned_eligible?: boolean;
   cash_at_pickup_eligible?: boolean;
   cash_at_pickup_active?: boolean;
   cash_at_delivery_eligible?: boolean;
@@ -143,6 +144,7 @@ export interface CheckoutPreflightResult {
   schedule_required?: boolean;
   /** True when every group is MoMo pay-after (cooked food or flagged location; no deposit). */
   pay_after_merchant_confirm_eligible?: boolean;
+  pay_after_agent_assigned_eligible?: boolean;
   /** False (or omitted) when MoMo pay-now + delivery is blocked in this market. */
   momo_pay_now_delivery_enabled?: boolean | null;
   requires_payment_phone?: boolean;

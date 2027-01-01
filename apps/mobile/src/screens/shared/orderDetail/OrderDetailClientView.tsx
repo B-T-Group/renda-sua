@@ -810,8 +810,10 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       }
       // Cooked-food MoMo after confirm: retry lives in the payment summary card.
       if (
-        order.pay_after_merchant_confirm === true &&
-        order.current_status === 'confirmed'
+        (order.pay_after_merchant_confirm === true &&
+          order.current_status === 'confirmed') ||
+        (order.pay_after_agent_assigned === true &&
+          order.current_status === 'assigned_to_agent')
       ) {
         scrollRef.current?.scrollTo({ y: paymentSectionY.current, animated: true });
         return;

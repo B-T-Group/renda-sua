@@ -8107,7 +8107,8 @@
     "cashExceptionWarning": "Use this only if the client cannot complete mobile payment at delivery. The business will need to reconcile this manually.",
     "cashExceptionNotes": "Notes (optional)",
     "cashExceptionRecorded": "Cash exception recorded. Business reconciliation required.",
-    "cashExceptionFailed": "Failed to record cash exception"
+    "cashExceptionFailed": "Failed to record cash exception",
+    "waitingForClientPayment": "Waiting for client payment"
   },
   "orderHistory": {
     "changedBy": "Changed by",
@@ -8210,7 +8211,7 @@
       "bannerBody": "Switch to store pickup (fee waived) or cancel the order.",
       "switchToPickup": "Switch to store pickup (fee waived)",
       "switchedSuccess": "Switched to store pickup. The delivery fee has been waived.",
-      "messagePlain": "We couldn't find a nearby courier for order #{{orderNumber}}. Check your order for options."
+      "messagePlain": "Your order {{orderNumber}} is ready! Unfortunately, we couldn't find an available delivery agent in your area. You can choose to pick up your order directly from the store instead."
     },
     "trackYourOrder": {
       "cta": "Track your order",
@@ -9375,7 +9376,10 @@
       "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
       "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you’ve been served.",
       "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
-      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request."
+      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request.",
+      "assignedPayAfterClient": "A delivery agent accepted your order. Complete your Mobile Money payment to start delivery.",
+      "assignedWaitClientPayAgent": "Waiting for the client to complete Mobile Money payment before pickup.",
+      "assignedWaitClientPayBusiness": "A delivery agent is assigned. Waiting for the client to complete payment before pickup."
     },
     "pickupSla": {
       "pausedTitle": "Pickup monitoring paused",

@@ -76,6 +76,8 @@ export interface CreatedOrder {
   deposit_mobile_payment_transaction_id?: string | null;
   /** Resolved by the create call (authoritative; the preflight may be stale). */
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
+  payment_requested_at?: string | null;
 }
 
 export interface CreateOrderResponse {

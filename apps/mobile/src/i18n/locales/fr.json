@@ -1461,7 +1461,7 @@
     "package": "Colis",
     "noAgent": {
       "title": "Aucun livreur n’a été trouvé à proximité",
-      "description": "La commande #{{orderNumber}} est prête, mais aucun livreur ne l’a encore récupérée. Vous pouvez passer au retrait en magasin (frais de livraison annulés) ou annuler la commande.",
+      "description": "Votre commande {{orderNumber}} est prête ! Malheureusement, nous n’avons trouvé aucun livreur disponible dans votre zone. Vous pouvez choisir de retirer votre commande directement en magasin.",
       "bannerTitle": "Aucun livreur n’a été trouvé à proximité",
       "bannerBody": "Passez au retrait en magasin (frais annulés) ou annulez la commande.",
       "viewOptions": "Voir les options",
@@ -1685,7 +1685,10 @@
       "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée.",
       "prepareEatInBusiness": "Marquez la commande prête quand le repas est prêt à servir.",
       "readyEatInCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas servi.",
-      "readyEatInPayClient": "Votre repas est prêt. Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money."
+      "readyEatInPayClient": "Votre repas est prêt. Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money.",
+      "assignedPayAfterClient": "Un livreur a accepté votre commande. Effectuez votre paiement Mobile Money pour lancer la livraison.",
+      "assignedWaitClientPayAgent": "En attente du paiement Mobile Money du client avant la récupération.",
+      "assignedWaitClientPayBusiness": "Un livreur est assigné. En attente du paiement du client avant la récupération."
     },
     "busy": {
       "banner": "Le commerçant a une demande plus élevée que d’habitude. Préparation estimée : {{minutes}} minutes.",
@@ -8065,7 +8068,8 @@
         "reportPickupTitle": "Signaler un problème ?",
         "reportPickupMessage": "Cela libère la commande pour un autre livreur. Votre caution sera libérée sans pénalité de fiabilité.",
         "reportPickupConfirm": "Libérer la commande",
-        "reportPickupError": "Impossible de libérer cette commande."
+        "reportPickupError": "Impossible de libérer cette commande.",
+        "waitingForClientPaymentBanner": "En attente du paiement du client — Vous pourrez récupérer cette commande dès que le paiement sera confirmé."
       },
       "payAtDelivery": {
         "requestPayment": "Demander le paiement",

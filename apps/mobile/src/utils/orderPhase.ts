@@ -62,6 +62,7 @@ export interface OrderPhaseInput {
   reconciliationStatus?: string | null;
   isCookedFoodPickup?: boolean | null;
   payAfterMerchantConfirm?: boolean | null;
+  payAfterAgentAssigned?: boolean | null;
   /** Pay-after order that is NOT cooked food (flagged-location goods): use "store" wording. */
   payAfterStoreWording?: boolean | null;
   /** GET /delivery-confirmation. Doorstep PIN only when true. */
@@ -134,7 +135,7 @@ function awaitingConfirmNextStepKey(role: OrderPhaseRole): string {
 function isPinEligible(input: OrderPhaseInput): boolean {
   if (!isPickup(input) && input.usesLegacyPin !== true) return false;
   // Pay-after MoMo delivery is prepaid once paid; PIN like pay_now.
-  if (input.payAfterMerchantConfirm === true && !isPickup(input)) {
+  if ((input.payAfterMerchantConfirm === true || input.payAfterAgentAssigned === true) && !isPickup(input)) {
     return true;
   }
   if (input.paymentTiming === 'pay_at_delivery') return false;
@@ -168,6 +169,12 @@ export function isPayAtPickupPending(input: OrderPhaseInput): boolean {
 
 function isCookedFoodPickup(input: OrderPhaseInput): boolean {
   return input.isCookedFoodPickup === true;
+}
+
+function isPayAfterAgentAssignedAwaitingPayment(input: OrderPhaseInput): boolean {
+  if (input.payAfterAgentAssigned !== true) return false;
+  const payment = input.paymentStatus;
+  return payment !== 'paid' && payment !== 'authorized';
 }
 
 function isCookedFoodAwaitingPayment(input: OrderPhaseInput): boolean {
@@ -296,6 +303,11 @@ function nextStepKeyFor(
     if (s === 'out_for_delivery') return ofdNextStepKey(role, input);
     if (s === 'awaiting_client_confirmation' || s === 'pending_auto_complete') {
       return awaitingConfirmNextStepKey(role);
+    }
+    if (s === 'assigned_to_agent' && isPayAfterAgentAssignedAwaitingPayment(input)) {
+      if (role === 'client') return 'orders.nextStep.assignedPayAfterClient';
+      if (role === 'agent') return 'orders.nextStep.assignedWaitClientPayAgent';
+      return 'orders.nextStep.assignedWaitClientPayBusiness';
     }
     if (role === 'agent') {
       if (s === 'assigned_to_agent') return 'orders.nextStep.pickUpAgent';
@@ -441,6 +453,7 @@ function standardPrimaryAction(
   if (role === 'client') {
     if (phase === 'pay') return 'pay';
     if (isCookedFoodAwaitingPayment(input)) return 'pay';
+    if (s === 'assigned_to_agent' && isPayAfterAgentAssignedAwaitingPayment(input)) return 'pay';
     if (phase === 'ready' && pickup && isPayAtPickupPending(input)) {
       return 'complete';
     }
@@ -486,7 +499,10 @@ function standardPrimaryAction(
   }
 
   if (s === 'ready_for_pickup' && !pickup) return 'claim';
-  if (s === 'assigned_to_agent') return 'pick_up';
+  if (s === 'assigned_to_agent') {
+    if (isPayAfterAgentAssignedAwaitingPayment(input)) return 'none';
+    return 'pick_up';
+  }
   if (s === 'picked_up' || s === 'in_transit') return 'out_for_delivery';
   if (s === 'out_for_delivery') return 'complete_delivery';
   return 'none';
@@ -707,6 +723,7 @@ export type OrderPhaseSource = CookedFoodOrderLike & {
   reconciliation_status?: string | null;
   is_cooked_food_pickup?: boolean | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
   uses_legacy_pin?: boolean | null;
 };
 
@@ -727,6 +744,7 @@ export function orderToPhaseInput(
     reconciliationStatus: order.reconciliation_status,
     isCookedFoodPickup,
     payAfterMerchantConfirm: order.pay_after_merchant_confirm,
+    payAfterAgentAssigned: order.pay_after_agent_assigned,
     payAfterStoreWording:
       order.pay_after_merchant_confirm === true && !isCookedFoodOrderSnapshot(order),
     usesLegacyPin: extras?.usesLegacyPin ?? order.uses_legacy_pin,

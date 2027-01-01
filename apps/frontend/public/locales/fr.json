@@ -7779,7 +7779,8 @@
     "cashExceptionNotes": "Notes (facultatif)",
     "cashExceptionRecorded": "Exception espèces enregistrée. Rapprochement côté commerce requis.",
     "cashExceptionFailed": "Impossible d’enregistrer l’exception espèces",
-    "switchToPickupFailed": "Impossible de passer au retrait en magasin."
+    "switchToPickupFailed": "Impossible de passer au retrait en magasin.",
+    "waitingForClientPayment": "En attente du paiement du client"
   },
   "orderHistory": {
     "changedBy": "Modifié par",
@@ -7882,7 +7883,7 @@
       "bannerBody": "Passez au retrait en magasin (frais annulés) ou annulez la commande.",
       "switchToPickup": "Passer au retrait en magasin (frais annulés)",
       "switchedSuccess": "Passé au retrait en magasin. Les frais de livraison ont été annulés.",
-      "messagePlain": "Aucun livreur n’a été trouvé à proximité pour la commande #{{orderNumber}}. Consultez votre commande pour voir les options."
+      "messagePlain": "Votre commande {{orderNumber}} est prête ! Malheureusement, nous n’avons trouvé aucun livreur disponible dans votre zone. Vous pouvez choisir de retirer votre commande directement en magasin."
     },
     "trackYourOrder": {
       "cta": "Suivre ma commande",
@@ -9044,7 +9045,10 @@
       "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée.",
       "readyEatInCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas servi.",
       "prepareEatInBusiness": "Marquez la commande prête quand le repas est prêt à servir.",
-      "readyEatInPayClient": "Votre repas est prêt. Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money."
+      "readyEatInPayClient": "Votre repas est prêt. Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money.",
+      "assignedPayAfterClient": "Un livreur a accepté votre commande. Effectuez votre paiement Mobile Money pour lancer la livraison.",
+      "assignedWaitClientPayAgent": "En attente du paiement Mobile Money du client avant la récupération.",
+      "assignedWaitClientPayBusiness": "Un livreur est assigné. En attente du paiement du client avant la récupération."
     },
     "pickupSla": {
       "pausedTitle": "Suivi de collecte en pause",

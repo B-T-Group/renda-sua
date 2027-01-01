@@ -36,6 +36,9 @@ interface Props {
     reconciliation_status?: string | null;
     is_cooked_food_pickup?: boolean | null;
     pay_after_merchant_confirm?: boolean | null;
+    pay_after_agent_assigned?: boolean | null;
+    payment_requested_at?: string | null;
+    assigned_at?: string | null;
     order_items?: Array<{
       is_cooked_food?: boolean | null;
       item?: { is_cooked_food?: boolean | null } | null;

@@ -135,6 +135,8 @@ export interface Order {
   /** Eat-in: when the customer tapped "I'm here" (null until then, or after Undo). */
   client_arrived_at?: string | null;
   pay_after_merchant_confirm?: boolean | null;
+  pay_after_agent_assigned?: boolean | null;
+  payment_requested_at?: string | null;
   client_ready_nudge_sent_at?: string | null;
   estimated_delivery_time?: string;
   actual_delivery_time?: string;
@@ -241,6 +243,7 @@ export interface OrderActionResponse {
   order?: Order;
   message: string;
   pay_after_merchant_confirm?: boolean;
+  pay_after_agent_assigned?: boolean;
   ready_in_minutes?: number;
 }
 

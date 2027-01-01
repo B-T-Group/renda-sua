@@ -181,6 +181,7 @@ export interface CheckoutGroup {
   schedule_allowed?: boolean;
   /** True when pay-after applies on MoMo (cooked food or flagged location) — no deposit. */
   pay_after_merchant_confirm_eligible?: boolean;
+  pay_after_agent_assigned_eligible?: boolean;
   /** True when every line is cooked food (kitchen wording); false for flagged-location goods. */
   all_cooked_food?: boolean;
   /** True when Cash at Pickup is eligible for this seller group. */
@@ -293,6 +294,7 @@ export interface ResolvedCheckoutConfig {
   schedule_allowed?: boolean;
   /** True when every group is cooked-food MoMo pay-after (no deposit). */
   pay_after_merchant_confirm_eligible?: boolean;
+  pay_after_agent_assigned_eligible?: boolean;
   /** Diaspora checkout context (when cross-border or someone-else receiving). */
   diaspora?: CheckoutDiaspora | null;
   /** True when MoMo pay-now for delivery is enabled (default false; hide full pay-now). */

@@ -40,6 +40,7 @@ import type { DeliveryProofPhotoInput } from '../../types/deliveryConfirmation';
 import MarkDeliveryAsFailedDialog from '../dialogs/MarkDeliveryAsFailedDialog';
 import RequestPayAtDeliveryPaymentDialog from '../dialogs/RequestPayAtDeliveryPaymentDialog';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
+import { isUnpaidPayAfterAgentAssignedOrder } from '../../utils/payAfterConfirm';
 import { useApiClient } from '../../hooks/useApiClient';
 import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
 import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
@@ -721,12 +722,16 @@ const AgentActions: React.FC<AgentActionsProps> = ({
         });
         break;
 
-      case 'assigned_to_agent':
+      case 'assigned_to_agent': {
+        const waitingForClientPay = isUnpaidPayAfterAgentAssignedOrder(order);
         actions.push({
-          label: t('orderActions.pickUp', 'Pick Up'),
+          label: waitingForClientPay
+            ? t('orderActions.waitingForClientPayment', 'Waiting for client payment')
+            : t('orderActions.pickUp', 'Pick Up'),
           action: handlePickUp,
           color: 'success' as const,
           icon: <CheckCircle />,
+          disabled: waitingForClientPay,
         });
         actions.push({
           label: t('orderActions.dropOrder', 'Drop Order'),
@@ -735,6 +740,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
           icon: <Cancel />,
         });
         break;
+      }
 
       case 'picked_up':
         // Only show "Mark as In Transit" if feature flag is enabled

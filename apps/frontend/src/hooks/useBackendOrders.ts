@@ -101,6 +101,7 @@ export interface OrderStatusChangeResponse {
   message: string;
   holdAmount?: number; // For agent operations
   pay_after_merchant_confirm?: boolean;
+  pay_after_agent_assigned?: boolean;
   ready_in_minutes?: number;
 }
 
