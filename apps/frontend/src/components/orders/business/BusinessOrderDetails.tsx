@@ -126,16 +126,20 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
             contact={vm.customer}
           />
         </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <ContactCard
-            title={t('orders.business.actions.contactAgent', 'Contact agent')}
-            contact={vm.assignedAgent}
-            emptyLabel={t(
-              'orders.business.noAgentAssigned',
-              'No agent assigned yet'
-            )}
-          />
-        </Grid>
+        {!order.assigned_agent_id &&
+        order.fulfillment_method === 'delivery' &&
+        ['pending_payment', 'pending', 'confirmed', 'preparing', 'ready_for_pickup'].includes(order.current_status) ? (
+          <Grid size={{ xs: 12, md: 6 }}>
+            <ContactCard
+              title={t('orders.business.actions.contactAgent', 'Contact agent')}
+              contact={null}
+              emptyLabel={t(
+                'orders.business.noAgentAssigned',
+                'No agent assigned yet'
+              )}
+            />
+          </Grid>
+        ) : null}
       </Grid>
 
       {vm.notes ? (

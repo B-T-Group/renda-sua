@@ -54,6 +54,8 @@ import BusinessOrderActions from '../orders/business/BusinessOrderActions';
 import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
+import { AssignedAgentCard } from '../orders/AssignedAgentCard';
+import { visibleAgentCard } from '../../utils/assignedAgentCard';
 import { OrderTableSection } from '../orders/OrderTableSection';
 import { OrderArrivalSection } from '../orders/OrderArrivalSection';
 import { OrderJourneyTimeline } from '../orders/OrderJourneyTimeline';
@@ -600,7 +602,20 @@ const ManageOrderPageContent: React.FC = () => {
             </Typography>
           </Box>
 
-          {(persona === 'client' ||
+          {(persona === 'client' || persona === 'business') && visibleAgentCard(order) ? (
+            <AssignedAgentCard
+              order={order}
+              viewer={persona}
+              onMessage={canSeeMessages ? () => navigate(messagesPath) : undefined}
+            >
+              <OrderPhaseBanner
+                order={order}
+                role={persona}
+                action={phaseBannerAction}
+                embedded
+              />
+            </AssignedAgentCard>
+          ) : (persona === 'client' ||
             persona === 'business' ||
             persona === 'agent') && (
             <OrderPhaseBanner
