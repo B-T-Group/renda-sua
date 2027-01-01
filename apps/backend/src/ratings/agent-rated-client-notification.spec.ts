@@ -179,7 +179,6 @@ describe('agent rating notifies the client', () => {
 
     const replay = {
       recipientUserId: 'user-client',
-      raterUserId: 'user-agent',
       ratingId: 'rating-1',
       orderId: 'order-1',
       orderNumber: '30141783',
@@ -192,6 +191,36 @@ describe('agent rating notifies the client', () => {
     expect(t.messages.size).toBe(1);
     expect(t.notifications.sendPushNotificationByUserId).toHaveBeenCalledTimes(
       1
+    );
+  });
+
+  it('notifies the client even when the same account is the delivery agent', async () => {
+    const t = setup({ language: 'fr' });
+    t.env.profile = { ...t.agent, client: { id: 'client-1' } };
+    const original = t.hasura.executeQuery.getMockImplementation();
+    if (!original) throw new Error('Missing mock');
+    t.hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('AgentRatedClientRecipient')) {
+        return {
+          clients_by_pk: {
+            user_id: 'user-agent',
+            user: { preferred_language: 'fr' },
+          },
+        };
+      }
+      return original(query);
+    });
+    await t.ratings.createRating(dto, 'user-agent');
+    await flush();
+    expect([...t.messages.values()]).toEqual([
+      expect.objectContaining({
+        user_id: 'user-agent',
+        message_type: 'AGENT_RATED_CLIENT',
+      }),
+    ]);
+    expect(t.notifications.sendPushNotificationByUserId).toHaveBeenCalledTimes(1);
+    expect(t.notifications.sendPushNotificationByUserId.mock.calls[0][0]).toBe(
+      'user-agent'
     );
   });
 
