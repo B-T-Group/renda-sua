@@ -194,7 +194,7 @@ describe.each(['PlaceOrderScreen', 'CartCheckoutScreen'])(
     };
     const submitCall = declaration('onSubmit') as ts.CallExpression;
     const submitFunction = submitCall
-      .arguments[0] as ts.ArrowFunctionExpression;
+      .arguments[0] as ts.ArrowFunction;
     const submitBody = submitFunction.body as ts.Block;
 
     // Run the screen's real code up to the order-creation request.

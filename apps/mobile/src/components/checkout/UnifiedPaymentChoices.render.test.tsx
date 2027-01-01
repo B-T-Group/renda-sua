@@ -237,6 +237,7 @@ describe('unified Mobile Money payment choices', () => {
     async ({ hide }) => {
       await mount(
         <PlaceOrderSummaryCard
+          discountError={null}
           thumb={null}
           itemName="Rice"
           storeName="Store"
