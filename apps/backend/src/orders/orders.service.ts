@@ -9313,6 +9313,18 @@ export class OrdersService {
     );
     if (replayed) {
       const fresh = await this.getOrderDetails(request.orderId);
+      const current = fresh ?? order;
+      if (
+        !isCashAtDeliveryOrder(current) ||
+        !(current as any).merchant_cash_paid_at
+      ) {
+        // A concurrent duplicate already marked this delivery as failed.
+        return {
+          success: true,
+          order: current,
+          message: 'Delivery marked as failed',
+        };
+      }
       return this.retryCashDeliveryRefusalReimbursement(
         fresh ?? order,
         agent,

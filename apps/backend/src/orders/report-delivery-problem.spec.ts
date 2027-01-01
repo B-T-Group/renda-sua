@@ -192,6 +192,19 @@ describe('Agent reports a failed delivery', () => {
     expect(h.wallet.size).toBe(1);
   });
 
+  it('treats a concurrent duplicate on a prepaid order as success', async () => {
+    const h = harness({
+      payment_method: 'mobile_money',
+      payment_status: 'paid',
+      merchant_cash_paid_at: null,
+    });
+    const results = await Promise.all([h.fail(), h.fail()]);
+    expect(results.every((r) => r.success)).toBe(true);
+    expect(results.every((r) => r.reimbursement === undefined)).toBe(true);
+    expect(h.failures).toHaveLength(1);
+    expect(h.wallet.size).toBe(0);
+  });
+
   it('keeps prepaid failed deliveries free of cash reimbursement', async () => {
     const h = harness({
       payment_method: 'mobile_money',
