@@ -21,7 +21,6 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Button,
-  SegmentedButtons,
   Snackbar,
   Text,
   TextInput,
@@ -74,6 +73,10 @@ import { PayerChargeSummary } from '../../components/checkout/PayerChargeSummary
 import { CheckoutChoiceSummary } from '../../components/checkout/CheckoutChoiceSummary';
 import { CashAtPickupSelectorCard } from '../../components/checkout/CashAtPickupSelectorCard';
 import { CashAtDeliveryOptionCard } from '../../components/checkout/CashAtDeliveryOptionCard';
+import {
+  checkoutSubmitLabel,
+  resolveMobileMoneyDeliveryChoice,
+} from '../../utils/checkoutPaymentChoices';
 import type { CheckoutPaymentMethod } from '../../types/checkout';
 import {
   getCashAtPickupBlockerCopy,
@@ -829,7 +832,10 @@ export default observer(function CartCheckoutScreen() {
     if (serviceFee > 0) {
       lines.push({
         label: t('checkout.serviceFee', 'Service fee'),
-        hint: t('checkout.serviceFeeHint', 'Helps us run secure checkout'),
+        hint:
+          cashAtPickupActive || cashAtDeliveryActive
+            ? undefined
+            : t('checkout.serviceFeeHint', 'Helps us run secure checkout'),
         value: formatCatalogMoney(serviceFee, currency),
         tone: 'secondary',
       });
@@ -901,6 +907,8 @@ export default observer(function CartCheckoutScreen() {
     fulfillmentConfirmed,
     grandTotal,
     preflightConfig?.purchase_credits?.total,
+    cashAtPickupActive,
+    cashAtDeliveryActive,
     serviceFee,
     preflightConfig?.tax_notice,
     subtotal,
@@ -1446,7 +1454,7 @@ export default observer(function CartCheckoutScreen() {
           params: {
             orderNumbers: outcome.orderNumbers,
             orderIds: outcome.orderIds,
-            paymentTiming: payTiming,
+            paymentTiming: cashAtDeliveryActive ? 'pay_at_delivery' : cashAtPickupActive ? 'pay_at_pickup' : payTiming,
             paymentCompleted,
             cardAuthorized,
             fulfillment,
@@ -1474,6 +1482,8 @@ export default observer(function CartCheckoutScreen() {
     meUser?.phone_number,
     navigation,
     payTiming,
+    cashAtDeliveryActive,
+    cashAtPickupActive,
     placeCartOrders,
     preflightConfig,
     singleBusiness,
@@ -1834,6 +1844,7 @@ export default observer(function CartCheckoutScreen() {
                 cashOnlyMarket={cashOnlyMarket}
                 hasActiveOnlineRail={hasActiveOnlineRail}
                 onlineMethod={preflightConfig?.checkout_method}
+                mobileMoneyAtPickup={payTiming === 'pay_at_pickup' && !isCookedFoodMoMoPayAfter}
                 maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
                 currency={preflightConfig?.groups?.[0]?.currency}
                 blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
@@ -1843,7 +1854,12 @@ export default observer(function CartCheckoutScreen() {
             {fulfillmentConfirmed &&
             fulfillment === 'delivery' &&
             !isDiaspora &&
-            (cashAtDeliveryEligible || cashAtDeliveryMaxExceeded) ? (
+            (cashAtDeliveryEligible ||
+              cashAtDeliveryMaxExceeded ||
+              (preflightConfig?.checkout_method === 'MOBILE_MONEY' &&
+                payAtDeliveryAllowed &&
+                momoPayNowDeliveryEnabled &&
+                !isCookedFoodMoMoPayAfter)) ? (
               <CashAtDeliveryOptionCard
                 value={cashAtDeliveryActive ? 'cash_at_delivery' : selectedPaymentMethod}
                 onChange={setSelectedPaymentMethod}
@@ -1853,6 +1869,16 @@ export default observer(function CartCheckoutScreen() {
                 currency={currency}
                 hasActiveOnlineRail={hasActiveOnlineRail}
                 onlineMethod={preflightConfig?.checkout_method}
+                mobileMoneyChoice={resolveMobileMoneyDeliveryChoice({
+                  checkoutMethod: preflightConfig?.checkout_method,
+                  isDiaspora,
+                  payTiming,
+                  payAtDeliveryAllowed,
+                  payNowEnabled: momoPayNowDeliveryEnabled,
+                  payAfterConfirm: isCookedFoodMoMoPayAfter,
+                  hasDeposit: depositAmount != null && depositAmount > 0,
+                })}
+                onSelectMobileMoneyTiming={setPayTiming}
               />
             ) : null}
 
@@ -1912,26 +1938,6 @@ export default observer(function CartCheckoutScreen() {
               </View>
             ) : null}
 
-            {fulfillmentConfirmed &&
-            fulfillment === 'delivery' &&
-            payAtDeliveryAllowed &&
-            !isDiaspora &&
-            momoPayNowDeliveryEnabled &&
-            !isCookedFoodMoMoPayAfter ? (
-              <View style={[styles.block, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md }]}>
-                <Text variant="titleSmall" style={{ marginBottom: spacing.sm }}>
-                  {t('client.placeOrder.paymentTiming', 'Payment')}
-                </Text>
-                <SegmentedButtons
-                  value={payTiming === 'pay_at_delivery' ? 'pad' : 'now'}
-                  onValueChange={(v) => setPayTiming(v === 'pad' ? 'pay_at_delivery' : 'pay_now')}
-                  buttons={[
-                    { value: 'now', label: t('client.placeOrder.payNow', 'Pay now') },
-                    { value: 'pad', label: t('client.placeOrder.payAtDelivery', 'Pay at delivery') },
-                  ]}
-                />
-              </View>
-            ) : null}
 
             {fulfillmentConfirmed && isDiaspora && diasporaContext?.payer_charge_estimate ? (
               <View style={[styles.block, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md }]}>
@@ -2127,17 +2133,19 @@ export default observer(function CartCheckoutScreen() {
           />
         ) : (
           <CheckoutStickyActionBar
-            label={
-              resolvedIsStripeRail
-                ? t('checkout.payNow', 'Pay now')
-                : depositAmount != null && depositAmount > 0
+            label={checkoutSubmitLabel({
+              t,
+              isStripeRail: resolvedIsStripeRail,
+              isCash: cashAtPickupActive || cashAtDeliveryActive,
+              payTiming,
+              payAfterConfirm: isCookedFoodMoMoPayAfter,
+              depositLabel:
+                depositAmount != null && depositAmount > 0
                   ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
                       amount: formatMoney(depositAmount, currency),
                     })
-                  : isCookedFoodMoMoPayAfter
-                    ? t('client.placeOrder.submit', 'Place order')
-                    : t('checkout.payWithMoMo', 'Pay with MoMo')
-            }
+                  : null,
+            })}
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
             totalLabel={stickyTotalLabel}
             onPress={() => { if (!submitting) void onSubmit(); }}

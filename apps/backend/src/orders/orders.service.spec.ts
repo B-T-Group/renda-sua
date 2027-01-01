@@ -2668,6 +2668,9 @@ describe('OrdersService', () => {
      */
     async function place(opts: {
       cashDelivery?: {
+        noPhone?: boolean;
+        locationPayAtConfirm?: boolean;
+        balance?: number;
         method?: 'cash_at_delivery' | 'cash_at_pickup' | 'online';
         timing?: 'pay_at_delivery' | 'pay_at_pickup' | 'pay_now';
         pickup?: boolean;
@@ -2809,7 +2812,14 @@ describe('OrdersService', () => {
           loose.paymentRoutingService.resolveTrustedPayerCountry.mockResolvedValue('CM');
           loose.paymentMethodFeeConfigService = { computeCollectionFee: jest.fn().mockResolvedValue(null) };
           loose.agentCashLedgerService = { getMaxOrderAmount: jest.fn().mockResolvedValue(25000) };
-          jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue('+237670000000');
+          jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue(c.noPhone ? '' : '+237670000000');
+          if (c.locationPayAtConfirm) {
+            Object.assign(inv.business_location, { pay_at_confirm: true });
+            jest.spyOn(loose, 'isPayAfterLocationFlagEnabled').mockResolvedValue(true);
+          }
+          if (c.balance != null) {
+            hasuraSystemService.getAccount.mockResolvedValue({ id: 'acc-ded', available_balance: c.balance } as never);
+          }
         }
       }
       const isEnabled = jest.fn(async (country?: string | null) => opts.flag && country === 'CM');
@@ -2871,6 +2881,15 @@ describe('OrdersService', () => {
       });
       let error: unknown = null;
       let created: unknown = null;
+      const originalPayments = loose.mobilePaymentsService;
+      const mobileInit = jest.fn().mockResolvedValue({ success: false, message: 'unexpected' });
+      if (opts.cashDelivery?.mobileMoney) {
+        loose.mobilePaymentsService = {
+          ...loose.mobilePaymentsService,
+          getProviderForCountry: (...args: unknown[]) => originalPayments?.getProviderForCountry?.(...args),
+          initiatePayment: mobileInit,
+        };
+      }
       try {
         if (opts.cashDelivery) {
           const c = opts.cashDelivery;
@@ -2902,6 +2921,7 @@ describe('OrdersService', () => {
       if (error === STOP) error = null;
       return {
         insertVars: insertVars as Record<string, unknown> | null,
+        mobilePaymentInitiate: opts.cashDelivery?.mobileMoney ? mobileInit : undefined,
         error: error as GateError,
         evaluate,
         isEnabled,
@@ -3048,6 +3068,37 @@ describe('OrdersService', () => {
           paymentSource: 'cash',
           paymentTiming: 'pay_at_delivery',
         }));
+      });
+
+      it.each([
+        { name: 'regular item', extra: {} },
+        { name: 'cooked food', extra: { cooked: true } },
+        { name: 'pay-after-confirmation store', extra: { locationPayAtConfirm: true } },
+        { name: 'pay-after-confirmation store with wallet balance', extra: { locationPayAtConfirm: true, balance: 1000000 } },
+      ])('creates cash at delivery without a phone or Mobile Money request ($name)', async ({ extra }) => {
+        const r = await place({
+          flag: false, complete: true, evaluate: nearby,
+          cashDelivery: { method: 'cash_at_delivery', mobileMoney: true, price: 4000, noPhone: true, ...extra },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(expect.objectContaining({
+          paymentMethod: 'cash_at_delivery',
+          paymentSource: 'cash',
+          paymentTiming: 'pay_at_delivery',
+          payAfterMerchantConfirm: false,
+        }));
+        expect(r.created).not.toEqual(expect.objectContaining({ pay_after_merchant_confirm: true }));
+        expect(r.mobilePaymentInitiate).not.toHaveBeenCalled();
+        expect(r.walletFinalize).not.toHaveBeenCalled();
+      });
+
+      it('still requires a phone for Mobile Money pay at delivery', async () => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method: 'online', timing: 'pay_at_delivery', mobileMoney: true, price: 4000, noPhone: true },
+        });
+        expect(r.insertVars).toBeNull();
+        expect(r.error).not.toBeNull();
       });
 
       it('rejects diaspora cash delivery', async () => {

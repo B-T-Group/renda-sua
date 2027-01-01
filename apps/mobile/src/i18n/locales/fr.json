@@ -1,4 +1,17 @@
 {
+  "checkoutPaymentChoices": {
+    "deliveryNow": "Payer maintenant par Mobile Money",
+    "deliveryNowDesc": "Payez dans l’application avant la livraison",
+    "deliveryLater": "Payer par Mobile Money à la livraison",
+    "deliveryLaterDesc": "À l’arrivée de l’agent, approuvez la demande de paiement Mobile Money sur votre téléphone.",
+    "deliveryLaterDepositDesc": "Payez un acompte maintenant. À l’arrivée de l’agent, approuvez le paiement Mobile Money du reste à payer.",
+    "payAfter": "Payer par Mobile Money après confirmation",
+    "payAfterDesc": "Le commerce confirme d’abord votre commande. Approuvez ensuite la demande de paiement Mobile Money sur votre téléphone.",
+    "cashDelivery": "Espèces à la livraison",
+    "pickupMobileMoney": "Payer par Mobile Money au retrait",
+    "pickupMobileMoneyDesc": "Quand votre commande est prête, payez dans l’application avec Mobile Money, puis récupérez-la au magasin.",
+    "cashPickup": "Espèces au retrait"
+  },
   "checkoutInlinePhone": {
     "title": "Numéro de téléphone Mobile Money",
     "help": "Saisissez le numéro qui recevra la demande de paiement. Il sera enregistré pour vos prochaines commandes. Aucun code SMS n’est requis.",

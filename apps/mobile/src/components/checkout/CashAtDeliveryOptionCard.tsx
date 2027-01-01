@@ -5,6 +5,11 @@ import { useTranslation } from 'react-i18next';
 import type { CheckoutPaymentMethod } from '../../types/checkout';
 import { getCashAtDeliveryCapReason } from '../../utils/cashAtDelivery';
 import { getOnlinePaymentCopy, type OnlinePaymentMethod } from '../../utils/onlinePaymentCopy';
+import {
+  visibleMobileMoneyDeliveryTimings,
+  type MobileMoneyDeliveryChoice,
+  type MobileMoneyDeliveryTiming,
+} from '../../utils/checkoutPaymentChoices';
 
 export interface CashAtDeliveryOptionCardProps {
   value: CheckoutPaymentMethod;
@@ -16,6 +21,9 @@ export interface CashAtDeliveryOptionCardProps {
   hasActiveOnlineRail?: boolean;
   onlineMethod?: OnlinePaymentMethod;
   disabled?: boolean;
+  /** Mobile Money delivery: combine timing and payment method into one list. */
+  mobileMoneyChoice?: MobileMoneyDeliveryChoice;
+  onSelectMobileMoneyTiming?: (timing: MobileMoneyDeliveryTiming) => void;
 }
 
 export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> = ({
@@ -28,11 +36,15 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
   hasActiveOnlineRail = true,
   onlineMethod,
   disabled = false,
+  mobileMoneyChoice,
+  onSelectMobileMoneyTiming,
 }) => {
   const { t, i18n } = useTranslation();
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
 
-  if (!eligible && !maxExceeded) return null;
+  const unified = onlineMethod === 'MOBILE_MONEY' ? mobileMoneyChoice : undefined;
+  const showCash = eligible || maxExceeded;
+  if (!showCash && !unified?.canChooseTiming) return null;
   const onlineCopy = getOnlinePaymentCopy(onlineMethod, t);
 
   const isCashSelected = value === 'cash_at_delivery' && eligible;
@@ -47,7 +59,76 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
         {isFr ? 'Mode de paiement' : 'Payment method'}
       </Text>
 
-      {hasActiveOnlineRail ? (
+      {hasActiveOnlineRail && unified
+        ? visibleMobileMoneyDeliveryTimings(unified).map((timing) => {
+            const selectedTiming =
+              unified.payTiming === 'pay_at_delivery' ? 'pay_at_delivery' : 'pay_now';
+            const selected = !isCashSelected && selectedTiming === timing;
+            let label: string;
+            let description: string;
+            if (unified.payAfterConfirm) {
+              label = t(
+                'checkoutPaymentChoices.payAfter',
+                'Pay with Mobile Money after confirmation'
+              );
+              description = t(
+                'checkoutPaymentChoices.payAfterDesc',
+                'The store confirms your order first. Then approve the Mobile Money payment request on your phone.'
+              );
+            } else if (timing === 'pay_at_delivery') {
+              label = t(
+                'checkoutPaymentChoices.deliveryLater',
+                'Pay with Mobile Money on delivery'
+              );
+              description = unified.hasDeposit
+                ? t(
+                    'checkoutPaymentChoices.deliveryLaterDepositDesc',
+                    'Pay a deposit now. When the agent arrives, approve the Mobile Money payment for the remaining amount.'
+                  )
+                : t(
+                    'checkoutPaymentChoices.deliveryLaterDesc',
+                    'When the agent arrives, approve the Mobile Money payment request on your phone.'
+                  );
+            } else {
+              label = t('checkoutPaymentChoices.deliveryNow', 'Pay now with Mobile Money');
+              description = t(
+                'checkoutPaymentChoices.deliveryNowDesc',
+                'Pay in the app before delivery'
+              );
+            }
+            return (
+              <TouchableOpacity
+                key={timing}
+                style={[styles.card, selected && styles.cardSelected]}
+                onPress={() => {
+                  if (disabled) return;
+                  onChange('online');
+                  if (unified.canChooseTiming) onSelectMobileMoneyTiming?.(timing);
+                }}
+                disabled={disabled}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: selected, disabled }}
+                testID={
+                  timing === 'pay_at_delivery'
+                    ? 'payment-option-mobile-money-at-delivery'
+                    : 'payment-option-online-delivery'
+                }
+              >
+                <Ionicons
+                  name={selected ? 'radio-button-on' : 'radio-button-off'}
+                  size={20}
+                  color={selected ? '#0A4FB5' : '#6B7280'}
+                />
+                <View style={styles.cardBody}>
+                  <Text style={styles.cardTitle}>{label}</Text>
+                  <Text style={styles.cardSub}>{description}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })
+        : null}
+
+      {hasActiveOnlineRail && !unified ? (
         <TouchableOpacity
           style={[styles.card, !isCashSelected && styles.cardSelected]}
           onPress={() => !disabled && onChange('online')}
@@ -75,47 +156,47 @@ export const CashAtDeliveryOptionCard: React.FC<CashAtDeliveryOptionCardProps> =
         </TouchableOpacity>
       ) : null}
 
-      <TouchableOpacity
-        style={[
-          styles.card,
-          isCashSelected && styles.cardSelected,
-          (!eligible || disabled) && styles.cardDisabled,
-        ]}
-        onPress={() => {
-          if (eligible && !disabled) onChange('cash_at_delivery');
-        }}
-        disabled={!eligible || disabled}
-        accessibilityRole="radio"
-        accessibilityState={{ checked: isCashSelected, disabled: !eligible || disabled }}
-        testID="payment-option-cash-at-delivery"
-      >
-        <Ionicons
-          name={isCashSelected ? 'radio-button-on' : 'radio-button-off'}
-          size={20}
-          color={isCashSelected ? '#0A4FB5' : '#9CA3AF'}
-        />
-        <View style={styles.cardBody}>
-          <View style={styles.titleRow}>
-            <Ionicons
-              name="cash-outline"
-              size={18}
-              color={eligible ? '#047857' : '#9CA3AF'}
-            />
-            <Text style={[styles.cardTitle, !eligible && styles.textDisabled]}>
-              {isFr
-                ? 'Paiement en espèces à la livraison'
-                : 'Cash at delivery'}
+      {showCash ? (
+        <TouchableOpacity
+          style={[
+            styles.card,
+            isCashSelected && styles.cardSelected,
+            (!eligible || disabled) && styles.cardDisabled,
+          ]}
+          onPress={() => {
+            if (eligible && !disabled) onChange('cash_at_delivery');
+          }}
+          disabled={!eligible || disabled}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: isCashSelected, disabled: !eligible || disabled }}
+          testID="payment-option-cash-at-delivery"
+        >
+          <Ionicons
+            name={isCashSelected ? 'radio-button-on' : 'radio-button-off'}
+            size={20}
+            color={isCashSelected ? '#0A4FB5' : '#9CA3AF'}
+          />
+          <View style={styles.cardBody}>
+            <View style={styles.titleRow}>
+              <Ionicons
+                name="cash-outline"
+                size={18}
+                color={eligible ? '#047857' : '#9CA3AF'}
+              />
+              <Text style={[styles.cardTitle, !eligible && styles.textDisabled]}>
+                {t('checkoutPaymentChoices.cashDelivery', 'Cash at delivery')}
+              </Text>
+            </View>
+            <Text style={styles.cardSub}>
+              {capReason
+                ? capReason
+                : isFr
+                  ? 'Réglez le montant total en espèces à la livraison. Aucun numéro de téléphone requis.'
+                  : 'Pay the full order total in cash when your order arrives. No phone number required.'}
             </Text>
           </View>
-          <Text style={styles.cardSub}>
-            {capReason
-              ? capReason
-              : isFr
-                ? 'Réglez le montant total en espèces à la livraison. Aucun numéro de téléphone requis.'
-                : 'Pay the full order total in cash when your order arrives. No phone number required.'}
-          </Text>
-        </View>
-      </TouchableOpacity>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 };
