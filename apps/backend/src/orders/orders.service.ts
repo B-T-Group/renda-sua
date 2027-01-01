@@ -13433,6 +13433,37 @@ export class OrdersService {
   }
 
   /**
+   * Internal contact details for platform support to send email or SMS.
+   * The admin controller must verify platform permissions and order scope
+   * first. This data must not be returned to client or business responses.
+   */
+  async getAgentContactForPlatformSupport(orderId: string): Promise<{
+    user_id?: string | null;
+    user?: {
+      id?: string | null;
+      email?: string | null;
+      phone_number?: string | null;
+    } | null;
+  } | null> {
+    const res: any = await this.hasuraSystemService.executeQuery(
+      `query GetPlatformSupportAgentContact($orderId: uuid!) {
+        orders_by_pk(id: $orderId) {
+          assigned_agent {
+            user_id
+            user {
+              id
+              email
+              phone_number
+            }
+          }
+        }
+      }`,
+      { orderId }
+    );
+    return res?.orders_by_pk?.assigned_agent ?? null;
+  }
+
+  /**
    * Action responses for merchant confirmation and store pickup never need
    * the delivery agent's personal data. The order detail endpoint provides
    * the current agent card when a delivery is active.
