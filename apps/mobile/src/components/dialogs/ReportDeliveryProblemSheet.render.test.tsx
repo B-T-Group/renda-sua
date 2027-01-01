@@ -87,9 +87,10 @@ it('requires a note for Other and submits only after confirmation', async () => 
   expect(submit).not.toHaveBeenCalled();
 
   const confirm = s.getByTestId('delivery-problem-confirm');
+  // Double tap: the second press must not submit again.
   await act(async () => {
-    confirm.props.onPress();
-    confirm.props.onPress();
+    fireEvent.press(confirm);
+    fireEvent.press(confirm);
   });
   expect(submit).toHaveBeenCalledTimes(1);
   expect(submit).toHaveBeenCalledWith('other', 'Gate locked');
