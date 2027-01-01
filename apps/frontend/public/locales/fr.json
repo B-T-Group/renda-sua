@@ -8808,7 +8808,9 @@
       "deliveryOptions": "Options de Livraison",
       "deliveryOptionsAndAddress": "Livraison et Adresse",
       "quantity": "Quantité",
-      "review": "Réviser et Passer la Commande"
+      "review": "Réviser et Passer la Commande",
+      "receiveOptions": "Retrait ou livraison",
+      "receiveAndAddress": "Retrait ou livraison et adresse"
     },
     "step1": "Vérifiez votre téléphone mobile pour une notification de demande de paiement",
     "step2": "Confirmez la demande de paiement pour autoriser la transaction",
@@ -10919,8 +10921,8 @@
     "itemCount": "{{count}} article(s)",
     "steps": {
       "cart": "Panier",
-      "checkout": "Paiement",
-      "pay": "Payer"
+      "checkout": "Retrait ou livraison",
+      "pay": "Résumé"
     },
     "deliveryEstimate": "Généralement 1–3 h · frais indiqués au paiement",
     "placeOrder": "Passer commande",

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { TrailStepConnector, TrailStepIcon } from './TrailStepper';
 
 interface CheckoutProgressStepperProps {
-  /** Current step: 0 = Cart, 1 = Checkout, 2 = Pay */
+  /** Current step: 0 = Cart, 1 = Pickup or delivery, 2 = Review */
   activeStep: 0 | 1 | 2;
 }
 
@@ -18,8 +18,8 @@ const CheckoutProgressStepper: React.FC<CheckoutProgressStepperProps> = ({
   const { t } = useTranslation();
   const steps = [
     t('cart.steps.cart', 'Cart'),
-    t('cart.steps.checkout', 'Checkout'),
-    t('cart.steps.pay', 'Pay'),
+    t('cart.steps.checkout', 'Pickup or delivery'),
+    t('cart.steps.pay', 'Review'),
   ];
 
   return (

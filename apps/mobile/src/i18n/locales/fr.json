@@ -728,7 +728,10 @@
       "checkout": "Paiement",
       "pay": "Payer",
       "delivery": "Livraison",
-      "contact": "Contact"
+      "contact": "Contact",
+      "buy": "Article",
+      "receive": "Retrait ou livraison",
+      "review": "Résumé"
     },
     "paymentMethod": "Méthode de paiement",
     "yourMoMoNumber": "Votre numéro MoMo",

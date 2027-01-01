@@ -727,7 +727,10 @@
       "checkout": "Checkout",
       "pay": "Pay",
       "delivery": "Delivery",
-      "contact": "Contact"
+      "contact": "Contact",
+      "buy": "Item",
+      "receive": "Pickup or delivery",
+      "review": "Review"
     },
     "payment": {
       "encrypted": "Encrypted",

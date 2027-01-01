@@ -118,11 +118,14 @@ function ChoiceCard({
       }}
     >
       {children}
-      {selected ? (
-        <Typography variant="caption" fontWeight={700} textAlign="center" color="primary.main">
-          {label}
-        </Typography>
-      ) : null}
+      <Typography
+        variant="caption"
+        fontWeight={selected ? 700 : 600}
+        textAlign="center"
+        color={selected ? 'primary.main' : 'text.primary'}
+      >
+        {label}
+      </Typography>
     </ButtonBase>
   );
 }
