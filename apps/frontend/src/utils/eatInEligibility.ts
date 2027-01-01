@@ -1,4 +1,6 @@
 type EatInGroup = {
+  /** Payment/fulfilment flag; does not determine dine-in eligibility. */
+  all_cooked_food?: boolean | null;
   /** Server rule: pickup-eligible and every line is sold by a restaurant location. */
   eat_in_eligible?: boolean | null;
 };
