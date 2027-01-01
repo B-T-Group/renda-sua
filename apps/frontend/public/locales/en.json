@@ -6903,6 +6903,7 @@
         "saved": "Cash at Pickup setting saved",
         "saveFailed": "Couldn't save Cash at Pickup settings. Please try again.",
         "lockedSummary": "Cash at Pickup active (0% commission)",
+        "mobileMoneyOnSummary": "Mobile Money payment & Cash at Pickup",
         "onSummary": "Online payment & Cash at Pickup",
         "offSummary": "Online payment only"
       },
@@ -11380,6 +11381,11 @@
     },
     "merchantPaused": "This merchant is temporarily not accepting orders. Please try again later.",
     "cashAtPickup": {
+      "mobileMoneyLabel": "Mobile Money payment",
+      "mobileMoneyDesc": "Pay in the app with Mobile Money",
+      "cardLabel": "Card payment",
+      "cardDesc": "Pay in the app with a card",
+      "switchToMobileMoney": "Pay with Mobile Money",
       "onlineOptionLabel": "Online payment",
       "onlineOptionSub": "Pay now in the app",
       "optionTitle": "Cash at Pickup",

@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { CheckoutBlocker, CheckoutPaymentMethod } from '../../types/checkout';
 import { formatMoney } from '../../utils/money';
 import { getCashAtPickupBlockerCopy } from '../../utils/cashAtPickup';
+import { getOnlinePaymentCopy, type OnlinePaymentMethod } from '../../utils/onlinePaymentCopy';
 
 export interface CashAtPickupSelectorCardProps {
   selectedMethod: CheckoutPaymentMethod;
@@ -14,6 +15,7 @@ export interface CashAtPickupSelectorCardProps {
   cashEligible: boolean;
   cashOnlyMarket: boolean;
   hasActiveOnlineRail: boolean;
+  onlineMethod?: OnlinePaymentMethod;
   maxCashOrderAmount?: number | null;
   currency?: string;
   blocker?: CheckoutBlocker | null;
@@ -25,6 +27,7 @@ export function CashAtPickupSelectorCard({
   cashEligible,
   cashOnlyMarket,
   hasActiveOnlineRail,
+  onlineMethod,
   maxCashOrderAmount,
   currency = 'XAF',
   blocker,
@@ -37,6 +40,7 @@ export function CashAtPickupSelectorCard({
   const showOnlineOption = hasActiveOnlineRail && !cashOnlyMarket;
   const cashSelected = cashOnlyMarket || selectedMethod === 'cash_at_pickup';
   const blockerCopy = getCashAtPickupBlockerCopy(blocker, t);
+  const onlineCopy = getOnlinePaymentCopy(onlineMethod, t);
 
   return (
     <View
@@ -80,10 +84,10 @@ export function CashAtPickupSelectorCard({
           />
           <View style={styles.optionText}>
             <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '600' }}>
-              {t('cashAtPickup.checkout.onlineLabel', 'Online Payment')}
+              {onlineCopy?.label ?? t('cashAtPickup.checkout.onlineLabel', 'Online Payment')}
             </Text>
             <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-              {t('cashAtPickup.checkout.onlineDesc', 'Pay in-app with Mobile Money or card')}
+              {onlineCopy?.description ?? t('cashAtPickup.checkout.onlineDesc', 'Pay in-app with Mobile Money or card')}
             </Text>
           </View>
         </Pressable>

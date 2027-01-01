@@ -12799,6 +12799,10 @@
   "cashAtPickup": {
     "checkout": {
       "title": "Comment souhaitez-vous payer ?",
+      "mobileMoneyLabel": "Paiement Mobile Money",
+      "mobileMoneyDesc": "Payez dans l’application avec Mobile Money",
+      "cardLabel": "Paiement par carte",
+      "cardDesc": "Payez dans l’application par carte",
       "onlineLabel": "Paiement en ligne",
       "onlineDesc": "Payez dans l’application par Mobile Money ou carte",
       "cashLabel": "Paiement en espèces au retrait",

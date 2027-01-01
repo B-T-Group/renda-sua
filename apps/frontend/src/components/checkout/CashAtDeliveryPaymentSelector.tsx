@@ -4,6 +4,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CheckoutPaymentMethodChoice } from '../../utils/cashAtPickup';
 import { getCashAtDeliveryCapReason } from '../../utils/cashAtDelivery';
+import { getOnlinePaymentCopy } from '../../utils/onlinePaymentCopy';
 
 export interface CashAtDeliveryPaymentSelectorProps {
   value: CheckoutPaymentMethodChoice;
@@ -28,10 +29,14 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
   onlineMethod,
   disabled = false,
 }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
 
   if (!eligible && !maxExceeded) return null;
+  const mobileMoneyCopy =
+    onlineMethod === 'MOBILE_MONEY'
+      ? getOnlinePaymentCopy(onlineMethod, t)
+      : null;
 
   const isCashSelected = value === 'cash_at_delivery' && eligible;
   const capReason =
@@ -67,20 +72,24 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
               checked={!isCashSelected}
               onChange={() => onChange('online')}
               disabled={disabled}
+              inputProps={
+                mobileMoneyCopy ? { 'aria-label': mobileMoneyCopy.label } : undefined
+              }
             />
             <CreditCard color={!isCashSelected ? 'primary' : 'action'} />
             <Box sx={{ flex: 1 }}>
               <Typography variant="body1" fontWeight={600}>
-                {onlineMethod === 'MOBILE_MONEY'
-                  ? 'Mobile Money'
+                {mobileMoneyCopy
+                  ? mobileMoneyCopy.label
                   : isFr
                     ? 'Carte bancaire'
                     : 'Credit or Debit Card'}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {isFr
-                  ? 'Payez directement depuis l’application.'
-                  : 'Pay directly in the app.'}
+                {mobileMoneyCopy?.description ??
+                  (isFr
+                    ? 'Payez directement depuis l’application.'
+                    : 'Pay directly in the app.')}
               </Typography>
             </Box>
           </Card>

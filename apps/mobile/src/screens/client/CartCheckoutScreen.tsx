@@ -1833,6 +1833,7 @@ export default observer(function CartCheckoutScreen() {
                 cashEligible={cashAtPickupEligible}
                 cashOnlyMarket={cashOnlyMarket}
                 hasActiveOnlineRail={hasActiveOnlineRail}
+                onlineMethod={preflightConfig?.checkout_method}
                 maxCashOrderAmount={preflightConfig?.max_cash_order_amount}
                 currency={preflightConfig?.groups?.[0]?.currency}
                 blocker={isCashAtPickupBlockerCode(checkoutBlocker?.code) ? checkoutBlocker : null}
@@ -1851,6 +1852,7 @@ export default observer(function CartCheckoutScreen() {
                 maxOrderAmount={preflightConfig?.cash_at_delivery_max_order_amount}
                 currency={currency}
                 hasActiveOnlineRail={hasActiveOnlineRail}
+                onlineMethod={preflightConfig?.checkout_method}
               />
             ) : null}
 
