@@ -91,3 +91,51 @@ export function resolveClientCashToCollect(
   }
   return Math.max(0, Number(order.total_amount) || 0);
 }
+
+export function cashCollectionCopy(
+  order: CashAtDeliveryOrderLike | null | undefined,
+  language: string | null | undefined
+) {
+  const isFr = !(language || 'fr').toLowerCase().startsWith('en');
+  const amount = formatCashAmount(resolveClientCashToCollect(order), order?.currency || 'XAF', isFr);
+  const known =
+    !!order &&
+    ((order.client_cash_to_collect != null && Number.isFinite(Number(order.client_cash_to_collect))) ||
+      (order.total_amount != null && Number.isFinite(Number(order.total_amount)) && Number(order.total_amount) > 0));
+  return {
+    known,
+    button: isFr ? 'Confirmer l’encaissement en espèces' : 'Confirm cash received',
+    mobileMoneyButton: isFr ? 'Envoyer une demande Mobile Money' : 'Send a Mobile Money request',
+    mobileMoneyHelp: isFr
+      ? 'Demandez ' + amount + ' au client par Mobile Money. La livraison se termine automatiquement dès que le paiement réussit. Si le paiement échoue ou expire, vous pouvez toujours encaisser en espèces.'
+      : 'Request ' + amount + ' from the customer by Mobile Money. The delivery completes automatically when the payment succeeds. If the payment fails or expires, you can still collect cash.',
+    title: isFr ? 'Confirmer l’encaissement' : 'Confirm cash received',
+    question: isFr
+      ? 'Avez-vous reçu exactement ' + amount + ' du client ?'
+      : 'Did you receive exactly ' + amount + ' from the customer?',
+    confirm: isFr ? 'Confirmer' : 'Confirm',
+    cancel: isFr ? 'Annuler' : 'Cancel',
+    success: isFr ? 'Encaissement confirmé, livraison terminée' : 'Cash collected, delivery completed',
+    error: isFr ? 'Erreur lors de la finalisation.' : 'Failed to complete delivery.',
+    missingAmount: isFr
+      ? 'Le montant à encaisser est indisponible. Actualisez la commande et réessayez.'
+      : 'The amount to collect is unavailable. Refresh the order and try again.',
+  };
+}
+
+/** Secondary doorstep action; the backend decides from the market's active payment systems. */
+export function canRequestCashDeliveryMobileMoney(order: unknown): boolean {
+  const o = order as {
+    payment_method?: string | null;
+    current_status?: string | null;
+    payment_status?: string | null;
+    cash_delivery_mobile_money_available?: boolean | null;
+  } | null | undefined;
+  return (
+    !!o &&
+    o.payment_method === 'cash_at_delivery' &&
+    o.current_status === 'out_for_delivery' &&
+    o.payment_status !== 'paid' &&
+    o.cash_delivery_mobile_money_available === true
+  );
+}

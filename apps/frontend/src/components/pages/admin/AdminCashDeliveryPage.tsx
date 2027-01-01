@@ -129,10 +129,10 @@ export const AdminCashDeliveryPage: React.FC = () => {
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
         <Box>
           <Typography variant="h5" fontWeight={700}>
-            Cash at Delivery — Internal Agent Ledger
+            Pay on delivery — Internal Agent Ledger
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Track Rendasua’s cash share owed by internal agents, record off-platform remittances (partial allowed), and clear refusal reimbursements.
+            Track pay-on-delivery orders collected in cash or by Mobile Money: Rendasua’s share owed by internal agents, off-platform remittances (partial allowed), and amounts Rendasua owes agents for Mobile Money orders and refused deliveries.
           </Typography>
         </Box>
         <Button variant="outlined" onClick={loadBalances} disabled={loading}>
@@ -154,7 +154,7 @@ export const AdminCashDeliveryPage: React.FC = () => {
         ) : balances.length === 0 ? (
           <Box sx={{ p: 4, textAlign: 'center' }}>
             <Typography color="text.secondary">
-              No Cash at Delivery balances recorded yet.
+              No Pay on delivery balances recorded yet.
             </Typography>
           </Box>
         ) : (

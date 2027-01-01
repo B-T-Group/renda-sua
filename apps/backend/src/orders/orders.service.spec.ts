@@ -857,7 +857,7 @@ describe('OrdersService', () => {
       );
     });
 
-    it('returns deposit_status, deposit_amount, and amount_due for MoMo deposit-required PAD orders', async () => {
+    it('creates a unified pay-on-delivery order without a deposit from an older client request', async () => {
       hasuraUserService.getUser.mockResolvedValue(mockClientUser);
       hasuraUserService.sessionPersonaContext.mockReturnValue({
         jwtDefaultRole: 'client',
@@ -1028,47 +1028,24 @@ describe('OrdersService', () => {
         delivery_address_id: 'address-123',
       });
 
+      // New unified pay-on-delivery orders never collect a reservation deposit.
       expect(result).toMatchObject({
-        current_status: 'pending_payment',
-        deposit_amount: 550,
-        deposit_status: 'pending',
-        amount_due: 4950,
+        current_status: 'pending',
         payment_transaction: expect.objectContaining({
-          success: true,
-          transaction_id: 'momo-tx-123',
-          mode: 'mobile_money',
+          mode: 'pay_at_delivery',
         }),
       });
-
-      expect(depositCalcService.isDepositRequired).toHaveBeenCalledWith(
-        'pay_at_delivery',
-        'mobile_money'
-      );
-      expect(depositCalcService.calculateItemDeposit).toHaveBeenCalledWith(
-        expect.objectContaining({
-          currency: 'XAF',
-          lines: [
-            expect.objectContaining({
-              unitPrice: clientUnitPrice(5000, 1200, 'XAF'),
-              quantity: 1,
-            }),
-          ],
-        })
-      );
       expect(hasuraSystemService.executeMutation).toHaveBeenCalledWith(
         expect.stringContaining('mutation CreateOrderWithItems'),
         expect.objectContaining({
-          payerPhone: '+237670000000',
+          paymentMethod: 'cash_at_delivery',
+          paymentTiming: 'pay_at_delivery',
+          paymentSource: 'cash',
         })
       );
       expect(
         (service as any).mobilePaymentsDatabaseService.createTransaction
-      ).toHaveBeenCalledWith(
-        expect.objectContaining({
-          payment_entity: 'order_deposit',
-          transaction_id: 'momo-tx-123',
-        })
-      );
+      ).not.toHaveBeenCalled();
     });
 
     it('rejects pay_at_delivery for Stripe-rail sellers even when the item flag is on', async () => {
@@ -2678,6 +2655,8 @@ describe('OrdersService', () => {
         price?: number;
         diaspora?: boolean;
         mobileMoney?: boolean;
+        itemDisabled?: boolean;
+        noInternalAgent?: boolean;
       };
       flag: boolean;
       window?: typeof WINDOW | null;
@@ -2813,12 +2792,17 @@ describe('OrdersService', () => {
           loose.paymentMethodFeeConfigService = { computeCollectionFee: jest.fn().mockResolvedValue(null) };
           loose.agentCashLedgerService = { getMaxOrderAmount: jest.fn().mockResolvedValue(25000) };
           jest.spyOn(loose, 'resolveCheckoutChargePhone').mockResolvedValue(c.noPhone ? '' : '+237670000000');
+          if (c.cooked && c.method === 'online') hasuraUserService.getUser.mockResolvedValue({ ...mockClientUser, phone_number: '+237670000000' });
           if (c.locationPayAtConfirm) {
             Object.assign(inv.business_location, { pay_at_confirm: true });
             jest.spyOn(loose, 'isPayAfterLocationFlagEnabled').mockResolvedValue(true);
           }
           if (c.balance != null) {
             hasuraSystemService.getAccount.mockResolvedValue({ id: 'acc-ded', available_balance: c.balance } as never);
+          }
+          if (c.itemDisabled) inv.item.pay_on_delivery_enabled = false;
+          if (c.noInternalAgent) {
+            jest.spyOn(loose, 'hasAvailableInternalAgentForCashDelivery').mockResolvedValue(false);
           }
         }
       }
@@ -3092,13 +3076,49 @@ describe('OrdersService', () => {
         expect(r.walletFinalize).not.toHaveBeenCalled();
       });
 
-      it('still requires a phone for Mobile Money pay at delivery', async () => {
+      it('maps an older client pay-at-delivery request to unified pay on delivery without requiring a phone', async () => {
         const r = await place({
           flag: false, evaluate: nearby,
           cashDelivery: { method: 'online', timing: 'pay_at_delivery', mobileMoney: true, price: 4000, noPhone: true },
         });
-        expect(r.insertVars).toBeNull();
-        expect(r.error).not.toBeNull();
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(expect.objectContaining({
+          paymentMethod: 'cash_at_delivery',
+          paymentTiming: 'pay_at_delivery',
+          paymentSource: 'cash',
+          verifiedAgentDelivery: true,
+        }));
+        expect(r.mobilePaymentInitiate).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        { name: 'current client', method: 'cash_at_delivery' as const },
+        { name: 'older client', method: 'online' as const },
+      ])('enforces unified eligibility ($name)', async ({ method }) => {
+        for (const [extra, error] of [
+          [{ itemDisabled: true }, 'PAY_AT_DELIVERY_UNAVAILABLE'],
+          [{ noInternalAgent: true }, 'CASH_AT_DELIVERY_NO_INTERNAL_AGENT'],
+          [{ price: 40000 }, 'CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED'],
+        ] as Array<[Record<string, unknown>, string]>) {
+          const r = await place({
+            flag: false, evaluate: nearby,
+            cashDelivery: { method, timing: 'pay_at_delivery', mobileMoney: true, price: 4000, ...extra },
+          });
+          expect(r.insertVars).toBeNull();
+          expect(r.error?.getResponse?.()).toEqual(expect.objectContaining({ error }));
+        }
+      });
+
+      it('keeps pay after confirmation for older clients ordering cooked food', async () => {
+        const r = await place({
+          flag: false, evaluate: nearby,
+          cashDelivery: { method: 'online', timing: 'pay_at_delivery', mobileMoney: true, price: 4000, cooked: true },
+        });
+        expect(r.error).toBeNull();
+        expect(r.insertVars).toEqual(expect.objectContaining({
+          paymentTiming: 'pay_now',
+          payAfterMerchantConfirm: true,
+        }));
       });
 
       it('rejects diaspora cash delivery', async () => {
@@ -5128,6 +5148,37 @@ describe('OrdersService', () => {
       expect(result.previewMode).toBe('country');
       expect(result.orders).toHaveLength(1);
       expect(result.orders[0].my_dedicated_store).toBe(false);
+    });
+
+    it.each([false, true])('shows pay-on-delivery opportunities only to internal agents (internal: %s)', async (isInternal) => {
+      hasuraUserService.getUser.mockResolvedValue({
+        ...previewAgentUser,
+        agent: { ...previewAgentUser.agent, is_internal: isInternal },
+      });
+      hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('GetAgentStatus')) {
+          return { agents_by_pk: { status: 'active' } };
+        }
+        if (query.includes('OpenOrders')) {
+          return {
+            orders: [
+              { ...openOrderRow, id: 'prepaid', order_number: 'PREPAID', payment_method: 'online' },
+              { ...openOrderRow, id: 'unified', order_number: 'UNIFIED', payment_method: 'cash_at_delivery', verified_agent_delivery: true },
+              { ...openOrderRow, id: 'unified-no-flag', order_number: 'UNIFIED-2', payment_method: 'cash_at_delivery', verified_agent_delivery: false },
+              { ...openOrderRow, id: 'legacy', order_number: 'LEGACY', payment_method: 'pay_on_delivery' },
+            ],
+          };
+        }
+        return {};
+      });
+
+      const result = await service.getOpenOrders();
+      const numbers = result.orders.map((order: any) => order.order_number).sort();
+      expect(numbers).toEqual(
+        isInternal
+          ? ['LEGACY', 'PREPAID', 'UNIFIED', 'UNIFIED-2']
+          : ['LEGACY', 'PREPAID']
+      );
     });
 
     it('asks Hasura for confirmed delivery windows first on the open-order list', async () => {

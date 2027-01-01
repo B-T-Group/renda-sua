@@ -1,13 +1,10 @@
 import { preflightBlockerText } from '../../utils/checkoutBlockerText';
 import {
   ArrowBack,
-  CheckCircle,
   Close,
   LocalShipping,
   NoteAddOutlined,
-  PaymentsOutlined,
   Phone,
-  ScheduleOutlined,
   Security,
   ShoppingCart,
   Verified,
@@ -55,6 +52,7 @@ import {
 import { alpha, keyframes, Theme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
+import { CashAtDeliveryPaymentSelector } from '../checkout/CashAtDeliveryPaymentSelector';
 import {
   Link as RouterLink,
   useLocation,
@@ -1278,8 +1276,6 @@ const PlaceOrderPage: React.FC = () => {
     [selectedItem, paymentSystems, preflightCheckoutMethod]
   );
 
-  const isPayAtDeliveryEligible =
-    !!selectedItem?.item?.pay_on_delivery_enabled && !itemCountrySupportsStripe;
 
   useEffect(() => {
     if (pickupAtStore && isPickupEligible) {
@@ -1442,25 +1438,40 @@ const PlaceOrderPage: React.FC = () => {
   const asapOnlyCheckout =
     cookedFoodAsapOnly || checkoutPreflight?.schedule_allowed === false;
   const payAfterVariant = payAfterCopyVariantForPreflight(checkoutPreflight);
+  const isPayAtDeliveryEligible =
+    !itemCountrySupportsStripe &&
+    checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
+    checkoutPreflight?.diaspora?.is_diaspora !== true &&
+    checkoutPreflight?.cash_at_delivery_eligible === true;
 
   useEffect(() => {
     if (asapOnlyCheckout) setDeliveryWindow(null);
   }, [asapOnlyCheckout]);
 
   useEffect(() => {
-    if (cookedFoodMoMoPayAfterConfirm) return;
+    if (!checkoutPreflight) return;
     if (!isPayAtDeliveryEligible && paymentTiming === 'pay_at_delivery') {
       setPaymentTiming('pay_now');
+    } else if (
+      isPayAtDeliveryEligible &&
+      !cookedFoodMoMoPayAfterConfirm &&
+      checkoutPreflight.momo_pay_now_delivery_enabled === false &&
+      paymentTiming === 'pay_now'
+    ) {
+      setPaymentTiming('pay_at_delivery');
     }
-  }, [cookedFoodMoMoPayAfterConfirm, isPayAtDeliveryEligible, paymentTiming]);
+  }, [checkoutPreflight, cookedFoodMoMoPayAfterConfirm, isPayAtDeliveryEligible, paymentTiming]);
 
   useEffect(() => {
     if (!cookedFoodMoMoPayAfterConfirm) return;
     if (isPickupOrder) {
       setPaymentTiming('pay_at_pickup');
     } else {
-      // Delivery: pay_now so agents treat paid orders as prepaid (Complete+PIN).
-      setPaymentTiming('pay_now');
+      // Delivery: pay_now so agents treat paid orders as prepaid (Complete+PIN),
+      // unless the shopper explicitly chose pay on delivery.
+      setPaymentTiming((current) =>
+        current === 'pay_at_delivery' ? current : 'pay_now'
+      );
     }
   }, [cookedFoodMoMoPayAfterConfirm, isPickupOrder]);
 
@@ -1718,7 +1729,20 @@ const PlaceOrderPage: React.FC = () => {
     }
     if (placingOrderRef.current) return;
 
+    const unifiedPayOnDelivery =
+      !isPickupOrder &&
+      paymentTiming === 'pay_at_delivery' &&
+      isPayAtDeliveryEligible;
+    if (
+      !isPickupOrder &&
+      paymentTiming === 'pay_at_delivery' &&
+      !isPayAtDeliveryEligible
+    ) {
+      setError((i18n.language || 'fr').startsWith('fr') ? 'Le paiement à la livraison n’est pas disponible pour cette commande.' : 'Pay on delivery is not available for this order.');
+      return;
+    }
     const needsMoMoPhone =
+      !unifiedPayOnDelivery &&
       !itemCountrySupportsStripe &&
       checkoutPreflight?.checkout_method !== 'STRIPE' &&
       !(isPickupOrder && checkoutPreflight?.cash_at_pickup_active) &&
@@ -1769,6 +1793,9 @@ const PlaceOrderPage: React.FC = () => {
           : {
               delivery_address_id: selectedAddressId,
               payment_timing: paymentTiming,
+              ...(unifiedPayOnDelivery
+                ? { payment_method: 'cash_at_delivery' as const }
+                : {}),
               requires_fast_delivery: requiresFastDelivery,
               ...(asapOnlyCheckout
                 ? {}
@@ -1919,6 +1946,7 @@ const PlaceOrderPage: React.FC = () => {
     cookedFoodMoMoPayAfterConfirm,
     deliveryWindow,
     isPickupOrder,
+    isPayAtDeliveryEligible,
     currentPreflightCheckoutMethod,
     itemCountrySupportsStripe,
     listingUnitPricing.unit,
@@ -1980,13 +2008,12 @@ const PlaceOrderPage: React.FC = () => {
       await submitWithEmailGate();
       return;
     }
-    if (isPayAtDeliveryEligible && !cookedFoodMoMoPayAfterConfirm) {
+    if (isPayAtDeliveryEligible) {
       setPaymentChoiceDialogOpen(true);
       return;
     }
     await submitWithEmailGate();
   }, [
-    cookedFoodMoMoPayAfterConfirm,
     isPayAtDeliveryEligible,
     isPickupOrder,
     loading,
@@ -3236,7 +3263,11 @@ const PlaceOrderPage: React.FC = () => {
                         {t('orders.mobilePayment', 'Mobile Money Payment')}
                       </Typography>
                       <Typography variant="body2">
-                        {cookedFoodMoMoPayAfterConfirm
+                        {paymentTiming === 'pay_at_delivery'
+                            ? (i18n.language || 'fr').startsWith('fr')
+                              ? 'Payez le livreur en espèces ou par Mobile Money à la livraison.'
+                              : 'Pay the courier in cash or Mobile Money on delivery.'
+                            : cookedFoodMoMoPayAfterConfirm
                           ? payAfterVariant === 'cooked'
                             ? t(
                                 'orders.pickup.cookedFoodPayAfterConfirmHint',
@@ -4175,7 +4206,11 @@ const PlaceOrderPage: React.FC = () => {
                           {t('orders.mobilePayment', 'Mobile Money Payment')}
                         </Typography>
                         <Typography variant="body2">
-                          {cookedFoodMoMoPayAfterConfirm
+                          {paymentTiming === 'pay_at_delivery'
+                            ? (i18n.language || 'fr').startsWith('fr')
+                              ? 'Payez le livreur en espèces ou par Mobile Money à la livraison.'
+                              : 'Pay the courier in cash or Mobile Money on delivery.'
+                            : cookedFoodMoMoPayAfterConfirm
                             ? payAfterVariant === 'cooked'
                               ? t(
                                   'orders.pickup.cookedFoodPayAfterConfirmHint',
@@ -4186,10 +4221,9 @@ const PlaceOrderPage: React.FC = () => {
                                   'After the store confirms, we’ll send a Mobile Money payment request to your phone. Approve it within 45 minutes or the order is cancelled automatically.'
                                 )
                             : paymentTiming === 'pay_at_delivery'
-                              ? t(
-                                  'orders.payAtDelivery.info',
-                                  'When the agent arrives, they will send a mobile payment request. Keep your phone nearby to approve it.'
-                                )
+                              ? (i18n.language || 'fr').startsWith('fr')
+                                ? 'Payez le livreur en espèces ou par Mobile Money à la livraison.'
+                                : 'Pay the courier in cash or Mobile Money on delivery.'
                               : paymentTiming === 'pay_at_pickup'
                                 ? t(
                                     'orders.pickup.clientPaymentHint',
@@ -4331,145 +4365,20 @@ const PlaceOrderPage: React.FC = () => {
           {t('orders.paymentTiming.label', 'When do you want to pay?')}
         </DialogTitle>
         <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {t(
-              'orders.paymentTiming.choosePrompt',
-              'Choose how you want to pay for this order.'
-            )}
-          </Typography>
-
-          <Stack spacing={1.25}>
-            <ButtonBase
-              onClick={() => setPaymentTiming('pay_now')}
-              disabled={loading}
-              sx={{ width: '100%', textAlign: 'left', borderRadius: 2 }}
-            >
-              <Paper
-                variant="outlined"
-                sx={{
-                  width: '100%',
-                  p: 1.5,
-                  borderRadius: 2,
-                  borderColor:
-                    paymentTiming === 'pay_now' ? 'primary.main' : 'divider',
-                  bgcolor:
-                    paymentTiming === 'pay_now' ? 'primary.50' : 'background.paper',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Box
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 2,
-                      display: 'grid',
-                      placeItems: 'center',
-                      bgcolor: 'primary.main',
-                      color: 'primary.contrastText',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <PaymentsOutlined fontSize="small" />
-                  </Box>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography fontWeight={700}>
-                      {t('orders.paymentTiming.payNow', 'Pay now')}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {t(
-                        'orders.paymentTiming.payNowShort',
-                        'Approve the payment request right away.'
-                      )}
-                    </Typography>
-                  </Box>
-                  {paymentTiming === 'pay_now' ? (
-                    <CheckCircle color="primary" />
-                  ) : null}
-                </Stack>
-              </Paper>
-            </ButtonBase>
-
-            <ButtonBase
-              onClick={() => setPaymentTiming('pay_at_delivery')}
-              disabled={loading}
-              sx={{ width: '100%', textAlign: 'left', borderRadius: 2 }}
-            >
-              <Paper
-                variant="outlined"
-                sx={{
-                  width: '100%',
-                  p: 1.5,
-                  borderRadius: 2,
-                  borderColor:
-                    paymentTiming === 'pay_at_delivery'
-                      ? 'primary.main'
-                      : 'divider',
-                  bgcolor:
-                    paymentTiming === 'pay_at_delivery'
-                      ? 'primary.50'
-                      : 'background.paper',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Box
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 2,
-                      display: 'grid',
-                      placeItems: 'center',
-                      bgcolor: 'secondary.main',
-                      color: 'secondary.contrastText',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <ScheduleOutlined fontSize="small" />
-                  </Box>
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography fontWeight={700}>
-                      {t(
-                        'orders.paymentTiming.payAtDelivery',
-                        'Pay at delivery'
-                      )}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {t(
-                        'orders.paymentTiming.payAtDeliveryShort',
-                        'The agent will send a payment request when they arrive. Then confirm receipt in the app.'
-                      )}
-                    </Typography>
-                  </Box>
-                  {paymentTiming === 'pay_at_delivery' ? (
-                    <CheckCircle color="primary" />
-                  ) : null}
-                </Stack>
-              </Paper>
-            </ButtonBase>
-          </Stack>
-
-          <Alert severity="info" sx={{ mt: 2 }}>
-            <Typography variant="body2" fontWeight={700} gutterBottom>
-              {paymentTiming === 'pay_now'
-                ? t('orders.paymentTiming.payNow', 'Pay now')
-                : t(
-                    'orders.paymentTiming.payAtDelivery',
-                    'Pay at delivery'
-                  )}
-            </Typography>
-            <Typography variant="body2">
-              {paymentTiming === 'pay_now'
-                ? t(
-                    'orders.paymentTiming.payNowDescription',
-                    'We’ll send a payment request to your phone now. Approve it to place your order.'
-                  )
-                : t(
-                    'orders.paymentTiming.payAtDeliveryDescription',
-                    'You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.'
-                  )}
-            </Typography>
-          </Alert>
+          <CashAtDeliveryPaymentSelector
+            alwaysShow
+            value={paymentTiming === 'pay_at_delivery' ? 'cash_at_delivery' : 'online'}
+            onChange={(next) =>
+              setPaymentTiming(next === 'cash_at_delivery' ? 'pay_at_delivery' : 'pay_now')
+            }
+            eligible={isPayAtDeliveryEligible}
+            currency={checkoutPreflight?.groups?.[0]?.currency}
+            hasActiveOnlineRail={checkoutPreflight?.has_active_online_rail !== false}
+            onlineMethod={checkoutPreflight?.checkout_method}
+            payNowEnabled={checkoutPreflight?.momo_pay_now_delivery_enabled === true}
+            payAfterConfirm={cookedFoodMoMoPayAfterConfirm}
+            disabled={loading}
+          />
         </DialogContent>
         <DialogActions>
           <Button

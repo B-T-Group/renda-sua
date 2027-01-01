@@ -71,27 +71,6 @@ export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = (
     }
   };
 
-  const handleCollectAndComplete = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await agentApi.orders.collectClientCashAndCompleteDelivery(order.id);
-      setToast(
-        isFr ? 'Encaissement confirmé, livraison terminée' : 'Cash collected, delivery completed'
-      );
-      await onUpdated?.();
-    } catch (err: unknown) {
-      const msg = errorMessage(
-        err,
-        isFr ? 'Erreur lors de la finalisation.' : 'Failed to complete delivery.'
-      );
-      setError(msg);
-      setToast(msg);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const snackbar = (
     <Snackbar
       visible={!!toast}
@@ -165,27 +144,14 @@ export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = (
             </Text>
           </View>
           <Text style={styles.desc}>
-            {isFr
-              ? 'Encaissez ce montant total auprès du client avant de terminer la livraison.'
-              : 'Collect this full total in cash from the client before completing the delivery.'}
+            {(order as any).cash_delivery_mobile_money_available === true
+              ? isFr
+                ? 'Encaissez ce montant en espèces ou envoyez une demande Mobile Money au client avant de terminer la livraison.'
+                : 'Collect this amount in cash or send the client a Mobile Money request before completing the delivery.'
+              : isFr
+                ? 'Encaissez ce montant total auprès du client avant de terminer la livraison.'
+                : 'Collect this full total in cash from the client before completing the delivery.'}
           </Text>
-          <TouchableOpacity
-            style={styles.buttonDelivery}
-            onPress={handleCollectAndComplete}
-            disabled={busy}
-            testID="agent-collect-cash-complete-btn"
-          >
-            {busy ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.buttonText}>
-                {isFr
-                  ? 'Confirmer l’encaissement et terminer la livraison'
-                  : 'Confirm cash collected & complete delivery'}
-              </Text>
-            )}
-          </TouchableOpacity>
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
         </View>
         {snackbar}
       </>
@@ -220,13 +186,6 @@ const styles = StyleSheet.create({
   desc: { fontSize: 13, color: '#374151', lineHeight: 18 },
   buttonPickup: {
     backgroundColor: '#B45309',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  buttonDelivery: {
-    backgroundColor: '#047857',
     borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',

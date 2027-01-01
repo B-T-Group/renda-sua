@@ -86,15 +86,15 @@ export const CHECKOUT_BLOCKER_MESSAGES = {
   MAX_ORDER_QUANTITY_EXCEEDED:
     'You exceeded the maximum order quantity for one or more items. Please reduce the quantity.',
   CASH_AT_DELIVERY_NO_INTERNAL_AGENT:
-    "Cash at Delivery is currently unavailable because no eligible delivery agent is available nearby.",
+    "Pay on delivery is currently unavailable because no eligible delivery agent is available nearby.",
   CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED:
-    "This order exceeds the limit for Cash at Delivery. Choose another payment method or reduce your order.",
+    "This order exceeds the limit for Pay on delivery. Choose another payment method or reduce your order.",
   CASH_AT_DELIVERY_DELIVERY_ONLY:
-    "Cash at Delivery is only available for delivery orders.",
+    "Pay on delivery is only available for delivery orders.",
   CASH_AT_DELIVERY_DIASPORA_NOT_SUPPORTED:
-    "Cash at Delivery is not available for diaspora orders paid from abroad.",
+    "Pay on delivery is not available for diaspora orders paid from abroad.",
   CASH_AT_DELIVERY_BLOCKED:
-    "Cash at Delivery is not available for your account.",
+    "Pay on delivery is not available for your account.",
   CHECKOUT_BLOCKED:
     'Checkout could not proceed. Please review your order and try again.',
 } as const;

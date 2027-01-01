@@ -617,6 +617,11 @@ export class OrderOffersService {
             _and: [
               { order_id: { _eq: $orderId } }
               { agent_id: { _eq: $agentId } }
+              { _or: [
+                { agent: { is_internal: { _eq: true } } }
+                { order: { payment_method: { _is_null: true } } }
+                { order: { payment_method: { _neq: "cash_at_delivery" } } }
+              ] }
               { status: { _eq: "offered" } }
               { expires_at: { _gt: $now } }
             ]
@@ -652,6 +657,11 @@ export class OrderOffersService {
             _and: [
               { order_id: { _eq: $orderId } }
               { agent_id: { _eq: $agentId } }
+              { _or: [
+                { agent: { is_internal: { _eq: true } } }
+                { order: { payment_method: { _is_null: true } } }
+                { order: { payment_method: { _neq: "cash_at_delivery" } } }
+              ] }
             ]
           }
           limit: 1
@@ -715,6 +725,11 @@ export class OrderOffersService {
               { expires_at: { _gt: $now } }
               { order: { current_status: { _eq: "ready_for_pickup" } } }
               { order: { assigned_agent_id: { _is_null: true } } }
+              { _or: [
+                { agent: { is_internal: { _eq: true } } }
+                { order: { payment_method: { _is_null: true } } }
+                { order: { payment_method: { _neq: "cash_at_delivery" } } }
+              ] }
             ]
           }
           order_by: { created_at: desc }

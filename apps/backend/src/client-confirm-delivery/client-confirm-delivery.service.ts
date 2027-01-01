@@ -13,6 +13,10 @@ import { OrdersService } from '../orders/orders.service';
 import { SupportService } from '../support/support.service';
 import { isActivePersona } from '../users/persona.util';
 import {
+  assertNotCashAtDeliveryCompletion,
+  isCashAtDeliveryOrder,
+} from '../orders/cash-at-delivery.util';
+import {
   AWAITING_CLIENT_CONFIRMATION,
   DISPUTED,
   NONSTRIPE_REMINDER_1H_HOURS,
@@ -73,6 +77,7 @@ export class ClientConfirmDeliveryService {
   async markDelivered(orderId: string) {
     const { user, agentId } = await this.requireAssignedAgent(orderId);
     const order = await this.requireOrder(orderId);
+    assertNotCashAtDeliveryCompletion(order);
     this.assertNotLegacyPin(order);
     this.assertOutForDelivery(order);
     await this.assertDoorstepPaymentCollected(order);
@@ -116,6 +121,7 @@ export class ClientConfirmDeliveryService {
           method,
       };
     }
+    assertNotCashAtDeliveryCompletion(order);
     this.assertConfirmable(order);
     await this.assertDoorstepPaymentCollected(order);
     const resolved =
@@ -216,6 +222,7 @@ export class ClientConfirmDeliveryService {
   ) {
     const { user, agentId } = await this.requireAssignedAgent(orderId);
     const order = await this.requireOrder(orderId);
+    assertNotCashAtDeliveryCompletion(order);
     this.assertNotLegacyPin(order);
     this.assertAwaiting(order);
     const market = await this.marketConfig.forOrder(order);
@@ -409,6 +416,7 @@ export class ClientConfirmDeliveryService {
   private async autoCompleteOne(orderId: string, now: Date): Promise<boolean> {
     const order = await this.repo.loadOrder(orderId);
     if (!order || order.current_status !== PENDING_AUTO_COMPLETE) return false;
+    if (isCashAtDeliveryOrder(order)) return false;
     const stamped = await this.repo.stampConfirmationMethod(
       orderId,
       'auto_complete',
@@ -601,6 +609,7 @@ export class ClientConfirmDeliveryService {
     const order = await this.repo.loadOrder(orderId);
     if (!order || order.current_status !== AWAITING_CLIENT_CONFIRMATION) return false;
     if (order.dispute_opened_at) return false;
+    if (isCashAtDeliveryOrder(order)) return false;
     if (await this.doorstepPaymentMissing(order)) return false;
     const deadline = Date.parse(order.auto_complete_deadline_at ?? '');
     if (Number.isNaN(deadline) || deadline > now.getTime()) return false;

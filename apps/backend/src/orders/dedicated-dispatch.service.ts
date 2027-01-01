@@ -65,6 +65,7 @@ export interface DedicatedDispatchOrder {
   subtotal: number | string | null;
   currency: string;
   verified_agent_delivery: boolean | null;
+  payment_method?: string | null;
   coverage_slot_key: string | null;
   dispatch_mode?: string | null;
   business?: { name?: string | null } | null;
@@ -91,6 +92,7 @@ const DISPATCH_ORDER_QUERY = `
       subtotal
       currency
       verified_agent_delivery
+      payment_method
       coverage_slot_key
       dispatch_mode
       business { name }
@@ -274,7 +276,7 @@ export class DedicatedDispatchService {
         rail,
         subtotal: Number(order.subtotal) || 0,
         currency: order.currency,
-        verifiedAgentDelivery: order.verified_agent_delivery === true,
+        verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
         excludeOrderId: order.id,
         slotDate: slot.date,
       });
@@ -384,7 +386,7 @@ export class DedicatedDispatchService {
       rail,
       subtotal: Number(order.subtotal) || 0,
       currency: order.currency,
-      verifiedAgentDelivery: order.verified_agent_delivery === true,
+      verifiedAgentDelivery: order.verified_agent_delivery === true || order.payment_method === 'cash_at_delivery',
       excludeOrderId: order.id,
       // #594 addendum AC-P12: a pref change never invalidates a live offer.
       ignoreSlotPrefs: true,

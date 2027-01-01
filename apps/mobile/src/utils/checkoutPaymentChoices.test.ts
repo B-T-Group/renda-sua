@@ -30,16 +30,13 @@ const delivery = {
 };
 
 describe('Mobile Money delivery choices', () => {
-  it('offers both payment times under the former toggle conditions', () => {
+  it('shows only pay now in the online card; pay on delivery is a separate unified card', () => {
     const choice = resolveMobileMoneyDeliveryChoice(delivery)!;
-    expect(visibleMobileMoneyDeliveryTimings(choice)).toEqual([
-      'pay_now',
-      'pay_at_delivery',
-    ]);
+    expect(visibleMobileMoneyDeliveryTimings(choice)).toEqual(['pay_now']);
   });
 
   it.each([
-    { overrides: { payNowEnabled: false }, visible: ['pay_at_delivery'] },
+    { overrides: { payNowEnabled: false }, visible: [] },
     {
       overrides: { payAfterConfirm: true, payTiming: 'pay_now' as const },
       visible: ['pay_now'],
@@ -239,7 +236,10 @@ describe.each(['PlaceOrderScreen', 'CartCheckoutScreen'])(
         },
       }).outputText;
     const code = compile(
-      'const cashAtPickupActive = ' +
+      'const payOnDeliveryOnly = ' +
+        declaration('payOnDeliveryOnly').getText(tree) +
+        '; ' +
+        'const cashAtPickupActive = ' +
         declaration('cashAtPickupActive').getText(tree) +
         ';\n' +
         'const cashAtDeliveryActive = ' +
@@ -293,7 +293,7 @@ describe.each(['PlaceOrderScreen', 'CartCheckoutScreen'])(
         preflightConfig: {
           checkout_method: options.stripe ? 'STRIPE' : 'MOBILE_MONEY',
           cash_at_delivery_eligible: !options.stripe,
-          cash_at_pickup_eligible: true,
+          cash_at_pickup_eligible: true, momo_pay_now_delivery_enabled: true,
         },
         cashOnlyMarket: false,
         cashAtPickupEligible: true,

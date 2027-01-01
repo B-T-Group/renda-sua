@@ -87,9 +87,7 @@ function Harness(props: {
   const { t } = useTranslation();
   const rail = props.rail ?? 'MOBILE_MONEY';
   const [method, setMethod] = useState<CheckoutPaymentMethod>('online');
-  const [timing, setTiming] = useState<CheckoutTiming>(
-    rail === 'STRIPE' ? 'pay_now' : 'pay_at_delivery'
-  );
+  const [timing, setTiming] = useState<CheckoutTiming>('pay_now');
   return (
     <>
       <CashAtDeliveryOptionCard
@@ -148,21 +146,22 @@ describe('unified Mobile Money payment choices', () => {
   it('shows one exclusive list and updates the submit button for each card', async () => {
     await mount(<Harness />);
     expect(screen.getAllByText('Mode de paiement')).toHaveLength(1);
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
     expect(screen.getByText('Payer maintenant par Mobile Money')).toBeTruthy();
     expect(
       screen.getByText('Payez dans l’application avant la livraison')
     ).toBeTruthy();
     expect(
-      screen.getByText('Payer par Mobile Money à la livraison')
+      screen.queryByText('Payer par Mobile Money à la livraison')
+    ).toBeNull();
+    expect(screen.queryByText('Espèces à la livraison')).toBeNull();
+    expect(screen.getByText('Paiement à la livraison')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Payez le livreur en espèces ou par Mobile Money à la livraison.'
+      )
     ).toBeTruthy();
-    expect(screen.getByText('Espèces à la livraison')).toBeTruthy();
-    expect(checked()).toEqual(['payment-option-mobile-money-at-delivery']);
-    expect(screen.getByTestId('cta')).toHaveTextContent('Passer la commande');
-
-    await fireEvent.press(screen.getByTestId('payment-option-online-delivery'));
     expect(checked()).toEqual(['payment-option-online-delivery']);
-    expect(screen.getByTestId('selection')).toHaveTextContent('online:pay_now');
     expect(screen.getByTestId('cta')).toHaveTextContent('Payer avec MoMo');
 
     await fireEvent.press(
@@ -174,43 +173,56 @@ describe('unified Mobile Money payment choices', () => {
     );
     expect(screen.getByTestId('cta')).toHaveTextContent('Passer la commande');
 
-    await fireEvent.press(
-      screen.getByTestId('payment-option-mobile-money-at-delivery')
-    );
-    expect(checked()).toEqual(['payment-option-mobile-money-at-delivery']);
-    expect(screen.getByTestId('selection')).toHaveTextContent(
-      'online:pay_at_delivery'
-    );
-    expect(screen.getByTestId('cta')).toHaveTextContent('Passer la commande');
+    await fireEvent.press(screen.getByTestId('payment-option-online-delivery'));
+    expect(checked()).toEqual(['payment-option-online-delivery']);
+    expect(screen.getByTestId('selection')).toHaveTextContent('online:pay_now');
+    expect(screen.getByTestId('cta')).toHaveTextContent('Payer avec MoMo');
   });
 
-  it('does not show cash when it is not offered', async () => {
-    await mount(<Harness cash={false} />);
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
-    expect(screen.queryByText('Espèces à la livraison')).toBeNull();
-  });
-
-  it('shows only Mobile Money at delivery when paying now is disabled', async () => {
-    await mount(<Harness payNowEnabled={false} hasDeposit />);
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
-    expect(screen.queryByTestId('payment-option-online-delivery')).toBeNull();
-    expect(checked()).toEqual(['payment-option-mobile-money-at-delivery']);
+  it('renders the unified choices in English', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('en');
+    });
+    await mount(<Harness />);
+    expect(screen.getByText('Pay now with Mobile Money')).toBeTruthy();
+    expect(screen.getByText('Pay on delivery')).toBeTruthy();
     expect(
-      screen.getByText(
+      screen.getByText('Pay the courier in cash or Mobile Money on delivery.')
+    ).toBeTruthy();
+  });
+
+  it('does not show pay on delivery when it is not offered', async () => {
+    await mount(<Harness cash={false} />);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.queryByText('Paiement à la livraison')).toBeNull();
+  });
+
+  it('shows only the unified pay on delivery card when paying now is disabled', async () => {
+    await mount(<Harness payNowEnabled={false} hasDeposit />);
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(screen.queryByTestId('payment-option-online-delivery')).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId('payment-option-cash-at-delivery')
+    );
+    expect(checked()).toEqual(['payment-option-cash-at-delivery']);
+    expect(
+      screen.queryByText(
         'Payez un acompte maintenant. À l’arrivée de l’agent, approuvez le paiement Mobile Money du reste à payer.'
       )
-    ).toBeTruthy();
+    ).toBeNull();
   });
 
   it('keeps card checkout and its submit label', async () => {
     await mount(<HarnessCashCard />);
-    expect(screen.getByText('Paiement par carte')).toBeTruthy();
+    expect(screen.queryByTestId('cash-at-delivery-option-card')).toBeNull();
+    expect(screen.queryByText('Paiement à la livraison')).toBeNull();
     expect(
       screen.queryByTestId('payment-option-mobile-money-at-delivery')
     ).toBeNull();
     expect(
       screen.queryByText('Payer par Mobile Money à la livraison')
     ).toBeNull();
+    expect(screen.queryByTestId('payment-option-cash-at-delivery')).toBeNull();
     expect(screen.getByTestId('cta')).toHaveTextContent('Payer maintenant');
   });
 

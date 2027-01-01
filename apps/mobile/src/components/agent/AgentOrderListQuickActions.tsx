@@ -215,6 +215,27 @@ export function AgentOrderListQuickActions({
     );
   }
 
+  if (status === 'out_for_delivery' && order.payment_method === 'cash_at_delivery') {
+    // Cash collection is confirmed on the order detail screen.
+    return (
+      <View style={[styles.wrap, { borderTopColor: colors.divider }]}>
+        {row(
+          <ActionBtn
+            label={t('orderActions.markAsFailed', 'Mark as failed')}
+            icon="close-circle"
+            onPress={onMarkFailed}
+            variant="outlineDanger"
+            colors={colors}
+            typography={typography}
+            borderRadius={borderRadius}
+            disabled={blocked}
+            fullWidth
+          />
+        )}
+      </View>
+    );
+  }
+
   if (status === 'out_for_delivery') {
     return (
       <View style={[styles.wrap, { borderTopColor: colors.divider }]}>

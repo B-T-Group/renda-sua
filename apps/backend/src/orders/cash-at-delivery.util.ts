@@ -1,3 +1,4 @@
+import { HttpException, HttpStatus } from '@nestjs/common';
 import { fromMinor, toMinor } from '../commissions/money-rounding';
 
 export const CASH_AT_DELIVERY_PAYMENT_METHOD = 'cash_at_delivery';
@@ -79,6 +80,75 @@ export function isCashAtDeliveryOrder(
   order: { payment_method?: string | null } | null | undefined
 ): boolean {
   return order?.payment_method === CASH_AT_DELIVERY_PAYMENT_METHOD;
+}
+
+/** Cash at Delivery completes only through the agent's dedicated cash confirmation. */
+export const CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED =
+  'CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED' as const;
+
+export function cashAtDeliveryConfirmationRequiredError(): HttpException {
+  return new HttpException(
+    {
+      success: false,
+      error: CASH_AT_DELIVERY_CASH_CONFIRMATION_REQUIRED,
+      message:
+        'Confirm that you received the exact cash amount from the customer to complete this Cash at Delivery order.',
+    },
+    HttpStatus.CONFLICT
+  );
+}
+
+export function cashDeliveryMobilePaymentReceivedError(): HttpException {
+  return new HttpException(
+    {
+      success: false,
+      error: 'CASH_AT_DELIVERY_MOBILE_PAYMENT_RECEIVED',
+      message:
+        'This order was paid by Mobile Money. Do not collect cash from the customer.',
+    },
+    HttpStatus.CONFLICT
+  );
+}
+
+export function assertNotCashAtDeliveryCompletion(
+  order: { payment_method?: string | null } | null | undefined
+): void {
+  if (isCashAtDeliveryOrder(order)) {
+    throw cashAtDeliveryConfirmationRequiredError();
+  }
+}
+
+export const PAY_AT_DELIVERY_UNAVAILABLE = 'PAY_AT_DELIVERY_UNAVAILABLE' as const;
+
+/**
+ * New pay-on-delivery orders all use payment_timing=pay_at_delivery and
+ * payment_method=cash_at_delivery. Older clients that send only the timing are
+ * mapped here. Stored orders with payment_method=pay_on_delivery stay legacy.
+ * Stripe, diaspora, pickup and shipping requests keep their existing validation.
+ */
+export function isLegacyPayAtDeliveryRequest(params: {
+  input: { payment_timing?: string | null; payment_method?: string | null };
+  fulfillment: string;
+  rail: string;
+  isDiaspora: boolean;
+  payAfterConfirm: boolean;
+}): boolean {
+  const method = String(params.input?.payment_method ?? '').trim().toLowerCase();
+  return (
+    params.fulfillment === 'delivery' &&
+    params.rail === 'mobile_money' &&
+    !params.isDiaspora &&
+    !params.payAfterConfirm &&
+    method !== 'cash_at_pickup' &&
+    (params.input?.payment_timing === 'pay_at_delivery' ||
+      method === 'pay_on_delivery' && params.input?.payment_timing !== 'pay_now')
+  );
+}
+
+export function payOnDeliveryItemsAllowed(
+  rows: Array<{ item?: { pay_on_delivery_enabled?: boolean | null } | null } | null | undefined>
+): boolean {
+  return rows.length > 0 && rows.every((row) => row?.item?.pay_on_delivery_enabled === true);
 }
 
 export function isCashAtDeliveryRequested(input: {

@@ -157,14 +157,14 @@ describe('Cash at Delivery flow (OrdersService)', () => {
     expect((service as any).getOrCreateOrderHold).not.toHaveBeenCalled();
   });
 
-  it('blocks initiatePayAtDeliveryPayment for cash_at_delivery orders', async () => {
+  it('blocks initiatePayAtDeliveryPayment for cash_at_delivery when Mobile Money is unavailable', async () => {
     const { service } = makeHarness({ order: { current_status: 'out_for_delivery' } });
     try {
       await service.initiatePayAtDeliveryPayment('order-cod-1');
       fail('Expected HttpException');
     } catch (err: any) {
       expect(err).toBeInstanceOf(HttpException);
-      expect(err.getResponse()?.error).toBe(CASH_AT_DELIVERY_ONLINE_PAYMENT_NOT_ALLOWED);
+      expect(err.getResponse()?.error).toBe('CASH_AT_DELIVERY_MOBILE_MONEY_UNAVAILABLE');
     }
   });
 

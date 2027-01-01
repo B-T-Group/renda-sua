@@ -35,6 +35,8 @@ export function resolveAgentOrderPrimaryAction(
     case 'in_transit':
       return 'outForDelivery';
     case 'out_for_delivery':
+      // The order detail screen shows the exact amount and asks for cash confirmation.
+      if (order.payment_method === 'cash_at_delivery') return 'openDetail';
       return orderNeedsPayAtDeliveryAgentActions(order)
         ? 'requestPayment'
         : 'completeDelivery';

@@ -119,6 +119,8 @@ import {
   checkCashAtDeliveryMaxOrderAmount,
   defaultCashAtDeliveryMaxOrderAmount,
   isCashAtDeliveryRequested,
+  isLegacyPayAtDeliveryRequest,
+  payOnDeliveryItemsAllowed,
 } from './cash-at-delivery.util';
 import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
 import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
@@ -805,7 +807,24 @@ export class CheckoutPreflightService {
         fulfillment === 'pickup' &&
         !isDiaspora;
 
-      const cashAtDeliveryRequested = isCashAtDeliveryRequested(dto);
+      const mappedPayAtDelivery = isLegacyPayAtDeliveryRequest({
+        input: dto,
+        fulfillment,
+        rail,
+        isDiaspora,
+        payAfterConfirm:
+          (fulfillment === 'delivery' &&
+            rail === 'mobile_money' &&
+            anyLocationPayAtConfirm(group.inventoryRows) &&
+            (await this.isMarketFlagEnabled(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, null))) ||
+          isCookedFoodFulfillmentOrder({
+            fulfillmentMethod: fulfillment,
+            itemFlags: group.inventoryRows.map((row: any) => row.item),
+          }),
+      });
+      const cashAtDeliveryRequested =
+        isCashAtDeliveryRequested(dto) || mappedPayAtDelivery;
+      const payOnDeliveryItems = payOnDeliveryItemsAllowed(group.inventoryRows);
       // Card/Stripe-rail sellers never offer any payment-at-delivery option.
       const cashAtDeliverySupportedByRail = rail === 'mobile_money';
       const internalAgentAvailableForCashDelivery =
@@ -821,7 +840,8 @@ export class CheckoutPreflightService {
         cashAtDeliverySupportedByRail &&
         !isDiaspora &&
         fulfillment !== 'shipping' &&
-        internalAgentAvailableForCashDelivery;
+        internalAgentAvailableForCashDelivery &&
+        payOnDeliveryItems;
       const cashAtDeliveryActive =
         cashAtDeliverySupportedByRail &&
         cashAtDeliveryRequested &&
@@ -848,6 +868,11 @@ export class CheckoutPreflightService {
         blockers.push({
           code: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
           message: 'Cash at Delivery is not available for card payment sellers.',
+        });
+      } else if (cashAtDeliveryRequested && !payOnDeliveryItems) {
+        blockers.push({
+          code: 'PAY_AT_DELIVERY_UNAVAILABLE',
+          message: 'Pay at delivery is not enabled for one or more items in this order',
         });
       } else if (cashAtDeliveryRequested && !internalAgentAvailableForCashDelivery) {
         blockers.push({
@@ -916,7 +941,14 @@ export class CheckoutPreflightService {
         allowedPaymentTimings.push('pay_now');
       }
       
-      if (allPayOnDelivery && rail !== 'stripe') allowedPaymentTimings.push('pay_at_delivery');
+      if (
+        allPayOnDelivery &&
+        rail !== 'stripe' &&
+        (cashAtDeliveryEligible || locationPayAfter || isCookedFoodFulfillmentOrder({
+          fulfillmentMethod: fulfillment,
+          itemFlags: group.inventoryRows.map((row: any) => row.item),
+        }))
+      ) allowedPaymentTimings.push('pay_at_delivery');
       if (allPayAtPickup && rail !== 'stripe') allowedPaymentTimings.push('pay_at_pickup');
 
       // Does delivery have ANY payable method for this group? Independent of the
@@ -1181,6 +1213,16 @@ export class CheckoutPreflightService {
       );
       const cashAtDeliveryEligibleWithCap =
         cashAtDeliveryEligible && !cashDeliveryCapCheck.exceeded;
+      if (cashDeliveryCapCheck.exceeded && !cashAtDeliveryEligibleWithCap) {
+        const cooked = isCookedFoodFulfillmentOrder({
+          fulfillmentMethod: fulfillment,
+          itemFlags: group.inventoryRows.map((row: any) => row.item),
+        });
+        if (!cooked && !locationPayAfter) {
+          const index = allowedPaymentTimings.indexOf('pay_at_delivery');
+          if (index >= 0) allowedPaymentTimings.splice(index, 1);
+        }
+      }
       if (cashAtDeliveryActive && cashDeliveryCapCheck.exceeded && cashDeliveryCapCheck.maxAmount != null) {
         blockers.push({
           code: CASH_AT_DELIVERY_MAX_AMOUNT_EXCEEDED,

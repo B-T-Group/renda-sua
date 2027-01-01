@@ -24,14 +24,15 @@ export function resolveMobileMoneyDeliveryChoice(params: {
 }): MobileMoneyDeliveryChoice | undefined {
   if (params.checkoutMethod !== 'MOBILE_MONEY' || params.isDiaspora)
     return undefined;
+  // Pay on delivery is a single separate card rendered from server eligibility.
+  // This online card only represents paying now or after confirmation.
+  const onlineTiming =
+    !params.payAfterConfirm && !params.payNowEnabled ? 'pay_at_delivery' : 'pay_now';
   return {
-    payTiming: params.payTiming,
-    canChooseTiming:
-      params.payAtDeliveryAllowed &&
-      params.payNowEnabled &&
-      !params.payAfterConfirm,
+    payTiming: onlineTiming,
+    canChooseTiming: false,
     payAfterConfirm: params.payAfterConfirm,
-    hasDeposit: params.hasDeposit,
+    hasDeposit: false,
   };
 }
 
@@ -40,9 +41,8 @@ export function visibleMobileMoneyDeliveryTimings(
 ): MobileMoneyDeliveryTiming[] {
   if (choice.canChooseTiming) return ['pay_now', 'pay_at_delivery'];
   // Fixed timing: show only the option the order will actually use.
-  return [
-    choice.payTiming === 'pay_at_delivery' ? 'pay_at_delivery' : 'pay_now',
-  ];
+  if (!choice.payAfterConfirm && choice.payTiming === 'pay_at_delivery') return [];
+  return ['pay_now'];
 }
 
 function tr(t: Translate, key: string, fallback: string): string {

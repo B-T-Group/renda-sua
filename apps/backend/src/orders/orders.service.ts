@@ -274,7 +274,13 @@ import {
   computeCashAtDeliveryBreakdown,
   isCashAtDeliveryOrder,
   isCashAtDeliveryRequested,
+  isLegacyPayAtDeliveryRequest,
+  payOnDeliveryItemsAllowed,
+  PAY_AT_DELIVERY_UNAVAILABLE,
   resolveOrderMerchantCashAmount,
+  assertNotCashAtDeliveryCompletion,
+  cashAtDeliveryConfirmationRequiredError,
+  cashDeliveryMobilePaymentReceivedError,
 } from './cash-at-delivery.util';
 import { EligibleAgentsQueryService } from '../delivery-availability/eligible-agents-query.service';
 import {
@@ -4705,6 +4711,7 @@ export class OrdersService {
         HttpStatus.FORBIDDEN
       );
     }
+    assertNotCashAtDeliveryCompletion(order);
     if (hasResolvedPin && order.current_status !== 'out_for_delivery') {
       throw new HttpException(
         `Cannot complete delivery in ${order.current_status} status`,
@@ -5327,11 +5334,72 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
-    if (isCashAtDeliveryOrder(order)) {
-      throw new HttpException(
-        cashAtDeliveryOnlinePaymentNotAllowedError(),
-        HttpStatus.BAD_REQUEST
-      );
+    const cashDelivery = isCashAtDeliveryOrder(order);
+    if (cashDelivery) {
+      if (!agent.is_internal) {
+        throw new HttpException(
+          'Only internal delivery agents can handle Cash at Delivery orders',
+          HttpStatus.FORBIDDEN
+        );
+      }
+      if (!(await this.cashDeliveryMobileMoneyAvailable(order))) {
+        throw new HttpException(
+          {
+            success: false,
+            error: 'CASH_AT_DELIVERY_MOBILE_MONEY_UNAVAILABLE',
+            message: 'Mobile Money is not active in this market. Collect cash from the customer.',
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      const o = order as any;
+      if (
+        !o.merchant_cash_paid_at ||
+        (o.merchant_cash_paid_by_user_id && o.merchant_cash_paid_by_user_id !== user.id)
+      ) {
+        throw new HttpException(
+          {
+            success: false,
+            error: 'MERCHANT_CASH_PAYMENT_REQUIRED',
+            message: 'Confirm that you have paid the merchant in cash before requesting payment.',
+          },
+          HttpStatus.CONFLICT
+        );
+      }
+      if (Number(order.total_amount) <= 0 || this.depositCalculationService.isDepositCollected(o)) {
+        throw new HttpException(
+          cashAtDeliveryOnlinePaymentNotAllowedError(),
+          HttpStatus.BAD_REQUEST
+        );
+      }
+      if (o.payment_status !== 'paid') {
+        const received = await this.hasuraSystemService.executeQuery(
+          `query CashDeliveryReceivedMobilePayments($orderNumber: String!) {
+            mobile_payment_transactions(
+              where: {
+                payment_entity: { _eq: order }
+                entity_id: { _eq: $orderNumber }
+                status: { _in: ["processing", "success"] }
+              }
+              limit: 1
+            ) { id status }
+          }`,
+          { orderNumber: String(order.order_number) }
+        );
+        if (!received || !Array.isArray(received.mobile_payment_transactions)) {
+          throw new HttpException('Unable to check payment status', HttpStatus.SERVICE_UNAVAILABLE);
+        }
+        if (received.mobile_payment_transactions.length > 0) {
+          throw new HttpException(
+            {
+              success: false,
+              error: 'CASH_AT_DELIVERY_MOBILE_PAYMENT_RECEIVED',
+              message: 'The customer already paid by Mobile Money. Do not collect another payment.',
+            },
+            HttpStatus.CONFLICT
+          );
+        }
+      }
     }
 
     const paymentTiming = (order as any).payment_timing as
@@ -7109,6 +7177,13 @@ export class OrdersService {
     tx: MobilePaymentTransaction
   ): Promise<'applied' | 'duplicate'> {
     const order = await this.requireOrderDetailsByNumber(tx.entity_id || tx.reference);
+    if (isCashAtDeliveryOrder(order)) {
+      if (tx.error_code === DUPLICATE_PAYMENT_CREDITED) return 'duplicate';
+      const outcome = await this.finalizeCashDeliveryMobilePayment(order, tx);
+      if (outcome === 'duplicate') return 'duplicate';
+      await this.cancelNewerPendingOrderTxs(order, tx);
+      return 'applied';
+    }
     const extra = await this.classifyExtraOrderPayment(order, tx);
     if (extra) {
       await this.recordDuplicateOrderPayment(order, tx, extra, false);
@@ -7991,6 +8066,7 @@ export class OrdersService {
         HttpStatus.FORBIDDEN
       );
     }
+    assertNotCashAtDeliveryCompletion(order);
 
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
@@ -8164,6 +8240,7 @@ export class OrdersService {
         HttpStatus.FORBIDDEN
       );
     }
+    assertNotCashAtDeliveryCompletion(order);
     if ((order as any).reconciliation_status !== 'pending_manual_reconciliation') {
       throw new HttpException(
         'Order is not pending manual reconciliation',
@@ -11369,6 +11446,7 @@ export class OrdersService {
         orders(where: {_and: [{current_status: {_eq: "ready_for_pickup"}}, {assigned_agent_id: {_is_null: true}}, {fulfillment_method: {_eq: delivery}}, {_or: [{dispatch_ready_at: {_is_null: true}}, {dispatch_ready_at: {_lte: $now}}]}]}) {
           id
           order_number
+          payment_method
           subtotal
           base_delivery_fee
           per_km_delivery_fee
@@ -11473,6 +11551,12 @@ export class OrdersService {
     );
 
     const filteredOrders = ordersExcludingPendingClaim.filter((order: any) => {
+      if (
+        !agent.is_internal &&
+        (isCashAtDeliveryOrder(order) || order.verified_agent_delivery === true)
+      ) {
+        return false;
+      }
       const businessLocation = order.business_location;
       if (!businessLocation || !businessLocation.address) {
         return false;
@@ -12469,8 +12553,14 @@ export class OrdersService {
         commissionConfig,
         holdPercentage
       );
+      const mobileAvailability =
+        (orderData as any).assigned_agent_id &&
+        (orderData as any).assigned_agent_id === (user as any)?.agent?.id
+          ? await this.cashDeliveryPaymentAvailability(orderData)
+          : {};
       return {
         ...transformedOrder,
+        ...mobileAvailability,
         access_reason: accessReason,
       };
     }
@@ -12963,6 +13053,8 @@ export class OrdersService {
           merchant_cash_amount
           merchant_cash_paid_at
           merchant_cash_received_at
+          merchant_cash_paid_by_user_id
+          delivery_confirmation_method
           cash_delivery_commission_amount: commission_amount
           payment_timing
           payment_failed_at
@@ -13466,6 +13558,10 @@ export class OrdersService {
     try {
       const orderNumber = transaction.entity_id || transaction.reference;
       const order = await this.requireOrderDetailsByNumber(orderNumber);
+      if (isCashAtDeliveryOrder(order)) {
+        await this.finalizeCashDeliveryMobilePayment(order, transaction);
+        return;
+      }
       if (this.isPayAfterMomoTx(order, transaction)) {
         // #545: duplicate / post-cancel SUCCESS stays in the wallet (D5) + alert, once per tx.
         if (transaction.error_code === DUPLICATE_PAYMENT_CREDITED) return;
@@ -14195,6 +14291,162 @@ export class OrdersService {
     }
   }
 
+  private async cashDeliveryMobileMoneyAvailable(order: any): Promise<boolean> {
+    if (!isCashAtDeliveryOrder(order) || !this.paymentRoutingService?.hasActiveMobileMoney) {
+      return false;
+    }
+    const location = order.business_location;
+    const country = resolveItemCountry(
+      location?.address?.country,
+      location?.business?.user?.country || order.fulfillment_country
+    );
+    return this.paymentRoutingService.hasActiveMobileMoney(country);
+  }
+
+  private async cashDeliveryPaymentAvailability(order: any): Promise<{
+    cash_delivery_mobile_money_available?: boolean;
+  }> {
+    if (
+      !isCashAtDeliveryOrder(order) ||
+      order.current_status !== 'out_for_delivery' ||
+      order.payment_status === 'paid' ||
+      !order.merchant_cash_paid_at ||
+      this.depositCalculationService.isDepositCollected(order)
+    ) {
+      return {};
+    }
+    return {
+      cash_delivery_mobile_money_available:
+        await this.cashDeliveryMobileMoneyAvailable(order),
+    };
+  }
+
+  /**
+   * Successful Mobile Money callback for a Cash at Delivery order.
+   * The database function completes the order and moves all money atomically.
+   * The merchant is not paid again: the agent already paid the merchant at pickup.
+   */
+  private async finalizeCashDeliveryMobilePayment(
+    snapshot: Orders,
+    transaction: any
+  ): Promise<'completed' | 'replay' | 'duplicate'> {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!transaction?.id || !uuid.test(String(transaction.id))) {
+      reportMoneyAnomaly(
+        this.logger,
+        'payment_finalize_failed',
+        `cash_delivery_non_momo_payment order=${snapshot.order_number}`,
+        { orderId: snapshot.id }
+      );
+      throw cashAtDeliveryConfirmationRequiredError();
+    }
+    const order = await this.getOrderDetails(snapshot.id);
+    if (!order || !isCashAtDeliveryOrder(order)) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Replays and late payments still go through the locked database function,
+    // which decides whether this transaction already settled the order.
+    let breakdown: ReturnType<typeof computeCashAtDeliveryBreakdown> | null = null;
+    const closed =
+      ['complete', 'cancelled', 'failed', 'refunded'].includes(order.current_status) ||
+      (order as any).payment_status === 'paid';
+    if (!closed) {
+      const commissions = await this.commissionsService.calculateCommissions(order);
+      breakdown = computeCashAtDeliveryBreakdown({
+        currency: order.currency || 'XAF',
+        totalAmount: Number(order.total_amount) || 0,
+        businessNetTotal: resolveOrderMerchantCashAmount(order as any),
+        commissionAmount: Number((order as any).commission_amount) || 0,
+        serviceFee: Number((order as any).service_fee) || 0,
+        baseDeliveryFee: Number(order.base_delivery_fee) || 0,
+        perKmDeliveryFee: Number(order.per_km_delivery_fee) || 0,
+        agentDeliveryPay:
+          (Number(commissions.baseDeliveryFee?.agent) || 0) +
+          (Number(commissions.perKmDeliveryFee?.agent) || 0),
+        taxAmount: Number(order.tax_amount) || 0,
+        itemTaxAmount: Number((order as any).item_tax_amount) || 0,
+      });
+    }
+
+    let hqAccount: any = null;
+    if (!closed) {
+      const hq = await this.commissionsService.getRendasuaHQUser();
+      if (!hq?.id) throw new Error('Rendasua HQ user not found');
+      hqAccount = await this.hasuraSystemService.getAccount(hq.id, order.currency);
+      if (!hqAccount?.id) throw new Error('Rendasua HQ account not found');
+    }
+
+    const result = await this.hasuraSystemService.executeMutation(
+      `mutation CompleteCashDeliveryWithMomo($args: jsonb!) {
+        complete_cash_delivery_with_momo(args: { p_args: $args }) {
+          id
+          reference_id
+          memo
+        }
+      }`,
+      {
+        args: {
+          order_id: order.id,
+          transaction_id: transaction.id,
+          agent_id: order.assigned_agent_id ?? null,
+          hq_account_id: hqAccount?.id ?? null,
+          merchant_cash_paid: breakdown?.merchantCashPaid ?? null,
+          agent_delivery_pay: breakdown?.agentDeliveryPay ?? null,
+          rendasua_commission: breakdown?.rendasuaCommission ?? null,
+          rendasua_service_fee: breakdown?.rendasuaServiceFee ?? null,
+          rendasua_delivery_share: breakdown?.rendasuaDeliveryShare ?? null,
+          platform_tax_amount: breakdown?.platformTaxAmount ?? null,
+        },
+      }
+    );
+    const outcome = result?.complete_cash_delivery_with_momo?.[0]?.memo;
+    if (outcome === 'duplicate') {
+      await this.recordDuplicateOrderPayment(
+        order,
+        transaction,
+        (order as any).payment_status === 'paid' ? 'duplicate' : 'order_cancelled',
+        true
+      );
+      return 'duplicate';
+    }
+    if (outcome === 'replay') return 'replay';
+    if (outcome !== 'completed') {
+      throw new Error('Mobile Money Cash at Delivery settlement returned no result');
+    }
+
+    // The settlement is committed. Side effects must not make the provider retry it.
+    try {
+      this.emitOrderPaid(order.id);
+    } catch (error: any) {
+      this.logger.error(`Failed to emit paid event for ${order.order_number}: ${error?.message}`);
+    }
+    try {
+      await this.createStatusHistoryEntry(
+        order.id,
+        'complete',
+        `Order completed — client paid ${breakdown?.clientCashCollected} ${order.currency} by Mobile Money`,
+        'system',
+        order.assigned_agent?.user_id ?? null
+      );
+    } catch (error: any) {
+      this.logger.error(`Failed to record Mobile Money completion history: ${error?.message}`);
+    }
+    try {
+      await this.updateInventoryOnCompletion(order.order_items || []);
+    } catch (error: any) {
+      this.logger.error(`Failed to update inventory after Mobile Money completion: ${error?.message}`);
+    }
+    try {
+      if (order.client?.user_id) {
+        await this.pdfService.generateReceipt(order.id, order.client.user_id);
+      }
+    } catch (error: any) {
+      this.logger.error(`Failed to generate receipt after Mobile Money completion: ${error?.message}`);
+    }
+    return 'completed';
+  }
+
   /**
    * Pay-at-delivery: once mobile payment succeeds, mark paid.
    * New-flow delivery then awaits client confirmation (settle on confirm).
@@ -14209,6 +14461,7 @@ export class OrdersService {
     order: Orders
   ): Promise<void> {
     const fresh = (await this.getOrderDetails(order.id)) ?? order;
+    assertNotCashAtDeliveryCompletion(fresh);
     // Pay-after-confirm stores payment_timing as pay_at_pickup / pay_at_delivery.
     // Those callbacks must hold, not settle — settlement waits for pickup/delivery.
     if ((fresh as any).pay_after_merchant_confirm === true) {
@@ -14219,6 +14472,7 @@ export class OrdersService {
   }
 
   private async settleAndCompletePadPayment(order: Orders): Promise<void> {
+    assertNotCashAtDeliveryCompletion(order);
     const { itemAmount, deliveryAmount } = this.clientLedgerPortions(order);
 
     const orderHold = await this.getOrCreateOrderHold(order.id);
@@ -14351,6 +14605,7 @@ export class OrdersService {
     if (order.current_status === 'complete') {
       return { alreadyComplete: true, order };
     }
+    assertNotCashAtDeliveryCompletion(order);
     await this.assertCollectedDoorstepPayment(order);
     const updated = await this.winClientConfirmComplete(orderId, !!opts.fromDisputed);
     if (!updated) {
@@ -17351,6 +17606,46 @@ export class OrdersService {
     // use classic PAD deposits — pay-after or pay_now / pay_at_pickup only.
     // Flagged locations skip this here: the check is re-applied below only if the order
     // does NOT end up pay-after (e.g. Stripe rail), so the flag never loosens PAD there.
+    // Unify new delivery orders, including requests from older app versions.
+    // The separate pay-after-confirmation flow keeps its previous behaviour.
+    if (
+      fulfillmentMethod === 'delivery' &&
+      !isCashAtDeliveryRequested(orderData) &&
+      (paymentTiming === 'pay_at_delivery' ||
+        String(orderData.payment_method ?? '').trim().toLowerCase() === 'pay_on_delivery') &&
+      !cookedFoodFulfillment &&
+      !locationPayAtConfirm
+    ) {
+      const sellerCountryForMapping = resolveItemCountry(
+        businessInventories[0]?.business_location?.address?.country,
+        businessInventories[0]?.business_location?.business?.user?.country
+      );
+      const payerForMapping = await this.resolveTrustedOrderPayer(
+        user,
+        orderData.payer_country
+      );
+      const railForMapping = await this.paymentRoutingService.resolveOrderRail({
+        sellerCountry: sellerCountryForMapping ?? undefined,
+        payerCountry: payerForMapping.payer_country,
+      });
+      if (
+        isLegacyPayAtDeliveryRequest({
+          input: orderData,
+          fulfillment: fulfillmentMethod,
+          rail: railForMapping.rail,
+          isDiaspora: railForMapping.isDiaspora,
+          payAfterConfirm: false,
+        })
+      ) {
+        orderData = {
+          ...orderData,
+          payment_timing: 'pay_at_delivery',
+          payment_method: CASH_AT_DELIVERY_PAYMENT_METHOD,
+        };
+        paymentTiming = 'pay_at_delivery';
+      }
+    }
+
     const cashAtDeliveryRequestedEarly = isCashAtDeliveryRequested(orderData);
     if (
       paymentTiming === 'pay_at_delivery' &&
@@ -17494,6 +17789,17 @@ export class OrdersService {
       cashAtDeliveryRequested && fulfillmentMethod === 'delivery';
 
     if (isCashAtDelivery) {
+      if (!payOnDeliveryItemsAllowed(businessInventories)) {
+        throw new HttpException(
+          {
+            success: false,
+            error: PAY_AT_DELIVERY_UNAVAILABLE,
+            message:
+              'Pay at delivery is not enabled for one or more items in this order',
+          },
+          HttpStatus.BAD_REQUEST
+        );
+      }
       if (this.cashAtPickupService) {
         const standing = await this.cashAtPickupService.getBuyerCashStanding({
           userId: user.id,
@@ -21058,6 +21364,10 @@ export class OrdersService {
       itemTaxAmount: Number((order as any).item_tax_amount) || 0,
     });
 
+    if ((order as any).delivery_confirmation_method === 'agent_momo_delivery') {
+      throw cashDeliveryMobilePaymentReceivedError();
+    }
+
     if (order.current_status === 'complete') {
       if (this.agentCashLedgerService) {
         await this.agentCashLedgerService.recordDeliveryOwed({
@@ -21086,31 +21396,54 @@ export class OrdersService {
     }
 
     const nowIso = new Date().toISOString();
-    const stampResult = await this.hasuraSystemService.executeMutation(
-      `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!) {
-        update_orders(
-          where: { id: { _eq: $id }, current_status: { _in: [out_for_delivery, awaiting_client_confirmation] } }
-          _set: {
-            current_status: complete
-            payment_status: "paid"
-            cash_collected_at: $at
-            cash_collected_by_user_id: $userId
-            delivery_confirmation_method: "agent_cash_delivery"
-            delivered_at: $at
-            completed_at: $at
-            client_confirmed_at: $at
-          }
-        ) { affected_rows }
-      }`,
-      {
-        id: order.id,
-        at: nowIso,
-        userId: user.id,
+    let stampResult: any;
+    try {
+      stampResult = await this.hasuraSystemService.executeMutation(
+        `mutation StampCashAtDeliveryCollected($id: uuid!, $at: timestamptz!, $userId: uuid!) {
+          update_orders(
+            where: { id: { _eq: $id }, current_status: { _in: [out_for_delivery, awaiting_client_confirmation] } }
+            _set: {
+              current_status: complete
+              payment_status: "paid"
+              cash_collected_at: $at
+              cash_collected_by_user_id: $userId
+              delivery_confirmation_method: "agent_cash_delivery"
+              delivered_at: $at
+              completed_at: $at
+              client_confirmed_at: $at
+            }
+          ) { affected_rows }
+        }`,
+        {
+          id: order.id,
+          at: nowIso,
+          userId: user.id,
+        }
+      );
+    } catch (error: any) {
+      if (String(error?.message ?? error).includes('CASH_AT_DELIVERY_MOBILE_PAYMENT_RECEIVED')) {
+        throw cashDeliveryMobilePaymentReceivedError();
       }
-    );
+      throw error;
+    }
     const affectedRows = Number(stampResult?.update_orders?.affected_rows ?? 0);
     const lostCompletionRace = affectedRows === 0;
-    const updatedOrder = (await this.getOrderDetails(order.id)) ?? {
+    const refreshedOrder = await this.getOrderDetails(order.id);
+    if (
+      lostCompletionRace &&
+      (!refreshedOrder ||
+        refreshedOrder.current_status !== 'complete' ||
+        (refreshedOrder as any).delivery_confirmation_method !== 'agent_cash_delivery')
+    ) {
+      if ((refreshedOrder as any)?.delivery_confirmation_method === 'agent_momo_delivery') {
+        throw cashDeliveryMobilePaymentReceivedError();
+      }
+      throw new HttpException(
+        'The order changed before cash collection was confirmed. Refresh the order and try again.',
+        HttpStatus.CONFLICT
+      );
+    }
+    const updatedOrder = refreshedOrder ?? {
       ...order,
       current_status: 'complete',
       payment_status: 'paid',

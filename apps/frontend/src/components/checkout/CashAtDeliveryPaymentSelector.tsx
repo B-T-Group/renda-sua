@@ -16,6 +16,10 @@ export interface CashAtDeliveryPaymentSelectorProps {
   hasActiveOnlineRail?: boolean;
   onlineMethod?: 'STRIPE' | 'MOBILE_MONEY';
   disabled?: boolean;
+  alwaysShow?: boolean;
+  payNowEnabled?: boolean;
+  payAfterConfirm?: boolean;
+  payAfterDescription?: string;
 }
 
 export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelectorProps> = ({
@@ -28,17 +32,39 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
   hasActiveOnlineRail = true,
   onlineMethod,
   disabled = false,
+  alwaysShow = false,
+  payNowEnabled = true,
+  payAfterConfirm = false,
+  payAfterDescription,
 }) => {
   const { t, i18n } = useTranslation();
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
 
-  if (!eligible && !maxExceeded) return null;
+  const deliveryPaymentAllowed = onlineMethod !== 'STRIPE';
+  const showPayOnDelivery = deliveryPaymentAllowed && (eligible || maxExceeded);
+  if (!showPayOnDelivery && !alwaysShow) return null;
   const mobileMoneyCopy =
     onlineMethod === 'MOBILE_MONEY'
-      ? getOnlinePaymentCopy(onlineMethod, t)
+      ? payAfterConfirm
+        ? {
+            label: isFr
+              ? 'Payer par Mobile Money après confirmation'
+              : 'Pay with Mobile Money after confirmation',
+            description:
+              payAfterDescription ||
+              (isFr
+                ? 'Le commerce confirme d’abord votre commande. Approuvez ensuite la demande de paiement Mobile Money sur votre téléphone.'
+                : 'The store confirms your order first. Then approve the Mobile Money payment request on your phone.'),
+          }
+        : {
+            label: isFr ? 'Payer maintenant par Mobile Money' : 'Pay now with Mobile Money',
+            description: isFr
+              ? 'Payez dans l’application avant la livraison'
+              : 'Pay in the app before delivery',
+          }
       : null;
 
-  const isCashSelected = value === 'cash_at_delivery' && eligible;
+  const isCashSelected = value === 'cash_at_delivery' && eligible && deliveryPaymentAllowed;
   const capReason =
     maxExceeded && maxOrderAmount != null && maxOrderAmount > 0
       ? getCashAtDeliveryCapReason(maxOrderAmount, currency, isFr)
@@ -50,7 +76,7 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
         {isFr ? 'Mode de paiement' : 'Payment method'}
       </Typography>
       <Stack spacing={1.5}>
-        {hasActiveOnlineRail ? (
+        {hasActiveOnlineRail && (payNowEnabled || payAfterConfirm) ? (
           <Card
             variant="outlined"
             onClick={() => {
@@ -95,6 +121,7 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
           </Card>
         ) : null}
 
+        {showPayOnDelivery ? (
         <Card
           variant="outlined"
           onClick={() => {
@@ -115,6 +142,9 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
         >
           <Radio
             checked={isCashSelected}
+            inputProps={{
+              'aria-label': isFr ? 'Paiement à la livraison' : 'Pay on delivery',
+            }}
             onChange={() => {
               if (eligible) onChange('cash_at_delivery');
             }}
@@ -123,17 +153,18 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
           <PaymentsOutlined color={eligible ? 'success' : 'disabled'} />
           <Box sx={{ flex: 1 }}>
             <Typography variant="body1" fontWeight={600}>
-              {isFr ? 'Paiement en espèces à la livraison' : 'Cash at delivery'}
+              {isFr ? 'Paiement à la livraison' : 'Pay on delivery'}
             </Typography>
             <Typography variant="caption" color="text.secondary">
               {capReason
                 ? capReason
                 : isFr
-                  ? 'Réglez le montant total en espèces à la livraison. Aucun numéro de téléphone requis.'
-                  : 'Pay the full order total in cash when your order arrives. No phone number required.'}
+                  ? 'Payez le livreur en espèces ou par Mobile Money à la livraison.'
+                  : 'Pay the courier in cash or Mobile Money on delivery.'}
             </Typography>
           </Box>
         </Card>
+        ) : null}
       </Stack>
     </Box>
   );
