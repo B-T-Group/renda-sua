@@ -3225,7 +3225,6 @@ export class NotificationsService {
   /** In-app notice and push to the client, once per agent rating. Never throws. */
   async sendAgentRatedClientNotification(params: {
     recipientUserId: string;
-    raterUserId: string;
     ratingId: string;
     orderId: string;
     orderNumber: string;
@@ -3233,7 +3232,6 @@ export class NotificationsService {
   }): Promise<void> {
     const recipientUserId = params.recipientUserId?.trim();
     if (!recipientUserId || !params.ratingId) return;
-    if (recipientUserId === params.raterUserId) return;
 
     const { title, body } = buildAgentRatedClientMessage({
       orderNumber: params.orderNumber,
