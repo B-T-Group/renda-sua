@@ -622,7 +622,43 @@ describe('Cash at Pickup end-to-end backend flows', () => {
       expect(res.blocking_errors.some((b: any) => b.code === 'CASH_PICKUP_COOLDOWN')).toBe(true);
       expect(res.cash_at_pickup_standing?.cooldown_until).toBe('2027-01-07T00:00:00.000Z');
     });
+    it('charges commission and the service fee for Cash at Delivery (unlike Cash at Pickup)', async () => {
+      const { service, serviceFeeSvc } = makePreflight({ country: 'CM', hasActiveOnlineRail: true });
+      const res = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'delivery',
+          payment_method: 'cash_at_delivery',
+          payment_timing: 'pay_at_delivery',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(res.cash_at_pickup_active).not.toBe(true);
+      expect(res.groups[0].cash_at_delivery_active).toBe(true);
+      // 5 000 business price + 7% commission = 5 350 buyer price.
+      expect(res.groups[0].subtotal).toBe(5350);
+      expect(res.groups[0].service_fee).toBe(500);
+      expect(serviceFeeSvc.resolve).toHaveBeenCalled();
+    });
+
+    it('keeps Cash at Pickup at 0% commission and no service fee', async () => {
+      const { service } = makePreflight({ country: 'CM', hasActiveOnlineRail: true });
+      const res = await service.resolve(
+        {
+          items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+          fulfillment_method: 'pickup',
+          payment_method: 'cash_at_pickup',
+          provisional_country: 'CM',
+        },
+        true
+      );
+      expect(res.cash_at_pickup_active).toBe(true);
+      expect(res.groups[0].subtotal).toBe(5000);
+      expect(res.groups[0].service_fee).toBe(0);
+    });
   });
+
 });
 
 describe('OrdersService.createOrder Cash at Pickup pickup-only check order', () => {

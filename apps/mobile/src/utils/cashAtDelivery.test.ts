@@ -5,9 +5,16 @@ import {
   getCashAtDeliveryCapReason,
   isCashAtDeliveryOrder,
   resolveMerchantCashAmount,
+  resolveClientCashToCollect,
 } from './cashAtDelivery';
 
 describe('cashAtDelivery util (mobile)', () => {
+  it('reads the client cash to collect from client_cash_to_collect when total_amount is stripped', () => {
+    expect(resolveClientCashToCollect({ client_cash_to_collect: 5950 })).toBe(5950);
+    expect(resolveClientCashToCollect({ total_amount: 5950 })).toBe(5950);
+    expect(resolveClientCashToCollect({})).toBe(0);
+  });
+
   it('identifies cash_at_delivery orders', () => {
     expect(isCashAtDeliveryOrder({ payment_method: CASH_AT_DELIVERY_PAYMENT_METHOD })).toBe(true);
     expect(isCashAtDeliveryOrder({ payment_method: 'cash_at_pickup' })).toBe(false);

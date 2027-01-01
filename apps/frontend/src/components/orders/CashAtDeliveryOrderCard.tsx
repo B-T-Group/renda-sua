@@ -8,6 +8,7 @@ import {
   formatCashAmount,
   isCashAtDeliveryOrder,
   resolveMerchantCashAmount,
+  resolveClientCashToCollect,
 } from '../../utils/cashAtDelivery';
 
 export interface CashAtDeliveryOrderCardProps {
@@ -26,19 +27,22 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
   const apiClient = useApiClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Server accepted the agent confirmation; covers a refresh that has not landed yet.
+  const [confirmedLocally, setConfirmedLocally] = useState(false);
 
   if (!isCashAtDeliveryOrder(order)) return null;
 
   const currency = order.currency || 'XAF';
   const status = order.current_status || '';
   const merchantCash = resolveMerchantCashAmount(order);
-  const clientCash = Number(order.total_amount) || 0;
+  const clientCash = resolveClientCashToCollect(order);
 
-  const runAction = async (url: string) => {
+  const runAction = async (url: string, onSuccess?: () => void) => {
     setBusy(true);
     setError(null);
     try {
       await apiClient.post(url, {});
+      onSuccess?.();
       await onUpdated?.();
     } catch (err: any) {
       setError(
@@ -105,7 +109,7 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
   // Agent role
   if (status === 'assigned_to_agent') {
     const formattedX = formatCashAmount(merchantCash, currency, isFr);
-    const paid = Boolean(order.merchant_cash_paid_at);
+    const paid = Boolean(order.merchant_cash_paid_at) || confirmedLocally;
     return (
       <Card
         variant="outlined"
@@ -138,7 +142,11 @@ export const CashAtDeliveryOrderCard: React.FC<CashAtDeliveryOrderCardProps> = (
               variant="contained"
               color="warning"
               disabled={busy}
-              onClick={() => runAction(`/orders/${order.id}/cash-delivery/agent-confirm-merchant-paid`)}
+              onClick={() =>
+                runAction(`/orders/${order.id}/cash-delivery/agent-confirm-merchant-paid`, () =>
+                  setConfirmedLocally(true)
+                )
+              }
               sx={{ alignSelf: 'flex-start' }}
             >
               {isFr ? 'Confirmer le paiement en espèces' : 'Confirm cash paid'}

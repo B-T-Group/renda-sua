@@ -5,6 +5,7 @@ export interface CashAtDeliveryOrderLike {
   payment_source?: string | null;
   currency?: string | null;
   total_amount?: number | string | null;
+  client_cash_to_collect?: number | string | null;
   merchant_cash_amount?: number | string | null;
   business_net_total?: number | string | null;
   merchant_items_subtotal?: number | string | null;
@@ -67,4 +68,18 @@ export function getCashAtDeliveryCapReason(
   return isFr
     ? `Paiement en espèces à la livraison disponible jusqu’à ${formatted}`
     : `Cash at delivery available up to ${formatted}`;
+}
+
+/** Cash the agent collects from the client at delivery. Agent API strips total_amount. */
+export function resolveClientCashToCollect(
+  order: CashAtDeliveryOrderLike | null | undefined
+): number {
+  if (!order) return 0;
+  if (
+    order.client_cash_to_collect != null &&
+    Number.isFinite(Number(order.client_cash_to_collect))
+  ) {
+    return Math.max(0, Number(order.client_cash_to_collect));
+  }
+  return Math.max(0, Number(order.total_amount) || 0);
 }
