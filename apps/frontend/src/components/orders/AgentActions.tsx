@@ -38,6 +38,7 @@ import { resolveAgentOrderPrimaryCta } from '../../utils/resolveAgentOrderPrimar
 import { resolveUsesLegacyPin } from '../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../types/deliveryConfirmation';
 import MarkDeliveryAsFailedDialog from '../dialogs/MarkDeliveryAsFailedDialog';
+import { formatCashAmount } from '../../utils/cashAtDelivery';
 import RequestPayAtDeliveryPaymentDialog from '../dialogs/RequestPayAtDeliveryPaymentDialog';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
 import { isUnpaidPayAfterAgentAssignedOrder } from '../../utils/payAfterConfirm';
@@ -557,13 +558,15 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     notes?: string
   ) => {
     if (!profile?.id) {
-      onShowNotification?.(
-        t('messages.agentProfileNotFound', 'Agent profile not found'),
-        'error'
+      throw new Error(
+        String(t('messages.agentProfileNotFound', 'Agent profile not found'))
       );
-      return;
     }
-
+    if (actionInFlightRef.current) {
+      throw new Error(String(t('agentDeliveryProblem.submitError')));
+    }
+    let failure: unknown = null;
+    let reimbursement: { amount: number; currency: string } | undefined;
     await runExclusiveAction(async () => {
       setLoading(true);
       try {
@@ -571,30 +574,40 @@ const AgentActions: React.FC<AgentActionsProps> = ({
           order.id,
           'failed',
           notes,
-          failureReasonId
+          failureReasonId,
+          (value) => {
+            reimbursement = value;
+          }
         );
+        if (!reimbursement) setShowFailDeliveryDialog(false);
         onShowNotification?.(
-          t(
-            'messages.orderStatusUpdated',
-            'Order marked as failed successfully'
-          ),
+          reimbursement
+            ? String(
+                t('agentDeliveryProblem.reimbursed', {
+                  amount: formatCashAmount(
+                    reimbursement.amount,
+                    reimbursement.currency,
+                    i18n?.language?.startsWith('fr') ?? false
+                  ),
+                })
+              )
+            : String(
+                t(
+                  'messages.orderStatusUpdated',
+                  'Order marked as failed successfully'
+                )
+              ),
           'success'
         );
-        setShowFailDeliveryDialog(false);
         onActionComplete?.();
-      } catch (error: any) {
-        onShowNotification?.(
-          error.message ||
-            t(
-              'messages.orderStatusUpdateError',
-              'Failed to mark delivery as failed'
-            ),
-          'error'
-        );
+      } catch (error: unknown) {
+        failure = error;
       } finally {
         setLoading(false);
       }
     });
+    if (failure) throw failure;
+    return reimbursement;
   };
 
   const handleCancelStatusUpdate = () => {
@@ -816,12 +829,18 @@ const AgentActions: React.FC<AgentActionsProps> = ({
             icon: <CheckCircle />,
           });
         }
-        actions.push({
-          label: t('orderActions.markAsFailed', 'Mark as Failed'),
-          action: () => handleStatusUpdate('failed'),
-          color: 'error' as const,
-          icon: <Cancel />,
-        });
+        if (
+          order.payment_method !== 'cash_at_delivery' ||
+          order.payment_status !== 'paid'
+        ) {
+          actions.push({
+            label: t('agentDeliveryProblem.action', 'Report a problem'),
+            action: () => handleStatusUpdate('failed'),
+            color: 'inherit' as const,
+            icon: null,
+            isReportProblem: true,
+          });
+        }
         break;
 
       case 'awaiting_client_confirmation':
@@ -890,14 +909,20 @@ const AgentActions: React.FC<AgentActionsProps> = ({
             <Button
               key={index}
               type="button"
-              variant={(action as any).isSecondaryCashDelivery ? 'outlined' : mobileView ? 'contained' : isClaimAction || (action as any).isCashCollection ? 'contained' : 'outlined'}
+              variant={(action as any).isReportProblem ? 'text' : (action as any).isSecondaryCashDelivery ? 'outlined' : mobileView ? 'contained' : isClaimAction || (action as any).isCashCollection ? 'contained' : 'outlined'}
               color={action.color}
               onClick={action.action}
               disabled={loading || action.disabled}
-              startIcon={loading ? <CircularProgress size={16} /> : action.icon}
+              startIcon={(action as any).isReportProblem ? undefined : loading ? <CircularProgress size={16} /> : action.icon}
               size={mobileView ? 'large' : isClaimAction ? 'large' : 'medium'}
               fullWidth={mobileView}
-              sx={{
+              sx={(action as any).isReportProblem ? {
+                flexBasis: '100%',
+                alignSelf: 'center',
+                color: 'text.secondary',
+                textTransform: 'none',
+                boxShadow: 'none',
+              } : {
                 minWidth: mobileView ? 'auto' : isClaimAction ? 180 : 120,
                 fontSize: mobileView
                   ? '0.9rem'
