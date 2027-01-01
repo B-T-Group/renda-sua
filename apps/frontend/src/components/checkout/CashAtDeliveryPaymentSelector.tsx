@@ -4,7 +4,6 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CheckoutPaymentMethodChoice } from '../../utils/cashAtPickup';
 import { getCashAtDeliveryCapReason } from '../../utils/cashAtDelivery';
-import { getOnlinePaymentCopy } from '../../utils/onlinePaymentCopy';
 
 export interface CashAtDeliveryPaymentSelectorProps {
   value: CheckoutPaymentMethodChoice;
@@ -37,7 +36,7 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
   payAfterConfirm = false,
   payAfterDescription,
 }) => {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
 
   const deliveryPaymentAllowed = onlineMethod !== 'STRIPE';
@@ -62,7 +61,7 @@ export const CashAtDeliveryPaymentSelector: React.FC<CashAtDeliveryPaymentSelect
               ? 'Payez dans l’application avant la livraison'
               : 'Pay in the app before delivery',
           }
-      : getOnlinePaymentCopy(onlineMethod, t);
+      : null;
 
   const isCashSelected = value === 'cash_at_delivery' && eligible && deliveryPaymentAllowed;
   const capReason =
