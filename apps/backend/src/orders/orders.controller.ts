@@ -874,6 +874,24 @@ export class OrdersController {
     );
   }
 
+  @Post(':id/client-cash-delivery-payment')
+  @ApiOperation({
+    summary: 'Start a doorstep Mobile Money payment for a Pay on delivery order (client only)',
+    description:
+      'The client of a Cash at Delivery order starts the same Mobile Money request as the assigned agent. A live pending request is reused. The order completes only when Mobile Money succeeds.',
+  })
+  @ApiBody({ required: false, type: RetryOrderPaymentDto })
+  async initiateClientCashDeliveryPayment(
+    @Param('id') orderId: string,
+    @Body(new ValidationPipe({ transform: true })) body?: RetryOrderPaymentDto,
+    @Headers('idempotency-key') idempotencyKeyHeader?: string
+  ) {
+    return this.ordersService.initiateClientCashDeliveryPayment(orderId, {
+      phoneNumber: body?.phone_number,
+      idempotencyKey: idempotencyKeyHeader?.trim() || body?.idempotency_key,
+    });
+  }
+
   @Post(':id/initiate-pay-at-pickup-payment')
   @ApiOperation({
     summary: 'Initiate pay-at-pickup mobile payment (client or business)',
