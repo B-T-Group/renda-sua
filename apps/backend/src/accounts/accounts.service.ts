@@ -478,6 +478,66 @@ export class AccountsService {
     return this.registerLedgerEntryIfNotExists(request, 'payment');
   }
 
+  /**
+  * Settles a hold by debiting the withheld balance directly (withheld -= amount)
+  * and writing a 'withdrawal' ledger row, without passing the funds back through
+  * the available balance (release + withdrawal leaves a window where the
+  * reserved funds could be spent). Idempotent on referenceId + 'withdrawal'.
+  * Only call for a hold this reference owns and that was not released.
+  */
+  async captureHoldAsWithdrawalIfNotExists(
+    request: LedgerEntryIfNotExistsRequest
+  ): Promise<IdempotentTransactionResult> {
+    if (!request.referenceId) {
+      return { success: false, error: 'referenceId is required' };
+    }
+    if (!(request.amount > 0)) {
+      return { success: false, error: 'Amount must be greater than 0' };
+    }
+    const lookup = {
+      accountId: request.accountId,
+      transactionType: 'withdrawal' as const,
+      referenceId: request.referenceId,
+    };
+    if (await this.hasTransactionForReference(lookup)) {
+      return { success: true, alreadyExists: true };
+    }
+    const delta = { available: 0, withheld: -request.amount, cashAdvance: 0 };
+    const applied = await this.applyBalanceDelta(request.accountId, delta, {
+      withheld_balance: { _gte: request.amount },
+    });
+    if (!applied) {
+      if (await this.hasTransactionForReference(lookup)) {
+        return { success: true, alreadyExists: true };
+      }
+      return { success: false, error: 'Reserved funds not found for this hold' };
+    }
+    try {
+      const transactionId = await this.insertTransaction({
+        accountId: request.accountId,
+        amount: request.amount,
+        transactionType: 'withdrawal',
+        memo: request.memo,
+        referenceId: request.referenceId,
+        idempotencyKey: request.idempotencyKey,
+      });
+      if (transactionId === null) {
+        await this.revertBalanceDelta(request.accountId, delta);
+        return { success: true, alreadyExists: true };
+      }
+      return { success: true, transactionId, alreadyExists: false, newBalance: applied };
+    } catch (error: any) {
+      await this.revertBalanceDelta(request.accountId, delta);
+      if (await this.hasTransactionForReference(lookup)) {
+        return { success: true, alreadyExists: true };
+      }
+      return {
+        success: false,
+        error: error?.message || 'Failed to capture hold',
+      };
+    }
+  }
+
   private async registerLedgerEntryIfNotExists(
     request: LedgerEntryIfNotExistsRequest,
     transactionType: 'deposit' | 'withdrawal' | 'hold' | 'release' | 'payment'

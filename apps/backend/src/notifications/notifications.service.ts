@@ -8989,6 +8989,163 @@ export class NotificationsService {
       // Don't throw - this runs in background
     }
   }
+
+  /** Manual withdrawal request status change: in-app message + push, in the user's language. Never throws. */
+  async notifyWithdrawalRequestStatus(params: {
+    userId: string;
+    requestId: string;
+    status: 'pending' | 'approved' | 'paid' | 'rejected' | 'cancelled';
+    amount: number;
+    currency: string;
+    reason?: string | null;
+    reference?: string | null;
+  }): Promise<void> {
+    const userId = params.userId?.trim();
+    if (!userId) return;
+    let lang: string | null = null;
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        users_by_pk: { preferred_language: string | null } | null;
+      }>(
+        `query WithdrawalRequestUserLang($id: uuid!) { users_by_pk(id: $id) { preferred_language } }`,
+        { id: userId }
+      );
+      lang = res.users_by_pk?.preferred_language ?? null;
+    } catch {
+      lang = null;
+    }
+    const fr = String(lang ?? '').toLowerCase().startsWith('fr');
+    let amount = `${params.amount} ${params.currency}`;
+    try {
+      amount = new Intl.NumberFormat(fr ? 'fr-FR' : 'en-US', {
+        style: 'currency',
+        currency: params.currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      }).format(params.amount);
+    } catch {
+      // keep plain fallback
+    }
+    const reason = (params.reason ?? '').trim();
+    const reference = (params.reference ?? '').trim();
+    const copy: Record<string, { title: string; body: string }> = fr
+      ? {
+          pending: {
+            title: 'Demande de retrait reçue',
+            body: `Votre demande de retrait de ${amount} a été envoyée. Le montant est réservé jusqu’à son traitement.`,
+          },
+          approved: {
+            title: 'Demande de retrait approuvée',
+            body: `Votre demande de retrait de ${amount} a été approuvée. Le paiement sera effectué sous peu.`,
+          },
+          paid: {
+            title: 'Retrait payé',
+            body: `Votre retrait de ${amount} a été payé${reference ? ` (référence\u00a0: ${reference})` : ''}.`,
+          },
+          rejected: {
+            title: 'Demande de retrait refusée',
+            body: `Votre demande de retrait de ${amount} a été refusée${reason ? `\u00a0: ${reason}` : ''}. Le montant a été remis dans votre portefeuille.`,
+          },
+          cancelled: {
+            title: 'Demande de retrait annulée',
+            body: `Votre demande de retrait de ${amount} a été annulée. Le montant a été remis dans votre portefeuille.`,
+          },
+        }
+      : {
+          pending: {
+            title: 'Withdrawal request received',
+            body: `Your withdrawal request for ${amount} was sent. The amount is reserved until it is processed.`,
+          },
+          approved: {
+            title: 'Withdrawal request approved',
+            body: `Your withdrawal request for ${amount} was approved. Payment will be sent shortly.`,
+          },
+          paid: {
+            title: 'Withdrawal paid',
+            body: `Your withdrawal of ${amount} was paid${reference ? ` (reference: ${reference})` : ''}.`,
+          },
+          rejected: {
+            title: 'Withdrawal request rejected',
+            body: `Your withdrawal request for ${amount} was rejected${reason ? `: ${reason}` : ''}. The amount is back in your wallet.`,
+          },
+          cancelled: {
+            title: 'Withdrawal request cancelled',
+            body: `Your withdrawal request for ${amount} was cancelled. The amount is back in your wallet.`,
+          },
+        };
+    const { title, body } = copy[params.status] ?? copy.pending;
+    const path = this.deepLinkService.wallet().path;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation InsertWithdrawalRequestMessage($object: user_messages_insert_input!) {
+          insert_user_messages_one(object: $object) { id }
+        }`,
+        {
+          object: {
+            user_id: userId,
+            entity_type: 'account',
+            entity_id: params.requestId,
+            message_type: `WITHDRAWAL_REQUEST_${params.status.toUpperCase()}`,
+            message: body,
+            message_payload: { path, event: `withdrawal_request_${params.status}`, title },
+          },
+        }
+      );
+    } catch (error: any) {
+      this.logger.warn(`notifyWithdrawalRequestStatus in-app failed: ${error?.message ?? error}`);
+    }
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(userId, title, body, {
+        url: path,
+        event: `withdrawal_request_${params.status}`,
+        requestId: params.requestId,
+      });
+    } catch (error: any) {
+      this.logger.warn(`notifyWithdrawalRequestStatus push failed: ${error?.message ?? error}`);
+    }
+  }
+
+  /** New manual withdrawal request: alert superusers (push + admin email). Never throws. */
+  async notifyAdminsWithdrawalRequestCreated(params: {
+    requestId: string;
+    amount: number;
+    currency: string;
+    countryCode: string | null;
+  }): Promise<void> {
+    try {
+      const recipients = await this.listSuperuserRecipients();
+      const amount = `${params.amount} ${params.currency}`;
+      const market = params.countryCode ?? '-';
+      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
+      const emails = new Set<string>([adminTo]);
+      for (const recipient of recipients) {
+        if (recipient.email) emails.add(recipient.email);
+      }
+      for (const to of emails) {
+        await this.sendSimpleLifecycleEmail({
+          to,
+          subject: `New withdrawal request: ${amount}`,
+          html: `<p>A manual withdrawal request for <strong>${amount}</strong> (market ${market}) is waiting for review in Admin &gt; Withdrawal requests.</p>`,
+        });
+      }
+      for (const recipient of recipients) {
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            'New withdrawal request',
+            `${amount} (${market}) is waiting for review.`,
+            { type: 'admin_withdrawal_request_created', requestId: params.requestId }
+          );
+        } catch (error: any) {
+          this.logger.warn(`notifyAdminsWithdrawalRequestCreated push: ${error?.message ?? String(error)}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyAdminsWithdrawalRequestCreated: ${error?.message ?? String(error)}`);
+    }
+  }
+
 }
 
 /** Prefix for partner inquiries sent from the public /exports/{cc} page. */
