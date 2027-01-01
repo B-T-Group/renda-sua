@@ -144,6 +144,7 @@ import {
 } from './order-table-push.messages';
 import { buildClientReadyPushMessage } from './order-ready-client-push.messages';
 import {
+  buildAgentRatedClientMessage,
   buildRatePromptPushMessage,
   buildRatingReceivedPushMessage,
   type RatePromptKind,
@@ -3218,6 +3219,82 @@ export class NotificationsService {
       });
     } catch (error: any) {
       this.logger.warn(`insertPaymentProgramMessage: ${error?.message ?? error}`);
+    }
+  }
+
+  /** In-app notice and push to the client, once per agent rating. Never throws. */
+  async sendAgentRatedClientNotification(params: {
+    recipientUserId: string;
+    raterUserId: string;
+    ratingId: string;
+    orderId: string;
+    orderNumber: string;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const recipientUserId = params.recipientUserId?.trim();
+    if (!recipientUserId || !params.ratingId) return;
+    if (recipientUserId === params.raterUserId) return;
+
+    const { title, body } = buildAgentRatedClientMessage({
+      orderNumber: params.orderNumber,
+      preferredLanguage: params.preferredLanguage,
+    });
+    const payload: Record<string, unknown> = {
+      type: 'agent_rated_client',
+      url: '/orders/' + params.orderId,
+      path: '/orders/' + params.orderId,
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      ratingId: params.ratingId,
+      persona: 'client',
+    };
+
+    try {
+      const inserted = await this.hasuraSystemService.executeMutation<{
+        insert_user_messages_one?: { id: string } | null;
+      }>(
+        `mutation InsertAgentRatedClientNotice($object: user_messages_insert_input!) {
+          insert_user_messages_one(
+            object: $object
+            on_conflict: {
+              constraint: user_messages_notice_idempotency_key_key
+              update_columns: []
+            }
+          ) { id }
+        }`,
+        {
+          object: {
+            user_id: recipientUserId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: 'AGENT_RATED_CLIENT',
+            message: title + '\n' + body,
+            message_payload: { ...payload, title },
+            is_immutable: true,
+            notice_idempotency_key: 'agent_rated_client:' + params.ratingId,
+          },
+        }
+      );
+      // Only the call that created the in-app notice sends the push.
+      if (!inserted?.insert_user_messages_one?.id) return;
+    } catch (error: any) {
+      this.logger.warn(
+        `InsertAgentRatedClientNotice failed for order ${params.orderId}: ${
+          error?.message ?? String(error)
+        }`
+      );
+      return;
+    }
+
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(recipientUserId, title, body, payload);
+    } catch (error: any) {
+      this.logger.warn(
+        `sendAgentRatedClientNotification push failed for order ${params.orderId}: ${
+          error?.message ?? String(error)
+        }`
+      );
     }
   }
 
