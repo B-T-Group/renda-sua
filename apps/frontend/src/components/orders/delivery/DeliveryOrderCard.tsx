@@ -19,6 +19,11 @@ import { buildDeliveryOrderViewModel } from '../model/buildDeliveryOrderViewMode
 import { useOrderViewModelContext } from '../model/useOrderViewModelContext';
 import { Countdown, MoneyDisplay, StatusBadge } from '../shared';
 import DeliveryOrderActions from './DeliveryOrderActions';
+import {
+  cashPickupCopy,
+  isCashAtDeliveryOrder,
+  type CashAtDeliveryOrderLike,
+} from '../../../utils/cashAtDelivery';
 import { swiftRadius } from '../../../theme/themeUtils';
 
 export interface DeliveryOrderCardProps {
@@ -33,7 +38,7 @@ export const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({
   onActionComplete,
   prominent = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const apiClient = useApiClient();
   const { enqueueSnackbar } = useSnackbar();
@@ -189,15 +194,34 @@ export const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({
                 )}
               </Button>
             ) : (
-              <DeliveryOrderActions
-                order={order as OrderData}
-                agentAccounts={accounts}
-                onActionComplete={onActionComplete}
-                mobileView
-                onShowNotification={(message, severity) =>
-                  enqueueSnackbar(message, { variant: severity })
-                }
-              />
+              <>
+                {isCashAtDeliveryOrder(order as CashAtDeliveryOrderLike) &&
+                (order as { current_status?: string }).current_status ===
+                  'assigned_to_agent' ? (
+                  <Typography
+                    variant="body2"
+                    fontWeight={600}
+                    color="warning.dark"
+                    data-testid="web-agent-cash-pickup-note"
+                  >
+                    {
+                      cashPickupCopy(
+                        order as CashAtDeliveryOrderLike,
+                        i18n?.language
+                      ).title
+                    }
+                  </Typography>
+                ) : null}
+                <DeliveryOrderActions
+                  order={order as OrderData}
+                  agentAccounts={accounts}
+                  onActionComplete={onActionComplete}
+                  mobileView
+                  onShowNotification={(message, severity) =>
+                    enqueueSnackbar(message, { variant: severity })
+                  }
+                />
+              </>
             )}
             <Button
               size="small"

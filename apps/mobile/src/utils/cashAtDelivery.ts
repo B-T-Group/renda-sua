@@ -139,3 +139,56 @@ export function canRequestCashDeliveryMobileMoney(order: unknown): boolean {
     o.cash_delivery_mobile_money_available === true
   );
 }
+
+/** Informational pickup note and copy for the existing pickup confirmation. */
+export function cashPickupCopy(
+  order: CashAtDeliveryOrderLike | null | undefined,
+  language: string | null | undefined
+) {
+  const isFr = (language || 'fr').toLowerCase().startsWith('fr');
+  const o = order;
+  const hasAmount =
+    !!o &&
+    [o.merchant_cash_amount, o.business_net_total, o.merchant_items_subtotal].some(
+      (v) => v != null && Number.isFinite(Number(v))
+    );
+  const amount = hasAmount
+    ? formatCashAmount(resolveMerchantCashAmount(o), o?.currency || 'XAF', isFr)
+    : '';
+  if (o?.merchant_cash_paid_at) {
+    return {
+      title: isFr
+        ? (hasAmount
+            ? 'Vous avez déjà payé ' + amount + ' en espèces au commerçant'
+            : 'Vous avez déjà payé le commerçant en espèces')
+      : (hasAmount
+            ? 'You already paid the merchant ' + amount + ' in cash'
+            : 'You already paid the merchant in cash'),
+      description: isFr
+        ? 'Ne payez pas une seconde fois. Récupérez les articles.'
+        : 'Do not pay again. Collect the items.',
+      confirmation: isFr
+        ? 'Le paiement en espèces au commerçant est déjà enregistré. Avez-vous récupéré les articles ?'
+      : 'The merchant cash payment is already recorded. Have you collected the items?',
+    };
+  }
+  return {
+    title: isFr
+      ? (hasAmount
+          ? 'Payez ' + amount + ' en espèces au commerçant et récupérez les articles'
+          : 'Payez le commerçant en espèces et récupérez les articles')
+      : (hasAmount
+          ? 'Pay the merchant ' + amount + ' in cash and collect the items'
+          : 'Pay the merchant in cash and collect the items'),
+    description: isFr
+      ? 'Remettez le montant exact en espèces. Ce paiement est enregistré lorsque vous marquez la commande comme récupérée.'
+      : 'Hand over the exact cash amount. Marking the order as picked up records this payment.',
+    confirmation: isFr
+      ? (hasAmount
+          ? 'Avez-vous payé ' + amount + ' en espèces au commerçant et récupéré les articles ?'
+          : 'Avez-vous payé le commerçant en espèces et récupéré les articles ?')
+      : (hasAmount
+          ? 'Have you paid the merchant ' + amount + ' in cash and collected the items?'
+          : 'Have you paid the merchant in cash and collected the items?'),
+  };
+}
