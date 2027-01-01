@@ -579,6 +579,12 @@ export class CheckoutGroupDto {
 
   @ApiPropertyOptional({
     description:
+      'True when non-restaurant MoMo Pay Now + Delivery will request payment only after merchant READY and agent acceptance.',
+  })
+  pay_after_agent_assigned_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       'True when every line in this group is cooked food. Clients use it to pick kitchen vs store wording for pay-after copy.',
   })
   all_cooked_food?: boolean;
@@ -881,6 +887,12 @@ export class CheckoutPreflightResponseDto {
       'True when every seller group is cooked-food MoMo pay-after (no deposit; charge after kitchen confirm).',
   })
   pay_after_merchant_confirm_eligible?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'True when every seller group is eligible for deferred Pay Now + Delivery (pay after READY and agent acceptance).',
+  })
+  pay_after_agent_assigned_eligible?: boolean;
 
   @ApiPropertyOptional({
     type: CheckoutDiasporaDto,

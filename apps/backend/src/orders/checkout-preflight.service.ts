@@ -13,6 +13,7 @@ import {
   PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY,
   resolvePayAfterConfirm,
 } from '../food/pay-after-confirm.util';
+import { isPayAfterAgentAssignedCandidate } from './pay-after-agent-assigned.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
 import { pauseSwitchBlocks } from './location-pause.util';
@@ -1394,6 +1395,22 @@ export class CheckoutPreflightService {
         // ASAP only for cooked food and for pay-after-confirm groups (v1).
         schedule_allowed: !groupHasCookedFood && !groupIsCookedFoodPayAfter,
         pay_after_merchant_confirm_eligible: groupIsCookedFoodPayAfter,
+        pay_after_agent_assigned_eligible: isPayAfterAgentAssignedCandidate({
+          fulfillment,
+          paymentTiming: requestedOrAvailableTiming,
+          rail,
+          isDiaspora,
+          canPayWithWallet: false,
+          isZeroOrder: false,
+          isCashAtDelivery: cashAtDeliveryActive,
+          isCashAtPickup: cashAtPickupActive,
+          payAfterMerchantConfirm: groupIsCookedFoodPayAfter,
+          isRestaurantLocation: group.inventoryRows.some(
+            (row: { business_location?: { is_restaurant?: boolean | null } | null }) =>
+              row.business_location?.is_restaurant === true
+          ),
+          cookedFoodFulfillment: groupIsCookedFood,
+        }),
         all_cooked_food: groupIsCookedFood,
         cash_at_pickup_eligible: cashAtPickupEligible,
         cash_at_pickup_active: cashAtPickupActive,
@@ -1640,6 +1657,9 @@ export class CheckoutPreflightService {
       pay_after_merchant_confirm_eligible:
         groups.length > 0 &&
         groups.every((g) => g.pay_after_merchant_confirm_eligible === true),
+      pay_after_agent_assigned_eligible:
+        groups.length > 0 &&
+        groups.every((g) => g.pay_after_agent_assigned_eligible === true),
       diaspora: this.buildDiasporaBlock({
         dto,
         isDiaspora,

@@ -241,6 +241,9 @@ export class OrderCleanupService {
       allowConfirmedUnpaid?: boolean;
       /** Cash at Pickup: auto-expire uncollected ready_for_pickup orders after 24h. */
       allowReadyForPickupUnpaid?: boolean;
+      /** Pay-after-agent-assigned: auto-cancel unpaid assigned_to_agent orders after payment window. */
+      allowAssignedUnpaid?: boolean;
+      notifyViaStatusUpdated?: boolean;
       releaseInventory?: boolean;
     }
   ): Promise<{ cancelled: boolean; skipped?: boolean; reason?: string }> {
@@ -257,7 +260,8 @@ export class OrderCleanupService {
       order.current_status,
       notes,
       notes,
-      options?.releaseInventory !== false
+      options?.releaseInventory !== false,
+      options?.notifyViaStatusUpdated === true
     );
     return ok
       ? { cancelled: true }
@@ -271,6 +275,7 @@ export class OrderCleanupService {
       allowPendingUnpaid?: boolean;
       allowConfirmedUnpaid?: boolean;
       allowReadyForPickupUnpaid?: boolean;
+      allowAssignedUnpaid?: boolean;
     }
   ): string | null {
     const status = order.current_status;
@@ -279,7 +284,9 @@ export class OrderCleanupService {
       (options?.allowPendingUnpaid === true && status === 'pending') ||
       (options?.allowConfirmedUnpaid === true && status === 'confirmed') ||
       (options?.allowReadyForPickupUnpaid === true &&
-        status === 'ready_for_pickup');
+        status === 'ready_for_pickup') ||
+      (options?.allowAssignedUnpaid === true &&
+        status === 'assigned_to_agent');
     if (!allowed) {
       return `status_${status}`;
     }
@@ -405,7 +412,8 @@ export class OrderCleanupService {
     expectedStatus: string,
     notes: string,
     historyNotes: string,
-    releaseInventory = true
+    releaseInventory = true,
+    notifyViaStatusUpdated = false
   ): Promise<boolean> {
     const ok = await this.cancelWithClaim(
       order,
@@ -413,7 +421,7 @@ export class OrderCleanupService {
       CANCEL_REASON_PAYMENT_NOT_COMPLETED,
       notes,
       historyNotes,
-      false,
+      notifyViaStatusUpdated,
       releaseInventory,
       // Unpaid auto-cancel must never win against a payment that landed after our
       // pre-read (pay-after goods stay `confirmed` once paid, so status alone is not enough).

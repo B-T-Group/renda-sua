@@ -65,6 +65,8 @@ export const GET_ORDERS = gql`
       table_label
       client_arrived_at
       pay_after_merchant_confirm
+      pay_after_agent_assigned
+      payment_requested_at
       shipping_tracking_number
       shipping_carrier
       shipped_at
@@ -285,6 +287,8 @@ export const GET_ORDER_BY_ID = gql`
       table_label
       client_arrived_at
       pay_after_merchant_confirm
+      pay_after_agent_assigned
+      payment_requested_at
       shipping_tracking_number
       shipping_carrier
       shipped_at

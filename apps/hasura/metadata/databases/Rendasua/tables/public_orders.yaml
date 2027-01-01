@@ -255,6 +255,8 @@ select_permissions:
         - fulfillment_timing
         - is_cooked_food_pickup
         - pay_after_merchant_confirm
+        - pay_after_agent_assigned
+        - payment_requested_at
         - promised_ready_at
         - promised_fulfill_by
         - delivery_overdue_at
@@ -400,6 +402,8 @@ select_permissions:
         - client_arrived_at
         - table_id
         - pay_after_merchant_confirm
+        - pay_after_agent_assigned
+        - payment_requested_at
         - promised_ready_at
         - promised_fulfill_by
         - delivery_overdue_at
@@ -539,6 +543,8 @@ select_permissions:
         - table_label
         - client_arrived_at
         - pay_after_merchant_confirm
+        - pay_after_agent_assigned
+        - payment_requested_at
         - promised_ready_at
         - promised_fulfill_by
         - delivery_overdue_at

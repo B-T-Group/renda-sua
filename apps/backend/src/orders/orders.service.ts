@@ -323,6 +323,17 @@ import {
   resolvePayAfterConfirmReason,
 } from '../food/pay-after-confirm.util';
 import {
+  DEFAULT_PAY_AFTER_AGENT_MAX_MISSES,
+  DEFAULT_PAY_AFTER_AGENT_WINDOW_MINUTES,
+  isPayAfterAgentAssignedCandidate,
+  isPayAfterAgentAssignedOrder,
+  isPayAfterAgentAssignedUnpaid,
+  isUniqueConstraintError,
+  PAY_AFTER_AGENT_MAX_MISSES_KEY,
+  PAY_AFTER_AGENT_WINDOW_MINUTES_KEY,
+  resolvePayAfterAgentAssigned,
+} from './pay-after-agent-assigned.util';
+import {
   isCookedFoodOrderSnapshot,
   isCookedFoodPickupOrder,
   isCookedFoodFulfillmentOrder,
@@ -1000,15 +1011,77 @@ export class OrdersService {
     }
   }
 
-  /** System cancel for cooked-food MoMo still unpaid after confirm timeout. */
+  /** System cancel for unpaid pay-after orders (after confirm or after agent assignment). */
   async cancelUnpaidCookedFoodAfterConfirm(
     orderId: string
   ): Promise<{ cancelled: boolean; skipped?: boolean; reason?: string }> {
+    const order = await this.getOrderDetails(orderId).catch(() => null);
+    if (order && isPayAfterAgentAssignedOrder(order as any)) {
+      return this.cancelUnpaidPayAfterAgentAssigned(order);
+    }
     return this.orderCleanupService.cancelUnpaidPendingPaymentAsSystem(
       orderId,
       'Client did not pay within the allowed time after confirm',
       { allowConfirmedUnpaid: true, releaseInventory: true }
     );
+  }
+
+  /**
+   * System cancel when a client fails to pay within the allowed window after a
+   * delivery agent accepted a deferred Pay Now delivery order.
+   * Cancels via unpaid CAS (no cancellation fee), releases agent hold with no
+   * strike, supersedes pending MoMo attempts, and notifies all parties.
+   */
+  private async cancelUnpaidPayAfterAgentAssigned(
+    order: Orders
+  ): Promise<{ cancelled: boolean; skipped?: boolean; reason?: string }> {
+    const res = await this.orderCleanupService.cancelUnpaidPendingPaymentAsSystem(
+      order.id,
+      'Client did not pay within the allowed time after delivery agent assignment',
+      {
+        allowAssignedUnpaid: true,
+        notifyViaStatusUpdated: true,
+        releaseInventory: true,
+      }
+    );
+    if (res.cancelled) {
+      await this.supersedePendingOrderTxsOnCancel(order);
+      await this.orderPickupMonitorService.clearMonitoring(order.id).catch(() => undefined);
+      await this.releaseAgentHoldOnUnpaidCancel(order);
+    }
+    return res;
+  }
+
+  private async releaseAgentHoldOnUnpaidCancel(order: Orders): Promise<void> {
+    if (!order.assigned_agent_id) return;
+    try {
+      const agentUserId =
+        order.assigned_agent?.user_id || order.assigned_agent?.user?.id;
+      if (!agentUserId) return;
+      const agentAccount = await this.hasuraSystemService.getAccount(
+        agentUserId,
+        order.currency
+      );
+      if (!agentAccount) return;
+      const orderHold = await this.findOrderHold(order.id);
+      const holdRow = orderHold
+        ? await this.getOrCreateOrderHold(order.id)
+        : null;
+      if (holdRow && Number(holdRow.agent_hold_amount) > 0) {
+        await this.releaseDroppedAgentHold(
+          order,
+          agentAccount.id,
+          holdRow.agent_hold_amount
+        );
+      }
+      if (holdRow) {
+        await this.updateOrderHold(holdRow.id, { status: 'cancelled' });
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to release agent hold on unpaid cancel for ${order.id}: ${error?.message}`
+      );
+    }
   }
 
   private async canAccessOrder(userId: string, orderId: string): Promise<boolean> {
@@ -3070,10 +3143,31 @@ export class OrdersService {
       );
     }
     const repricing = await this.applySwitchToPickup(order);
+    if (isPayAfterAgentAssignedUnpaid(order as any)) {
+      await this.applyUnpaidPickupPaymentRulesAfterSwitch(orderId);
+    }
     await this.orderOffersService.cancelAllOffers(orderId);
     const updatedOrder = await this.getOrderDetails(orderId);
     if (updatedOrder) {
       await this.ensurePickupPinIfNeeded(updatedOrder);
+      await this.notificationsService
+        ?.sendMerchantOrderSwitchedToPickupNotification?.({
+          businessUserId:
+            updatedOrder.business_location?.business?.user?.id ??
+            updatedOrder.business?.user_id,
+          orderId: updatedOrder.id,
+          orderNumber: updatedOrder.order_number,
+          preferredLanguage: (
+            updatedOrder.business_location?.business?.user as {
+              preferred_language?: string;
+            }
+          )?.preferred_language,
+        })
+        .catch((err: any) =>
+          this.logger.warn(
+            `Failed to notify merchant of switch-to-pickup for ${orderId}: ${err?.message}`
+          )
+        );
     }
     return {
       success: true,
@@ -3116,6 +3210,25 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
+  }
+
+  private async applyUnpaidPickupPaymentRulesAfterSwitch(
+    orderId: string
+  ): Promise<void> {
+    await this.hasuraSystemService.executeMutation(
+      `mutation SwitchUnpaidToPickupPaymentRules($id: uuid!) {
+        update_orders_by_pk(
+          pk_columns: { id: $id }
+          _set: {
+            pay_after_agent_assigned: false
+            payment_timing: pay_at_pickup
+            payment_method: "pay_at_pickup"
+            updated_at: "now()"
+          }
+        ) { id }
+      }`,
+      { id: orderId }
+    );
   }
 
   private async businessSupportsPickupForOrder(order: Orders): Promise<boolean> {
@@ -4456,6 +4569,17 @@ export class OrdersService {
       order,
       'Carrier shipping orders cannot be picked up by delivery agents'
     );
+    if (isPayAfterAgentAssignedUnpaid(order as any)) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'PAYMENT_REQUIRED_BEFORE_PICKUP',
+          message:
+            'Waiting for the client to complete payment before you can pick up this order.',
+        },
+        HttpStatus.PAYMENT_REQUIRED
+      );
+    }
     if (order.current_status !== 'assigned_to_agent') {
       if (
         isCashAtDeliveryOrder(order) &&
@@ -6458,6 +6582,27 @@ export class OrdersService {
       }
     }
 
+    if (isPayAfterAgentAssignedOrder(order as any)) {
+      if (
+        this.isTerminalOrderStatus(order.current_status) ||
+        this.isTerminalOrderForPaymentFinalize(order as any)
+      ) {
+        throw paymentError(
+          HttpStatus.CONFLICT,
+          'ORDER_NOT_PAYABLE',
+          'This order can no longer be paid.'
+        );
+      }
+      if (order.current_status === 'assigned_to_agent') {
+        return this.retryPayAfterConfirmMomo(order, options ?? {});
+      }
+      throw paymentError(
+        HttpStatus.BAD_REQUEST,
+        'ORDER_NOT_READY_FOR_PAYMENT',
+        'Payment will be requested once a delivery agent accepts your order.'
+      );
+    }
+
     const paymentTiming = (order as any).payment_timing as
       | 'pay_now'
       | 'pay_at_delivery'
@@ -6582,13 +6727,25 @@ export class OrdersService {
       }
       const chargeAmount = Number(order.total_amount) || 0;
       if (chargeAmount <= 0) {
-        await this.finalizeCookedFoodPayAfterConfirm(order);
+        if (isPayAfterAgentAssignedOrder(order as any)) {
+          const account = await this.hasuraSystemService.getAccount(
+            order.client.user_id,
+            order.currency
+          );
+          await this.finalizePayAfterAgentAssignedPayment(order, account.id);
+        } else {
+          await this.finalizeCookedFoodPayAfterConfirm(order);
+        }
         return this.payAfterRetryResponse('paid', {
           rail: 'wallet',
           message: 'Nothing to pay for this order.',
         });
       }
-      if (await this.trySettleCookedFoodPayAfterFromWallet(order, chargeAmount)) {
+      if (
+        isPayAfterAgentAssignedOrder(order as any)
+          ? await this.trySettlePayAfterAgentAssignedFromWallet(order, chargeAmount)
+          : await this.trySettleCookedFoodPayAfterFromWallet(order, chargeAmount)
+      ) {
         return this.payAfterRetryResponse('wallet', {
           rail: 'wallet',
           message: 'Paid from your Rendasua wallet.',
@@ -10050,8 +10207,13 @@ export class OrdersService {
         HttpStatus.FORBIDDEN
       );
 
-    // Client can only cancel when order is not yet assigned to an agent
-    if (isOrderOwner && order.assigned_agent_id) {
+    // Client can only cancel when order is not yet assigned to an agent,
+    // except for deferred pay-after-agent-assigned orders that are still unpaid.
+    const canClientCancelUnpaidAssigned =
+      isOrderOwner &&
+      !!order.assigned_agent_id &&
+      isPayAfterAgentAssignedUnpaid(order as any);
+    if (isOrderOwner && order.assigned_agent_id && !canClientCancelUnpaidAssigned) {
       throw new HttpException(
         'Cannot cancel order that has been assigned to a delivery agent',
         HttpStatus.BAD_REQUEST
@@ -10064,6 +10226,7 @@ export class OrdersService {
       'confirmed',
       'preparing',
       'ready_for_pickup',
+      ...(canClientCancelUnpaidAssigned ? ['assigned_to_agent'] : []),
     ];
     const mayCancel = isBusinessOwner
       ? this.businessMayCancelOrder(order)
@@ -10153,6 +10316,13 @@ export class OrdersService {
       user.id,
       request.notes
     );
+
+    if (canClientCancelUnpaidAssigned) {
+      await this.orderPickupMonitorService
+        .clearMonitoring(request.orderId)
+        .catch(() => undefined);
+      await this.releaseAgentHoldOnUnpaidCancel(order);
+    }
 
     await this.runOrderCancellationSideEffects(
       order,
@@ -12176,6 +12346,8 @@ export class OrdersService {
           table_id
           client_arrived_at
           pay_after_merchant_confirm
+          pay_after_agent_assigned
+          payment_requested_at
           verified_agent_delivery
           created_at
           updated_at
@@ -12431,6 +12603,8 @@ export class OrdersService {
           table_id
           client_arrived_at
           pay_after_merchant_confirm
+          pay_after_agent_assigned
+          payment_requested_at
           verified_agent_delivery
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -13148,6 +13322,20 @@ export class OrdersService {
 
     await this.releaseDroppedAgentHold(order, agentAccount.id, orderHold.agent_hold_amount);
     await this.orderPickupMonitorService.clearMonitoring(request.orderId);
+    if (isPayAfterAgentAssignedOrder(order as any)) {
+      await this.hasuraSystemService
+        .executeMutation(
+          `mutation ResetDispatchAfterDrop($id: uuid!) {
+            update_orders_by_pk(
+              pk_columns: { id: $id }
+              _set: { dispatch_round: 0, dispatch_exhausted_at: null, updated_at: "now()" }
+            ) { id }
+          }`,
+          { id: request.orderId }
+        )
+        .catch(() => undefined);
+      void this.orderOffersService.runDispatchRound(request.orderId, 1);
+    }
     return {
       success: true,
       order: result.update_orders?.returning?.[0] ?? {
@@ -13300,6 +13488,8 @@ export class OrdersService {
           table_id
           client_arrived_at
           pay_after_merchant_confirm
+          pay_after_agent_assigned
+          payment_requested_at
           deposit_amount
           deposit_mobile_payment_transaction_id
           deposit_status
@@ -13586,6 +13776,8 @@ export class OrdersService {
           table_id
           client_arrived_at
           pay_after_merchant_confirm
+          pay_after_agent_assigned
+          payment_requested_at
           deposit_amount
           deposit_mobile_payment_transaction_id
           deposit_status
@@ -13601,6 +13793,8 @@ export class OrdersService {
           delivery_address_id
           fulfillment_method
           pay_after_merchant_confirm
+          pay_after_agent_assigned
+          payment_requested_at
           requires_fast_delivery
           client {
             user_id
@@ -13894,6 +14088,14 @@ export class OrdersService {
 
       if ((order as any).pay_after_merchant_confirm === true) {
         await this.finalizeCookedFoodPayAfterConfirm(order);
+        return;
+      }
+
+      if (isPayAfterAgentAssignedOrder(order as any)) {
+        await this.finalizePayAfterAgentAssignedPayment(
+          order,
+          transaction.account_id
+        );
         return;
       }
 
@@ -15929,7 +16131,8 @@ export class OrdersService {
    */
   private isPayAfterMomoTx(order: Orders, transaction: any): boolean {
     return (
-      (order as any).pay_after_merchant_confirm === true &&
+      ((order as any).pay_after_merchant_confirm === true ||
+        isPayAfterAgentAssignedOrder(order as any)) &&
       transaction?.payment_method === 'mobile_money' &&
       !!transaction?.id
     );
@@ -18787,9 +18990,53 @@ export class OrdersService {
     );
     // When a deposit is required, start in pending_payment (not pending)
     // so acceptance SLA does not start before the deposit is paid.
+    const isRestaurantLocation = businessInventories.some(
+      (inv: any) => inv?.business_location?.is_restaurant === true
+    );
+    const payAfterAgentCandidate = isPayAfterAgentAssignedCandidate({
+      fulfillment: fulfillmentMethod,
+      paymentTiming,
+      rail: railResolution.rail,
+      isDiaspora: railResolution.isDiaspora,
+      canPayWithWallet,
+      isZeroOrder: isZeroOrNegativeOrder,
+      isCashAtDelivery,
+      isCashAtPickup,
+      payAfterMerchantConfirm,
+      isRestaurantLocation,
+      cookedFoodFulfillment,
+    });
+    let payAfterAgentAssigned = false;
+    if (payAfterAgentCandidate) {
+      const [unpaidMissCount, maxMisses] = await Promise.all([
+        this.countClientPayAfterAgentUnpaidMisses(client.id),
+        this.resolvePayAfterAgentMaxMisses(),
+      ]);
+      payAfterAgentAssigned = resolvePayAfterAgentAssigned({
+        fulfillment: fulfillmentMethod,
+        paymentTiming,
+        rail: railResolution.rail,
+        isDiaspora: railResolution.isDiaspora,
+        canPayWithWallet,
+        isZeroOrder: isZeroOrNegativeOrder,
+        isCashAtDelivery,
+        isCashAtPickup,
+        payAfterMerchantConfirm,
+        isRestaurantLocation,
+        cookedFoodFulfillment,
+        unpaidMissCount,
+        maxMisses,
+      });
+    }
+
     let collectInitialDeposit = false;
     let current_status: string;
-    if (isCashAtPickup || isCashAtDelivery || payAfterMerchantConfirm) {
+    if (
+      isCashAtPickup ||
+      isCashAtDelivery ||
+      payAfterMerchantConfirm ||
+      payAfterAgentAssigned
+    ) {
       current_status = 'pending';
     } else if (paymentTiming === 'pay_at_delivery' || paymentTiming === 'pay_at_pickup') {
       const railForDepositCheck = getDepositRailForPayAtTiming();
@@ -18915,6 +19162,7 @@ export class OrdersService {
         $metaCapiContext: jsonb,
         $isCookedFoodPickup: Boolean!,
         $payAfterMerchantConfirm: Boolean!,
+        $payAfterAgentAssigned: Boolean!,
         $eatIn: Boolean!,
         $serviceFee: numeric!,
         $coverageSlotKey: String,
@@ -18998,6 +19246,7 @@ export class OrdersService {
           meta_capi_context: $metaCapiContext,
           is_cooked_food_pickup: $isCookedFoodPickup,
           pay_after_merchant_confirm: $payAfterMerchantConfirm,
+          pay_after_agent_assigned: $payAfterAgentAssigned,
           eat_in: $eatIn,
           coverage_slot_key: $coverageSlotKey,
           order_items: {
@@ -19067,6 +19316,8 @@ export class OrdersService {
           eat_in_unavailable
           table_label
           pay_after_merchant_confirm
+          pay_after_agent_assigned
+          payment_requested_at
           order_items {
             id
             business_inventory_id
@@ -19219,6 +19470,7 @@ export class OrdersService {
         }),
         isCookedFoodPickup,
         payAfterMerchantConfirm,
+        payAfterAgentAssigned,
         eatIn,
         coverageSlotKey,
       }
@@ -19775,6 +20027,14 @@ export class OrdersService {
       );
     }
 
+    if (payAfterAgentAssigned) {
+      return this.finishPayAfterAgentAssignedCreate(
+        order,
+        total_amount,
+        deliveryWindow
+      );
+    }
+
     if (
       paymentTiming === 'pay_now' &&
       !canPayWithWallet &&
@@ -19934,6 +20194,127 @@ export class OrdersService {
       },
       database_transaction: null,
     };
+  }
+
+  /**
+   * Non-restaurant MoMo Pay Now + Delivery: leave unpaid with no wallet hold
+   * until merchant marks READY and a delivery agent explicitly accepts.
+   */
+  private async finishPayAfterAgentAssignedCreate(
+    order: { id: string; order_number: string },
+    totalAmount: number,
+    deliveryWindow: unknown
+  ) {
+    try {
+      const orderWithDetails = await this.requireOrderDetailsByNumber(
+        order.order_number
+      );
+      await this.sendOrderPlacedNotifications(orderWithDetails, 'pending');
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to send pay-after-agent-assigned create notifications for ${order.order_number}: ${error?.message}`
+      );
+    }
+    return {
+      ...order,
+      total_amount: totalAmount,
+      delivery_window: deliveryWindow,
+      payment_source: 'mobile_money' as const,
+      payment_rail: 'mobile_money' as const,
+      pay_after_agent_assigned: true,
+      payment_transaction: {
+        success: true,
+        transaction_id: null,
+        message:
+          'Awaiting merchant preparation and delivery agent assignment before payment',
+        mode: 'mobile_money' as const,
+      },
+      database_transaction: null,
+    };
+  }
+
+  private async countClientPayAfterAgentUnpaidMisses(
+    clientId: string
+  ): Promise<number> {
+    try {
+      const data = await this.hasuraSystemService.executeQuery<{
+        orders_aggregate?: { aggregate?: { count?: number | null } | null } | null;
+      }>(
+        `query CountClientPayAfterAgentMisses($clientId: uuid!) {
+          orders_aggregate(
+            where: {
+              client_id: { _eq: $clientId }
+              pay_after_agent_assigned: { _eq: true }
+              current_status: { _eq: cancelled }
+              cancellation_reason_id: { _eq: 20 }
+            }
+          ) {
+            aggregate { count }
+          }
+        }`,
+        { clientId }
+      );
+      return Number(data?.orders_aggregate?.aggregate?.count ?? 0);
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to count pay-after-agent misses for client ${clientId}: ${error?.message}`
+      );
+      return 0;
+    }
+  }
+
+  private async resolvePayAfterAgentMaxMisses(): Promise<number> {
+    try {
+      const data = await this.hasuraSystemService.executeQuery<{
+        application_configurations?: Array<{ number_value?: number | null }>;
+      }>(
+        `query PayAfterAgentMaxMisses($key: String!) {
+          application_configurations(
+            where: {
+              config_key: { _eq: $key }
+              country_code: { _is_null: true }
+              status: { _eq: "active" }
+            }
+            limit: 1
+          ) { number_value }
+        }`,
+        { key: PAY_AFTER_AGENT_MAX_MISSES_KEY }
+      );
+      const val = Number(data?.application_configurations?.[0]?.number_value);
+      if (Number.isFinite(val) && val > 0) return Math.floor(val);
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to load ${PAY_AFTER_AGENT_MAX_MISSES_KEY}: ${error?.message}`
+      );
+    }
+    return DEFAULT_PAY_AFTER_AGENT_MAX_MISSES;
+  }
+
+  private async resolvePayAfterAgentWindowMinutes(): Promise<number> {
+    try {
+      const data = await this.hasuraSystemService.executeQuery<{
+        application_configurations?: Array<{ number_value?: number | null }>;
+      }>(
+        `query PayAfterAgentWindowMinutes($key: String!) {
+          application_configurations(
+            where: {
+              config_key: { _eq: $key }
+              country_code: { _is_null: true }
+              status: { _eq: "active" }
+            }
+            limit: 1
+          ) { number_value }
+        }`,
+        { key: PAY_AFTER_AGENT_WINDOW_MINUTES_KEY }
+      );
+      const val = Number(data?.application_configurations?.[0]?.number_value);
+      if (Number.isFinite(val) && val > 0) return Math.floor(val);
+    } catch (error: any) {
+      this.logger.warn(
+        `Failed to load ${PAY_AFTER_AGENT_WINDOW_MINUTES_KEY}: ${error?.message}`
+      );
+    }
+    return DEFAULT_PAY_AFTER_AGENT_WINDOW_MINUTES;
   }
 
   private async schedulePendingPaymentTimeout(orderId: string): Promise<void> {
@@ -20893,14 +21274,367 @@ export class OrdersService {
         `handleOrderAssigned failed for ${orderId}: ${error?.message}`
       );
     }
+
+    const order = await this.getOrderDetails(orderId).catch(() => null);
+    const deferredUnpaid = Boolean(
+      order && isPayAfterAgentAssignedUnpaid(order as any)
+    );
+
+    if (deferredUnpaid && order) {
+      try {
+        await this.requestPaymentAfterAgentAssigned(order);
+      } catch (error: any) {
+        this.logger.error(
+          `requestPaymentAfterAgentAssigned failed for ${orderId}: ${error?.message}`
+        );
+      }
+    } else {
+      try {
+        await this.orderPickupMonitorService.startMonitoring(orderId);
+      } catch (error: any) {
+        this.logger.error(
+          `startMonitoring failed for ${orderId}: ${error?.message}`
+        );
+      }
+    }
+
+    if (order) {
+      try {
+        await this.notifyCustomerOfAgentAssignment(order, agentId, deferredUnpaid);
+      } catch (error: any) {
+        this.logger.error(
+          `notifyCustomerOfAgentAssignment failed for ${orderId}: ${error?.message}`
+        );
+      }
+    }
+
+    await this.designatedFirst?.onAssigned(orderId);
+  }
+
+  /**
+   * Idempotently request Mobile Money payment once an agent explicitly accepts
+   * a pay_after_agent_assigned order. Protected by DB unique indexes on
+   * mobile_payment_transactions (one pending order tx + entity/idempotency_key)
+   * so retries or multiple instances never initiate duplicate prompts.
+   */
+  private async requestPaymentAfterAgentAssigned(
+    order: Orders
+  ): Promise<'wallet' | 'momo' | 'skipped'> {
+    if (!isPayAfterAgentAssignedOrder(order as any)) return 'skipped';
+    if (order.current_status !== 'assigned_to_agent') return 'skipped';
+    const ps = String((order as any).payment_status || '').toLowerCase();
+    if (ps === 'paid' || ps === 'authorized') return 'skipped';
+
+    const settled =
+      await this.mobilePaymentsDatabaseService.listOrderTransactionsByStatus(
+        order.order_number,
+        'success'
+      );
+    if (settled.length > 0 && settled[0].account_id) {
+      await this.finalizePayAfterAgentAssignedPayment(
+        order,
+        settled[0].account_id
+      );
+      return 'skipped';
+    }
+
+    const existing =
+      await this.mobilePaymentsDatabaseService.getPendingOrderPaymentTransactionByOrderNumber(
+        order.order_number
+      );
+    if (existing && (existing.status === 'pending' || existing.status === 'processing')) {
+      await this.stampPaymentRequestedAtOnce(order.id);
+      return 'skipped';
+    }
+
+    const chargeAmount = Number(order.total_amount) || 0;
+    if (chargeAmount <= 0) {
+      const account = await this.hasuraSystemService.getAccount(
+        order.client.user_id,
+        order.currency
+      );
+      await this.finalizePayAfterAgentAssignedPayment(order, account.id);
+      return 'wallet';
+    }
+
+    if (await this.trySettlePayAfterAgentAssignedFromWallet(order, chargeAmount)) {
+      return 'wallet';
+    }
+
+    const phoneNumber = this.resolveOrderMobileMoneyPhone(order as any);
+    if (!phoneNumber.trim()) {
+      await this.stampPaymentRequestedAtOnce(order.id);
+      await this.schedulePayAfterAgentUnpaidCancel(order.id);
+      this.logger.warn(
+        `Order ${order.order_number} missing client MoMo phone on agent assignment; awaiting client retry`
+      );
+      return 'skipped';
+    }
+
+    const momo = await this.orderMomoContext(order);
+    const account = await this.hasuraSystemService.getAccount(
+      order.client.user_id,
+      order.currency
+    );
+    const paymentAttemptReference = this.buildOrderPaymentAttemptReference(
+      order.order_number
+    );
+    const idempotencyKey = `pay-after-assign:${order.id}`;
+
+    const validationError =
+      await this.mobilePaymentsService.validatePaymentRequest(
+        {
+          customerPhone: phoneNumber,
+          provider: momo.provider,
+          itemCountry: momo.itemCountry ?? undefined,
+          currency: order.currency,
+          amount: chargeAmount,
+        },
+        momo.payerUserId
+      );
+    if (validationError) {
+      await this.stampPaymentRequestedAtOnce(order.id);
+      await this.schedulePayAfterAgentUnpaidCancel(order.id);
+      await this.onOrderPaymentFailed(order.id, validationError.message);
+      return 'skipped';
+    }
+
+    let tx: MobilePaymentTransaction;
     try {
-      await this.orderPickupMonitorService.startMonitoring(orderId);
+      tx = await this.mobilePaymentsDatabaseService.createTransaction({
+        reference: paymentAttemptReference,
+        amount: chargeAmount,
+        currency: order.currency,
+        description: `order ${order.order_number} (after agent assigned)`,
+        provider: momo.provider,
+        payment_method: 'mobile_money',
+        customer_phone: phoneNumber,
+        ...(order.client.user.email
+          ? { customer_email: order.client.user.email }
+          : {}),
+        account_id: account.id,
+        transaction_type: 'PAYMENT',
+        payment_entity: 'order' as const,
+        entity_id: order.order_number,
+        idempotency_key: idempotencyKey,
+      } as any);
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        // Another concurrent request or earlier assignment already initiated payment.
+        await this.stampPaymentRequestedAtOnce(order.id);
+        return 'skipped';
+      }
+      throw error;
+    }
+
+    await this.stampPaymentRequestedAtOnce(order.id);
+    await this.schedulePayAfterAgentUnpaidCancel(order.id);
+
+    const paymentTransaction = await this.mobilePaymentsService.initiatePayment(
+      {
+        amount: chargeAmount,
+        currency: order.currency,
+        description: `Order ${order.order_number}`,
+        customerPhone: phoneNumber,
+        provider: momo.provider,
+        itemCountry: momo.itemCountry ?? undefined,
+        ownerCharge: 'MERCHANT' as const,
+        transactionType: 'PAYMENT' as const,
+      },
+      paymentAttemptReference,
+      momo.payerUserId
+    );
+
+    if (!paymentTransaction.success) {
+      await this.mobilePaymentsDatabaseService.updateTransaction(tx.id, {
+        status: 'failed',
+        error_message: paymentTransaction.message,
+        error_code: paymentTransaction.errorCode,
+      });
+      await this.onOrderPaymentFailed(
+        order.id,
+        paymentTransaction.message || 'Failed to initiate payment'
+      );
+      return 'skipped';
+    }
+
+    if (paymentTransaction.transactionId) {
+      await this.mobilePaymentsDatabaseService.updateTransaction(tx.id, {
+        transaction_id: paymentTransaction.transactionId,
+      });
+      if (paymentTransaction.transactionId.startsWith('mock-')) {
+        await this.mobilePaymentsService.scheduleMockCallback(
+          paymentTransaction.transactionId,
+          paymentAttemptReference
+        );
+      }
+    }
+    await this.resetOrderPaymentFailure(order.id);
+    return 'momo';
+  }
+
+  private async trySettlePayAfterAgentAssignedFromWallet(
+    order: Orders,
+    chargeAmount: number
+  ): Promise<boolean> {
+    const account = await this.hasuraSystemService.getAccount(
+      order.client.user_id,
+      order.currency
+    );
+    if (Number(account.available_balance ?? 0) < chargeAmount) return false;
+    await this.finalizePayAfterAgentAssignedPayment(order, account.id);
+    await this.markOrderPaidFromWallet(order.id);
+    return true;
+  }
+
+  private async finalizePayAfterAgentAssignedPayment(
+    order: Orders,
+    accountId: string
+  ): Promise<void> {
+    const fresh = (await this.getOrderDetails(order.id)) ?? order;
+    const alreadyPaid =
+      String((fresh as any).payment_status || '').toLowerCase() === 'paid';
+    if (!alreadyPaid) {
+      await this.finalizeClientOrderPayment(fresh, accountId, {
+        skipOrderPlacedNotifications: true,
+      });
+    } else {
+      await this.ensureClientOrderHolds(fresh);
+    }
+
+    const post = await this.getOrderDetails(order.id).catch(() => fresh);
+    if (
+      post &&
+      post.current_status === 'assigned_to_agent' &&
+      post.assigned_agent_id &&
+      String((post as any).payment_status || '').toLowerCase() === 'paid'
+    ) {
+      await this.orderPickupMonitorService
+        .startMonitoring(post.id, { anchorAt: new Date() })
+        .catch((err: any) =>
+          this.logger.warn(
+            `startMonitoring after payment failed for ${post.id}: ${err?.message}`
+          )
+        );
+      await this.notificationsService
+        .sendAgentOrderPaidPush({
+          agentUserId:
+            post.assigned_agent?.user_id || post.assigned_agent?.user?.id,
+          orderId: post.id,
+          orderNumber: post.order_number,
+          preferredLanguage: (
+            post.assigned_agent?.user as { preferred_language?: string }
+          )?.preferred_language,
+        })
+        .catch((err: any) =>
+          this.logger.warn(
+            `sendAgentOrderPaidPush failed for ${post.id}: ${err?.message}`
+          )
+        );
+    }
+  }
+
+  private async stampPaymentRequestedAtOnce(orderId: string): Promise<void> {
+    await this.hasuraSystemService
+      .executeMutation(
+        `mutation StampPaymentRequestedAt($id: uuid!, $at: timestamptz!) {
+          update_orders(
+            where: { id: { _eq: $id }, payment_requested_at: { _is_null: true } }
+            _set: { payment_requested_at: $at, updated_at: $at }
+          ) { affected_rows }
+        }`,
+        { id: orderId, at: new Date().toISOString() }
+      )
+      .catch((err: any) =>
+        this.logger.warn(
+          `stampPaymentRequestedAtOnce failed for ${orderId}: ${err?.message}`
+        )
+      );
+  }
+
+  private async schedulePayAfterAgentUnpaidCancel(
+    orderId: string
+  ): Promise<void> {
+    try {
+      const windowMinutes = await this.resolvePayAfterAgentWindowMinutes();
+      await this.waitAndExecuteScheduleService.scheduleAcceptanceTimeout(
+        'order.cooked_food_unpaid_cancel',
+        { order_id: orderId },
+        Math.max(60, windowMinutes * 60)
+      );
     } catch (error: any) {
-      this.logger.error(
-        `startMonitoring failed for ${orderId}: ${error?.message}`
+      this.logger.warn(
+        `Failed to schedule pay-after-agent unpaid cancel for ${orderId}: ${error?.message}`
       );
     }
-    await this.designatedFirst?.onAssigned(orderId);
+  }
+
+  private async notifyCustomerOfAgentAssignment(
+    order: Orders,
+    agentId: string,
+    paymentRequested: boolean
+  ): Promise<void> {
+    const clientUserId = order.client?.user_id || order.client?.user?.id;
+    if (!clientUserId) return;
+
+    const agentUser = order.assigned_agent?.user as
+      | {
+          first_name?: string | null;
+          last_name?: string | null;
+          profile_picture_url?: string | null;
+        }
+      | undefined;
+    const agentName = `${agentUser?.first_name ?? ''} ${agentUser?.last_name ?? ''}`.trim();
+    const agentPhotoUrl = agentUser?.profile_picture_url ?? null;
+
+    let isReassignment = Number((order as any).reassignment_count ?? 0) > 0;
+    if (!isReassignment) {
+      try {
+        const hist = await this.hasuraSystemService.executeQuery<{
+          order_status_history_aggregate?: {
+            aggregate?: { count?: number | null } | null;
+          } | null;
+        }>(
+          `query CountAssignedHistory($orderId: uuid!) {
+            order_status_history_aggregate(
+              where: {
+                order_id: { _eq: $orderId }
+                status: { _eq: assigned_to_agent }
+              }
+            ) {
+              aggregate { count }
+            }
+          }`,
+          { orderId: order.id }
+        );
+        if (Number(hist?.order_status_history_aggregate?.aggregate?.count ?? 0) > 1) {
+          isReassignment = true;
+        }
+      } catch {
+        // Best-effort reassignment check
+      }
+    }
+
+    const assignedAt = String((order as any).assigned_at ?? '');
+    const dedupeKey = `agent_assigned:${order.id}:${agentId}:${assignedAt}`;
+    await this.notificationsService?.sendDeliveryAgentAssignedNotification?.({
+      clientUserId,
+      orderId: order.id,
+      orderNumber: order.order_number,
+      agentId,
+      agentName,
+      agentPhotoUrl,
+      estimatedDeliveryTime:
+        order.estimated_delivery_time ||
+        (order as any).promised_fulfill_by ||
+        null,
+      preferredLanguage: (
+        order.client?.user as { preferred_language?: string }
+      )?.preferred_language,
+      isReassignment,
+      paymentRequested,
+      dedupeKey,
+    });
   }
 
   async requestPickupDelay(orderId: string) {
@@ -21382,8 +22116,10 @@ export class OrdersService {
   private settlesViaClientHoldRelease(order: {
     payment_timing?: string | null;
     pay_after_merchant_confirm?: boolean | null;
+    pay_after_agent_assigned?: boolean | null;
   }): boolean {
     if (order.pay_after_merchant_confirm === true) return true;
+    if (order.pay_after_agent_assigned === true) return true;
     const timing = order.payment_timing;
     return timing !== 'pay_at_delivery' && timing !== 'pay_at_pickup';
   }
