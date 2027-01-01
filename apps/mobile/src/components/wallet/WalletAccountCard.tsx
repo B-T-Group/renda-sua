@@ -50,8 +50,11 @@ export function WalletAccountCard({
     account.mobile_payment_transactions ?? [];
   const hasPendingWithdrawals = pendingWithdrawals.length > 0;
 
+  // A fully reserved balance (e.g. a pending manual withdrawal request) can still
+  // open Withdraw so the user can see and cancel the request.
   const withdrawDisabled =
-    account.available_balance <= 0 ||
+    (account.available_balance <= 0 &&
+      (isStripeRail || !(account.withheld_balance > 0))) ||
     (isStripeRail && !stripeReady) ||
     hasPendingWithdrawals;
 

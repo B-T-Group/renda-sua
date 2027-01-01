@@ -351,7 +351,9 @@ const MobileBalanceChip: React.FC<MobileBalanceChipProps> = ({ inverted }) => {
         <MenuItem onClick={handleViewTransactions} sx={{ py: 1.5 }}>
           {t('accounts.viewTransactions')}
         </MenuItem>
-        {displayAccount && displayAccount.available_balance > 0 && (
+        {displayAccount &&
+          (displayAccount.available_balance > 0 ||
+            (!isStripeRail && displayAccount.withheld_balance > 0)) && (
           <MenuItem
             onClick={handleWithdrawClick}
             disabled={(isStripeRail && !stripeReady) || hasPendingWithdrawals}

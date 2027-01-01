@@ -487,7 +487,8 @@ const UserAccount: React.FC<UserAccountProps> = ({
               <AddIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-          {account.available_balance > 0 && (
+          {(account.available_balance > 0 ||
+              (!isStripeRail && account.withheld_balance > 0)) && (
             <Tooltip title={withdrawTooltip}>
               <span>
                 <IconButton
@@ -627,7 +628,8 @@ const UserAccount: React.FC<UserAccountProps> = ({
                   <AddIcon />
                 </IconButton>
               </Tooltip>
-              {account.available_balance > 0 && !isClientPersona && (
+              {(account.available_balance > 0 ||
+              (!isStripeRail && account.withheld_balance > 0)) && !isClientPersona && (
                 <Tooltip title={withdrawTooltip}>
                   <span>
                     <IconButton
