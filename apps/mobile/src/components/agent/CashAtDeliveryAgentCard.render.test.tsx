@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { render } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { CashAtDeliveryAgentCard } from './CashAtDeliveryAgentCard';
 import { agentApi } from '../../services/agentApi';
@@ -42,37 +42,20 @@ async function show(order: Record<string, unknown>, onUpdated = jest.fn()) {
 
 beforeEach(() => jest.clearAllMocks());
 
-it('shows the merchant cash amount from merchant_cash_amount', async () => {
+it('shows an informational note with the merchant cash amount and no separate action', async () => {
   const { screen } = await show(assignedOrder);
-  expect(screen.getByText(/Payez 5\s?000\s?FCFA en espèces au commerçant/)).toBeTruthy();
+  const note = screen.getByTestId('agent-cash-pickup-card');
+  expect(note).toBeTruthy();
+  expect(screen.getByText(/Payez 5.*000.*FCFA en espèces au commerçant et récupérez les articles/)).toBeTruthy();
+  expect(screen.queryByTestId('agent-confirm-merchant-cash-btn')).toBeNull();
+  expect(screen.queryByText('Confirmer le paiement en espèces')).toBeNull();
+  expect(confirm).not.toHaveBeenCalled();
 });
 
 it('shows the confirmed state when the merchant cash payment is already recorded', async () => {
   const { screen } = await show({ ...assignedOrder, merchant_cash_paid_at: '2027-01-01T03:10:16Z' });
   expect(screen.getByTestId('agent-merchant-cash-confirmed')).toBeTruthy();
   expect(screen.queryByTestId('agent-confirm-merchant-cash-btn')).toBeNull();
-});
-
-it('confirms the payment and switches to the confirmed state', async () => {
-  confirm.mockResolvedValue({ success: true });
-  const { screen, onUpdated } = await show(assignedOrder);
-  fireEvent.press(screen.getByTestId('agent-confirm-merchant-cash-btn'));
-  await waitFor(() => expect(screen.getByTestId('agent-merchant-cash-confirmed')).toBeTruthy());
-  expect(confirm).toHaveBeenCalledWith('order-1');
-  expect(onUpdated).toHaveBeenCalled();
-  expect(screen.getAllByText('Paiement en espèces au commerçant confirmé').length).toBeGreaterThan(1);
-});
-
-it('shows the error when confirmation fails', async () => {
-  confirm.mockRejectedValue(new Error('Only the assigned agent can confirm merchant cash payment'));
-  const { screen } = await show(assignedOrder);
-  fireEvent.press(screen.getByTestId('agent-confirm-merchant-cash-btn'));
-  await waitFor(() =>
-    expect(
-      screen.getAllByText('Only the assigned agent can confirm merchant cash payment').length
-    ).toBeGreaterThan(0)
-  );
-  expect(screen.getByTestId('agent-confirm-merchant-cash-btn')).toBeTruthy();
 });
 
 it('shows the client cash to collect at delivery from client_cash_to_collect', async () => {

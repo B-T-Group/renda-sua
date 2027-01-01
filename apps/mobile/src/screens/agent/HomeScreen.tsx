@@ -55,6 +55,7 @@ import {
   isAgentListLifecycleBusy,
   type AgentListLifecycleAction,
 } from '../../utils/agentListLifecycleConfirm';
+import { cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
 import { OrderCardCompact } from '../../components/agent/OrderCardCompact';
 import { OrderCardActive } from '../../components/agent/OrderCardCompact';
 import { statusToPrimaryAction } from '../../components/agent/DeliveryStatusIndicator';
@@ -217,7 +218,7 @@ export default function HomeScreen() {
     completeDelivery,
     initiatePayAtDeliveryPayment,
   } = useAgentOrders({ activeOnly: true, enabled: showDelivery });
-  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
+  const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey; cashMessage?: string } | null>(null);
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
   const [completePinOrder, setCompletePinOrder] = useState<Order | null>(null);
@@ -656,7 +657,13 @@ export default function HomeScreen() {
       });
       switch (action) {
         case 'pickUp':
-          setLifecycle({ orderId: order.id, key: 'pickUp' });
+          setLifecycle({
+            orderId: order.id,
+            key: 'pickUp',
+            ...(isCashAtDeliveryOrder(order as unknown as CashAtDeliveryOrderLike)
+              ? { cashMessage: cashPickupCopy(order as unknown as CashAtDeliveryOrderLike, i18n.language).confirmation }
+              : {}),
+          });
           return;
         case 'startTransit':
           setLifecycle({ orderId: order.id, key: 'startTransit' });
@@ -674,7 +681,7 @@ export default function HomeScreen() {
           goToOrderDetail(order.id);
       }
     },
-    [goToOrderDetail, startCompleteDelivery]
+    [goToOrderDetail, i18n.language, startCompleteDelivery]
   );
 
   const goToAvailableOrders = useCallback(() => {
@@ -1204,7 +1211,9 @@ export default function HomeScreen() {
             : ''
         }
         message={
-          lifecycle
+          lifecycle?.cashMessage
+            ? lifecycle.cashMessage
+            : lifecycle
             ? t(
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageKey,
                 AGENT_LIST_LIFECYCLE_CONFIRM[lifecycle.key].messageDef

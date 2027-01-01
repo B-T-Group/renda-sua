@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Snackbar } from 'react-native-paper';
+
 import { useTranslation } from 'react-i18next';
-import { agentApi } from '../../services/agentApi';
+
 import {
   type CashAtDeliveryOrderLike,
+  cashPickupCopy,
   formatCashAmount,
   isCashAtDeliveryOrder,
   resolveClientCashToCollect,
-  resolveMerchantCashAmount,
 } from '../../utils/cashAtDelivery';
 
 export interface CashAtDeliveryAgentCardProps {
@@ -17,116 +17,35 @@ export interface CashAtDeliveryAgentCardProps {
   onUpdated?: () => void | Promise<void>;
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-  const anyErr = err as { response?: { data?: { message?: unknown } }; message?: unknown } | null;
-  const data = anyErr?.response?.data?.message;
-  if (typeof data === 'string' && data.trim()) return data;
-  if (Array.isArray(data) && typeof data[0] === 'string') return data[0];
-  if (typeof anyErr?.message === 'string' && anyErr.message.trim()) return anyErr.message;
-  return fallback;
-}
-
-export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = ({
-  order,
-  onUpdated,
-}) => {
+export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = ({ order }) => {
   const { i18n } = useTranslation();
   const isFr = (i18n.language || 'fr').toLowerCase().startsWith('fr');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  // Set once the server accepted the confirmation, so the card reflects it even
-  // if the refreshed order has not arrived yet.
-  const [confirmedLocally, setConfirmedLocally] = useState(false);
-
   if (!isCashAtDeliveryOrder(order)) return null;
 
   const currency = order.currency || 'XAF';
   const status = order.current_status || '';
-  const merchantCash = resolveMerchantCashAmount(order);
+
   const clientCash = resolveClientCashToCollect(order);
-  const merchantPaid = Boolean(order.merchant_cash_paid_at) || confirmedLocally;
-
-  const handleConfirmMerchantPaid = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await agentApi.orders.confirmMerchantCashPaidByAgent(order.id);
-      setConfirmedLocally(true);
-      setToast(
-        isFr
-          ? 'Paiement en espèces au commerçant confirmé'
-          : 'Merchant cash payment confirmed'
-      );
-      await onUpdated?.();
-    } catch (err: unknown) {
-      const msg = errorMessage(
-        err,
-        isFr ? 'Erreur lors de la confirmation.' : 'Failed to confirm payment.'
-      );
-      setError(msg);
-      setToast(msg);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const snackbar = (
-    <Snackbar
-      visible={!!toast}
-      onDismiss={() => setToast(null)}
-      duration={4000}
-      testID="agent-cash-toast"
-    >
-      {toast ?? ''}
-    </Snackbar>
-  );
+  const merchantPaid = Boolean(order.merchant_cash_paid_at);
 
   if (status === 'assigned_to_agent') {
-    const formattedX = formatCashAmount(merchantCash, currency, isFr);
+    const pickupCopy = cashPickupCopy(order, i18n.language);
     return (
-      <>
-        <View style={styles.cardPickup} testID="agent-cash-pickup-card">
-          <View style={styles.headerRow}>
-            <Ionicons name="cash-outline" size={22} color="#B45309" />
-            <Text style={styles.titlePickup}>
-              {isFr
-                ? `Payez ${formattedX} en espèces au commerçant`
-                : `Pay the merchant ${formattedX} in cash`}
+      <View style={styles.cardPickup} testID="agent-cash-pickup-card">
+        <View style={[styles.headerRow, styles.headerPickup]}>
+          <Ionicons name="cash-outline" size={22} color="#B45309" />
+          <Text style={styles.titlePickup}>{pickupCopy.title}</Text>
+        </View>
+        {merchantPaid ? (
+          <View style={styles.doneBadge} testID="agent-merchant-cash-confirmed">
+            <Ionicons name="checkmark-circle" size={18} color="#047857" />
+            <Text style={styles.doneText}>
+              {isFr ? 'Paiement en espèces au commerçant confirmé' : 'Merchant cash payment confirmed'}
             </Text>
           </View>
-          <Text style={styles.desc}>
-            {isFr
-              ? 'Remettez exactement ce montant en espèces au commerçant lors du retrait, puis confirmez ci-dessous.'
-              : 'Hand this exact cash amount to the merchant at pickup, then confirm below.'}
-          </Text>
-          {merchantPaid ? (
-            <View style={styles.doneBadge} testID="agent-merchant-cash-confirmed">
-              <Ionicons name="checkmark-circle" size={18} color="#047857" />
-              <Text style={styles.doneText}>
-                {isFr ? 'Paiement en espèces au commerçant confirmé' : 'Merchant cash payment confirmed'}
-              </Text>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={styles.buttonPickup}
-              onPress={handleConfirmMerchantPaid}
-              disabled={busy}
-              testID="agent-confirm-merchant-cash-btn"
-            >
-              {busy ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buttonText}>
-                  {isFr ? 'Confirmer le paiement en espèces' : 'Confirm cash paid'}
-                </Text>
-              )}
-            </TouchableOpacity>
-          )}
-          {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        </View>
-        {snackbar}
-      </>
+        ) : null}
+        <Text style={styles.desc}>{pickupCopy.description}</Text>
+      </View>
     );
   }
 
@@ -153,7 +72,7 @@ export const CashAtDeliveryAgentCard: React.FC<CashAtDeliveryAgentCardProps> = (
                 : 'Collect this full total in cash from the client before completing the delivery.'}
           </Text>
         </View>
-        {snackbar}
+
       </>
     );
   }
@@ -184,15 +103,8 @@ const styles = StyleSheet.create({
   titlePickup: { flex: 1, fontSize: 16, fontWeight: '700', color: '#92400E' },
   titleDelivery: { flex: 1, fontSize: 16, fontWeight: '700', color: '#065F46' },
   desc: { fontSize: 13, color: '#374151', lineHeight: 18 },
-  buttonPickup: {
-    backgroundColor: '#B45309',
-    borderRadius: 10,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  buttonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  headerPickup: { alignItems: 'flex-start' },
   doneBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   doneText: { color: '#047857', fontWeight: '600', fontSize: 13 },
-  errorText: { color: '#DC2626', fontSize: 13 },
+
 });
