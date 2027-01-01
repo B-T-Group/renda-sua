@@ -89,4 +89,7 @@ export function isDeliveryProblemValid(
 export interface DeliveryProblemReimbursement {
   amount: number;
   currency: string;
+  /** Review status. Missing on older backends, treated as pending review. */
+  status?: 'pending' | 'approved' | 'rejected' | null;
+  rejection_reason?: string | null;
 }

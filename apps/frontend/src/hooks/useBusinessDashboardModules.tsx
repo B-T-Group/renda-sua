@@ -721,6 +721,19 @@ export function useBusinessDashboardModules({
         path: '/admin/withdrawal-requests',
       },
       {
+        title: t('business.dashboard.cashReimbursementsModule', 'Agent reimbursements'),
+        description: t(
+          'business.dashboard.cashReimbursementsModuleDescription',
+          'Cash agents paid businesses on failed pay-on-delivery orders: approve to credit the agent wallet, or reject'
+        ),
+        icon: <PaymentsIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.primary.dark,
+        requiredPermission: PlatformPermissions.FINANCIAL_MOBILE_PAYMENTS,
+        section: 'finance',
+        path: '/admin/cash-reimbursements',
+      },
+      {
         title: t('business.dashboard.accountRechargeModule', 'HQ account recharge'),
         description: t(
           'business.dashboard.accountRechargeModuleDescription',

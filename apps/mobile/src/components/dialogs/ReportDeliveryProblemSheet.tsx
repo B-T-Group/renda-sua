@@ -208,17 +208,39 @@ function SheetContent({
             accessibilityLiveRegion="polite"
             style={[styles.title, { color: colors.text.primary }]}
           >
-            {t('agentDeliveryProblem.reimbursed', {
-              amount: formatCashAmount(
-                reimbursed.amount,
-                reimbursed.currency,
-                lang === 'fr'
-              ),
-            })}
+            {reimbursed.status === 'approved'
+              ? t('agentDeliveryProblem.approvedCredited', {
+                  amount: formatCashAmount(
+                    reimbursed.amount,
+                    reimbursed.currency,
+                    lang === 'fr'
+                  ),
+                })
+              : reimbursed.status === 'rejected'
+                ? t('agentDeliveryProblem.rejectedResult')
+                : t('agentDeliveryProblem.reimbursed', {
+                    amount: formatCashAmount(
+                      reimbursed.amount,
+                      reimbursed.currency,
+                      lang === 'fr'
+                    ),
+                  })}
           </Text>
           <Text style={{ color: colors.text.secondary }}>
             {t('agentDeliveryProblem.completed')}
           </Text>
+          {!reimbursed.status || reimbursed.status === 'pending' ? (
+            <Text style={{ color: colors.text.secondary }}>
+              {t('agentDeliveryProblem.pendingReview')}
+            </Text>
+          ) : null}
+          {reimbursed.status === 'rejected' && reimbursed.rejection_reason ? (
+            <Text style={{ color: colors.text.secondary }}>
+              {t('agentDeliveryProblem.rejectionReason', {
+                reason: reimbursed.rejection_reason,
+              })}
+            </Text>
+          ) : null}
           <Text style={{ color: colors.text.primary }}>
             {t('agentDeliveryProblem.returnItem')}
           </Text>

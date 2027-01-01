@@ -401,7 +401,7 @@ export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
       status: string,
       notes?: string,
       failure_reason_id?: string,
-      onReimbursement?: (reimbursement: { amount: number; currency: string }) => void
+      onReimbursement?: (reimbursement: { amount: number; currency: string; status?: 'pending' | 'approved' | 'rejected' | null; rejection_reason?: string | null }) => void
     ) => {
       try {
         let response;

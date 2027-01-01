@@ -22,6 +22,7 @@ import { useWalletAccountActions } from '../../hooks/useWalletAccountActions';
 import { AgentAccountTransactionsDialog } from '../../components/dialogs/AgentAccountTransactionsDialog';
 import { AgentWithdrawDialog } from '../../components/dialogs/AgentWithdrawDialog';
 import { ManualWithdrawalRequestDialog } from '../../components/dialogs/ManualWithdrawalRequestDialog';
+import { AgentCashReimbursementsList } from '../../components/agent/AgentCashReimbursements';
 import {
   withdrawalRequestsApi,
   type WithdrawalOptions,
@@ -56,7 +57,7 @@ function UserAccountsScreenBase({
 } = {}) {
   const { t } = useTranslation();
   const { colors, typography, borderRadius, spacing } = useTheme();
-  const { auth } = useStore();
+  const { auth, persona } = useStore();
   const navigation = useNavigation<NativeStackNavigationProp<Record<string, object | undefined>>>();
   const { me, refetch: refetchMe } = useProfileMe(!!auth.isAuthenticated);
   const { currency: meCurrency } = useUserCurrency(!!auth.isAuthenticated);
@@ -354,6 +355,7 @@ function UserAccountsScreenBase({
                 {renderCards(personalAccounts)}
               </View>
             ) : null}
+            {persona.activePersona === 'agent' ? <AgentCashReimbursementsList /> : null}
             {locationAccounts.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
                 <LocationsWalletSectionHeader />

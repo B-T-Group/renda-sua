@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 it('requires a note for Other and submits only after confirmation', async () => {
-  const submit = jest.fn().mockResolvedValue({ amount: 5000, currency: 'XAF' });
+  const submit = jest.fn().mockResolvedValue({ amount: 5000, currency: 'XAF', status: 'pending' });
   const dismiss = jest.fn();
   const s = await render(
     <ReportDeliveryProblemSheet visible order={order} onDismiss={dismiss} onSubmit={submit} />
@@ -94,7 +94,7 @@ it('requires a note for Other and submits only after confirmation', async () => 
   });
   expect(submit).toHaveBeenCalledTimes(1);
   expect(submit).toHaveBeenCalledWith('other', 'Gate locked');
-  expect(await s.findByText(/5,000.*FCFA reimbursed to your wallet/)).toBeTruthy();
+  expect(await s.findByText(/Refund of 5,000.*FCFA pending review/)).toBeTruthy();
   await fireEvent.press(s.getByTestId('delivery-problem-done'));
   expect(dismiss).toHaveBeenCalledTimes(1);
 });
