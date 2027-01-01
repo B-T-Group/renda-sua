@@ -11,7 +11,6 @@ import {
   IconButton,
   Skeleton,
   Stack,
-  TextField,
   Typography,
   useMediaQuery,
   useTheme,
@@ -35,7 +34,6 @@ import { useOrderRatings } from '../../hooks/useOrderRatings';
 import { useOrderRatingEligibility } from '../../hooks/useOrderRatingEligibility';
 import { useOrderRefunds, type RefundRequestDetail } from '../../hooks/useOrderRefunds';
 import { useStripeConnect } from '../../hooks/useStripeConnect';
-import ConfirmationModal from '../common/ConfirmationModal';
 import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import DeliveryTrackingMap from '../delivery/DeliveryTrackingMap';
 import OrderRatingsDisplay from '../common/OrderRatingsDisplay';
@@ -127,7 +125,6 @@ const ManageOrderPageContent: React.FC = () => {
   const { enqueueSnackbar } = useSnackbar();
   const {
     retryOrderPayment,
-    loading: actionLoading,
   } = useBackendOrders();
   const { status: connectStatus } = useStripeConnect();
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
@@ -775,22 +772,16 @@ const ManageOrderPageContent: React.FC = () => {
         }}
       />
 
-      <CancellationReasonModal
-        open={cancelModalOpen}
-        onClose={() => setCancelModalOpen(false)}
-        order={order}
-        persona={persona}
-        onSuccess={handleCancelSuccess}
-        onError={handleCancelError}
-      />
-
-      <ConfirmationModal
-        open={false}
-        title=""
-        message=""
-        onConfirm={() => {}}
-        onCancel={() => {}}
-      />
+      {persona === 'client' || persona === 'business' ? (
+        <CancellationReasonModal
+          open={cancelModalOpen}
+          onClose={() => setCancelModalOpen(false)}
+          order={order}
+          persona={persona}
+          onSuccess={handleCancelSuccess}
+          onError={handleCancelError}
+        />
+      ) : null}
     </>
   );
 };
