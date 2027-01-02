@@ -52,7 +52,11 @@ export interface ItemPriceOfferDto {
   currency: string;
   quantity: number;
   listedUnitPrice: number;
+  /** Merchant's listed-price basis (merchant view only; null on client view). */
+  merchantListedUnitPrice: number | null;
   currentAmount: number;
+  /** Offer converted to merchant's listed-price basis (merchant view only; null on client view). */
+  merchantAmount: number | null;
   /**
    * Estimated merchant net unit price for this offer (shown ONLY to the merchant;
    * always null on client views; never includes client service fee).
@@ -80,6 +84,8 @@ export interface ItemNegotiatedPriceDto {
   businessInventoryId: string;
   itemId: string;
   agreedUnitPrice: number;
+  /** Agreed price in merchant's listed-price basis (merchant view only; null on client view). */
+  merchantAgreedUnitPrice: number | null;
   /** Estimated merchant net unit price (merchant view only; null on client view). */
   merchantNetAmount: number | null;
   currency: string;

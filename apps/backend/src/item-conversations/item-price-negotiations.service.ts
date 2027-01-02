@@ -37,6 +37,8 @@ import {
   OFFER_EXPIRY_HOURS,
   PRICE_NEGOTIATION_MARKET_CONFIG_KEY,
   assertValidOfferTransition,
+  computeBuyerPriceFromMerchantOffer,
+  computeMerchantBasisForBuyerOffer,
   computeMerchantNetForOffer,
   isOfferBelowMinimum,
   resolveNegotiationEligibility,
@@ -96,7 +98,9 @@ interface RawOfferRow {
   currency: string;
   quantity: number;
   listed_unit_price: number;
+  merchant_listed_unit_price?: number | null;
   current_amount: number;
+  merchant_amount?: number | null;
   last_actor_role: 'client' | 'merchant';
   counter_count: number;
   status: ItemOfferStatus;
@@ -120,6 +124,7 @@ export interface RawNegotiatedPriceRow {
   client_user_id: string;
   merchant_user_id: string;
   agreed_unit_price: number;
+  merchant_agreed_unit_price?: number | null;
   currency: string;
   quantity: number;
   status: 'active' | 'consumed' | 'expired' | 'cancelled';
@@ -153,7 +158,9 @@ const OFFER_FIELDS = `
   currency
   quantity
   listed_unit_price
+  merchant_listed_unit_price
   current_amount
+  merchant_amount
   last_actor_role
   counter_count
   status
@@ -177,6 +184,7 @@ const NEGOTIATED_PRICE_FIELDS = `
   client_user_id
   merchant_user_id
   agreed_unit_price
+  merchant_agreed_unit_price
   currency
   quantity
   status
@@ -444,6 +452,20 @@ export class ItemPriceNegotiationsService {
 
     const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
     const pricingMode = inv.business_location.commission_pricing_mode ?? null;
+    const merchantListedUnitPrice = Number(inv.selling_price ?? 0) > 0
+      ? Number(inv.selling_price)
+      : computeMerchantBasisForBuyerOffer({
+          offeredBuyerPrice: listedBuyerPrice,
+          commissionRateBps,
+          currency,
+          pricingMode,
+        });
+    const merchantAmount = computeMerchantBasisForBuyerOffer({
+      offeredBuyerPrice: amount,
+      commissionRateBps,
+      currency,
+      pricingMode,
+    });
     const belowMin = isOfferBelowMinimum({
       offeredBuyerPrice: amount,
       minNegotiablePrice: inv.item.min_negotiable_price,
@@ -490,7 +512,9 @@ export class ItemPriceNegotiationsService {
             currency,
             quantity,
             listed_unit_price: listedBuyerPrice,
+            merchant_listed_unit_price: merchantListedUnitPrice,
             current_amount: amount,
+            merchant_amount: merchantAmount,
             last_actor_role: 'client',
             counter_count: 0,
             status: belowMin ? 'auto_declined' : 'pending',
@@ -523,9 +547,11 @@ export class ItemPriceNegotiationsService {
       metadata: {
         offerId: insertedOffer.id,
         amount,
+        merchantAmount,
         currency,
         quantity,
         listedUnitPrice: listedBuyerPrice,
+        merchantListedUnitPrice,
         autoDeclined: belowMin,
       },
       nowIso,
@@ -568,7 +594,7 @@ export class ItemPriceNegotiationsService {
     const copy = buildOfferProposedPushCopy({
       clientFirstName,
       itemName: inv.item.name,
-      amount,
+      amount: merchantAmount,
       currency,
       preferredLanguage: merchantLang,
     });
@@ -631,11 +657,51 @@ export class ItemPriceNegotiationsService {
       );
     }
 
-    const amount = validateOfferAmount({
-      amount: dto.amount,
-      listedUnitPrice: Number(offer.listed_unit_price),
-      currency: offer.currency,
-    });
+    const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
+    const pricingMode = inv.business_location.commission_pricing_mode ?? null;
+    const listedBuyerPrice = Number(offer.listed_unit_price);
+    const merchantListedUnitPrice =
+      offer.merchant_listed_unit_price != null && Number(offer.merchant_listed_unit_price) > 0
+        ? Number(offer.merchant_listed_unit_price)
+        : Number(inv.selling_price ?? 0) > 0
+          ? Number(inv.selling_price)
+          : computeMerchantBasisForBuyerOffer({
+              offeredBuyerPrice: listedBuyerPrice,
+              commissionRateBps,
+              currency: offer.currency,
+              pricingMode,
+            });
+
+    let amount: number;
+    let merchantAmount: number;
+    if (actorRole === 'merchant') {
+      // Merchant enters counter-offers in their own listed-price basis (never buyer markup)
+      merchantAmount = validateOfferAmount({
+        amount: dto.amount,
+        listedUnitPrice: merchantListedUnitPrice,
+        currency: offer.currency,
+      });
+      amount = computeBuyerPriceFromMerchantOffer({
+        merchantAmount,
+        commissionRateBps,
+        currency: offer.currency,
+        pricingMode,
+        listedBuyerPrice,
+      });
+    } else {
+      // Client enters counter-offers in buyer-price terms
+      amount = validateOfferAmount({
+        amount: dto.amount,
+        listedUnitPrice: listedBuyerPrice,
+        currency: offer.currency,
+      });
+      merchantAmount = computeMerchantBasisForBuyerOffer({
+        offeredBuyerPrice: amount,
+        commissionRateBps,
+        currency: offer.currency,
+        pricingMode,
+      });
+    }
 
     const noteText = dto.note?.trim() ?? '';
     if (noteText.length > MAX_NOTE_LENGTH) {
@@ -644,13 +710,13 @@ export class ItemPriceNegotiationsService {
       );
     }
     const maskedNote = noteText ? maskContactInfo(noteText) : null;
-    const formattedPrice = formatOfferPrice(amount, offer.currency);
+    const formattedPrice = formatOfferPrice(
+      actorRole === 'merchant' ? merchantAmount : amount,
+      offer.currency
+    );
     const counterBody = maskedNote?.text
       ? `Counter-offered ${formattedPrice}: ${maskedNote.text}`
       : `Counter-offered ${formattedPrice}`;
-
-    const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
-    const pricingMode = inv.business_location.commission_pricing_mode ?? null;
 
     // If client counters below merchant's private minimum, auto-decline atomically
     const belowMin =
@@ -676,6 +742,7 @@ export class ItemPriceNegotiationsService {
           $expectedCounterCount: Int!
           $now: timestamptz!
           $amount: numeric!
+          $merchantAmount: numeric!
         ) {
           update_item_price_offers(
             where: {
@@ -688,6 +755,7 @@ export class ItemPriceNegotiationsService {
             _set: {
               status: "auto_declined"
               current_amount: $amount
+              merchant_amount: $merchantAmount
               last_actor_role: $actorRole
               responded_at: $now
               declined_at: $now
@@ -705,6 +773,7 @@ export class ItemPriceNegotiationsService {
           expectedCounterCount: offer.counter_count,
           now: nowIso,
           amount,
+          merchantAmount,
         }
       );
 
@@ -778,6 +847,7 @@ export class ItemPriceNegotiationsService {
         $expectedCounterCount: Int!
         $nextCounterCount: Int!
         $amount: numeric!
+        $merchantAmount: numeric!
         $now: timestamptz!
         $expiresAt: timestamptz!
       ) {
@@ -792,6 +862,7 @@ export class ItemPriceNegotiationsService {
           _set: {
             status: "countered"
             current_amount: $amount
+            merchant_amount: $merchantAmount
             last_actor_role: $actorRole
             counter_count: $nextCounterCount
             expires_at: $expiresAt
@@ -809,6 +880,7 @@ export class ItemPriceNegotiationsService {
         expectedCounterCount: offer.counter_count,
         nextCounterCount,
         amount,
+        merchantAmount,
         now: nowIso,
         expiresAt: newExpiresAt,
       }
@@ -829,6 +901,9 @@ export class ItemPriceNegotiationsService {
       metadata: {
         offerId: offer.id,
         amount,
+        merchantAmount,
+        listedUnitPrice: listedBuyerPrice,
+        merchantListedUnitPrice,
         currency: offer.currency,
         quantity: offer.quantity,
         counterCount: nextCounterCount,
@@ -853,7 +928,7 @@ export class ItemPriceNegotiationsService {
     const copy = buildOfferCounteredPushCopy({
       actorName,
       itemName: inv.item.name,
-      amount,
+      amount: recipientRole === 'merchant' ? merchantAmount : amount,
       currency: offer.currency,
       preferredLanguage: recipientLang,
     });
@@ -962,7 +1037,18 @@ export class ItemPriceNegotiationsService {
     }
 
     const updatedOffer = acceptRes.update_item_price_offers.returning[0];
+    const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
+    const pricingMode = inv.business_location.commission_pricing_mode ?? null;
     const agreedAmount = Number(updatedOffer.current_amount);
+    const merchantAgreedAmount =
+      updatedOffer.merchant_amount != null && Number(updatedOffer.merchant_amount) > 0
+        ? Number(updatedOffer.merchant_amount)
+        : computeMerchantBasisForBuyerOffer({
+            offeredBuyerPrice: agreedAmount,
+            commissionRateBps,
+            currency: updatedOffer.currency,
+            pricingMode,
+          });
     const holdExpiresAt = new Date(
       now.getTime() + NEGOTIATED_PRICE_HOLD_HOURS * 60 * 60 * 1000
     ).toISOString();
@@ -1016,6 +1102,7 @@ export class ItemPriceNegotiationsService {
           client_user_id: updatedOffer.client_user_id,
           merchant_user_id: updatedOffer.merchant_user_id,
           agreed_unit_price: agreedAmount,
+          merchant_agreed_unit_price: merchantAgreedAmount,
           currency: updatedOffer.currency,
           quantity: updatedOffer.quantity,
           status: 'active',
@@ -1031,10 +1118,13 @@ export class ItemPriceNegotiationsService {
       throw new ConflictException('Negotiated price hold already exists for this offer');
     }
 
-    const formattedPrice = formatOfferPrice(agreedAmount, updatedOffer.currency);
+    const formattedPrice = formatOfferPrice(
+      actorRole === 'merchant' ? merchantAgreedAmount : agreedAmount,
+      updatedOffer.currency
+    );
     const acceptBody = maskedNote?.text
       ? `Accepted ${formattedPrice}: ${maskedNote.text}`
-      : `Accepted ${formattedPrice} (held for 24 hours)`;
+      : `Accepted ${formattedPrice} (reserved for 24 hours)`;
 
     const message = await this.appendMessage({
       conversationId: updatedOffer.conversation_id,
@@ -1047,6 +1137,7 @@ export class ItemPriceNegotiationsService {
         offerId: updatedOffer.id,
         negotiatedPriceId: holdRow.id,
         agreedUnitPrice: agreedAmount,
+        merchantAgreedUnitPrice: merchantAgreedAmount,
         currency: updatedOffer.currency,
         quantity: updatedOffer.quantity,
         expiresAt: holdRow.expires_at,
@@ -1073,7 +1164,7 @@ export class ItemPriceNegotiationsService {
     const copy = buildOfferAcceptedPushCopy({
       actorName,
       itemName: inv.item.name,
-      amount: agreedAmount,
+      amount: recipientRole === 'merchant' ? merchantAgreedAmount : agreedAmount,
       currency: updatedOffer.currency,
       recipientRole,
       preferredLanguage: recipientLang,
@@ -1088,9 +1179,6 @@ export class ItemPriceNegotiationsService {
       event: 'item_price_accepted',
       idempotencyKey: `price-accepted:${updatedOffer.id}`,
     });
-
-    const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
-    const pricingMode = inv.business_location.commission_pricing_mode ?? null;
 
     return {
       offer: this.mapOfferDto(updatedOffer, actorRole, commissionRateBps, pricingMode),
@@ -1178,8 +1266,23 @@ export class ItemPriceNegotiationsService {
     }
 
     const updated = declineRes.update_item_price_offers.returning[0];
+    const inv = await this.loadInventory(updated.business_inventory_id);
+    const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
+    const pricingMode = inv.business_location.commission_pricing_mode ?? null;
     const amount = Number(updated.current_amount);
-    const formattedPrice = formatOfferPrice(amount, updated.currency);
+    const merchantAmount =
+      updated.merchant_amount != null && Number(updated.merchant_amount) > 0
+        ? Number(updated.merchant_amount)
+        : computeMerchantBasisForBuyerOffer({
+            offeredBuyerPrice: amount,
+            commissionRateBps,
+            currency: updated.currency,
+            pricingMode,
+          });
+    const formattedPrice = formatOfferPrice(
+      actorRole === 'merchant' ? merchantAmount : amount,
+      updated.currency
+    );
     const declineBody = maskedNote?.text
       ? `Declined ${formattedPrice}: ${maskedNote.text}`
       : `Declined offer of ${formattedPrice}`;
@@ -1195,6 +1298,7 @@ export class ItemPriceNegotiationsService {
         offerId: updated.id,
         reason: declineReason,
         amount,
+        merchantAmount,
         currency: updated.currency,
       },
       nowIso,
@@ -1207,8 +1311,6 @@ export class ItemPriceNegotiationsService {
       recipientRole,
       nowIso
     );
-
-    const inv = await this.loadInventory(updated.business_inventory_id);
     const recipientUserId =
       recipientRole === 'merchant'
         ? updated.merchant_user_id
@@ -1220,7 +1322,7 @@ export class ItemPriceNegotiationsService {
     const copy = buildOfferDeclinedPushCopy({
       actorName,
       itemName: inv.item.name,
-      amount,
+      amount: recipientRole === 'merchant' ? merchantAmount : amount,
       currency: updated.currency,
       preferredLanguage: recipientLang,
     });
@@ -1234,9 +1336,6 @@ export class ItemPriceNegotiationsService {
       event: 'item_price_declined',
       idempotencyKey: `price-declined:${updated.id}`,
     });
-
-    const commissionRateBps = Number(inv.commission_bps ?? 0) || 0;
-    const pricingMode = inv.business_location.commission_pricing_mode ?? null;
 
     return {
       offer: this.mapOfferDto(updated, actorRole, commissionRateBps, pricingMode),
@@ -1591,7 +1690,29 @@ export class ItemPriceNegotiationsService {
       currency: row.currency,
       quantity: Number(row.quantity),
       listedUnitPrice: Number(row.listed_unit_price),
+      merchantListedUnitPrice:
+        viewerRole === 'merchant'
+          ? row.merchant_listed_unit_price != null && Number(row.merchant_listed_unit_price) > 0
+            ? Number(row.merchant_listed_unit_price)
+            : computeMerchantBasisForBuyerOffer({
+                offeredBuyerPrice: Number(row.listed_unit_price),
+                commissionRateBps,
+                currency: row.currency,
+                pricingMode,
+              })
+          : null,
       currentAmount,
+      merchantAmount:
+        viewerRole === 'merchant'
+          ? row.merchant_amount != null && Number(row.merchant_amount) > 0
+            ? Number(row.merchant_amount)
+            : computeMerchantBasisForBuyerOffer({
+                offeredBuyerPrice: currentAmount,
+                commissionRateBps,
+                currency: row.currency,
+                pricingMode,
+              })
+          : null,
       merchantNetAmount:
         viewerRole === 'merchant'
           ? computeMerchantNetForOffer({
@@ -1630,6 +1751,17 @@ export class ItemPriceNegotiationsService {
       businessInventoryId: row.business_inventory_id,
       itemId: row.item_id,
       agreedUnitPrice,
+      merchantAgreedUnitPrice:
+        viewerRole === 'merchant'
+          ? row.merchant_agreed_unit_price != null && Number(row.merchant_agreed_unit_price) > 0
+            ? Number(row.merchant_agreed_unit_price)
+            : computeMerchantBasisForBuyerOffer({
+                offeredBuyerPrice: agreedUnitPrice,
+                commissionRateBps,
+                currency: row.currency,
+                pricingMode,
+              })
+          : null,
       merchantNetAmount:
         viewerRole === 'merchant'
           ? computeMerchantNetForOffer({
