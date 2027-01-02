@@ -181,6 +181,55 @@ describe('resolveOrderPhase client confirm delivery', () => {
   });
 });
 
+describe('pay after agent assigned and complete delivery', () => {
+  it('asks the client to pay after an agent is assigned and unpaid', () => {
+    const info = resolveOrderPhase(
+      {
+        status: 'assigned_to_agent',
+        fulfillmentMethod: 'delivery',
+        payAfterAgentAssigned: true,
+        paymentStatus: 'pending',
+      },
+      'client'
+    );
+    expect(info.primaryActionId).toBe('pay');
+  });
+
+  it('blocks agent pickup until the pay-after-assignment payment succeeds', () => {
+    expect(
+      resolveOrderPhase(
+        {
+          status: 'assigned_to_agent',
+          fulfillmentMethod: 'delivery',
+          payAfterAgentAssigned: true,
+          paymentStatus: 'pending',
+        },
+        'agent'
+      ).primaryActionId
+    ).toBe('none');
+    expect(
+      resolveOrderPhase(
+        {
+          status: 'assigned_to_agent',
+          fulfillmentMethod: 'delivery',
+          payAfterAgentAssigned: true,
+          paymentStatus: 'paid',
+        },
+        'agent'
+      ).primaryActionId
+    ).toBe('pick_up');
+  });
+
+  it('asks the agent to complete delivery once the order is out for delivery', () => {
+    expect(
+      resolveOrderPhase(
+        { status: 'out_for_delivery', fulfillmentMethod: 'delivery' },
+        'agent'
+      ).primaryActionId
+    ).toBe('complete_delivery');
+  });
+});
+
 describe('pay-after ready', () => {
   it('business can mark ready after payment on flagged location order', () => {
     const info = resolveOrderPhase(

@@ -378,6 +378,29 @@ describe('WithdrawalRequestsService create', () => {
     expect(db.accounts[ACC].withheld).toBe(5000);
   });
 
+  it('rejects reuse of an idempotency key for a different amount', async () => {
+    const { service, db } = setup();
+    await service.create(USER, { ...base, idempotencyKey: 'k1' });
+    await expect(
+      service.create(USER, { ...base, amount: 4000, idempotencyKey: 'k1' })
+    ).rejects.toMatchObject({ response: { error: 'IDEMPOTENCY_KEY_REUSED' } });
+    expect(db.requests).toHaveLength(1);
+    expect(db.accounts[ACC].withheld).toBe(5000);
+  });
+
+  it('refuses an inactive wallet and an unknown payout method', async () => {
+    const { service, db } = setup();
+    db.accounts[ACC].active = false;
+    await expect(service.create(USER, base)).rejects.toMatchObject({
+      status: 404,
+      response: { error: 'ACCOUNT_NOT_FOUND' },
+    });
+    db.accounts[ACC].active = true;
+    await expect(
+      service.create(USER, { ...base, payoutMethod: 'crypto' })
+    ).rejects.toMatchObject({ response: { error: 'INVALID_PAYOUT_METHOD' } });
+  });
+
   it('prevents double-spend when concurrent requests exceed the balance', async () => {
     const { service, db } = setup({ balance: 6000 });
     const results = await Promise.allSettled([
@@ -475,6 +498,25 @@ describe('WithdrawalRequestsService lifecycle', () => {
     expect(db.accounts[ACC].available).toBe(10000);
     expect(db.accounts[ACC].withheld).toBe(0);
     expect(db.ledger.filter((l) => l.type === 'release')).toHaveLength(1);
+  });
+
+  it('refuses approval and mark-paid when the hold is missing', async () => {
+    const { service, db } = setup();
+    const pending = await service.create(USER, base);
+    db.ledger = db.ledger.filter((l) => l.reference_id !== pending.id);
+    db.accounts[ACC].available = 10000;
+    db.accounts[ACC].withheld = 0;
+    await expect(service.approve(ADMIN, pending.id)).rejects.toMatchObject({
+      response: { error: 'FUNDS_NOT_RESERVED' },
+    });
+
+    const held = await service.create(USER, { ...base, amount: 2000 });
+    await service.approve(ADMIN, held.id);
+    db.ledger = db.ledger.filter((l) => l.reference_id !== held.id);
+    await expect(
+      service.markPaid(ADMIN, held.id, 'REF-MISSING')
+    ).rejects.toMatchObject({ response: { error: 'FUNDS_NOT_RESERVED' } });
+    expect(db.requests.find((r) => r.id === held.id)?.status).toBe('approved');
   });
 
   it('requires approval before marking paid', async () => {

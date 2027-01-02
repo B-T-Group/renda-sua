@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deferredPaymentDeadline,
   deferredPaymentPhone,
+  deferredRetryError,
   isAwaitingDeferredPayment,
   type DeferredPaymentOrder,
 } from './deferredPayment';
@@ -79,5 +80,20 @@ describe('deferred payment eligibility', () => {
       deferredPaymentPhone({ ...assigned, client, client_payment_phone: null })
     ).toBe('');
     expect(deferredPaymentPhone({ ...assigned, client })).toBe('+237670000000');
+  });
+
+  it('maps retry failures to the matching client recovery action', () => {
+    expect(deferredRetryError({ code: 'PAYMENT_WINDOW_EXPIRED' })).toEqual({
+      key: 'expired',
+      refresh: true,
+    });
+    expect(deferredRetryError({ error: 'RETRY_RATE_LIMITED' })).toEqual({
+      key: 'rateLimited',
+      refresh: false,
+    });
+    expect(deferredRetryError({ code: 'INVALID_MOMO_PHONE' })).toEqual({
+      key: 'invalidPhone',
+      refresh: false,
+    });
   });
 });
