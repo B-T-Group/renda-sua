@@ -2,6 +2,7 @@ import { Box, Container, Paper, Typography, useTheme } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { SEOHead } from '../seo';
+import { CameroonAgreementTerms } from '../business/CameroonAgreementTerms';
 
 const TermsOfServicePage: React.FC = () => {
   const { t } = useTranslation();
@@ -319,6 +320,8 @@ const TermsOfServicePage: React.FC = () => {
               )}
             </Typography>
           </Box>
+
+          <CameroonAgreementTerms />
 
           <Box sx={{ mb: 4 }}>
             <Typography
