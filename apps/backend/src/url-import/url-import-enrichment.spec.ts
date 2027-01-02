@@ -535,7 +535,7 @@ describe('URL import free AI enrichment', () => {
     ).rejects.toMatchObject({ status: 400 });
     await expect(
       t.service.enrichSelected(BUSINESS_ID, SESSION_ID, {
-        candidateIds: Array.from({ length: 21 }, (_, i) => String(i)),
+        candidateIds: Array.from({ length: 41 }, (_, i) => String(i)),
         language: 'en',
       })
     ).rejects.toMatchObject({ status: 400 });
@@ -569,6 +569,52 @@ describe('URL import free AI enrichment', () => {
     expect(t.items.createItemFromImage.mock.calls[0][1].description).toBe(
       'Moisturising cream'
     );
+  });
+
+  it('enriches 40 selected products with eight concurrent workers and allows a retry', async () => {
+    const candidates = Array.from({ length: 40 }, (_, i) =>
+      candidate({
+        candidateId: 'cand-' + i,
+        name: 'Product ' + i,
+        sourceImageUrl: null,
+      })
+    );
+    const t = await setup(candidates);
+    let active = 0;
+    let max = 0;
+    t.chatCompletions.mockImplementation(async () => {
+      active++;
+      max = Math.max(max, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active--;
+      return { choices: [{ message: { content: JSON.stringify(aiOutput) } }] };
+    });
+    const ids = candidates.map((c) => c.candidateId);
+    const result = await t.service.enrichSelected(BUSINESS_ID, SESSION_ID, {
+      candidateIds: ids,
+      language: 'en',
+    });
+    expect(max).toBe(8);
+    expect(t.chatCompletions).toHaveBeenCalledTimes(40);
+    expect(result.session.enrichmentAttempts).toBe(40);
+    expect(
+      result.candidates.every(
+        (c: UrlImportCandidate) => c.enrichment?.status === 'enriched'
+      )
+    ).toBe(true);
+
+    const t2 = await setup(candidates);
+    t2.chatCompletions.mockRejectedValue(new Error('unavailable'));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await t2.service.enrichSelected(BUSINESS_ID, SESSION_ID, {
+        candidateIds: ids,
+        language: 'en',
+      });
+    }
+    expect(t2.chatCompletions).toHaveBeenCalledTimes(80);
+    expect(
+      (await t2.store.getSession(SESSION_ID))?.enrichmentAttempts
+    ).toBe(80);
   });
 
   it('detects descriptions that only repeat the title', () => {
