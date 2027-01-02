@@ -36,6 +36,17 @@ import type {
 
 export const MAX_DAILY_INQUIRIES_PER_CLIENT = 15;
 const MAX_BODY_LENGTH = 1000;
+
+/**
+ * On-hand quantity that leaves sellable stock at 0 without wiping units already
+ * reserved on open orders. Completion decrements both `quantity` and
+ * `reserved_quantity`; setting on-hand to 0 while reserved > 0 goes negative.
+ */
+export function onHandQuantityForZeroAvailable(reservedQuantity: unknown): number {
+  const reserved = Math.floor(Number(reservedQuantity) || 0);
+  return reserved > 0 ? reserved : 0;
+}
+
 const DEFAULT_QUESTION = 'Is this still available?';
 const PREVIEW_MAX_LEN = 120;
 
@@ -48,6 +59,7 @@ interface RawInventoryRow {
   client_price?: number | null;
   is_active: boolean;
   quantity: number;
+  reserved_quantity?: number | null;
   computed_available_quantity?: number | null;
   availability_confirmed_at?: string | null;
   business_location: {
@@ -712,27 +724,10 @@ export class ItemConversationsService {
     const preview = truncatePreview(masked.text);
     const markOutOfStock = !isAvailable && dto.markOutOfStock === true;
 
-    // Update inventory: confirm timestamp when available, or set quantity=0 when marking out of stock
     if (isAvailable) {
-      await this.hasura.executeMutation(
-        `mutation ConfirmInventoryAvailability($id: uuid!, $now: timestamptz!) {
-          update_business_inventory_by_pk(
-            pk_columns: { id: $id }
-            _set: { availability_confirmed_at: $now }
-          ) { id }
-        }`,
-        { id: row.business_inventory_id, now }
-      );
+      await this.confirmInventoryAvailability(row.business_inventory_id, now);
     } else if (markOutOfStock) {
-      await this.hasura.executeMutation(
-        `mutation MarkInventoryOutOfStock($id: uuid!) {
-          update_business_inventory_by_pk(
-            pk_columns: { id: $id }
-            _set: { quantity: 0 }
-          ) { id }
-        }`,
-        { id: row.business_inventory_id }
-      );
+      await this.markInventoryOutOfStock(row.business_inventory_id);
     }
 
     const messageType: ItemConversationMessageType = isAvailable
@@ -1030,6 +1025,7 @@ export class ItemConversationsService {
           client_price
           is_active
           quantity
+          reserved_quantity
           computed_available_quantity
           availability_confirmed_at
           business_location {
@@ -1068,6 +1064,62 @@ export class ItemConversationsService {
       throw new NotFoundException('Item not found');
     }
     return res.business_inventory_by_pk;
+  }
+
+  private async confirmInventoryAvailability(
+    inventoryId: string,
+    now: string
+  ): Promise<void> {
+    await this.hasura.executeMutation(
+      `mutation ConfirmInventoryAvailability($id: uuid!, $now: timestamptz!) {
+        update_business_inventory_by_pk(
+          pk_columns: { id: $id }
+          _set: { availability_confirmed_at: $now }
+        ) { id }
+      }`,
+      { id: inventoryId, now }
+    );
+  }
+
+  /**
+   * Zeros sellable stock while keeping on-hand equal to reserved units so
+   * later order completion does not drive quantity negative.
+   */
+  private async markInventoryOutOfStock(inventoryId: string): Promise<void> {
+    // Compare-and-set so a reservation, cancellation, or completion between the
+    // read and the write cannot leave an incorrect on-hand quantity.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const inv = await this.loadInventory(inventoryId);
+      const quantity = onHandQuantityForZeroAvailable(inv.reserved_quantity);
+      const where = {
+        id: { _eq: inventoryId },
+        reserved_quantity:
+          inv.reserved_quantity == null
+            ? { _is_null: true }
+            : { _eq: Number(inv.reserved_quantity) },
+        quantity: { _eq: inv.quantity },
+      };
+      const result = await this.hasura.executeMutation<{
+        update_business_inventory: { affected_rows: number } | null;
+      }>(
+        `mutation MarkInventoryOutOfStock(
+          $where: business_inventory_bool_exp!
+          $quantity: Int!
+        ) {
+          update_business_inventory(
+            where: $where
+            _set: { quantity: $quantity }
+          ) { affected_rows }
+        }`,
+        { where, quantity }
+      );
+      if (result?.update_business_inventory?.affected_rows === 1) {
+        return;
+      }
+    }
+    throw new ConflictException(
+      'Inventory changed while marking this item out of stock. Please try again.'
+    );
   }
 
   private async findConversationByClientAndInventory(
