@@ -5,8 +5,8 @@ import * as fs from 'fs';
 import * as Mustache from 'mustache';
 import * as path from 'path';
 import {
-  MERCHANT_AGREEMENT_TEMPLATE,
   MERCHANT_AGREEMENT_VERSION,
+  merchantAgreementTemplateForVersion,
 } from '../agreements/merchant-agreement.constants';
 import {
   getDefaultItemCommissionPercent,
@@ -429,7 +429,7 @@ export class PdfService {
       __dirname,
       '..',
       'agreements',
-      `${MERCHANT_AGREEMENT_TEMPLATE}.${lang}.html`
+      `${merchantAgreementTemplateForVersion(params.agreementVersion)}.${lang}.html`
     );
     const template = fs.readFileSync(templatePath, 'utf8');
     let signatureImageUrl: string | undefined;

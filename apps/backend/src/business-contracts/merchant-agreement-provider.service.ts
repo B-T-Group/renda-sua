@@ -30,7 +30,10 @@ export class MerchantAgreementProviderService {
    * Resolve business country from the primary active location, then any active
    * location, then business_addresses as a last resort.
    */
-  async getBusinessCountryCode(businessId: string): Promise<string | null> {
+  async getBusinessCountryCode(
+    businessId: string,
+    options?: { throwOnError?: boolean }
+  ): Promise<string | null> {
     const query = `
       query GetBusinessCountry($businessId: uuid!) {
         businesses_by_pk(id: $businessId) {
@@ -66,6 +69,7 @@ export class MerchantAgreementProviderService {
       this.logger.warn(
         `Failed to resolve country for business ${businessId}: ${error?.message}`
       );
+      if (options?.throwOnError) throw error;
       return null;
     }
   }
