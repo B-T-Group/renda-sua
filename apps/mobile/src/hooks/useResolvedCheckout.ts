@@ -27,6 +27,8 @@ export interface UseResolvedCheckoutResult {
   error: string | null;
   /** Re-run the preflight with an updated address or phone. */
   refetch: (overrides?: Partial<CheckoutPreflightRequest>) => Promise<void>;
+  /** Identifies the request whose response is currently stored, for display-only checks. */
+  resolvedKey: string | null;
   /** Quick phase summary for wizard rendering. */
   wizardPhase: CheckoutWizardPhase;
 }
@@ -44,6 +46,7 @@ export function useResolvedCheckout(
   const [config, setConfig] = useState<ResolvedCheckoutConfig | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resolvedKey, setResolvedKey] = useState<string | null>(null);
 
   // Track the latest request identity so stale responses are ignored.
   const requestRef = useRef<string>('');
@@ -53,11 +56,13 @@ export function useResolvedCheckout(
       const id = JSON.stringify(req);
       requestRef.current = id;
       setLoading(true);
+      setResolvedKey(null);
       setError(null);
       try {
         const result = await agentApi.orders.resolveCheckoutPreflight(req);
         if (requestRef.current !== id) return; // stale
         setConfig(result);
+      setResolvedKey(id);
         if (result.can_proceed) {
           checkoutAnalytics.checkoutResolved({
             checkout_mode: (req.items?.length ?? 0) > 1 ? 'cart' : 'single',
@@ -90,6 +95,7 @@ export function useResolvedCheckout(
   useEffect(() => {
     if (!enabled || !request) {
       setConfig(null);
+      setResolvedKey(null);
       setLoading(false);
       return;
     }
@@ -106,7 +112,7 @@ export function useResolvedCheckout(
 
   const wizardPhase = deriveWizardPhase(config, loading, error);
 
-  return { config, loading, error, refetch, wizardPhase };
+  return { config, loading, error, refetch, wizardPhase, resolvedKey };
 }
 
 function deriveWizardPhase(
