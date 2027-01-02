@@ -186,4 +186,5 @@ export const UPDATABLE_BUSINESS_LOCATION_FIELDS = [
   'allow_cash_at_pickup',
   'max_cash_order_amount',
   'commission_pricing_mode',
+  'negotiation_enabled',
 ] as const satisfies ReadonlyArray<keyof UpdateBusinessLocationDto>;

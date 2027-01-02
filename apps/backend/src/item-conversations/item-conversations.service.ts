@@ -12,6 +12,7 @@ import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ItemPriceNegotiationsService } from './item-price-negotiations.service';
 import { maskContactInfo } from './contact-masking.util';
+import { viewerPriceBody } from './viewer-price-message';
 import {
   buildAvailabilityConfirmedPushCopy,
   buildAvailabilityUnavailablePushCopy,
@@ -97,6 +98,10 @@ interface RawConversationRow {
   close_reason: string | null;
   last_message_at: string;
   last_message_preview: string | null;
+  preview_messages?: Pick<
+    RawMessageRow,
+    'message_type' | 'body' | 'metadata'
+  >[];
   client_last_read_at: string | null;
   merchant_last_read_at: string | null;
   client_unread_count: number;
@@ -443,6 +448,11 @@ export class ItemConversationsService {
           offset: $offset
         ) {
           ${CONVERSATION_FIELDS}
+          preview_messages: messages(order_by: [{ created_at: desc }, { id: desc }], limit: 1) {
+            message_type
+            body
+            metadata
+          }
         }
       }`,
       { where: ownerWhere, limit: 100, offset: 0 }
@@ -1239,7 +1249,15 @@ export class ItemConversationsService {
       closedAt: row.closed_at,
       closeReason: row.close_reason,
       lastMessageAt: row.last_message_at,
-      lastMessagePreview: row.last_message_preview,
+      lastMessagePreview:
+        row.last_message_preview != null &&
+        row.preview_messages?.[0] &&
+        truncatePreview(row.preview_messages[0].body) ===
+          row.last_message_preview
+          ? truncatePreview(
+              viewerPriceBody(row.preview_messages[0], viewerRole)
+            )
+          : row.last_message_preview,
       unreadCount:
         viewerRole === 'merchant'
           ? Number(row.merchant_unread_count ?? 0)
@@ -1267,7 +1285,7 @@ export class ItemConversationsService {
       senderUserId: row.sender_user_id,
       senderRole: row.sender_role,
       messageType: row.message_type,
-      body: row.body,
+      body: viewerPriceBody(row, viewerRole),
       wasMasked: Boolean(row.was_masked),
       metadata: rawMeta,
       createdAt: row.created_at,

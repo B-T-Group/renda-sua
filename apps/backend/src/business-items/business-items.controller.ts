@@ -784,7 +784,8 @@ export class BusinessItemsController {
     try {
       const item = await this.businessItemsService.getSingleItem(
         ctx.targetBusinessId,
-        itemId
+        itemId,
+        true
       );
       return { success: true, data: { item } };
     } catch (error: any) {
