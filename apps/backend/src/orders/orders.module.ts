@@ -102,6 +102,7 @@ import { ServiceFeeService } from './service-fee.service';
 import { DepositLedgerService } from './deposit-ledger.service';
 import { DepositRefundService } from './deposit-refund.service';
 import { CookedFoodPickupFlowService } from './cooked-food-pickup-flow.service';
+import { ItemConversationsModule } from '../item-conversations/item-conversations.module';
 import { ItemVariantsModule } from '../item-variants/item-variants.module';
 import { SupportModule } from '../support/support.module';
 import { ClientConfirmDeliveryService } from '../client-confirm-delivery/client-confirm-delivery.service';
@@ -121,6 +122,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     forwardRef(() => PaymentProgramsModule),
     PaymentMethodFeesModule,
     AdminModule,
+    ItemConversationsModule,
     AgentsModule,
     DeliveryModule,
     DeliveryAvailabilityModule,

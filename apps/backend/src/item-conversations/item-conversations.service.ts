@@ -6,9 +6,11 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ItemPriceNegotiationsService } from './item-price-negotiations.service';
 import { maskContactInfo } from './contact-masking.util';
 import {
   buildAvailabilityConfirmedPushCopy,
@@ -218,7 +220,8 @@ function truncatePreview(text: string): string {
 export class ItemConversationsService {
   constructor(
     private readonly hasura: HasuraSystemService,
-    private readonly notifications: NotificationsService
+    private readonly notifications: NotificationsService,
+    @Optional() private readonly negotiations?: ItemPriceNegotiationsService
   ) {}
 
   async getItemMeta(
@@ -227,10 +230,13 @@ export class ItemConversationsService {
   ): Promise<ItemAvailabilityMetaDto> {
     const inv = await this.loadInventory(inventoryId);
     const isRestaurant = isRestaurantInventory(inv);
-    const [shopAverageResponseMinutes, existing] = await Promise.all([
+    const [shopAverageResponseMinutes, existing, negotiationMeta] = await Promise.all([
       this.getShopAverageResponseMinutes(inv.business_location.business_id),
       viewerUserId
         ? this.findConversationByClientAndInventory(viewerUserId, inventoryId)
+        : Promise.resolve(null),
+      this.negotiations
+        ? this.negotiations.getItemNegotiationMeta(inventoryId, viewerUserId)
         : Promise.resolve(null),
     ]);
 
@@ -241,6 +247,7 @@ export class ItemConversationsService {
       shopAverageResponseMinutes,
       existingConversationId: existing?.id ?? null,
       existingConversationStatus: existing?.status ?? null,
+      ...(negotiationMeta ?? {}),
     };
   }
 

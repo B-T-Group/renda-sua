@@ -22,8 +22,12 @@ import { Public } from '../auth/public.decorator';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { ItemConversationsService } from './item-conversations.service';
+import { ItemPriceNegotiationsService } from './item-price-negotiations.service';
 import type {
+  CounterPriceOfferDto,
   CreateItemInquiryDto,
+  CreatePriceOfferDto,
+  RespondPriceOfferDto,
   RespondToItemInquiryDto,
   SendItemConversationMessageDto,
 } from './item-conversations.types';
@@ -32,15 +36,19 @@ import type {
 @Controller('item-conversations')
 @UseGuards(AuthGuard)
 export class ItemConversationsController {
-  constructor(private readonly service: ItemConversationsService) {}
+  constructor(
+    private readonly service: ItemConversationsService,
+    private readonly negotiations: ItemPriceNegotiationsService
+  ) {}
 
   @Public()
   @Get('item-meta/:inventoryId')
   @ApiOperation({
-    summary: 'Get item availability confirmation timestamp and shop response time',
+    summary:
+      'Get item availability confirmation timestamp, shop response time, and negotiation eligibility',
   })
   @ApiParam({ name: 'inventoryId', description: 'Business inventory ID' })
-  @ApiResponse({ status: 200, description: 'Availability metadata' })
+  @ApiResponse({ status: 200, description: 'Availability and negotiation metadata' })
   async getItemMeta(
     @Param('inventoryId') inventoryId: string,
     @ReqContext() ctx?: RequestContext
@@ -92,9 +100,73 @@ export class ItemConversationsController {
     return this.service.getUnreadCount(ctx.userId);
   }
 
+  // ---- Phase 2: Price negotiation routes (registered BEFORE :id) ----
+
+  @Get('negotiated-prices/active')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List active 24-hour negotiated price holds for the authenticated client' })
+  async listActiveNegotiatedPrices(@ReqContext() ctx: RequestContext) {
+    return this.negotiations.listActiveNegotiatedPricesForClient(ctx.userId);
+  }
+
+  @Post('offers')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Client proposes a price for a negotiable non-restaurant item' })
+  @ApiResponse({ status: 201, description: 'Price offer created (or auto-declined below minimum)' })
+  async proposeOffer(
+    @Body() dto: CreatePriceOfferDto,
+    @ReqContext() ctx: RequestContext
+  ) {
+    return this.negotiations.proposeOffer(ctx.userId, dto);
+  }
+
+  @Post('offers/:offerId/counter')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Counter an open price offer (merchant or client; max 3 counters)' })
+  @ApiParam({ name: 'offerId', description: 'Price offer ID' })
+  async counterOffer(
+    @Param('offerId') offerId: string,
+    @Body() dto: CounterPriceOfferDto,
+    @ReqContext() ctx: RequestContext
+  ) {
+    return this.negotiations.counterOffer(ctx.userId, offerId, dto);
+  }
+
+  @Post('offers/:offerId/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Accept an open price offer and create a 24-hour exclusive negotiated price hold',
+  })
+  @ApiParam({ name: 'offerId', description: 'Price offer ID' })
+  async acceptOffer(
+    @Param('offerId') offerId: string,
+    @Body() dto: RespondPriceOfferDto,
+    @ReqContext() ctx: RequestContext
+  ) {
+    return this.negotiations.acceptOffer(ctx.userId, offerId, dto);
+  }
+
+  @Post('offers/:offerId/decline')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Decline or reject an open price offer' })
+  @ApiParam({ name: 'offerId', description: 'Price offer ID' })
+  async declineOffer(
+    @Param('offerId') offerId: string,
+    @Body() dto: RespondPriceOfferDto,
+    @ReqContext() ctx: RequestContext
+  ) {
+    return this.negotiations.declineOffer(ctx.userId, offerId, dto);
+  }
+
+  // ---- Parametric conversation routes ----
+
   @Get(':id')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get conversation detail, messages, and similar items if unavailable' })
+  @ApiOperation({ summary: 'Get conversation detail, messages, negotiation state, and similar items if unavailable' })
   @ApiParam({ name: 'id', description: 'Conversation ID' })
   async getConversation(
     @Param('id') id: string,

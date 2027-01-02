@@ -43,6 +43,10 @@ export class UpdateItemDto {
   shipping_price?: number | null;
   shipping_currency?: string;
   stripe_tax_code_id?: string;
+  /** Per-item price negotiation override: true = negotiable, false = not negotiable, null = inherit business location default. */
+  negotiation_enabled?: boolean | null;
+  /** Optional private minimum acceptable price for auto-declining low offers (merchant-only, never revealed to clients). */
+  min_negotiable_price?: number | null;
   /**
    * Edge case (spec section 3): saving content edits on a rejected item resubmits it.
    * When an appeal is pending, the business must confirm the withdraw, else 409

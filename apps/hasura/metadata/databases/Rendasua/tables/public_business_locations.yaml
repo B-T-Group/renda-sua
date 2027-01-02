@@ -135,6 +135,7 @@ select_permissions:
         - auto_withdraw_commissions
         - logo_url
         - is_restaurant
+        - negotiation_enabled
         - allow_cash_at_pickup
         - commission_pricing_mode
         - max_cash_order_amount
@@ -164,6 +165,7 @@ select_permissions:
         - auto_withdraw_commissions
         - logo_url
         - is_restaurant
+        - negotiation_enabled
         - allow_cash_at_pickup
         - commission_pricing_mode
         - max_cash_order_amount
@@ -195,6 +197,7 @@ select_permissions:
         - pay_at_confirm
         - logo_url
         - is_restaurant
+        - negotiation_enabled
         - allow_cash_at_pickup
         - commission_pricing_mode
         - max_cash_order_amount
@@ -231,6 +234,7 @@ select_permissions:
         - auto_withdraw_commissions
         - logo_url
         - is_restaurant
+        - negotiation_enabled
         - allow_cash_at_pickup
         - commission_pricing_mode
         - max_cash_order_amount
@@ -260,6 +264,7 @@ select_permissions:
         - rendasua_item_commission_percentage
         - logo_url
         - is_restaurant
+        - negotiation_enabled
         - allow_cash_at_pickup
         - commission_pricing_mode
         - max_cash_order_amount
