@@ -124,7 +124,19 @@ export class MarketStore {
   async initialDetect(): Promise<void> {
     const { countryCode, stateCode } = await detectMarketLocation();
     const upper = countryCode.toUpperCase();
-    const resolvedState = await this.resolveState(upper, stateCode);
+    let stateTimer: ReturnType<typeof setTimeout> | undefined;
+    let resolvedState: string | null;
+    try {
+      // Keep the detected state if the market list is slow; startup should continue.
+      resolvedState = await Promise.race([
+        this.resolveState(upper, stateCode),
+        new Promise<string | null>((resolve) => {
+          stateTimer = setTimeout(() => resolve(stateCode ?? null), 5000);
+        }),
+      ]);
+    } finally {
+      if (stateTimer !== undefined) clearTimeout(stateTimer);
+    }
     runInAction(() => {
       this.selectedCountryCode = upper;
       this.selectedStateCode = resolvedState;

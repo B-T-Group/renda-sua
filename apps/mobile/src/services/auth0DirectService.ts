@@ -12,6 +12,11 @@ import {
   refreshMobileBrowserSession,
 } from './mobileBrowserRefresh';
 import SecureStorageService from './storage/SecureStorageService';
+import {
+  fetchRefreshResponse,
+  STARTUP_REFRESH_TIMEOUT_MS,
+  waitForRefresh,
+} from './refreshRequest';
 import StorageService from './storage/StorageService';
 import { ACTIVE_REFRESH_TOKEN_KEY_KEY } from './savedAccount/SavedAccountService';
 
@@ -64,6 +69,11 @@ export type RefreshResult =
   | { ok: true; tokens: Auth0Tokens }
   | { ok: false; reason: 'no_refresh_token' | 'invalid_grant' | 'network' };
 
+interface RefreshTracking {
+  timedOut: boolean;
+  onLateSuccess?: (tokens: Auth0Tokens, expiresAt: number) => void;
+}
+
 export interface SignupData {
   email: string;
   password: string;
@@ -78,6 +88,9 @@ export class Auth0DirectService {
   private pendingRefresh: Promise<RefreshResult> | null = null;
   /** Persona key for the in-flight refresh; avoids coalescing mismatched switches. */
   private pendingRefreshPersonaKey: string | null = null;
+  private pendingRefreshTracking: RefreshTracking | null = null;
+  /** Changes when the active session is replaced or cleared. */
+  private sessionGeneration = 0;
 
   private constructor() {}
 
@@ -89,6 +102,7 @@ export class Auth0DirectService {
   }
 
   async setActiveRefreshTokenKey(key: string | null): Promise<void> {
+    if (this.activeRefreshTokenKey !== key) this.sessionGeneration += 1;
     this.activeRefreshTokenKey = key;
     if (key) {
       await StorageService.setString(ACTIVE_REFRESH_TOKEN_KEY_KEY, key);
@@ -99,7 +113,9 @@ export class Auth0DirectService {
 
   async hydrateActiveRefreshTokenKey(): Promise<void> {
     const key = await StorageService.getString(ACTIVE_REFRESH_TOKEN_KEY_KEY);
-    this.activeRefreshTokenKey = key?.trim() || null;
+    const nextKey = key?.trim() || null;
+    if (this.activeRefreshTokenKey !== nextKey) this.sessionGeneration += 1;
+    this.activeRefreshTokenKey = nextKey;
   }
 
   async sendPasswordResetEmail(email: string): Promise<{ ok: boolean; message: string }> {
@@ -253,7 +269,34 @@ export class Auth0DirectService {
     return undefined;
   }
 
+  /** Limit how long app startup waits; the refresh itself continues to save rotated tokens. */
+  async refreshAccessTokenOnStartup(
+    onLateSuccess?: (tokens: Auth0Tokens, expiresAt: number) => void
+  ): Promise<RefreshResult> {
+    const state: RefreshTracking = { timedOut: false, onLateSuccess };
+    return waitForRefresh<RefreshResult>(
+      this.performRefresh(undefined, state),
+      STARTUP_REFRESH_TIMEOUT_MS,
+      () => {
+        state.timedOut = true;
+        const pending = this.pendingRefreshTracking;
+        if (pending && pending !== state) {
+          pending.timedOut = true;
+          pending.onLateSuccess = onLateSuccess;
+        }
+        return { ok: false, reason: 'network' };
+      }
+    );
+  }
+
   async refreshAccessTokenDetailed(params?: { active_persona?: string }): Promise<RefreshResult> {
+    return this.performRefresh(params);
+  }
+
+  private async performRefresh(
+    params?: { active_persona?: string },
+    startup?: RefreshTracking
+  ): Promise<RefreshResult> {
     const activePersona = await this.resolveRefreshPersona(params);
     const personaKey = activePersona ?? '';
 
@@ -264,36 +307,70 @@ export class Auth0DirectService {
       await this.pendingRefresh.catch(() => undefined);
     }
 
+    const tracking: RefreshTracking = startup ?? { timedOut: false };
     const run = async (): Promise<RefreshResult> => {
       try {
         const refreshToken = await this.getStoredRefreshToken();
         if (!refreshToken) return { ok: false, reason: 'no_refresh_token' };
 
         const { auth0Config } = getEnv();
-        const response = isMobileBrowserRefreshToken(refreshToken)
-          ? await refreshMobileBrowserSession(refreshToken, activePersona)
-          : await fetch(`https://${auth0Config.domain}/oauth/token`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(
-            tokenRequestBody(
-              {
-                grant_type: 'refresh_token',
-                client_id: await this.getRefreshClientId(),
-                refresh_token: refreshToken,
-              },
-              activePersona
-            )
-          ),
-        });
+        const refreshKey = this.activeRefreshTokenKey;
+        const generation = this.sessionGeneration;
+        const browser = isMobileBrowserRefreshToken(refreshToken);
+        const clientId = browser ? '' : await this.getRefreshClientId();
+
+        const response = await fetchRefreshResponse((signal) =>
+          browser
+            ? refreshMobileBrowserSession(refreshToken, activePersona, signal)
+            : fetch(`https://${auth0Config.domain}/oauth/token`, {
+                method: 'POST',
+                signal,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(
+                  tokenRequestBody(
+                    {
+                      grant_type: 'refresh_token',
+                      client_id: clientId,
+                      refresh_token: refreshToken,
+                    },
+                    activePersona
+                  )
+                ),
+              })
+        );
+
+        const sessionChanged = () =>
+          generation !== this.sessionGeneration || refreshKey !== this.activeRefreshTokenKey;
 
         if (!response.ok) {
-          const err = await response.json().catch(() => ({}));
-          const reason = err?.error === 'invalid_grant' ? 'invalid_grant' : 'network';
-          return { ok: false, reason };
+          if (tracking.timedOut && sessionChanged()) return { ok: false, reason: 'network' };
+          return response;
         }
-        const tokens: Auth0Tokens = await response.json();
-        await this.saveTokens(tokens);
+
+        const tokens = response.body as Auth0Tokens;
+        if (tracking.timedOut) {
+          const currentRefreshToken = await this.getStoredRefreshToken();
+          if (sessionChanged() || currentRefreshToken !== refreshToken) {
+            // Preserve a rotated token for the original saved account only if that
+            // account still holds the token that was exchanged.
+            if (refreshKey && tokens.refresh_token) {
+              const original = await SecureStorageService.getRefreshToken(refreshKey);
+              if (original === refreshToken) {
+                await SecureStorageService.setRefreshToken(refreshKey, tokens.refresh_token);
+              }
+            }
+            return { ok: false, reason: 'network' };
+          }
+        }
+
+        await this.writeTokens(tokens);
+        if (tracking.timedOut) {
+          try {
+            tracking.onLateSuccess?.(tokens, Date.now() + tokens.expires_in * 1000);
+          } catch {
+            // Tokens are persisted; a listener must not turn this into a failed refresh.
+          }
+        }
         return { ok: true, tokens };
       } catch {
         return { ok: false, reason: 'network' };
@@ -301,14 +378,17 @@ export class Auth0DirectService {
     };
 
     this.pendingRefreshPersonaKey = personaKey;
+    this.pendingRefreshTracking = tracking;
     this.pendingRefresh = run().finally(() => {
       this.pendingRefresh = null;
       this.pendingRefreshPersonaKey = null;
+      this.pendingRefreshTracking = null;
     });
     return this.pendingRefresh;
   }
 
   async logout(options?: { preserveRefreshToken?: boolean }): Promise<void> {
+    this.sessionGeneration += 1;
     try {
       const token = await AsyncStorage.getItem(STORAGE_KEYS.accessToken);
       if (token) {
@@ -350,6 +430,7 @@ export class Auth0DirectService {
 
   /** Clears access/session AsyncStorage without touching SecureStore refresh tokens. */
   async clearSessionTokens(): Promise<void> {
+    this.sessionGeneration += 1;
     await Promise.all([
       AsyncStorage.removeItem(STORAGE_KEYS.accessToken),
       AsyncStorage.removeItem(STORAGE_KEYS.refreshToken),
@@ -385,6 +466,7 @@ export class Auth0DirectService {
     expiresAt: number;
     user: Auth0User;
   }): Promise<void> {
+    this.sessionGeneration += 1;
     await Promise.all([
       AsyncStorage.setItem(STORAGE_KEYS.accessToken, params.accessToken),
       AsyncStorage.setItem(STORAGE_KEYS.expiresAt, String(params.expiresAt)),
@@ -422,6 +504,11 @@ export class Auth0DirectService {
   }
 
   async saveTokens(tokens: Auth0Tokens): Promise<void> {
+    this.sessionGeneration += 1;
+    return this.writeTokens(tokens);
+  }
+
+  private async writeTokens(tokens: Auth0Tokens): Promise<void> {
     const expiresAt = Date.now() + tokens.expires_in * 1000;
     const existingRefreshToken = await this.getStoredRefreshToken();
     const refreshToken = tokens.refresh_token ?? existingRefreshToken ?? null;

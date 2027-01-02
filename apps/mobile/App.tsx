@@ -14,6 +14,7 @@ import { StripeAppProvider } from './src/components/payments/StripeAppProvider';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { useBrandFonts } from './src/theme/useBrandFonts';
 import { LaunchSplashOverlay } from './src/components/common/LaunchSplashOverlay';
+import { LAUNCH_SPLASH_WATCHDOG_MS } from './src/utils/launchSplashTiming';
 import { loadFirstLaunchWelcome } from './src/utils/firstLaunchWelcome';
 import { useReducedMotion } from './src/theme/motionHooks';
 import { ClientFlagsProvider } from './src/contexts/ClientFlagsContext';
@@ -236,6 +237,11 @@ function ThemedProviders({ children }: { children: React.ReactNode }) {
 export default function App() {
   const fontsReady = useBrandFonts();
   const [launchReady, setLaunchReady] = useState(false);
+  const [startupTimedOut, setStartupTimedOut] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setStartupTimedOut(true), LAUNCH_SPLASH_WATCHDOG_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const onLaunchReady = useCallback(() => setLaunchReady(true), []);
   useEffect(() => {
     void loadFirstLaunchWelcome();
@@ -253,7 +259,8 @@ export default function App() {
   );
   return (
     <GestureHandlerRootView style={styles.root}>
-      {!fontsReady ? null : isHeyCatchEnabled() ? (
+      {/* If fonts hang, start the app with system fonts when the watchdog expires. */}
+      {!fontsReady && !startupTimedOut ? null : isHeyCatchEnabled() ? (
         // React Navigation reports screen changes above; capture taps only here.
         <HeyCatchProvider trackScreens={false}>{content}</HeyCatchProvider>
       ) : (

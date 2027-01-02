@@ -1164,7 +1164,22 @@ export class AuthStore {
 
       // Token is expired: refresh it first before advertising isAuthenticated=true
       // so that ensureSession() never fires with a stale/expired token.
-      const result = await Auth0DirectService.refreshAccessTokenDetailed();
+      let lateTokens: AuthTokens | null = null;
+      const result = await Auth0DirectService.refreshAccessTokenOnStartup((refreshed, expiresAt) => {
+        lateTokens = { accessToken: refreshed.access_token, expiresAt };
+        runInAction(() => {
+          if (
+            this.isAuthenticated &&
+            this.user?.id === user.id &&
+            this.tokens?.accessToken === tokens.accessToken
+          ) {
+            this.tokens = {
+              accessToken: refreshed.access_token,
+              expiresAt,
+            };
+          }
+        });
+      });
       if (result.ok) {
         runInAction(() => {
           this.user = user;
@@ -1194,6 +1209,13 @@ export class AuthStore {
           this.isAuthenticated = true;
           this.localProfilePhotoUri = profilePhotoUri;
         });
+        // A late refresh may have completed between the timeout and this fallback.
+        if (lateTokens) {
+          const received: AuthTokens = lateTokens;
+          runInAction(() => {
+            this.tokens = received;
+          });
+        }
         await SessionService.migrateExistingSessionOnHydrate();
       }
       this.schedulePushTokenRegistration();
