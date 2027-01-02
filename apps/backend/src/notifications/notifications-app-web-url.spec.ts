@@ -1,4 +1,5 @@
-import { NotificationsService } from './notifications.service';
+// test-setup.ts stubs the service globally; this spec needs the real methods.
+const { NotificationsService } = jest.requireActual('./notifications.service');
 
 describe('NotificationsService.appWebUrl', () => {
   const build = (deps: Record<string, unknown>) =>

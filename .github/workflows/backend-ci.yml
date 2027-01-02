@@ -121,7 +121,7 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Decline refund and ranking unit specs
-        run: npx nx test backend --testPathPattern='rentals/(pickup-decline|decline-ranking)|notifications/rental-push.messages.spec|inventory-items/catalog-index/' --testPathIgnorePatterns=money.qa.pg --testPathIgnorePatterns=pickup-decline.live-schema --skip-nx-cache
+        run: npx nx test backend --testPathPattern='rentals/(pickup-decline|decline-ranking)|notifications/(rental-push.messages|notifications-app-web-url).spec|inventory-items/catalog-index/' --testPathIgnorePatterns=money.qa.pg --testPathIgnorePatterns=pickup-decline.live-schema --skip-nx-cache
 
   backend-build:
     runs-on: ubuntu-latest
