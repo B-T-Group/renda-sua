@@ -252,7 +252,7 @@ describe('ItemConversationsService', () => {
       .mockResolvedValueOnce({ users_by_pk: { preferred_language: 'en' } });
 
     executeMutation
-      .mockResolvedValueOnce({ update_business_inventory_by_pk: { id: 'inv-1' } })
+      .mockResolvedValueOnce({ update_business_inventory: { affected_rows: 1 } })
       .mockResolvedValueOnce({
         insert_item_conversation_messages_one: {
           id: 'msg-2',
@@ -288,7 +288,14 @@ describe('ItemConversationsService', () => {
     expect(executeMutation).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining('$quantity: Int!'),
-      { id: 'inv-1', quantity: 0 }
+      {
+        where: {
+          id: { _eq: 'inv-1' },
+          reserved_quantity: { _eq: 0 },
+          quantity: { _eq: 3 },
+        },
+        quantity: 0,
+      }
     );
   });
 
@@ -335,7 +342,7 @@ describe('ItemConversationsService', () => {
       .mockResolvedValueOnce({ users_by_pk: { preferred_language: 'en' } });
 
     executeMutation
-      .mockResolvedValueOnce({ update_business_inventory_by_pk: { id: 'inv-1' } })
+      .mockResolvedValueOnce({ update_business_inventory: { affected_rows: 1 } })
       .mockResolvedValueOnce({
         insert_item_conversation_messages_one: {
           id: 'msg-2',
@@ -366,8 +373,85 @@ describe('ItemConversationsService', () => {
     expect(executeMutation).toHaveBeenNthCalledWith(
       1,
       expect.stringContaining('$quantity: Int!'),
-      { id: 'inv-1', quantity: 2 }
+      {
+        where: {
+          id: { _eq: 'inv-1' },
+          reserved_quantity: { _eq: 2 },
+          quantity: { _eq: 5 },
+        },
+        quantity: 2,
+      }
     );
+  });
+
+  it('retries marking out of stock when a reservation changes before the write', async () => {
+    executeQuery
+      .mockResolvedValueOnce({
+        business_inventory_by_pk: {
+          ...sampleShopInventory,
+          quantity: 5,
+          reserved_quantity: 2,
+        },
+      })
+      .mockResolvedValueOnce({
+        business_inventory_by_pk: {
+          ...sampleShopInventory,
+          quantity: 5,
+          reserved_quantity: 3,
+        },
+      });
+    executeMutation
+      .mockResolvedValueOnce({ update_business_inventory: { affected_rows: 0 } })
+      .mockResolvedValueOnce({ update_business_inventory: { affected_rows: 1 } });
+
+    await (service as unknown as { markInventoryOutOfStock(id: string): Promise<void> }).markInventoryOutOfStock('inv-1');
+
+    expect(executeMutation).toHaveBeenCalledTimes(2);
+    expect(executeMutation.mock.calls[1][1]).toEqual({
+      where: {
+        id: { _eq: 'inv-1' },
+        reserved_quantity: { _eq: 3 },
+        quantity: { _eq: 5 },
+      },
+      quantity: 3,
+    });
+  });
+
+  it('does not report an item out of stock when inventory keeps changing', async () => {
+    const row = { ...sampleShopInventory, quantity: 5, reserved_quantity: 2 };
+    for (let i = 0; i < 3; i++) {
+      executeQuery
+        .mockResolvedValueOnce(
+          i === 0
+            ? {
+                item_conversations_by_pk: {
+                  id: 'conv-1',
+                  business_inventory_id: 'inv-1',
+                  merchant_user_id: 'merchant-1',
+                  status: 'open',
+                  business_inventory: row,
+                },
+              }
+            : { business_inventory_by_pk: row }
+        );
+      if (i === 0) {
+        executeQuery.mockResolvedValueOnce({ business_inventory_by_pk: row });
+      }
+      executeMutation.mockResolvedValueOnce({
+        update_business_inventory: { affected_rows: 0 },
+      });
+    }
+
+    await expect(
+      service.respondToInquiry('merchant-1', 'conv-1', {
+        action: 'unavailable',
+        markOutOfStock: true,
+      })
+    ).rejects.toThrow(ConflictException);
+    expect(executeMutation).toHaveBeenCalledTimes(3);
+    for (const call of executeMutation.mock.calls) {
+      expect(call[0]).toContain('MarkInventoryOutOfStock');
+    }
   });
 
   it('computes real average response minutes from answered inquiries and null when empty', async () => {

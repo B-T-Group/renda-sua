@@ -1086,16 +1086,39 @@ export class ItemConversationsService {
    * later order completion does not drive quantity negative.
    */
   private async markInventoryOutOfStock(inventoryId: string): Promise<void> {
-    const inv = await this.loadInventory(inventoryId);
-    const quantity = onHandQuantityForZeroAvailable(inv.reserved_quantity);
-    await this.hasura.executeMutation(
-      `mutation MarkInventoryOutOfStock($id: uuid!, $quantity: Int!) {
-        update_business_inventory_by_pk(
-          pk_columns: { id: $id }
-          _set: { quantity: $quantity }
-        ) { id }
-      }`,
-      { id: inventoryId, quantity }
+    // Compare-and-set so a reservation, cancellation, or completion between the
+    // read and the write cannot leave an incorrect on-hand quantity.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const inv = await this.loadInventory(inventoryId);
+      const quantity = onHandQuantityForZeroAvailable(inv.reserved_quantity);
+      const where = {
+        id: { _eq: inventoryId },
+        reserved_quantity:
+          inv.reserved_quantity == null
+            ? { _is_null: true }
+            : { _eq: Number(inv.reserved_quantity) },
+        quantity: { _eq: inv.quantity },
+      };
+      const result = await this.hasura.executeMutation<{
+        update_business_inventory: { affected_rows: number } | null;
+      }>(
+        `mutation MarkInventoryOutOfStock(
+          $where: business_inventory_bool_exp!
+          $quantity: Int!
+        ) {
+          update_business_inventory(
+            where: $where
+            _set: { quantity: $quantity }
+          ) { affected_rows }
+        }`,
+        { where, quantity }
+      );
+      if (result?.update_business_inventory?.affected_rows === 1) {
+        return;
+      }
+    }
+    throw new ConflictException(
+      'Inventory changed while marking this item out of stock. Please try again.'
     );
   }
 
