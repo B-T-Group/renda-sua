@@ -19,7 +19,7 @@ describe('stripe auto-payout messages', () => {
     expect(fr.title).toBe('Terminez votre vérification Stripe');
     expect(fr.body).toContain('64,42 CAD');
     expect(fr.body).toContain('Vous avez');
-    expect(fr.subject).toBe('Action requise : terminez votre vérification Stripe');
+    expect(fr.subject).toBe('Action requise\u00A0: terminez votre vérification Stripe — Rendasua');
     expect(fr.body).not.toMatch(/'/);
   });
 
