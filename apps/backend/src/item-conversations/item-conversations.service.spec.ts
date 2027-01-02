@@ -7,6 +7,7 @@ import {
 import {
   ItemConversationsService,
   MAX_DAILY_INQUIRIES_PER_CLIENT,
+  onHandQuantityForZeroAvailable,
 } from './item-conversations.service';
 
 describe('ItemConversationsService', () => {
@@ -32,6 +33,7 @@ describe('ItemConversationsService', () => {
     client_price: 28500,
     is_active: true,
     quantity: 3,
+    reserved_quantity: 0,
     computed_available_quantity: 3,
     availability_confirmed_at: null,
     business_location: {
@@ -206,6 +208,13 @@ describe('ItemConversationsService', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
+  it('onHandQuantityForZeroAvailable keeps reserved units as on-hand', () => {
+    expect(onHandQuantityForZeroAvailable(0)).toBe(0);
+    expect(onHandQuantityForZeroAvailable(2)).toBe(2);
+    expect(onHandQuantityForZeroAvailable(null)).toBe(0);
+    expect(onHandQuantityForZeroAvailable(undefined)).toBe(0);
+  });
+
   it('merchant respond unavailable with markOutOfStock sets inventory quantity to 0', async () => {
     const convRow = {
       id: 'conv-1',
@@ -239,6 +248,7 @@ describe('ItemConversationsService', () => {
 
     executeQuery
       .mockResolvedValueOnce({ item_conversations_by_pk: convRow })
+      .mockResolvedValueOnce({ business_inventory_by_pk: sampleShopInventory })
       .mockResolvedValueOnce({ users_by_pk: { preferred_language: 'en' } });
 
     executeMutation
@@ -277,8 +287,86 @@ describe('ItemConversationsService', () => {
     expect(res.conversation.item.sellingPrice).toBe(25000);
     expect(executeMutation).toHaveBeenNthCalledWith(
       1,
-      expect.stringContaining('quantity: 0'),
-      { id: 'inv-1' }
+      expect.stringContaining('$quantity: Int!'),
+      { id: 'inv-1', quantity: 0 }
+    );
+  });
+
+  it('merchant markOutOfStock keeps reserved units as on-hand so completion cannot go negative', async () => {
+    const reservedInventory = {
+      ...sampleShopInventory,
+      quantity: 5,
+      reserved_quantity: 2,
+      computed_available_quantity: 3,
+    };
+    const convRow = {
+      id: 'conv-1',
+      business_inventory_id: 'inv-1',
+      item_id: 'item-1',
+      business_id: 'biz-1',
+      business_location_id: 'loc-1',
+      client_user_id: 'client-1',
+      merchant_user_id: 'merchant-1',
+      client_first_name: 'Marie',
+      status: 'open',
+      inquiry_opened_at: '2027-01-01T10:00:00.000Z',
+      first_merchant_reply_at: null,
+      availability_confirmed_at: null,
+      reminder_sent_at: null,
+      closed_at: null,
+      close_reason: null,
+      last_message_at: '2027-01-01T10:00:00.000Z',
+      last_message_preview: 'Is this still available?',
+      client_last_read_at: null,
+      merchant_last_read_at: null,
+      client_unread_count: 0,
+      merchant_unread_count: 1,
+      created_at: '2027-01-01T10:00:00.000Z',
+      updated_at: '2027-01-01T10:00:00.000Z',
+      business_inventory: reservedInventory,
+      item: reservedInventory.item,
+      business: reservedInventory.business_location.business,
+      business_location: reservedInventory.business_location,
+    };
+
+    executeQuery
+      .mockResolvedValueOnce({ item_conversations_by_pk: convRow })
+      .mockResolvedValueOnce({ business_inventory_by_pk: reservedInventory })
+      .mockResolvedValueOnce({ users_by_pk: { preferred_language: 'en' } });
+
+    executeMutation
+      .mockResolvedValueOnce({ update_business_inventory_by_pk: { id: 'inv-1' } })
+      .mockResolvedValueOnce({
+        insert_item_conversation_messages_one: {
+          id: 'msg-2',
+          conversation_id: 'conv-1',
+          sender_user_id: 'merchant-1',
+          sender_role: 'merchant',
+          message_type: 'availability_unavailable',
+          body: 'Sorry, this item is currently unavailable.',
+          was_masked: false,
+          metadata: { markedOutOfStock: true },
+          created_at: '2027-01-01T10:15:00.000Z',
+        },
+      })
+      .mockResolvedValueOnce({
+        update_item_conversations_by_pk: {
+          ...convRow,
+          status: 'unavailable',
+          client_unread_count: 1,
+          merchant_unread_count: 0,
+        },
+      });
+
+    await service.respondToInquiry('merchant-1', 'conv-1', {
+      action: 'unavailable',
+      markOutOfStock: true,
+    });
+
+    expect(executeMutation).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('$quantity: Int!'),
+      { id: 'inv-1', quantity: 2 }
     );
   });
 
