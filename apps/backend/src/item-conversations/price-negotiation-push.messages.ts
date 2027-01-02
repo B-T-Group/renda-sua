@@ -80,12 +80,12 @@ export function buildOfferAcceptedPushCopy(params: {
   if (params.recipientRole === 'client') {
     return {
       title: `Offer accepted! ${params.itemName}`,
-      body: `${params.actorName} accepted ${price}. This price is held for you for 24 hours.`,
+      body: `${params.actorName} accepted ${price}. This price is reserved for you for 24 hours.`,
     };
   }
   return {
     title: `Offer accepted for ${params.itemName}`,
-    body: `${params.actorName} accepted your offer of ${price}. Held for 24 hours.`,
+    body: `${params.actorName} accepted your offer of ${price}. Reserved for 24 hours.`,
   };
 }
 
