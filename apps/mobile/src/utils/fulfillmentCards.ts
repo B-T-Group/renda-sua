@@ -129,6 +129,8 @@ export function fulfillmentCardPayments(args: {
     (config.cash_at_pickup_eligible === true ||
       config.cash_only_market === true) &&
     !overPickupLimit &&
+    config.cash_at_pickup_standing?.eligible !== false &&
+    config.cash_at_pickup_standing?.disabled !== true &&
     !(config.blocking_errors ?? []).some((b) =>
       isCashAtPickupBlockerCode(b.code)
     );

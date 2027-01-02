@@ -62,7 +62,7 @@ export function useResolvedCheckout(
         const result = await agentApi.orders.resolveCheckoutPreflight(req);
         if (requestRef.current !== id) return; // stale
         setConfig(result);
-      setResolvedKey(id);
+        setResolvedKey(id);
         if (result.can_proceed) {
           checkoutAnalytics.checkoutResolved({
             checkout_mode: (req.items?.length ?? 0) > 1 ? 'cart' : 'single',

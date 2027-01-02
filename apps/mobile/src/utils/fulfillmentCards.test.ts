@@ -109,6 +109,22 @@ describe('Place order fulfillment cards', () => {
     expect(
       fulfillmentCardPayments({
         ...base,
+        config: {
+          ...c,
+          cash_at_pickup_standing: {
+            eligible: false,
+            strikes_90d: 3,
+            open_cash_orders: 0,
+            max_open_cash_orders: 2,
+            cooldown_until: null,
+            disabled: true,
+          },
+        },
+      }).cashAtPickup
+    ).toBe(false);
+    expect(
+      fulfillmentCardPayments({
+        ...base,
         config: config({ cash_at_pickup_eligible: true, max_cash_order_amount: 5000 }),
       }).cashAtPickup
     ).toBe(false);
