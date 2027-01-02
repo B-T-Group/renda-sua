@@ -76,7 +76,7 @@ describe('product-extractor.util', () => {
       'https://store.example.com/products/blue-shirt.json'
     );
     expect(getShopifyJsonUrl('https://store.example.com/collections/summer')).toBe(
-      'https://store.example.com/collections/summer/products.json?limit=25'
+      'https://store.example.com/collections/summer/products.json?limit=50'
     );
     expect(getShopifyJsonUrl('https://store.example.com/about')).toBeNull();
 
@@ -176,5 +176,26 @@ describe('product-extractor.util', () => {
     );
     expect(single.products).toHaveLength(1);
     expect(single.products[0].source).toBe('opengraph');
+  });
+  it('includes 40 product images and text beyond the previous AI input limits', () => {
+    const items = Array.from({ length: 40 }, (_, i) =>
+      '<div><img src="https://cdn.example.com/item-' + i + '.jpg" srcset="' +
+      'https://cdn.example.com/item-' + i + '-200.jpg 200w, ' +
+      'https://cdn.example.com/item-' + i + '-400.jpg 400w"></div>'
+    ).join('');
+    const html =
+      '<html><body>' + items +
+      '<p>' + 'catalog '.repeat(2000) + 'FinalUniqueProductMarker</p>' +
+      '</body></html>';
+    const result = extractStructuredProductsFromHtml(
+      html,
+      'https://shop.example.com/catalog'
+    );
+    for (let i = 0; i < 40; i++) {
+      expect(result.strippedDigest).toContain(
+        'https://cdn.example.com/item-' + i + '.jpg'
+      );
+    }
+    expect(result.strippedDigest).toContain('FinalUniqueProductMarker');
   });
 });

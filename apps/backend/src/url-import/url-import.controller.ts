@@ -50,7 +50,7 @@ export class UrlImportController {
   @HttpCode(HttpStatus.ACCEPTED)
   @Throttle({ short: { limit: 10, ttl: 60000 } })
   @ApiOperation({
-    summary: 'Start an async URL scan to extract up to 20 unique products',
+    summary: 'Start an async URL scan to extract up to 40 unique products',
   })
   @ApiQuery({ name: 'businessId', required: false })
   @ApiBody({ type: ScanUrlImportDto })

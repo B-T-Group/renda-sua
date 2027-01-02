@@ -9,9 +9,12 @@ import type {
 } from './url-import.types';
 
 export const URL_IMPORT_ENRICH_CONCURRENCY = 4;
+// Larger selections use more workers to finish within the same 60-second request.
+export const URL_IMPORT_ENRICH_LARGE_CONCURRENCY = 8;
+export const URL_IMPORT_ENRICH_LARGE_THRESHOLD = 20;
 export const URL_IMPORT_ENRICH_ITEM_TIMEOUT_MS = 25_000;
 export const URL_IMPORT_ENRICH_TOTAL_TIMEOUT_MS = 60_000;
-export const URL_IMPORT_ENRICH_MAX_ATTEMPTS = 40;
+export const URL_IMPORT_ENRICH_MAX_ATTEMPTS = 80;
 export const URL_IMPORT_MIN_DESCRIPTION_LENGTH = 40;
 
 export interface UrlImportMerchantEdits {
