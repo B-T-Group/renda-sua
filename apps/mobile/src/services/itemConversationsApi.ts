@@ -11,7 +11,8 @@ export type ItemConversationMessageType =
   | 'price_offer'
   | 'price_counter'
   | 'price_accepted'
-  | 'price_rejected';
+  | 'price_rejected'
+  | 'price_expired';
 
 export interface ItemConversationMessage {
   id: string;
@@ -79,11 +80,82 @@ export interface SimilarItemSummary {
   availabilityConfirmedAt: string | null;
 }
 
+
+export type ItemOfferStatus =
+  | 'pending'
+  | 'countered'
+  | 'accepted'
+  | 'declined'
+  | 'auto_declined'
+  | 'expired';
+
+export type NegotiatedPriceStatus = 'active' | 'consumed' | 'expired' | 'cancelled';
+
+export type NegotiationEligibilityReason =
+  | 'restaurant_excluded'
+  | 'market_disabled'
+  | 'item_disabled'
+  | 'item_enabled'
+  | 'location_default'
+  | 'location_disabled';
+
+export interface ItemPriceOffer {
+  id: string;
+  conversationId: string;
+  businessInventoryId: string;
+  itemId: string;
+  currency: string;
+  quantity: number;
+  listedUnitPrice: number;
+  /** Merchant listed-price basis (merchant view only; null on client view). */
+  merchantListedUnitPrice: number | null;
+  currentAmount: number;
+  /** Offer converted to merchant listed-price basis (merchant view only; null on client view). */
+  merchantAmount: number | null;
+  merchantNetAmount: number | null;
+  lastActorRole: 'client' | 'merchant';
+  canRespond: boolean;
+  counterCount: number;
+  maxCounters: number;
+  status: ItemOfferStatus;
+  expiresAt: string;
+  respondedAt: string | null;
+  acceptedAt: string | null;
+  declinedAt: string | null;
+  declineReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ItemNegotiatedPrice {
+  id: string;
+  offerId: string;
+  conversationId: string;
+  businessInventoryId: string;
+  itemId: string;
+  agreedUnitPrice: number;
+  /** Agreed price in merchant listed-price basis (merchant view only; null on client view). */
+  merchantAgreedUnitPrice: number | null;
+  merchantNetAmount: number | null;
+  currency: string;
+  quantity: number;
+  status: NegotiatedPriceStatus;
+  expiresAt: string;
+  consumedOrderId: string | null;
+  consumedAt: string | null;
+  createdAt: string;
+}
+
 export interface ItemConversationDetail {
   conversation: ItemConversationSummary;
   messages: ItemConversationMessage[];
   shopAverageResponseMinutes: number | null;
   similarItems: SimilarItemSummary[];
+  negotiationEligible?: boolean;
+  negotiationDisabledReason?: NegotiationEligibilityReason | null;
+  activeOffer?: ItemPriceOffer | null;
+  activeNegotiatedPrice?: ItemNegotiatedPrice | null;
+  offerHistory?: ItemPriceOffer[];
 }
 
 export interface ItemAvailabilityMeta {
@@ -93,6 +165,10 @@ export interface ItemAvailabilityMeta {
   shopAverageResponseMinutes: number | null;
   existingConversationId: string | null;
   existingConversationStatus: ItemConversationStatus | null;
+  negotiationEligible?: boolean;
+  negotiationDisabledReason?: NegotiationEligibilityReason | null;
+  activeOffer?: ItemPriceOffer | null;
+  activeNegotiatedPrice?: ItemNegotiatedPrice | null;
 }
 
 export interface ListItemConversationsResponse {
@@ -204,8 +280,80 @@ export async function markItemConversationRead(
   });
 }
 
+
+export async function proposePriceOffer(params: {
+  businessInventoryId: string;
+  amount: number;
+  quantity?: number;
+  note?: string;
+}): Promise<{
+  conversationId: string;
+  offer: ItemPriceOffer;
+  message: ItemConversationMessage;
+  systemMessage: ItemConversationMessage | null;
+  autoDeclined: boolean;
+}> {
+  return apiRequest('/item-conversations/offers', {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export async function counterPriceOffer(
+  offerId: string,
+  params: { amount: number; note?: string }
+): Promise<{
+  offer: ItemPriceOffer;
+  message: ItemConversationMessage;
+  systemMessage: ItemConversationMessage | null;
+  autoDeclined: boolean;
+}> {
+  return apiRequest(`/item-conversations/offers/${offerId}/counter`, {
+    method: 'POST',
+    body: JSON.stringify(params),
+  });
+}
+
+export async function acceptPriceOffer(
+  offerId: string,
+  params?: { note?: string }
+): Promise<{
+  offer: ItemPriceOffer;
+  negotiatedPrice: ItemNegotiatedPrice;
+  message: ItemConversationMessage;
+}> {
+  return apiRequest(`/item-conversations/offers/${offerId}/accept`, {
+    method: 'POST',
+    body: JSON.stringify(params ?? {}),
+  });
+}
+
+export async function declinePriceOffer(
+  offerId: string,
+  params?: { note?: string }
+): Promise<{
+  offer: ItemPriceOffer;
+  message: ItemConversationMessage;
+}> {
+  return apiRequest(`/item-conversations/offers/${offerId}/decline`, {
+    method: 'POST',
+    body: JSON.stringify(params ?? {}),
+  });
+}
+
+export async function listActiveNegotiatedPrices(): Promise<ItemNegotiatedPrice[]> {
+  return apiRequest<ItemNegotiatedPrice[]>('/item-conversations/negotiated-prices/active', {
+    method: 'GET',
+  });
+}
+
 export const itemConversationsApi = {
   getItemAvailabilityMeta,
+  proposePriceOffer,
+  counterPriceOffer,
+  acceptPriceOffer,
+  declinePriceOffer,
+  listActiveNegotiatedPrices,
   createItemInquiry,
   listItemConversations,
   getItemConversationUnreadCount,

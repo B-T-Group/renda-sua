@@ -1,3 +1,5 @@
+import type { WebItemNegotiatedPrice, WebItemPriceOffer } from '../components/item-conversations/OfferThreadCards';
+
 const HOURS_24_MS = 24 * 60 * 60 * 1000;
 const PENDING_KEY = 'rendasua.pending_item_inquiry.v1';
 const PENDING_TTL_MS = 30 * 60 * 1000;
@@ -73,6 +75,11 @@ export interface ItemConversationDetail {
   messages: ItemConversationMessage[];
   shopAverageResponseMinutes: number | null;
   similarItems: SimilarItemSummary[];
+  negotiationEligible?: boolean;
+  negotiationDisabledReason?: string | null;
+  activeOffer?: WebItemPriceOffer | null;
+  activeNegotiatedPrice?: WebItemNegotiatedPrice | null;
+  offerHistory?: WebItemPriceOffer[];
 }
 
 export interface ItemAvailabilityMeta {
@@ -82,6 +89,10 @@ export interface ItemAvailabilityMeta {
   shopAverageResponseMinutes: number | null;
   existingConversationId: string | null;
   existingConversationStatus: ItemConversationStatus | null;
+  negotiationEligible?: boolean;
+  negotiationDisabledReason?: string | null;
+  activeOffer?: WebItemPriceOffer | null;
+  activeNegotiatedPrice?: WebItemNegotiatedPrice | null;
 }
 
 export interface PendingWebItemInquiry {
