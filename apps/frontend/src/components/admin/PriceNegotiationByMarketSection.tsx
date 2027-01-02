@@ -253,7 +253,7 @@ export const PriceNegotiationByMarketSection: React.FC = () => {
             {saving ? (
               <CircularProgress size={18} color="inherit" />
             ) : (
-              t('common.saveChanges', 'Save changes')
+              t('common.save', 'Save')
             )}
           </Button>
         </Box>
