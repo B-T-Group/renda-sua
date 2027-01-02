@@ -13,7 +13,18 @@ import {
   payAfterCopyVariantForPreflight,
   resolveCreatedPayAfter,
 } from '../../utils/payAfterConfirm';
-import { FoodServiceChoice } from '../orders/FoodServiceChoice';
+import {
+  CheckoutFulfillmentCards,
+  type CheckoutFulfillmentCard,
+  type CheckoutFulfillmentLine,
+} from '../checkout/CheckoutFulfillmentCards';
+import {
+  FULFILLMENT_CARDS_KEY,
+  formatFulfillmentWindow,
+  fulfillmentCardPayments,
+  fulfillmentCardTiming,
+  fulfillmentDeliveryFee,
+} from '../../utils/fulfillmentCards';
 import {
   Alert,
   Box,
@@ -22,7 +33,6 @@ import {
   Card,
   CardContent,
   CardMedia,
-  Checkbox,
   Chip,
   CircularProgress,
   Container,
@@ -32,7 +42,6 @@ import {
   DialogTitle,
   Divider,
   FormControl,
-  FormControlLabel,
   Grid,
   IconButton,
   InputLabel,
@@ -261,14 +270,6 @@ interface OrderSummaryProps {
   deliveryFeeError: string | null;
   pickupEligible?: boolean;
   pickupSelected?: boolean;
-  onPickupChange?: (checked: boolean) => void;
-  /** Cooked food: picture choice of eat in or take out instead of the pickup checkbox. */
-  eatInAvailable?: boolean;
-  eatInSelected?: boolean;
-  onFoodServiceChange?: (value: 'delivery' | 'eat_in' | 'take_out') => void;
-  pickupLocationLabel?: string;
-  /** When true, pickup is paid by card at checkout (Stripe rail). */
-  pickupPayAtCheckout?: boolean;
   /** True when addresses finished loading but none is selected (e.g. user must add one). */
   deliveryAddressMissing?: boolean;
   firstOrderBaseDeliveryDiscountAmount?: number;
@@ -291,7 +292,7 @@ interface OrderSummaryProps {
   showTaxAtCheckoutNotice?: boolean;
   /** True when the platform cannot currently deliver this order. */
   deliveryUnavailable?: boolean;
-  /** When false, delivery is not a choice and the pickup toggle is hidden. */
+  /** When false, delivery is not a choice. */
   allowDelivery?: boolean;
   /** MoMo reservation deposit due now (from preflight). */
   depositAmount?: number | null;
@@ -322,12 +323,6 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
   deliveryFeeError,
   pickupEligible = false,
   pickupSelected = false,
-  onPickupChange,
-  eatInAvailable = false,
-  eatInSelected = false,
-  onFoodServiceChange,
-  pickupLocationLabel,
-  pickupPayAtCheckout = false,
   deliveryAddressMissing = false,
   firstOrderBaseDeliveryDiscountAmount = 0,
   deliveryFeeFullBeforeDiscount,
@@ -559,75 +554,6 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
                 </>
               )}
             </Alert>
-          )}
-
-          {eatInAvailable && onFoodServiceChange ? (
-            <FoodServiceChoice
-              value={
-                !pickupSelected ? 'delivery' : eatInSelected ? 'eat_in' : 'take_out'
-              }
-              onChange={onFoodServiceChange}
-              showDelivery={allowDelivery}
-              disabled={loading}
-            />
-          ) : null}
-
-          {pickupEligible && onPickupChange && allowDelivery && !eatInAvailable && (
-            <Paper
-              variant="outlined"
-              sx={{
-                p: 1.5,
-                mb: 2,
-                borderColor: pickupSelected ? 'primary.main' : 'divider',
-                bgcolor: pickupSelected ? 'primary.50' : 'background.paper',
-              }}
-            >
-              <FormControlLabel
-                sx={{ alignItems: 'flex-start', m: 0 }}
-                control={
-                  <Checkbox
-                    checked={pickupSelected}
-                    onChange={(e) => onPickupChange(e.target.checked)}
-                    disabled={loading}
-                    color="primary"
-                  />
-                }
-                label={
-                  <Box>
-                    <Typography variant="body2" fontWeight={700}>
-                      {t(
-                        'orders.pickup.storePickupTitle',
-                        'Pick up at the store (no delivery fee)'
-                      )}
-                    </Typography>
-                    {pickupLocationLabel ? (
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ display: 'block', mt: 0.5, lineHeight: 1.4 }}
-                      >
-                        {pickupLocationLabel}
-                      </Typography>
-                    ) : null}
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ display: 'block', mt: 0.75 }}
-                    >
-                      {pickupPayAtCheckout
-                        ? t(
-                            'orders.pickup.payAtCheckoutHint',
-                            'Your card is authorized when you place the order and charged when you collect it at the store.'
-                          )
-                        : t(
-                            'orders.pickup.payAtPickupHint',
-                            'You will pay when you arrive. Tap Pay in the app and approve the request on your phone.'
-                          )}
-                    </Typography>
-                  </Box>
-                }
-              />
-            </Paper>
           )}
 
           {!pickupSelected &&
@@ -1342,8 +1268,12 @@ const PlaceOrderPage: React.FC = () => {
   ]);
 
   const [preflightRefreshKey, setPreflightRefreshKey] = useState(0);
-  const { config: checkoutPreflight, loading: deliveryCheckLoading } =
-    useCheckoutPreflightState(
+  const {
+    config: checkoutPreflight,
+    loading: deliveryCheckLoading,
+    resolvedKey: preflightResolvedKey,
+    requestKey: preflightRequestKey,
+  } = useCheckoutPreflightState(
       checkoutPreflightRequest,
       Boolean(checkoutPreflightRequest),
       preflightRefreshKey
@@ -1510,6 +1440,7 @@ const PlaceOrderPage: React.FC = () => {
     deliveryFee,
     loading: deliveryFeeLoading,
     error: deliveryFeeError,
+    cardFee,
   } = useDeliveryFee(
     isPickupOrder ? null : selectedItem?.id || null,
     selectedAddressId,
@@ -2421,12 +2352,262 @@ const PlaceOrderPage: React.FC = () => {
     }
   };
 
+  // Display-only receive-method cards. Selection still uses the existing handlers.
+  const cardText = (key: string) => String(t(FULFILLMENT_CARDS_KEY + '.' + key));
+  const cardSelected: 'pickup' | 'delivery' = isPickupOrder ? 'pickup' : 'delivery';
+  const cardConfig =
+    preflightRequestKey &&
+    !deliveryCheckLoading &&
+    !addressCheckPending &&
+    preflightResolvedKey === preflightRequestKey
+      ? checkoutPreflight
+      : null;
+  const cardStoreAddress = selectedItem.business_location?.address;
+  const cardPickupAddress = cardStoreAddress
+    ? [cardStoreAddress.address_line_1, cardStoreAddress.city]
+        .filter(Boolean)
+        .join(', ') ||
+      selectedItem.business_location?.name ||
+      ''
+    : selectedItem.business_location?.name || '';
+  const cardDeliveryFee = fulfillmentDeliveryFee({
+    selected: cardSelected,
+    hasAddress: Boolean(selectedAddressId),
+    savedAddress: addresses.length > 0,
+    loading: cardSelected === 'delivery' && Boolean(selectedAddressId) && !cardFee,
+    error: cardFee?.error ?? null,
+    data: cardFee?.data ?? null,
+    format: (amount) => formatCurrency(amount, selectedItem.item.currency),
+    t,
+  });
+  const cardPayments = fulfillmentCardPayments({
+    selected: cardSelected,
+    config: cardConfig,
+    isStripe:
+      itemCountrySupportsStripe || cardConfig?.checkout_method === 'STRIPE',
+    deliveryAvailable: deliveryCheckStatus === 'available',
+    pickupAmount: listingUnitPricing.unit * quantity,
+  });
+  const cardCoveredSlot =
+    deliveryScheduledOnly && deliveryWindow
+      ? deliveryCoverage.coveredSlots.find(
+          (slot) =>
+            slot.slot_id === deliveryWindow.slot_id &&
+            slot.date === deliveryWindow.preferred_date
+        )
+      : undefined;
+  const cardScheduledLabel =
+    deliveryWindow && !asapOnlyCheckout
+      ? formatFulfillmentWindow(
+          deliveryWindow.preferred_date,
+          cardCoveredSlot?.start ?? selectedSlot?.start_time,
+          cardCoveredSlot?.end ?? selectedSlot?.end_time,
+          i18n?.language
+        )
+      : null;
+  const cardTiming = (method: 'pickup' | 'delivery') =>
+    fulfillmentCardTiming({
+      method,
+      selected: cardSelected,
+      config: cardConfig,
+      food: cookedFoodAsapOnly,
+      scheduledLabel: cardSelected === method ? cardScheduledLabel : null,
+      scheduledOnly: method === 'delivery' && deliveryCoverage.scheduledOnly,
+      language: i18n?.language,
+      t,
+    });
+
+  const fulfillmentCards: CheckoutFulfillmentCard[] = [];
+  const pickupCardLines: CheckoutFulfillmentLine[] = [
+    { icon: 'clock', text: cardTiming('pickup') },
+    ...(cardPickupAddress
+      ? [{ icon: 'place' as const, text: cardPickupAddress }]
+      : []),
+    ...(cardPayments.cashAtPickup
+      ? [
+          {
+            icon: 'wallet' as const,
+            text: cardText('cashPickup'),
+            tone: 'payment' as const,
+          },
+        ]
+      : []),
+  ];
+  const pickupCardBase = {
+    price: cardText('noDeliveryFee'),
+    priceIsProminent: true,
+    free: true,
+    lines: pickupCardLines,
+  };
+  if (eatInAvailable) {
+    for (const dineIn of [true, false]) {
+      fulfillmentCards.push({
+        ...pickupCardBase,
+        key: dineIn ? 'eat-in' : 'take-out',
+        icon: dineIn ? 'restaurant' : 'bag',
+        title: dineIn
+          ? t('orders.eatIn.eatIn', 'Eat in')
+          : t('orders.eatIn.takeOut', 'Take out'),
+        benefit: cardText(dineIn ? 'eatInBenefit' : 'pickupBenefit'),
+        selected: pickupAtStore && eatIn === dineIn,
+        onSelect: () => {
+          handlePickupChange(true);
+          setEatIn(dineIn);
+        },
+      });
+    }
+  } else if (isPickupEligible) {
+    fulfillmentCards.push({
+      ...pickupCardBase,
+      key: 'pickup',
+      icon: 'store',
+      title: t(FULFILLMENT_CARDS_KEY + '.pickup', 'Pick it up'),
+      benefit: cardText('pickupBenefit'),
+      selected: pickupAtStore,
+      onSelect: () => handlePickupChange(true),
+    });
+  }
+  const cardDeliveryUnavailable = Boolean(cardConfig) && deliveryKnownUnavailable;
+  if (deliveryOffered) {
+    const deliveryLines: CheckoutFulfillmentLine[] = [];
+    if (cardDeliveryUnavailable) {
+      const category = cardConfig?.delivery_availability?.unavailable_category;
+      deliveryLines.push({
+        icon: 'warning',
+        text: cardText(
+          category === 'out_of_range'
+            ? 'outOfRange'
+            : category === 'no_agent'
+            ? 'noAgent'
+            : 'unavailable'
+        ),
+        tone: 'warning',
+      });
+    } else {
+      deliveryLines.push({ icon: 'clock', text: cardTiming('delivery') });
+    }
+    const deliveryAddressLine =
+      !isPickupOrder && selectedAddress
+        ? [selectedAddress.address_line_1, selectedAddress.city]
+            .filter(Boolean)
+            .join(', ')
+        : '';
+    deliveryLines.push({
+      icon: 'place',
+      text: deliveryAddressLine || cardText('chooseAddress'),
+    });
+    if (cardPayments.payOnDelivery) {
+      deliveryLines.push({
+        icon: 'wallet',
+        text: cardText('payOnDelivery'),
+        tone: 'payment',
+      });
+    }
+    fulfillmentCards.push({
+      key: 'delivery',
+      icon: 'truck',
+      title: t(FULFILLMENT_CARDS_KEY + '.delivery', 'Get it delivered'),
+      benefit: cardText('deliveryBenefit'),
+      // Keep delivery selectable so the shopper can choose or change an address.
+      price: cardDeliveryUnavailable ? undefined : cardDeliveryFee.text,
+      priceIsProminent: cardDeliveryFee.known,
+      free:
+        cardDeliveryFee.known &&
+        Boolean(
+          cardFee?.data?.deliveryFeeWaived ||
+            Number(cardFee?.data?.deliveryFee) === 0
+        ),
+      loading:
+        !isPickupOrder &&
+        Boolean(selectedAddressId) &&
+        !cardDeliveryUnavailable &&
+        cardDeliveryFee.text === cardText('calculating'),
+      lines: deliveryLines,
+      selected: !pickupAtStore,
+      onSelect: () => {
+        handlePickupChange(false);
+        if (eatInAvailable) setEatIn(false);
+      },
+    });
+  }
+
+  const renderFulfillmentCards = (withItem = false) => {
+    if (!isPickupEligible || !deliveryOffered) return null;
+    const image = heroDisplayUrl || orderedSelectedItemImages[0]?.image_url;
+    const hintAlreadyVisible =
+      isMobile && activeStep === 0 && Boolean(selectedItem.business_location);
+    return (
+      <>
+        {withItem ? (
+          <Card variant="outlined" data-testid="checkout-fulfillment-item">
+            <CardContent
+              sx={{
+                p: 1.5,
+                '&:last-child': { pb: 1.5 },
+                display: 'flex',
+                alignItems: 'center',
+                gap: 2,
+              }}
+            >
+              {image ? (
+                <Box
+                  component="img"
+                  src={image}
+                  alt={selectedItem.item.name}
+                  sx={{
+                    width: { xs: 56, md: 72 },
+                    height: { xs: 48, md: 60 },
+                    objectFit: 'cover',
+                    borderRadius: 1,
+                    flexShrink: 0,
+                  }}
+                />
+              ) : null}
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body1" fontWeight={600} noWrap>
+                  {selectedItem.item.name}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {formatCurrency(
+                    listingUnitPricing.unit,
+                    selectedItem.item.currency
+                  )}{' '}
+                  × {quantity}
+                </Typography>
+              </Box>
+            </CardContent>
+          </Card>
+        ) : null}
+        <CheckoutFulfillmentCards cards={fulfillmentCards} disabled={loading}>
+          {isPickupOrder && !eatInAvailable && !hintAlreadyVisible ? (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mt: 1.5 }}
+            >
+              {isStripeStorePickup
+                ? t(
+                    'orders.pickup.payAtCheckoutHint',
+                    'Your card is authorized when you place the order and charged when you collect it at the store.'
+                  )
+                : t(
+                    'orders.pickup.payAtPickupHint',
+                    'You will pay when you arrive. Tap Pay in the app and approve the request on your phone.'
+                  )}
+            </Typography>
+          ) : null}
+        </CheckoutFulfillmentCards>
+      </>
+    );
+  };
+
   // Render step content for mobile wizard (compact for viewport fit)
   const renderStepContent = (step: number) => {
     // Mobile: 2 steps — 0 = Delivery & Address (merged), 1 = Review & quantity
     if (isMobile && step === 0) {
       return (
         <Stack spacing={2}>
+          {renderFulfillmentCards(true)}
           {isPickupOrder && selectedItem.business_location && (
             <Card>
               <CardContent sx={{ p: 1.5 }}>
@@ -2698,6 +2879,8 @@ const PlaceOrderPage: React.FC = () => {
                       </Typography>
                     )}
                   </Stack>
+
+                  {renderFulfillmentCards()}
 
                   <VariantSelector
                     variants={activeVariants}
@@ -3428,21 +3611,7 @@ const PlaceOrderPage: React.FC = () => {
                 deliveryFeeLoading={deliveryFeeLoading}
                 deliveryFeeError={deliveryFeeError}
                 pickupEligible={isPickupEligible}
-                pickupPayAtCheckout={isStripeStorePickup}
                 pickupSelected={pickupAtStore}
-                onPickupChange={handlePickupChange}
-                eatInAvailable={eatInAvailable}
-                eatInSelected={eatIn}
-                onFoodServiceChange={(value) => {
-                  if (value === 'delivery') {
-                    handlePickupChange(false);
-                    setEatIn(false);
-                    return;
-                  }
-                  handlePickupChange(true);
-                  setEatIn(value === 'eat_in');
-                }}
-                pickupLocationLabel={pickupLocationSummary || undefined}
                 deliveryAddressMissing={deliveryAddressMissing}
                 firstOrderBaseDeliveryDiscountAmount={
                   deliveryFee?.firstOrderBaseDeliveryDiscountAmount
@@ -3654,6 +3823,11 @@ const PlaceOrderPage: React.FC = () => {
           ) : null}
           <>
             {/* Desktop Layout - Existing Grid View */}
+            {isPickupEligible && deliveryOffered ? (
+              <Stack spacing={2} sx={{ mb: 3 }}>
+                {renderFulfillmentCards(true)}
+              </Stack>
+            ) : null}
             {/* Main Content Grid */}
         <Grid container spacing={3}>
           {/* Left Column - Order Details */}
@@ -4278,21 +4452,7 @@ const PlaceOrderPage: React.FC = () => {
               deliveryFeeLoading={deliveryFeeLoading}
               deliveryFeeError={deliveryFeeError}
               pickupEligible={isPickupEligible}
-              pickupPayAtCheckout={isStripeStorePickup}
               pickupSelected={pickupAtStore}
-              onPickupChange={handlePickupChange}
-              eatInAvailable={eatInAvailable}
-              eatInSelected={eatIn}
-              onFoodServiceChange={(value) => {
-                if (value === 'delivery') {
-                  handlePickupChange(false);
-                  setEatIn(false);
-                  return;
-                }
-                handlePickupChange(true);
-                setEatIn(value === 'eat_in');
-              }}
-              pickupLocationLabel={pickupLocationSummary || undefined}
               deliveryAddressMissing={deliveryAddressMissing}
               firstOrderBaseDeliveryDiscountAmount={
                 deliveryFee?.firstOrderBaseDeliveryDiscountAmount
