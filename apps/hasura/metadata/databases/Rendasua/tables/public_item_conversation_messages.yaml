@@ -1,0 +1,38 @@
+table:
+  name: item_conversation_messages
+  schema: public
+object_relationships:
+  - name: conversation
+    using:
+      foreign_key_constraint_on: conversation_id
+select_permissions:
+  - role: business
+    permission:
+      columns: &message_columns
+        - id
+        - conversation_id
+        - sender_user_id
+        - sender_role
+        - message_type
+        - body
+        - was_masked
+        - metadata
+        - created_at
+      filter: &message_filter
+        conversation:
+          _or:
+            - client_user_id:
+                _eq: X-Hasura-User-Id
+            - merchant_user_id:
+                _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: client
+    permission:
+      columns: *message_columns
+      filter: *message_filter
+      allow_aggregations: true
+  - role: user
+    permission:
+      columns: *message_columns
+      filter: *message_filter
+      allow_aggregations: true

@@ -94,6 +94,7 @@ import { TwilioVerifyModule } from '../twilio-verify/twilio-verify.module';
 import { UploadsModule } from '../uploads/uploads.module';
 import { UsersModule } from '../users/users.module';
 import { ThreadsModule } from '../threads/threads.module';
+import { ItemConversationsModule } from '../item-conversations/item-conversations.module';
 import { BusinessReferralPayoutsModule } from '../business-referral-payouts/business-referral-payouts.module';
 import { PaymentProgramsModule } from '../payment-programs/payment-programs.module';
 import { ReferralBountiesModule } from '../referral-bounties/referral-bounties.module';
@@ -256,6 +257,7 @@ import { AppService } from './app.service';
     SupportModule,
     TwilioVerifyModule,
     ThreadsModule,
+    ItemConversationsModule,
     BusinessReferralPayoutsModule,
     PaymentProgramsModule,
     ReferralBountiesModule,
