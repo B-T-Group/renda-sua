@@ -60,6 +60,18 @@ type AcceptanceRow = {
   signature_image_key?: string | null;
 };
 
+// The generated Businesses type does not include these agreement columns,
+// although GET user relations returns them.
+function agreementFields(business: unknown): {
+  merchant_agreement_version?: string | null;
+  merchant_agreement_accepted_at?: string | null;
+} {
+  return (business ?? {}) as {
+    merchant_agreement_version?: string | null;
+    merchant_agreement_accepted_at?: string | null;
+  };
+}
+
 @Injectable()
 export class BusinessVerificationService {
   private readonly logger = new Logger(BusinessVerificationService.name);
@@ -129,7 +141,7 @@ export class BusinessVerificationService {
       // After a legacy BoldSign merchant accepts the Cameroon agreement in app,
       // the signed-contract view must open the newer in-app document.
       contract:
-        user.business?.merchant_agreement_version ===
+        agreementFields(user.business).merchant_agreement_version ===
           MERCHANT_AGREEMENT_CM_VERSION &&
         !contract.boldSignEnabled &&
         contract.canDownload
@@ -137,7 +149,7 @@ export class BusinessVerificationService {
               ...contract,
               version: MERCHANT_AGREEMENT_CM_VERSION,
               acceptedAt:
-                user.business.merchant_agreement_accepted_at ??
+                agreementFields(user.business).merchant_agreement_accepted_at ??
                 contract.acceptedAt,
               contractId: null,
               canDownload: false,
@@ -185,7 +197,7 @@ export class BusinessVerificationService {
       version: agreement.version,
       locale: lang,
       html,
-      acceptedVersion: user.business?.merchant_agreement_version ?? null,
+      acceptedVersion: agreementFields(user.business).merchant_agreement_version ?? null,
     };
   }
 
