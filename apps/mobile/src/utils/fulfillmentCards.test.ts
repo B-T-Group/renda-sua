@@ -54,7 +54,7 @@ describe('Place order fulfillment cards', () => {
   });
 
   it('shows the actual delivery fee, including free and waived delivery', () => {
-    const data = { success: true, deliveryFee: 1000, method: 'flat_fee' as const };
+    const data = { success: true, deliveryFee: 1000, method: 'flat_fee' as const, currency: 'XAF' };
     expect(fulfillmentDeliveryFee({ ...feeBase, data })).toEqual({
       text: '+1,000 FCFA',
       known: true,
