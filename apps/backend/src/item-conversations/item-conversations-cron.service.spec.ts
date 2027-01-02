@@ -121,6 +121,40 @@ describe('ItemConversationsCronService', () => {
     );
   });
 
+  it('does not post a second price_expired message when another worker already claimed the offer', async () => {
+    const hasura = {
+      executeQuery: jest.fn().mockResolvedValue({
+        item_price_offers: [
+          {
+            id: 'offer-expired-1',
+            conversation_id: 'conv-1',
+            client_user_id: 'client-1',
+            current_amount: 8500,
+            currency: 'XAF',
+          },
+        ],
+      }),
+      executeMutation: jest.fn().mockResolvedValue({
+        update_item_price_offers: { affected_rows: 0 },
+      }),
+    };
+    const conversations = {
+      loadUserPreferredLanguage: jest.fn(),
+      insertMessage: jest.fn(),
+    };
+    const cron = new ItemConversationsCronService(
+      hasura as any,
+      { sendItemConversationNotification: jest.fn() } as any,
+      conversations as any
+    );
+
+    const expired = await cron.expireStalePriceOffers(
+      new Date('2027-01-03T12:00:00.000Z')
+    );
+    expect(expired).toBe(0);
+    expect(conversations.insertMessage).not.toHaveBeenCalled();
+  });
+
   it('expires stale 24-hour negotiated price holds', async () => {
     const hasura = {
       executeQuery: jest.fn(),
