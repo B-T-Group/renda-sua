@@ -681,6 +681,7 @@ const ManageOrderPageContent: React.FC = () => {
             headerTrailing={headerTrailing}
             hideActions={isMobile}
             onActionComplete={() => refetch()}
+            onPickupResult={persona === 'agent' ? patchOrder : undefined}
             onShowNotification={handleShowNotification}
           />
         </Container>
@@ -726,6 +727,7 @@ const ManageOrderPageContent: React.FC = () => {
                     order={order}
                     agentAccounts={accounts}
                     onActionComplete={() => refetch()}
+                    onPickupResult={patchOrder}
                     onShowNotification={handleShowNotification}
                     mobileView
                   />

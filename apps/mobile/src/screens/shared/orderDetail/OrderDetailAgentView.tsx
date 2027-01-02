@@ -59,6 +59,7 @@ import {
   agentNeedsMomoSetup,
 } from '../../../utils/agentClaimSetupGate';
 import { mergeOrderForDeliverySuccess } from '../../../utils/mergeOrderForDeliverySuccess';
+import { pickupFeedback } from '../../../utils/agentPickupResult';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../../utils/orderPaymentAgentActions';
 import { isUnpaidPayAfterAgentAssignedOrder } from '../../../utils/payAfterConfirm';
 import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../../utils/cashAtDelivery';
@@ -102,7 +103,7 @@ const LIFECYCLE_ACTION_CONFIRM: Record<
     titleKey: 'agent.orders.detail.actionConfirm.pickUpTitle',
     titleDef: 'Confirm pickup',
     messageKey: 'agent.orders.detail.actionConfirm.pickUpMessage',
-    messageDef: 'Mark this order as picked up from the business?',
+    messageDef: 'Have you picked up this order from the business? The order will go straight to out for delivery.',
   },
   outForDelivery: {
     titleKey: 'agent.orders.detail.actionConfirm.outForDeliveryTitle',
@@ -145,7 +146,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { colors, typography, borderRadius } = theme;
-  const { order, earnings, loading, error, refetch: refetchOrder, applyOrderFromActionResponse } =
+  const { order, earnings, loading, error, refetch: refetchOrder, applyOrderFromActionResponse, applyPickupResponse } =
     useOrderDetail(orderId);
   // Live updates for this delivery (status, payment, customer arrival) while focused.
   useMyOrdersLive({
@@ -272,11 +273,20 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   }, [ordersSignal, refetchOrder, refetchOrders]);
 
   const runAction = useCallback(
-    async (fn: () => Promise<unknown>) => {
+    async (fn: () => Promise<unknown>, isPickup = false) => {
       setActionLoading(true);
       try {
         const result = await fn();
-        applyOrderFromActionResponse(result);
+        if (isPickup) {
+          applyPickupResponse(result);
+          const feedback = pickupFeedback(
+            (result as { order?: unknown } | null)?.order,
+            order
+          );
+          if (feedback) setDropSnack(t(feedback.key, feedback.defaultValue));
+        } else {
+          applyOrderFromActionResponse(result);
+        }
         await refreshAfterOrderAction();
       } catch (e) {
         Alert.alert(t('common.error'), e instanceof Error ? e.message : t('common.genericError', 'Something went wrong.'));
@@ -284,7 +294,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         setActionLoading(false);
       }
     },
-    [applyOrderFromActionResponse, refreshAfterOrderAction, t]
+    [applyOrderFromActionResponse, applyPickupResponse, order, refreshAfterOrderAction, t]
   );
 
   const handleLifecycleActionConfirm = useCallback(() => {
@@ -292,7 +302,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     if (!action) return;
     void runLifecycleTransition(orderId, () => setLifecycleActionConfirm(null), () =>
       action === 'pickUp'
-        ? runAction(() => pickUp(orderId))
+        ? runAction(() => pickUp(orderId), true)
         : runAction(() => outForDelivery(orderId))
     );
   }, [lifecycleActionConfirm, orderId, outForDelivery, pickUp, runAction, runLifecycleTransition]);

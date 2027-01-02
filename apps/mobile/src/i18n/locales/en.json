@@ -1,4 +1,8 @@
 {
+  "agentPickupResult": {
+    "outForDelivery": "Order picked up and out for delivery.",
+    "fallback": "Order picked up, but it is not out for delivery yet. Use the out for delivery button to continue."
+  },
   "agentDeliveryProblem": {
     "action": "Report a problem",
     "title": "Report a problem",
@@ -7767,7 +7771,7 @@
         },
         "deliver": {
           "title": "Pick up and deliver",
-          "body": "Tap each step as you go: picked up, on the way, delivered.",
+          "body": "Pick up the order and it goes out for delivery. Mark it delivered when you hand it to the customer.",
           "pickedUp": "Picked up",
           "onTheWay": "On the way",
           "delivered": "Delivered"
@@ -8201,7 +8205,7 @@
         "dropOrderError": "Could not drop this order.",
         "actionConfirm": {
           "pickUpTitle": "Confirm pickup",
-          "pickUpMessage": "Mark this order as picked up from the business?",
+          "pickUpMessage": "Have you picked up this order from the business? The order will go straight to out for delivery.",
           "inTransitTitle": "Confirm in transit",
           "inTransitMessage": "Mark this order as in transit toward the customer?",
           "outForDeliveryTitle": "Confirm out for delivery",
@@ -8476,11 +8480,11 @@
     },
     "step4": {
       "title": "Pick Up the Order",
-      "description": "Go to the location shown, get the order, then mark 'Picked Up'."
+      "description": "Go to the location shown, get the order, then tap 'Pick up order'. The order goes straight to out for delivery."
     },
     "step5": {
       "title": "Start Delivery",
-      "description": "On the move, set status to 'In Delivery' so the customer can track progress."
+      "description": "Take the order to the customer. The customer is notified as soon as you pick it up."
     },
     "step6": {
       "title": "Deliver & Mark Complete",

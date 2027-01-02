@@ -1,4 +1,8 @@
 {
+  "agentPickupResult": {
+    "outForDelivery": "Commande récupérée et en cours de livraison.",
+    "fallback": "Commande récupérée, mais elle n’est pas encore en cours de livraison : utilisez le bouton de mise en livraison pour continuer."
+  },
   "agentDeliveryProblem": {
     "action": "Signaler un problème",
     "title": "Signaler un problème",
@@ -7732,7 +7736,7 @@
         },
         "deliver": {
           "title": "Récupérez et livrez",
-          "body": "Touchez chaque étape au fur et à mesure : récupérée, en route, livrée.",
+          "body": "Récupérez la commande et elle passe en cours de livraison. Marquez-la comme livrée lorsque vous la remettez au client.",
           "pickedUp": "Récupérée",
           "onTheWay": "En route",
           "delivered": "Livrée"
@@ -8166,7 +8170,7 @@
         "dropOrderError": "Impossible d’abandonner cette commande.",
         "actionConfirm": {
           "pickUpTitle": "Confirmer la récupération",
-          "pickUpMessage": "Marquer la commande comme récupérée au commerce ?",
+          "pickUpMessage": "Avez-vous récupéré cette commande au commerce ? La commande passera directement en cours de livraison.",
           "inTransitTitle": "Confirmer le transit",
           "inTransitMessage": "Marquer la commande en transit vers le client ?",
           "outForDeliveryTitle": "Confirmer la livraison",
@@ -8441,11 +8445,11 @@
     },
     "step4": {
       "title": "Récupérer la Commande",
-      "description": "Rendez-vous au lieu indiqué, récupérez la commande, puis marquez « Récupéré »."
+      "description": "Rendez-vous au lieu indiqué, récupérez la commande, puis touchez « Récupérer la commande ». La commande passe directement en cours de livraison."
     },
     "step5": {
       "title": "Commencer la Livraison",
-      "description": "En route, mettez le statut en ‘En Livraison’ pour que le client suive votre progression."
+      "description": "Apportez la commande au client. Le client est informé dès que vous récupérez la commande."
     },
     "step6": {
       "title": "Livrer et Marquer comme Terminé",

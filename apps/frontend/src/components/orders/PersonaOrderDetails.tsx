@@ -19,6 +19,7 @@ export interface PersonaOrderDetailsProps {
   hideDeliveryPin?: boolean;
   hideActions?: boolean;
   onActionComplete?: () => void;
+  onPickupResult?: (patch: Partial<OrderData>) => void;
   onShowNotification?: (
     message: string,
     severity: 'success' | 'error' | 'warning' | 'info'
@@ -29,13 +30,14 @@ export const PersonaOrderDetails: React.FC<PersonaOrderDetailsProps> = ({
   persona,
   hideDeliveryPin,
   hideActions,
+  onPickupResult,
   ...props
 }) => {
   if (persona === 'business') {
     return <BusinessOrderDetails {...props} hideActions={hideActions} />;
   }
   if (persona === 'agent') {
-    return <DeliveryOrderDetails {...props} hideActions={hideActions} />;
+    return <DeliveryOrderDetails {...props} hideActions={hideActions} onPickupResult={onPickupResult} />;
   }
   return (
     <ClientOrderDetails

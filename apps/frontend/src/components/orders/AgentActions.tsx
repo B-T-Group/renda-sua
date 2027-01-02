@@ -35,6 +35,7 @@ import ClientCouldNotConfirmDialog from '../dialogs/ClientCouldNotConfirmDialog'
 import AgentWaitingForClient from './AgentWaitingForClient';
 import { useDeliveryConfirmation } from '../../hooks/useDeliveryConfirmation';
 import { resolveAgentOrderPrimaryCta } from '../../utils/resolveAgentOrderPrimaryCta';
+import { pickupFeedback, pickupPatch } from '../../utils/agentPickupResult';
 import { resolveUsesLegacyPin } from '../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../types/deliveryConfirmation';
 import MarkDeliveryAsFailedDialog from '../dialogs/MarkDeliveryAsFailedDialog';
@@ -53,6 +54,8 @@ interface AgentActionsProps {
   order: OrderData;
   agentAccounts?: any[];
   onActionComplete?: () => void;
+  /** Apply the status returned by pickup before the parent refreshes. */
+  onPickupResult?: (patch: Partial<OrderData>) => void;
   onShowNotification?: (
     message: string,
     severity: 'success' | 'error' | 'warning' | 'info'
@@ -64,6 +67,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   order,
   agentAccounts = [],
   onActionComplete,
+  onPickupResult,
   onShowNotification,
   mobileView = false,
 }) => {
@@ -167,13 +171,35 @@ const AgentActions: React.FC<AgentActionsProps> = ({
       setLoading(true);
       try {
         const result = await agentOrders.pickUpOrder(order.id);
-        onShowNotification?.(
-          t(
-            'messages.orderPickupSuccess',
-            `Order ${result.order_number} picked up successfully`
-          ),
-          'success'
-        );
+        const patch = pickupPatch(order.id, result);
+        if (Object.keys(patch).length > 0) {
+          onPickupResult?.(patch as Partial<OrderData>);
+        }
+        const feedback = pickupFeedback(result, order);
+        const orderNumber = result?.order_number || order.order_number;
+        if (feedback) {
+          onShowNotification?.(
+            feedback.fallback
+              ? t('orderActions.pickupResult.fallback', {
+                  defaultValue:
+                    'Order {{orderNumber}} picked up, but it is not out for delivery yet. Use the out for delivery button to continue.',
+                  orderNumber,
+                })
+              : t('orderActions.pickupResult.outForDelivery', {
+                  defaultValue: 'Order {{orderNumber}} picked up and out for delivery.',
+                  orderNumber,
+                }),
+            feedback.fallback ? 'warning' : 'success'
+          );
+        } else {
+          onShowNotification?.(
+            t('orderActions.pickupResult.pickedUp', {
+              defaultValue: 'Order {{orderNumber}} picked up successfully',
+              orderNumber,
+            }),
+            'success'
+          );
+        }
         onActionComplete?.();
       } catch (error: any) {
         onShowNotification?.(

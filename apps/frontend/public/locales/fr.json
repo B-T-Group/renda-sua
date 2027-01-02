@@ -2498,7 +2498,7 @@
         },
         "deliver": {
           "title": "Récupérez et livrez",
-          "body": "Touchez chaque étape au fur et à mesure : récupérée, en route, livrée.",
+          "body": "Récupérez la commande et elle passe en cours de livraison. Marquez-la comme livrée lorsque vous la remettez au client.",
           "pickedUp": "Récupérée",
           "onTheWay": "En route",
           "delivered": "Livrée"
@@ -2663,6 +2663,9 @@
     },
     "unverifiedHoldNote": "Vérifiez votre compte et ajoutez une photo de profil pour réduire vos montants de retenue.",
     "orders": {
+      "detail": {
+        "markDelivered": "Marquer comme livrée"
+      },
       "amountBreakdown": "Répartition des Montants",
       "assignedToOther": "Cette commande a été réclamée par un autre agent et n’est plus disponible.",
       "canClaim": "🚀 Parfaite opportunité ! Réclamez cette commande et gagnez {{deliveryFee}} pour la livraison.",
@@ -7802,6 +7805,11 @@
     "createAccount": "Créer un compte"
   },
   "orderActions": {
+    "pickupResult": {
+      "outForDelivery": "Commande {{orderNumber}} récupérée et en cours de livraison.",
+      "fallback": "Commande {{orderNumber}} récupérée, mais elle n’est pas encore en cours de livraison : utilisez le bouton de mise en livraison pour continuer.",
+      "pickedUp": "Commande {{orderNumber}} récupérée avec succès."
+    },
     "cancelShort": "Annuler",
     "completeShort": "Terminer",
     "cancelOrder": "Annuler la Commande",
@@ -9005,7 +9013,7 @@
       "genericError": "Échec de l’application de l’action par lot. Veuillez réessayer.",
       "actions": {
         "completePreparation": "Prêt (confirmée → prête pour enlèvement)",
-        "pickUp": "Récupérer (assignée → récupérée)",
+        "pickUp": "Récupérer (assignée → en livraison)",
         "startTransit": "Démarrer le transit (récupérée → en transit)",
         "outForDelivery": "En livraison (récupérée / en transit → en livraison)",
         "deliver": "Livrer (en livraison → livrée)"
@@ -11273,11 +11281,11 @@
     },
     "step4": {
       "title": "Récupérer la Commande",
-      "description": "Rendez-vous à l’emplacement de l’entreprise indiqué sur la commande. Montrez le numéro de commande au personnel. Une fois la commande en main, cliquez sur le bouton pour changer son statut en ‘Récupéré’."
+      "description": "Rendez-vous à l’emplacement de l’entreprise indiqué sur la commande. Montrez le numéro de commande au personnel. Une fois la commande en main, cliquez sur « Récupérer ». La commande passe directement en cours de livraison."
     },
     "step5": {
       "title": "Commencer la Livraison",
-      "description": "Une fois en route, mettez à jour le statut de la commande en ‘En Livraison’. Cela permet au client de savoir que sa commande est en chemin et de suivre votre progression."
+      "description": "Apportez la commande au client. Dès que vous la récupérez, le client sait que sa commande est en chemin et peut suivre votre progression."
     },
     "step6": {
       "title": "Livrer et Marquer comme Terminé",
