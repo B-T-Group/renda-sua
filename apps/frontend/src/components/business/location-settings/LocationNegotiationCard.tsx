@@ -7,9 +7,10 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
+import { invalidateAllLocationsCache } from '../../../utils/dashboardDataCache';
 
 export const LocationNegotiationCard: React.FC<{
   locationId: string;
@@ -20,6 +21,9 @@ export const LocationNegotiationCard: React.FC<{
   const apiClient = useApiClient();
   const [enabled, setEnabled] = useState(isRestaurant ? false : initialEnabled);
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    setEnabled(isRestaurant ? false : initialEnabled);
+  }, [locationId, isRestaurant, initialEnabled]);
   const [error, setError] = useState<string | null>(null);
 
   const handleToggle = async (next: boolean) => {
@@ -31,6 +35,7 @@ export const LocationNegotiationCard: React.FC<{
       await apiClient.patch(`/business-items/locations/${locationId}`, {
         negotiation_enabled: next,
       });
+      invalidateAllLocationsCache();
     } catch {
       setEnabled(!next);
       setError(t('priceNegotiation.locationSettings.saveFailed', 'Could not update offer setting.'));

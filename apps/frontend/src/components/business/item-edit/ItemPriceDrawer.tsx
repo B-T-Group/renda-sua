@@ -171,7 +171,26 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
   const [minOfferInput, setMinOfferInput] = useState<string>(
     negItem.min_negotiable_price != null ? String(negItem.min_negotiable_price) : ''
   );
-  const [negDirty, setNegDirty] = useState(false);
+  const [negChoiceDirty, setNegChoiceDirty] = useState(false);
+  const [negMinDirty, setNegMinDirty] = useState(false);
+  const negDirty = negChoiceDirty || negMinDirty;
+  const clearNegDirty = () => {
+    setNegChoiceDirty(false);
+    setNegMinDirty(false);
+  };
+  // The drawer stays mounted: refresh offer settings when reopened or when the
+  // full item arrives after the list preview.
+  const savedNegotiationEnabled = negItem.negotiation_enabled;
+  const savedMinNegotiablePrice = negItem.min_negotiable_price;
+  const negotiationItemId = negItem.id;
+  useEffect(() => {
+    setNegotiationChoice(
+      savedNegotiationEnabled === true ? 'allow' : savedNegotiationEnabled === false ? 'disallow' : 'default'
+    );
+    setMinOfferInput(savedMinNegotiablePrice != null ? String(savedMinNegotiablePrice) : '');
+    setNegChoiceDirty(false);
+    setNegMinDirty(false);
+  }, [open, negotiationItemId, savedNegotiationEnabled, savedMinNegotiablePrice]);
 
   // Fresh draft each time the drawer opens; keep typed values when options reload.
   useEffect(() => {
@@ -253,14 +272,16 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
     try {
       const itemOp = ops.find((op) => op.kind === 'item');
       const parsedMin = minOfferInput.trim() ? Number(minOfferInput.replace(/[\s,]/g, '')) : null;
-      if (negDirty && parsedMin != null && (!Number.isFinite(parsedMin) || parsedMin <= 0)) {
+      if (negMinDirty && parsedMin != null && (!Number.isFinite(parsedMin) || parsedMin <= 0)) {
         setError(t('priceNegotiation.itemSettings.invalidMinPrice', 'Minimum price must be a positive number.'));
         return;
       }
       const negPayload = negDirty && !negItem.is_cooked_food
         ? {
-            negotiation_enabled: negotiationChoice === 'allow' ? true : negotiationChoice === 'disallow' ? false : null,
-            min_negotiable_price: parsedMin,
+            ...(negChoiceDirty
+              ? { negotiation_enabled: negotiationChoice === 'allow' ? true : negotiationChoice === 'disallow' ? false : null }
+              : {}),
+            ...(negMinDirty ? { min_negotiable_price: parsedMin } : {}),
           }
         : {};
       if ((itemOp && itemOp.kind === 'item') || (negDirty && !negItem.is_cooked_food)) {
@@ -271,7 +292,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
           confirmWithdraw
         );
         if (!saved.ok) return;
-        setNegDirty(false);
+        clearNegDirty();
       }
       for (const op of ops) {
         if (op.kind === 'option') await updateVariant(op.variantId, { price: op.price });
@@ -663,7 +684,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
               value={negotiationChoice}
               onChange={(e) => {
                 setNegotiationChoice(e.target.value as 'default' | 'allow' | 'disallow');
-                setNegDirty(true);
+                setNegChoiceDirty(true);
               }}
             >
               <FormControlLabel
@@ -718,7 +739,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                 value={minOfferInput}
                 onChange={(e) => {
                   setMinOfferInput(e.target.value);
-                  setNegDirty(true);
+                  setNegMinDirty(true);
                 }}
                 helperText={t(
                   'priceNegotiation.itemSettings.minPriceHint',

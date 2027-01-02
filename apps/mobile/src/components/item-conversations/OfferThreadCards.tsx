@@ -104,7 +104,7 @@ export function ActiveOfferActionCard({
           </View>
         ) : (
           <View style={[styles.turnBadge, { backgroundColor: colors.pageBackground }]}>
-            <Text style={[styles.turnText, { color: colors.text.primary.secondary }]}>
+            <Text style={[styles.turnText, { color: colors.text.secondary }]}>
               {t('priceNegotiation.bubble.waiting', 'Waiting for reply')}
             </Text>
           </View>
@@ -114,14 +114,14 @@ export function ActiveOfferActionCard({
       <View style={styles.priceRow}>
         <Text style={[styles.amountText, { color: colors.text.primary }]}>{formattedAmount}</Text>
         {discountPct ? (
-          <Text style={[styles.discountText, { color: colors.text.primary.secondary }]}>
+          <Text style={[styles.discountText, { color: colors.text.secondary }]}>
             -{discountPct}%
           </Text>
         ) : null}
       </View>
 
       {viewerRole === 'merchant' ? (
-        <Text style={[styles.basisHint, { color: colors.text.primary.secondary }]}>
+        <Text style={[styles.basisHint, { color: colors.text.secondary }]}>
           {t(
             'priceNegotiation.bubble.merchantBasisHint',
             'Your price, before commission'
@@ -130,7 +130,7 @@ export function ActiveOfferActionCard({
       ) : null}
 
       {latestNote ? (
-        <Text style={[styles.noteBody, { color: colors.text.primary.secondary }]}>{latestNote}</Text>
+        <Text style={[styles.noteBody, { color: colors.text.secondary }]}>{latestNote}</Text>
       ) : null}
 
       {offer.canRespond ? (
@@ -139,7 +139,7 @@ export function ActiveOfferActionCard({
             value={note}
             onChangeText={setNote}
             placeholder={t('priceNegotiation.bubble.addNoteOptional', 'Add a note (optional)')}
-            placeholderTextColor={colors.text.primary.secondary}
+            placeholderTextColor={colors.text.secondary}
             editable={!busy}
             style={[
               styles.inlineNote,
@@ -200,7 +200,7 @@ export function ActiveOfferActionCard({
           </View>
 
           {offer.counterCount > 0 ? (
-            <Text style={[styles.counterCaption, { color: colors.text.primary.secondary }]}>
+            <Text style={[styles.counterCaption, { color: colors.text.secondary }]}>
               {t(
                 'priceNegotiation.bubble.counterIndicator',
                 'Counter-offer {{count}} of {{max}} · {{remaining}} remaining',
@@ -282,7 +282,7 @@ export function AcceptedOfferOrderCard({
           <Image source={{ uri: itemImageUrl }} style={styles.acceptedThumb} />
         ) : (
           <View style={[styles.acceptedThumb, { backgroundColor: colors.pageBackground, alignItems: 'center', justifyContent: 'center' }]}>
-            <MaterialCommunityIcons name="shopping-outline" size={20} color={colors.text.primary.secondary} />
+            <MaterialCommunityIcons name="shopping-outline" size={20} color={colors.text.secondary} />
           </View>
         )}
         <View style={{ flex: 1 }}>
@@ -293,7 +293,7 @@ export function AcceptedOfferOrderCard({
             {formattedAgreed}
           </Text>
           {viewerRole === 'client' && savings > 0 ? (
-            <Text style={[styles.savingsLine, { color: colors.text.primary.secondary }]}>
+            <Text style={[styles.savingsLine, { color: colors.text.secondary }]}>
               <Text style={styles.strikethrough}>
                 {formatNegotiationPrice(listedPrice, negotiatedPrice.currency, i18n.language)}
               </Text>
@@ -303,7 +303,7 @@ export function AcceptedOfferOrderCard({
               })}
             </Text>
           ) : viewerRole === 'merchant' ? (
-            <Text style={[styles.savingsLine, { color: colors.text.primary.secondary }]}>
+            <Text style={[styles.savingsLine, { color: colors.text.secondary }]}>
               {t('priceNegotiation.bubble.merchantBasisHint', 'Your price, before commission')}
             </Text>
           ) : null}
@@ -338,7 +338,7 @@ export function AcceptedOfferOrderCard({
               })}
             </Text>
           </Pressable>
-          <Text style={[styles.reservedSub, { color: colors.text.primary.secondary }]}>
+          <Text style={[styles.reservedSub, { color: colors.text.secondary }]}>
             {t(
               'priceNegotiation.accepted.reservedSub',
               'Reserved for you for 24 h. Choose pickup or delivery at checkout.'

@@ -119,8 +119,6 @@ export interface BusinessCatalogItem {
   max_order_quantity?: number | null;
   negotiation_enabled?: boolean | null;
   min_negotiable_price?: number | null;
-  negotiation_enabled?: boolean | null;
-  min_negotiable_price?: number | null;
   item_images?: BusinessItemImage[];
   item_variants?: ItemVariant[];
   item_collections?: BusinessItemCollectionLink[];
@@ -184,6 +182,8 @@ export interface UpdateBusinessItemPayload {
   shipping_currency?: string;
   stripe_tax_code_id?: string;
   confirmWithdrawAppeal?: boolean;
+  negotiation_enabled?: boolean | null;
+  min_negotiable_price?: number | null;
 }
 
 export interface CreateItemFromImagePayload {

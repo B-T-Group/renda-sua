@@ -146,7 +146,7 @@ export function PriceOfferSheet({
               accessibilityRole="button"
               accessibilityLabel={t('common.close', 'Close')}
             >
-              <MaterialCommunityIcons name="close" size={22} color={colors.text.primary.secondary} />
+              <MaterialCommunityIcons name="close" size={22} color={colors.text.secondary} />
             </Pressable>
           </View>
 
@@ -158,7 +158,7 @@ export function PriceOfferSheet({
             {mode === 'counter' && incomingFormatted ? (
               <View style={[styles.compareRow, { backgroundColor: colors.pageBackground }]}>
                 <View style={styles.compareCol}>
-                  <Text style={[styles.compareLabel, { color: colors.text.primary.secondary }]}>
+                  <Text style={[styles.compareLabel, { color: colors.text.secondary }]}>
                     {incomingActorLabel
                       ? t('priceNegotiation.sheet.theirOfferNamed', "{{name}}’s offer", {
                           name: incomingActorLabel,
@@ -170,7 +170,7 @@ export function PriceOfferSheet({
                   </Text>
                 </View>
                 <View style={[styles.compareCol, { alignItems: 'flex-end' }]}>
-                  <Text style={[styles.compareLabel, { color: colors.text.primary.secondary }]}>
+                  <Text style={[styles.compareLabel, { color: colors.text.secondary }]}>
                     {viewerRole === 'merchant'
                       ? t('priceNegotiation.sheet.yourPriceBeforeCommission', 'Your price, before commission')
                       : t('priceNegotiation.sheet.listedPrice', 'Listed price')}
@@ -186,14 +186,14 @@ export function PriceOfferSheet({
                   <Image source={{ uri: itemImageUrl }} style={styles.thumb} />
                 ) : (
                   <View style={[styles.thumb, { backgroundColor: colors.divider, alignItems: 'center', justifyContent: 'center' }]}>
-                    <MaterialCommunityIcons name="shopping-outline" size={20} color={colors.text.primary.secondary} />
+                    <MaterialCommunityIcons name="shopping-outline" size={20} color={colors.text.secondary} />
                   </View>
                 )}
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={[styles.itemName, { color: colors.text.primary }]}>
                     {itemName}
                   </Text>
-                  <Text style={[styles.itemSub, { color: colors.text.primary.secondary }]}>
+                  <Text style={[styles.itemSub, { color: colors.text.secondary }]}>
                     {viewerRole === 'merchant'
                       ? t('priceNegotiation.sheet.yourPriceBeforeCommission', 'Your price, before commission')
                       : t('priceNegotiation.sheet.listedPrice', 'Listed price')}
@@ -227,7 +227,7 @@ export function PriceOfferSheet({
                   value={amountInput}
                   onChangeText={setAmountInput}
                   placeholder="0"
-                  placeholderTextColor={colors.text.primary.secondary}
+                  placeholderTextColor={colors.text.secondary}
                   keyboardType="decimal-pad"
                   style={[styles.amountInput, { color: colors.text.primary }]}
                   editable={!submitting}
@@ -237,7 +237,7 @@ export function PriceOfferSheet({
                       : t('priceNegotiation.sheet.yourOfferLabel', 'Your offer')
                   }
                 />
-                <Text style={[styles.currencyTag, { color: colors.text.primary.secondary }]}>
+                <Text style={[styles.currencyTag, { color: colors.text.secondary }]}>
                   {currency}
                 </Text>
               </View>
@@ -251,7 +251,7 @@ export function PriceOfferSheet({
                   )}
                 </Text>
               ) : (
-                <Text style={[styles.helperText, { color: colors.text.primary.secondary }]}>
+                <Text style={[styles.helperText, { color: colors.text.secondary }]}>
                   {t(
                     'priceNegotiation.sheet.upToListedHint',
                     'Up to {{price}}. Enter any amount or choose a suggestion.',
@@ -263,7 +263,7 @@ export function PriceOfferSheet({
 
             {suggestions.length > 0 ? (
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.text.primary.secondary }]}>
+                <Text style={[styles.fieldLabel, { color: colors.text.secondary }]}>
                   {t('priceNegotiation.sheet.quickSuggestions', 'Quick suggestions')}
                 </Text>
                 <View style={styles.chipsRow}>
@@ -293,7 +293,7 @@ export function PriceOfferSheet({
                         <Text
                           style={[
                             styles.chipAmt,
-                            { color: selected ? '#E2E8F0' : colors.text.primary.secondary },
+                            { color: selected ? '#E2E8F0' : colors.text.secondary },
                           ]}
                         >
                           {formatNegotiationPrice(chip.amount, currency, i18n.language)}
@@ -316,7 +316,7 @@ export function PriceOfferSheet({
                   'priceNegotiation.sheet.notePlaceholder',
                   'Write an optional note…'
                 )}
-                placeholderTextColor={colors.text.primary.secondary}
+                placeholderTextColor={colors.text.secondary}
                 multiline
                 maxLength={500}
                 editable={!submitting}
@@ -338,7 +338,7 @@ export function PriceOfferSheet({
                 color={colors.primary.main}
                 style={{ marginTop: 1 }}
               />
-              <Text style={[styles.infoText, { color: colors.text.primary.secondary }]}>
+              <Text style={[styles.infoText, { color: colors.text.secondary }]}>
                 {mode === 'counter'
                   ? t(
                       'priceNegotiation.sheet.counterInfo',

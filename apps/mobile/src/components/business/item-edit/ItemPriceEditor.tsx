@@ -139,7 +139,13 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const [minOfferInput, setMinOfferInput] = useState<string>(
     item.min_negotiable_price != null ? String(item.min_negotiable_price) : ''
   );
-  const [negDirty, setNegDirty] = useState(false);
+  const [negChoiceDirty, setNegChoiceDirty] = useState(false);
+  const [negMinDirty, setNegMinDirty] = useState(false);
+  const negDirty = negChoiceDirty || negMinDirty;
+  const clearNegDirty = () => {
+    setNegChoiceDirty(false);
+    setNegMinDirty(false);
+  };
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
 
   // Options added or removed in the wizard reload the item; keep what was typed.
@@ -202,14 +208,16 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
       // confirms withdrawing it, and cancelling saves nothing.
       const itemOp = ops.find((op) => op.kind === 'item');
       const parsedMin = minOfferInput.trim() ? Number(minOfferInput.replace(/[\s,]/g, '')) : null;
-      if (negDirty && parsedMin != null && (!Number.isFinite(parsedMin) || parsedMin <= 0)) {
+      if (negMinDirty && parsedMin != null && (!Number.isFinite(parsedMin) || parsedMin <= 0)) {
         setError(t('priceNegotiation.itemSettings.invalidMinPrice', 'Minimum price must be a positive number.'));
         return;
       }
       const negPayload = negDirty && !item.is_cooked_food
         ? {
-            negotiation_enabled: negotiationChoice === 'allow' ? true : negotiationChoice === 'disallow' ? false : null,
-            min_negotiable_price: parsedMin,
+            ...(negChoiceDirty
+              ? { negotiation_enabled: negotiationChoice === 'allow' ? true : negotiationChoice === 'disallow' ? false : null }
+              : {}),
+            ...(negMinDirty ? { min_negotiable_price: parsedMin } : {}),
           }
         : {};
       if (itemOp || (negDirty && !item.is_cooked_food)) {
@@ -219,7 +227,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
           confirmWithdraw
         );
         if (!saved.ok) return;
-        setNegDirty(false);
+        clearNegDirty();
       }
       for (const op of ops) if (op.kind !== 'item') await runPriceOp(op);
       dirtyRef.current = false;
@@ -604,7 +612,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                   key={opt.key}
                   onPress={() => {
                     setNegotiationChoice(opt.key);
-                    setNegDirty(true);
+                    setNegChoiceDirty(true);
                   }}
                   style={{
                     flexDirection: 'row',
@@ -644,7 +652,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                   value={minOfferInput}
                   onChangeText={(v) => {
                     setMinOfferInput(v);
-                    setNegDirty(true);
+                    setNegMinDirty(true);
                   }}
                   keyboardType="decimal-pad"
                   placeholder={t('priceNegotiation.itemSettings.minPricePlaceholder', 'Leave blank for no minimum')}
