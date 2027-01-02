@@ -2939,6 +2939,9 @@
     },
     "unverifiedHoldNote": "Verify your account and add a profile picture to reduce your hold amounts.",
     "orders": {
+      "detail": {
+        "markDelivered": "Mark as delivered"
+      },
       "amountBreakdown": "Amount Breakdown",
       "assignedToOther": "This order has been claimed by another agent and is no longer available.",
       "canClaim": "🚀 Perfect opportunity! Claim this order and earn {{deliveryFee}} for the delivery.",

@@ -2663,6 +2663,9 @@
     },
     "unverifiedHoldNote": "Vérifiez votre compte et ajoutez une photo de profil pour réduire vos montants de retenue.",
     "orders": {
+      "detail": {
+        "markDelivered": "Marquer comme livrée"
+      },
       "amountBreakdown": "Répartition des Montants",
       "assignedToOther": "Cette commande a été réclamée par un autre agent et n’est plus disponible.",
       "canClaim": "🚀 Parfaite opportunité ! Réclamez cette commande et gagnez {{deliveryFee}} pour la livraison.",
