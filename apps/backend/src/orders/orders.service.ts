@@ -19164,6 +19164,8 @@ export class OrdersService {
           currency,
           listedBuyerPrice: dealBuyerUnit ?? listedBuyerUnit,
           now: pricingNow,
+          lineMerchantUnitPrice: merchantUnitPrice,
+          inventorySellingPrice: Number(ctx.inventory.selling_price),
         });
         if (negotiatedBuyerUnit != null && hold?.id) {
           appliedNegotiatedHoldIds.push(hold.id);
