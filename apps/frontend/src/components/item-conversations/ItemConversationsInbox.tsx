@@ -21,12 +21,33 @@ import type { ItemConversationSummary } from '../../utils/itemAvailability';
 type InboxFilter = 'all' | 'unread' | 'available' | 'needs_reply';
 
 export const ItemConversationsInbox: React.FC = () => {
+  const {
+    userType,
+    profile,
+    loading: profileLoading,
+  } = useUserProfileContext();
+  const role: 'client' | 'merchant' =
+    userType === 'business' ? 'merchant' : 'client';
+
+  // Wait for the initial profile so the inbox loads only the active persona's conversations.
+  if (profileLoading && !profile) {
+    return (
+      <Box sx={{ py: 4, textAlign: 'center' }}>
+        <CircularProgress size={28} />
+      </Box>
+    );
+  }
+
+  // Remount when the persona changes to clear filters and data from the previous persona.
+  return <PersonaItemConversationsInbox key={role} role={role} />;
+};
+
+const PersonaItemConversationsInbox: React.FC<{ role: 'client' | 'merchant' }> = ({
+  role,
+}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const apiClient = useApiClient();
-  const { profile } = useUserProfileContext();
-  const role: 'client' | 'merchant' =
-    profile?.user_type_id === 'business' ? 'merchant' : 'client';
 
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [search, setSearch] = useState('');
