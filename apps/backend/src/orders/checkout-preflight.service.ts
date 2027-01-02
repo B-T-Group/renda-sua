@@ -1133,6 +1133,8 @@ export class CheckoutPreflightService {
             currency,
             listedBuyerPrice: listedBuyerUnit,
             now: preflightNow,
+            lineMerchantUnitPrice: Number(listedUnitPrice),
+            inventorySellingPrice: Number(inv.selling_price),
           });
           const unitPrice = negotiatedBuyerUnit ?? listedBuyerUnit;
           const merchantUnitPrice =

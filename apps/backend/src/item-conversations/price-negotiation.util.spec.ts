@@ -307,6 +307,11 @@ describe('price-negotiation.util', () => {
       expiresAt: '2027-01-03T12:00:00.000Z',
     };
 
+    const listing = {
+      lineMerchantUnitPrice: 10000,
+      inventorySellingPrice: 10000,
+    };
+
     it('applies agreed price when active, unexpired, matching currency, within qty, and <= listed', () => {
       expect(
         resolveApplicableNegotiatedPrice({
@@ -315,6 +320,7 @@ describe('price-negotiation.util', () => {
           currency: 'XAF',
           listedBuyerPrice: 10000,
           now,
+          ...listing,
         })
       ).toBe(8500);
     });
@@ -327,6 +333,7 @@ describe('price-negotiation.util', () => {
           currency: 'XAF',
           listedBuyerPrice: 10000,
           now,
+          ...listing,
         })
       ).toBeNull();
 
@@ -337,6 +344,7 @@ describe('price-negotiation.util', () => {
           currency: 'XAF',
           listedBuyerPrice: 10000,
           now,
+          ...listing,
         })
       ).toBeNull();
 
@@ -347,6 +355,7 @@ describe('price-negotiation.util', () => {
           currency: 'XAF',
           listedBuyerPrice: 10000,
           now,
+          ...listing,
         })
       ).toBeNull();
 
@@ -357,6 +366,7 @@ describe('price-negotiation.util', () => {
           currency: 'CAD',
           listedBuyerPrice: 10000,
           now,
+          ...listing,
         })
       ).toBeNull();
 
@@ -367,8 +377,37 @@ describe('price-negotiation.util', () => {
           currency: 'XAF',
           listedBuyerPrice: 8000,
           now,
+          ...listing,
         })
       ).toBeNull();
+    });
+
+    it('does not apply a base-listing hold to a differently priced variant', () => {
+      expect(
+        resolveApplicableNegotiatedPrice({
+          hold: validHold,
+          requestedQuantity: 1,
+          currency: 'XAF',
+          listedBuyerPrice: 25000,
+          now,
+          lineMerchantUnitPrice: 25000,
+          inventorySellingPrice: 10000,
+        })
+      ).toBeNull();
+    });
+
+    it('still applies the hold when the selected variant uses the inventory listed price', () => {
+      expect(
+        resolveApplicableNegotiatedPrice({
+          hold: validHold,
+          requestedQuantity: 1,
+          currency: 'XAF',
+          listedBuyerPrice: 10000,
+          now,
+          lineMerchantUnitPrice: 10000,
+          inventorySellingPrice: 10000,
+        })
+      ).toBe(8500);
     });
 
     it('computes merchant net identically to buildNetPricing across pricing modes', () => {
