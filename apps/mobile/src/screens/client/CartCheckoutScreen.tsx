@@ -89,6 +89,8 @@ import {
   isCashAtPickupBlockerCode,
 } from '../../utils/cashAtPickup';
 import { CheckoutProgressStepper } from '../../components/checkout/CheckoutProgressStepper';
+import { PlaceOrderFulfillmentCards } from '../../components/place-order/PlaceOrderFulfillmentCards';
+import { buildFulfillmentCards, combineCartDeliveryFees } from '../../utils/buildFulfillmentCards';
 import { GuidedCheckoutCard } from '../../components/checkout/GuidedCheckoutCard';
 import { PaymentMethodLockedRow } from '../../components/checkout/PaymentMethodLockedRow';
 import { ReservationDepositExplainer } from '../../components/checkout/ReservationDepositExplainer';
@@ -278,6 +280,7 @@ export default observer(function CartCheckoutScreen() {
     config: preflightConfig,
     loading: preflightLoading,
     refetch: refetchPreflight,
+    resolvedKey: preflightResolvedKey,
   } = useResolvedCheckout({
     request: preflightRequest,
     enabled: cartItemsForPreflight.length > 0,
@@ -589,7 +592,13 @@ export default observer(function CartCheckoutScreen() {
   const singleBusiness = cart.groupedByBusiness.size === 1;
   const currency = cart.items[0]?.itemData.currency ?? 'XAF';
 
-  const { byBusiness: feeByBiz, loading: feeLoading } = useCartDeliveryFees({
+  const {
+    byBusiness: feeByBiz,
+    loading: feeLoading,
+    error: feeError,
+    resolvedKey: feeResolvedKey,
+    requestKey: feeRequestKey,
+  } = useCartDeliveryFees({
     rows: feeRows,
     addressId: deliveryAddressId,
     enabled: Boolean(
@@ -965,19 +974,54 @@ export default observer(function CartCheckoutScreen() {
       }
     />
   );
+  const fulfillmentCards = buildFulfillmentCards({
+    fulfillment,
+    fulfillmentConfirmed,
+    chooseFulfillment,
+    preflightRequest,
+    preflightLoading,
+    addressCheckPending,
+    preflightResolvedKey,
+    preflightConfig,
+    pickupCardAddress: pickupLocations.map((loc) => loc.name).filter(Boolean).join(', '),
+    pickupEnabled: pickupEligible,
+    eatInAvailable,
+    eatIn,
+    setEatIn,
+    shippingEnabled: shippingEligible,
+    shippingDisabled: shippingPartial,
+    deliveryFeeState: {
+      loading:
+        feeLoading ||
+        (fulfillment === 'delivery' &&
+          Boolean(deliveryAddressId) &&
+          feeResolvedKey !== feeRequestKey),
+      error: feeError,
+      data: combineCartDeliveryFees(feeRows.length, feeByBiz),
+    },
+    isDiaspora,
+    lineSubtotal: subtotal,
+    food: isCookedFoodCart,
+    deliveryOffered,
+    deliveryAddressId,
+    selectedAddress,
+    hasSavedAddress: dropOffAddressesForFulfillment(addresses, fulfillmentCountryIso, true).length > 0,
+    currency,
+    formatCatalogMoney,
+    resolvedIsStripeRail,
+    deliveryCheckStatus,
+    deliveryWindowLabel,
+    scheduledOnly: deliveryCoverage.scheduledOnly,
+    language: i18n.language,
+    t,
+  });
+
   const scrollFulfillment =
     fulfillmentOptions === 0
       ? null
       : fulfillmentOptions === 1
         ? fulfillmentChoice
-        : (
-          <GuidedCheckoutCard
-            title={t('client.placeOrder.fulfillmentQuestion', 'How would you like to receive this?')}
-          >
-            {fulfillmentChoice}
-          </GuidedCheckoutCard>
-        );
-
+        : <PlaceOrderFulfillmentCards cards={fulfillmentCards} />;
 
   const wizardPhase = useMemo((): 'loading' | 'address' | 'checkout' => {
     if (addrLoading || profileLoading || stripeRailLoading) return 'loading';

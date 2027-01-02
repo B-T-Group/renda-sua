@@ -66,7 +66,7 @@ export function fulfillmentDeliveryFee(args: {
   savedAddress: boolean;
   loading: boolean;
   error: string | null;
-  data: ItemDeliveryFeeResponse | null;
+  data: Pick<ItemDeliveryFeeResponse, 'deliveryFee' | 'deliveryFeeWaived'> | null;
   format: (amount: number) => string;
   t: TFunction;
 }): { text: string; known: boolean } {
