@@ -23,7 +23,36 @@ object_relationships:
 select_permissions:
   - role: business
     permission:
-      columns: &negotiated_price_columns
+      columns:
+        - id
+        - offer_id
+        - conversation_id
+        - business_inventory_id
+        - item_id
+        - business_id
+        - business_location_id
+        - client_user_id
+        - merchant_user_id
+        - agreed_unit_price
+        - merchant_agreed_unit_price
+        - currency
+        - quantity
+        - status
+        - expires_at
+        - consumed_order_id
+        - consumed_at
+        - created_at
+        - updated_at
+      filter: &negotiated_price_participant_filter
+        _or:
+          - client_user_id:
+              _eq: X-Hasura-User-Id
+          - merchant_user_id:
+              _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: client
+    permission:
+      columns: &negotiated_price_client_columns
         - id
         - offer_id
         - conversation_id
@@ -42,20 +71,10 @@ select_permissions:
         - consumed_at
         - created_at
         - updated_at
-      filter: &negotiated_price_participant_filter
-        _or:
-          - client_user_id:
-              _eq: X-Hasura-User-Id
-          - merchant_user_id:
-              _eq: X-Hasura-User-Id
-      allow_aggregations: true
-  - role: client
-    permission:
-      columns: *negotiated_price_columns
       filter: *negotiated_price_participant_filter
       allow_aggregations: true
   - role: user
     permission:
-      columns: *negotiated_price_columns
+      columns: *negotiated_price_client_columns
       filter: *negotiated_price_participant_filter
       allow_aggregations: true

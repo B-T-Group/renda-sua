@@ -524,7 +524,7 @@ export class ItemConversationsService {
     const row = await this.loadConversationOrThrow(conversationId);
     const viewerRole = this.resolveParticipantRole(row, userId);
 
-    const [messages, shopAverageResponseMinutes, similarItems] = await Promise.all([
+    const [messages, shopAverageResponseMinutes, similarItems, negotiationState] = await Promise.all([
       this.loadMessages(conversationId),
       this.getShopAverageResponseMinutes(row.business_id),
       viewerRole === 'client' && (row.status === 'unavailable' || row.status === 'closed')
@@ -534,13 +534,29 @@ export class ItemConversationsService {
             row.item?.item_sub_category?.item_category_id ?? null
           )
         : Promise.resolve([]),
+      this.negotiations
+        ? this.negotiations.getConversationNegotiationState({
+            conversationId,
+            businessInventoryId: row.business_inventory_id,
+            viewerRole,
+          })
+        : Promise.resolve(null),
     ]);
 
     return {
       conversation: this.toSummaryDto(row, viewerRole),
-      messages: messages.map((m) => this.toMessageDto(m)),
+      messages: messages.map((m) => this.toMessageDto(m, viewerRole)),
       shopAverageResponseMinutes,
       similarItems,
+      ...(negotiationState
+        ? {
+            negotiationEligible: negotiationState.negotiationEligible,
+            negotiationDisabledReason: negotiationState.negotiationDisabledReason,
+            activeOffer: negotiationState.activeOffer,
+            activeNegotiatedPrice: negotiationState.activeNegotiatedPrice,
+            offerHistory: negotiationState.offerHistory,
+          }
+        : {}),
     };
   }
 
@@ -1235,7 +1251,16 @@ export class ItemConversationsService {
     };
   }
 
-  private toMessageDto(row: RawMessageRow): ItemConversationMessageDto {
+  private toMessageDto(
+    row: RawMessageRow,
+    viewerRole?: 'client' | 'merchant'
+  ): ItemConversationMessageDto {
+    const rawMeta = { ...(row.metadata ?? {}) };
+    if (viewerRole === 'client') {
+      delete rawMeta.merchantAmount;
+      delete rawMeta.merchantListedUnitPrice;
+      delete rawMeta.merchantAgreedUnitPrice;
+    }
     return {
       id: row.id,
       conversationId: row.conversation_id,
@@ -1243,8 +1268,8 @@ export class ItemConversationsService {
       senderRole: row.sender_role,
       messageType: row.message_type,
       body: row.body,
-      wasMasked: row.was_masked,
-      metadata: row.metadata ?? {},
+      wasMasked: Boolean(row.was_masked),
+      metadata: rawMeta,
       createdAt: row.created_at,
     };
   }

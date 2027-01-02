@@ -3,6 +3,8 @@ import { fromMinor, toMinor } from '../commissions/money-rounding';
 import {
   buildNetPricing,
   clientUnitPrice,
+  COMMISSION_PRICING_MODE_INCLUDED,
+  merchantMinorFromBuyerMinor,
   normalizeCommissionPricingMode,
   type CommissionPricingMode,
 } from '../order-pricing/order-pricing.util';
@@ -132,6 +134,59 @@ export function isOfferBelowMinimum(params: {
  * Computes the merchant's net unit price for a given buyer offer amount by delegating
  * directly to the canonical buildNetPricing pipeline (no forked money math).
  */
+
+/**
+ * Converts a buyer-basis offer amount into the merchant's own listed-price basis
+ * (same basis as business_inventory.selling_price — before commission in included_in_price,
+ * and net before commission add-on in added_to_price; never includes client service fee).
+ */
+export function computeMerchantBasisForBuyerOffer(params: {
+  offeredBuyerPrice: number;
+  commissionRateBps: number;
+  currency: string;
+  pricingMode?: CommissionPricingMode | string | null;
+}): number {
+  const mode = normalizeCommissionPricingMode(params.pricingMode);
+  const buyerMinor = Math.max(0, toMinor(params.offeredBuyerPrice, params.currency));
+  if (mode === COMMISSION_PRICING_MODE_INCLUDED) {
+    return fromMinor(buyerMinor, params.currency);
+  }
+  const merchantMinor = merchantMinorFromBuyerMinor(
+    buyerMinor,
+    Math.max(0, params.commissionRateBps || 0),
+    mode
+  );
+  return fromMinor(merchantMinor, params.currency);
+}
+
+/**
+ * Converts a merchant-basis counter-offer (entered in the same basis as selling_price)
+ * into buyer-price terms using the canonical clientUnitPrice function, capped at listedBuyerPrice
+ * to prevent rounding overshoot.
+ */
+export function computeBuyerPriceFromMerchantOffer(params: {
+  merchantAmount: number;
+  commissionRateBps: number;
+  currency: string;
+  pricingMode?: CommissionPricingMode | string | null;
+  listedBuyerPrice: number;
+}): number {
+  const mode = normalizeCommissionPricingMode(params.pricingMode);
+  const converted = clientUnitPrice(
+    params.merchantAmount,
+    Math.max(0, params.commissionRateBps || 0),
+    params.currency,
+    null,
+    mode
+  );
+  const convertedMinor = toMinor(converted, params.currency);
+  const listedMinor = toMinor(params.listedBuyerPrice, params.currency);
+  if (listedMinor > 0 && convertedMinor > listedMinor) {
+    return fromMinor(listedMinor, params.currency);
+  }
+  return fromMinor(convertedMinor, params.currency);
+}
+
 export function computeMerchantNetForOffer(params: {
   offeredBuyerPrice: number;
   commissionRateBps: number;

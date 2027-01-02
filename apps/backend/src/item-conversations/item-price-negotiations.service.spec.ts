@@ -264,4 +264,100 @@ describe('ItemPriceNegotiationsService', () => {
     expect(await service.claimNegotiatedPriceHold('hold-1')).toBe(true);
     expect(await service.claimNegotiatedPriceHold('hold-1')).toBe(false);
   });
+
+  it('accepts merchant counter-offer in merchant terms and converts to buyer terms for the client', async () => {
+    const { hasura, notifications, service } = makeMocks();
+    const inv = baseInventory();
+    // added_to_price mode: selling_price = 10000, commission_bps = 700 (7%), buyer_price = 10753
+    inv.selling_price = 10000;
+    inv.buyer_price = 10753;
+    inv.client_price = 10753;
+    inv.commission_bps = 700;
+    inv.business_location.commission_pricing_mode = 'added_to_price';
+
+    const openOffer = {
+      id: 'offer-dual-1',
+      conversation_id: 'conv-1',
+      business_inventory_id: 'inv-1',
+      item_id: 'item-1',
+      business_id: 'biz-1',
+      business_location_id: 'loc-1',
+      client_user_id: 'client-1',
+      merchant_user_id: 'merchant-1',
+      currency: 'XAF',
+      quantity: 1,
+      listed_unit_price: 10753,
+      merchant_listed_unit_price: 10000,
+      current_amount: 8600,
+      merchant_amount: 7998,
+      last_actor_role: 'client' as const,
+      counter_count: 0,
+      status: 'pending' as const,
+      expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      responded_at: null,
+      accepted_at: null,
+      declined_at: null,
+      decline_reason: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    hasura.executeQuery
+      .mockResolvedValueOnce({ item_price_offers_by_pk: openOffer })
+      .mockResolvedValueOnce({ business_inventory_by_pk: inv })
+      .mockResolvedValueOnce({ application_configurations: [{ boolean_value: true }] })
+      .mockResolvedValueOnce({ users_by_pk: { preferred_language: 'en' } });
+
+    hasura.executeMutation
+      .mockImplementationOnce(async (_q: string, vars: any) => ({
+        update_item_price_offers: {
+          affected_rows: 1,
+          returning: [
+            {
+              ...openOffer,
+              status: 'countered',
+              current_amount: vars.amount,
+              merchant_amount: vars.merchantAmount,
+              last_actor_role: 'merchant',
+              counter_count: 1,
+            },
+          ],
+        },
+      }))
+      .mockResolvedValueOnce({
+        insert_item_conversation_messages_one: {
+          id: 'msg-counter-1',
+          conversation_id: 'conv-1',
+          sender_user_id: 'merchant-1',
+          sender_role: 'merchant',
+          message_type: 'price_counter',
+          body: 'Counter-offered 9,000 XAF',
+          was_masked: false,
+          metadata: {},
+          created_at: new Date().toISOString(),
+        },
+      })
+      .mockResolvedValueOnce({ update_item_conversations_by_pk: { id: 'conv-1' } });
+
+    // Merchant counters with 9,000 XAF (merchant terms, <= 10,000 selling_price)
+    const res = await service.counterOffer('merchant-1', 'offer-dual-1', {
+      amount: 9000,
+      note: 'Best I can do',
+    });
+
+    // Stored merchantAmount is 9,000; currentAmount (buyer terms) is grossed up > 9,000 and <= 10,753
+    expect(res.offer.merchantAmount).toBe(9000);
+    expect(res.offer.merchantListedUnitPrice).toBe(10000);
+    expect(res.offer.currentAmount).toBeGreaterThan(9000);
+    expect(res.offer.currentAmount).toBeLessThanOrEqual(10753);
+
+    // Push notification to client shows the buyer-basis amount (not 9,000)
+    expect(notifications.sendItemConversationNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientUserId: 'client-1',
+        persona: 'client',
+        body: expect.not.stringContaining('9,000'),
+      })
+    );
+  });
 });

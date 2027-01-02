@@ -7,6 +7,8 @@ import { buildNetPricing } from '../order-pricing/order-pricing.util';
 import {
   MAX_NEGOTIATION_COUNTERS,
   assertValidOfferTransition,
+  computeBuyerPriceFromMerchantOffer,
+  computeMerchantBasisForBuyerOffer,
   computeMerchantNetForOffer,
   isOfferBelowMinimum,
   resolveApplicableNegotiatedPrice,
@@ -387,6 +389,70 @@ describe('price-negotiation.util', () => {
           })
         ).toBe(net.lines[0].merchantUnitPrice);
       }
+    });
+  });
+
+  describe('dual-basis conversion (computeMerchantBasisForBuyerOffer & computeBuyerPriceFromMerchantOffer)', () => {
+    it('converts buyer offer to merchant listed-price basis in added_to_price mode and back', () => {
+      // Merchant listed 30,000 XAF; 7% gross-up -> buyer listed ~32,258 XAF
+      const buyerListed = computeBuyerPriceFromMerchantOffer({
+        merchantAmount: 30000,
+        commissionRateBps: 700,
+        currency: 'XAF',
+        pricingMode: 'added_to_price',
+        listedBuyerPrice: 35000,
+      });
+      expect(buyerListed).toBeGreaterThan(30000);
+
+      // Client offers buyerListed -> merchant basis round-trips back to ~30,000 XAF
+      const merchantBasis = computeMerchantBasisForBuyerOffer({
+        offeredBuyerPrice: buyerListed,
+        commissionRateBps: 700,
+        currency: 'XAF',
+        pricingMode: 'added_to_price',
+      });
+      expect(Math.abs(merchantBasis - 30000)).toBeLessThanOrEqual(2);
+
+      // Merchant counters with 26,000 XAF (merchant terms) -> client sees > 26,000 XAF (buyer terms), <= buyerListed
+      const counterBuyer = computeBuyerPriceFromMerchantOffer({
+        merchantAmount: 26000,
+        commissionRateBps: 700,
+        currency: 'XAF',
+        pricingMode: 'added_to_price',
+        listedBuyerPrice: buyerListed,
+      });
+      expect(counterBuyer).toBeGreaterThan(26000);
+      expect(counterBuyer).toBeLessThanOrEqual(buyerListed);
+    });
+
+    it('keeps buyer and merchant listed-price basis equal in included_in_price mode (before commission)', () => {
+      const merchantBasis = computeMerchantBasisForBuyerOffer({
+        offeredBuyerPrice: 24000,
+        commissionRateBps: 700,
+        currency: 'XAF',
+        pricingMode: 'included_in_price',
+      });
+      expect(merchantBasis).toBe(24000);
+
+      const buyerCounter = computeBuyerPriceFromMerchantOffer({
+        merchantAmount: 26000,
+        commissionRateBps: 700,
+        currency: 'XAF',
+        pricingMode: 'included_in_price',
+        listedBuyerPrice: 30000,
+      });
+      expect(buyerCounter).toBe(26000);
+    });
+
+    it('caps converted merchant counter-offer at listedBuyerPrice on rounding edge cases', () => {
+      const capped = computeBuyerPriceFromMerchantOffer({
+        merchantAmount: 30000,
+        commissionRateBps: 700,
+        currency: 'XAF',
+        pricingMode: 'added_to_price',
+        listedBuyerPrice: 32000,
+      });
+      expect(capped).toBe(32000);
     });
   });
 });
