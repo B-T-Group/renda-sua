@@ -8613,7 +8613,7 @@ export class NotificationsService {
   private appWebUrl(path: string): string {
     const normalized = path.startsWith('/') ? path : '/' + path;
     if (this.deepLinkService && typeof this.deepLinkService.webUrl === 'function') {
-      return this.appWebUrl(normalized);
+      return this.deepLinkService.webUrl(normalized);
     }
     const base = (
       this.configService?.get?.('publicAppUrl') || 'https://app.rendasua.com'
