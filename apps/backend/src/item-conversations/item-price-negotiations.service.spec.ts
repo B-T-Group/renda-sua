@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
 } from '@nestjs/common';
 import { ItemPriceNegotiationsService } from './item-price-negotiations.service';
@@ -359,5 +360,443 @@ describe('ItemPriceNegotiationsService', () => {
         body: expect.not.stringContaining('9,000'),
       })
     );
+  });
+
+  const openOffer = (overrides: Record<string, any> = {}) => ({
+    id: 'offer-1',
+    conversation_id: 'conv-1',
+    business_inventory_id: 'inv-1',
+    item_id: 'item-1',
+    business_id: 'biz-1',
+    business_location_id: 'loc-1',
+    client_user_id: 'client-1',
+    merchant_user_id: 'merchant-1',
+    currency: 'XAF',
+    quantity: 1,
+    listed_unit_price: 10000,
+    merchant_listed_unit_price: 10000,
+    current_amount: 8500,
+    merchant_amount: 8500,
+    last_actor_role: 'client' as const,
+    counter_count: 0,
+    status: 'pending' as const,
+    expires_at: new Date(Date.now() + 3600_000).toISOString(),
+    responded_at: null,
+    accepted_at: null,
+    declined_at: null,
+    decline_reason: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...overrides,
+  });
+
+  const routeNegotiationQueries = (
+    hasura: { executeQuery: jest.Mock },
+    state: {
+      inv?: ReturnType<typeof baseInventory>;
+      offer?: ReturnType<typeof openOffer> | null;
+      hold?: Record<string, any> | null;
+      openOffer?: ReturnType<typeof openOffer> | null;
+      dailyCount?: number;
+      marketEnabled?: boolean;
+    } = {}
+  ) => {
+    hasura.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('GetInventoryForNegotiation')) {
+        return { business_inventory_by_pk: state.inv ?? baseInventory() };
+      }
+      if (query.includes('IsMarketNegotiationEnabled')) {
+        return {
+          application_configurations: [
+            { boolean_value: state.marketEnabled ?? true },
+          ],
+        };
+      }
+      if (query.includes('CountDailyClientOffers')) {
+        return {
+          item_price_offers_aggregate: {
+            aggregate: { count: state.dailyCount ?? 0 },
+          },
+        };
+      }
+      if (query.includes('FindActiveNegotiatedPrice')) {
+        return {
+          item_negotiated_prices: state.hold ? [state.hold] : [],
+        };
+      }
+      if (query.includes('FindOpenPriceOffer')) {
+        return { item_price_offers: state.openOffer ? [state.openOffer] : [] };
+      }
+      if (query.includes('GetPriceOfferById')) {
+        return { item_price_offers_by_pk: state.offer ?? openOffer() };
+      }
+      if (query.includes('GetUserForNegotiation')) {
+        return {
+          users_by_pk: {
+            first_name: 'Alice',
+            last_name: 'Ngo',
+            preferred_language: 'en',
+          },
+        };
+      }
+      if (query.includes('FindConvForNegotiation')) {
+        return { item_conversations: [{ id: 'conv-1' }] };
+      }
+      if (query.includes('GetConversationOffers')) {
+        return { item_price_offers: state.offer ? [state.offer] : [] };
+      }
+      if (query.includes('GetConversationActiveHold')) {
+        return { item_negotiated_prices: state.hold ? [state.hold] : [] };
+      }
+      if (query.includes('FindActiveNegotiatedPricesForCheckout')) {
+        return { item_negotiated_prices: state.hold ? [state.hold] : [] };
+      }
+      return {};
+    });
+  };
+
+  it('rejects proposeOffer when the merchant tries to negotiate on their own item', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura);
+
+    await expect(
+      service.proposeOffer('merchant-1', {
+        businessInventoryId: 'inv-1',
+        amount: 8500,
+      })
+    ).rejects.toThrow(BadRequestException);
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('forbids a stranger from accepting, countering, or declining a price offer', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, { offer: openOffer() });
+
+    await expect(service.acceptOffer('attacker', 'offer-1')).rejects.toThrow(
+      ForbiddenException
+    );
+    await expect(
+      service.counterOffer('attacker', 'offer-1', { amount: 8000 })
+    ).rejects.toThrow(ForbiddenException);
+    await expect(service.declineOffer('attacker', 'offer-1')).rejects.toThrow(
+      ForbiddenException
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('blocks a new offer while the client already holds an accepted price', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, {
+      hold: {
+        id: 'hold-1',
+        business_inventory_id: 'inv-1',
+        status: 'active',
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      },
+    });
+
+    await expect(
+      service.proposeOffer('client-1', {
+        businessInventoryId: 'inv-1',
+        amount: 8500,
+      })
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('blocks a second open offer for the same client and item', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, { openOffer: openOffer() });
+    hasura.executeMutation.mockResolvedValue({
+      update_item_price_offers: { affected_rows: 0 },
+    });
+
+    await expect(
+      service.proposeOffer('client-1', {
+        businessInventoryId: 'inv-1',
+        amount: 8500,
+      })
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('masks a phone number in the offer note before storing the conversation message', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura);
+    hasura.executeMutation.mockImplementation(async (query: string, vars: any) => {
+      if (query.includes('ExpireStaleOffersBeforeInsert')) {
+        return { update_item_price_offers: { affected_rows: 0 } };
+      }
+      if (query.includes('InsertPriceOffer')) {
+        return {
+          insert_item_price_offers_one: openOffer({
+            current_amount: vars.object.current_amount,
+            merchant_amount: vars.object.merchant_amount,
+          }),
+        };
+      }
+      if (query.includes('InsertOfferMessage')) {
+        return {
+          insert_item_conversation_messages_one: {
+            id: 'msg-1',
+            conversation_id: 'conv-1',
+            sender_user_id: vars.object.sender_user_id,
+            sender_role: vars.object.sender_role,
+            message_type: vars.object.message_type,
+            body: vars.object.body,
+            was_masked: vars.object.was_masked,
+            metadata: vars.object.metadata,
+            created_at: vars.object.created_at,
+          },
+        };
+      }
+      return { update_item_conversations_by_pk: { id: 'conv-1' } };
+    });
+
+    const res = await service.proposeOffer('client-1', {
+      businessInventoryId: 'inv-1',
+      amount: 8500,
+      note: 'Call me at +237690001122',
+    });
+
+    expect(res.message.wasMasked).toBe(true);
+    expect(res.message.body).toContain('[number hidden]');
+    expect(res.message.body).not.toContain('690001122');
+    expect(res.offer.merchantAmount).toBeNull();
+    expect(res.offer.merchantListedUnitPrice).toBeNull();
+  });
+
+  it('accepts an open offer, stores a 24-hour hold, and hides merchant amounts from the client', async () => {
+    const { hasura, notifications, service } = makeMocks();
+    const offer = openOffer();
+    routeNegotiationQueries(hasura, { offer });
+    let insertedHold: Record<string, any> | undefined;
+    hasura.executeMutation.mockImplementation(async (query: string, vars: any) => {
+      if (query.includes('AcceptPriceOffer')) {
+        return {
+          update_item_price_offers: {
+            affected_rows: 1,
+            returning: [{ ...offer, status: 'accepted', accepted_at: vars.now }],
+          },
+        };
+      }
+      if (query.includes('ExpireStaleHoldsBeforeInsert')) {
+        return { update_item_negotiated_prices: { affected_rows: 0 } };
+      }
+      if (query.includes('InsertNegotiatedPrice')) {
+        insertedHold = vars.object;
+        return {
+          insert_item_negotiated_prices_one: {
+            id: 'hold-1',
+            ...vars.object,
+            consumed_order_id: null,
+            consumed_at: null,
+          },
+        };
+      }
+      if (query.includes('InsertOfferMessage')) {
+        return {
+          insert_item_conversation_messages_one: {
+            id: 'msg-accept',
+            conversation_id: 'conv-1',
+            sender_user_id: vars.object.sender_user_id,
+            sender_role: vars.object.sender_role,
+            message_type: vars.object.message_type,
+            body: vars.object.body,
+            was_masked: vars.object.was_masked,
+            metadata: vars.object.metadata,
+            created_at: vars.object.created_at,
+          },
+        };
+      }
+      return { update_item_conversations_by_pk: { id: 'conv-1' } };
+    });
+
+    const before = Date.now();
+    const res = await service.acceptOffer('merchant-1', 'offer-1');
+    const holdMs = Date.parse(insertedHold!.expires_at) - before;
+
+    expect(insertedHold).toEqual(
+      expect.objectContaining({
+        offer_id: 'offer-1',
+        agreed_unit_price: 8500,
+        merchant_agreed_unit_price: 8500,
+        status: 'active',
+        quantity: 1,
+      })
+    );
+    expect(holdMs).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(holdMs).toBeLessThan(25 * 60 * 60 * 1000);
+    expect(res.negotiatedPrice.agreedUnitPrice).toBe(8500);
+    expect(res.negotiatedPrice.merchantAgreedUnitPrice).toBe(8500);
+    expect(res.offer.merchantAmount).toBe(8500);
+    expect(notifications.sendItemConversationNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipientUserId: 'client-1',
+        persona: 'client',
+      })
+    );
+  });
+
+  it('lets the client accept a merchant counter and still hides merchant amounts', async () => {
+    const { hasura, service } = makeMocks();
+    const offer = openOffer({
+      last_actor_role: 'merchant',
+      status: 'countered',
+      current_amount: 9000,
+      merchant_amount: 9000,
+    });
+    routeNegotiationQueries(hasura, { offer });
+    hasura.executeMutation.mockImplementation(async (query: string, vars: any) => {
+      if (query.includes('AcceptPriceOffer')) {
+        return {
+          update_item_price_offers: {
+            affected_rows: 1,
+            returning: [{ ...offer, status: 'accepted', accepted_at: vars.now }],
+          },
+        };
+      }
+      if (query.includes('ExpireStaleHoldsBeforeInsert')) {
+        return { update_item_negotiated_prices: { affected_rows: 0 } };
+      }
+      if (query.includes('InsertNegotiatedPrice')) {
+        return {
+          insert_item_negotiated_prices_one: {
+            id: 'hold-2',
+            ...vars.object,
+            consumed_order_id: null,
+            consumed_at: null,
+          },
+        };
+      }
+      if (query.includes('InsertOfferMessage')) {
+        return {
+          insert_item_conversation_messages_one: {
+            id: 'msg-accept-client',
+            conversation_id: 'conv-1',
+            sender_user_id: vars.object.sender_user_id,
+            sender_role: vars.object.sender_role,
+            message_type: vars.object.message_type,
+            body: vars.object.body,
+            was_masked: vars.object.was_masked,
+            metadata: vars.object.metadata,
+            created_at: vars.object.created_at,
+          },
+        };
+      }
+      return { update_item_conversations_by_pk: { id: 'conv-1' } };
+    });
+
+    const res = await service.acceptOffer('client-1', 'offer-1');
+    expect(res.negotiatedPrice.agreedUnitPrice).toBe(9000);
+    expect(res.offer.merchantAmount).toBeNull();
+    expect(res.negotiatedPrice.merchantAgreedUnitPrice).toBeNull();
+    expect(res.negotiatedPrice.merchantNetAmount).toBeNull();
+  });
+
+  it('returns 409 when a counter-offer loses the conditional update race', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, {
+      offer: openOffer({ last_actor_role: 'merchant', status: 'countered' }),
+    });
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_item_price_offers: { affected_rows: 0, returning: [] },
+    });
+
+    await expect(
+      service.counterOffer('client-1', 'offer-1', { amount: 8200 })
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('keeps the newest active hold when checkout finds two rows for one inventory', async () => {
+    const { hasura, service } = makeMocks();
+    hasura.executeQuery.mockResolvedValueOnce({
+      item_negotiated_prices: [
+        {
+          id: 'hold-new',
+          offer_id: 'offer-new',
+          business_inventory_id: 'inv-1',
+          agreed_unit_price: 8200,
+          currency: 'XAF',
+          quantity: 1,
+          status: 'active',
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+          created_at: '2027-01-02T12:00:00.000Z',
+        },
+        {
+          id: 'hold-old',
+          offer_id: 'offer-old',
+          business_inventory_id: 'inv-1',
+          agreed_unit_price: 7000,
+          currency: 'XAF',
+          quantity: 1,
+          status: 'active',
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+          created_at: '2027-01-01T12:00:00.000Z',
+        },
+      ],
+    });
+
+    const holds = await service.findActiveNegotiatedPricesForCheckout(
+      'client-1',
+      ['inv-1', 'inv-1']
+    );
+    expect(holds.size).toBe(1);
+    expect(holds.get('inv-1')?.id).toBe('hold-new');
+    expect(holds.get('inv-1')?.agreedUnitPrice).toBe(8200);
+  });
+
+  it('releases a claimed hold only when no order is attached yet', async () => {
+    const { hasura, service } = makeMocks();
+    hasura.executeMutation.mockResolvedValue({
+      update_item_negotiated_prices: { affected_rows: 1 },
+    });
+
+    await service.releaseNegotiatedPriceHold('hold-1');
+    expect(hasura.executeMutation.mock.calls[0][0]).toContain(
+      'consumed_order_id: { _is_null: true }'
+    );
+    expect(hasura.executeMutation.mock.calls[0][0]).toContain(
+      'status: { _eq: "consumed" }'
+    );
+
+    await service.attachOrderToNegotiatedPriceHold('hold-1', 'order-1');
+    expect(hasura.executeMutation.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ id: 'hold-1', orderId: 'order-1' })
+    );
+  });
+
+  it('hides open offers and holds from anonymous item negotiation metadata', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, {
+      openOffer: openOffer(),
+      hold: { id: 'hold-1' },
+    });
+
+    const meta = await service.getItemNegotiationMeta('inv-1');
+    expect(meta.negotiationEligible).toBe(true);
+    expect(meta.activeOffer).toBeNull();
+    expect(meta.activeNegotiatedPrice).toBeNull();
+    expect(
+      hasura.executeQuery.mock.calls.some((call) =>
+        String(call[0]).includes('FindOpenPriceOffer')
+      )
+    ).toBe(false);
+  });
+
+  it('does not treat an expired pending offer as the active conversation offer', async () => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, {
+      offer: openOffer({
+        expires_at: new Date(Date.now() - 60_000).toISOString(),
+      }),
+    });
+
+    const state = await service.getConversationNegotiationState({
+      conversationId: 'conv-1',
+      businessInventoryId: 'inv-1',
+      viewerRole: 'client',
+    });
+    expect(state.activeOffer).toBeNull();
+    expect(state.offerHistory).toHaveLength(1);
+    expect(state.offerHistory[0].merchantAmount).toBeNull();
   });
 });

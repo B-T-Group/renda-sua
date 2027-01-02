@@ -144,6 +144,37 @@ describe('Agent cash reimbursement approval', () => {
     expect(h.notifications.notifyAgentCashReimbursementStatus).not.toHaveBeenCalled();
   });
 
+  it('maps already-credited and settled ledger errors without notifying the agent', async () => {
+    const credited = harness();
+    credited.hasura.executeMutation.mockRejectedValueOnce(
+      new Error('agent_cash_reimbursement_already_credited')
+    );
+    await expect(
+      credited.service.approve('admin-1', 'r-1', cmScope)
+    ).rejects.toMatchObject({ response: { error: 'ALREADY_CREDITED' } });
+
+    const legacy = harness();
+    legacy.hasura.executeMutation.mockRejectedValueOnce(
+      new Error('cash_delivery_refusal_legacy_ledger_requires_review')
+    );
+    await expect(
+      legacy.service.approve('admin-1', 'r-1', cmScope)
+    ).rejects.toMatchObject({
+      response: { error: 'LEGACY_LEDGER_REQUIRES_REVIEW' },
+    });
+
+    const settled = harness();
+    settled.hasura.executeMutation.mockRejectedValueOnce(
+      new Error('cash_delivery_refusal_already_settled')
+    );
+    await expect(
+      settled.service.approve('admin-1', 'r-1', cmScope)
+    ).rejects.toMatchObject({ response: { error: 'ORDER_ALREADY_SETTLED' } });
+    expect(credited.notifications.notifyAgentCashReimbursementStatus).not.toHaveBeenCalled();
+    expect(legacy.notifications.notifyAgentCashReimbursementStatus).not.toHaveBeenCalled();
+    expect(settled.notifications.notifyAgentCashReimbursementStatus).not.toHaveBeenCalled();
+  });
+
   it('alerts admins only when a pending reimbursement is newly opened', async () => {
     const h = harness();
     h.rows.clear();
