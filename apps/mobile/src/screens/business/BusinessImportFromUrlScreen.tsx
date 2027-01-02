@@ -45,7 +45,8 @@ import {
 } from '../../utils/urlImport';
 
 const POLL_INTERVAL_MS = 1500;
-const MAX_POLL_ATTEMPTS = 60;
+// Allow larger 40-product imports to finish scanning and creating drafts.
+const MAX_POLL_ATTEMPTS = 120;
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessImportFromUrl'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;

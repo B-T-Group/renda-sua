@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import type { UrlImportCandidate, UrlImportErrorCode } from '../types/business/urlImport';
+import {
+  MAX_URL_IMPORT_PRODUCTS,
+  type UrlImportCandidate,
+  type UrlImportErrorCode,
+} from '../types/business/urlImport';
 import {
   areAllItemImagesUrlImported,
   extractHostname,
@@ -154,6 +158,20 @@ describe('urlImport utils', () => {
       expect(en.business.urlImport.errors[code]).toBeTruthy();
       expect(fr.business.urlImport.errors[code]).toBeTruthy();
       expect(fr.business.urlImport.errors[code]).not.toContain("'");
+    }
+  });
+  it('supports selecting all 40 products imported from a URL', () => {
+    expect(MAX_URL_IMPORT_PRODUCTS).toBe(40);
+    const candidates = Array.from({ length: 40 }, (_, i) =>
+      makeCandidate({ candidateId: 'cand-' + i })
+    );
+    const ids = candidates.map((c) => c.candidateId);
+    expect(getDefaultSelectedCandidateIds(candidates)).toEqual(ids);
+    expect(toggleSelectAllCandidates(candidates, [])).toEqual(ids);
+    for (const language of ['en', 'fr']) {
+      const locale = readJson('i18n/locales/' + language + '.json') as { business: { urlImport: { paste: { capTitle: string }; select: { truncatedNotice: string } } } };
+      expect(locale.business.urlImport.paste.capTitle).toContain('{{max}}');
+      expect(locale.business.urlImport.select.truncatedNotice).toContain('{{max}}');
     }
   });
 });

@@ -206,7 +206,7 @@ const sampleSession: UrlImportSession = {
   stage: 'ready',
   errorCode: null,
   errorMessage: null,
-  maxProducts: 20,
+  maxProducts: 40,
   totalFoundBeforeCap: 25,
   removedIntraPageDuplicates: 2,
   truncatedByCap: true,
