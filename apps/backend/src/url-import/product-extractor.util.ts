@@ -1,9 +1,16 @@
 import * as cheerio from 'cheerio';
+import { URL_IMPORT_SHOPIFY_FETCH_LIMIT } from './url-import.constants';
 import { normalizeWeightUnit } from '../common/weight-units';
 import type {
   ExtractedRawProduct,
   UrlImportProductAttributes,
 } from './url-import.types';
+
+export function isShopifyPage(html: string): boolean {
+  return /cdn\.shopify\.com|Shopify\.(?:shop|theme|currency)\b|shopify-section/.test(
+    html
+  );
+}
 
 function resolveAbsoluteUrl(
   raw: string | undefined | null,
@@ -211,7 +218,7 @@ export function getShopifyJsonUrl(pageUrl: string): string | null {
         u.origin +
         '/collections/' +
         encodeURIComponent(collectionMatch[1]) +
-        '/products.json?limit=25'
+        '/products.json?limit=' + URL_IMPORT_SHOPIFY_FETCH_LIMIT
       );
     }
     return null;
@@ -455,11 +462,7 @@ function extractShopifyCards(
   baseUrl: string,
   currency: string | null
 ): ExtractedRawProduct[] {
-  if (
-    !/cdn\.shopify\.com|Shopify\.(?:shop|theme|currency)\b|shopify-section/.test(
-      html
-    )
-  ) {
+  if (!isShopifyPage(html)) {
     return [];
   }
   let page: URL;
@@ -787,10 +790,48 @@ export function extractStructuredProductsFromHtml(
     }
   }
 
+  // Prefer one image per product or element so responsive variants do not fill
+  // the sample before later products are reached.
+  const representativeImages = new Set<string>();
+  for (const product of products) {
+    if (representativeImages.size >= 80) break;
+    if (product.imageUrl) representativeImages.add(product.imageUrl);
+  }
+  $('img').each((_i, el) => {
+    const image = $(el);
+    const candidates = [
+      image.attr('data-src'),
+      image.attr('data-lazy-src'),
+      image.attr('data-original'),
+      image.attr('src'),
+      (image.attr('srcset') || image.attr('data-srcset') || '')
+        .trim()
+        .split(',')[0]
+        .trim()
+        .split(/\s+/)[0],
+    ];
+    for (const candidate of candidates) {
+      const resolved = candidate ? resolveAbsoluteUrl(candidate, baseUrl) : null;
+      if (resolved && pageImageUrls.has(resolved)) {
+        representativeImages.add(resolved);
+        break;
+      }
+    }
+  });
+
   $('script, style, noscript, svg, iframe, template, nav, footer').remove();
   const title = cleanText($('title').text(), 200);
-  const bodyText = cleanText($('body').text(), 12_000);
-  const sampleImages = Array.from(pageImageUrls).slice(0, 40);
+  const bodyText = cleanText($('body').text(), 24_000);
+  const sampleImages: string[] = [];
+  let sampleImagesLength = 0;
+  // Keep whole URLs and reserve room for the page text.
+  for (const image of [...representativeImages, ...pageImageUrls]) {
+    if (sampleImages.length >= 80) break;
+    if (sampleImages.includes(image)) continue;
+    if (sampleImagesLength + image.length + 1 > 15_000) continue;
+    sampleImages.push(image);
+    sampleImagesLength += image.length + 1;
+  }
 
   const digestParts = [
     'PAGE_URL: ' + baseUrl,
@@ -804,6 +845,6 @@ export function extractStructuredProductsFromHtml(
     products,
     pageImageUrls,
     detectedPageCurrency,
-    strippedDigest: digestParts.join('\n\n').slice(0, 18_000),
+    strippedDigest: digestParts.join('\n\n').slice(0, 40_000),
   };
 }

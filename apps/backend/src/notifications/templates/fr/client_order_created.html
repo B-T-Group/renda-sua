@@ -1,126 +1,47 @@
 <!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Commande passée - Rendasua</title>
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-      }
-      .header {
-        background: #2c3e50;
-        color: white;
-        padding: 20px;
-        text-align: center;
-        border-radius: 8px 8px 0 0;
-      }
-      .content {
-        background: #f8f9fa;
-        padding: 30px;
-        border-radius: 0 0 8px 8px;
-      }
-      .order-details {
-        background: white;
-        padding: 20px;
-        border-radius: 8px;
-        margin: 20px 0;
-      }
-      .item-row {
-        display: flex;
-        justify-content: space-between;
-        padding: 10px 0;
-        border-bottom: 1px solid #eee;
-      }
-      .total-row {
-        font-weight: bold;
-        font-size: 1.1em;
-        padding: 15px 0;
-        border-top: 2px solid #2c3e50;
-      }
-      .status-badge {
-        background: #3498db;
-        color: white;
-        padding: 5px 15px;
-        border-radius: 20px;
-        font-size: 0.9em;
-      }
-      .footer {
-        text-align: center;
-        margin-top: 30px;
-        color: #666;
-        font-size: 0.9em;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header">
-      <h1>🛒 Commande passée avec succès !</h1>
-      <p>Merci d'avoir choisi Rendasua</p>
-    </div>
-
-    <div class="content">
-      <h2>Bonjour {{{recipientName}}},</h2>
-
-      <p>
-        Excellente nouvelle ! Votre commande a été passée avec succès et est en
-        cours de traitement.
-      </p>
-
-      <div class="order-details">
-        <h3>Détails de la Commande</h3>
-        <p><strong>Numéro de Commande :</strong> {{{orderNumber}}}</p>
-        <p>
-          <strong>Statut :</strong>
-          <span class="status-badge">{{{orderStatus}}}</span>
-        </p>
-        <p><strong>Entreprise :</strong> {{{businessName}}}</p>
-        {{{BUSINESS_LOCATION_SECTION_HTML}}}
-        <p><strong>Adresse de Livraison :</strong> {{{deliveryAddress}}}</p>
-        {{{ESTIMATED_DELIVERY_SECTION_HTML}}} {{{SPECIAL_INSTRUCTIONS_SECTION_HTML}}}
-      </div>
-
-      <div class="order-details">
-        <h3>Articles de la Commande</h3>
-        {{{ORDER_ITEMS_HTML}}}
-
-        <div class="item-row">
-          <span>Sous-total</span>
-          <span>{{{currency}}} {{{subtotal}}}</span>
-        </div>
-        <div class="item-row">
-          <span>Frais de Livraison</span>
-          <span>{{{currency}}} {{{deliveryFee}}}</span>
-        </div>
-        {{{SERVICE_FEE_ROW_HTML}}}
-        <div class="item-row">
-          <span>Taxe</span>
-          <span>{{{currency}}} {{{taxAmount}}}</span>
-        </div>
-        <div class="total-row">
-          <span>Total</span>
-          <span>{{{currency}}} {{{totalAmount}}}</span>
-        </div>
-      </div>
-
-      <p>
-        Nous vous tiendrons informé du statut de votre commande. Vous pouvez suivre
-        votre commande dans l'application Rendasua.
-      </p>
-
-      <p>Si vous avez des questions, n'hésitez pas à nous contacter.</p>
-
-      <p>Meilleures salutations,<br />L'Équipe Rendasua</p>
-    </div>
-
-    <div class="footer">
-      <p>&copy; {{{currentYear}}} Rendasua. Tous droits réservés.</p>
-      <p>Ceci est un message automatisé. Veuillez ne pas répondre à cet e-mail.</p>
-    </div>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commande passée — Rendasua</title>
+  <style>.item-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#0F172A;}</style>
+</head>
+<body style="margin:0;padding:0;background-color:#FAF9F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FAF9F7" style="background-color:#FAF9F7;width:100%;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+          <tr>
+            <td style="height:4px;background-color:#0A4FB5;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td bgcolor="#0B2E6F" style="background-color:#0B2E6F;padding:28px 28px 24px 28px;">
+              <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#F5B91E;">Confirmation de commande</p>
+              <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:700;color:#FFFFFF;">Commande passée avec succès</h1>
+              <p style="margin:8px 0 0 0;font-size:15px;line-height:1.5;color:#DBEAFE;">Merci pour votre commande sur Rendasua</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.6;color:#0F172A;">
+              <p style="margin:0 0 14px 0;">Bonjour {{{recipientName}}},</p><p style="margin:0 0 14px 0;">Votre commande a bien été enregistrée et transmise à <strong>{{{businessName}}}</strong>.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;"><tr><td style="padding:18px 20px;"><p style="margin:0 0 10px 0;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#0A4FB5;">Détails de la commande</p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Numéro de commande&nbsp;:</strong> #{{{orderNumber}}}</p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Statut&nbsp;:</strong> <span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#EFF6FF;color:#0A4FB5;font-size:13px;font-weight:600;">{{{orderStatus}}}</span></p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Commerce&nbsp;:</strong> {{{businessName}}}</p>{{{BUSINESS_LOCATION_SECTION_HTML}}}<p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Adresse de livraison&nbsp;:</strong> {{{deliveryAddress}}}</p>{{{ESTIMATED_DELIVERY_SECTION_HTML}}}{{{SPECIAL_INSTRUCTIONS_SECTION_HTML}}}</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;"><tr><td style="padding:18px 20px;"><p style="margin:0 0 10px 0;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#0A4FB5;">Articles de la commande</p><div>{{{ORDER_ITEMS_HTML}}}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#64748B;">Sous-total</td><td align="right" style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#0F172A;white-space:nowrap;">{{{currency}}} {{{subtotal}}}</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#64748B;">Frais de livraison</td><td align="right" style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#0F172A;white-space:nowrap;">{{{currency}}} {{{deliveryFee}}}</td></tr></table>{{{SERVICE_FEE_ROW_HTML}}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#64748B;">Taxes</td><td align="right" style="padding:8px 0;border-bottom:1px solid #E2E8F0;font-size:14px;color:#0F172A;white-space:nowrap;">{{{currency}}} {{{taxAmount}}}</td></tr></table><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;"><tr><td style="padding:12px 0 0 0;font-size:16px;font-weight:700;color:#0B2E6F;">Total</td><td align="right" style="padding:12px 0 0 0;font-size:16px;font-weight:700;color:#0B2E6F;white-space:nowrap;">{{{currency}}} {{{totalAmount}}}</td></tr></table></td></tr></table><p style="margin:14px 0 0 0;color:#64748B;font-size:14px;">Nous vous tiendrons informé à chaque étape. Vous pouvez suivre votre commande à tout moment sur Rendasua.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+                <tr>
+                  <td align="center" bgcolor="#0B7A3B" style="border-radius:8px;background-color:#0B7A3B;">
+                    <a href="{{{actionUrl}}}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">Suivre ma commande</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:24px 0 0 0;font-size:14px;line-height:1.5;color:#64748B;">Cordialement,<br />L’équipe Rendasua</p>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:18px 28px;border-top:1px solid #E2E8F0;text-align:center;font-size:12px;line-height:1.5;color:#64748B;">
+              &copy; {{{currentYear}}} Rendasua. Tous droits réservés. Ce message est automatique, merci de ne pas y répondre.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
 </html>

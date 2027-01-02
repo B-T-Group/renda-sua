@@ -419,7 +419,7 @@ export function UrlImportPasteStep({
           </View>
         </View>
 
-        {/* Up to 20 products banner */}
+        {/* Up to 40 products banner */}
         <View
           style={[
             styles.infoBanner,

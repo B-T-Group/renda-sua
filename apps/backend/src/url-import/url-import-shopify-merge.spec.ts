@@ -14,7 +14,7 @@ import type { UrlImportSession } from './url-import.types';
 
 const COLLECTION_URL = 'https://store.example.com/collections/summer';
 const SHOPIFY_JSON_URL =
-  'https://store.example.com/collections/summer/products.json?limit=25';
+  'https://store.example.com/collections/summer/products.json?limit=50';
 const EMPTY_HTML = '<html><body>Summer collection</body></html>';
 const TWO_PRODUCT_HTML = `<html><head>
 <script type="application/ld+json">
@@ -182,5 +182,134 @@ describe('UrlImportService Shopify JSON merge', () => {
     expect(mockSafeUrlFetch).toHaveBeenCalledTimes(1);
     expect(mockSafeUrlFetch.mock.calls[0][0]).toBe(COLLECTION_URL);
     expect(scan.candidates.map((c) => c.name).sort()).toEqual(['HTML Pants', 'HTML Shirt']);
+  });
+  function shopifyItems(count: number) {
+    return Array.from({ length: count }, (_, i) => ({
+      title: 'Catalog item Article' + String.fromCharCode(65 + Math.floor(i / 26)) + String.fromCharCode(65 + (i % 26)) + 'zz',
+      handle: 'catalog-' + i,
+      vendor: 'Maison Sol',
+      product_type: 'Shirts',
+      body_html: 'Cotton shirt ' + i,
+      variants: [{ sku: 'SKU-' + i, price: '45.00' }],
+      images: [{ src: 'https://cdn.shopify.com/catalog-' + i + '.jpg' }],
+    }));
+  }
+
+  function shopifyHtml(count: number) {
+    const items = shopifyItems(count).reverse().map((p) => ({
+      '@type': 'Product',
+      name: p.title,
+      url: 'https://store.example.com/products/' + p.handle,
+      offers: { '@type': 'Offer', price: '45.00', priceCurrency: 'USD' },
+    }));
+    return (
+      '<html><body><script>window.Shopify.shop = "store";</script>' +
+      '<script type="application/ld+json">' +
+      JSON.stringify(items) +
+      '</script></body></html>'
+    );
+  }
+
+  it('supplements a short Shopify collection up to 40 products while preserving page order', async () => {
+    const h = harness();
+    mockSafeUrlFetch.mockImplementation(async (url: string) => {
+      if (url === SHOPIFY_JSON_URL) {
+        return {
+          ...htmlPage(url, JSON.stringify({ products: shopifyItems(50) })),
+          contentType: 'application/json',
+        };
+      }
+      return htmlPage(url, shopifyHtml(12));
+    });
+    const scan = session(COLLECTION_URL);
+    await h.service.runScan(scan);
+    expect(mockSafeUrlFetch).toHaveBeenCalledTimes(2);
+    expect(scan.status).toBe('ready');
+    expect(scan.candidates).toHaveLength(40);
+    expect(scan.candidates[0]).toMatchObject({
+      name: shopifyItems(12)[11].title,
+      description: 'Cotton shirt 11',
+      variantCount: 1,
+      sourceImageUrl: 'https://cdn.shopify.com/catalog-11.jpg',
+    });
+    expect(new Set(scan.candidates.map((c) => c.name)).size).toBe(40);
+    expect(scan.candidates.every((c) => c.variantCount === 1)).toBe(true);
+    expect(scan.truncatedByCap).toBe(true);
+  });
+
+  it('does not fetch extra Shopify JSON when the page already has 40 products or is a later page', async () => {
+    for (const [url, count] of [
+      [COLLECTION_URL, 45],
+      [COLLECTION_URL + '?page=2', 12],
+    ] as const) {
+      mockSafeUrlFetch.mockReset();
+      mockSafeUrlFetch.mockImplementation(async (u: string) =>
+        htmlPage(u, shopifyHtml(count))
+      );
+      const h = harness();
+      const scan = session(url);
+      await h.service.runScan(scan);
+      expect(mockSafeUrlFetch).toHaveBeenCalledTimes(1);
+      expect(scan.candidates).toHaveLength(Math.min(count, 40));
+    }
+  });
+
+  it('keeps Shopify HTML products if the supplementary JSON request fails', async () => {
+    const h = harness();
+    mockSafeUrlFetch.mockImplementation(async (url: string) => {
+      if (url === SHOPIFY_JSON_URL) throw new Error('unavailable');
+      return htmlPage(url, shopifyHtml(12));
+    });
+    const scan = session(COLLECTION_URL);
+    await h.service.runScan(scan);
+    expect(scan.status).toBe('ready');
+    expect(scan.candidates).toHaveLength(12);
+  });
+
+  it('extracts 40 unstructured products with AI and recovers complete products after truncation', async () => {
+    const h = harness();
+    (h.service as any).extractOrNormalizeWithAi.mockRestore();
+    const complete = (h.service as any).bedrockLunaService.complete as jest.Mock;
+    const products = shopifyItems(45).map((p) => ({
+      name: p.title,
+      price: 45,
+      currency: 'USD',
+      description: 'Cotton shirt.',
+      category_hint: 'Shirts',
+    }));
+    mockSafeUrlFetch.mockImplementation(async (url: string) =>
+      htmlPage(url, '<html><body>Catalog products</body></html>')
+    );
+    complete.mockResolvedValueOnce({ text: JSON.stringify({ products }) });
+    const scan = session('https://store.example.com/catalog');
+    await h.service.runScan(scan);
+    expect(scan.candidates).toHaveLength(40);
+    const request = complete.mock.calls[0][0];
+    expect(request.maxTokens).toBe(8000);
+    expect(request.timeoutMs).toBe(50000);
+    expect(request.messages[0].content).toContain(
+      'Extract at most 40 unique products'
+    );
+
+    const truncated =
+      '{"products":[' +
+      JSON.stringify({
+        ...products[0],
+        description: 'Quoted "text", escaped \\ and braces } ] {',
+      }) +
+      ',' +
+      JSON.stringify(products[1]) +
+      ',{"name":"Unfinished';
+    complete.mockResolvedValueOnce({
+      text: truncated,
+      raw: { stopReason: 'max_tokens' },
+    });
+    const partial = session('https://store.example.com/catalog');
+    await h.service.runScan(partial);
+    expect(partial.status).toBe('ready');
+    expect(partial.candidates.map((c) => c.name)).toEqual([
+      products[0].name,
+      products[1].name,
+    ]);
   });
 });

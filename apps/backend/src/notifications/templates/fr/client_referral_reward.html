@@ -1,70 +1,46 @@
 <!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Votre récompense de parrainage - Rendasua</title>
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-      }
-      .header {
-        background: #2c3e50;
-        color: white;
-        padding: 20px;
-        text-align: center;
-        border-radius: 8px 8px 0 0;
-      }
-      .content {
-        background: #f8f9fa;
-        padding: 30px;
-        border-radius: 0 0 8px 8px;
-      }
-      .card {
-        background: white;
-        padding: 20px;
-        border-radius: 8px;
-        margin: 20px 0;
-      }
-      .code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-          "Liberation Mono", "Courier New", monospace;
-        font-size: 18px;
-        letter-spacing: 2px;
-        padding: 14px 16px;
-        background: #f1f3f5;
-        border: 1px dashed #adb5bd;
-        border-radius: 8px;
-        text-align: center;
-      }
-      .small {
-        color: #666;
-        font-size: 13px;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header">
-      <h1>Récompense de parrainage débloquée</h1>
-      <p>Merci d’avoir partagé Rendasua</p>
-    </div>
-    <div class="content">
-      <h2>Bonjour {{{recipientName}}},</h2>
-      <p>
-        Bonne nouvelle — votre code a été utilisé. Voici votre code de réduction
-        de <strong>{{{ownRewardPct}}}%</strong> pour votre prochaine commande :
-      </p>
-      <div class="card">
-        <div class="code">{{{discountCode}}}</div>
-        <p class="small">Ce code ne peut être utilisé qu’une seule fois.</p>
-      </div>
-      <p class="small">— L’équipe Rendasua</p>
-    </div>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Récompense de parrainage débloquée — Rendasua</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FAF9F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FAF9F7" style="background-color:#FAF9F7;width:100%;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+          <tr>
+            <td style="height:4px;background-color:#0A4FB5;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td bgcolor="#0B2E6F" style="background-color:#0B2E6F;padding:28px 28px 24px 28px;">
+              <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#F5B91E;">Récompense débloquée</p>
+              <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:700;color:#FFFFFF;">Votre récompense de parrainage est prête</h1>
+              <p style="margin:8px 0 0 0;font-size:15px;line-height:1.5;color:#DBEAFE;">Merci d’avoir partagé Rendasua</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.6;color:#0F172A;">
+              <p style="margin:0 0 14px 0;">Bonjour {{{recipientName}}},</p><p style="margin:0 0 14px 0;">Votre code de parrainage a été utilisé&nbsp;! Voici votre code de réduction de <strong>{{{ownRewardPct}}}&nbsp;%</strong> pour votre prochaine commande&nbsp;:</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;"><tr><td style="padding:18px 20px;"><p style="margin:0 0 10px 0;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#0A4FB5;">Votre code promo</p><p style="margin:4px 0;padding:12px 16px;background-color:#EFF6FF;border:1px dashed #0A4FB5;border-radius:8px;font-size:20px;font-weight:700;letter-spacing:0.08em;text-align:center;color:#0B2E6F;">{{{discountCode}}}</p><p style="margin:10px 0 0 0;font-size:13px;color:#64748B;">Valable pour une seule utilisation sur votre prochaine commande.</p></td></tr></table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+                <tr>
+                  <td align="center" bgcolor="#0B7A3B" style="border-radius:8px;background-color:#0B7A3B;">
+                    <a href="{{{actionUrl}}}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">Commander sur Rendasua</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:24px 0 0 0;font-size:14px;line-height:1.5;color:#64748B;">Cordialement,<br />L’équipe Rendasua</p>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:18px 28px;border-top:1px solid #E2E8F0;text-align:center;font-size:12px;line-height:1.5;color:#64748B;">
+              &copy; {{{currentYear}}} Rendasua. Tous droits réservés. Ce message est automatique, merci de ne pas y répondre.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
 </html>
-

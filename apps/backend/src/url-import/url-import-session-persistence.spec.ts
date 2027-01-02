@@ -326,9 +326,21 @@ describe('UrlImportSessionStore durable sessions', () => {
         })
       )
     ).rejects.toThrow('storage limit');
+    await store.saveSession(
+      session({
+        candidates: Array.from({ length: 40 }, (_, i) =>
+          candidate({
+            candidateId: 'cand-' + i,
+            description: 'd'.repeat(1500),
+          })
+        ),
+      })
+    );
+    expect((await store.getSession(SESSION_ID))?.candidates).toHaveLength(40);
+    await store.saveSession(session({ candidates: [candidate({ name: 'Cream' })] }));
     await expect(
       store.saveSession(
-        session({ candidates: Array.from({ length: 21 }, () => candidate()) })
+        session({ candidates: Array.from({ length: 41 }, () => candidate()) })
       )
     ).rejects.toThrow('storage limit');
     expect((await store.getSession(SESSION_ID))?.candidates[0].name).toBe(

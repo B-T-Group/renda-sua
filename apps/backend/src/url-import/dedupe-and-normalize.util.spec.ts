@@ -5,14 +5,13 @@ import {
   mapCategoryHint,
   resolveCurrencyAndPrice,
 } from './dedupe-and-normalize.util';
-import { MAX_URL_IMPORT_PRODUCTS } from './url-import.constants';
 import type { ExtractedRawProduct } from './url-import.types';
 
 describe('dedupe-and-normalize.util', () => {
-  it('deduplicates repeated products and variants BEFORE applying the 20-product cap', () => {
+  it('deduplicates repeated products and variants BEFORE applying the 40-product cap', () => {
     const raw: ExtractedRawProduct[] = [];
-    // 25 unique products, plus 3 intra-page duplicates/variants
-    for (let i = 1; i <= 25; i++) {
+    // 45 unique products, plus 3 intra-page duplicates/variants
+    for (let i = 1; i <= 45; i++) {
       raw.push({
         name: 'Product Item ' + i,
         productUrl: 'https://shop.example.com/products/item-' + i,
@@ -36,8 +35,8 @@ describe('dedupe-and-normalize.util', () => {
     });
 
     const res = deduplicateIntraPageProducts(raw, 'https://shop.example.com/collections/all');
-    expect(res.products).toHaveLength(MAX_URL_IMPORT_PRODUCTS);
-    expect(res.totalFoundBeforeCap).toBe(25);
+    expect(res.products).toHaveLength(40);
+    expect(res.totalFoundBeforeCap).toBe(45);
     expect(res.removedIntraPageDuplicates).toBe(3);
     expect(res.truncatedByCap).toBe(true);
     expect(res.products[1].variantCount).toBe(3);

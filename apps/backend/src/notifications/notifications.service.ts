@@ -29,6 +29,7 @@ import {
   isExpiredExpoPushError,
   isExpiredWebPushError,
 } from './stale-push-subscription.util';
+import { renderBrandedEmailHtml } from './email-layout.util';
 import {
   buildProximityVariables,
   buildResendTemplateVariables,
@@ -2945,6 +2946,7 @@ export class NotificationsService {
           ),
           variables: buildResendTemplateVariables(data, 'client', clientLocale, {
             clientPaidTotals: true,
+            actionUrl: this.appWebUrl('/orders/' + data.orderId),
           }),
         });
       } catch (error: unknown) {
@@ -2966,7 +2968,10 @@ export class NotificationsService {
           variables: buildResendTemplateVariables(
             data,
             'business',
-            businessLocale
+            businessLocale,
+            {
+              actionUrl: this.appWebUrl('/orders/' + data.orderId),
+            }
           ),
         });
       } catch (error: unknown) {
@@ -3517,6 +3522,8 @@ export class NotificationsService {
         recipientName: name,
         discountCode: payload.discountCode,
         ownRewardPct: 5,
+        actionUrl: this.appWebUrl('/accounts'),
+        currentYear: new Date().getFullYear(),
       },
     });
   }
@@ -3764,7 +3771,11 @@ export class NotificationsService {
             'business_rental_period_ended',
             businessLocale
           ),
-          variables: vars,
+          variables: {
+            ...vars,
+            actionUrl: this.appWebUrl('/business/rentals/requests'),
+            currentYear: new Date().getFullYear(),
+          },
         });
         await this.sendEmail({
           to: cu.email,
@@ -3772,7 +3783,11 @@ export class NotificationsService {
             'client_rental_period_ended',
             clientLocale
           ),
-          variables: vars,
+          variables: {
+            ...vars,
+            actionUrl: this.appWebUrl('/rentals/bookings/' + payload.bookingId),
+            currentYear: new Date().getFullYear(),
+          },
         });
       } else {
         this.logger.warn('Rental period ended email skipped: missing email');
@@ -3845,6 +3860,8 @@ export class NotificationsService {
         variables: {
           listingId: payload.listingId,
           rentalItemName: payload.rentalItemName,
+          actionUrl: this.appWebUrl('/business/rentals/catalog'),
+          currentYear: new Date().getFullYear(),
         },
       });
     } catch (error: any) {
@@ -3876,6 +3893,8 @@ export class NotificationsService {
           listingId: payload.listingId,
           rentalItemName: payload.rentalItemName,
           rejectionReason: payload.rejectionReason,
+          actionUrl: this.appWebUrl('/business/rentals/catalog'),
+          currentYear: new Date().getFullYear(),
         },
       });
     } catch (error: any) {
@@ -3907,6 +3926,8 @@ export class NotificationsService {
           listingId: payload.listingId,
           rentalItemName: payload.rentalItemName,
           proposalSummary: payload.proposalSummary,
+          actionUrl: this.appWebUrl('/business/rentals/catalog'),
+          currentYear: new Date().getFullYear(),
         },
       });
     } catch (error: any) {
@@ -3937,6 +3958,8 @@ export class NotificationsService {
         variables: {
           itemId: payload.itemId,
           itemName: payload.itemName,
+          actionUrl: this.appWebUrl('/business/items'),
+          currentYear: new Date().getFullYear(),
         },
       });
     } catch (error: any) {
@@ -4005,7 +4028,11 @@ export class NotificationsService {
       await this.sendEmail({
         to: u.email,
         templateKey: this.mapKeyForLanguage(params.emailTemplateKey, normalizeLanguage(u.preferred_language)),
-        variables: params.emailVariables,
+        variables: {
+          ...params.emailVariables,
+          actionUrl: this.appWebUrl(params.path || '/business/items'),
+          currentYear: new Date().getFullYear(),
+        },
       });
     } catch (error: any) {
       this.logger.warn(`sendItemAppealNotice email failed: ${error?.message ?? error}`);
@@ -4034,6 +4061,8 @@ export class NotificationsService {
           itemId: payload.itemId,
           itemName: payload.itemName,
           rejectionReason: payload.rejectionReason,
+          actionUrl: this.appWebUrl('/business/items'),
+          currentYear: new Date().getFullYear(),
         },
       });
     } catch (error: any) {
@@ -4065,6 +4094,8 @@ export class NotificationsService {
           itemId: payload.itemId,
           itemName: payload.itemName,
           proposalSummary: payload.proposalSummary,
+          actionUrl: this.appWebUrl('/business/review/' + payload.itemId),
+          currentYear: new Date().getFullYear(),
         },
       });
     } catch (error: any) {
@@ -4095,6 +4126,8 @@ export class NotificationsService {
             requestedStartAt: payload.requestedStartAt,
             requestedEndAt: payload.requestedEndAt,
             clientName: payload.clientName,
+            actionUrl: this.appWebUrl('/business/rentals/requests'),
+            currentYear: new Date().getFullYear(),
           },
         });
       } else {
@@ -4472,6 +4505,8 @@ export class NotificationsService {
             contractExpiresAt: payload.contractExpiresAt,
             requestedStartAt: payload.requestedStartAt,
             requestedEndAt: payload.requestedEndAt,
+            actionUrl: this.appWebUrl('/rentals/requests'),
+            currentYear: new Date().getFullYear(),
           },
         });
       } else {
@@ -4679,6 +4714,8 @@ export class NotificationsService {
             rentalItemName: payload.rentalItemName,
             businessName: payload.businessName,
             reasonHtml,
+            actionUrl: this.appWebUrl('/rentals'),
+            currentYear: new Date().getFullYear(),
           },
         });
       } else {
@@ -4823,7 +4860,12 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: email,
       subject: msg.title,
-      html: `<p>${escapeHtmlForEmail(msg.body)}</p>`,
+      html: renderBrandedEmailHtml({
+        title: msg.title,
+        bodyHtml: `<p style="margin:0;">${escapeHtmlForEmail(msg.body)}</p>`,
+        ctaLabel: 'Open rentals',
+        ctaUrl: this.appWebUrl('/rentals'),
+      }),
     });
   }
 
@@ -4890,7 +4932,13 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: adminTo,
       subject: msg.title,
-      html: `<p>${escapeHtmlForEmail(msg.body)}</p><p>Review it at /admin/rental-inspections.</p>`,
+      html: renderBrandedEmailHtml({
+        eyebrow: 'Admin rental alert',
+        title: msg.title,
+        bodyHtml: `<p style="margin:0;">${escapeHtmlForEmail(msg.body)}</p>`,
+        ctaLabel: 'Open rental inspections',
+        ctaUrl: this.appWebUrl('/admin/rental-inspections'),
+      }),
     });
   }
 
@@ -4933,7 +4981,13 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: adminTo,
       subject: msg.title,
-      html: `<p>${escapeHtmlForEmail(msg.body)}</p><p>Review it at /admin/rental-inspections.</p>`,
+      html: renderBrandedEmailHtml({
+        eyebrow: 'Admin rental alert',
+        title: msg.title,
+        bodyHtml: `<p style="margin:0;">${escapeHtmlForEmail(msg.body)}</p>`,
+        ctaLabel: 'Open rental inspections',
+        ctaUrl: this.appWebUrl('/admin/rental-inspections'),
+      }),
     });
   }
 
@@ -5333,7 +5387,13 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: adminTo,
       subject: msg.title,
-      html: `<p>${escapeHtmlForEmail(msg.body)}</p>`,
+      html: renderBrandedEmailHtml({
+        eyebrow: 'Admin rental alert',
+        title: msg.title,
+        bodyHtml: `<p style="margin:0;">${escapeHtmlForEmail(msg.body)}</p>`,
+        ctaLabel: 'Open rental inspections',
+        ctaUrl: this.appWebUrl('/admin/rental-inspections'),
+      }),
     });
   }
 
@@ -5645,7 +5705,13 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com',
       subject: msg.title,
-      html: `<p>${escapeHtmlForEmail(msg.body)}</p>`,
+      html: renderBrandedEmailHtml({
+        eyebrow: 'Admin rental alert',
+        title: msg.title,
+        bodyHtml: `<p style="margin:0;">${escapeHtmlForEmail(msg.body)}</p>`,
+        ctaLabel: 'Open rental inspections',
+        ctaUrl: this.appWebUrl('/admin/rental-inspections'),
+      }),
     });
   }
 
@@ -5693,7 +5759,11 @@ export class NotificationsService {
             'client_rental_ending_soon',
             normalizeLanguage(cu.preferred_language)
           ),
-          variables: vars,
+          variables: {
+            ...vars,
+            actionUrl: this.appWebUrl('/rentals/bookings/' + payload.bookingId),
+            currentYear: new Date().getFullYear(),
+          },
         });
       }
       if (bu?.email) {
@@ -5703,7 +5773,11 @@ export class NotificationsService {
             'business_rental_ending_soon',
             normalizeLanguage(bu.preferred_language)
           ),
-          variables: vars,
+          variables: {
+            ...vars,
+            actionUrl: this.appWebUrl('/business/rentals/requests'),
+            currentYear: new Date().getFullYear(),
+          },
         });
       }
       await this.sendRentalEndingSoonPush(
@@ -5991,7 +6065,10 @@ export class NotificationsService {
               data,
               recipient.type,
               locale,
-              { orderItemsVariant: itemsVariant }
+              {
+                orderItemsVariant: itemsVariant,
+                actionUrl: this.appWebUrl('/orders/' + data.orderId),
+              }
             ),
           });
         } catch (error: unknown) {
@@ -7740,17 +7817,22 @@ export class NotificationsService {
       this.logger.warn('Skipping merchant agreement email — Resend or recipient missing');
       return;
     }
+    const safeSigner = escapeHtmlForEmail(params.signerLegalName);
+    const safeBiz = escapeHtmlForEmail(params.businessName);
+    const safeVer = escapeHtmlForEmail(params.agreementVersion);
     const copyLine =
       params.pdfGenerated === false
-        ? '<p>Your acceptance is recorded. A signed PDF copy will appear in your document library once it is ready.</p>'
-        : '<p>A signed copy has been saved to your document library on Rendasua.</p>';
-    const html = `
-      <p>Hello ${params.signerLegalName},</p>
-      <p>Thank you for accepting the Rendasua Merchant Partnership Agreement (version ${params.agreementVersion}) on behalf of <strong>${params.businessName}</strong>.</p>
-      ${copyLine}
-      <p>Next step: upload a government-issued ID in the Documents section so we can verify your account.</p>
-      <p>— Rendasua</p>
-    `;
+        ? '<p style="margin:0 0 12px 0;">Your acceptance is recorded. A signed PDF copy will appear in your document library once it is ready.</p>'
+        : '<p style="margin:0 0 12px 0;">A signed copy has been saved to your document library on Rendasua.</p>';
+    const html = renderBrandedEmailHtml({
+      locale: 'en',
+      eyebrow: 'Merchant agreement',
+      title: 'Merchant agreement accepted',
+      subtitle: params.businessName,
+      bodyHtml: `<p style="margin:0 0 12px 0;">Hello ${safeSigner},</p><p style="margin:0 0 12px 0;">Thank you for accepting the Rendasua Merchant Partnership Agreement (version ${safeVer}) on behalf of <strong>${safeBiz}</strong>.</p>${copyLine}<p style="margin:0;color:#64748B;font-size:14px;">Next step: upload a government-issued ID in Documents so we can verify your account.</p>`,
+      ctaLabel: 'Open merchant agreement',
+      ctaUrl: this.appWebUrl('/business/merchant-agreement'),
+    });
     try {
       const { error } = await this.resendClient.emails.send({
         from: this.fromEmail,
@@ -7773,11 +7855,15 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: params.to,
       subject: `Your store is now accepting orders — ${params.businessName}`,
-      html: `
-        <p>Great news! <strong>${params.businessName}</strong> is now active on Rendasua.</p>
-        <p>Customers can browse your products and place orders. Sign in to your dashboard to manage incoming orders.</p>
-        <p>— Rendasua</p>
-      `,
+      html: renderBrandedEmailHtml({
+        locale: 'en',
+        eyebrow: 'Store active',
+        title: 'Your store is now accepting orders',
+        subtitle: params.businessName,
+        bodyHtml: `<p style="margin:0 0 12px 0;">Great news! <strong>${escapeHtmlForEmail(params.businessName)}</strong> is now active on Rendasua.</p><p style="margin:0;">Customers can browse your products and place orders. Open your dashboard to manage incoming orders.</p>`,
+        ctaLabel: 'Open business dashboard',
+        ctaUrl: this.appWebUrl('/business/dashboard'),
+      }),
     });
   }
 
@@ -7788,11 +7874,15 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: params.to,
       subject: `Verified badge under review — ${params.businessName}`,
-      html: `
-        <p>We are reviewing identification for <strong>${params.businessName}</strong>.</p>
-        <p>Your store can already accept orders. Once approved, a Verified badge will appear on your storefront to help customers trust your business.</p>
-        <p>— Rendasua</p>
-      `,
+      html: renderBrandedEmailHtml({
+        locale: 'en',
+        eyebrow: 'Verification update',
+        title: 'Verified badge under review',
+        subtitle: params.businessName,
+        bodyHtml: `<p style="margin:0 0 12px 0;">We are reviewing identification for <strong>${escapeHtmlForEmail(params.businessName)}</strong>.</p><p style="margin:0;">Your store can already accept orders. Once approved, a Verified badge will appear on your storefront.</p>`,
+        ctaLabel: 'Open business dashboard',
+        ctaUrl: this.appWebUrl('/business/dashboard'),
+      }),
     });
   }
 
@@ -7802,17 +7892,21 @@ export class NotificationsService {
     reason?: string | null;
   }): Promise<void> {
     const reasonLine = params.reason?.trim()
-      ? `<p>Reason: ${params.reason.trim()}</p>`
+      ? `<p style="margin:0 0 12px 0;padding:12px 14px;background-color:#FEF2F2;border-left:4px solid #DC2626;border-radius:6px;color:#991B1B;font-size:14px;"><strong>Reason:</strong> ${escapeHtmlForEmail(params.reason.trim())}</p>`
       : '';
     await this.sendSimpleLifecycleEmail({
       to: params.to,
       subject: `Verified badge needs attention — ${params.businessName}`,
-      html: `
-        <p>We could not approve identification for <strong>${params.businessName}</strong>.</p>
-        ${reasonLine}
-        <p>Your store can still accept orders. Sign in and upload a clearer ID that matches your profile name to earn the Verified badge.</p>
-        <p>— Rendasua</p>
-      `,
+      html: renderBrandedEmailHtml({
+        locale: 'en',
+        eyebrow: 'Verification update',
+        title: 'Verified badge needs attention',
+        subtitle: params.businessName,
+        accentColor: '#DC2626',
+        bodyHtml: `<p style="margin:0 0 12px 0;">We could not approve identification for <strong>${escapeHtmlForEmail(params.businessName)}</strong>.</p>${reasonLine}<p style="margin:0;">Your store can still accept orders. Upload a clearer ID that matches your profile name to earn the Verified badge.</p>`,
+        ctaLabel: 'Upload ID document',
+        ctaUrl: this.appWebUrl('/documents'),
+      }),
     });
   }
 
@@ -7825,10 +7919,15 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: adminTo,
       subject: `Merchant awaiting verified-badge review — ${params.businessName}`,
-      html: `
-        <p>Business <strong>${params.businessName}</strong> (${params.businessId}) needs identity review for the Verified badge.</p>
-        <p>Check the admin businesses panel to approve or reject.</p>
-      `,
+      html: renderBrandedEmailHtml({
+        locale: 'en',
+        eyebrow: 'Admin review',
+        title: 'Merchant awaiting Verified badge review',
+        subtitle: params.businessName,
+        bodyHtml: `<p style="margin:0;">Business <strong>${escapeHtmlForEmail(params.businessName)}</strong> needs identity review for the Verified badge.</p>`,
+        ctaLabel: 'Open Admin Businesses',
+        ctaUrl: this.appWebUrl('/admin/businesses'),
+      }),
     });
   }
 
@@ -7841,26 +7940,14 @@ export class NotificationsService {
     await this.sendSimpleLifecycleEmail({
       to: adminTo,
       subject: 'Merchant declined partnership agreement',
-      html: `
-        <p>Business <strong>${params.businessId}</strong> declined the merchant agreement.</p>
-        <p>Signer: ${params.signerEmail}</p>
-      `,
-    });
-  }
-
-  async sendAdminContractProcessingFailedEmail(params: {
-    businessId: string;
-    reason: string;
-  }): Promise<void> {
-    const adminTo =
-      process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
-    await this.sendSimpleLifecycleEmail({
-      to: adminTo,
-      subject: 'Merchant contract processing failed',
-      html: `
-        <p>Contract processing failed for business <strong>${params.businessId}</strong>.</p>
-        <p>Reason: ${params.reason}</p>
-      `,
+      html: renderBrandedEmailHtml({
+        locale: 'en',
+        eyebrow: 'Admin alert',
+        title: 'Merchant declined partnership agreement',
+        bodyHtml: `<p style="margin:0 0 10px 0;">A merchant declined the partnership agreement.</p><p style="margin:0;"><strong>Signer:</strong> ${escapeHtmlForEmail(params.signerEmail)}</p>`,
+        ctaLabel: 'Open Admin Businesses',
+        ctaUrl: this.appWebUrl('/admin/businesses'),
+      }),
     });
   }
 
@@ -7941,12 +8028,15 @@ export class NotificationsService {
         : null;
       const personaLabel = params.persona === 'agent' ? 'Agent' : 'Business';
       const subject = `ID document needs review — ${displayName}`;
-      const html = `
-        <p>${personaLabel} <strong>${safeName}</strong> uploaded a <strong>${safeDoc}</strong> that needs manual verification.</p>
-        ${safeReason ? `<p><strong>AI outcome:</strong> ${safeReason}</p>` : ''}
-        <p>Review it in the admin panel (<code>${escapeHtmlForEmail(adminUrl)}</code>).</p>
-        <p>Upload id: ${escapeHtmlForEmail(params.uploadId)}</p>
-      `;
+      const html = renderBrandedEmailHtml({
+        locale: 'en',
+        eyebrow: 'Admin verification',
+        title: 'ID document needs review',
+        subtitle: displayName,
+        bodyHtml: `<p style="margin:0 0 12px 0;">${personaLabel} <strong>${safeName}</strong> uploaded a <strong>${safeDoc}</strong> that needs manual verification.</p>${safeReason ? `<p style="margin:0;"><strong>AI outcome:</strong> ${safeReason}</p>` : ''}`,
+        ctaLabel: 'Review in Admin',
+        ctaUrl: this.appWebUrl(adminUrl),
+      });
       const title = 'ID document needs review';
       const reasonSuffix = params.reason?.trim()
         ? ` AI: ${params.reason.trim()}`
@@ -8321,26 +8411,35 @@ export class NotificationsService {
         );
         return;
       }
+      const docsUrl = this.appWebUrl('/documents');
       if (locale === 'fr') {
         await this.sendSimpleLifecycleEmail({
           to: u.email,
-          subject: `Pièce d'identité approuvée — ${docLabel}`,
-          html: `
-            <p>Votre <strong>${escapeHtmlForEmail(docLabel)}</strong> a été approuvée.</p>
-            <p>Vous pouvez poursuivre la vérification de votre compte marchand dans l'application.</p>
-            <p>— Rendasua</p>
-          `,
+          subject: `Pièce d’identité approuvée — ${docLabel} — Rendasua`,
+          html: renderBrandedEmailHtml({
+            locale: 'fr',
+            eyebrow: 'Vérification',
+            title: 'Pièce d’identité approuvée',
+            subtitle: docLabel,
+            bodyHtml: `<p style="margin:0 0 12px 0;">Votre <strong>${escapeHtmlForEmail(docLabel)}</strong> a été approuvée.</p><p style="margin:0;">Vous pouvez poursuivre la vérification de votre compte marchand sur Rendasua.</p>`,
+            ctaLabel: 'Ouvrir mes documents',
+            ctaUrl: docsUrl,
+          }),
         });
         return;
       }
       await this.sendSimpleLifecycleEmail({
         to: u.email,
-        subject: `ID document approved — ${docLabel}`,
-        html: `
-          <p>Your <strong>${escapeHtmlForEmail(docLabel)}</strong> has been approved.</p>
-          <p>You can continue merchant verification in the app.</p>
-          <p>— Rendasua</p>
-        `,
+        subject: `ID document approved — ${docLabel} — Rendasua`,
+        html: renderBrandedEmailHtml({
+          locale: 'en',
+          eyebrow: 'Verification',
+          title: 'ID document approved',
+          subtitle: docLabel,
+          bodyHtml: `<p style="margin:0 0 12px 0;">Your <strong>${escapeHtmlForEmail(docLabel)}</strong> has been approved.</p><p style="margin:0;">You can continue merchant verification on Rendasua.</p>`,
+          ctaLabel: 'Open my documents',
+          ctaUrl: docsUrl,
+        }),
       });
     } catch (error: any) {
       this.logger.error(
@@ -8402,28 +8501,37 @@ export class NotificationsService {
         return;
       }
       const reason = escapeHtmlForEmail(reasonText);
+      const docsUrl = this.appWebUrl('/documents');
       if (locale === 'fr') {
         await this.sendSimpleLifecycleEmail({
           to: u.email,
-          subject: `Pièce d'identité refusée — ${docLabel}`,
-          html: `
-            <p>Votre <strong>${escapeHtmlForEmail(docLabel)}</strong> a été refusée.</p>
-            <p><strong>Motif :</strong> ${reason}</p>
-            <p>Veuillez téléverser une nouvelle pièce d'identité depuis Documents dans l'application.</p>
-            <p>— Rendasua</p>
-          `,
+          subject: `Pièce d’identité refusée — ${docLabel} — Rendasua`,
+          html: renderBrandedEmailHtml({
+            locale: 'fr',
+            eyebrow: 'Vérification',
+            title: 'Pièce d’identité refusée',
+            subtitle: docLabel,
+            accentColor: '#DC2626',
+            bodyHtml: `<p style="margin:0 0 12px 0;">Votre <strong>${escapeHtmlForEmail(docLabel)}</strong> a été refusée.</p><p style="margin:0 0 12px 0;padding:12px 14px;background-color:#FEF2F2;border-left:4px solid #DC2626;border-radius:6px;color:#991B1B;font-size:14px;"><strong>Motif&nbsp;:</strong> ${reason}</p><p style="margin:0;">Veuillez téléverser une nouvelle pièce d’identité depuis Documents sur Rendasua.</p>`,
+            ctaLabel: 'Téléverser une nouvelle pièce',
+            ctaUrl: docsUrl,
+          }),
         });
         return;
       }
       await this.sendSimpleLifecycleEmail({
         to: u.email,
-        subject: `ID document rejected — ${docLabel}`,
-        html: `
-          <p>Your <strong>${escapeHtmlForEmail(docLabel)}</strong> has been rejected.</p>
-          <p><strong>Reason:</strong> ${reason}</p>
-          <p>Please upload a new ID document from Documents in the app.</p>
-          <p>— Rendasua</p>
-        `,
+        subject: `ID document rejected — ${docLabel} — Rendasua`,
+        html: renderBrandedEmailHtml({
+          locale: 'en',
+          eyebrow: 'Verification',
+          title: 'ID document rejected',
+          subtitle: docLabel,
+          accentColor: '#DC2626',
+          bodyHtml: `<p style="margin:0 0 12px 0;">Your <strong>${escapeHtmlForEmail(docLabel)}</strong> has been rejected.</p><p style="margin:0 0 12px 0;padding:12px 14px;background-color:#FEF2F2;border-left:4px solid #DC2626;border-radius:6px;color:#991B1B;font-size:14px;"><strong>Reason:</strong> ${reason}</p><p style="margin:0;">Please upload a new ID document from Documents on Rendasua.</p>`,
+          ctaLabel: 'Upload new ID document',
+          ctaUrl: docsUrl,
+        }),
       });
     } catch (error: any) {
       this.logger.error(
@@ -8438,7 +8546,10 @@ export class NotificationsService {
   ): Promise<void> {
     try {
       const recipients = await this.listSuperuserRecipients();
-      const copy = buildStripeAutoPayoutAdminAlert(params);
+      const copy = buildStripeAutoPayoutAdminAlert({
+        ...params,
+        adminUrl: this.appWebUrl('/admin/withdrawal-requests'),
+      });
       const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
       const emails = new Set<string>([adminTo]);
       for (const recipient of recipients) {
@@ -8475,6 +8586,7 @@ export class NotificationsService {
         amount: params.amount,
         currency: params.currency,
         preferredLanguage: user?.preferred_language,
+        walletUrl: this.appWebUrl('/accounts'),
       });
       const links = this.deepLinkService.wallet();
       await this.sendPushNotificationByUserId(params.userId, copy.title, copy.body, {
@@ -8496,6 +8608,17 @@ export class NotificationsService {
       staff: await this.rbacService.listUsersWithRoles(),
       roleKeys: [PlatformRoles.SUPERUSER],
     });
+  }
+
+  private appWebUrl(path: string): string {
+    const normalized = path.startsWith('/') ? path : '/' + path;
+    if (this.deepLinkService && typeof this.deepLinkService.webUrl === 'function') {
+      return this.appWebUrl(normalized);
+    }
+    const base = (
+      this.configService?.get?.('publicAppUrl') || 'https://app.rendasua.com'
+    ).replace(/\/$/, '');
+    return base + normalized;
   }
 
   private async sendSimpleLifecycleEmail(params: {
@@ -9023,6 +9146,11 @@ export class NotificationsService {
           templateKey: mapKey,
           variables: buildResendTemplateVariables(data, 'client', locale, {
             orderItemsVariant: itemsVariant,
+            actionUrl: this.appWebUrl(
+              data.orderStatus === 'delivered'
+                ? '/orders/' + data.orderId + '/confirm?persona=client'
+                : '/orders/' + data.orderId
+            ),
           }),
         });
       } catch (error: unknown) {
@@ -9194,7 +9322,12 @@ export class NotificationsService {
         locale === 'fr'
           ? `Une nouvelle commande (${orderData.orderNumber}) a été passée chez ${orderData.businessName}, situé à ${orderData.businessAddress}. Vous êtes à moins de 10 km de ce lieu.`
           : `A new order (${orderData.orderNumber}) has been placed at ${orderData.businessName}, located at ${orderData.businessAddress}. You are within 10km of this location.`;
-      const variables = buildProximityVariables(agentName, orderData, msg);
+      const variables = buildProximityVariables(
+        agentName,
+        orderData,
+        msg,
+        this.appWebUrl('/orders/' + orderData.orderId)
+      );
       await this.sendEmail({
         to: agentEmail,
         templateKey: this.mapKeyForLanguage('agent_order_proximity', locale),
@@ -9350,7 +9483,15 @@ export class NotificationsService {
         await this.sendSimpleLifecycleEmail({
           to,
           subject: `New withdrawal request: ${amount}`,
-          html: `<p>A manual withdrawal request for <strong>${amount}</strong> (market ${market}) is waiting for review in Admin &gt; Withdrawal requests.</p>`,
+          html: renderBrandedEmailHtml({
+            locale: 'en',
+            eyebrow: 'Admin payout review',
+            title: 'New manual withdrawal request',
+            subtitle: `${amount} (${market})`,
+            bodyHtml: `<p style="margin:0;">A manual withdrawal request for <strong>${escapeHtmlForEmail(amount)}</strong> (market ${escapeHtmlForEmail(market)}) is waiting for review.</p>`,
+            ctaLabel: 'Review withdrawal requests',
+            ctaUrl: this.appWebUrl('/admin/withdrawal-requests'),
+          }),
         });
       }
       for (const recipient of recipients) {
@@ -9484,7 +9625,15 @@ export class NotificationsService {
         await this.sendSimpleLifecycleEmail({
           to,
           subject: `Agent reimbursement to review: ${amount}`,
-          html: `<p>An agent reimbursement of <strong>${amount}</strong> (market ${market}) for a failed pay-on-delivery order is waiting for review in Admin &gt; Agent reimbursements.</p>`,
+          html: renderBrandedEmailHtml({
+            locale: 'en',
+            eyebrow: 'Admin payout review',
+            title: 'Agent reimbursement awaiting review',
+            subtitle: `${amount} (${market})`,
+            bodyHtml: `<p style="margin:0;">An agent reimbursement of <strong>${escapeHtmlForEmail(amount)}</strong> (market ${escapeHtmlForEmail(market)}) for a failed pay-on-delivery order is waiting for review.</p>`,
+            ctaLabel: 'Review cash reimbursements',
+            ctaUrl: this.appWebUrl('/admin/cash-reimbursements'),
+          }),
         });
       }
       for (const recipient of recipients) {
