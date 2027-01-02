@@ -1,0 +1,68 @@
+table:
+  name: item_conversations
+  schema: public
+object_relationships:
+  - name: business_inventory
+    using:
+      foreign_key_constraint_on: business_inventory_id
+  - name: item
+    using:
+      foreign_key_constraint_on: item_id
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
+  - name: business_location
+    using:
+      foreign_key_constraint_on: business_location_id
+array_relationships:
+  - name: messages
+    using:
+      foreign_key_constraint_on:
+        column: conversation_id
+        table:
+          name: item_conversation_messages
+          schema: public
+select_permissions:
+  - role: business
+    permission:
+      columns: &participant_columns
+        - id
+        - business_inventory_id
+        - item_id
+        - business_id
+        - business_location_id
+        - client_user_id
+        - merchant_user_id
+        - client_first_name
+        - status
+        - inquiry_opened_at
+        - first_merchant_reply_at
+        - availability_confirmed_at
+        - reminder_sent_at
+        - closed_at
+        - close_reason
+        - last_message_at
+        - last_message_preview
+        - client_last_read_at
+        - merchant_last_read_at
+        - client_unread_count
+        - merchant_unread_count
+        - created_at
+        - updated_at
+      filter: &participant_filter
+        _or:
+          - client_user_id:
+              _eq: X-Hasura-User-Id
+          - merchant_user_id:
+              _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: client
+    permission:
+      columns: *participant_columns
+      filter: *participant_filter
+      allow_aggregations: true
+  - role: user
+    permission:
+      columns: *participant_columns
+      filter: *participant_filter
+      allow_aggregations: true

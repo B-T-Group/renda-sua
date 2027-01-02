@@ -828,6 +828,92 @@ export class NotificationsService {
     }
   }
 
+
+  async sendItemConversationNotification(params: {
+    recipientUserId: string;
+    conversationId: string;
+    messageType:
+      | 'ITEM_AVAILABILITY_INQUIRY'
+      | 'ITEM_AVAILABILITY_CONFIRMED'
+      | 'ITEM_AVAILABILITY_UNAVAILABLE'
+      | 'ITEM_AVAILABILITY_REMINDER'
+      | 'ITEM_AVAILABILITY_CLOSED'
+      | 'ITEM_CONVERSATION_MESSAGE';
+    title: string;
+    body: string;
+    persona: 'client' | 'business';
+    event: string;
+    idempotencyKey?: string;
+  }): Promise<void> {
+    const recipientUserId = params.recipientUserId?.trim();
+    if (!recipientUserId) return;
+
+    const path = `/item-conversations/${params.conversationId}`;
+
+    // 1. In-app notification row (best effort, idempotent)
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertItemConvInAppNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: recipientUserId,
+            entity_type: 'item_conversation',
+            entity_id: params.conversationId,
+            message_type: params.messageType,
+            message: `${params.title}: ${params.body}`,
+            message_payload: {
+              path,
+              url: path,
+              conversationId: params.conversationId,
+              event: params.event,
+              persona: params.persona,
+            },
+            ...(params.idempotencyKey
+              ? { notice_idempotency_key: params.idempotencyKey }
+              : {}),
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `item conversation in-app notice failed for ${params.conversationId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+
+    // 2. Push notification (when push is enabled)
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(
+        recipientUserId,
+        params.title,
+        params.body,
+        {
+          url: path,
+          conversationId: params.conversationId,
+          type: params.messageType.toLowerCase(),
+          event: params.event,
+          persona: params.persona,
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `item conversation push failed for ${params.conversationId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+
   async sendLocationDelegationInviteEmail(params: {
     to: string;
     inviterName: string;
