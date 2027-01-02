@@ -4699,8 +4699,14 @@ export class OrdersService {
           options
         );
       } catch (error: any) {
-        // Conflicts and authorization failures are final. Retry only transient errors.
-        if (error instanceof HttpException) throw error;
+        // A concurrent pickup may already have moved the order on (possibly
+        // straight to out_for_delivery), which surfaces as a conflict or an
+        // invalid transition. Treat it as done for the assigned agent.
+        if (error instanceof HttpException) {
+          const done = await this.concurrentPickupResult(request, agent.id, user.id);
+          if (done) return done;
+          throw error;
+        }
         this.logger.warn(
           `Retrying status update for ${request.orderId} to picked_up: ${error?.message}`
         );
@@ -4799,6 +4805,36 @@ export class OrdersService {
       order: updatedOrder,
       message: 'Order picked up successfully',
     };
+  }
+
+  /**
+   * After a failed Cash at Delivery pickup write, returns a success result when
+   * the assigned internal agent already picked the order up (picked_up,
+   * in_transit or out_for_delivery, merchant cash recorded by this user), or
+   * null when the failure is real.
+   */
+  private async concurrentPickupResult(
+    request: OrderStatusChangeRequest,
+    agentId: string,
+    userId: string
+  ) {
+    const fresh = await this.getOrderDetails(request.orderId).catch(() => null);
+    if (
+      !fresh ||
+      fresh.assigned_agent_id !== agentId ||
+      !isCashAtDeliveryOrder(fresh) ||
+      !(fresh as any).merchant_cash_paid_at ||
+      ((fresh as any).merchant_cash_paid_by_user_id &&
+        (fresh as any).merchant_cash_paid_by_user_id !== userId) ||
+      !['picked_up', 'in_transit', 'out_for_delivery'].includes(fresh.current_status)
+    ) {
+      return null;
+    }
+    const order =
+      fresh.current_status === 'picked_up' && this.continuesToOutForDelivery(fresh)
+        ? await this.advancePickedUpToOutForDelivery(request, fresh, userId)
+        : fresh;
+    return { success: true, order, message: 'Order picked up successfully' };
   }
 
   /**
