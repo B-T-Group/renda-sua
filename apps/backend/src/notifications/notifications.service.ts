@@ -838,7 +838,11 @@ export class NotificationsService {
       | 'ITEM_AVAILABILITY_UNAVAILABLE'
       | 'ITEM_AVAILABILITY_REMINDER'
       | 'ITEM_AVAILABILITY_CLOSED'
-      | 'ITEM_CONVERSATION_MESSAGE';
+      | 'ITEM_CONVERSATION_MESSAGE'
+      | 'ITEM_PRICE_OFFER'
+      | 'ITEM_PRICE_COUNTER'
+      | 'ITEM_PRICE_ACCEPTED'
+      | 'ITEM_PRICE_DECLINED';
     title: string;
     body: string;
     persona: 'client' | 'business';

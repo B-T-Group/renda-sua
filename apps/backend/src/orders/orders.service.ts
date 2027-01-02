@@ -1,3 +1,5 @@
+import { ItemPriceNegotiationsService } from '../item-conversations/item-price-negotiations.service';
+import { resolveApplicableNegotiatedPrice } from '../item-conversations/price-negotiation.util';
 import { randomUUID } from 'crypto';
 import { assertOrderPurchasePhone, phoneRequiredException } from '../users/phone-required.service';
 import { clientOrderTotals } from './client-order-totals.util';
@@ -999,7 +1001,9 @@ export class OrdersService {
     @Optional()
     private readonly agentCashReimbursementsService?: AgentCashReimbursementsService,
     @Optional()
-    private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService
+    private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService,
+    @Optional()
+    private readonly itemPriceNegotiationsService?: ItemPriceNegotiationsService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -19113,36 +19117,55 @@ export class OrdersService {
         });
     const itemsTaxExempt =
       businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
+    const negotiatedHoldsMap =
+      this.itemPriceNegotiationsService && user?.id
+        ? await this.itemPriceNegotiationsService.findActiveNegotiatedPricesForCheckout(
+            user.id,
+            lineContexts.map((ctx) => ctx.inventory.id)
+          )
+        : new Map();
+    const appliedNegotiatedHoldIds: string[] = [];
+    const pricingNow = new Date();
     const netPricing = buildNetPricing({
-      lines: lineContexts.map((ctx, idx) => ({
-        merchantUnitPrice: this.computeUnitPriceFromVariantOrInventory(
+      lines: lineContexts.map((ctx, idx) => {
+        const merchantUnitPrice = this.computeUnitPriceFromVariantOrInventory(
           ctx.inventory,
           ctx.variant
-        ),
-        quantity: orderData.items[idx].quantity,
-        anchor: resolveLegacyClientAnchor({
+        );
+        const anchor = resolveLegacyClientAnchor({
           inventory: ctx.inventory,
           variant: ctx.variant,
           overrides: ctx.inventory.variant_price_overrides ?? [],
-        }),
+        });
+        const listedBuyerUnit = clientUnitPrice(
+          merchantUnitPrice,
+          checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
+          currency,
+          anchor,
+          commissionPricingMode
+        );
         // Deals apply to the buyer price exactly as before; net is derived from it.
-        buyerUnitPrice: dealsMap[ctx.inventory.id]
-          ? this.computeUnitPriceFromBase(
-              clientUnitPrice(
-                this.computeUnitPriceFromVariantOrInventory(ctx.inventory, ctx.variant),
-                checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
-                currency,
-                resolveLegacyClientAnchor({
-                  inventory: ctx.inventory,
-                  variant: ctx.variant,
-                  overrides: ctx.inventory.variant_price_overrides ?? [],
-                }),
-                commissionPricingMode
-              ),
-              dealsMap[ctx.inventory.id]
-            )
-          : null,
-      })),
+        const dealBuyerUnit = dealsMap[ctx.inventory.id]
+          ? this.computeUnitPriceFromBase(listedBuyerUnit, dealsMap[ctx.inventory.id])
+          : null;
+        const hold = negotiatedHoldsMap.get(ctx.inventory.id);
+        const negotiatedBuyerUnit = resolveApplicableNegotiatedPrice({
+          hold,
+          requestedQuantity: orderData.items[idx].quantity,
+          currency,
+          listedBuyerPrice: dealBuyerUnit ?? listedBuyerUnit,
+          now: pricingNow,
+        });
+        if (negotiatedBuyerUnit != null && hold?.id) {
+          appliedNegotiatedHoldIds.push(hold.id);
+        }
+        return {
+          merchantUnitPrice,
+          quantity: orderData.items[idx].quantity,
+          anchor,
+          buyerUnitPrice: negotiatedBuyerUnit ?? dealBuyerUnit,
+        };
+      }),
       commissionRateBps: checkoutCommission.commissionRateBps,
       promoApplied: checkoutCommission.promoApplied,
       currency,
@@ -20110,8 +20133,32 @@ export class OrdersService {
       };
     });
 
+    const claimedNegotiatedHoldIds: string[] = [];
+    if (appliedNegotiatedHoldIds.length > 0 && this.itemPriceNegotiationsService) {
+      for (const holdId of Array.from(new Set(appliedNegotiatedHoldIds))) {
+        const claimed = await this.itemPriceNegotiationsService.claimNegotiatedPriceHold(holdId);
+        if (!claimed) {
+          for (const prevId of claimedNegotiatedHoldIds) {
+            await this.itemPriceNegotiationsService.releaseNegotiatedPriceHold(prevId).catch(() => undefined);
+          }
+          throw new HttpException(
+            {
+              success: false,
+              error: 'NEGOTIATED_PRICE_EXPIRED_OR_USED',
+              message:
+                'Your negotiated price is no longer available. Please review the updated price and try again.',
+            },
+            HttpStatus.CONFLICT
+          );
+        }
+        claimedNegotiatedHoldIds.push(holdId);
+      }
+    }
+
     // Create the order
-    const orderResult = await this.hasuraSystemService.executeMutation(
+    let orderResult: any;
+    try {
+      orderResult = await this.hasuraSystemService.executeMutation(
       createOrderMutation,
       {
         clientId: client.id,
@@ -20204,7 +20251,25 @@ export class OrdersService {
       }
     );
 
+    } catch (createErr) {
+      if (claimedNegotiatedHoldIds.length > 0 && this.itemPriceNegotiationsService) {
+        for (const holdId of claimedNegotiatedHoldIds) {
+          await this.itemPriceNegotiationsService.releaseNegotiatedPriceHold(holdId).catch(() => undefined);
+        }
+      }
+      throw createErr;
+    }
+
     const order = orderResult.insert_orders_one;
+    if (claimedNegotiatedHoldIds.length > 0 && this.itemPriceNegotiationsService) {
+      await Promise.all(
+        claimedNegotiatedHoldIds.map((holdId) =>
+          this.itemPriceNegotiationsService!
+            .attachOrderToNegotiatedPriceHold(holdId, order.id)
+            .catch(() => undefined)
+        )
+      );
+    }
 
     if (plannedCreditAllocations.length && this.purchaseCreditsService) {
       try {

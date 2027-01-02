@@ -1565,6 +1565,22 @@ export class BusinessItemsService {
     if (data.is_restaurant === true && loc.is_restaurant !== true) {
       setInput.hours_confirmed = false;
     }
+    const nextIsRestaurant =
+      data.is_restaurant !== undefined
+        ? data.is_restaurant === true
+        : loc.is_restaurant === true;
+    if (setInput.negotiation_enabled === true && nextIsRestaurant) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Price negotiation is not available for restaurant locations',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (data.is_restaurant === true) {
+      setInput.negotiation_enabled = false;
+    }
     if (
       data.mobile_payment_phone_id !== undefined ||
       data.phone !== undefined

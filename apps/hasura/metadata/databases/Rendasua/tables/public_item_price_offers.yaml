@@ -1,0 +1,62 @@
+table:
+  name: item_price_offers
+  schema: public
+object_relationships:
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
+  - name: business_inventory
+    using:
+      foreign_key_constraint_on: business_inventory_id
+  - name: business_location
+    using:
+      foreign_key_constraint_on: business_location_id
+  - name: conversation
+    using:
+      foreign_key_constraint_on: conversation_id
+  - name: item
+    using:
+      foreign_key_constraint_on: item_id
+select_permissions:
+  - role: business
+    permission:
+      columns: &offer_columns
+        - id
+        - conversation_id
+        - business_inventory_id
+        - item_id
+        - business_id
+        - business_location_id
+        - client_user_id
+        - merchant_user_id
+        - currency
+        - quantity
+        - listed_unit_price
+        - current_amount
+        - last_actor_role
+        - counter_count
+        - status
+        - expires_at
+        - responded_at
+        - accepted_at
+        - declined_at
+        - decline_reason
+        - created_at
+        - updated_at
+      filter: &offer_participant_filter
+        _or:
+          - client_user_id:
+              _eq: X-Hasura-User-Id
+          - merchant_user_id:
+              _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: client
+    permission:
+      columns: *offer_columns
+      filter: *offer_participant_filter
+      allow_aggregations: true
+  - role: user
+    permission:
+      columns: *offer_columns
+      filter: *offer_participant_filter
+      allow_aggregations: true

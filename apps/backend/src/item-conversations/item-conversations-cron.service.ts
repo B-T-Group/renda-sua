@@ -7,6 +7,7 @@ import {
   buildInquiryReminderPushCopy,
 } from './item-conversations-push.messages';
 import { ItemConversationsService } from './item-conversations.service';
+import { buildOfferExpiredSystemMessage } from './price-negotiation-push.messages';
 
 export const REMINDER_AFTER_HOURS = 4;
 export const AUTO_CLOSE_AFTER_HOURS = 24;
@@ -33,13 +34,16 @@ export class ItemConversationsCronService {
   @Cron(CronExpression.EVERY_10_MINUTES)
   async handleSlaSweep(): Promise<void> {
     try {
-      const [reminded, closed] = await Promise.all([
-        this.sendMerchantReminders(new Date()),
-        this.autoCloseUnanswered(new Date()),
+      const now = new Date();
+      const [reminded, closed, expiredOffers, expiredHolds] = await Promise.all([
+        this.sendMerchantReminders(now),
+        this.autoCloseUnanswered(now),
+        this.expireStalePriceOffers(now),
+        this.expireStaleNegotiatedPrices(now),
       ]);
-      if (reminded > 0 || closed > 0) {
+      if (reminded > 0 || closed > 0 || expiredOffers > 0 || expiredHolds > 0) {
         this.logger.log(
-          `item-conversations SLA sweep: reminded=${reminded} closed=${closed}`
+          `item-conversations SLA sweep: reminded=${reminded} closed=${closed} expiredOffers=${expiredOffers} expiredHolds=${expiredHolds}`
         );
       }
     } catch (error: unknown) {
@@ -230,5 +234,114 @@ export class ItemConversationsCronService {
       closed++;
     }
     return closed;
+  }
+
+  /**
+   * Expires open price offers past their 24h response window and posts a system
+   * 'price_expired' message in the conversation. Multi-instance safe via conditional update.
+   */
+  async expireStalePriceOffers(now: Date): Promise<number> {
+    const nowIso = now.toISOString();
+    const res = await this.hasura.executeQuery<{
+      item_price_offers: Array<{
+        id: string;
+        conversation_id: string;
+        client_user_id: string;
+        current_amount: number;
+        currency: string;
+      }>;
+    }>(
+      `query StalePriceOffers($now: timestamptz!) {
+        item_price_offers(
+          where: {
+            status: { _in: ["pending", "countered"] }
+            expires_at: { _lte: $now }
+          }
+          limit: 50
+        ) {
+          id
+          conversation_id
+          client_user_id
+          current_amount
+          currency
+        }
+      }`,
+      { now: nowIso }
+    );
+
+    let expired = 0;
+    for (const offer of res.item_price_offers ?? []) {
+      const claimed = await this.hasura.executeMutation<{
+        update_item_price_offers: { affected_rows: number };
+      }>(
+        `mutation ClaimExpiredPriceOffer($id: uuid!, $now: timestamptz!) {
+          update_item_price_offers(
+            where: {
+              id: { _eq: $id }
+              status: { _in: ["pending", "countered"] }
+              expires_at: { _lte: $now }
+            }
+            _set: {
+              status: "expired"
+              decline_reason: "expired"
+              declined_at: $now
+              updated_at: $now
+            }
+          ) { affected_rows }
+        }`,
+        { id: offer.id, now: nowIso }
+      );
+      if ((claimed.update_item_price_offers?.affected_rows ?? 0) === 0) {
+        continue;
+      }
+
+      const clientLang = await this.conversations.loadUserPreferredLanguage(
+        offer.client_user_id
+      );
+      const sysBody = buildOfferExpiredSystemMessage({
+        amount: Number(offer.current_amount),
+        currency: offer.currency,
+        preferredLanguage: clientLang,
+      });
+
+      await this.conversations.insertMessage({
+        conversationId: offer.conversation_id,
+        senderUserId: null,
+        senderRole: 'system',
+        messageType: 'price_expired',
+        body: sysBody,
+        wasMasked: false,
+        metadata: {
+          offerId: offer.id,
+          reason: 'expired',
+          amount: Number(offer.current_amount),
+          currency: offer.currency,
+        },
+      });
+      expired++;
+    }
+    return expired;
+  }
+
+  /**
+   * Transitions expired 24-hour negotiated price holds from 'active' to 'expired'.
+   */
+  async expireStaleNegotiatedPrices(now: Date): Promise<number> {
+    const nowIso = now.toISOString();
+    const res = await this.hasura.executeMutation<{
+      update_item_negotiated_prices: { affected_rows: number };
+    }>(
+      `mutation ExpireStaleNegotiatedPrices($now: timestamptz!) {
+        update_item_negotiated_prices(
+          where: {
+            status: { _eq: "active" }
+            expires_at: { _lte: $now }
+          }
+          _set: { status: "expired", updated_at: $now }
+        ) { affected_rows }
+      }`,
+      { now: nowIso }
+    );
+    return res.update_item_negotiated_prices?.affected_rows ?? 0;
   }
 }
