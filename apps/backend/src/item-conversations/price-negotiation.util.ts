@@ -247,8 +247,36 @@ export function assertValidOfferTransition(params: {
   }
 }
 
+export interface NegotiatedLineIdentity {
+  businessInventoryId: string;
+  itemVariantId: string | null;
+}
+
+export function negotiatedLineMatches(
+  hold: {
+    negotiatedInventoryId?: string | null;
+    itemVariantId?: string | null;
+  } | null | undefined,
+  line: NegotiatedLineIdentity | null | undefined
+): boolean {
+  if (!hold?.negotiatedInventoryId || !line?.businessInventoryId) return false;
+  return (
+    hold.negotiatedInventoryId === line.businessInventoryId &&
+    (hold.itemVariantId ?? null) === (line.itemVariantId ?? null)
+  );
+}
+
+export function negotiatedLineIdentity(
+  inventoryId: string,
+  variant: { id?: string | null } | null | undefined
+): NegotiatedLineIdentity {
+  return { businessInventoryId: inventoryId, itemVariantId: variant?.id ?? null };
+}
+
 export interface ActiveNegotiatedPriceCheckInput {
   hold: {
+    negotiatedInventoryId?: string | null;
+    itemVariantId?: string | null;
     status: string;
     agreedUnitPrice: number;
     currency: string;
@@ -259,21 +287,8 @@ export interface ActiveNegotiatedPriceCheckInput {
   currency: string;
   listedBuyerPrice: number;
   now: Date;
-  /** Merchant listed price of this checkout line (variant / override / inventory). */
-  lineMerchantUnitPrice: number;
-  /** Inventory selling_price the offer was negotiated against. */
-  inventorySellingPrice: number;
-}
-
-function listingPricesMatch(
-  lineMerchantUnitPrice: number,
-  inventorySellingPrice: number,
-  currency: string
-): boolean {
-  const line = Number(lineMerchantUnitPrice);
-  const inventory = Number(inventorySellingPrice);
-  if (!Number.isFinite(line) || !Number.isFinite(inventory)) return false;
-  return toMinor(line, currency) === toMinor(inventory, currency);
+  /** Exact inventory row and resolved variant of this checkout line. */
+  line: NegotiatedLineIdentity;
 }
 
 /**
@@ -287,9 +302,8 @@ function listingPricesMatch(
  *   and applying the discount to bulk orders).
  * - Agreed price never exceeds the current listed buyer price (protects buyer if merchant
  *   later lowered the price).
- * - The checkout line must use the same merchant listed price as the inventory row that
- *   was negotiated. A hold agreed against the base listing cannot underprice a more
- *   expensive variant or location override.
+ * - The checkout line must be the exact inventory row and variant that was negotiated.
+ *   Matching prices or the same item do not make another variant eligible.
  */
 export function resolveApplicableNegotiatedPrice(
   input: ActiveNegotiatedPriceCheckInput
@@ -311,13 +325,7 @@ export function resolveApplicableNegotiatedPrice(
   ) {
     return null;
   }
-  if (
-    !listingPricesMatch(
-      input.lineMerchantUnitPrice,
-      input.inventorySellingPrice,
-      currency
-    )
-  ) {
+  if (!negotiatedLineMatches(hold, input.line)) {
     return null;
   }
   const agreed = Number(hold.agreedUnitPrice);

@@ -8,15 +8,13 @@ object_relationships:
 select_permissions:
   - role: business
     permission:
-      columns: &message_columns
+      columns:
         - id
         - conversation_id
         - sender_user_id
         - sender_role
         - message_type
-        - body
         - was_masked
-        - metadata
         - created_at
       filter: &message_filter
         conversation:
@@ -28,7 +26,16 @@ select_permissions:
       allow_aggregations: true
   - role: client
     permission:
-      columns: *message_columns
+      columns: &message_columns
+        - id
+        - conversation_id
+        - sender_user_id
+        - sender_role
+        - message_type
+        - body
+        - was_masked
+        - metadata
+        - created_at
       filter: *message_filter
       allow_aggregations: true
   - role: user

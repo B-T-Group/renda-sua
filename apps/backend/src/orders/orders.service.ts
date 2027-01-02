@@ -1,5 +1,9 @@
 import { ItemPriceNegotiationsService } from '../item-conversations/item-price-negotiations.service';
-import { resolveApplicableNegotiatedPrice } from '../item-conversations/price-negotiation.util';
+import {
+  negotiatedLineIdentity,
+  negotiatedLineMatches,
+  resolveApplicableNegotiatedPrice,
+} from '../item-conversations/price-negotiation.util';
 import { randomUUID } from 'crypto';
 import { assertOrderPurchasePhone, phoneRequiredException } from '../users/phone-required.service';
 import { clientOrderTotals } from './client-order-totals.util';
@@ -19128,6 +19132,10 @@ export class OrdersService {
     const totalQtyByInventoryId = new Map<string, number>();
     lineContexts.forEach((ctx, idx) => {
       const invId = ctx.inventory.id;
+      const hold = negotiatedHoldsMap.get(invId);
+      if (!negotiatedLineMatches(hold, negotiatedLineIdentity(invId, ctx.variant))) {
+        return;
+      }
       totalQtyByInventoryId.set(
         invId,
         (totalQtyByInventoryId.get(invId) ?? 0) + (orderData.items[idx]?.quantity ?? 0)
@@ -19164,8 +19172,7 @@ export class OrdersService {
           currency,
           listedBuyerPrice: dealBuyerUnit ?? listedBuyerUnit,
           now: pricingNow,
-          lineMerchantUnitPrice: merchantUnitPrice,
-          inventorySellingPrice: Number(ctx.inventory.selling_price),
+          line: negotiatedLineIdentity(ctx.inventory.id, ctx.variant),
         });
         if (negotiatedBuyerUnit != null && hold?.id) {
           appliedNegotiatedHoldIds.push(hold.id);

@@ -641,6 +641,8 @@ describe('CheckoutPreflightService', () => {
             id: 'hold-1',
             offerId: 'offer-1',
             businessInventoryId: 'inv-1',
+            negotiatedInventoryId: 'inv-1',
+            itemVariantId: null,
             agreedUnitPrice: 8500,
             currency: 'XAF',
             quantity: 2,
@@ -686,6 +688,8 @@ describe('CheckoutPreflightService', () => {
             id: 'hold-1',
             offerId: 'offer-1',
             businessInventoryId: 'inv-1',
+            negotiatedInventoryId: 'inv-1',
+            itemVariantId: null,
             agreedUnitPrice: 8500,
             currency: 'XAF',
             quantity: 3,
@@ -711,6 +715,109 @@ describe('CheckoutPreflightService', () => {
       10000, 10000,
     ]);
     expect(result.groups[0].subtotal).toBe(40000);
+  });
+
+  describe('negotiated holds on two variants at the same price', () => {
+    const line = (variant?: string, inventory = 'inv-1') => ({
+      business_inventory_id: inventory,
+      ...(variant ? { item_variant_id: variant } : {}),
+      quantity: 1,
+    });
+
+    it.each([
+      {
+        name: 'the negotiated variant',
+        holdInventory: 'inv-1',
+        holdVariant: 'blue' as string | null,
+        bound: true,
+        items: [line('blue'), line('red'), line()],
+        expected: [8500, 10000, 10000],
+      },
+      {
+        name: 'only the other same-priced variant',
+        holdInventory: 'inv-1',
+        holdVariant: 'blue' as string | null,
+        bound: true,
+        items: [line('red')],
+        expected: [10000],
+      },
+      {
+        name: 'a base-item hold with same-priced variants',
+        holdInventory: 'inv-1',
+        holdVariant: null as string | null,
+        bound: true,
+        items: [line(), line('blue'), line('red')],
+        expected: [8500, 10000, 10000],
+      },
+      {
+        name: 'a variant inventory row negotiated directly',
+        holdInventory: 'inv-1:blue',
+        holdVariant: 'blue' as string | null,
+        bound: true,
+        items: [line('blue', 'inv-1:blue')],
+        expected: [8500],
+      },
+      {
+        name: 'an unbound reserved price',
+        holdInventory: 'inv-1',
+        holdVariant: 'blue' as string | null,
+        bound: false,
+        items: [line('blue')],
+        expected: [10000],
+      },
+    ])(
+      'applies the reserved price only for $name as recorded',
+      async ({ holdInventory, holdVariant, bound, items, expected }) => {
+        const row = makeInventoryRow({
+          price: 10000,
+          sellerCountry: 'CM',
+          available: 10,
+        });
+        (row as { commission_bps?: number }).commission_bps = 700;
+        (
+          row.business_location as { commission_pricing_mode?: string }
+        ).commission_pricing_mode = 'included_in_price';
+        row.item.item_variants = [
+          { id: 'blue', name: 'Blue', price: 10000 },
+          { id: 'red', name: 'Red', price: 10000 },
+        ];
+        mockInventory(
+          holdInventory === 'inv-1'
+            ? [row]
+            : [{ ...row, id: holdInventory, item_variant_id: 'blue' } as any]
+        );
+        hasuraUserService.getUser.mockResolvedValue({ id: 'buyer-1' } as any);
+        const hold = {
+          id: 'hold-1',
+          offerId: 'offer-1',
+          businessInventoryId: holdInventory,
+          negotiatedInventoryId: bound ? holdInventory : null,
+          itemVariantId: holdVariant,
+          agreedUnitPrice: 8500,
+          currency: 'XAF',
+          quantity: 1,
+          status: 'active',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        };
+        itemPriceNegotiations.findActiveNegotiatedPricesForCheckout.mockImplementation(
+          async (_userId: string, ids: string[]) =>
+            new Map(ids.includes(holdInventory) ? [[holdInventory, hold]] : [])
+        );
+
+        const result = await service.resolve(
+          {
+            items: items.map((item) => ({ ...item })),
+            provisional_country: 'CM',
+          },
+          true
+        );
+
+        expect(result.blocking_errors).toEqual([]);
+        expect(result.groups[0].items.map((item) => item.unit_price)).toEqual(
+          expected
+        );
+      }
+    );
   });
 
   it('does not look up negotiated holds for a guest checkout', async () => {
