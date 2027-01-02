@@ -182,70 +182,7 @@ export default function ItemConversationScreen() {
     });
   }, [detail, navigation]);
 
-  if (loading && !detail) {
-    return (
-      <SafeAreaView style={[styles.center, { backgroundColor: colors.pageBackground }]}>
-        <ActivityIndicator size="large" color={colors.primary.main} />
-      </SafeAreaView>
-    );
-  }
-
-  if (error && !detail) {
-    return (
-      <SafeAreaView style={[styles.center, { backgroundColor: colors.pageBackground, padding: spacing.lg }]}>
-        <Text style={[typography.body1, { color: colors.error.main, textAlign: 'center' }]}>
-          {error}
-        </Text>
-        <Pressable onPress={() => void load(false)} style={{ marginTop: spacing.md }}>
-          <Text style={[typography.button, { color: colors.primary.main }]}>
-            {t('common.retry', 'Retry')}
-          </Text>
-        </Pressable>
-      </SafeAreaView>
-    );
-  }
-
-  if (!detail) return null;
-
-  const { conversation, messages, shopAverageResponseMinutes, similarItems } = detail;
-  const isMerchant = conversation.viewerRole === 'merchant';
-  const isClosed = conversation.status === 'closed';
-  const isAvailable = conversation.status === 'available';
-  const isUnavailable = conversation.status === 'unavailable';
-  const isOpen = conversation.status === 'open';
-  const confirmedToday = isAvailabilityConfirmedToday(
-    conversation.item.availabilityConfirmedAt
-  );
-  const responseTimeText = formatShopResponseTime(
-    shopAverageResponseMinutes,
-    i18n.language
-  );
-  const displayPrice = isMerchant
-    ? formatPrice(conversation.item.sellingPrice, conversation.item.currency)
-    : formatPrice(conversation.item.buyerPrice, conversation.item.currency);
-
-  const headerTitle = isMerchant
-    ? conversation.clientFirstName
-    : conversation.item.businessName;
-  const headerSubtitle = isMerchant
-    ? t('itemConversations.clientLabel', 'Client')
-    : [t('itemConversations.shopLabel', 'Shop'), conversation.item.locationCity]
-        .filter(Boolean)
-        .join(' · ');
-
-  const quickReplies = isMerchant
-    ? [
-        t('itemConversations.qrMerchantAvailable', 'Available'),
-        t('itemConversations.qrMerchantPickup', 'Pickup available'),
-        t('itemConversations.qrMerchantDelivery', 'Delivery available'),
-      ]
-    : [
-        t('itemConversations.qrClientDelivery', 'Can I get delivery?'),
-        t('itemConversations.qrClientVariants', 'Other colours/sizes?'),
-      ];
-
-
-  const handleAcceptOffer = useCallback(
+const handleAcceptOffer = useCallback(
     async (note: string) => {
       const offerId = detail?.activeOffer?.id;
       if (!offerId || offerBusy) return;
@@ -313,6 +250,69 @@ export default function ItemConversationScreen() {
     },
     [detail, load, offerBusy, offerSheetMode, t]
   );
+
+
+  if (loading && !detail) {
+    return (
+      <SafeAreaView style={[styles.center, { backgroundColor: colors.pageBackground }]}>
+        <ActivityIndicator size="large" color={colors.primary.main} />
+      </SafeAreaView>
+    );
+  }
+
+  if (error && !detail) {
+    return (
+      <SafeAreaView style={[styles.center, { backgroundColor: colors.pageBackground, padding: spacing.lg }]}>
+        <Text style={[typography.body1, { color: colors.error.main, textAlign: 'center' }]}>
+          {error}
+        </Text>
+        <Pressable onPress={() => void load(false)} style={{ marginTop: spacing.md }}>
+          <Text style={[typography.button, { color: colors.primary.main }]}>
+            {t('common.retry', 'Retry')}
+          </Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  if (!detail) return null;
+
+  const { conversation, messages, shopAverageResponseMinutes, similarItems } = detail;
+  const isMerchant = conversation.viewerRole === 'merchant';
+  const isClosed = conversation.status === 'closed';
+  const isAvailable = conversation.status === 'available';
+  const isUnavailable = conversation.status === 'unavailable';
+  const isOpen = conversation.status === 'open';
+  const confirmedToday = isAvailabilityConfirmedToday(
+    conversation.item.availabilityConfirmedAt
+  );
+  const responseTimeText = formatShopResponseTime(
+    shopAverageResponseMinutes,
+    i18n.language
+  );
+  const displayPrice = isMerchant
+    ? formatPrice(conversation.item.sellingPrice, conversation.item.currency)
+    : formatPrice(conversation.item.buyerPrice, conversation.item.currency);
+
+  const headerTitle = isMerchant
+    ? conversation.clientFirstName
+    : conversation.item.businessName;
+  const headerSubtitle = isMerchant
+    ? t('itemConversations.clientLabel', 'Client')
+    : [t('itemConversations.shopLabel', 'Shop'), conversation.item.locationCity]
+        .filter(Boolean)
+        .join(' · ');
+
+  const quickReplies = isMerchant
+    ? [
+        t('itemConversations.qrMerchantAvailable', 'Available'),
+        t('itemConversations.qrMerchantPickup', 'Pickup available'),
+        t('itemConversations.qrMerchantDelivery', 'Delivery available'),
+      ]
+    : [
+        t('itemConversations.qrClientDelivery', 'Can I get delivery?'),
+        t('itemConversations.qrClientVariants', 'Other colours/sizes?'),
+      ];
 
   const showContactWarning = containsContactInfoHint(composerText);
 

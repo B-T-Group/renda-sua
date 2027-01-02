@@ -156,49 +156,7 @@ export const ItemConversationPage: React.FC = () => {
     [apiClient, id, responding, t]
   );
 
-  if (loading && !detail) {
-    return (
-      <Container maxWidth="sm" sx={{ py: 6, textAlign: 'center' }}>
-        <CircularProgress />
-      </Container>
-    );
-  }
-
-  if (error && !detail) {
-    return (
-      <Container maxWidth="sm" sx={{ py: 4 }}>
-        <Alert severity="error">{error}</Alert>
-      </Container>
-    );
-  }
-
-  if (!detail) return null;
-
-  const { conversation, messages, shopAverageResponseMinutes, similarItems } = detail;
-  const isMerchant = conversation.viewerRole === 'merchant';
-  const isOpen = conversation.status === 'open';
-  const isAvailable = conversation.status === 'available';
-  const isUnavailable = conversation.status === 'unavailable';
-  const isClosed = conversation.status === 'closed';
-  const confirmedToday = isAvailabilityConfirmedToday(conversation.item.availabilityConfirmedAt);
-  const responseTimeText = formatShopResponseTime(shopAverageResponseMinutes, i18n.language);
-  const displayPrice = isMerchant
-    ? formatMoney(conversation.item.sellingPrice, conversation.item.currency)
-    : formatMoney(conversation.item.buyerPrice, conversation.item.currency);
-
-  const quickReplies = isMerchant
-    ? [
-        t('itemConversations.qrMerchantAvailable', 'Available'),
-        t('itemConversations.qrMerchantPickup', 'Pickup available'),
-        t('itemConversations.qrMerchantDelivery', 'Delivery available'),
-      ]
-    : [
-        t('itemConversations.qrClientDelivery', 'Can I get delivery?'),
-        t('itemConversations.qrClientVariants', 'Other colours/sizes?'),
-      ];
-
-
-  const handleAcceptOffer = useCallback(
+const handleAcceptOffer = useCallback(
     async (note: string) => {
       const offerId = detail?.activeOffer?.id;
       if (!offerId || offerBusy) return;
@@ -265,6 +223,48 @@ export const ItemConversationPage: React.FC = () => {
     },
     [apiClient, detail, load, offerBusy, offerDialogMode, t]
   );
+
+
+  if (loading && !detail) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 6, textAlign: 'center' }}>
+        <CircularProgress />
+      </Container>
+    );
+  }
+
+  if (error && !detail) {
+    return (
+      <Container maxWidth="sm" sx={{ py: 4 }}>
+        <Alert severity="error">{error}</Alert>
+      </Container>
+    );
+  }
+
+  if (!detail) return null;
+
+  const { conversation, messages, shopAverageResponseMinutes, similarItems } = detail;
+  const isMerchant = conversation.viewerRole === 'merchant';
+  const isOpen = conversation.status === 'open';
+  const isAvailable = conversation.status === 'available';
+  const isUnavailable = conversation.status === 'unavailable';
+  const isClosed = conversation.status === 'closed';
+  const confirmedToday = isAvailabilityConfirmedToday(conversation.item.availabilityConfirmedAt);
+  const responseTimeText = formatShopResponseTime(shopAverageResponseMinutes, i18n.language);
+  const displayPrice = isMerchant
+    ? formatMoney(conversation.item.sellingPrice, conversation.item.currency)
+    : formatMoney(conversation.item.buyerPrice, conversation.item.currency);
+
+  const quickReplies = isMerchant
+    ? [
+        t('itemConversations.qrMerchantAvailable', 'Available'),
+        t('itemConversations.qrMerchantPickup', 'Pickup available'),
+        t('itemConversations.qrMerchantDelivery', 'Delivery available'),
+      ]
+    : [
+        t('itemConversations.qrClientDelivery', 'Can I get delivery?'),
+        t('itemConversations.qrClientVariants', 'Other colours/sizes?'),
+      ];
 
   const showContactWarning = containsContactInfoHint(composerText);
 

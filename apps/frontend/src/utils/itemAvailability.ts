@@ -1,3 +1,5 @@
+import type { WebItemNegotiatedPrice, WebItemPriceOffer } from '../components/item-conversations/OfferThreadCards';
+
 const HOURS_24_MS = 24 * 60 * 60 * 1000;
 const PENDING_KEY = 'rendasua.pending_item_inquiry.v1';
 const PENDING_TTL_MS = 30 * 60 * 1000;
@@ -79,8 +81,6 @@ export interface ItemConversationDetail {
   activeNegotiatedPrice?: WebItemNegotiatedPrice | null;
   offerHistory?: WebItemPriceOffer[];
 }
-
-import type { WebItemNegotiatedPrice, WebItemPriceOffer } from '../components/item-conversations/OfferThreadCards';
 
 export interface ItemAvailabilityMeta {
   businessInventoryId: string;
