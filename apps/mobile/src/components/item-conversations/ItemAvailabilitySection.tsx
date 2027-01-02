@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -42,6 +42,8 @@ export interface ItemAvailabilitySectionProps {
   onOpenConversation: (conversationId: string, opts?: { justSent?: boolean }) => void;
   onRequireSignIn: () => void;
   onOrderNow?: () => void;
+  autoOrder?: boolean;
+  onAutoOrderHandled?: () => void;
 }
 
 export function ItemAvailabilitySection({
@@ -56,6 +58,8 @@ export function ItemAvailabilitySection({
   onOpenConversation,
   onRequireSignIn,
   onOrderNow,
+  autoOrder,
+  onAutoOrderHandled,
 }: ItemAvailabilitySectionProps) {
   const { t, i18n } = useTranslation();
   const { colors, typography, spacing, borderRadius } = useTheme();
@@ -67,6 +71,23 @@ export function ItemAvailabilitySection({
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const onOpenConversationRef = useRef(onOpenConversation);
+  onOpenConversationRef.current = onOpenConversation;
+  const orderCallbacks = useRef({ onOrderNow, onAutoOrderHandled });
+  orderCallbacks.current = { onOrderNow, onAutoOrderHandled };
+  const autoOrderDone = useRef(false);
+
+  useEffect(() => {
+    if (!autoOrder) {
+      autoOrderDone.current = false;
+      return;
+    }
+    if (autoOrderDone.current) return;
+    autoOrderDone.current = true;
+    orderCallbacks.current.onAutoOrderHandled?.();
+    // If a variant must be chosen or the item cannot be bought, stay on item details.
+    orderCallbacks.current.onOrderNow?.();
+  }, [autoOrder]);
 
   useEffect(() => {
     if (isRestaurant || !businessInventoryId) return;
@@ -99,19 +120,19 @@ export function ItemAvailabilitySection({
           note: pending.note || undefined,
         });
         if (active) {
-          onOpenConversation(res.conversation.id, { justSent: true });
+          onOpenConversationRef.current(res.conversation.id, { justSent: true });
         }
       } catch (err: any) {
         const existingId = err?.response?.conversationId ?? err?.conversationId;
         if (active && existingId) {
-          onOpenConversation(existingId);
+          onOpenConversationRef.current(existingId);
         }
       }
     });
     return () => {
       active = false;
     };
-  }, [isAuthenticated, isRestaurant, businessInventoryId, onOpenConversation]);
+  }, [isAuthenticated, isRestaurant, businessInventoryId]);
 
   const handleSend = useCallback(async () => {
     const trimmedQ = question.trim() || t('itemConversations.defaultQuestion', 'Is this still available?');

@@ -40,6 +40,16 @@ function agentRatingOrderPath(message: UserMessage | null | undefined): string |
   return '/orders/' + message.entity_id;
 }
 
+function itemConversationPath(message: UserMessage | null | undefined): string | null {
+  if (
+    message?.entity_type !== 'item_conversation' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(message.entity_id)
+  ) {
+    return null;
+  }
+  return '/item-conversations/' + message.entity_id;
+}
+
 interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
@@ -347,7 +357,9 @@ export const MessagesCenterPage: React.FC = () => {
                                   <Card
                                     variant="outlined"
                                     onClick={
-                                      boostNotificationPath(message)
+                                      itemConversationPath(message)
+                                        ? () => navigate(itemConversationPath(message) as string)
+                                        : boostNotificationPath(message)
                                         ? () => openBoost(message)
                                         : agentRatingOrderPath(message)
                                           ? () => navigate(agentRatingOrderPath(message) as string)
@@ -357,7 +369,7 @@ export const MessagesCenterPage: React.FC = () => {
                                       height: '100%',
                                       transition: 'all 0.2s',
                                       '&:hover': { boxShadow: 2 },
-                                      ...(boostNotificationPath(message) || agentRatingOrderPath(message) ? { cursor: 'pointer' } : {}),
+                                      ...(itemConversationPath(message) || boostNotificationPath(message) || agentRatingOrderPath(message) ? { cursor: 'pointer' } : {}),
                                     }}
                                   >
                                     <CardContent>
@@ -373,7 +385,15 @@ export const MessagesCenterPage: React.FC = () => {
                                         <IconButton
                                           size="small"
                                           color="primary"
-                                          onClick={() => handleViewMessage(message)}
+                                          onClick={(e) => {
+                                            const conversationPath = itemConversationPath(message);
+                                            if (conversationPath) {
+                                              e.stopPropagation();
+                                              navigate(conversationPath);
+                                              return;
+                                            }
+                                            handleViewMessage(message);
+                                          }}
                                           title="View and Reply"
                                         >
                                           <Reply />
@@ -393,6 +413,20 @@ export const MessagesCenterPage: React.FC = () => {
                                       >
                                         {message.message}
                                       </Typography>
+
+                                      {itemConversationPath(message) && (
+                                        <Button
+                                          size="small"
+                                          variant="outlined"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            navigate(itemConversationPath(message) as string);
+                                          }}
+                                          sx={{ mb: 1 }}
+                                        >
+                                          {t('itemConversations.viewConversation', 'View conversation')}
+                                        </Button>
+                                      )}
 
                                       {agentRatingOrderPath(message) && (
                                         <Button

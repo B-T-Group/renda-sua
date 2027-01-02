@@ -1183,6 +1183,11 @@ export function BusinessRootNavigator() {
           }}
         />
         <RootStack.Screen
+          name="ItemConversation"
+          component={ItemConversationScreen}
+          options={{ headerShown: false }}
+        />
+        <RootStack.Screen
           name="SupportTickets"
           component={SupportTicketsScreen}
           options={{

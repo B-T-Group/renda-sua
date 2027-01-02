@@ -76,6 +76,7 @@ export type DeveloperOptionsScreenProps = NativeStackScreenProps<
 /** Params shared by guest and client stacks for catalog item detail. */
 export type InventoryItemDetailParams = {
   inventoryItemId: string;
+  autoOpenCheckout?: boolean;
   availabilityResult?: 'confirmed' | 'adjusted' | 'unavailable';
   availabilityQuantity?: number;
   /** `restock_alert` when opened from a restock push/link (#343). */

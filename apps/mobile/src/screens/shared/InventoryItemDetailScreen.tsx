@@ -183,7 +183,7 @@ function InventoryItemDetailScreen() {
       setInterestSubmitting(false);
     }
   };
-  const [checkoutOpen, setCheckoutOpen] = useState(Boolean((route.params as { autoOpenCheckout?: boolean } | undefined)?.autoOpenCheckout));
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [variantId, setVariantId] = useState<string | null>(null);
   const [stickyBarHeight, setStickyBarHeight] = useState(0);
   const [availabilityPending, setAvailabilityPending] = useState(false);
@@ -1005,6 +1005,7 @@ function InventoryItemDetailScreen() {
                   count: qty,
                 })}
               </Text>
+              {item.food_availability || loc.location_type === 'restaurant' ? (
               <Button
                 mode="text"
                 compact
@@ -1018,6 +1019,7 @@ function InventoryItemDetailScreen() {
                   ? t('items.availability.pending', 'Waiting for the store…')
                   : t('items.availability.checkCta', 'Check availability with store')}
               </Button>
+              ) : null}
             </View>
           ) : null}
           {outOfStock && !exportAvailable ? (
@@ -1220,7 +1222,13 @@ function InventoryItemDetailScreen() {
                   { screen: 'GuestAuth', params: { screen: 'Login' } }
                 );
               }}
-              onOrderNow={canPurchase ? () => setCheckoutOpen(true) : undefined}
+              onOrderNow={canPurchase ? onBuy : undefined}
+              autoOrder={route.params.autoOpenCheckout === true}
+              onAutoOrderHandled={() =>
+                (navigation as unknown as { setParams: (params: object) => void }).setParams({
+                  autoOpenCheckout: undefined,
+                })
+              }
             />
           ) : null}
 

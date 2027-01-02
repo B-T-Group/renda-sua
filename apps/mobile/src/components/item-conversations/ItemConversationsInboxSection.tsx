@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -34,6 +34,14 @@ function formatShortTime(iso: string): string {
 }
 
 export function ItemConversationsInboxSection({ refreshKey }: { refreshKey: number }) {
+  const { persona } = useStore();
+  if (persona.activePersona !== 'client' && persona.activePersona !== 'business') {
+    return null;
+  }
+  return <PersonaItemConversationsInbox refreshKey={refreshKey} />;
+}
+
+function PersonaItemConversationsInbox({ refreshKey }: { refreshKey: number }) {
   const { t } = useTranslation();
   const { colors, typography, spacing, borderRadius } = useTheme();
   const navigation = useNavigation<any>();
@@ -42,30 +50,41 @@ export function ItemConversationsInboxSection({ refreshKey }: { refreshKey: numb
 
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<ItemConversationSummary[]>([]);
   const [counts, setCounts] = useState({ all: 0, unread: 0, available: 0, needsReply: 0 });
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await listItemConversations({
-        role,
-        filter,
-        search: search.trim() || undefined,
-      });
-      setItems(res.conversations);
-      setCounts(res.counts);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [role, filter, search]);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = setTimeout(() => setDebouncedSearch(trimmed), 350);
+    return () => clearTimeout(timer);
+  }, [search, debouncedSearch]);
 
   useEffect(() => {
-    void load();
-  }, [load, refreshKey]);
+    let active = true;
+    setLoading(true);
+    void listItemConversations({
+      role,
+      filter,
+      search: debouncedSearch || undefined,
+    })
+      .then((res) => {
+        if (!active) return;
+        setItems(res.conversations);
+        setCounts(res.counts);
+      })
+      .catch(() => {
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [role, filter, debouncedSearch, refreshKey]);
 
   const tabs: Array<{ key: InboxFilter; label: string }> =
     role === 'merchant'

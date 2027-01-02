@@ -28,6 +28,7 @@ import { PhoneNumberRequiredModal } from './src/components/auth/PhoneNumberRequi
 import { PendingBusinessDraftModal } from './src/components/auth/PendingBusinessDraftModal';
 import { useNotificationOpenedOrderNavigation } from './src/hooks/useNotificationOpenedOrderNavigation';
 import { useNotificationOpenedThreadNavigation } from './src/hooks/useNotificationOpenedThreadNavigation';
+import { useNotificationOpenedItemConversationNavigation } from './src/hooks/useNotificationOpenedItemConversationNavigation';
 import { useNotificationOpenedRentalNavigation } from './src/hooks/useNotificationOpenedRentalNavigation';
 import { useNotificationOpenedLocationTransferNavigation } from './src/hooks/useNotificationOpenedLocationTransferNavigation';
 import { useNotificationOpenedAiImageCleanupNavigation } from './src/hooks/useNotificationOpenedAiImageCleanupNavigation';
@@ -114,6 +115,7 @@ function AppContentBase({ onLaunchReady }: { onLaunchReady: () => void }) {
   useNotificationOpenedIdDocumentNavigation(navReady);
   useNotificationOpenedStockAvailabilityResultNavigation(navReady);
   useNotificationOpenedThreadNavigation(navReady);
+  useNotificationOpenedItemConversationNavigation(navReady);
   useNotificationOpenedAdminOrderNavigation(navReady);
   useNotificationOpenedAdminExportOrderNavigation(navReady);
   useNotificationOpenedWhatsAppInboxNavigation(navReady);

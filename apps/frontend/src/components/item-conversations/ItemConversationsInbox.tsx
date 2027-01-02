@@ -10,11 +10,12 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useApiClient } from '../../hooks/useApiClient';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import type { ItemConversationSummary } from '../../utils/itemAvailability';
 
 type InboxFilter = 'all' | 'unread' | 'available' | 'needs_reply';
@@ -29,35 +30,40 @@ export const ItemConversationsInbox: React.FC = () => {
 
   const [filter, setFilter] = useState<InboxFilter>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim(), 350);
   const [loading, setLoading] = useState(true);
   const [items, setItems] = useState<ItemConversationSummary[]>([]);
   const [counts, setCounts] = useState({ all: 0, unread: 0, available: 0, needsReply: 0 });
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
-    try {
-      const res = await apiClient.get<{
+    void apiClient
+      .get<{
         conversations: ItemConversationSummary[];
         counts: { all: number; unread: number; available: number; needsReply: number };
       }>('/item-conversations', {
         params: {
           role,
           filter,
-          ...(search.trim() ? { search: search.trim() } : {}),
+          ...(debouncedSearch ? { search: debouncedSearch } : {}),
         },
+      })
+      .then((res) => {
+        if (!active) return;
+        setItems(res.data.conversations);
+        setCounts(res.data.counts);
+      })
+      .catch(() => {
+        if (active) setItems([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      setItems(res.data.conversations);
-      setCounts(res.data.counts);
-    } catch {
-      setItems([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [apiClient, role, filter, search]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+    return () => {
+      active = false;
+    };
+  }, [apiClient, role, filter, debouncedSearch]);
 
   const filterOptions: Array<{ key: InboxFilter; label: string }> =
     role === 'merchant'

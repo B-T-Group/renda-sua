@@ -18,7 +18,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuthGate } from '../../contexts/AuthGateContext';
@@ -43,6 +43,8 @@ interface Props {
   businessName: string;
   initialConfirmedAt?: string | null;
   onOrderNow?: () => void;
+  autoOrder?: boolean;
+  onAutoOrder?: () => void;
 }
 
 export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
@@ -53,6 +55,8 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
   businessName,
   initialConfirmedAt,
   onOrderNow,
+  autoOrder,
+  onAutoOrder,
 }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -69,6 +73,19 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const autoOrderCallback = useRef(onAutoOrder);
+  autoOrderCallback.current = onAutoOrder;
+  const autoOrderDone = useRef(false);
+
+  useEffect(() => {
+    if (!autoOrder) {
+      autoOrderDone.current = false;
+      return;
+    }
+    if (autoOrderDone.current) return;
+    autoOrderDone.current = true;
+    autoOrderCallback.current?.();
+  }, [autoOrder]);
 
   useEffect(() => {
     if (!businessInventoryId) return;
@@ -109,6 +126,9 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
           navigate(`/item-conversations/${existingId}`);
           return;
         }
+        setQuestion(q);
+        setNote(n);
+        setDialogOpen(true);
         setErrorMsg(
           resp?.message ||
             t('itemConversations.sendFailed', 'Could not send your question. Please try again.')

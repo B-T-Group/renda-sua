@@ -27,6 +27,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useApiClient } from '../../hooks/useApiClient';
+import { formatMoney as formatCurrencyMoney } from '../../utils/money';
 import {
   containsContactInfoHint,
   formatShopResponseTime,
@@ -36,7 +37,7 @@ import {
 
 function formatMoney(amount: number | null, currency: string): string {
   if (amount == null) return '';
-  return `${Math.round(amount).toLocaleString()} ${currency}`;
+  return formatCurrencyMoney(amount, currency);
 }
 
 export const ItemConversationPage: React.FC = () => {
@@ -81,7 +82,9 @@ export const ItemConversationPage: React.FC = () => {
 
   useEffect(() => {
     void load(false);
-    const timer = setInterval(() => void load(true), 15000);
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void load(true);
+    }, 15000);
     return () => clearInterval(timer);
   }, [load]);
 
@@ -325,6 +328,8 @@ export const ItemConversationPage: React.FC = () => {
             </Alert>
           ) : null}
 
+          {error ? <Alert severity="error">{error}</Alert> : null}
+
           {isMerchant && isOpen ? (
             <Paper variant="outlined" sx={{ p: 2, borderRadius: 2.5, bgcolor: '#fff' }}>
               <Typography variant="caption" sx={{ color: '#0B7A3B', display: 'block', mb: 1.5 }}>
@@ -489,7 +494,9 @@ export const ItemConversationPage: React.FC = () => {
                   size="small"
                   variant="outlined"
                   color="primary"
-                  onClick={() => void handleSend(qr)}
+                  onClick={() => void (isMerchant && isOpen && qr === t('itemConversations.qrMerchantAvailable', 'Available')
+                          ? handleRespond('available')
+                          : handleSend(qr))}
                 />
               ))}
             </Stack>

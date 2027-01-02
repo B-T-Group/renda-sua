@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -14,10 +15,11 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { formatCatalogMoney } from '../../utils/catalogInventoryDisplay';
 import {
   getItemConversation,
   markItemConversationRead,
@@ -41,7 +43,7 @@ type RouteParams = {
 
 function formatPrice(amount: number | null, currency: string): string {
   if (amount == null) return '';
-  return `${Math.round(amount).toLocaleString()} ${currency}`;
+  return formatCatalogMoney(amount, currency);
 }
 
 function formatTime(iso: string): string {
@@ -57,6 +59,7 @@ export default function ItemConversationScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<RouteParams, 'ItemConversation'>>();
   const { conversationId, justSent } = route.params;
+  const isFocused = useIsFocused();
 
   const [detail, setDetail] = useState<ItemConversationDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,13 +90,16 @@ export default function ItemConversationScreen() {
     }
   }, [conversationId, t]);
 
+  const loadedConversation = useRef<string | null>(null);
   useEffect(() => {
-    void load(false);
+    if (!isFocused) return;
+    void load(loadedConversation.current === conversationId);
+    loadedConversation.current = conversationId;
     const interval = setInterval(() => {
-      void load(true);
+      if (AppState.currentState === 'active') void load(true);
     }, 15000);
     return () => clearInterval(interval);
-  }, [load]);
+  }, [load, isFocused, conversationId]);
 
   const handleSendText = useCallback(
     async (textOverride?: string) => {
@@ -574,6 +580,14 @@ export default function ItemConversationScreen() {
         </View>
       </Pressable>
 
+      {error ? (
+        <Text
+          accessibilityRole="alert"
+          style={[typography.caption, { color: colors.error.main, padding: spacing.sm }]}
+        >
+          {error}
+        </Text>
+      ) : null}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -619,7 +633,13 @@ export default function ItemConversationScreen() {
               {quickReplies.map((qr) => (
                 <Pressable
                   key={qr}
-                  onPress={() => void handleSendText(qr)}
+                  onPress={() =>
+                    void (isMerchant &&
+                    isOpen &&
+                    qr === t('itemConversations.qrMerchantAvailable', 'Available')
+                      ? handleMerchantRespond('available')
+                      : handleSendText(qr))
+                  }
                   style={[styles.quickChip, { borderColor: colors.primary.light, backgroundColor: colors.primaryTint }]}
                 >
                   <Text style={[typography.caption, { color: colors.primary.dark, fontWeight: '600' }]}>
