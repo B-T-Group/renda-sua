@@ -21,13 +21,27 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatCatalogMoney } from '../../utils/catalogInventoryDisplay';
 import {
+  acceptPriceOffer,
+  counterPriceOffer,
+  declinePriceOffer,
   getItemConversation,
   markItemConversationRead,
+  proposePriceOffer,
   respondToItemInquiry,
   sendItemConversationMessage,
   type ItemConversationDetail,
   type ItemConversationMessage,
 } from '../../services/itemConversationsApi';
+import {
+  AcceptedOfferOrderCard,
+  ActiveOfferActionCard,
+  AutoDeclinedOfferCard,
+} from '../../components/item-conversations/OfferThreadCards';
+import { PriceOfferSheet } from '../../components/item-conversations/PriceOfferSheet';
+import {
+  formatNegotiationPrice,
+  isNegotiatedPriceActive,
+} from '../../utils/priceNegotiation';
 import {
   containsContactInfoHint,
   formatShopResponseTime,
@@ -72,6 +86,9 @@ export default function ItemConversationScreen() {
     t('itemConversations.defaultUnavailableNote', 'Sorry, this item is currently unavailable.')
   );
   const [markOutOfStock, setMarkOutOfStock] = useState(true);
+  const [offerBusy, setOfferBusy] = useState(false);
+  const [offerSheetMode, setOfferSheetMode] = useState<'propose' | 'counter' | null>(null);
+  const [offerSheetError, setOfferSheetError] = useState<string | null>(null);
   const listRef = useRef<FlatList<ItemConversationMessage>>(null);
 
   const load = useCallback(async (silent = false) => {
@@ -81,7 +98,7 @@ export default function ItemConversationScreen() {
       const data = await getItemConversation(conversationId);
       setDetail(data);
       if (data.conversation.unreadCount > 0) {
-        void markItemConversationRead(conversationId).catch(() => {});
+        void markItemConversationRead(conversationId).catch(() => undefined);
       }
     } catch (e: any) {
       setError(e?.message ?? t('common.error', 'Something went wrong'));
@@ -227,6 +244,76 @@ export default function ItemConversationScreen() {
         t('itemConversations.qrClientVariants', 'Other colours/sizes?'),
       ];
 
+
+  const handleAcceptOffer = useCallback(
+    async (note: string) => {
+      const offerId = detail?.activeOffer?.id;
+      if (!offerId || offerBusy) return;
+      setOfferBusy(true);
+      setError(null);
+      try {
+        await acceptPriceOffer(offerId, note ? { note } : undefined);
+        await load(true);
+        setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
+      } catch (e: any) {
+        setError(e?.message ?? t('common.error', 'Something went wrong'));
+      } finally {
+        setOfferBusy(false);
+      }
+    },
+    [detail?.activeOffer?.id, load, offerBusy, t]
+  );
+
+  const handleDeclineOffer = useCallback(
+    async (note: string) => {
+      const offerId = detail?.activeOffer?.id;
+      if (!offerId || offerBusy) return;
+      setOfferBusy(true);
+      setError(null);
+      try {
+        await declinePriceOffer(offerId, note ? { note } : undefined);
+        await load(true);
+      } catch (e: any) {
+        setError(e?.message ?? t('common.error', 'Something went wrong'));
+      } finally {
+        setOfferBusy(false);
+      }
+    },
+    [detail?.activeOffer?.id, load, offerBusy, t]
+  );
+
+  const handleOfferSheetSubmit = useCallback(
+    async (amount: number, note: string) => {
+      if (!detail || offerBusy) return;
+      setOfferBusy(true);
+      setOfferSheetError(null);
+      try {
+        if (offerSheetMode === 'counter' && detail.activeOffer) {
+          await counterPriceOffer(detail.activeOffer.id, {
+            amount,
+            note: note || undefined,
+          });
+        } else {
+          await proposePriceOffer({
+            businessInventoryId: detail.conversation.businessInventoryId,
+            amount,
+            note: note || undefined,
+          });
+        }
+        setOfferSheetMode(null);
+        await load(true);
+        setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
+      } catch (e: any) {
+        setOfferSheetError(
+          e?.message ?? t('priceNegotiation.errors.submitFailed', 'Could not send your offer.')
+        );
+      } finally {
+        setOfferBusy(false);
+      }
+    },
+    [detail, load, offerBusy, offerSheetMode, t]
+  );
+
   const showContactWarning = containsContactInfoHint(composerText);
 
   const renderMessage = ({ item: msg }: { item: ItemConversationMessage }) => {
@@ -263,7 +350,41 @@ export default function ItemConversationScreen() {
           ]}
         >
           <Text style={[typography.body2, { color: isOwn ? '#FFFFFF' : colors.text.primary }]}>
-            {msg.body}
+            {(() => {
+              const meta = msg.metadata ?? {};
+              const cur = String(meta.currency ?? conversation.item.currency ?? 'XAF');
+              if (
+                msg.messageType === 'price_offer' ||
+                msg.messageType === 'price_counter' ||
+                msg.messageType === 'price_accepted' ||
+                msg.messageType === 'price_rejected'
+              ) {
+                const rawAmt =
+                  isMerchant
+                    ? (meta.merchantAmount ?? meta.merchantAgreedUnitPrice ?? meta.amount ?? meta.agreedUnitPrice)
+                    : (meta.amount ?? meta.agreedUnitPrice);
+                if (typeof rawAmt === 'number' && rawAmt > 0) {
+                  const formatted = formatNegotiationPrice(rawAmt, cur, i18n.language);
+                  const notePart = msg.body.includes(': ') ? msg.body.slice(msg.body.indexOf(': ') + 2) : '';
+                  if (msg.messageType === 'price_offer') {
+                    return notePart
+                      ? t('priceNegotiation.msg.offeredWithNote', 'Offered {{price}}: {{note}}', { price: formatted, note: notePart })
+                      : t('priceNegotiation.msg.offered', 'Offered {{price}}', { price: formatted });
+                  }
+                  if (msg.messageType === 'price_counter') {
+                    return notePart
+                      ? t('priceNegotiation.msg.counteredWithNote', 'Counter-offered {{price}}: {{note}}', { price: formatted, note: notePart })
+                      : t('priceNegotiation.msg.countered', 'Counter-offered {{price}}', { price: formatted });
+                  }
+                  if (msg.messageType === 'price_accepted') {
+                    return notePart
+                      ? t('priceNegotiation.msg.acceptedWithNote', 'Accepted {{price}}: {{note}}', { price: formatted, note: notePart })
+                      : t('priceNegotiation.msg.accepted', 'Accepted {{price}} (reserved for 24 h)', { price: formatted });
+                  }
+                }
+              }
+              return msg.body;
+            })()}
           </Text>
           {msg.wasMasked ? (
             <Text
@@ -379,6 +500,56 @@ export default function ItemConversationScreen() {
             </Pressable>
           </View>
         </View>
+      ) : null}
+
+
+      {/* Active price negotiation offer card */}
+      {detail.activeOffer ? (
+        <ActiveOfferActionCard
+          offer={detail.activeOffer}
+          viewerRole={isMerchant ? 'merchant' : 'client'}
+          counterpartName={isMerchant ? conversation.clientFirstName : conversation.item.businessName}
+          busy={offerBusy}
+          onAccept={(note) => void handleAcceptOffer(note)}
+          onCounter={() => {
+            setOfferSheetError(null);
+            setOfferSheetMode('counter');
+          }}
+          onDecline={(note) => void handleDeclineOffer(note)}
+        />
+      ) : null}
+
+      {/* Accepted offer: 24h reserved price + Order now card */}
+      {detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice) ? (
+        <AcceptedOfferOrderCard
+          negotiatedPrice={detail.activeNegotiatedPrice}
+          viewerRole={isMerchant ? 'merchant' : 'client'}
+          itemName={conversation.item.name}
+          itemImageUrl={conversation.item.imageUrl}
+          listedPrice={
+            isMerchant
+              ? Number(conversation.item.sellingPrice ?? 0)
+              : Number(conversation.item.buyerPrice ?? conversation.item.sellingPrice ?? 0)
+          }
+          clientFirstName={conversation.clientFirstName}
+          onOrderNow={!isMerchant ? openOrderNow : undefined}
+        />
+      ) : null}
+
+      {/* Polite auto-declined state (never reveals merchant minimum) */}
+      {!isMerchant &&
+      !detail.activeOffer &&
+      !(detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice)) &&
+      detail.offerHistory?.[0]?.status === 'auto_declined' ? (
+        <AutoDeclinedOfferCard
+          listedPriceFormatted={displayPrice}
+          canMakeNewOffer={Boolean(detail.negotiationEligible)}
+          onMakeNewOffer={() => {
+            setOfferSheetError(null);
+            setOfferSheetMode('propose');
+          }}
+          onOrderAtListed={openOrderNow}
+        />
       ) : null}
 
       {/* READY TO ORDER card when available */}
@@ -620,6 +791,22 @@ export default function ItemConversationScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
             >
+              {!isMerchant &&
+              detail.negotiationEligible &&
+              !detail.activeOffer &&
+              !(detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice)) ? (
+                <Pressable
+                  onPress={() => {
+                    setOfferSheetError(null);
+                    setOfferSheetMode('propose');
+                  }}
+                  style={[styles.quickChip, { backgroundColor: colors.primary.main, borderColor: colors.primary.main }]}
+                >
+                  <Text style={[typography.caption, { color: '#FFFFFF', fontWeight: '700' }]}>
+                    {t('priceNegotiation.itemDetail.makeOffer', 'Make an offer')}
+                  </Text>
+                </Pressable>
+              ) : null}
               {!isMerchant && isAvailable ? (
                 <Pressable
                   onPress={openOrderNow}
@@ -789,6 +976,44 @@ export default function ItemConversationScreen() {
           </View>
         </View>
       </Modal>
+    
+      <PriceOfferSheet
+        visible={offerSheetMode !== null}
+        mode={offerSheetMode ?? 'propose'}
+        viewerRole={isMerchant ? 'merchant' : 'client'}
+        itemName={conversation.item.name}
+        itemImageUrl={conversation.item.imageUrl}
+        listedPrice={
+          isMerchant
+            ? Number(
+                detail.activeOffer?.merchantListedUnitPrice ??
+                  conversation.item.sellingPrice ??
+                  0
+              )
+            : Number(
+                detail.activeOffer?.listedUnitPrice ??
+                  conversation.item.buyerPrice ??
+                  conversation.item.sellingPrice ??
+                  0
+              )
+        }
+        incomingOfferAmount={
+          offerSheetMode === 'counter' && detail.activeOffer
+            ? isMerchant
+              ? (detail.activeOffer.merchantAmount ?? detail.activeOffer.currentAmount)
+              : detail.activeOffer.currentAmount
+            : null
+        }
+        incomingActorLabel={
+          isMerchant ? conversation.clientFirstName : conversation.item.businessName
+        }
+        currency={conversation.item.currency}
+        counterCount={detail.activeOffer?.counterCount ?? 0}
+        submitting={offerBusy}
+        errorMessage={offerSheetError}
+        onClose={() => setOfferSheetMode(null)}
+        onSubmit={handleOfferSheetSubmit}
+      />
     </SafeAreaView>
   );
 }

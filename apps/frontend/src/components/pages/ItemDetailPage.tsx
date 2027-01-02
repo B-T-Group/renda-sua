@@ -1543,6 +1543,8 @@ export default function ItemDetailPage() {
                   itemName={item.name}
                   itemImageUrl={item.item_images?.[0]?.image_url || null}
                   priceFormatted={checkoutPriceText}
+                  listedBuyerPrice={Number(inventoryItem.client_price ?? inventoryItem.buyer_price ?? inventoryItem.selling_price ?? 0)}
+                  currency={item.currency || 'XAF'}
                   businessName={business?.name || t('itemConversations.shopLabel', 'Shop')}
                   initialConfirmedAt={(inventoryItem as { availability_confirmed_at?: string | null }).availability_confirmed_at ?? null}
                   onOrderNow={canPurchase && isAuthenticated ? handleOrderClick : undefined}

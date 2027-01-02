@@ -133,6 +133,13 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [wizard, setWizard] = useState<{ variant: ItemVariant | null } | null>(null);
   const [deleting, setDeleting] = useState<ItemVariant | null>(null);
+  const [negotiationChoice, setNegotiationChoice] = useState<'default' | 'allow' | 'disallow'>(
+    item.negotiation_enabled === true ? 'allow' : item.negotiation_enabled === false ? 'disallow' : 'default'
+  );
+  const [minOfferInput, setMinOfferInput] = useState<string>(
+    item.min_negotiable_price != null ? String(item.min_negotiable_price) : ''
+  );
+  const [negDirty, setNegDirty] = useState(false);
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
 
   // Options added or removed in the wizard reload the item; keep what was typed.
@@ -194,9 +201,25 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
       // The item price goes first: on a rejected item with a pending appeal the seller
       // confirms withdrawing it, and cancelling saves nothing.
       const itemOp = ops.find((op) => op.kind === 'item');
-      if (itemOp) {
-        const saved = await updateBusinessItemWithAppealConfirm(item.id, { price: itemOp.price }, confirmWithdraw);
+      const parsedMin = minOfferInput.trim() ? Number(minOfferInput.replace(/[\s,]/g, '')) : null;
+      if (negDirty && parsedMin != null && (!Number.isFinite(parsedMin) || parsedMin <= 0)) {
+        setError(t('priceNegotiation.itemSettings.invalidMinPrice', 'Minimum price must be a positive number.'));
+        return;
+      }
+      const negPayload = negDirty && !item.is_cooked_food
+        ? {
+            negotiation_enabled: negotiationChoice === 'allow' ? true : negotiationChoice === 'disallow' ? false : null,
+            min_negotiable_price: parsedMin,
+          }
+        : {};
+      if (itemOp || (negDirty && !item.is_cooked_food)) {
+        const saved = await updateBusinessItemWithAppealConfirm(
+          item.id,
+          { ...(itemOp ? { price: itemOp.price } : {}), ...negPayload },
+          confirmWithdraw
+        );
         if (!saved.ok) return;
+        setNegDirty(false);
       }
       for (const op of ops) if (op.kind !== 'item') await runPriceOp(op);
       dirtyRef.current = false;
@@ -325,7 +348,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
       onClose={onClose}
       onSave={() => void save()}
       saving={saving}
-      saveDisabled={ops.length === 0 && issues.length === 0}
+      saveDisabled={ops.length === 0 && !negDirty && issues.length === 0}
       note={note}
       error={error}
       presentation={presentation}
@@ -545,7 +568,101 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
         onConfirm={() => void removeOption()}
       />
       {withdrawDialog}
-    </ItemEditorFrame>
+    
+      <View style={[styles.card, card]} testID="item-offer-settings-card">
+        <Text variant="titleMedium" style={[styles.heading, { color: colors.text.primary }]}>
+          {t('priceNegotiation.itemSettings.title', 'Receive offers on this item')}
+        </Text>
+        {item.is_cooked_food ? (
+          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+            {t('priceNegotiation.locationSettings.restaurantExcluded', 'Restaurant items never accept offers.')}
+          </Text>
+        ) : (
+          <View style={{ gap: 8 }}>
+            {(
+              [
+                {
+                  key: 'default',
+                  title: t('priceNegotiation.itemSettings.useLocationDefault', 'Use location default'),
+                  sub: t('priceNegotiation.itemSettings.useLocationDefaultSub', 'Follows the location’s offer setting.'),
+                },
+                {
+                  key: 'allow',
+                  title: t('priceNegotiation.itemSettings.allow', 'Allow offers on this item'),
+                  sub: t('priceNegotiation.itemSettings.allowSub', 'Works even if the location default is off.'),
+                },
+                {
+                  key: 'disallow',
+                  title: t('priceNegotiation.itemSettings.disallow', 'Don’t allow offers on this item'),
+                  sub: t('priceNegotiation.itemSettings.disallowSub', 'Buyers can only order at your listed price.'),
+                },
+              ] as const
+            ).map((opt) => {
+              const selected = negotiationChoice === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  onPress={() => {
+                    setNegotiationChoice(opt.key);
+                    setNegDirty(true);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: 12,
+                    borderRadius: borderRadius.md,
+                    borderWidth: 1.5,
+                    borderColor: selected ? colors.primary.main : colors.divider,
+                    backgroundColor: selected ? colors.primarySubtle : colors.surface,
+                  }}
+                >
+                  <MaterialCommunityIcons
+                    name={selected ? 'radiobox-marked' : 'radiobox-blank'}
+                    size={20}
+                    color={selected ? colors.primary.main : colors.text.secondary}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '600' }}>
+                      {opt.title}
+                    </Text>
+                    <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                      {opt.sub}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+
+            {negotiationChoice !== 'disallow' ? (
+              <View style={{ marginTop: 6, gap: 4 }}>
+                <Text variant="labelLarge" style={{ color: colors.text.primary, fontWeight: '600' }}>
+                  {t('priceNegotiation.itemSettings.minPriceLabel', 'Minimum price (optional)')}
+                </Text>
+                <TextInput
+                  mode="outlined"
+                  value={minOfferInput}
+                  onChangeText={(v) => {
+                    setMinOfferInput(v);
+                    setNegDirty(true);
+                  }}
+                  keyboardType="decimal-pad"
+                  placeholder={t('priceNegotiation.itemSettings.minPricePlaceholder', 'Leave blank for no minimum')}
+                  right={<TextInput.Affix text={currency} />}
+                  testID="item-min-negotiable-price"
+                />
+                <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                  {t(
+                    'priceNegotiation.itemSettings.minPriceHint',
+                    'Only you can see this. Lower offers are declined politely. Leave blank for no minimum.'
+                  )}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </View>
+</ItemEditorFrame>
   );
 }
 

@@ -73,7 +73,14 @@ export interface ItemConversationDetail {
   messages: ItemConversationMessage[];
   shopAverageResponseMinutes: number | null;
   similarItems: SimilarItemSummary[];
+  negotiationEligible?: boolean;
+  negotiationDisabledReason?: string | null;
+  activeOffer?: WebItemPriceOffer | null;
+  activeNegotiatedPrice?: WebItemNegotiatedPrice | null;
+  offerHistory?: WebItemPriceOffer[];
 }
+
+import type { WebItemNegotiatedPrice, WebItemPriceOffer } from '../components/item-conversations/OfferThreadCards';
 
 export interface ItemAvailabilityMeta {
   businessInventoryId: string;
@@ -82,6 +89,10 @@ export interface ItemAvailabilityMeta {
   shopAverageResponseMinutes: number | null;
   existingConversationId: string | null;
   existingConversationStatus: ItemConversationStatus | null;
+  negotiationEligible?: boolean;
+  negotiationDisabledReason?: string | null;
+  activeOffer?: WebItemPriceOffer | null;
+  activeNegotiatedPrice?: WebItemNegotiatedPrice | null;
 }
 
 export interface PendingWebItemInquiry {

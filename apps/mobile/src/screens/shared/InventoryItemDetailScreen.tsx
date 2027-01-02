@@ -1205,6 +1205,8 @@ function InventoryItemDetailScreen() {
               itemName={item.item.name}
               itemImageUrl={imgs[0]?.image_url ?? null}
               priceFormatted={formatCatalogMoney(price, currency)}
+              listedBuyerPrice={price}
+              currency={currency}
               businessName={loc.business?.name?.trim() || t('itemConversations.shopLabel', 'Shop')}
               isAuthenticated={auth.isAuthenticated}
               isRestaurant={loc.location_type === 'restaurant'}

@@ -14391,5 +14391,114 @@
     "filterAvailable": "Disponibles",
     "filterNeedsReply": "À répondre",
     "emptyInbox": "Aucune conversation sur la disponibilité pour le moment."
+  },
+  "priceNegotiation": {
+    "itemDetail": {
+      "acceptsOffersTitle": "Cet article accepte les offres",
+      "acceptsOffersSub": "Proposez un prix à {{shop}} dans la conversation sur cet article.",
+      "makeOffer": "Faire une offre",
+      "viewOffer": "Voir l’offre",
+      "acceptedBannerTitle": "Votre prix : {{price}}",
+      "acceptedBannerSub": "Réservé pour vous pendant 24 h · Appuyez pour commander"
+    },
+    "sheet": {
+      "proposeTitle": "Faire une offre",
+      "counterTitle": "Envoyer une contre-offre",
+      "listedPrice": "Prix affiché",
+      "yourPriceBeforeCommission": "Votre prix, avant commission",
+      "currentOffer": "Offre actuelle",
+      "theirOfferNamed": "Offre de {{name}}",
+      "yourOfferLabel": "Votre offre",
+      "yourCounterLabel": "Votre contre-offre",
+      "upToListedHint": "Maximum : {{price}}. Saisissez un montant ou choisissez une suggestion.",
+      "exceedsListedError": "Votre offre ne peut pas dépasser {{price}}. Saisissez un montant inférieur ou égal au prix affiché.",
+      "quickSuggestions": "Suggestions rapides",
+      "noteOptional": "Note (facultatif)",
+      "notePlaceholder": "Ajouter une note facultative…",
+      "proposeInfo": "Une seule offre en cours par article. Si elle est acceptée, ce prix vous est réservé pendant 24 h.",
+      "counterInfo": "Contre-offre {{current}} sur {{max}}. Si elle est acceptée, ce prix est réservé pendant 24 h.",
+      "sendOffer": "Envoyer l’offre",
+      "sendCounter": "Envoyer la contre-offre"
+    },
+    "bubble": {
+      "yourOffer": "Votre offre",
+      "namedOffer": "Offre de {{name}}",
+      "shopCounterOffer": "Contre-offre de la boutique",
+      "namedCounterOffer": "Contre-offre de {{name}}",
+      "yourTurn": "À vous de répondre",
+      "waiting": "En attente de réponse",
+      "merchantBasisHint": "Votre prix, avant commission",
+      "addNoteOptional": "Ajouter une note (facultatif)",
+      "acceptAmount": "Accepter {{price}}",
+      "counter": "Contre-offre",
+      "reject": "Refuser",
+      "decline": "Décliner",
+      "counterIndicator": "Contre-offre {{count}} sur {{max}} · {{remaining}} restante(s)"
+    },
+    "accepted": {
+      "badge": "OFFRE ACCEPTÉE",
+      "youSave": "Vous économisez {{amount}}",
+      "yoursFor": "Ce prix est à vous pendant",
+      "reservedForClient": "Réservé pour {{name}} pendant",
+      "orderNowAt": "Commander à {{price}}",
+      "reservedSub": "Réservé pour vous pendant 24 h. Choisissez le retrait ou la livraison au paiement."
+    },
+    "autoDeclined": {
+      "title": "Essayons un autre prix",
+      "body": "Merci pour votre intérêt. Cette offre n’a pas pu être acceptée. Vous pouvez proposer un autre prix ou commander au prix affiché.",
+      "makeNewOffer": "Faire une nouvelle offre",
+      "orderAtListed": "Commander à {{price}}"
+    },
+    "msg": {
+      "offered": "Offre proposée : {{price}}",
+      "offeredWithNote": "Offre proposée : {{price}} — {{note}}",
+      "countered": "Contre-offre : {{price}}",
+      "counteredWithNote": "Contre-offre : {{price}} — {{note}}",
+      "accepted": "Offre acceptée : {{price}} (réservée pendant 24 h)",
+      "acceptedWithNote": "Offre acceptée : {{price}} — {{note}}"
+    },
+    "locationSettings": {
+      "allowOffersTitle": "Autoriser les offres sur tous les articles",
+      "allowOffersSub": "Définit le réglage par défaut pour chaque article hors restaurant de cet établissement. Chaque article peut le modifier.",
+      "restaurantExcluded": "Les articles de restaurant n’acceptent jamais d’offres.",
+      "saveFailed": "Impossible d’enregistrer le réglage des offres."
+    },
+    "itemSettings": {
+      "title": "Recevoir des offres sur cet article",
+      "useLocationDefault": "Utiliser le réglage de l’établissement",
+      "useLocationDefaultSub": "Suit le réglage par défaut de cet établissement.",
+      "allow": "Autoriser les offres sur cet article",
+      "allowSub": "Fonctionne même si le réglage de l’établissement est désactivé.",
+      "disallow": "Ne pas autoriser les offres sur cet article",
+      "disallowSub": "Les clients commandent uniquement au prix affiché.",
+      "minPriceLabel": "Prix minimum (facultatif)",
+      "minPricePlaceholder": "Laisser vide pour aucun minimum",
+      "minPriceHint": "Visible uniquement par vous. Les offres inférieures sont refusées poliment. Laissez vide pour aucun minimum.",
+      "invalidMinPrice": "Le prix minimum doit être un montant positif."
+    },
+    "admin": {
+      "kicker": "Marchés · Négociation des prix",
+      "title": "Négociation des prix par marché",
+      "subtitle": "Choisissez les marchés où les boutiques peuvent recevoir des offres.",
+      "enabled": "Négociation des prix activée",
+      "disabled": "Négociation des prix désactivée",
+      "howItWorksTitle": "Quand un client peut-il faire une offre ?",
+      "step1Title": "Marché",
+      "step1Body": "L’administrateur active la négociation des prix pour le marché.",
+      "step2Title": "Établissement ou article",
+      "step2Body": "L’établissement définit le réglage par défaut ; chaque article peut l’activer ou le désactiver.",
+      "step3Title": "Restaurants exclus",
+      "step3Body": "Les articles de restaurant n’acceptent jamais d’offres.",
+      "rulesTitle": "Règles de négociation",
+      "rule24h": "Prix convenu réservé pour ce client",
+      "rule3": "Contre-offres maximum",
+      "rule1": "Offre en cours par client et par article",
+      "disableWarning": "Désactiver un marché coupe les offres pour tous les établissements et articles de ce marché, y compris ceux activés individuellement.",
+      "saved": "Réglages de négociation par marché enregistrés.",
+      "saveFailed": "Impossible d’enregistrer les réglages. Veuillez réessayer."
+    },
+    "errors": {
+      "submitFailed": "Impossible d’envoyer votre offre. Veuillez réessayer."
+    }
   }
 }

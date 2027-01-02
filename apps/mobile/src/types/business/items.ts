@@ -117,6 +117,10 @@ export interface BusinessCatalogItem {
   initial_deposit_percent?: number | null;
   min_order_quantity?: number | null;
   max_order_quantity?: number | null;
+  negotiation_enabled?: boolean | null;
+  min_negotiable_price?: number | null;
+  negotiation_enabled?: boolean | null;
+  min_negotiable_price?: number | null;
   item_images?: BusinessItemImage[];
   item_variants?: ItemVariant[];
   item_collections?: BusinessItemCollectionLink[];

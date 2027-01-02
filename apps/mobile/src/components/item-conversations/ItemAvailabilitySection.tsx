@@ -17,8 +17,19 @@ import { useTheme } from '../../contexts/ThemeContext';
 import {
   createItemInquiry,
   getItemAvailabilityMeta,
+  proposePriceOffer,
   type ItemAvailabilityMeta,
 } from '../../services/itemConversationsApi';
+import {
+  clearPendingItemOffer,
+  loadPendingItemOffer,
+  savePendingItemOffer,
+} from '../../utils/pendingItemOffer';
+import {
+  formatNegotiationPrice,
+  isNegotiatedPriceActive,
+} from '../../utils/priceNegotiation';
+import { PriceOfferSheet } from './PriceOfferSheet';
 import {
   containsContactInfoHint,
   formatShopResponseTime,
@@ -35,6 +46,8 @@ export interface ItemAvailabilitySectionProps {
   itemName: string;
   itemImageUrl: string | null;
   priceFormatted: string;
+  listedBuyerPrice?: number;
+  currency?: string;
   businessName: string;
   isAuthenticated: boolean;
   isRestaurant: boolean;
@@ -51,6 +64,8 @@ export function ItemAvailabilitySection({
   itemName,
   itemImageUrl,
   priceFormatted,
+  listedBuyerPrice,
+  currency = 'XAF',
   businessName,
   isAuthenticated,
   isRestaurant,
@@ -65,6 +80,9 @@ export function ItemAvailabilitySection({
   const { colors, typography, spacing, borderRadius } = useTheme();
   const [meta, setMeta] = useState<ItemAvailabilityMeta | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [offerSheetOpen, setOfferSheetOpen] = useState(false);
+  const [offerSending, setOfferSending] = useState(false);
+  const [offerError, setOfferError] = useState<string | null>(null);
   const [question, setQuestion] = useState(
     t('itemConversations.defaultQuestion', 'Is this still available?')
   );
@@ -197,6 +215,85 @@ export function ItemAvailabilitySection({
     t,
   ]);
 
+
+  // Auto-send saved guest price offer once signed in
+  useEffect(() => {
+    if (!isAuthenticated || isRestaurant || !businessInventoryId) return;
+    let active = true;
+    void loadPendingItemOffer().then(async (pending) => {
+      if (!active || !pending || pending.businessInventoryId !== businessInventoryId) return;
+      await clearPendingItemOffer();
+      try {
+        const res = await proposePriceOffer({
+          businessInventoryId,
+          amount: pending.amount,
+          note: pending.note || undefined,
+        });
+        if (!active) return;
+        setMeta((prev) =>
+          prev
+            ? {
+                ...prev,
+                existingConversationId: res.conversationId,
+                activeOffer: res.autoDeclined ? null : res.offer,
+              }
+            : prev
+        );
+        onOpenConversationRef.current(res.conversationId);
+      } catch {
+        // Ignore if item is no longer eligible or an open offer already exists
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [businessInventoryId, isAuthenticated, isRestaurant]);
+
+  const handleSubmitOffer = useCallback(
+    async (amount: number, offerNote: string) => {
+      setOfferError(null);
+      if (!isAuthenticated) {
+        await savePendingItemOffer({
+          businessInventoryId,
+          amount,
+          note: offerNote,
+          itemName,
+          businessName,
+        });
+        setOfferSheetOpen(false);
+        onRequireSignIn();
+        return;
+      }
+      setOfferSending(true);
+      try {
+        const res = await proposePriceOffer({
+          businessInventoryId,
+          amount,
+          note: offerNote || undefined,
+        });
+        setOfferSheetOpen(false);
+        setMeta((prev) =>
+          prev
+            ? {
+                ...prev,
+                existingConversationId: res.conversationId,
+                activeOffer: res.autoDeclined ? null : res.offer,
+              }
+            : prev
+        );
+        onOpenConversation(res.conversationId);
+      } catch (err: any) {
+        setOfferError(
+          err?.message ||
+            t('priceNegotiation.errors.submitFailed', 'Could not send your offer. Please try again.')
+        );
+      } finally {
+        setOfferSending(false);
+      }
+    },
+    [businessInventoryId, businessName, isAuthenticated, itemName, onOpenConversation, onRequireSignIn, t]
+  );
+
   if (isRestaurant || meta?.isRestaurant) {
     return null;
   }
@@ -233,6 +330,101 @@ export function ItemAvailabilitySection({
             <MaterialCommunityIcons name="chevron-right" size={15} color="#0B7A3B" />
           ) : null}
         </Pressable>
+      ) : null}
+
+
+      {meta?.activeNegotiatedPrice && isNegotiatedPriceActive(meta.activeNegotiatedPrice) ? (
+        <Pressable
+          onPress={onOrderNow}
+          accessibilityRole="button"
+          testID="accepted-offer-banner"
+          style={[
+            styles.askCard,
+            {
+              backgroundColor: '#ECFDF5',
+              borderColor: '#86EFAC',
+              borderRadius: borderRadius.md,
+              padding: spacing.md,
+            },
+          ]}
+        >
+          <View style={[styles.askIconWrap, { backgroundColor: '#0B7A3B' }]}>
+            <MaterialCommunityIcons name="check-decagram" size={20} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[typography.subtitle2, { color: '#0B7A3B', fontWeight: '700' }]}>
+              {t('priceNegotiation.itemDetail.acceptedBannerTitle', 'Your price: {{price}}', {
+                price: formatNegotiationPrice(
+                  meta.activeNegotiatedPrice.agreedUnitPrice,
+                  meta.activeNegotiatedPrice.currency,
+                  i18n.language
+                ),
+              })}
+            </Text>
+            <Text style={[typography.caption, { color: '#065F46', marginTop: 2 }]}>
+              {t(
+                'priceNegotiation.itemDetail.acceptedBannerSub',
+                'Reserved for you for 24 h · Tap to order now'
+              )}
+            </Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={20} color="#0B7A3B" />
+        </Pressable>
+      ) : null}
+
+      {meta?.negotiationEligible && (listedBuyerPrice ?? 0) > 0 && !meta?.activeNegotiatedPrice ? (
+        <View
+          testID="item-accepts-offers-card"
+          style={[
+            styles.askCard,
+            {
+              backgroundColor: colors.primaryTint,
+              borderColor: colors.primary.light,
+              borderRadius: borderRadius.md,
+              padding: spacing.md,
+            },
+          ]}
+        >
+          <View style={[styles.askIconWrap, { backgroundColor: colors.primary.main }]}>
+            <MaterialCommunityIcons name="tag-outline" size={20} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[typography.subtitle2, { color: colors.primary.dark, fontWeight: '700' }]}>
+              {t('priceNegotiation.itemDetail.acceptsOffersTitle', 'This item accepts offers')}
+            </Text>
+            <Text style={[typography.caption, { color: colors.text.secondary, marginTop: 2 }]}>
+              {t(
+                'priceNegotiation.itemDetail.acceptsOffersSub',
+                'Propose a price to {{shop}} in your item conversation.',
+                { shop: businessName }
+              )}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              if (meta?.activeOffer && meta?.existingConversationId) {
+                onOpenConversation(meta.existingConversationId);
+              } else {
+                setOfferError(null);
+                setOfferSheetOpen(true);
+              }
+            }}
+            accessibilityRole="button"
+            testID="make-an-offer-button"
+            style={{
+              backgroundColor: colors.primary.main,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+              borderRadius: borderRadius.md,
+            }}
+          >
+            <Text style={[typography.caption, { color: '#FFFFFF', fontWeight: '700' }]}>
+              {meta?.activeOffer
+                ? t('priceNegotiation.itemDetail.viewOffer', 'View offer')
+                : t('priceNegotiation.itemDetail.makeOffer', 'Make an offer')}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
 
       <Pressable
@@ -470,6 +662,21 @@ export function ItemAvailabilitySection({
           </View>
         </KeyboardAvoidingView>
       </Modal>
+      {(listedBuyerPrice ?? 0) > 0 ? (
+        <PriceOfferSheet
+          visible={offerSheetOpen}
+          mode="propose"
+          viewerRole="client"
+          itemName={itemName}
+          itemImageUrl={itemImageUrl}
+          listedPrice={listedBuyerPrice ?? 0}
+          currency={currency}
+          submitting={offerSending}
+          errorMessage={offerError}
+          onClose={() => setOfferSheetOpen(false)}
+          onSubmit={handleSubmitOffer}
+        />
+      ) : null}
     </View>
   );
 }

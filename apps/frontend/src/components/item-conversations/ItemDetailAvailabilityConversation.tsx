@@ -1,5 +1,6 @@
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
 import QuestionAnswerOutlinedIcon from '@mui/icons-material/QuestionAnswerOutlined';
 import SendIcon from '@mui/icons-material/Send';
 import ShieldOutlinedIcon from '@mui/icons-material/ShieldOutlined';
@@ -34,12 +35,24 @@ import {
   savePendingWebInquiry,
   type ItemAvailabilityMeta,
 } from '../../utils/itemAvailability';
+import {
+  clearPendingItemOffer,
+  loadPendingItemOffer,
+  savePendingItemOffer,
+} from '../../utils/pendingItemOffer';
+import {
+  formatNegotiationPrice,
+  isNegotiatedPriceActive,
+} from '../../utils/priceNegotiation';
+import { PriceOfferDialog } from './PriceOfferDialog';
 
 interface Props {
   businessInventoryId: string;
   itemName: string;
   itemImageUrl: string | null;
   priceFormatted: string;
+  listedBuyerPrice?: number;
+  currency?: string;
   businessName: string;
   initialConfirmedAt?: string | null;
   onOrderNow?: () => void;
@@ -52,6 +65,8 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
   itemName,
   itemImageUrl,
   priceFormatted,
+  listedBuyerPrice,
+  currency = 'XAF',
   businessName,
   initialConfirmedAt,
   onOrderNow,
@@ -67,6 +82,9 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
 
   const [meta, setMeta] = useState<ItemAvailabilityMeta | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [offerDialogOpen, setOfferDialogOpen] = useState(false);
+  const [offerSending, setOfferSending] = useState(false);
+  const [offerError, setOfferError] = useState<string | null>(null);
   const [question, setQuestion] = useState(
     t('itemConversations.defaultQuestion', 'Is this still available?')
   );
@@ -183,6 +201,65 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
     t,
   ]);
 
+
+  const submitOffer = useCallback(
+    async (amount: number, offerNote: string) => {
+      setOfferSending(true);
+      setOfferError(null);
+      try {
+        const res = await apiClient.post<{
+          conversationId: string;
+          autoDeclined: boolean;
+        }>('/item-conversations/offers', {
+          businessInventoryId,
+          amount,
+          note: offerNote || undefined,
+        });
+        setOfferDialogOpen(false);
+        navigate(`/item-conversations/${res.data.conversationId}`);
+      } catch (e: unknown) {
+        setOfferError(
+          (e as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+            t('priceNegotiation.errors.submitFailed', 'Could not send your offer. Please try again.')
+        );
+      } finally {
+        setOfferSending(false);
+      }
+    },
+    [apiClient, businessInventoryId, navigate, t]
+  );
+
+  useEffect(() => {
+    if (!isAuthenticated || !businessInventoryId) return;
+    const pending = loadPendingItemOffer();
+    if (!pending || pending.businessInventoryId !== businessInventoryId) return;
+    clearPendingItemOffer();
+    void submitOffer(pending.amount, pending.note);
+  }, [businessInventoryId, isAuthenticated, submitOffer]);
+
+  const handleOfferSubmit = useCallback(
+    (amount: number, offerNote: string) => {
+      if (!isAuthenticated) {
+        savePendingItemOffer({ businessInventoryId, amount, note: offerNote });
+        setOfferDialogOpen(false);
+        if (flagOn) {
+          void requireAuth({
+            context: 'generic',
+            entry: 'item_price_offer',
+            run: () => {
+              // Auto-sent by useEffect once authenticated
+            },
+          });
+        } else {
+          void loginWithRedirectTracked(window.location.pathname + window.location.search);
+        }
+        return;
+      }
+      void submitOffer(amount, offerNote);
+    },
+    [businessInventoryId, flagOn, isAuthenticated, loginWithRedirectTracked, requireAuth, submitOffer]
+  );
+
   if (meta?.isRestaurant) return null;
 
   const confirmedAt = meta?.availabilityConfirmedAt ?? initialConfirmedAt ?? null;
@@ -210,6 +287,109 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
             }}
           />
         </Box>
+      ) : null}
+
+
+      {meta?.activeNegotiatedPrice && isNegotiatedPriceActive(meta.activeNegotiatedPrice) ? (
+        <Paper
+          variant="outlined"
+          onClick={onOrderNow}
+          role="button"
+          tabIndex={0}
+          data-testid="web-accepted-offer-banner"
+          sx={{
+            p: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            cursor: 'pointer',
+            borderRadius: 2.5,
+            borderColor: '#86EFAC',
+            bgcolor: '#ECFDF5',
+          }}
+        >
+          <CheckCircleIcon sx={{ color: '#0B7A3B' }} />
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="subtitle2" fontWeight={700} sx={{ color: '#0B7A3B' }}>
+              {t('priceNegotiation.itemDetail.acceptedBannerTitle', 'Your price: {{price}}', {
+                price: formatNegotiationPrice(
+                  meta.activeNegotiatedPrice.agreedUnitPrice,
+                  meta.activeNegotiatedPrice.currency,
+                  i18n.language
+                ),
+              })}
+            </Typography>
+            <Typography variant="caption" sx={{ color: '#065F46' }}>
+              {t(
+                'priceNegotiation.itemDetail.acceptedBannerSub',
+                'Reserved for you for 24 h · Tap to order now'
+              )}
+            </Typography>
+          </Box>
+          <ChevronRightIcon sx={{ color: '#0B7A3B' }} />
+        </Paper>
+      ) : null}
+
+      {meta?.negotiationEligible && (listedBuyerPrice ?? 0) > 0 && !meta?.activeNegotiatedPrice ? (
+        <Paper
+          variant="outlined"
+          data-testid="web-accepts-offers-card"
+          sx={{
+            p: 1.75,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.5,
+            borderRadius: 2.5,
+            borderColor: 'primary.light',
+            bgcolor: 'rgba(10, 79, 181, 0.05)',
+          }}
+        >
+          <Box
+            sx={{
+              width: 40,
+              height: 40,
+              borderRadius: '50%',
+              bgcolor: 'primary.main',
+              color: '#fff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <LocalOfferOutlinedIcon fontSize="small" />
+          </Box>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography variant="subtitle2" fontWeight={700} color="primary.dark">
+              {t('priceNegotiation.itemDetail.acceptsOffersTitle', 'This item accepts offers')}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {t(
+                'priceNegotiation.itemDetail.acceptsOffersSub',
+                'Propose a price to {{shop}} in your item conversation.',
+                { shop: businessName }
+              )}
+            </Typography>
+          </Box>
+          <Button
+            variant="contained"
+            size="small"
+            onClick={() => {
+              if (meta?.activeOffer && meta?.existingConversationId) {
+                navigate(`/item-conversations/${meta.existingConversationId}`);
+              } else {
+                setOfferError(null);
+                setOfferDialogOpen(true);
+              }
+            }}
+            sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none', flexShrink: 0 }}
+            data-testid="web-make-an-offer-btn"
+          >
+            {meta?.activeOffer
+              ? t('priceNegotiation.itemDetail.viewOffer', 'View offer')
+              : t('priceNegotiation.itemDetail.makeOffer', 'Make an offer')}
+          </Button>
+        </Paper>
       ) : null}
 
       <Paper
@@ -374,6 +554,21 @@ export const ItemDetailAvailabilityConversation: React.FC<Props> = ({
           </Typography>
         </DialogActions>
       </Dialog>
+      {(listedBuyerPrice ?? 0) > 0 ? (
+        <PriceOfferDialog
+          open={offerDialogOpen}
+          mode="propose"
+          viewerRole="client"
+          itemName={itemName}
+          itemImageUrl={itemImageUrl}
+          listedPrice={listedBuyerPrice ?? 0}
+          currency={currency}
+          submitting={offerSending}
+          errorMessage={offerError}
+          onClose={() => setOfferDialogOpen(false)}
+          onSubmit={handleOfferSubmit}
+        />
+      ) : null}
     </Stack>
   );
 };

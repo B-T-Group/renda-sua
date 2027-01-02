@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Button } from 'react-native-paper';
+import { ActivityIndicator, Button, Switch, Text } from 'react-native-paper';
+import { apiRequest } from '../../services/apiClient';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useBusinessLocationsList } from '../../hooks/business/useBusinessLocationsList';
@@ -36,6 +37,8 @@ export default function BusinessLocationSettingsScreen({
     useBusinessLocationsList();
   const [setupId, setSetupId] = useState<string | null>(null);
   const [, rerender] = useState(0);
+  const [savingNegotiation, setSavingNegotiation] = useState(false);
+  const [negotiationOverride, setNegotiationOverride] = useState<Record<string, boolean>>({});
   const requested = route.params?.locationId;
   const location =
     locations.find((l) => l.id === requested) ??
@@ -302,6 +305,61 @@ export default function BusinessLocationSettingsScreen({
                 }
                 onPress={() => open('customer-pay')}
               />
+
+              {/* Price negotiation setting for this location */}
+              <View
+                testID="location-settings-negotiation"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: colors.divider,
+                  padding: 14,
+                  marginVertical: 4,
+                  gap: 6,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }}>
+                      {t('priceNegotiation.locationSettings.allowOffersTitle', 'Allow offers on all items')}
+                    </Text>
+                    <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }}>
+                      {location.is_restaurant
+                        ? t('priceNegotiation.locationSettings.restaurantExcluded', 'Restaurant items never accept offers.')
+                        : t(
+                            'priceNegotiation.locationSettings.allowOffersSub',
+                            'Sets the default for every non-restaurant item at this location. Items can override this individually.'
+                          )}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={
+                      location.is_restaurant
+                        ? false
+                        : (negotiationOverride[location.id] ??
+                          Boolean((location as { negotiation_enabled?: boolean }).negotiation_enabled))
+                    }
+                    disabled={Boolean(location.is_restaurant) || savingNegotiation}
+                    onValueChange={async (next) => {
+                      setNegotiationOverride((prev) => ({ ...prev, [location.id]: next }));
+                      setSavingNegotiation(true);
+                      try {
+                        await apiRequest(`/business-items/locations/${location.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ negotiation_enabled: next }),
+                        });
+                        await refresh();
+                      } catch {
+                        setNegotiationOverride((prev) => ({ ...prev, [location.id]: !next }));
+                      } finally {
+                        setSavingNegotiation(false);
+                      }
+                    }}
+                  />
+                </View>
+              </View>
+
               <ItemHubRow
                 icon="cog-outline"
                 title={t('business.locations.hub.manage', 'Manage location')}

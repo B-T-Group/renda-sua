@@ -3,6 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { ConfigurationManagement } from '../admin/ConfigurationManagement';
+import { PriceNegotiationByMarketSection } from '../admin/PriceNegotiationByMarketSection';
 import LoadingScreen from '../common/LoadingScreen';
 import SEOHead from '../seo/SEOHead';
 import { usePermission } from '../../hooks/usePermissions';
@@ -71,6 +72,7 @@ const AdminConfigurationPage: React.FC = () => {
         </Typography>
       </Box>
 
+      <PriceNegotiationByMarketSection />
       <ConfigurationManagement />
     </Container>
   );

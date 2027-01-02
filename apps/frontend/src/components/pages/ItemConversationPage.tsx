@@ -34,6 +34,16 @@ import {
   isAvailabilityConfirmedToday,
   type ItemConversationDetail,
 } from '../../utils/itemAvailability';
+import {
+  AcceptedOfferOrderCard,
+  ActiveOfferActionCard,
+  AutoDeclinedOfferCard,
+} from '../item-conversations/OfferThreadCards';
+import { PriceOfferDialog } from '../item-conversations/PriceOfferDialog';
+import {
+  formatNegotiationPrice,
+  isNegotiatedPriceActive,
+} from '../../utils/priceNegotiation';
 
 function formatMoney(amount: number | null, currency: string): string {
   if (amount == null) return '';
@@ -59,6 +69,9 @@ export const ItemConversationPage: React.FC = () => {
     t('itemConversations.defaultUnavailableNote', 'Sorry, this item is currently unavailable.')
   );
   const [markOutOfStock, setMarkOutOfStock] = useState(true);
+  const [offerBusy, setOfferBusy] = useState(false);
+  const [offerDialogMode, setOfferDialogMode] = useState<'propose' | 'counter' | null>(null);
+  const [offerDialogError, setOfferDialogError] = useState<string | null>(null);
 
   const load = useCallback(
     async (silent = false) => {
@@ -184,6 +197,75 @@ export const ItemConversationPage: React.FC = () => {
         t('itemConversations.qrClientVariants', 'Other colours/sizes?'),
       ];
 
+
+  const handleAcceptOffer = useCallback(
+    async (note: string) => {
+      const offerId = detail?.activeOffer?.id;
+      if (!offerId || offerBusy) return;
+      setOfferBusy(true);
+      setError(null);
+      try {
+        await apiClient.post(`/item-conversations/offers/${offerId}/accept`, note ? { note } : {});
+        await load(true);
+      } catch (e: unknown) {
+        setError((e as { response?: { data?: { message?: string } } })?.response?.data?.message || t('common.error', 'Something went wrong'));
+      } finally {
+        setOfferBusy(false);
+      }
+    },
+    [apiClient, detail?.activeOffer?.id, load, offerBusy, t]
+  );
+
+  const handleDeclineOffer = useCallback(
+    async (note: string) => {
+      const offerId = detail?.activeOffer?.id;
+      if (!offerId || offerBusy) return;
+      setOfferBusy(true);
+      setError(null);
+      try {
+        await apiClient.post(`/item-conversations/offers/${offerId}/decline`, note ? { note } : {});
+        await load(true);
+      } catch (e: unknown) {
+        setError((e as { response?: { data?: { message?: string } } })?.response?.data?.message || t('common.error', 'Something went wrong'));
+      } finally {
+        setOfferBusy(false);
+      }
+    },
+    [apiClient, detail?.activeOffer?.id, load, offerBusy, t]
+  );
+
+  const handleOfferDialogSubmit = useCallback(
+    async (amount: number, note: string) => {
+      if (!detail || offerBusy) return;
+      setOfferBusy(true);
+      setOfferDialogError(null);
+      try {
+        if (offerDialogMode === 'counter' && detail.activeOffer) {
+          await apiClient.post(`/item-conversations/offers/${detail.activeOffer.id}/counter`, {
+            amount,
+            note: note || undefined,
+          });
+        } else {
+          await apiClient.post('/item-conversations/offers', {
+            businessInventoryId: detail.conversation.businessInventoryId,
+            amount,
+            note: note || undefined,
+          });
+        }
+        setOfferDialogMode(null);
+        await load(true);
+      } catch (e: unknown) {
+        setOfferDialogError(
+          (e as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+            t('priceNegotiation.errors.submitFailed', 'Could not send your offer.')
+        );
+      } finally {
+        setOfferBusy(false);
+      }
+    },
+    [apiClient, detail, load, offerBusy, offerDialogMode, t]
+  );
+
   const showContactWarning = containsContactInfoHint(composerText);
 
   return (
@@ -290,7 +372,40 @@ export const ItemConversationPage: React.FC = () => {
                   }}
                 >
                   <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', color: isOwn ? '#fff' : '#0F172A' }}>
-                    {msg.body}
+                    {(() => {
+                      const meta = (msg.metadata ?? {}) as Record<string, unknown>;
+                      const cur = String(meta.currency ?? conversation.item.currency ?? 'XAF');
+                      if (
+                        msg.messageType === 'price_offer' ||
+                        msg.messageType === 'price_counter' ||
+                        msg.messageType === 'price_accepted' ||
+                        msg.messageType === 'price_rejected'
+                      ) {
+                        const rawAmt = isMerchant
+                          ? (meta.merchantAmount ?? meta.merchantAgreedUnitPrice ?? meta.amount ?? meta.agreedUnitPrice)
+                          : (meta.amount ?? meta.agreedUnitPrice);
+                        if (typeof rawAmt === 'number' && rawAmt > 0) {
+                          const formatted = formatNegotiationPrice(rawAmt, cur, i18n.language);
+                          const notePart = msg.body.includes(': ') ? msg.body.slice(msg.body.indexOf(': ') + 2) : '';
+                          if (msg.messageType === 'price_offer') {
+                            return notePart
+                              ? t('priceNegotiation.msg.offeredWithNote', 'Offered {{price}}: {{note}}', { price: formatted, note: notePart })
+                              : t('priceNegotiation.msg.offered', 'Offered {{price}}', { price: formatted });
+                          }
+                          if (msg.messageType === 'price_counter') {
+                            return notePart
+                              ? t('priceNegotiation.msg.counteredWithNote', 'Counter-offered {{price}}: {{note}}', { price: formatted, note: notePart })
+                              : t('priceNegotiation.msg.countered', 'Counter-offered {{price}}', { price: formatted });
+                          }
+                          if (msg.messageType === 'price_accepted') {
+                            return notePart
+                              ? t('priceNegotiation.msg.acceptedWithNote', 'Accepted {{price}}: {{note}}', { price: formatted, note: notePart })
+                              : t('priceNegotiation.msg.accepted', 'Accepted {{price}} (reserved for 24 h)', { price: formatted });
+                          }
+                        }
+                      }
+                      return msg.body;
+                    })()}
                   </Typography>
                   {msg.wasMasked ? (
                     <Typography
@@ -308,6 +423,57 @@ export const ItemConversationPage: React.FC = () => {
               </Box>
             );
           })}
+
+
+          {detail.activeOffer ? (
+            <ActiveOfferActionCard
+              offer={detail.activeOffer}
+              viewerRole={isMerchant ? 'merchant' : 'client'}
+              counterpartName={isMerchant ? conversation.clientFirstName : conversation.item.businessName}
+              busy={offerBusy}
+              onAccept={(note) => void handleAcceptOffer(note)}
+              onCounter={() => {
+                setOfferDialogError(null);
+                setOfferDialogMode('counter');
+              }}
+              onDecline={(note) => void handleDeclineOffer(note)}
+            />
+          ) : null}
+
+          {detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice) ? (
+            <AcceptedOfferOrderCard
+              negotiatedPrice={detail.activeNegotiatedPrice}
+              viewerRole={isMerchant ? 'merchant' : 'client'}
+              itemName={conversation.item.name}
+              itemImageUrl={conversation.item.imageUrl}
+              listedPrice={
+                isMerchant
+                  ? Number(conversation.item.sellingPrice ?? 0)
+                  : Number(conversation.item.buyerPrice ?? conversation.item.sellingPrice ?? 0)
+              }
+              clientFirstName={conversation.clientFirstName}
+              onOrderNow={
+                !isMerchant
+                  ? () => navigate(`/items/${conversation.businessInventoryId}?order=1`)
+                  : undefined
+              }
+            />
+          ) : null}
+
+          {!isMerchant &&
+          !detail.activeOffer &&
+          !(detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice)) &&
+          detail.offerHistory?.[0]?.status === 'auto_declined' ? (
+            <AutoDeclinedOfferCard
+              listedPriceFormatted={displayPrice}
+              canMakeNewOffer={Boolean(detail.negotiationEligible)}
+              onMakeNewOffer={() => {
+                setOfferDialogError(null);
+                setOfferDialogMode('propose');
+              }}
+              onOrderAtListed={() => navigate(`/items/${conversation.businessInventoryId}?order=1`)}
+            />
+          ) : null}
 
           {justSent && isOpen && !isMerchant ? (
             <Alert severity="success" sx={{ borderRadius: 2 }}>
@@ -565,6 +731,44 @@ export const ItemConversationPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+    
+      <PriceOfferDialog
+        open={offerDialogMode !== null}
+        mode={offerDialogMode ?? 'propose'}
+        viewerRole={isMerchant ? 'merchant' : 'client'}
+        itemName={conversation.item.name}
+        itemImageUrl={conversation.item.imageUrl}
+        listedPrice={
+          isMerchant
+            ? Number(
+                detail.activeOffer?.merchantListedUnitPrice ??
+                  conversation.item.sellingPrice ??
+                  0
+              )
+            : Number(
+                detail.activeOffer?.listedUnitPrice ??
+                  conversation.item.buyerPrice ??
+                  conversation.item.sellingPrice ??
+                  0
+              )
+        }
+        incomingOfferAmount={
+          offerDialogMode === 'counter' && detail.activeOffer
+            ? isMerchant
+              ? (detail.activeOffer.merchantAmount ?? detail.activeOffer.currentAmount)
+              : detail.activeOffer.currentAmount
+            : null
+        }
+        incomingActorLabel={
+          isMerchant ? conversation.clientFirstName : conversation.item.businessName
+        }
+        currency={conversation.item.currency}
+        counterCount={detail.activeOffer?.counterCount ?? 0}
+        submitting={offerBusy}
+        errorMessage={offerDialogError}
+        onClose={() => setOfferDialogMode(null)}
+        onSubmit={handleOfferDialogSubmit}
+      />
     </Container>
   );
 };
