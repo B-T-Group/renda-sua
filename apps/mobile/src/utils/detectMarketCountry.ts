@@ -5,6 +5,7 @@ import { requestForegroundPermission } from './agentLocationPermissionFlow';
 import { normalizeStateCode } from './stateNormalizer';
 
 const GPS_TIMEOUT_MS = 8000;
+const REVERSE_GEOCODE_TIMEOUT_MS = 5000;
 
 export interface DetectedMarketLocation {
   countryCode: string;
@@ -36,10 +37,23 @@ async function locationFromGps(): Promise<DetectedMarketLocation | null> {
     const pos = await positionWithTimeout();
     if (!pos) return null;
 
-    const [place] = await Location.reverseGeocodeAsync({
-      latitude: pos.coords.latitude,
-      longitude: pos.coords.longitude,
-    });
+    let geoTimer: ReturnType<typeof setTimeout> | undefined;
+    let places: Awaited<ReturnType<typeof Location.reverseGeocodeAsync>> | null;
+    try {
+      places = await Promise.race([
+        Location.reverseGeocodeAsync({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+        }),
+        new Promise<null>((resolve) => {
+          geoTimer = setTimeout(() => resolve(null), REVERSE_GEOCODE_TIMEOUT_MS);
+        }),
+      ]);
+    } finally {
+      if (geoTimer !== undefined) clearTimeout(geoTimer);
+    }
+    const place = places?.[0];
+    if (!place) return null;
 
     const countryCode = place?.isoCountryCode?.toUpperCase() ?? null;
     if (!countryCode || countryCode.length !== 2) return null;

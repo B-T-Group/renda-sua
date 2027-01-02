@@ -1,3 +1,6 @@
+/** Never leave the launch overlay blocking the app longer than this. */
+export const LAUNCH_SPLASH_WATCHDOG_MS = 8000;
+
 export function launchSplashTiming(options: {
   signedIn: boolean;
   reduced: boolean;

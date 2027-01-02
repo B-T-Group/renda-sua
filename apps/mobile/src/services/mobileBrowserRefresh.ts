@@ -8,10 +8,12 @@ export function isMobileBrowserRefreshToken(token: string): boolean {
 
 export function refreshMobileBrowserSession(
   refreshToken: string,
-  activePersona?: string
+  activePersona?: string,
+  signal?: AbortSignal
 ): Promise<Response> {
   return fetch(getApiUrl().replace(/\/$/, '') + '/auth/social/mobile/refresh', {
     method: 'POST',
+    ...(signal ? { signal } : {}),
     headers: {
       'Content-Type': 'application/json',
       'X-Rendasua-Platform': 'mobile',

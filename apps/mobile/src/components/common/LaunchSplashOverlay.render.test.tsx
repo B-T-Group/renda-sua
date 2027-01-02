@@ -121,4 +121,15 @@ describe('launch splash overlay', () => {
       StyleSheet.flatten(screen.getByTestId('launch-splash-brand-background').props.style).opacity
     ).toBe(1);
   });
+  it('removes the splash after eight seconds even if startup and accessibility checks hang', async () => {
+    (AccessibilityInfo.isReduceMotionEnabled as jest.Mock).mockImplementation(
+      () => new Promise(() => undefined)
+    );
+    await render(<LaunchSplashOverlay ready={false} />);
+    await advance(7999);
+    expect(screen.getByTestId('launch-splash')).toBeTruthy();
+    await advance(1);
+    expect(screen.queryByTestId('launch-splash')).toBeNull();
+  });
+
 });

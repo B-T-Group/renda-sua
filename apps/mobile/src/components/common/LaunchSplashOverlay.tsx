@@ -12,7 +12,10 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
-import { launchSplashTiming } from '../../utils/launchSplashTiming';
+import {
+  LAUNCH_SPLASH_WATCHDOG_MS,
+  launchSplashTiming,
+} from '../../utils/launchSplashTiming';
 import {
   loadFirstLaunchWelcome,
   peekFirstLaunchWelcome,
@@ -71,6 +74,15 @@ export function LaunchSplashOverlay({
       active = false;
       clearTimeout(fallback);
     };
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const watchdog = setTimeout(() => {
+      shownThisLaunch = true;
+      setVisible(false);
+    }, LAUNCH_SPLASH_WATCHDOG_MS);
+    return () => clearTimeout(watchdog);
   }, [visible]);
 
   useEffect(() => {
