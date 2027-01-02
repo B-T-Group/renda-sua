@@ -142,6 +142,7 @@ describe('ItemPriceNegotiationsService', () => {
       .mockResolvedValueOnce({ item_conversations: [{ id: 'conv-1' }] });
 
     hasura.executeMutation
+      .mockResolvedValueOnce({ update_item_price_offers: { affected_rows: 0 } })
       .mockResolvedValueOnce({
         insert_item_price_offers_one: {
           id: 'offer-1',

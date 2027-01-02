@@ -19125,6 +19125,14 @@ export class OrdersService {
           )
         : new Map();
     const appliedNegotiatedHoldIds: string[] = [];
+    const totalQtyByInventoryId = new Map<string, number>();
+    lineContexts.forEach((ctx, idx) => {
+      const invId = ctx.inventory.id;
+      totalQtyByInventoryId.set(
+        invId,
+        (totalQtyByInventoryId.get(invId) ?? 0) + (orderData.items[idx]?.quantity ?? 0)
+      );
+    });
     const pricingNow = new Date();
     const netPricing = buildNetPricing({
       lines: lineContexts.map((ctx, idx) => {
@@ -19151,7 +19159,8 @@ export class OrdersService {
         const hold = negotiatedHoldsMap.get(ctx.inventory.id);
         const negotiatedBuyerUnit = resolveApplicableNegotiatedPrice({
           hold,
-          requestedQuantity: orderData.items[idx].quantity,
+          requestedQuantity:
+            totalQtyByInventoryId.get(ctx.inventory.id) ?? orderData.items[idx].quantity,
           currency,
           listedBuyerPrice: dealBuyerUnit ?? listedBuyerUnit,
           now: pricingNow,

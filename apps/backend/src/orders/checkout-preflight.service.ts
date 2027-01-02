@@ -1083,6 +1083,13 @@ export class CheckoutPreflightService {
             )
           : new Map();
       const preflightNow = new Date();
+      const totalRequestedQtyByInvId = new Map<string, number>();
+      for (const l of group.items) {
+        totalRequestedQtyByInvId.set(
+          l.business_inventory_id,
+          (totalRequestedQtyByInvId.get(l.business_inventory_id) ?? 0) + l.quantity
+        );
+      }
       const itemLines: CheckoutItemLineDto[] = [];
       const taxPreviewLines: CheckoutTaxPreviewLineInput[] = [];
       for (const line of group.items) {
@@ -1121,7 +1128,8 @@ export class CheckoutPreflightService {
               );
           const negotiatedBuyerUnit = resolveApplicableNegotiatedPrice({
             hold: negotiatedHoldsMap.get(line.business_inventory_id),
-            requestedQuantity: line.quantity,
+            requestedQuantity:
+              totalRequestedQtyByInvId.get(line.business_inventory_id) ?? line.quantity,
             currency,
             listedBuyerPrice: listedBuyerUnit,
             now: preflightNow,

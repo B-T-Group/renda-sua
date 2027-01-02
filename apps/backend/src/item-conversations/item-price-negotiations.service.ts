@@ -392,6 +392,31 @@ export class ItemPriceNegotiationsService {
       );
     }
 
+    // Expire any stale unswept open offers for this client+inventory so partial unique index never blocks a valid new offer
+    await this.hasura.executeMutation(
+      `mutation ExpireStaleOffersBeforeInsert(
+        $clientUserId: uuid!
+        $inventoryId: uuid!
+        $now: timestamptz!
+      ) {
+        update_item_price_offers(
+          where: {
+            client_user_id: { _eq: $clientUserId }
+            business_inventory_id: { _eq: $inventoryId }
+            status: { _in: ["pending", "countered"] }
+            expires_at: { _lte: $now }
+          }
+          _set: {
+            status: "expired"
+            decline_reason: "expired"
+            declined_at: $now
+            updated_at: $now
+          }
+        ) { affected_rows }
+      }`,
+      { clientUserId, inventoryId: inv.id, now: nowIso }
+    );
+
     // Prevent duplicate open offers per client per item (also enforced by partial unique index)
     const openOffer = await this.findOpenOffer(clientUserId, inv.id, now);
     if (openOffer) {
