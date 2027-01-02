@@ -25,6 +25,38 @@ array_relationships:
 select_permissions:
   - role: business
     permission:
+      columns:
+        - id
+        - business_inventory_id
+        - item_id
+        - business_id
+        - business_location_id
+        - client_user_id
+        - merchant_user_id
+        - client_first_name
+        - status
+        - inquiry_opened_at
+        - first_merchant_reply_at
+        - availability_confirmed_at
+        - reminder_sent_at
+        - closed_at
+        - close_reason
+        - last_message_at
+        - client_last_read_at
+        - merchant_last_read_at
+        - client_unread_count
+        - merchant_unread_count
+        - created_at
+        - updated_at
+      filter: &participant_filter
+        _or:
+          - client_user_id:
+              _eq: X-Hasura-User-Id
+          - merchant_user_id:
+              _eq: X-Hasura-User-Id
+      allow_aggregations: true
+  - role: client
+    permission:
       columns: &participant_columns
         - id
         - business_inventory_id
@@ -49,16 +81,6 @@ select_permissions:
         - merchant_unread_count
         - created_at
         - updated_at
-      filter: &participant_filter
-        _or:
-          - client_user_id:
-              _eq: X-Hasura-User-Id
-          - merchant_user_id:
-              _eq: X-Hasura-User-Id
-      allow_aggregations: true
-  - role: client
-    permission:
-      columns: *participant_columns
       filter: *participant_filter
       allow_aggregations: true
   - role: user

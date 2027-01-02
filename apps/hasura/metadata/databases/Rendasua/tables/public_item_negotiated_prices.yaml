@@ -33,7 +33,6 @@ select_permissions:
         - business_location_id
         - client_user_id
         - merchant_user_id
-        - agreed_unit_price
         - merchant_agreed_unit_price
         - currency
         - quantity
