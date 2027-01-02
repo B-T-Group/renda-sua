@@ -289,7 +289,7 @@ export const ItemConversationPage: React.FC = () => {
                     borderColor: isOwn ? 'primary.main' : 'divider',
                   }}
                 >
-                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', color: isOwn ? '#fff' : '#0F172A' }}>
                     {msg.body}
                   </Typography>
                   {msg.wasMasked ? (
