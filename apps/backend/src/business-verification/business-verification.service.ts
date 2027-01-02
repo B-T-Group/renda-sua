@@ -11,8 +11,10 @@ import * as fs from 'fs';
 import Mustache from 'mustache';
 import * as path from 'path';
 import {
-  MERCHANT_AGREEMENT_TEMPLATE,
+  MERCHANT_AGREEMENT_CM_VERSION,
   MERCHANT_AGREEMENT_VERSION,
+  merchantAgreementForCountry,
+  merchantAgreementTemplateForVersion,
 } from '../agreements/merchant-agreement.constants';
 import { AwsService } from '../aws/aws.service';
 import { BusinessContractsService } from '../business-contracts/business-contracts.service';
@@ -57,6 +59,18 @@ type AcceptanceRow = {
   pdf_upload_id?: string | null;
   signature_image_key?: string | null;
 };
+
+// The generated Businesses type does not include these agreement columns,
+// although GET user relations returns them.
+function agreementFields(business: unknown): {
+  merchant_agreement_version?: string | null;
+  merchant_agreement_accepted_at?: string | null;
+} {
+  return (business ?? {}) as {
+    merchant_agreement_version?: string | null;
+    merchant_agreement_accepted_at?: string | null;
+  };
+}
 
 @Injectable()
 export class BusinessVerificationService {
@@ -124,7 +138,23 @@ export class BusinessVerificationService {
       can_accept_orders: canAcceptOrders,
       isOnboarding: this.resolveIsOnboarding(lifecycleStatus, base),
       suspension,
-      contract,
+      // After a legacy BoldSign merchant accepts the Cameroon agreement in app,
+      // the signed-contract view must open the newer in-app document.
+      contract:
+        agreementFields(user.business).merchant_agreement_version ===
+          MERCHANT_AGREEMENT_CM_VERSION &&
+        !contract.boldSignEnabled &&
+        contract.canDownload
+          ? {
+              ...contract,
+              version: MERCHANT_AGREEMENT_CM_VERSION,
+              acceptedAt:
+                agreementFields(user.business).merchant_agreement_accepted_at ??
+                contract.acceptedAt,
+              contractId: null,
+              canDownload: false,
+            }
+          : contract,
       launchPromo: launchPromo
         ? {
             status: launchPromo.status,
@@ -143,7 +173,8 @@ export class BusinessVerificationService {
     const user = await this.requireBusinessUser();
     const lang = user.preferred_language?.startsWith('fr') ? 'fr' : 'en';
     const countryCode = await this.agreementProvider.getBusinessCountryCode(
-      user.business!.id
+      user.business!.id,
+      { throwOnError: true }
     );
     const rates = this.commissionConfigService
       ? await this.commissionConfigService.getRatesForCountry(countryCode)
@@ -151,20 +182,22 @@ export class BusinessVerificationService {
           itemPercent: getDefaultItemCommissionPercent(countryCode),
           restaurantPercent: getDefaultRestaurantCommissionPercent(),
         };
+    const agreement = merchantAgreementForCountry(countryCode);
     const html = this.renderAgreementTemplate(lang, {
       businessName: user.business?.name ?? '',
       signerLegalName: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
       signerEmail: user.email ?? '',
       acceptedAt:
         lang === 'fr' ? 'À la signature électronique' : 'Upon electronic acceptance',
-      agreementVersion: MERCHANT_AGREEMENT_VERSION,
+      agreementVersion: agreement.version,
       itemCommission: rates.itemPercent,
       restaurantCommission: rates.restaurantPercent,
     });
     return {
-      version: MERCHANT_AGREEMENT_VERSION,
+      version: agreement.version,
       locale: lang,
       html,
+      acceptedVersion: agreementFields(user.business).merchant_agreement_version ?? null,
     };
   }
 
@@ -175,10 +208,8 @@ export class BusinessVerificationService {
   ) {
     const user = await this.requireBusinessUser();
     const business = user.business!;
-    await this.assertCanAcceptInApp(dto, business);
-    const countryCode = await this.agreementProvider.getBusinessCountryCode(
-      business.id
-    );
+    const countryCode = await this.assertCanAcceptInApp(dto, business);
+    const agreement = merchantAgreementForCountry(countryCode);
     const legalName = dto.legalName.trim();
     const acceptedAt = new Date().toISOString();
     const signatureImageKey = await this.storeSignatureImage(
@@ -212,6 +243,7 @@ export class BusinessVerificationService {
       acceptedAt,
       signatureBase64: dto.signatureBase64,
       countryCode,
+      agreementVersion: agreement.version,
     });
     return {
       acceptance,
@@ -278,6 +310,7 @@ export class BusinessVerificationService {
     acceptedAt: string;
     signatureBase64?: string;
     countryCode: string | null;
+    agreementVersion?: string;
   }): Promise<string | null> {
     const result = await this.safeTryGenerateAgreementPdf(params);
     const pdfUploadId = result?.uploadId ?? null;
@@ -286,7 +319,7 @@ export class BusinessVerificationService {
         to: params.signerEmail,
         businessName: params.businessName,
         signerLegalName: params.signerLegalName,
-        agreementVersion: MERCHANT_AGREEMENT_VERSION,
+        agreementVersion: params.agreementVersion || MERCHANT_AGREEMENT_VERSION,
         pdfGenerated: Boolean(pdfUploadId),
       });
     } catch (error: any) {
@@ -381,7 +414,7 @@ export class BusinessVerificationService {
   private async assertCanAcceptInApp(
     dto: AcceptMerchantAgreementDto,
     business: { id: string; merchant_agreement_version?: string | null }
-  ): Promise<void> {
+  ): Promise<string | null> {
     const boldSignForBusiness =
       await this.businessContractsService.isBoldSignEnabledForBusiness(
         business.id
@@ -391,14 +424,20 @@ export class BusinessVerificationService {
         'Agreement must be signed via email. Check your inbox for the BoldSign request.'
       );
     }
-    if (dto.agreementVersion !== MERCHANT_AGREEMENT_VERSION) {
+    const countryCode = await this.agreementProvider.getBusinessCountryCode(
+      business.id,
+      { throwOnError: true }
+    );
+    const expectedVersion = merchantAgreementForCountry(countryCode).version;
+    if (dto.agreementVersion !== expectedVersion) {
       throw new BadRequestException(
         'Agreement version is outdated. Please refresh and try again.'
       );
     }
-    if (business.merchant_agreement_version === MERCHANT_AGREEMENT_VERSION) {
+    if (business.merchant_agreement_version === expectedVersion) {
       throw new BadRequestException('This agreement version is already accepted.');
     }
+    return countryCode;
   }
 
   private async requireBusinessUser() {
@@ -409,12 +448,15 @@ export class BusinessVerificationService {
     return user;
   }
 
-  private loadAgreementTemplate(lang: 'en' | 'fr'): string {
+  private loadAgreementTemplate(
+    lang: 'en' | 'fr',
+    agreementVersion: string
+  ): string {
     const file = path.join(
       __dirname,
       '..',
       'agreements',
-      `${MERCHANT_AGREEMENT_TEMPLATE}.${lang}.html`
+      `${merchantAgreementTemplateForVersion(agreementVersion)}.${lang}.html`
     );
     return fs.readFileSync(file, 'utf8');
   }
@@ -432,7 +474,7 @@ export class BusinessVerificationService {
       restaurantCommission: number;
     }
   ): string {
-    const template = this.loadAgreementTemplate(lang);
+    const template = this.loadAgreementTemplate(lang, data.agreementVersion);
     return Mustache.render(template, data);
   }
 
@@ -457,14 +499,34 @@ export class BusinessVerificationService {
             countryCode
           )
         : true;
+    let status;
     if (!hasActiveOnlineRail) {
-      return this.buildCashOnlyStatus(user, agreement);
+      status = await this.buildCashOnlyStatus(user, agreement);
+    } else {
+      const rail = await this.paymentRoutingService.resolveRailForUser(user.id);
+      status =
+        rail === 'stripe'
+          ? await this.buildStripeStatus(user, agreement)
+          : await this.buildMobileMoneyStatus(user, agreement);
     }
-    const rail = await this.paymentRoutingService.resolveRailForUser(user.id);
-    if (rail === 'stripe') {
-      return this.buildStripeStatus(user, agreement);
+    // Optional, non-blocking update for Cameroon merchants who signed an earlier version.
+    if (
+      merchantAgreementForCountry(countryCode).version ===
+      MERCHANT_AGREEMENT_CM_VERSION
+    ) {
+      return {
+        ...status,
+        cameroonAgreement: {
+          version: MERCHANT_AGREEMENT_CM_VERSION,
+          updateAvailable:
+            agreement.complete &&
+            user.business?.merchant_agreement_version !==
+              MERCHANT_AGREEMENT_CM_VERSION &&
+            !preloadedContract?.boldSignEnabled,
+        },
+      };
     }
-    return this.buildMobileMoneyStatus(user, agreement);
+    return status;
   }
 
   private async buildCashOnlyStatus(
@@ -782,7 +844,7 @@ export class BusinessVerificationService {
     const row = {
       business_id: params.businessId,
       user_id: params.user.id ?? null,
-      agreement_version: MERCHANT_AGREEMENT_VERSION,
+      agreement_version: merchantAgreementForCountry(params.countryCode).version,
       signer_legal_name: params.legalName,
       signer_email: params.user.email ?? '',
       business_name: params.user.business.name,
@@ -804,7 +866,7 @@ export class BusinessVerificationService {
       }`,
       {
         id: params.businessId,
-        v: MERCHANT_AGREEMENT_VERSION,
+        v: merchantAgreementForCountry(params.countryCode).version,
         at: params.acceptedAt,
       }
     );
