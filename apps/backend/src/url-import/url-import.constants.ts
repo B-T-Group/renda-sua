@@ -1,4 +1,8 @@
-export const MAX_URL_IMPORT_PRODUCTS = 20;
+export const MAX_URL_IMPORT_PRODUCTS = 40;
+// Fetch a few extra Shopify products so duplicates do not leave the import short.
+export const URL_IMPORT_SHOPIFY_FETCH_LIMIT = 50;
+export const URL_IMPORT_AI_MAX_TOKENS = 8000; // Nova Lite supports up to 10,000 output tokens
+export const URL_IMPORT_AI_TIMEOUT_MS = 50_000;
 
 export const URL_IMPORT_MAX_HTML_BYTES = 2 * 1024 * 1024; // 2 MB
 export const URL_IMPORT_MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
