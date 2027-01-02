@@ -248,6 +248,7 @@ export class ItemConversationsCronService {
         conversation_id: string;
         client_user_id: string;
         current_amount: number;
+        merchant_amount: number | null;
         currency: string;
       }>;
     }>(
@@ -263,6 +264,7 @@ export class ItemConversationsCronService {
           conversation_id
           client_user_id
           current_amount
+          merchant_amount
           currency
         }
       }`,
@@ -315,6 +317,9 @@ export class ItemConversationsCronService {
           offerId: offer.id,
           reason: 'expired',
           amount: Number(offer.current_amount),
+          ...(offer.merchant_amount != null
+            ? { merchantAmount: Number(offer.merchant_amount) }
+            : {}),
           currency: offer.currency,
         },
       });

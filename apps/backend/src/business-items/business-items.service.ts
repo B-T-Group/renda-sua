@@ -88,6 +88,27 @@ const GET_ITEM_RATING_AGGREGATES_BY_ID = `
   }
 `;
 
+// Business item endpoint only; includes the private minimum price.
+const GET_ITEM_RATINGS_AND_NEGOTIATION = `
+  query GetItemRatingAggregatesByIdWithNegotiation($ids: [uuid!]!, $businessId: uuid!) {
+    items(where: { id: { _in: $ids }, business_id: { _eq: $businessId } }) {
+      id
+      negotiation_enabled
+      min_negotiable_price
+      ratings_received_aggregate(
+        where: { rating_type: { _eq: client_to_item } }
+      ) {
+        aggregate {
+          count
+          avg {
+            rating
+          }
+        }
+      }
+    }
+  }
+`;
+
 const GET_ITEMS = `
   query GetItems($businessId: uuid!) {
     items(
@@ -364,6 +385,7 @@ const GET_BUSINESS_LOCATIONS = `
       allow_cash_at_pickup
       max_cash_order_amount
       commission_pricing_mode
+      negotiation_enabled
       created_at
       updated_at
       mobile_payment_phone {
@@ -1620,6 +1642,7 @@ export class BusinessItemsService {
           allow_cash_at_pickup
           max_cash_order_amount
           commission_pricing_mode
+          negotiation_enabled
           mobile_payment_phone {
             id phone_e164 is_verified verified_at
           }
@@ -1969,7 +1992,11 @@ export class BusinessItemsService {
     return result.orders?.length ?? 0;
   }
 
-  async getSingleItem(businessId: string, itemId: string) {
+  async getSingleItem(
+    businessId: string,
+    itemId: string,
+    includeNegotiation = false
+  ) {
     const result = await this.hasuraUserService.executeQuery<{
       items_by_pk: any | null;
     }>(GET_SINGLE_ITEM, { id: itemId });
@@ -1983,20 +2010,52 @@ export class BusinessItemsService {
         : null;
     // Ratings are read with admin rights: the caller's Hasura role may not see the
     // ratings_received relationship. One indexed aggregate for this item.
-    const [engaged] = await this.attachItemRatingsWithSystemRead([item]);
+    const [engaged] = await this.attachItemRatingsWithSystemRead(
+      [item],
+      includeNegotiation ? businessId : undefined
+    );
     return this.withOpenCleanupKinds(engaged, rejection_reason);
   }
 
-  private async attachItemRatingsWithSystemRead(items: any[]): Promise<any[]> {
+  private async attachItemRatingsWithSystemRead(
+    items: any[],
+    negotiationBusinessId?: string
+  ): Promise<any[]> {
     const ids = items.map((it) => it?.id).filter(Boolean) as string[];
     if (ids.length === 0) return items;
     const byId = new Map<string, unknown>();
+    const negotiation = new Map<string, Record<string, unknown>>();
     try {
       const result = await this.hasuraSystemService.executeQuery<{
-        items: { id: string; ratings_received_aggregate: unknown }[];
-      }>(GET_ITEM_RATING_AGGREGATES_BY_ID, { ids });
+        items: {
+          id: string;
+          ratings_received_aggregate: unknown;
+          negotiation_enabled?: boolean | null;
+          min_negotiable_price?: number | string | null;
+        }[];
+      }>(
+        negotiationBusinessId
+          ? GET_ITEM_RATINGS_AND_NEGOTIATION
+          : GET_ITEM_RATING_AGGREGATES_BY_ID,
+        negotiationBusinessId
+          ? { ids, businessId: negotiationBusinessId }
+          : { ids }
+      );
       for (const row of result.items ?? []) {
         byId.set(row.id, row.ratings_received_aggregate);
+        if (
+          negotiationBusinessId &&
+          row.negotiation_enabled !== undefined &&
+          row.min_negotiable_price !== undefined
+        ) {
+          negotiation.set(row.id, {
+            negotiation_enabled: row.negotiation_enabled,
+            min_negotiable_price:
+              row.min_negotiable_price == null
+                ? null
+                : Number(row.min_negotiable_price),
+          });
+        }
       }
     } catch (error) {
       new Logger(BusinessItemsService.name).warn(
@@ -2007,6 +2066,7 @@ export class BusinessItemsService {
     return items.map((it) =>
       this.withItemEngagement({
         ...it,
+        ...(negotiation.get(it?.id) ?? {}),
         ratings_received_aggregate: byId.get(it?.id) ?? null,
       })
     );

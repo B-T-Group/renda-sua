@@ -574,6 +574,7 @@ export class ItemPriceNegotiationsService {
           offerId: insertedOffer.id,
           reason: 'below_minimum',
           amount,
+          merchantAmount,
           currency,
         },
         nowIso,
@@ -793,6 +794,7 @@ export class ItemPriceNegotiationsService {
         metadata: {
           offerId: offer.id,
           amount,
+          merchantAmount,
           currency: offer.currency,
           quantity: offer.quantity,
           autoDeclined: true,
@@ -816,6 +818,7 @@ export class ItemPriceNegotiationsService {
           offerId: offer.id,
           reason: 'below_minimum',
           amount,
+          merchantAmount,
           currency: offer.currency,
         },
         nowIso,
