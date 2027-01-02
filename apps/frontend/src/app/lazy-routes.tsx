@@ -473,6 +473,12 @@ export const OrderMessagesPage = lazy(() =>
 export const DelegateOrderMessagesPage = lazy(() =>
   import('../components/pages/DelegateOrderMessagesPage')
 );
+export const ItemConversationPage = lazy(() =>
+  import('../components/pages/ItemConversationPage').then((m) => ({
+    default: m.ItemConversationPage,
+  }))
+);
+
 export const MessagesCenterPage = lazy(() =>
   import('../components/pages/MessagesCenterPage').then((m) => ({
     default: m.MessagesCenterPage,

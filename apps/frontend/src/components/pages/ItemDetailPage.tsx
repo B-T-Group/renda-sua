@@ -91,7 +91,7 @@ import { ItemDetailDealCountdown } from '../common/ItemDetailDealCountdown';
 import { ItemDetailFaqAccordion } from '../common/ItemDetailFaqAccordion';
 import { ItemDetailHowItWorks } from '../common/ItemDetailHowItWorks';
 import { ItemDetailRatingSummary } from '../common/ItemDetailRatingSummary';
-import { ItemDetailAvailabilityCheck } from '../common/ItemDetailAvailabilityCheck';
+import { ItemDetailAvailabilityConversation } from '../item-conversations/ItemDetailAvailabilityConversation';
 import { ItemDetailSocialProof } from '../common/ItemDetailSocialProof';
 import { ItemDetailTrustStrip } from '../common/ItemDetailTrustStrip';
 import { ImageLightboxTapZones } from '../common/ImageLightboxTapZones';
@@ -120,7 +120,6 @@ import {
   listingHasSellableStock,
   orderedVariantImages,
   packQuantityOf,
-  selectedAvailableUnits,
   selectionHasPurchasableStock,
 } from '../../types/itemVariant';
 import FoodAvailabilityChip from '../common/FoodAvailabilityChip';
@@ -991,11 +990,6 @@ export default function ItemDetailPage() {
   const isFoodClosed = foodStatus != null && foodStatus !== 'available';
 
   const variantSelectionReady = variantSel.selectionComplete;
-  const selectedAvailable = selectedAvailableUnits(
-    inventoryItem.computed_available_quantity,
-    variantSel.selectedVariant,
-    variantSel.isBaseSelected || !variantSel.selectedVariant
-  );
   const optionHasStock = variantSelectionReady
     ? selectionHasPurchasableStock(
         inventoryItem.computed_available_quantity,
@@ -1524,10 +1518,30 @@ export default function ItemDetailPage() {
             {!foodAvailability &&
             !isFoodStockLabelItem(inventoryItem) &&
             !exportAvailable ? (
-              <ItemDetailAvailabilityCheck
-                inventoryId={inventoryItem.id}
+              <ItemDetailAvailabilityConversation
+                businessInventoryId={inventoryItem.id}
                 itemName={item.name}
-                quantity={optionHasStock ? selectedAvailable : 0}
+                itemImageUrl={item.item_images?.[0]?.image_url || null}
+                priceFormatted={checkoutPriceText}
+                businessName={business?.name || t('itemConversations.shopLabel', 'Shop')}
+                initialConfirmedAt={(inventoryItem as { availability_confirmed_at?: string | null }).availability_confirmed_at ?? null}
+                onOrderNow={canPurchase && isAuthenticated ? handleOrderClick : undefined}
+                autoOrder={pdpSearchParams.get('order') === '1'}
+                onAutoOrder={() => {
+                  const next = new URLSearchParams(pdpSearchParams);
+                  next.delete('order');
+                  const remaining = next.toString();
+                  if (canPurchase && isAuthenticated && placeOrderPath) {
+                    navigate(placeOrderPath, { replace: true });
+                  } else {
+                    // Keep the item page open when the shopper must choose a variant
+                    // or the item cannot currently be ordered.
+                    navigate(
+                      window.location.pathname + (remaining ? '?' + remaining : ''),
+                      { replace: true }
+                    );
+                  }
+                }}
               />
             ) : null}
 

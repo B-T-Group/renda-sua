@@ -45,6 +45,7 @@ import {
 } from '../components/assistant/AssistantHeaderComponents';
 import MessagesScreen from '../screens/shared/MessagesScreen';
 import ThreadDetailScreen from '../screens/shared/ThreadDetailScreen';
+import ItemConversationScreen from '../screens/shared/ItemConversationScreen';
 import SupportTicketsScreen from '../screens/shared/SupportTicketsScreen';
 import NotificationsScreen from '../screens/shared/NotificationsScreen';
 import NotificationPermissionScreen from '../screens/shared/NotificationPermissionScreen';
@@ -713,6 +714,7 @@ export function ClientRootNavigator() {
         />
         <ClientRootStack.Screen name="Messages" component={MessagesScreen} options={{ title: 'Messages' }} />
         <ClientRootStack.Screen name="ThreadDetail" component={ThreadDetailScreen} options={{ headerShown: false }} />
+        <ClientRootStack.Screen name="ItemConversation" component={ItemConversationScreen} options={{ headerShown: false }} />
         <ClientRootStack.Screen name="SupportTickets" component={SupportTicketsScreen} options={{ title: 'Mes tickets' }} />
         <ClientRootStack.Screen
           name="NotificationPermission"

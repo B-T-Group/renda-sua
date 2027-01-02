@@ -43,6 +43,11 @@ function inferPersonaForMessage(
       return 'business';
     case 'business_inventory':
       return message_type === 'STOCK_AVAILABILITY' ? 'business' : 'client';
+    case 'item_conversation': {
+      const p = msg.message_payload?.persona;
+      if (p === 'business' || p === 'client') return p;
+      return message_type === 'ITEM_AVAILABILITY_INQUIRY' || message_type === 'ITEM_AVAILABILITY_REMINDER' ? 'business' : 'client';
+    }
     case 'rental_booking':
       if (active === 'client' || active === 'business') return active;
       if (enrolled.includes('client')) return 'client';
@@ -139,6 +144,16 @@ export function useNotificationNavigation(): (msg: UserMessage) => NotificationN
                 rejectionReason,
               });
             }),
+          };
+        }
+        case 'item_conversation': {
+          const target = targetPersona ?? (enrolled.includes('business') ? 'business' : 'client');
+          if (!enrolled.includes(target)) return null;
+          return {
+            label: 'itemConversation',
+            navigate: withPersona(target, () =>
+              navigation.navigate('ItemConversation', { conversationId: entity_id })
+            ),
           };
         }
         case 'order': {

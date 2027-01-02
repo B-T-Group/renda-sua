@@ -17,6 +17,7 @@ import { agentApi, type UserMessage } from '../../services/agentApi';
 import { useThreads } from '../../hooks/useThreads';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import { useNotificationNavigation } from '../../hooks/useNotificationNavigation';
+import { ItemConversationsInboxSection } from '../../components/item-conversations/ItemConversationsInboxSection';
 import type { ThreadListItem } from '../../types/threads';
 import {
   isDeliveryPinMessage,
@@ -167,6 +168,7 @@ export default function MessagesScreen() {
   const [entityMessages, setEntityMessages] = useState<UserMessage[]>([]);
   const [entityLoading, setEntityLoading] = useState(true);
   const [entityError, setEntityError] = useState<string | null>(null);
+  const [inboxRefreshKey, setInboxRefreshKey] = useState(0);
   const { threads, loading: threadsLoading, refreshing, error: threadsError, refresh: refreshThreads } = useThreads();
 
   const fetchEntityMessages = useCallback(async () => {
@@ -191,6 +193,7 @@ export default function MessagesScreen() {
   const onRefresh = useCallback(() => {
     refreshThreads();
     void fetchEntityMessages();
+    setInboxRefreshKey((k) => k + 1);
   }, [refreshThreads, fetchEntityMessages]);
 
   const isLoading = (threadsLoading && threads.length === 0) || (entityLoading && entityMessages.length === 0);
@@ -218,6 +221,8 @@ export default function MessagesScreen() {
       renderItem={null}
       ListHeaderComponent={
         <>
+          <ItemConversationsInboxSection refreshKey={inboxRefreshKey} />
+
           {/* Conversations section */}
           <Text style={[typography.subheading, { color: colors.text.primary, marginBottom: spacing.xs }]}>
             {t('messages.conversations', 'Conversations')}
