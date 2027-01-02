@@ -1,104 +1,46 @@
 <!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Commande Échouée - Rendasua</title>
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-      }
-      .header {
-        background: #e74c3c;
-        color: white;
-        padding: 20px;
-        text-align: center;
-        border-radius: 8px 8px 0 0;
-      }
-      .content {
-        background: #f8f9fa;
-        padding: 30px;
-        border-radius: 0 0 8px 8px;
-      }
-      .order-details {
-        background: white;
-        padding: 20px;
-        border-radius: 8px;
-        margin: 20px 0;
-      }
-      .status-badge {
-        background: #e74c3c;
-        color: white;
-        padding: 5px 15px;
-        border-radius: 20px;
-        font-size: 0.9em;
-      }
-      .refund-info {
-        background: #d4edda;
-        padding: 20px;
-        border-radius: 8px;
-        margin: 20px 0;
-        border-left: 4px solid #28a745;
-      }
-      .footer {
-        text-align: center;
-        margin-top: 30px;
-        color: #666;
-        font-size: 0.9em;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header">
-      <h1>❌ Commande Échouée</h1>
-      <p>Nous nous excusons pour le désagrément</p>
-    </div>
-
-    <div class="content">
-      <h2>Bonjour {{{recipientName}}},</h2>
-
-      <p>
-        Nous vous informons que votre commande de {{{businessName}}} a échoué et n'a
-        pas pu être complétée.
-      </p>
-
-      <div class="order-details">
-        <h3>Détails de la Commande</h3>
-        <p><strong>Numéro de Commande :</strong> {{{orderNumber}}}</p>
-        <p>
-          <strong>Statut :</strong>
-          <span class="status-badge">{{{orderStatus}}}</span>
-        </p>
-        <p><strong>Entreprise :</strong> {{{businessName}}}</p>
-        {{{NOTES_SECTION_HTML}}}
-      </div>
-
-      <div class="refund-info">
-        <h3>💰 Informations de Remboursement</h3>
-        <p>
-          Si le paiement a été traité, un remboursement sera émis sur votre méthode
-          de paiement d'origine dans un délai de 3 à 5 jours ouvrables.
-        </p>
-        <p><strong>Montant du Remboursement :</strong> {{{currency}}} {{{totalAmount}}}</p>
-      </div>
-
-      <p>
-        Nous nous excusons sincèrement pour ce désagrément. Si vous avez des
-        questions ou des préoccupations, n'hésitez pas à contacter notre équipe de
-        support.
-      </p>
-
-      <p>Merci de votre compréhension,<br />L'Équipe Rendasua</p>
-    </div>
-
-    <div class="footer">
-      <p>&copy; {{{currentYear}}} Rendasua. Tous droits réservés.</p>
-    </div>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Livraison échouée — Rendasua</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FAF9F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FAF9F7" style="background-color:#FAF9F7;width:100%;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+          <tr>
+            <td style="height:4px;background-color:#DC2626;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td bgcolor="#0B2E6F" style="background-color:#0B2E6F;padding:28px 28px 24px 28px;">
+              <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#F5B91E;">Alerte livraison</p>
+              <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:700;color:#FFFFFF;">La livraison n’a pas pu être effectuée</h1>
+              <p style="margin:8px 0 0 0;font-size:15px;line-height:1.5;color:#DBEAFE;">Veuillez consulter les détails de votre commande</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.6;color:#0F172A;">
+              <p style="margin:0 0 14px 0;">Bonjour {{{recipientName}}},</p><p style="margin:0 0 14px 0;">La livraison de votre commande chez <strong>{{{businessName}}}</strong> n’a pas pu être finalisée.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;"><tr><td style="padding:18px 20px;"><p style="margin:0 0 10px 0;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#0A4FB5;">Détails de la commande</p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Numéro de commande&nbsp;:</strong> #{{{orderNumber}}}</p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Statut&nbsp;:</strong> <span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#EFF6FF;color:#0A4FB5;font-size:13px;font-weight:600;">{{{orderStatus}}}</span></p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Commerce&nbsp;:</strong> {{{businessName}}}</p>{{{NOTES_SECTION_HTML}}}</td></tr></table><p style="margin:14px 0 0 0;color:#64748B;font-size:14px;">Ouvrez votre commande sur Rendasua pour connaître la suite ou contacter le support.</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+                <tr>
+                  <td align="center" bgcolor="#0B7A3B" style="border-radius:8px;background-color:#0B7A3B;">
+                    <a href="{{{actionUrl}}}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">Ouvrir la commande</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:24px 0 0 0;font-size:14px;line-height:1.5;color:#64748B;">Cordialement,<br />L’équipe Rendasua</p>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:18px 28px;border-top:1px solid #E2E8F0;text-align:center;font-size:12px;line-height:1.5;color:#64748B;">
+              &copy; {{{currentYear}}} Rendasua. Tous droits réservés. Ce message est automatique, merci de ne pas y répondre.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
 </html>
-

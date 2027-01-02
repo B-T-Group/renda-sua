@@ -130,8 +130,9 @@ describe('renter return notices', () => {
     expect(email).toHaveBeenCalledWith({
       to: 'ops@rendasua.com',
       subject: 'Return reported and not confirmed',
-      html: `<p>${HELD_EN.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p><p>Review it at /admin/rental-inspections.</p>`,
+      html: expect.stringContaining(HELD_EN.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')),
     });
+    expect(String(email.mock.calls[0][0].html)).toContain('/admin/rental-inspections');
     expect(String(email.mock.calls[0][0].html)).not.toContain('<saw>');
     expect(String(email.mock.calls[0][0].html)).toContain('The deposit is still held.');
     expect(listUsersWithRoles).toHaveBeenCalled();

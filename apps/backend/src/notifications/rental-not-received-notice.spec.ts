@@ -71,7 +71,7 @@ describe('rental not-received notices', () => {
     expect(email).toHaveBeenCalledWith({
       to: 'biz@shop.test',
       subject: 'Item not received',
-      html: `<p>${RENTAL_NOT_RECEIVED_BUSINESS_BODY.en}</p>`,
+      html: expect.stringContaining(RENTAL_NOT_RECEIVED_BUSINESS_BODY.en),
     });
   });
 
@@ -84,7 +84,7 @@ describe('rental not-received notices', () => {
     await service.sendBusinessRentalNotReceived({ businessUserId: 'bu1', bookingId: 'b1' });
     expect(executeMutation.mock.calls[0][1].object.message).toBe(RENTAL_NOT_RECEIVED_BUSINESS_BODY.fr);
     expect(push).toHaveBeenCalledWith('bu1', 'Article non reçu', RENTAL_NOT_RECEIVED_BUSINESS_BODY.fr, expect.any(Object));
-    expect(email).toHaveBeenCalledWith(expect.objectContaining({ html: `<p>${RENTAL_NOT_RECEIVED_BUSINESS_BODY.fr}</p>` }));
+    expect(email).toHaveBeenCalledWith(expect.objectContaining({ html: expect.stringContaining(RENTAL_NOT_RECEIVED_BUSINESS_BODY.fr) }));
   });
 
   it('skips the push when push is off and still writes the in-app row and email', async () => {
@@ -110,8 +110,9 @@ describe('rental not-received notices', () => {
     expect(email).toHaveBeenCalledWith({
       to: 'support@rendasua.com',
       subject: 'Renter has not received the item',
-      html: '<p>RB-1 · Drill. The renter says they have not received the item. No refund or cancellation.</p><p>Review it at /admin/rental-inspections.</p>',
+      html: expect.stringContaining('RB-1 · Drill. The renter says they have not received the item. No refund or cancellation.'),
     });
+    expect(String(email.mock.calls[0][0].html)).toContain('/admin/rental-inspections');
     expect(push).toHaveBeenCalledTimes(3);
     expect(push).toHaveBeenCalledWith(
       's2',

@@ -1,90 +1,46 @@
 <!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Commande en Livraison - Rendasua</title>
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        line-height: 1.6;
-        color: #333;
-        max-width: 600px;
-        margin: 0 auto;
-        padding: 20px;
-      }
-      .header {
-        background: #f39c12;
-        color: white;
-        padding: 20px;
-        text-align: center;
-        border-radius: 8px 8px 0 0;
-      }
-      .content {
-        background: #f8f9fa;
-        padding: 30px;
-        border-radius: 0 0 8px 8px;
-      }
-      .order-details {
-        background: white;
-        padding: 20px;
-        border-radius: 8px;
-        margin: 20px 0;
-      }
-      .status-badge {
-        background: #f39c12;
-        color: white;
-        padding: 5px 15px;
-        border-radius: 20px;
-        font-size: 0.9em;
-      }
-      .footer {
-        text-align: center;
-        margin-top: 30px;
-        color: #666;
-        font-size: 0.9em;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="header">
-      <h1>🚚 En Livraison !</h1>
-      <p>Presque arrivé</p>
-    </div>
-
-    <div class="content">
-      <h2>Bonjour {{{recipientName}}},</h2>
-
-      <p>
-        La commande de {{{clientName}}} est maintenant en livraison et l'agent est
-        arrivé à l'adresse de livraison.
-      </p>
-
-      <div class="order-details">
-        <h3>Mise à Jour de la Livraison</h3>
-        <p><strong>Numéro de Commande :</strong> {{{orderNumber}}}</p>
-        <p>
-          <strong>Statut :</strong>
-          <span class="status-badge">{{{orderStatus}}}</span>
-        </p>
-        <p><strong>Client :</strong> {{{clientName}}}</p>
-        {{{AGENT_NAME_SECTION_HTML}}}
-        <p><strong>Adresse de Livraison :</strong> {{{deliveryAddress}}}</p>
-      </div>
-
-      <p>
-        L'agent de livraison est à l'emplacement du client et complétera la
-        livraison sous peu.
-      </p>
-
-      <p>Merci d'utiliser Rendasua !</p>
-
-      <p>Meilleures salutations,<br />L'Équipe Rendasua</p>
-    </div>
-
-    <div class="footer">
-      <p>&copy; {{{currentYear}}} Rendasua. Tous droits réservés.</p>
-    </div>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Commande en cours de livraison — Rendasua</title>
+</head>
+<body style="margin:0;padding:0;background-color:#FAF9F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FAF9F7" style="background-color:#FAF9F7;width:100%;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+          <tr>
+            <td style="height:4px;background-color:#0A4FB5;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td bgcolor="#0B2E6F" style="background-color:#0B2E6F;padding:28px 28px 24px 28px;">
+              <p style="margin:0 0 8px 0;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#F5B91E;">Suivi de livraison</p>
+              <h1 style="margin:0;font-size:22px;line-height:1.3;font-weight:700;color:#FFFFFF;">Commande en cours de livraison</h1>
+              <p style="margin:8px 0 0 0;font-size:15px;line-height:1.5;color:#DBEAFE;">Arrivée imminente chez le client</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;font-size:15px;line-height:1.6;color:#0F172A;">
+              <p style="margin:0 0 14px 0;">Bonjour {{{recipientName}}},</p><p style="margin:0 0 14px 0;">La commande <strong>#{{{orderNumber}}}</strong> pour <strong>{{{clientName}}}</strong> est en cours de livraison.</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;"><tr><td style="padding:18px 20px;"><p style="margin:0 0 10px 0;font-size:13px;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:#0A4FB5;">Détails de la commande</p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Numéro de commande&nbsp;:</strong> #{{{orderNumber}}}</p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Statut&nbsp;:</strong> <span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#EFF6FF;color:#0A4FB5;font-size:13px;font-weight:600;">{{{orderStatus}}}</span></p><p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Client&nbsp;:</strong> {{{clientName}}}</p>{{{AGENT_NAME_SECTION_HTML}}}<p style="margin:6px 0;font-size:14px;color:#0F172A;"><strong>Adresse de livraison&nbsp;:</strong> {{{deliveryAddress}}}</p></td></tr></table>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 8px 0;">
+                <tr>
+                  <td align="center" bgcolor="#0B7A3B" style="border-radius:8px;background-color:#0B7A3B;">
+                    <a href="{{{actionUrl}}}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:8px;">Voir la commande</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:24px 0 0 0;font-size:14px;line-height:1.5;color:#64748B;">Cordialement,<br />L’équipe Rendasua</p>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#F8FAFC" style="background-color:#F8FAFC;padding:18px 28px;border-top:1px solid #E2E8F0;text-align:center;font-size:12px;line-height:1.5;color:#64748B;">
+              &copy; {{{currentYear}}} Rendasua. Tous droits réservés. Ce message est automatique, merci de ne pas y répondre.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
 </html>
-
