@@ -142,7 +142,7 @@ const mockSession: UrlImportSession = {
   stage: 'ready',
   errorCode: null,
   errorMessage: null,
-  maxProducts: 20,
+  maxProducts: 40,
   totalFoundBeforeCap: 25,
   removedIntraPageDuplicates: 2,
   truncatedByCap: true,
@@ -181,8 +181,8 @@ describe('UrlImportSelectStep', () => {
       />
     );
 
-    // 3 of 20 max badge & notices
-    expect(screen.getByTestId('url-import-count-badge').textContent).toContain('3 of 20 max');
+    // 3 of 40 max badge & notices
+    expect(screen.getByTestId('url-import-count-badge').textContent).toContain('3 of 40 max');
     expect(screen.getByTestId('url-import-cap-notice')).toBeTruthy();
     expect(screen.getByTestId('url-import-removed-dupes-note').textContent).toContain(
       '2 repeated entries on this page were removed.'

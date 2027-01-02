@@ -1,4 +1,4 @@
-export const MAX_URL_IMPORT_PRODUCTS = 20;
+export const MAX_URL_IMPORT_PRODUCTS = 40;
 
 export type UrlImportErrorCode =
   | 'INVALID_URL'

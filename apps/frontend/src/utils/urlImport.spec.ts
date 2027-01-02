@@ -1,6 +1,9 @@
+import en from '../../public/locales/en.json';
+import fr from '../../public/locales/fr.json';
 import {
   buildCreateOverrides,
   buildInitialSelection,
+  MAX_URL_IMPORT_PRODUCTS,
   countDuplicateCandidates,
   extractUrlImportErrorCode,
   formatSourceUrlLabel,
@@ -161,5 +164,20 @@ describe('urlImport utils', () => {
     expect(
       formatSourceUrlLabel('https://www.akwastyle.com/collections/new-arrivals')
     ).toBe('akwastyle.com/collections/new-arrivals');
+  });
+  it('supports selecting all 40 products imported from a URL', () => {
+    expect(MAX_URL_IMPORT_PRODUCTS).toBe(40);
+    const candidates = Array.from({ length: 40 }, (_, i) =>
+      makeCandidate({ candidateId: 'cand-' + i })
+    );
+    expect(buildInitialSelection(candidates)).toEqual(
+      candidates.map((c) => c.candidateId)
+    );
+    for (const locale of [en, fr]) {
+      expect(locale.business.urlImport.pasteStep.limitNote).toContain('{{max}}');
+      expect(locale.business.urlImport.selectStep.truncatedNotice).toContain(
+        '{{max}}'
+      );
+    }
   });
 });
