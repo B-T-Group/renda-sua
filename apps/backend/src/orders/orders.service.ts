@@ -4597,17 +4597,34 @@ export class OrdersService {
       );
     }
     if (order.current_status !== 'assigned_to_agent') {
+      const cashReplayOk =
+        !isCashAtDeliveryOrder(order) ||
+        (agent.is_internal &&
+          (order as any).merchant_cash_paid_at &&
+          (!(order as any).merchant_cash_paid_by_user_id ||
+            (order as any).merchant_cash_paid_by_user_id === user.id));
+      // Pickup now continues straight to out_for_delivery. A repeated pickup
+      // (double tap, retry, older app) succeeds without new writes. An order
+      // left in picked_up (older flow, or the follow-up step failed) is moved
+      // on to out_for_delivery.
       if (
-        isCashAtDeliveryOrder(order) &&
-        agent.is_internal &&
-        order.current_status === 'picked_up' &&
-        (order as any).merchant_cash_paid_at &&
-        (!(order as any).merchant_cash_paid_by_user_id ||
-          (order as any).merchant_cash_paid_by_user_id === user.id)
+        cashReplayOk &&
+        ['picked_up', 'in_transit', 'out_for_delivery'].includes(
+          order.current_status
+        )
       ) {
+        const replayed =
+          order.current_status === 'picked_up' &&
+          this.continuesToOutForDelivery(order)
+            ? await this.advancePickedUpToOutForDelivery(
+                request,
+                order,
+                user.id
+              )
+            : order;
         return {
           success: true,
-          order,
+          order: replayed,
           message: 'Order picked up successfully',
         };
       }
@@ -4673,6 +4690,7 @@ export class OrdersService {
         onSameStatusReplay: () => {
           replay = true;
         },
+        skipStatusEvent: this.continuesToOutForDelivery(order),
       };
       try {
         updatedOrder = await this.orderStatusService.updateOrderStatus(
@@ -4694,9 +4712,21 @@ export class OrdersService {
         );
       }
       if (replay) {
+        // A concurrent pickup won. It may already have continued to
+        // out_for_delivery; if it stopped at picked_up, finish that step here.
+        const current = updatedOrder ?? order;
+        const replayed =
+          this.continuesToOutForDelivery(order) &&
+          (current.current_status ?? 'picked_up') === 'picked_up'
+            ? await this.advancePickedUpToOutForDelivery(
+                request,
+                { ...current, current_status: 'picked_up' },
+                user.id
+              )
+            : current;
         return {
           success: true,
-          order: updatedOrder,
+          order: replayed,
           message: 'Order picked up successfully',
         };
       }
@@ -4710,10 +4740,42 @@ export class OrdersService {
         );
       }
     } else {
-      updatedOrder = await this.updateOrderStatusWithSingleRetry(
-        request.orderId,
-        'picked_up'
-      );
+      try {
+        updatedOrder = await this.updateOrderStatusWithSingleRetry(
+          request.orderId,
+          'picked_up',
+          this.continuesToOutForDelivery(order)
+            ? { skipStatusEvent: true }
+            : undefined
+        );
+      } catch (error: any) {
+        // A concurrent pickup may already have moved the order on.
+        const fresh = await this.getOrderDetails(request.orderId).catch(
+          () => null
+        );
+        if (
+          fresh &&
+          fresh.assigned_agent_id === agent.id &&
+          ['picked_up', 'in_transit', 'out_for_delivery'].includes(
+            fresh.current_status
+          )
+        ) {
+          return {
+            success: true,
+            order:
+              fresh.current_status === 'picked_up' &&
+              this.continuesToOutForDelivery(fresh)
+                ? await this.advancePickedUpToOutForDelivery(
+                    request,
+                    fresh,
+                    user.id
+                  )
+                : fresh,
+            message: 'Order picked up successfully',
+          };
+        }
+        throw error;
+      }
     }
     await this.createStatusHistoryEntry(
       request.orderId,
@@ -4725,11 +4787,76 @@ export class OrdersService {
     );
     await this.orderPickupMonitorService.markRecovered(request.orderId);
     await this.bumpAgentPickupCompleted(agent.id);
+    if (this.continuesToOutForDelivery(order)) {
+      updatedOrder = await this.advancePickedUpToOutForDelivery(
+        request,
+        { ...updatedOrder, current_status: updatedOrder?.current_status ?? 'picked_up' },
+        user.id
+      );
+    }
     return {
       success: true,
       order: updatedOrder,
       message: 'Order picked up successfully',
     };
+  }
+
+  /**
+   * Delivery orders picked up by the assigned agent go straight to
+   * out_for_delivery, so the agent does not need a second "Out for delivery"
+   * tap. picked_up is still written first (status history, pickup analytics,
+   * merchant cash handoff), then out_for_delivery with its own history row.
+   * Store pickup and carrier shipping orders are never advanced here.
+   */
+  private continuesToOutForDelivery(order: any): boolean {
+    const fulfillment = order?.fulfillment_method;
+    return fulfillment !== 'pickup' && fulfillment !== 'shipping';
+  }
+
+  /**
+   * Moves a picked_up delivery order to out_for_delivery and records the
+   * history row. The status update is a compare-and-set on picked_up, so a
+   * concurrent request that already moved the order wins and this call just
+   * returns the fresh order. If the step fails, the order stays picked_up and
+   * POST /orders/out_for_delivery (still supported for older apps) can finish it.
+   */
+  private async advancePickedUpToOutForDelivery(
+    request: OrderStatusChangeRequest,
+    order: any,
+    userId: string
+  ): Promise<any> {
+    if (order.current_status !== 'picked_up') return order;
+    let advanced: any;
+    let replay = false;
+    const options = {
+      onSameStatusReplay: () => {
+        replay = true;
+      },
+    };
+    try {
+      advanced = await this.orderStatusService.updateOrderStatus(
+        request.orderId,
+        'out_for_delivery',
+        options
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `Pickup of ${request.orderId} could not continue to out_for_delivery: ${error?.message ?? error}`
+      );
+      return (await this.getOrderDetails(request.orderId).catch(() => null)) ?? order;
+    }
+    if (replay || advanced?.current_status !== 'out_for_delivery') {
+      return advanced ?? order;
+    }
+    await this.createStatusHistoryEntry(
+      request.orderId,
+      'out_for_delivery',
+      'Agent out for delivery to customer',
+      'agent',
+      userId,
+      request.notes
+    );
+    return advanced;
   }
 
   async pickUpOrderBatch(
@@ -4756,6 +4883,18 @@ export class OrdersService {
         'Only the assigned agent can start transit for this order',
         HttpStatus.FORBIDDEN
       );
+    if (
+      order.current_status === 'in_transit' ||
+      order.current_status === 'out_for_delivery'
+    ) {
+      // Older app builds may still call start_transit after a pickup that
+      // already continued to out_for_delivery. Treat it as done.
+      return {
+        success: true,
+        order,
+        message: 'Order transit started successfully',
+      };
+    }
     if (order.current_status !== 'picked_up')
       throw new HttpException(
         `Cannot start transit for order in ${order.current_status} status`,
@@ -4804,6 +4943,15 @@ export class OrdersService {
         'Only the assigned agent can mark this order as out for delivery',
         HttpStatus.FORBIDDEN
       );
+    if (order.current_status === 'out_for_delivery') {
+      // Pickup already moved the order to out_for_delivery; older app builds
+      // that still show the "Out for delivery" step get a no-op success.
+      return {
+        success: true,
+        order,
+        message: 'Order marked as out for delivery successfully',
+      };
+    }
     if (
       order.current_status !== 'in_transit' &&
       order.current_status !== 'picked_up'
