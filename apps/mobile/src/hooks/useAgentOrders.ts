@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentApi } from '../services/agentApi';
 import { useStore } from '../stores/RootStore';
 import type { Order } from '../types/agent';
+import { mergePickupResult } from '../utils/agentPickupResult';
 import {
   partitionOrdersByActivity,
   TERMINAL_ORDER_STATUSES,
@@ -41,7 +42,20 @@ export function useAgentOrders(
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchOrders = useCallback(async () => {
+  const ordersRef = useRef<Order[]>([]);
+  ordersRef.current = orders;
+  const retainAfterPickup = useCallback((pickup: { orderId: string; result: unknown }) => {
+    const kept = ordersRef.current.map((o) =>
+      o.id === pickup.orderId ? mergePickupResult(o, pickup.result) : o
+    );
+    const merge = (list: Order[]) =>
+      list.map((o) => (o.id === pickup.orderId ? mergePickupResult(o, pickup.result) : o));
+    setOrders(merge);
+    setCategorized((prev) => ({ ...prev, active: merge(prev.active) }));
+    return kept;
+  }, []);
+
+  const fetchOrdersWith = useCallback(async (pickup?: { orderId: string; result: unknown }) => {
     if (!enabled) {
       setLoading(false);
       return [];
@@ -55,19 +69,23 @@ export function useAgentOrders(
         setCategorized(categorizeOrders(res.orders));
         return res.orders;
       }
+      if (pickup) return retainAfterPickup(pickup);
       setOrders([]);
       setCategorized({ active: [], completed: [], cancelled: [] });
       return [];
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur chargement commandes';
       setError(msg);
+      if (pickup) return retainAfterPickup(pickup);
       setOrders([]);
       setCategorized({ active: [], completed: [], cancelled: [] });
       return [];
     } finally {
       setLoading(false);
     }
-  }, [activeOnly, enabled]);
+  }, [activeOnly, enabled, retainAfterPickup]);
+
+  const fetchOrders = useCallback(() => fetchOrdersWith(), [fetchOrdersWith]);
 
   useEffect(() => {
     if (enabled) {
@@ -89,8 +107,16 @@ export function useAgentOrders(
   );
 
   const pickUp = useCallback(
-    (orderId: string, notes?: string) => runStatusAction(() => agentApi.orders.pickUp(orderId, notes)),
-    [runStatusAction]
+    async (orderId: string, notes?: string) => {
+      const res = await agentApi.orders.pickUp(orderId, notes);
+      if (!res.success) throw new Error(res.message);
+      const pickup = { orderId, result: res.order };
+      retainAfterPickup(pickup);
+      ordersSignal.notifyStatusChanged();
+      await fetchOrdersWith(pickup);
+      return res;
+    },
+    [fetchOrdersWith, ordersSignal, retainAfterPickup]
   );
 
   const startTransit = useCallback(

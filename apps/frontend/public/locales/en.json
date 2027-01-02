@@ -2767,7 +2767,7 @@
         },
         "deliver": {
           "title": "Pick up and deliver",
-          "body": "Tap each step as you go: picked up, on the way, delivered.",
+          "body": "Pick up the order and it goes out for delivery. Mark it delivered when you hand it to the customer.",
           "pickedUp": "Picked up",
           "onTheWay": "On the way",
           "delivered": "Delivered"
@@ -8130,6 +8130,11 @@
     "createAccount": "Sign up"
   },
   "orderActions": {
+    "pickupResult": {
+      "outForDelivery": "Order {{orderNumber}} picked up and out for delivery.",
+      "fallback": "Order {{orderNumber}} picked up, but it is not out for delivery yet. Use the out for delivery button to continue.",
+      "pickedUp": "Order {{orderNumber}} picked up successfully"
+    },
     "cancelShort": "Cancel",
     "completeShort": "Complete",
     "cancelOrder": "Cancel Order",
@@ -9336,7 +9341,7 @@
       "genericError": "Failed to apply batch action. Please try again.",
       "actions": {
         "completePreparation": "Ready (confirmed → ready for pickup)",
-        "pickUp": "Pick up (assigned → picked up)",
+        "pickUp": "Pick up (assigned → out for delivery)",
         "startTransit": "Start transit (picked up → in transit)",
         "outForDelivery": "Out for delivery (picked up / in transit → out for delivery)",
         "deliver": "Deliver (out for delivery → delivered)"
@@ -11601,11 +11606,11 @@
     },
     "step4": {
       "title": "Pick Up the Order",
-      "description": "Go to the business location shown on the order. Show the order number to the staff. Once you have the order, click the button to change its status to 'Picked Up'."
+      "description": "Go to the business location shown on the order. Show the order number to the staff. Once you have the order, click 'Pick Up'. The order goes straight to out for delivery."
     },
     "step5": {
       "title": "Start Delivery",
-      "description": "Once you're on the move, update the order status to 'In Delivery'. This lets the customer know their order is on the way and they can track your progress."
+      "description": "Take the order to the customer. Once you pick it up, the customer knows their order is on the way and can track your progress."
     },
     "step6": {
       "title": "Deliver & Mark Complete",

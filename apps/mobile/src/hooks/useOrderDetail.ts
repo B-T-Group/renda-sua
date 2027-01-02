@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentApi } from '../services/agentApi';
 import { upsertClientOrderInCache } from '../services/clientOrdersCache';
 import type { Order, AgentEarnings } from '../types/agent';
+import { mergePickupResult } from '../utils/agentPickupResult';
 
 type UseOrderDetailOptions = {
   /** Agent-only endpoint (403 for buyers and businesses). Default true. */
@@ -77,6 +78,18 @@ export function useOrderDetail(
     }
   }, []);
 
+  /** Pickup returns only the changed fields; merge them so payment and customer details stay. */
+  const applyPickupResponse = useCallback((res: unknown) => {
+    if (!res || typeof res !== 'object') return;
+    const next = (res as { order?: unknown }).order;
+    if (!next) return;
+    setOrder((prev) => {
+      if (prev) return mergePickupResult(prev, next);
+      return next as Order;
+    });
+    upsertClientOrderInCache(next as Order);
+  }, []);
+
   /** Optimistic local change (e.g. "I'm here"), also pushed to the shared orders cache. */
   const patchOrder = useCallback((patch: Partial<Order>) => {
     setOrder((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -96,6 +109,7 @@ export function useOrderDetail(
     refetch: fetchOrder,
     refreshQuietly,
     applyOrderFromActionResponse,
+    applyPickupResponse,
     patchOrder,
   };
 }

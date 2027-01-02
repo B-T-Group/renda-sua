@@ -247,7 +247,7 @@ const BatchOrdersPage: React.FC = () => {
         value: 'pick_up',
         label: t(
           'orders.batch.actions.pickUp',
-          'Pick up (assigned → picked up)'
+          'Pick up (assigned → out for delivery)'
         ),
       },
       {
