@@ -91,7 +91,7 @@ import { ItemDetailDealCountdown } from '../common/ItemDetailDealCountdown';
 import { ItemDetailFaqAccordion } from '../common/ItemDetailFaqAccordion';
 import { ItemDetailHowItWorks } from '../common/ItemDetailHowItWorks';
 import { ItemDetailRatingSummary } from '../common/ItemDetailRatingSummary';
-import { ItemDetailAvailabilityCheck } from '../common/ItemDetailAvailabilityCheck';
+import { ItemDetailAvailabilityConversation } from '../item-conversations/ItemDetailAvailabilityConversation';
 import { ItemDetailSocialProof } from '../common/ItemDetailSocialProof';
 import { ItemDetailTrustStrip } from '../common/ItemDetailTrustStrip';
 import { ImageLightboxTapZones } from '../common/ImageLightboxTapZones';
@@ -1524,10 +1524,13 @@ export default function ItemDetailPage() {
             {!foodAvailability &&
             !isFoodStockLabelItem(inventoryItem) &&
             !exportAvailable ? (
-              <ItemDetailAvailabilityCheck
-                inventoryId={inventoryItem.id}
+              <ItemDetailAvailabilityConversation
+                businessInventoryId={inventoryItem.id}
                 itemName={item.name}
-                quantity={optionHasStock ? selectedAvailable : 0}
+                itemImageUrl={item.item_images?.[0]?.image_url || null}
+                priceFormatted={formatCurrency(inventoryItem.discounted_price ?? inventoryItem.selling_price, item.currency)}
+                businessName={business?.name || t('itemConversations.shopLabel', 'Shop')}
+                initialConfirmedAt={(inventoryItem as { availability_confirmed_at?: string | null }).availability_confirmed_at ?? null}
               />
             ) : null}
 

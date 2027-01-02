@@ -318,6 +318,7 @@ export type ClientRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
+  ItemConversation: { conversationId: string; justSent?: boolean };
   SupportTickets:
     | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
     | undefined;
@@ -548,6 +549,7 @@ export type BusinessRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
+  ItemConversation: { conversationId: string; justSent?: boolean };
   SupportTickets:
     | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
     | undefined;

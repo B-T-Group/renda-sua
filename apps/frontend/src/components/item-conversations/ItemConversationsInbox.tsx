@@ -1,0 +1,172 @@
+import SearchIcon from '@mui/icons-material/Search';
+import {
+  Badge,
+  Box,
+  Chip,
+  CircularProgress,
+  InputAdornment,
+  Paper,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { useUserProfileContext } from '../../contexts/UserProfileContext';
+import { useApiClient } from '../../hooks/useApiClient';
+import type { ItemConversationSummary } from '../../utils/itemAvailability';
+
+type InboxFilter = 'all' | 'unread' | 'available' | 'needs_reply';
+
+export const ItemConversationsInbox: React.FC = () => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const apiClient = useApiClient();
+  const { profile } = useUserProfileContext();
+  const role: 'client' | 'merchant' =
+    profile?.user_type_id === 'business' ? 'merchant' : 'client';
+
+  const [filter, setFilter] = useState<InboxFilter>('all');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<ItemConversationSummary[]>([]);
+  const [counts, setCounts] = useState({ all: 0, unread: 0, available: 0, needsReply: 0 });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiClient.get<{
+        conversations: ItemConversationSummary[];
+        counts: { all: number; unread: number; available: number; needsReply: number };
+      }>('/item-conversations', {
+        params: {
+          role,
+          filter,
+          ...(search.trim() ? { search: search.trim() } : {}),
+        },
+      });
+      setItems(res.data.conversations);
+      setCounts(res.data.counts);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [apiClient, role, filter, search]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filterOptions: Array<{ key: InboxFilter; label: string }> =
+    role === 'merchant'
+      ? [
+          { key: 'all', label: t('itemConversations.filterAll', 'All') },
+          {
+            key: 'unread',
+            label:
+              counts.unread > 0
+                ? `${t('itemConversations.filterUnread', 'Unread')} ${counts.unread}`
+                : t('itemConversations.filterUnread', 'Unread'),
+          },
+          { key: 'needs_reply', label: t('itemConversations.filterNeedsReply', 'Needs reply') },
+        ]
+      : [
+          { key: 'all', label: t('itemConversations.filterAll', 'All') },
+          {
+            key: 'unread',
+            label:
+              counts.unread > 0
+                ? `${t('itemConversations.filterUnread', 'Unread')} ${counts.unread}`
+                : t('itemConversations.filterUnread', 'Unread'),
+          },
+          { key: 'available', label: t('itemConversations.filterAvailable', 'Available') },
+        ];
+
+  return (
+    <Stack spacing={2}>
+      <TextField
+        size="small"
+        fullWidth
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={t('itemConversations.searchPlaceholder', 'Search items or shops…')}
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" />
+            </InputAdornment>
+          ),
+        }}
+      />
+
+      <Stack direction="row" spacing={1} flexWrap="wrap">
+        {filterOptions.map((opt) => (
+          <Chip
+            key={opt.key}
+            label={opt.label}
+            color={filter === opt.key ? 'primary' : 'default'}
+            variant={filter === opt.key ? 'filled' : 'outlined'}
+            onClick={() => setFilter(opt.key)}
+          />
+        ))}
+      </Stack>
+
+      {loading ? (
+        <Box sx={{ py: 4, textAlign: 'center' }}>
+          <CircularProgress size={28} />
+        </Box>
+      ) : items.length === 0 ? (
+        <Paper variant="outlined" sx={{ p: 3, textAlign: 'center', borderRadius: 2 }}>
+          <Typography variant="body2" color="text.secondary">
+            {t('itemConversations.emptyInbox', 'No item availability conversations yet.')}
+          </Typography>
+        </Paper>
+      ) : (
+        <Stack spacing={1.25}>
+          {items.map((conv) => (
+            <Paper
+              key={conv.id}
+              variant="outlined"
+              onClick={() => navigate(`/item-conversations/${conv.id}`)}
+              sx={{
+                p: 1.5,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                cursor: 'pointer',
+                borderRadius: 2,
+                '&:hover': { bgcolor: 'action.hover' },
+              }}
+            >
+              {conv.item.imageUrl ? (
+                <Box
+                  component="img"
+                  src={conv.item.imageUrl}
+                  alt={conv.item.name}
+                  sx={{ width: 48, height: 48, borderRadius: 1.5, objectFit: 'cover' }}
+                />
+              ) : null}
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="subtitle2" fontWeight={700} noWrap>
+                  {role === 'merchant' ? conv.clientFirstName : conv.item.businessName}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                  {conv.item.name}
+                </Typography>
+                <Typography variant="body2" color="text.primary" noWrap>
+                  {conv.lastMessagePreview ||
+                    t('itemConversations.defaultQuestion', 'Is this still available?')}
+                </Typography>
+              </Box>
+              {conv.unreadCount > 0 ? (
+                <Badge badgeContent={conv.unreadCount} color="primary" sx={{ mr: 1 }} />
+              ) : null}
+            </Paper>
+          ))}
+        </Stack>
+      )}
+    </Stack>
+  );
+};

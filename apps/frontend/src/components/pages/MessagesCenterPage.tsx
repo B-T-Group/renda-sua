@@ -26,6 +26,7 @@ import {
 import { Button } from '@mui/material';
 import { useUserMessages, UserMessage } from '../../hooks/useUserMessages';
 import { MessageDetailDialog } from '../common/MessageDetailDialog';
+import { ItemConversationsInbox } from '../item-conversations/ItemConversationsInbox';
 import { boostNotificationPathOrCreate as boostNotificationPath } from '../../utils/boostNotificationLink';
 
 function agentRatingOrderPath(message: UserMessage | null | undefined): string | null {
@@ -247,7 +248,14 @@ export const MessagesCenterPage: React.FC = () => {
         ) : (
           <Card>
             <CardContent>
-              <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+              <Box sx={{ mb: 3 }}>
+        <Typography variant="h6" fontWeight={700} sx={{ mb: 1.5 }}>
+          {t('itemConversations.inboxTitle', 'Item questions')}
+        </Typography>
+        <ItemConversationsInbox />
+      </Box>
+
+      <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                 <Tabs
                   value={selectedTab}
                   onChange={handleTabChange}

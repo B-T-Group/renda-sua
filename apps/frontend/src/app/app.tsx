@@ -1403,6 +1403,16 @@ function App() {
               }
             />
 
+            {/* Item availability conversation route */}
+            <Route
+              path="/item-conversations/:id"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.ItemConversationPage />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Messages Center route */}
             <Route
               path="/messages"

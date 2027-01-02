@@ -33,6 +33,7 @@ import { isExpoVideoAvailable } from '../../utils/expoVideoAvailability';
 import { InventoryItemDetailImageGallery } from '../../components/browse/InventoryItemDetailImageGallery';
 import { DetailVariantCarousel } from '../../components/browse/DetailVariantCarousel';
 import { InventoryItemDetailProductInfo } from '../../components/browse/InventoryItemDetailProductInfo';
+import { ItemAvailabilitySection } from '../../components/item-conversations/ItemAvailabilitySection';
 import { ItemDetailFtueNudge } from '../../components/browse/ItemDetailFtueNudge';
 import { InventoryItemDetailViewsRow } from '../../components/browse/InventoryItemDetailViewsRow';
 import { StatusPill } from '../../components/common/StatusPill';
@@ -182,7 +183,7 @@ function InventoryItemDetailScreen() {
       setInterestSubmitting(false);
     }
   };
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(Boolean((route.params as { autoOpenCheckout?: boolean } | undefined)?.autoOpenCheckout));
   const [variantId, setVariantId] = useState<string | null>(null);
   const [stickyBarHeight, setStickyBarHeight] = useState(0);
   const [availabilityPending, setAvailabilityPending] = useState(false);
@@ -1195,6 +1196,33 @@ function InventoryItemDetailScreen() {
           </View>
 
           <ItemDetailFtueNudge />
+
+          {!exportAvailable && !item.food_availability ? (
+            <ItemAvailabilitySection
+              businessInventoryId={item.id}
+              itemName={item.item.name}
+              itemImageUrl={imgs[0]?.image_url ?? null}
+              priceFormatted={formatCatalogMoney(price, currency)}
+              businessName={loc.business?.name?.trim() || t('itemConversations.shopLabel', 'Shop')}
+              isAuthenticated={auth.isAuthenticated}
+              isRestaurant={loc.location_type === 'restaurant'}
+              initialConfirmedAt={(item as { availability_confirmed_at?: string | null }).availability_confirmed_at ?? null}
+              onOpenConversation={(conversationId, opts) =>
+                (navigation as unknown as { navigate: (name: string, params: object) => void }).navigate(
+                  'ItemConversation',
+                  { conversationId, justSent: opts?.justSent }
+                )
+              }
+              onRequireSignIn={() => {
+                void auth.setPostAuthResumeForInventoryDetail(inventoryItemId);
+                (navigation as unknown as { navigate: (name: string, params?: object) => void }).navigate(
+                  'GuestTabs',
+                  { screen: 'GuestAuth', params: { screen: 'Login' } }
+                );
+              }}
+              onOrderNow={canPurchase ? () => setCheckoutOpen(true) : undefined}
+            />
+          ) : null}
 
           <InventoryItemDetailProductInfo
             description={desc}
