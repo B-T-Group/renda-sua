@@ -25,6 +25,7 @@ export const OWNER_ONLY_BUSINESS_LOCATION_FIELDS = [
   'max_cash_order_amount',
   'cuisine_label',
   'commission_pricing_mode',
+  'negotiation_enabled',
 ] as const;
 
 export const BUSINESS_LOCATION_TYPES = [
@@ -155,6 +156,14 @@ export class UpdateBusinessLocationDto extends RentalDefaultBufferHoursDto {
   @IsOptional()
   @IsIn(COMMISSION_PRICING_MODES)
   commission_pricing_mode?: CommissionPricingMode;
+
+  @ApiPropertyOptional({
+    description:
+      'When true (and price negotiation is enabled in this market), all non-restaurant items at this location are negotiable by default.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  negotiation_enabled?: boolean;
 }
 
 /** Keys the service copies into business_locations_set_input (single source of truth). */
@@ -177,4 +186,5 @@ export const UPDATABLE_BUSINESS_LOCATION_FIELDS = [
   'allow_cash_at_pickup',
   'max_cash_order_amount',
   'commission_pricing_mode',
+  'negotiation_enabled',
 ] as const satisfies ReadonlyArray<keyof UpdateBusinessLocationDto>;

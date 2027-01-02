@@ -2767,7 +2767,7 @@
         },
         "deliver": {
           "title": "Pick up and deliver",
-          "body": "Tap each step as you go: picked up, on the way, delivered.",
+          "body": "Pick up the order and it goes out for delivery. Mark it delivered when you hand it to the customer.",
           "pickedUp": "Picked up",
           "onTheWay": "On the way",
           "delivered": "Delivered"
@@ -2939,6 +2939,9 @@
     },
     "unverifiedHoldNote": "Verify your account and add a profile picture to reduce your hold amounts.",
     "orders": {
+      "detail": {
+        "markDelivered": "Mark as delivered"
+      },
       "amountBreakdown": "Amount Breakdown",
       "assignedToOther": "This order has been claimed by another agent and is no longer available.",
       "canClaim": "🚀 Perfect opportunity! Claim this order and earn {{deliveryFee}} for the delivery.",
@@ -8130,6 +8133,11 @@
     "createAccount": "Sign up"
   },
   "orderActions": {
+    "pickupResult": {
+      "outForDelivery": "Order {{orderNumber}} picked up and out for delivery.",
+      "fallback": "Order {{orderNumber}} picked up, but it is not out for delivery yet. Use the out for delivery button to continue.",
+      "pickedUp": "Order {{orderNumber}} picked up successfully"
+    },
     "cancelShort": "Cancel",
     "completeShort": "Complete",
     "cancelOrder": "Cancel Order",
@@ -9336,7 +9344,7 @@
       "genericError": "Failed to apply batch action. Please try again.",
       "actions": {
         "completePreparation": "Ready (confirmed → ready for pickup)",
-        "pickUp": "Pick up (assigned → picked up)",
+        "pickUp": "Pick up (assigned → out for delivery)",
         "startTransit": "Start transit (picked up → in transit)",
         "outForDelivery": "Out for delivery (picked up / in transit → out for delivery)",
         "deliver": "Deliver (out for delivery → delivered)"
@@ -11439,6 +11447,40 @@
     "error": "Failed to create orders: {{error}}",
     "merchantNotAcceptingOrders": "This merchant is currently completing account setup and is not yet accepting orders.",
     "merchantClosed": "This merchant is closed right now. Choose a delivery or pickup time when they are open.",
+    "fulfillmentCards": {
+      "title": "Pickup or delivery?",
+      "subtitle": "Compare cost and timing before you continue.",
+      "pickupBenefit": "Collect it at the store",
+      "eatInBenefit": "Eat your order at the restaurant",
+      "deliveryBenefit": "Brought to your door",
+      "shippingBenefit": "Sent by carrier",
+      "noDeliveryFee": "No delivery fee",
+      "fee": "+{{amount}}",
+      "freeDelivery": "Free delivery",
+      "waived": "Delivery fee waived",
+      "feeAfterAddress": "Fee shown after you add an address",
+      "feeAfterSelect": "Select delivery to see the fee",
+      "feeAfterSelection": "Select this option to see the fee",
+      "calculating": "Calculating fee…",
+      "feeError": "Unable to calculate delivery fee",
+      "chooseAddress": "Choose an address below",
+      "ready": "Usually ready {{eta}}",
+      "arrives": "Estimated delivery {{eta}}",
+      "scheduled": "Scheduled for {{time}}",
+      "choosePickupTime": "Choose a pickup time below",
+      "chooseDeliveryTime": "Choose a delivery time below",
+      "deliveryTimeAfterSelect": "See time after choosing",
+      "pickupTimeAfterSelect": "See time after choosing",
+      "cashPickup": "Cash at pickup available",
+      "payOnDelivery": "Pay on delivery available",
+      "outOfRange": "This address is outside the delivery area",
+      "noAgent": "No delivery available right now",
+      "unavailable": "Delivery unavailable for this address",
+      "pickup": "Pick it up",
+      "delivery": "Get it delivered",
+      "nowPickup": "As soon as it’s ready",
+      "nowDelivery": "As soon as possible"
+    },
     "fulfillmentTitle": "How do you want to receive your order?",
     "fulfillmentDelivery": "Delivery",
     "fulfillmentPickup": "Store pickup",
@@ -11567,11 +11609,11 @@
     },
     "step4": {
       "title": "Pick Up the Order",
-      "description": "Go to the business location shown on the order. Show the order number to the staff. Once you have the order, click the button to change its status to 'Picked Up'."
+      "description": "Go to the business location shown on the order. Show the order number to the staff. Once you have the order, click 'Pick Up'. The order goes straight to out for delivery."
     },
     "step5": {
       "title": "Start Delivery",
-      "description": "Once you're on the move, update the order status to 'In Delivery'. This lets the customer know their order is on the way and they can track your progress."
+      "description": "Take the order to the customer. Once you pick it up, the customer knows their order is on the way and can track your progress."
     },
     "step6": {
       "title": "Deliver & Mark Complete",
@@ -14318,5 +14360,167 @@
     "approve": "Approve and credit wallet",
     "reject": "Reject",
     "confirmReject": "Confirm rejection"
+  },
+  "itemConversations": {
+    "askTitle": "Ask about availability",
+    "askSubtitle": "Message {{shop}} directly on Rendasua",
+    "viewConversation": "View conversation",
+    "confirmedToday": "In stock, confirmed today",
+    "messageShop": "Message {{shop}}",
+    "yourQuestion": "Your question",
+    "defaultQuestion": "Is this still available?",
+    "addNoteOptional": "Add a note (optional)",
+    "notePlaceholder": "Could I pick it up tomorrow?",
+    "sendQuestion": "Send question",
+    "signInToSend": "Sign in to send question",
+    "sendFailed": "Could not send your question. Please try again.",
+    "stayOnRendasuaNote": "Don’t share phone numbers or links. Keep your conversation on Rendasua.",
+    "contactMaskNotice": "Phone numbers and links will be hidden. Keep your conversation on Rendasua.",
+    "maskedInlineNote": "Contact details or links were hidden to keep this conversation on Rendasua.",
+    "questionSentTitle": "Question sent",
+    "questionSentBody": "We’ll notify you as soon as the shop replies. If there’s no reply after 4 hours, we’ll remind the shop, and after 24 hours we’ll show you similar items.",
+    "merchantAvailableHint": "Tap “Available” to reply and show other shoppers that stock was confirmed today.",
+    "availableBtn": "Available",
+    "unavailableBtn": "Unavailable",
+    "readyToOrder": "READY TO ORDER",
+    "orderNow": "Order now",
+    "choosePickupOrDelivery": "Choose pickup or delivery at checkout.",
+    "merchantClientCanOrder": "{{name}} can now order this item directly on Rendasua.",
+    "similarItemsTitle": "Similar items you may like",
+    "clientLabel": "Client",
+    "shopLabel": "Shop",
+    "statusAvailable": "Available",
+    "statusUnavailable": "Unavailable",
+    "statusClosed": "Question closed",
+    "statusWaiting": "Waiting for reply",
+    "qrMerchantAvailable": "Available",
+    "qrMerchantPickup": "Pickup available",
+    "qrMerchantDelivery": "Delivery available",
+    "qrClientDelivery": "Can I get delivery?",
+    "qrClientVariants": "Other colours/sizes?",
+    "writeMessage": "Write a message…",
+    "itemUnavailableTitle": "Item unavailable",
+    "defaultUnavailableNote": "Sorry, this item is currently unavailable.",
+    "messageToClient": "Message to {{name}}",
+    "alsoMarkOutOfStock": "Also mark this item as out of stock",
+    "outOfStockHint": "It will no longer be available to buy. Uncheck to only reply to {{name}}.",
+    "sendAndMarkOutOfStock": "Send and mark out of stock",
+    "sendReply": "Send reply",
+    "inboxTitle": "Item questions",
+    "searchPlaceholder": "Search items or shops…",
+    "filterAll": "All",
+    "filterUnread": "Unread",
+    "filterAvailable": "Available",
+    "filterNeedsReply": "Needs reply",
+    "emptyInbox": "No item availability conversations yet."
+  },
+  "priceNegotiation": {
+    "itemDetail": {
+      "acceptsOffersTitle": "This item accepts offers",
+      "acceptsOffersSub": "Propose a price to {{shop}} in your item conversation.",
+      "makeOffer": "Make an offer",
+      "viewOffer": "View offer",
+      "acceptedBannerTitle": "Your price: {{price}}",
+      "acceptedBannerSub": "Reserved for you for 24 h · Tap to order now"
+    },
+    "sheet": {
+      "proposeTitle": "Make an offer",
+      "counterTitle": "Send a counter-offer",
+      "listedPrice": "Listed price",
+      "yourPriceBeforeCommission": "Your price, before commission",
+      "currentOffer": "Current offer",
+      "theirOfferNamed": "{{name}}’s offer",
+      "yourOfferLabel": "Your offer",
+      "yourCounterLabel": "Your counter-offer",
+      "upToListedHint": "Up to {{price}}. Enter any amount or choose a suggestion.",
+      "exceedsListedError": "Your offer can’t be higher than {{price}}. Enter an amount up to the listed price.",
+      "quickSuggestions": "Quick suggestions",
+      "noteOptional": "Note (optional)",
+      "notePlaceholder": "Write an optional note…",
+      "proposeInfo": "One open offer per item. If accepted, this price is reserved for you for 24 h.",
+      "counterInfo": "Counter-offer {{current}} of {{max}}. If accepted, this price is reserved for 24 h.",
+      "sendOffer": "Send offer",
+      "sendCounter": "Send counter-offer"
+    },
+    "bubble": {
+      "yourOffer": "Your offer",
+      "namedOffer": "{{name}}’s offer",
+      "shopCounterOffer": "Shop’s counter-offer",
+      "namedCounterOffer": "{{name}}’s counter-offer",
+      "yourTurn": "Your turn",
+      "waiting": "Waiting for reply",
+      "merchantBasisHint": "Your price, before commission",
+      "addNoteOptional": "Add a note (optional)",
+      "acceptAmount": "Accept {{price}}",
+      "counter": "Counter",
+      "reject": "Reject",
+      "decline": "Decline",
+      "counterIndicator": "Counter-offer {{count}} of {{max}} · {{remaining}} remaining"
+    },
+    "accepted": {
+      "badge": "OFFER ACCEPTED",
+      "youSave": "You save {{amount}}",
+      "yoursFor": "This price is yours for",
+      "reservedForClient": "Reserved for {{name}} for",
+      "orderNowAt": "Order now at {{price}}",
+      "reservedSub": "Reserved for you for 24 h. Choose pickup or delivery at checkout."
+    },
+    "autoDeclined": {
+      "title": "Let’s try another price",
+      "body": "Thank you for your interest. This offer wasn’t accepted. You can try another price or order at the listed price.",
+      "makeNewOffer": "Make a new offer",
+      "orderAtListed": "Order now at {{price}}"
+    },
+    "msg": {
+      "offered": "Offered {{price}}",
+      "offeredWithNote": "Offered {{price}}: {{note}}",
+      "countered": "Counter-offered {{price}}",
+      "counteredWithNote": "Counter-offered {{price}}: {{note}}",
+      "accepted": "Accepted {{price}} (reserved for 24 h)",
+      "acceptedWithNote": "Accepted {{price}}: {{note}}"
+    },
+    "locationSettings": {
+      "allowOffersTitle": "Allow offers on all items",
+      "allowOffersSub": "Sets the default for every non-restaurant item at this location. Items can override this individually.",
+      "restaurantExcluded": "Restaurant items never accept offers.",
+      "saveFailed": "Could not update offer setting."
+    },
+    "itemSettings": {
+      "title": "Receive offers on this item",
+      "useLocationDefault": "Use location default",
+      "useLocationDefaultSub": "Follows the location’s offer setting.",
+      "allow": "Allow offers on this item",
+      "allowSub": "Works even if the location default is off.",
+      "disallow": "Don’t allow offers on this item",
+      "disallowSub": "Buyers can only order at your listed price.",
+      "minPriceLabel": "Minimum price (optional)",
+      "minPricePlaceholder": "Leave blank for no minimum",
+      "minPriceHint": "Only you can see this. Lower offers are declined politely. Leave blank for no minimum.",
+      "invalidMinPrice": "Minimum price must be a positive number."
+    },
+    "admin": {
+      "kicker": "Markets · Price negotiation",
+      "title": "Price negotiation by market",
+      "subtitle": "Choose where businesses can receive offers.",
+      "enabled": "Price negotiation enabled",
+      "disabled": "Price negotiation disabled",
+      "howItWorksTitle": "When can a client make an offer?",
+      "step1Title": "Market",
+      "step1Body": "Admin enables price negotiation for the market.",
+      "step2Title": "Business location or item",
+      "step2Body": "The location sets the default; individual items can override it, either on or off.",
+      "step3Title": "Restaurants excluded",
+      "step3Body": "Restaurant items never accept offers.",
+      "rulesTitle": "Negotiation rules",
+      "rule24h": "Agreed price reserved for that client",
+      "rule3": "Counter-offers maximum",
+      "rule1": "Open offer per client per item",
+      "disableWarning": "Disabling a market turns off offers for every location and item there, including items enabled individually.",
+      "saved": "Market negotiation settings saved.",
+      "saveFailed": "Could not save market negotiation settings. Please try again."
+    },
+    "errors": {
+      "submitFailed": "Could not send your offer. Please try again."
+    }
   }
 }

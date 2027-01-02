@@ -2498,7 +2498,7 @@
         },
         "deliver": {
           "title": "Récupérez et livrez",
-          "body": "Touchez chaque étape au fur et à mesure : récupérée, en route, livrée.",
+          "body": "Récupérez la commande et elle passe en cours de livraison. Marquez-la comme livrée lorsque vous la remettez au client.",
           "pickedUp": "Récupérée",
           "onTheWay": "En route",
           "delivered": "Livrée"
@@ -2663,6 +2663,9 @@
     },
     "unverifiedHoldNote": "Vérifiez votre compte et ajoutez une photo de profil pour réduire vos montants de retenue.",
     "orders": {
+      "detail": {
+        "markDelivered": "Marquer comme livrée"
+      },
       "amountBreakdown": "Répartition des Montants",
       "assignedToOther": "Cette commande a été réclamée par un autre agent et n’est plus disponible.",
       "canClaim": "🚀 Parfaite opportunité ! Réclamez cette commande et gagnez {{deliveryFee}} pour la livraison.",
@@ -7802,6 +7805,11 @@
     "createAccount": "Créer un compte"
   },
   "orderActions": {
+    "pickupResult": {
+      "outForDelivery": "Commande {{orderNumber}} récupérée et en cours de livraison.",
+      "fallback": "Commande {{orderNumber}} récupérée, mais elle n’est pas encore en cours de livraison : utilisez le bouton de mise en livraison pour continuer.",
+      "pickedUp": "Commande {{orderNumber}} récupérée avec succès."
+    },
     "cancelShort": "Annuler",
     "completeShort": "Terminer",
     "cancelOrder": "Annuler la Commande",
@@ -9005,7 +9013,7 @@
       "genericError": "Échec de l’application de l’action par lot. Veuillez réessayer.",
       "actions": {
         "completePreparation": "Prêt (confirmée → prête pour enlèvement)",
-        "pickUp": "Récupérer (assignée → récupérée)",
+        "pickUp": "Récupérer (assignée → en livraison)",
         "startTransit": "Démarrer le transit (récupérée → en transit)",
         "outForDelivery": "En livraison (récupérée / en transit → en livraison)",
         "deliver": "Livrer (en livraison → livrée)"
@@ -11108,6 +11116,40 @@
     "error": "Échec de la création des commandes : {{error}}",
     "merchantNotAcceptingOrders": "Ce marchand termine la configuration de son compte et n’accepte pas encore les commandes.",
     "merchantClosed": "Ce marchand est fermé pour le moment. Choisissez un créneau de livraison ou de retrait lorsqu’il est ouvert.",
+    "fulfillmentCards": {
+      "title": "Retrait ou livraison ?",
+      "subtitle": "Comparez le coût et le délai avant de continuer.",
+      "pickupBenefit": "À retirer en boutique",
+      "eatInBenefit": "À consommer au restaurant",
+      "deliveryBenefit": "À votre porte",
+      "shippingBenefit": "Envoi par transporteur",
+      "noDeliveryFee": "Sans frais de livraison",
+      "fee": "+{{amount}}",
+      "freeDelivery": "Livraison gratuite",
+      "waived": "Frais de livraison offerts",
+      "feeAfterAddress": "Frais affichés après l’ajout d’une adresse",
+      "feeAfterSelect": "Choisissez la livraison pour voir les frais",
+      "feeAfterSelection": "Choisissez cette option pour voir les frais",
+      "calculating": "Calcul des frais…",
+      "feeError": "Impossible de calculer les frais de livraison",
+      "chooseAddress": "Choisissez une adresse ci-dessous",
+      "ready": "Généralement prêt {{eta}}",
+      "arrives": "Livraison estimée {{eta}}",
+      "scheduled": "Prévu {{time}}",
+      "choosePickupTime": "Choisissez une heure de retrait ci-dessous",
+      "chooseDeliveryTime": "Choisissez une heure de livraison ci-dessous",
+      "deliveryTimeAfterSelect": "Horaire après sélection",
+      "pickupTimeAfterSelect": "Horaire après sélection",
+      "cashPickup": "Espèces au retrait acceptées",
+      "payOnDelivery": "Paiement à la livraison disponible",
+      "outOfRange": "Cette adresse est hors de la zone de livraison",
+      "noAgent": "Livraison indisponible pour le moment",
+      "unavailable": "Livraison indisponible pour cette adresse",
+      "pickup": "Le retirer",
+      "delivery": "Me le faire livrer",
+      "nowPickup": "Dès que c’est prêt",
+      "nowDelivery": "Dès que possible"
+    },
     "fulfillmentTitle": "Comment souhaitez-vous recevoir votre commande ?",
     "fulfillmentDelivery": "Livraison",
     "fulfillmentPickup": "Retrait en magasin",
@@ -11239,11 +11281,11 @@
     },
     "step4": {
       "title": "Récupérer la Commande",
-      "description": "Rendez-vous à l’emplacement de l’entreprise indiqué sur la commande. Montrez le numéro de commande au personnel. Une fois la commande en main, cliquez sur le bouton pour changer son statut en ‘Récupéré’."
+      "description": "Rendez-vous à l’emplacement de l’entreprise indiqué sur la commande. Montrez le numéro de commande au personnel. Une fois la commande en main, cliquez sur « Récupérer ». La commande passe directement en cours de livraison."
     },
     "step5": {
       "title": "Commencer la Livraison",
-      "description": "Une fois en route, mettez à jour le statut de la commande en ‘En Livraison’. Cela permet au client de savoir que sa commande est en chemin et de suivre votre progression."
+      "description": "Apportez la commande au client. Dès que vous la récupérez, le client sait que sa commande est en chemin et peut suivre votre progression."
     },
     "step6": {
       "title": "Livrer et Marquer comme Terminé",
@@ -14296,5 +14338,167 @@
     "approve": "Approuver et créditer le portefeuille",
     "reject": "Refuser",
     "confirmReject": "Confirmer le refus"
+  },
+  "itemConversations": {
+    "askTitle": "Demander la disponibilité",
+    "askSubtitle": "Écrire à {{shop}} directement sur Rendasua",
+    "viewConversation": "Voir la conversation",
+    "confirmedToday": "En stock, confirmé aujourd’hui",
+    "messageShop": "Écrire à {{shop}}",
+    "yourQuestion": "Votre question",
+    "defaultQuestion": "Cet article est-il toujours disponible ?",
+    "addNoteOptional": "Ajouter une note (facultatif)",
+    "notePlaceholder": "Pourrais-je le récupérer demain ?",
+    "sendQuestion": "Envoyer la question",
+    "signInToSend": "Se connecter pour envoyer",
+    "sendFailed": "Impossible d’envoyer votre question. Veuillez réessayer.",
+    "stayOnRendasuaNote": "Ne partagez pas de numéros ni de liens. Restez sur Rendasua pour discuter.",
+    "contactMaskNotice": "Les numéros de téléphone et les liens seront masqués. Restez sur Rendasua.",
+    "maskedInlineNote": "Les coordonnées ou liens ont été masqués pour garder cette conversation sur Rendasua.",
+    "questionSentTitle": "Question envoyée",
+    "questionSentBody": "Nous vous préviendrons dès que la boutique répondra. Sans réponse après 4 heures, nous lui enverrons un rappel, puis après 24 heures nous vous proposerons des articles similaires.",
+    "merchantAvailableHint": "Touchez « Disponible » pour répondre et indiquer aux autres clients que le stock a été confirmé aujourd’hui.",
+    "availableBtn": "Disponible",
+    "unavailableBtn": "Indisponible",
+    "readyToOrder": "PRÊT À COMMANDER",
+    "orderNow": "Commander maintenant",
+    "choosePickupOrDelivery": "Retrait ou livraison au choix lors de la commande.",
+    "merchantClientCanOrder": "{{name}} peut maintenant commander cet article directement sur Rendasua.",
+    "similarItemsTitle": "Des articles similaires pour vous",
+    "clientLabel": "Client",
+    "shopLabel": "Boutique",
+    "statusAvailable": "Disponible",
+    "statusUnavailable": "Indisponible",
+    "statusClosed": "Question clôturée",
+    "statusWaiting": "En attente de réponse",
+    "qrMerchantAvailable": "Disponible",
+    "qrMerchantPickup": "Retrait disponible",
+    "qrMerchantDelivery": "Livraison disponible",
+    "qrClientDelivery": "Puis-je être livré ?",
+    "qrClientVariants": "Autres couleurs/tailles ?",
+    "writeMessage": "Écrire un message…",
+    "itemUnavailableTitle": "Article indisponible",
+    "defaultUnavailableNote": "Désolé, cet article est actuellement indisponible.",
+    "messageToClient": "Message à {{name}}",
+    "alsoMarkOutOfStock": "Marquer aussi cet article en rupture de stock",
+    "outOfStockHint": "Il ne pourra plus être commandé. Décochez pour seulement répondre à {{name}}.",
+    "sendAndMarkOutOfStock": "Envoyer et marquer indisponible",
+    "sendReply": "Envoyer la réponse",
+    "inboxTitle": "Questions sur les articles",
+    "searchPlaceholder": "Rechercher un article ou une boutique…",
+    "filterAll": "Tous",
+    "filterUnread": "Non lus",
+    "filterAvailable": "Disponibles",
+    "filterNeedsReply": "À répondre",
+    "emptyInbox": "Aucune conversation sur la disponibilité pour le moment."
+  },
+  "priceNegotiation": {
+    "itemDetail": {
+      "acceptsOffersTitle": "Cet article accepte les offres",
+      "acceptsOffersSub": "Proposez un prix à {{shop}} dans la conversation sur cet article.",
+      "makeOffer": "Faire une offre",
+      "viewOffer": "Voir l’offre",
+      "acceptedBannerTitle": "Votre prix : {{price}}",
+      "acceptedBannerSub": "Réservé pour vous pendant 24 h · Appuyez pour commander"
+    },
+    "sheet": {
+      "proposeTitle": "Faire une offre",
+      "counterTitle": "Envoyer une contre-offre",
+      "listedPrice": "Prix affiché",
+      "yourPriceBeforeCommission": "Votre prix, avant commission",
+      "currentOffer": "Offre actuelle",
+      "theirOfferNamed": "Offre de {{name}}",
+      "yourOfferLabel": "Votre offre",
+      "yourCounterLabel": "Votre contre-offre",
+      "upToListedHint": "Maximum : {{price}}. Saisissez un montant ou choisissez une suggestion.",
+      "exceedsListedError": "Votre offre ne peut pas dépasser {{price}}. Saisissez un montant inférieur ou égal au prix affiché.",
+      "quickSuggestions": "Suggestions rapides",
+      "noteOptional": "Note (facultatif)",
+      "notePlaceholder": "Ajouter une note facultative…",
+      "proposeInfo": "Une seule offre en cours par article. Si elle est acceptée, ce prix vous est réservé pendant 24 h.",
+      "counterInfo": "Contre-offre {{current}} sur {{max}}. Si elle est acceptée, ce prix est réservé pendant 24 h.",
+      "sendOffer": "Envoyer l’offre",
+      "sendCounter": "Envoyer la contre-offre"
+    },
+    "bubble": {
+      "yourOffer": "Votre offre",
+      "namedOffer": "Offre de {{name}}",
+      "shopCounterOffer": "Contre-offre de la boutique",
+      "namedCounterOffer": "Contre-offre de {{name}}",
+      "yourTurn": "À vous de répondre",
+      "waiting": "En attente de réponse",
+      "merchantBasisHint": "Votre prix, avant commission",
+      "addNoteOptional": "Ajouter une note (facultatif)",
+      "acceptAmount": "Accepter {{price}}",
+      "counter": "Contre-offre",
+      "reject": "Refuser",
+      "decline": "Décliner",
+      "counterIndicator": "Contre-offre {{count}} sur {{max}} · {{remaining}} restante(s)"
+    },
+    "accepted": {
+      "badge": "OFFRE ACCEPTÉE",
+      "youSave": "Vous économisez {{amount}}",
+      "yoursFor": "Ce prix est à vous pendant",
+      "reservedForClient": "Réservé pour {{name}} pendant",
+      "orderNowAt": "Commander à {{price}}",
+      "reservedSub": "Réservé pour vous pendant 24 h. Choisissez le retrait ou la livraison au paiement."
+    },
+    "autoDeclined": {
+      "title": "Essayons un autre prix",
+      "body": "Merci pour votre intérêt. Cette offre n’a pas pu être acceptée. Vous pouvez proposer un autre prix ou commander au prix affiché.",
+      "makeNewOffer": "Faire une nouvelle offre",
+      "orderAtListed": "Commander à {{price}}"
+    },
+    "msg": {
+      "offered": "Offre proposée : {{price}}",
+      "offeredWithNote": "Offre proposée : {{price}} — {{note}}",
+      "countered": "Contre-offre : {{price}}",
+      "counteredWithNote": "Contre-offre : {{price}} — {{note}}",
+      "accepted": "Offre acceptée : {{price}} (réservée pendant 24 h)",
+      "acceptedWithNote": "Offre acceptée : {{price}} — {{note}}"
+    },
+    "locationSettings": {
+      "allowOffersTitle": "Autoriser les offres sur tous les articles",
+      "allowOffersSub": "Définit le réglage par défaut pour chaque article hors restaurant de cet établissement. Chaque article peut le modifier.",
+      "restaurantExcluded": "Les articles de restaurant n’acceptent jamais d’offres.",
+      "saveFailed": "Impossible d’enregistrer le réglage des offres."
+    },
+    "itemSettings": {
+      "title": "Recevoir des offres sur cet article",
+      "useLocationDefault": "Utiliser le réglage de l’établissement",
+      "useLocationDefaultSub": "Suit le réglage par défaut de cet établissement.",
+      "allow": "Autoriser les offres sur cet article",
+      "allowSub": "Fonctionne même si le réglage de l’établissement est désactivé.",
+      "disallow": "Ne pas autoriser les offres sur cet article",
+      "disallowSub": "Les clients commandent uniquement au prix affiché.",
+      "minPriceLabel": "Prix minimum (facultatif)",
+      "minPricePlaceholder": "Laisser vide pour aucun minimum",
+      "minPriceHint": "Visible uniquement par vous. Les offres inférieures sont refusées poliment. Laissez vide pour aucun minimum.",
+      "invalidMinPrice": "Le prix minimum doit être un montant positif."
+    },
+    "admin": {
+      "kicker": "Marchés · Négociation des prix",
+      "title": "Négociation des prix par marché",
+      "subtitle": "Choisissez les marchés où les boutiques peuvent recevoir des offres.",
+      "enabled": "Négociation des prix activée",
+      "disabled": "Négociation des prix désactivée",
+      "howItWorksTitle": "Quand un client peut-il faire une offre ?",
+      "step1Title": "Marché",
+      "step1Body": "L’administrateur active la négociation des prix pour le marché.",
+      "step2Title": "Établissement ou article",
+      "step2Body": "L’établissement définit le réglage par défaut ; chaque article peut l’activer ou le désactiver.",
+      "step3Title": "Restaurants exclus",
+      "step3Body": "Les articles de restaurant n’acceptent jamais d’offres.",
+      "rulesTitle": "Règles de négociation",
+      "rule24h": "Prix convenu réservé pour ce client",
+      "rule3": "Contre-offres maximum",
+      "rule1": "Offre en cours par client et par article",
+      "disableWarning": "Désactiver un marché coupe les offres pour tous les établissements et articles de ce marché, y compris ceux activés individuellement.",
+      "saved": "Réglages de négociation par marché enregistrés.",
+      "saveFailed": "Impossible d’enregistrer les réglages. Veuillez réessayer."
+    },
+    "errors": {
+      "submitFailed": "Impossible d’envoyer votre offre. Veuillez réessayer."
+    }
   }
 }

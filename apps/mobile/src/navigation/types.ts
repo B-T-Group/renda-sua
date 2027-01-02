@@ -76,6 +76,7 @@ export type DeveloperOptionsScreenProps = NativeStackScreenProps<
 /** Params shared by guest and client stacks for catalog item detail. */
 export type InventoryItemDetailParams = {
   inventoryItemId: string;
+  autoOpenCheckout?: boolean;
   availabilityResult?: 'confirmed' | 'adjusted' | 'unavailable';
   availabilityQuantity?: number;
   /** `restock_alert` when opened from a restock push/link (#343). */
@@ -318,6 +319,7 @@ export type ClientRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
+  ItemConversation: { conversationId: string; justSent?: boolean };
   SupportTickets:
     | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
     | undefined;
@@ -548,6 +550,7 @@ export type BusinessRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
+  ItemConversation: { conversationId: string; justSent?: boolean };
   SupportTickets:
     | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
     | undefined;

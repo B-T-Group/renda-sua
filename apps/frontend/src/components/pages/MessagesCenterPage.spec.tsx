@@ -25,6 +25,9 @@ jest.mock('react-i18next', () => ({
 jest.mock('../common/MessageDetailDialog', () => ({
   MessageDetailDialog: () => null,
 }));
+jest.mock('../item-conversations/ItemConversationsInbox', () => ({
+  ItemConversationsInbox: () => null,
+}));
 jest.mock('../../hooks/useUserMessages', () => ({
   useUserMessages: () => ({
     messages: [

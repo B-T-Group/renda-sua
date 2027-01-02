@@ -128,6 +128,7 @@ import {
 } from '../components/assistant/AssistantHeaderComponents';
 import MessagesScreen from '../screens/shared/MessagesScreen';
 import ThreadDetailScreen from '../screens/shared/ThreadDetailScreen';
+import ItemConversationScreen from '../screens/shared/ItemConversationScreen';
 import SupportTicketsScreen from '../screens/shared/SupportTicketsScreen';
 import NotificationsScreen from '../screens/shared/NotificationsScreen';
 import NotificationPermissionScreen from '../screens/shared/NotificationPermissionScreen';
@@ -1180,6 +1181,11 @@ export function BusinessRootNavigator() {
             headerShown: false,
             title: t('nav.messages', 'Messages'),
           }}
+        />
+        <RootStack.Screen
+          name="ItemConversation"
+          component={ItemConversationScreen}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="SupportTickets"

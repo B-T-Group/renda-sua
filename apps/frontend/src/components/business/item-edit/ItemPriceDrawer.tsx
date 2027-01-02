@@ -13,7 +13,10 @@ import {
   Chip,
   Collapse,
   Divider,
+  FormControlLabel,
   IconButton,
+  Radio,
+  RadioGroup,
   InputAdornment,
   ListItemIcon,
   ListItemText,
@@ -161,6 +164,33 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
   const [menu, setMenu] = useState<{ anchor: HTMLElement; variant: ItemVariant } | null>(null);
   const [wizard, setWizard] = useState<{ variant: ItemVariant | null } | null>(null);
   const [deleting, setDeleting] = useState<ItemVariant | null>(null);
+  const negItem = item as Item & { negotiation_enabled?: boolean | null; min_negotiable_price?: number | null; is_cooked_food?: boolean };
+  const [negotiationChoice, setNegotiationChoice] = useState<'default' | 'allow' | 'disallow'>(
+    negItem.negotiation_enabled === true ? 'allow' : negItem.negotiation_enabled === false ? 'disallow' : 'default'
+  );
+  const [minOfferInput, setMinOfferInput] = useState<string>(
+    negItem.min_negotiable_price != null ? String(negItem.min_negotiable_price) : ''
+  );
+  const [negChoiceDirty, setNegChoiceDirty] = useState(false);
+  const [negMinDirty, setNegMinDirty] = useState(false);
+  const negDirty = negChoiceDirty || negMinDirty;
+  const clearNegDirty = () => {
+    setNegChoiceDirty(false);
+    setNegMinDirty(false);
+  };
+  // The drawer stays mounted: refresh offer settings when reopened or when the
+  // full item arrives after the list preview.
+  const savedNegotiationEnabled = negItem.negotiation_enabled;
+  const savedMinNegotiablePrice = negItem.min_negotiable_price;
+  const negotiationItemId = negItem.id;
+  useEffect(() => {
+    setNegotiationChoice(
+      savedNegotiationEnabled === true ? 'allow' : savedNegotiationEnabled === false ? 'disallow' : 'default'
+    );
+    setMinOfferInput(savedMinNegotiablePrice != null ? String(savedMinNegotiablePrice) : '');
+    setNegChoiceDirty(false);
+    setNegMinDirty(false);
+  }, [open, negotiationItemId, savedNegotiationEnabled, savedMinNegotiablePrice]);
 
   // Fresh draft each time the drawer opens; keep typed values when options reload.
   useEffect(() => {
@@ -241,9 +271,28 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
     setError(null);
     try {
       const itemOp = ops.find((op) => op.kind === 'item');
-      if (itemOp && itemOp.kind === 'item') {
-        const saved = await patchItemWithAppealConfirm(updateItem, item.id, { price: itemOp.price } as Partial<CreateItemData>, confirmWithdraw);
+      const parsedMin = minOfferInput.trim() ? Number(minOfferInput.replace(/[\s,]/g, '')) : null;
+      if (negMinDirty && parsedMin != null && (!Number.isFinite(parsedMin) || parsedMin <= 0)) {
+        setError(t('priceNegotiation.itemSettings.invalidMinPrice', 'Minimum price must be a positive number.'));
+        return;
+      }
+      const negPayload = negDirty && !negItem.is_cooked_food
+        ? {
+            ...(negChoiceDirty
+              ? { negotiation_enabled: negotiationChoice === 'allow' ? true : negotiationChoice === 'disallow' ? false : null }
+              : {}),
+            ...(negMinDirty ? { min_negotiable_price: parsedMin } : {}),
+          }
+        : {};
+      if ((itemOp && itemOp.kind === 'item') || (negDirty && !negItem.is_cooked_food)) {
+        const saved = await patchItemWithAppealConfirm(
+          updateItem,
+          item.id,
+          { ...(itemOp && itemOp.kind === 'item' ? { price: itemOp.price } : {}), ...negPayload } as Partial<CreateItemData>,
+          confirmWithdraw
+        );
         if (!saved.ok) return;
+        clearNegDirty();
       }
       for (const op of ops) {
         if (op.kind === 'option') await updateVariant(op.variantId, { price: op.price });
@@ -283,7 +332,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
       onClose={close}
       onSave={() => void save()}
       saving={saving}
-      saveDisabled={ops.length === 0 && issues.length === 0}
+      saveDisabled={ops.length === 0 && !negDirty && issues.length === 0}
       note={note}
       error={error}
       testId="item-price-drawer"
@@ -620,6 +669,91 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
         }}
         onCancel={() => setDeleting(null)}
       />
+
+      <Paper variant="outlined" sx={{ p: 2, mt: 2, borderRadius: 2 }} data-testid="web-item-offer-settings">
+        <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+          {t('priceNegotiation.itemSettings.title', 'Receive offers on this item')}
+        </Typography>
+        {negItem.is_cooked_food ? (
+          <Typography variant="body2" color="text.secondary">
+            {t('priceNegotiation.locationSettings.restaurantExcluded', 'Restaurant items never accept offers.')}
+          </Typography>
+        ) : (
+          <Stack spacing={1.5}>
+            <RadioGroup
+              value={negotiationChoice}
+              onChange={(e) => {
+                setNegotiationChoice(e.target.value as 'default' | 'allow' | 'disallow');
+                setNegChoiceDirty(true);
+              }}
+            >
+              <FormControlLabel
+                value="default"
+                control={<Radio size="small" />}
+                label={
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>
+                      {t('priceNegotiation.itemSettings.useLocationDefault', 'Use location default')}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t('priceNegotiation.itemSettings.useLocationDefaultSub', 'Follows the location’s offer setting.')}
+                    </Typography>
+                  </Box>
+                }
+              />
+              <FormControlLabel
+                value="allow"
+                control={<Radio size="small" />}
+                label={
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>
+                      {t('priceNegotiation.itemSettings.allow', 'Allow offers on this item')}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t('priceNegotiation.itemSettings.allowSub', 'Works even if the location default is off.')}
+                    </Typography>
+                  </Box>
+                }
+              />
+              <FormControlLabel
+                value="disallow"
+                control={<Radio size="small" />}
+                label={
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>
+                      {t('priceNegotiation.itemSettings.disallow', 'Don’t allow offers on this item')}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t('priceNegotiation.itemSettings.disallowSub', 'Buyers can only order at your listed price.')}
+                    </Typography>
+                  </Box>
+                }
+              />
+            </RadioGroup>
+
+            {negotiationChoice !== 'disallow' ? (
+              <TextField
+                size="small"
+                fullWidth
+                label={t('priceNegotiation.itemSettings.minPriceLabel', 'Minimum price (optional)')}
+                value={minOfferInput}
+                onChange={(e) => {
+                  setMinOfferInput(e.target.value);
+                  setNegMinDirty(true);
+                }}
+                helperText={t(
+                  'priceNegotiation.itemSettings.minPriceHint',
+                  'Only you can see this. Lower offers are declined politely. Leave blank for no minimum.'
+                )}
+                InputProps={{
+                  endAdornment: <InputAdornment position="end">{currency}</InputAdornment>,
+                }}
+                inputProps={{ inputMode: 'decimal', 'data-testid': 'web-item-min-negotiable-price' }}
+              />
+            ) : null}
+          </Stack>
+        )}
+      </Paper>
       {withdrawDialog}
     </ItemEditDrawer>
   );

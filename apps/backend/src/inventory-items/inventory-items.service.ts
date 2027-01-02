@@ -129,6 +129,7 @@ export interface InventoryItem {
   client_pickup_original_price?: number;
   client_pickup_discounted_price?: number;
   is_active: boolean;
+  availability_confirmed_at?: string | null;
   created_at: string;
   updated_at: string;
   promotion?: InventoryListingPromotion | null;
@@ -4404,6 +4405,7 @@ export class InventoryItemsService implements OnModuleInit {
           legacy_client_price
           legacy_commission_bps
           is_active
+          availability_confirmed_at
           created_at
           updated_at
           promotion

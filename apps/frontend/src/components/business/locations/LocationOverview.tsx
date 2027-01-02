@@ -40,6 +40,7 @@ import {
   todayHoursLabel,
 } from '../../../utils/locationHub';
 import LocationOrdersCard from '../location-settings/LocationOrdersCard';
+import { LocationNegotiationCard } from '../location-settings/LocationNegotiationCard';
 import LocationSettingRow from './LocationSettingRow';
 import { BoostStoreButton } from '../boosts/BoostUnavailable';
 
@@ -130,6 +131,11 @@ export default function LocationOverview({
         </Button>
       ) : null}
       <LocationOrdersCard allLocations={false} locationId={location.id} />
+      <LocationNegotiationCard
+        locationId={location.id}
+        isRestaurant={Boolean(location.is_restaurant)}
+        initialEnabled={Boolean((location as { negotiation_enabled?: boolean }).negotiation_enabled)}
+      />
       {sells && rents ? (
         <ToggleButtonGroup
           exclusive

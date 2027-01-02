@@ -190,6 +190,7 @@ select_permissions:
         - estimated_delivery_time
         - preparation_minutes
         - is_cooked_food
+        - negotiation_enabled
         - initial_deposit_enabled
         - initial_deposit_percent
         - min_order_quantity
@@ -237,6 +238,7 @@ select_permissions:
         - estimated_delivery_time
         - preparation_minutes
         - is_cooked_food
+        - negotiation_enabled
         - initial_deposit_enabled
         - initial_deposit_percent
         - min_order_quantity
@@ -284,6 +286,8 @@ select_permissions:
         - estimated_delivery_time
         - preparation_minutes
         - is_cooked_food
+        - negotiation_enabled
+        - min_negotiable_price
         - initial_deposit_enabled
         - initial_deposit_percent
         - min_order_quantity
@@ -340,6 +344,7 @@ select_permissions:
         - estimated_delivery_time
         - preparation_minutes
         - is_cooked_food
+        - negotiation_enabled
         - initial_deposit_enabled
         - initial_deposit_percent
         - min_order_quantity
@@ -387,6 +392,7 @@ select_permissions:
         - estimated_delivery_time
         - preparation_minutes
         - is_cooked_food
+        - negotiation_enabled
         - initial_deposit_enabled
         - initial_deposit_percent
         - min_order_quantity

@@ -282,3 +282,7 @@
 - "!include public_agent_cash_balances.yaml"
 - "!include public_agent_cash_ledger.yaml"
 - "!include public_withdrawal_requests.yaml"
+- "!include public_item_conversations.yaml"
+- "!include public_item_conversation_messages.yaml"
+- "!include public_item_price_offers.yaml"
+- "!include public_item_negotiated_prices.yaml"

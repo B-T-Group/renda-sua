@@ -58,6 +58,17 @@ import {
   type OrderFulfillment,
 } from '../../components/place-order/PlaceOrderFulfillmentChoice';
 import { GuidedCheckoutCard } from '../../components/checkout/GuidedCheckoutCard';
+import {
+  PlaceOrderFulfillmentCards,
+  type FulfillmentCard,
+  type FulfillmentCardLine,
+} from '../../components/place-order/PlaceOrderFulfillmentCards';
+import {
+  FULFILLMENT_CARDS_KEY,
+  fulfillmentCardPayments,
+  fulfillmentCardTiming,
+  fulfillmentDeliveryFee,
+} from '../../utils/fulfillmentCards';
 import { PlaceOrderSpecialInstructions } from '../../components/place-order/PlaceOrderSpecialInstructions';
 import { AlcoholAgeConfirmRow } from '../../components/checkout/AlcoholAgeConfirmRow';
 import { AddressCapture } from '../../components/forms/AddressCapture';
@@ -313,6 +324,7 @@ export default function PlaceOrderScreen() {
     config: preflightConfig,
     loading: preflightLoading,
     refetch: refetchPreflight,
+    resolvedKey: preflightResolvedKey,
   } = useResolvedCheckout({
     request: preflightRequest,
     enabled: Boolean(item),
@@ -1197,6 +1209,199 @@ export default function PlaceOrderScreen() {
       }
     />
   );
+  const cardText = (key: string) => String(t(FULFILLMENT_CARDS_KEY + '.' + key));
+  const cardConfig =
+    preflightRequest &&
+    !preflightLoading &&
+    !addressCheckPending &&
+    preflightResolvedKey === JSON.stringify(preflightRequest)
+      ? preflightConfig
+      : null;
+  const cardAddress = item?.business_location?.address;
+  const pickupCardAddress = cardAddress
+    ? [cardAddress.address_line_1, cardAddress.city].filter(Boolean).join(', ')
+    : item?.business_location?.name ?? '';
+  const cardDeliveryFee = fulfillmentDeliveryFee({
+    selected: fulfillment,
+    hasAddress: Boolean(deliveryAddressId),
+    savedAddress:
+      dropOffAddressesForFulfillment(addresses, fulfillmentCountryIso, true).length > 0,
+    loading:
+      deliveryFeeState.loading ||
+      (fulfillment === 'delivery' &&
+        Boolean(deliveryAddressId) &&
+        deliveryFeeState.resolvedKey !== deliveryFeeState.requestKey),
+    error: deliveryFeeState.error,
+    data: deliveryFeeState.data,
+    format: (amount) => formatCatalogMoney(amount, currency),
+    t,
+  });
+  const cardPayments = fulfillmentCardPayments({
+    selected: fulfillment,
+    config: cardConfig,
+    isDiaspora: isDiaspora || isDiasporaEarly,
+    isStripe: resolvedIsStripeRail,
+    deliveryStatus: deliveryCheckStatus,
+    pickupAmount: lineSubtotal,
+  });
+  const cardTiming = (method: 'pickup' | 'delivery') =>
+    fulfillmentCardTiming({
+      method,
+      selected: fulfillment,
+      config: cardConfig,
+      food: isCookedFoodOrder,
+      scheduledLabel: fulfillment === method ? deliveryWindowLabel : null,
+      scheduledOnly: method === 'delivery' && deliveryCoverage.scheduledOnly,
+      language: i18n.language,
+      t,
+    });
+
+  const fulfillmentCards: FulfillmentCard[] = [];
+  if (eatInAvailable) {
+    for (const dineIn of [true, false]) {
+      fulfillmentCards.push({
+        key: dineIn ? 'eat-in' : 'take-out',
+        method: 'pickup',
+        icon: dineIn ? 'silverware-fork-knife' : 'shopping-outline',
+        title: dineIn
+          ? t('orders.eatIn.eatIn', 'Eat in')
+          : t('orders.eatIn.takeOut', 'Take out'),
+        benefit: cardText(dineIn ? 'eatInBenefit' : 'pickupBenefit'),
+        price: cardText('noDeliveryFee'),
+        priceIsProminent: true,
+        free: true,
+        lines: [
+          { icon: 'clock-outline', text: cardTiming('pickup') },
+          ...(pickupCardAddress
+            ? [{ icon: 'map-marker-outline' as const, text: pickupCardAddress }]
+            : []),
+          ...(cardPayments.cashAtPickup
+            ? [{ icon: 'wallet-outline' as const, text: cardText('cashPickup'), tone: 'payment' as const }]
+            : []),
+        ],
+        selected: fulfillmentConfirmed && fulfillment === 'pickup' && eatIn === dineIn,
+        onPress: () => {
+          chooseFulfillment('pickup');
+          setEatIn(dineIn);
+        },
+      });
+    }
+  } else if (pickupEnabled) {
+    fulfillmentCards.push({
+      key: 'pickup',
+      method: 'pickup',
+      icon: 'store-marker-outline',
+      title: t('client.placeOrder.pickup', 'Pick it up'),
+      benefit: cardText('pickupBenefit'),
+      price: cardText('noDeliveryFee'),
+      priceIsProminent: true,
+      free: true,
+      lines: [
+        { icon: 'clock-outline', text: cardTiming('pickup') },
+        ...(pickupCardAddress
+          ? [{ icon: 'map-marker-outline' as const, text: pickupCardAddress }]
+          : []),
+        ...(cardPayments.cashAtPickup
+          ? [{ icon: 'wallet-outline' as const, text: cardText('cashPickup'), tone: 'payment' as const }]
+          : []),
+      ],
+      selected: fulfillmentConfirmed && fulfillment === 'pickup',
+      onPress: () => chooseFulfillment('pickup'),
+    });
+  }
+  if (deliveryOffered) {
+    const deliveryLines: FulfillmentCardLine[] = [];
+    if (deliveryKnownUnavailable) {
+      const category = preflightConfig?.delivery_availability?.unavailable_category;
+      deliveryLines.push({
+        icon: 'alert-circle-outline',
+        text: cardText(
+          category === 'out_of_range'
+            ? 'outOfRange'
+            : category === 'no_agent'
+              ? 'noAgent'
+              : 'unavailable'
+        ),
+        tone: 'warning',
+      });
+    } else {
+      deliveryLines.push({ icon: 'clock-outline', text: cardTiming('delivery') });
+    }
+    const deliveryAddressLine =
+      fulfillment === 'delivery' && selectedAddress
+        ? [selectedAddress.address_line_1, selectedAddress.city].filter(Boolean).join(', ')
+        : cardText('chooseAddress');
+    if (deliveryAddressLine) {
+      deliveryLines.push({ icon: 'map-marker-outline', text: deliveryAddressLine });
+    }
+    if (cardPayments.payOnDelivery) {
+      deliveryLines.push({
+        icon: 'wallet-outline',
+        text: cardText('payOnDelivery'),
+        tone: 'payment',
+      });
+    }
+    fulfillmentCards.push({
+      key: 'delivery',
+      method: 'delivery',
+      icon: 'truck-delivery-outline',
+      title: t('client.placeOrder.delivery', 'Get it delivered'),
+      benefit: cardText('deliveryBenefit'),
+      // Delivery stays selectable: availability depends on the address, and the
+      // shopper must be able to choose or change that address after selecting it.
+      price: deliveryKnownUnavailable ? undefined : cardDeliveryFee.text,
+      priceIsProminent: cardDeliveryFee.known,
+      free:
+        cardDeliveryFee.known &&
+        Boolean(
+          deliveryFeeState.data?.deliveryFeeWaived ||
+            Number(deliveryFeeState.data?.deliveryFee) === 0
+        ),
+      loading:
+        fulfillment === 'delivery' &&
+        Boolean(deliveryAddressId) &&
+        !deliveryKnownUnavailable &&
+        cardDeliveryFee.text === cardText('calculating'),
+      lines: deliveryLines,
+      selected: fulfillmentConfirmed && fulfillment === 'delivery',
+      onPress: () => chooseFulfillment('delivery'),
+    });
+  }
+  if (shippingEnabled) {
+    const shippingFee = cardConfig?.groups?.[0]?.delivery_fee;
+    const shippingKnown =
+      fulfillment === 'shipping' &&
+      shippingFee != null &&
+      Number.isFinite(Number(shippingFee)) &&
+      !preflightLoading;
+    fulfillmentCards.push({
+      key: 'shipping',
+      method: 'shipping',
+      icon: 'package-variant-closed',
+      title: t('client.placeOrder.shipping', 'Ship to me'),
+      benefit: cardText('shippingBenefit'),
+      price: shippingKnown
+        ? Number(shippingFee) === 0
+          ? formatCatalogMoney(0, currency)
+          : String(
+              t(FULFILLMENT_CARDS_KEY + '.fee', {
+                amount: formatCatalogMoney(Number(shippingFee), currency),
+              })
+            )
+        : fulfillment === 'shipping'
+          ? !deliveryAddressId
+            ? cardText('feeAfterAddress')
+            : preflightLoading
+              ? cardText('calculating')
+              : undefined
+          : cardText('feeAfterSelection'),
+      priceIsProminent: shippingKnown,
+      lines: [],
+      selected: fulfillmentConfirmed && fulfillment === 'shipping',
+      onPress: () => chooseFulfillment('shipping'),
+    });
+  }
+
   const fulfillmentOptions = offeredFulfillmentCount({
     pickupAvailable: pickupEnabled,
     deliveryHidden: !deliveryOffered,
@@ -1207,13 +1412,7 @@ export default function PlaceOrderScreen() {
       ? null
       : fulfillmentOptions === 1
         ? fulfillmentChoice
-        : (
-          <GuidedCheckoutCard
-            title={t('client.placeOrder.fulfillmentQuestion', 'How would you like to receive this?')}
-          >
-            {fulfillmentChoice}
-          </GuidedCheckoutCard>
-        );
+        : <PlaceOrderFulfillmentCards cards={fulfillmentCards} />;
 
   const imgs = item ? catalogOrderedImages(item) : [];
   const selectedVariant =
@@ -1958,6 +2157,10 @@ export default function PlaceOrderScreen() {
               hideCoupon
             />
 
+            {scrollFulfillment ? (
+              <View style={{ marginBottom: spacing.sm }}>{scrollFulfillment}</View>
+            ) : null}
+
             {variants.length > 0 && item ? (
               <View style={[styles.block, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md }]}>
                 <VariantOptionPicker
@@ -1989,10 +2192,6 @@ export default function PlaceOrderScreen() {
                 </Text>
               </View>
             </View>
-
-            {scrollFulfillment ? (
-              <View style={{ marginBottom: spacing.sm }}>{scrollFulfillment}</View>
-            ) : null}
 
 
             {windowSectionVisible && fulfillment === 'pickup' ? (

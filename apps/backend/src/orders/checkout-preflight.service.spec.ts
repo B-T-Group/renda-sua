@@ -31,6 +31,7 @@ import { PaymentMethodFeeConfigService } from '../payment-method-fees/payment-me
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
+import { ItemPriceNegotiationsService } from '../item-conversations/item-price-negotiations.service';
 import {
   CheckoutMethod,
   CheckoutPreflightDto,
@@ -180,6 +181,7 @@ describe('CheckoutPreflightService', () => {
   let dedicatedCoverage: { isEnabled: jest.Mock; coveredSlots: jest.Mock };
   let taxCalculation: { previewCheckoutLineTaxes: jest.Mock };
   let taxBuilder: { isTaxEnabledForCountry: jest.Mock; normalizeCountryCode: jest.Mock };
+  let itemPriceNegotiations: { findActiveNegotiatedPricesForCheckout: jest.Mock };
 
   beforeEach(async () => {
     // #594: flag off by default, so every other test sees today's response.
@@ -338,6 +340,14 @@ describe('CheckoutPreflightService', () => {
           useValue: { computeCollectionFee: jest.fn().mockResolvedValue(null) },
         },
         {
+          provide: ItemPriceNegotiationsService,
+          useValue: {
+            findActiveNegotiatedPricesForCheckout: jest
+              .fn()
+              .mockResolvedValue(new Map()),
+          },
+        },
+        {
           provide: VariantInventoryService,
           useValue: {
             retargetLines: jest.fn(
@@ -376,6 +386,7 @@ describe('CheckoutPreflightService', () => {
     loyaltyService = module.get(LoyaltyService);
     deliveryAvailabilityService = module.get(DeliveryAvailabilityService);
     fxEstimateService = module.get(FxEstimateService);
+    itemPriceNegotiations = module.get(ItemPriceNegotiationsService);
   });
 
   function mockInventory(
@@ -612,6 +623,117 @@ describe('CheckoutPreflightService', () => {
 
     expect(result.groups[0].items[0].unit_price).toBe(10000);
     expect(result.groups[0].subtotal).toBe(10000);
+  });
+
+  it('applies an active negotiated hold for the signed-in buyer', async () => {
+    const row = makeInventoryRow({ price: 10000, sellerCountry: 'CM' });
+    (row as { commission_bps?: number }).commission_bps = 700;
+    (
+      row.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'included_in_price';
+    mockInventory([row]);
+    hasuraUserService.getUser.mockResolvedValue({ id: 'buyer-1' } as any);
+    itemPriceNegotiations.findActiveNegotiatedPricesForCheckout.mockResolvedValue(
+      new Map([
+        [
+          'inv-1',
+          {
+            id: 'hold-1',
+            offerId: 'offer-1',
+            businessInventoryId: 'inv-1',
+            agreedUnitPrice: 8500,
+            currency: 'XAF',
+            quantity: 2,
+            status: 'active',
+            expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          },
+        ],
+      ])
+    );
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      true
+    );
+
+    expect(
+      itemPriceNegotiations.findActiveNegotiatedPricesForCheckout
+    ).toHaveBeenCalledWith('buyer-1', ['inv-1']);
+    expect(result.groups[0].items[0].unit_price).toBe(8500);
+    expect(result.groups[0].subtotal).toBe(8500);
+  });
+
+  it('drops the negotiated price when duplicate cart lines exceed the hold quantity', async () => {
+    const row = makeInventoryRow({
+      price: 10000,
+      sellerCountry: 'CM',
+      available: 10,
+    });
+    (row as { commission_bps?: number }).commission_bps = 700;
+    (
+      row.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'included_in_price';
+    mockInventory([row]);
+    hasuraUserService.getUser.mockResolvedValue({ id: 'buyer-1' } as any);
+    itemPriceNegotiations.findActiveNegotiatedPricesForCheckout.mockResolvedValue(
+      new Map([
+        [
+          'inv-1',
+          {
+            id: 'hold-1',
+            offerId: 'offer-1',
+            businessInventoryId: 'inv-1',
+            agreedUnitPrice: 8500,
+            currency: 'XAF',
+            quantity: 3,
+            status: 'active',
+            expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+          },
+        ],
+      ])
+    );
+
+    const result = await service.resolve(
+      {
+        items: [
+          { business_inventory_id: 'inv-1', quantity: 2 },
+          { business_inventory_id: 'inv-1', quantity: 2 },
+        ],
+        provisional_country: 'CM',
+      },
+      true
+    );
+
+    expect(result.groups[0].items.map((item) => item.unit_price)).toEqual([
+      10000, 10000,
+    ]);
+    expect(result.groups[0].subtotal).toBe(40000);
+  });
+
+  it('does not look up negotiated holds for a guest checkout', async () => {
+    const row = makeInventoryRow({ price: 10000, sellerCountry: 'CM' });
+    (row as { commission_bps?: number }).commission_bps = 700;
+    (
+      row.business_location as { commission_pricing_mode?: string }
+    ).commission_pricing_mode = 'included_in_price';
+    mockInventory([row]);
+    hasuraUserService.getUser.mockResolvedValue(null as any);
+
+    const result = await service.resolve(
+      {
+        items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+        provisional_country: 'CM',
+      },
+      false
+    );
+
+    expect(
+      itemPriceNegotiations.findActiveNegotiatedPricesForCheckout
+    ).not.toHaveBeenCalled();
+    expect(result.groups[0].items[0].unit_price).toBe(10000);
   });
 
   it('quotes added_to_price listings with commission on top of the listed price', async () => {

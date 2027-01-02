@@ -41,6 +41,7 @@ export interface DeliveryOrderDetailsProps {
   headerTrailing?: React.ReactNode;
   hideActions?: boolean;
   onActionComplete?: () => void;
+  onPickupResult?: (patch: Partial<OrderData>) => void;
   onShowNotification?: (
     message: string,
     severity: 'success' | 'error' | 'warning' | 'info'
@@ -58,6 +59,7 @@ export const DeliveryOrderDetails: React.FC<DeliveryOrderDetailsProps> = ({
   headerTrailing,
   hideActions = false,
   onActionComplete,
+  onPickupResult,
   onShowNotification,
 }) => {
   const { t } = useTranslation();
@@ -176,6 +178,7 @@ export const DeliveryOrderDetails: React.FC<DeliveryOrderDetailsProps> = ({
               order={order}
               agentAccounts={accounts}
               onActionComplete={onActionComplete}
+              onPickupResult={onPickupResult}
               onShowNotification={onShowNotification}
             />
           )

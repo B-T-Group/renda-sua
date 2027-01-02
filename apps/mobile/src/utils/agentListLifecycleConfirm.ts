@@ -8,7 +8,7 @@ export const AGENT_LIST_LIFECYCLE_CONFIRM: Record<
     titleKey: 'agent.orders.detail.actionConfirm.pickUpTitle',
     titleDef: 'Confirm pickup',
     messageKey: 'agent.orders.detail.actionConfirm.pickUpMessage',
-    messageDef: 'Mark this order as picked up from the business?',
+    messageDef: 'Have you picked up this order from the business? The order will go straight to out for delivery.',
   },
   startTransit: {
     titleKey: 'agent.orders.detail.actionConfirm.inTransitTitle',

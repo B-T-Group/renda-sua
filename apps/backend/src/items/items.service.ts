@@ -58,6 +58,8 @@ const MUTABLE_ITEM_FIELDS = [
   'shipping_currency',
   'status',
   'stripe_tax_code_id',
+  'negotiation_enabled',
+  'min_negotiable_price',
 ] as const;
 
 const GET_ITEM_BY_ID = `
@@ -300,6 +302,7 @@ export class ItemsService {
     const marketCodes = this.extractExportMarketCodes(updates);
     const itemData = await this.normalizeUpdatePayloadWithFoodMin(item, updates);
     this.applyCookedFoodTaxCode(item, itemData);
+    this.assertNegotiationFields(itemData, item);
     this.assertShippingFields(itemData, item);
     this.assertExportAvailableClearRequiresPrice(itemData, item);
     await this.assertActivationAllowed(item, itemData, itemId);
@@ -339,7 +342,46 @@ export class ItemsService {
     return updated;
   }
 
-  private async assertExportDestinations(
+  private assertNegotiationFields(
+    itemData: Record<string, unknown>,
+    existingItem: { is_cooked_food?: boolean | null }
+  ): void {
+    const nextCooked =
+      itemData.is_cooked_food !== undefined
+        ? itemData.is_cooked_food === true
+        : existingItem.is_cooked_food === true;
+    if (itemData.negotiation_enabled === true && nextCooked) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Price negotiation is not available for restaurant items',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (itemData.min_negotiable_price !== undefined) {
+      if (
+        itemData.min_negotiable_price === null ||
+        itemData.min_negotiable_price === ''
+      ) {
+        itemData.min_negotiable_price = null;
+      } else {
+        const parsed = Number(itemData.min_negotiable_price);
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          throw new HttpException(
+            {
+              success: false,
+              error: 'min_negotiable_price must be a positive number or null',
+            },
+            HttpStatus.BAD_REQUEST
+          );
+        }
+        itemData.min_negotiable_price = Number(parsed.toFixed(2));
+      }
+    }
+  }
+
+    private async assertExportDestinations(
     exportAvailable: boolean,
     countryCodes: string[] | undefined,
     isCreate: boolean,

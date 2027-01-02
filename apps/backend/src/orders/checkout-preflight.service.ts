@@ -1,3 +1,5 @@
+import { ItemPriceNegotiationsService } from '../item-conversations/item-price-negotiations.service';
+import { computeMerchantNetForOffer, resolveApplicableNegotiatedPrice } from '../item-conversations/price-negotiation.util';
 /**
  * Checkout Preflight Service
  *
@@ -300,6 +302,8 @@ export class CheckoutPreflightService {
     private readonly purchaseCreditsService?: PurchaseCreditsService,
     @Optional()
     private readonly dedicatedCheckoutCoverage?: DedicatedCheckoutCoverageService,
+    @Optional()
+    private readonly itemPriceNegotiationsService?: ItemPriceNegotiationsService,
     @Optional()
     private readonly taxCalculationService?: StripeTaxCalculationService,
     @Optional()
@@ -1070,6 +1074,22 @@ export class CheckoutPreflightService {
       }
 
       // Build item lines
+      const preflightUserId = await this.safeUserId();
+      const negotiatedHoldsMap =
+        this.itemPriceNegotiationsService && preflightUserId
+          ? await this.itemPriceNegotiationsService.findActiveNegotiatedPricesForCheckout(
+              preflightUserId,
+              group.items.map((l) => l.business_inventory_id)
+            )
+          : new Map();
+      const preflightNow = new Date();
+      const totalRequestedQtyByInvId = new Map<string, number>();
+      for (const l of group.items) {
+        totalRequestedQtyByInvId.set(
+          l.business_inventory_id,
+          (totalRequestedQtyByInvId.get(l.business_inventory_id) ?? 0) + l.quantity
+        );
+      }
       const itemLines: CheckoutItemLineDto[] = [];
       const taxPreviewLines: CheckoutTaxPreviewLineInput[] = [];
       for (const line of group.items) {
@@ -1093,7 +1113,7 @@ export class CheckoutPreflightService {
             inv.business_location?.commission_pricing_mode
           );
           const lineBps = listingCommissionBpsFor(inv.commission_bps, fulfillment);
-          const unitPrice = cashAtPickupActive
+          const listedBuyerUnit = cashAtPickupActive
             ? Number(listedUnitPrice)
             : clientUnitPrice(
                 listedUnitPrice,
@@ -1106,14 +1126,35 @@ export class CheckoutPreflightService {
                 }),
                 linePricingMode
               );
-          const merchantUnitPrice = cashAtPickupActive
-            ? Number(listedUnitPrice)
-            : merchantUnitPriceFromListed(
-                listedUnitPrice,
-                lineBps,
-                currency,
-                linePricingMode
-              );
+          const negotiatedBuyerUnit = resolveApplicableNegotiatedPrice({
+            hold: negotiatedHoldsMap.get(line.business_inventory_id),
+            requestedQuantity:
+              totalRequestedQtyByInvId.get(line.business_inventory_id) ?? line.quantity,
+            currency,
+            listedBuyerPrice: listedBuyerUnit,
+            now: preflightNow,
+            lineMerchantUnitPrice: Number(listedUnitPrice),
+            inventorySellingPrice: Number(inv.selling_price),
+          });
+          const unitPrice = negotiatedBuyerUnit ?? listedBuyerUnit;
+          const merchantUnitPrice =
+            negotiatedBuyerUnit != null
+              ? cashAtPickupActive
+                ? negotiatedBuyerUnit
+                : computeMerchantNetForOffer({
+                    offeredBuyerPrice: negotiatedBuyerUnit,
+                    commissionRateBps: lineBps,
+                    currency,
+                    pricingMode: linePricingMode,
+                  })
+              : cashAtPickupActive
+                ? Number(listedUnitPrice)
+                : merchantUnitPriceFromListed(
+                    listedUnitPrice,
+                    lineBps,
+                    currency,
+                    linePricingMode
+                  );
           itemLines.push({
             business_inventory_id: line.business_inventory_id,
             quantity: line.quantity,

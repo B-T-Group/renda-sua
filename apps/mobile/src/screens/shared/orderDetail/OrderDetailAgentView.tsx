@@ -18,6 +18,14 @@ import { AppModal } from '../../../components/common/AppModal';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { CashAtDeliveryAgentCard } from '../../../components/agent/CashAtDeliveryAgentCard';
+import { CompleteDeliverySheet } from '../../../components/agent/CompleteDeliverySheet';
+import {
+  type CompleteDeliveryStep,
+  completeDeliveryCopy,
+  hasPendingDoorstepRequest,
+  isCompleteDeliveryDone,
+  maskDoorstepPhone,
+} from '../../../utils/completeDelivery';
 import { useMainTabContentBottomPadding, useTabBarOverlayHeight } from '../../../hooks/useMainTabContentBottomPadding';
 import { useOrderDetail } from '../../../hooks/useOrderDetail';
 import { useAgentOrders } from '../../../hooks/useAgentOrders';
@@ -59,6 +67,7 @@ import {
   agentNeedsMomoSetup,
 } from '../../../utils/agentClaimSetupGate';
 import { mergeOrderForDeliverySuccess } from '../../../utils/mergeOrderForDeliverySuccess';
+import { pickupFeedback } from '../../../utils/agentPickupResult';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../../utils/orderPaymentAgentActions';
 import { isUnpaidPayAfterAgentAssignedOrder } from '../../../utils/payAfterConfirm';
 import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, cashPickupCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../../utils/cashAtDelivery';
@@ -102,7 +111,7 @@ const LIFECYCLE_ACTION_CONFIRM: Record<
     titleKey: 'agent.orders.detail.actionConfirm.pickUpTitle',
     titleDef: 'Confirm pickup',
     messageKey: 'agent.orders.detail.actionConfirm.pickUpMessage',
-    messageDef: 'Mark this order as picked up from the business?',
+    messageDef: 'Have you picked up this order from the business? The order will go straight to out for delivery.',
   },
   outForDelivery: {
     titleKey: 'agent.orders.detail.actionConfirm.outForDeliveryTitle',
@@ -145,7 +154,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { colors, typography, borderRadius } = theme;
-  const { order, earnings, loading, error, refetch: refetchOrder, applyOrderFromActionResponse } =
+  const { order, earnings, loading, error, refetch: refetchOrder, applyOrderFromActionResponse, applyPickupResponse } =
     useOrderDetail(orderId);
   // Live updates for this delivery (status, payment, customer arrival) while focused.
   useMyOrdersLive({
@@ -230,8 +239,6 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const [lifecycleActionConfirm, setLifecycleActionConfirm] = useState<LifecycleActionKey | null>(null);
   // The detail confirmation is a Paper dialog, which animates for 220 ms and emits no dismissal event.
   const { run: runLifecycleTransition, pendingOrderId: dismissingConfirmOrderId } = useConfirmedActionTransition({ fixedDelayMs: 300 });
-  const [cashConfirmDismiss] = useState(() => createModalDismissWaiter());
-  const [cashCollectingOnIos, setCashCollectingOnIos] = useState(false);
   const [showRequestPayAtDeliveryDialog, setShowRequestPayAtDeliveryDialog] = useState(false);
   const [showCashExceptionDialog, setShowCashExceptionDialog] = useState(false);
   const [payAtDeliveryDialogLoading, setPayAtDeliveryDialogLoading] = useState(false);
@@ -260,10 +267,24 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     navigation.goBack();
   }, [navigation, refetchOrders]);
 
-  const [showCashCollectionDialog, setShowCashCollectionDialog] = useState(false);
   const cashCollectionInFlight = useRef(false);
+  const [completeSheetDismiss] = useState(() => createModalDismissWaiter());
   const cashDelivery = isCashAtDeliveryOrder(order);
   const cashCopy = cashCollectionCopy(order as unknown as CashAtDeliveryOrderLike | null, i18n.language);
+  // Pay on delivery: one "Complete delivery" button opens a sheet (cash with a quick confirm, or a payment request).
+  const [completeSheetVisible, setCompleteSheetVisible] = useState(false);
+  const [completeStep, setCompleteStep] = useState<CompleteDeliveryStep>('choose');
+  const [completeBusy, setCompleteBusy] = useState(false);
+  const [cashSheetError, setCashSheetError] = useState<string | null>(null);
+  const [completeNotice, setCompleteNotice] = useState<string | null>(null);
+  const [requestPhoneMasked, setRequestPhoneMasked] = useState<string | null>(null);
+  const [cashConfirmedHere, setCashConfirmedHere] = useState(false);
+  const completeRequestInFlight = useRef(false);
+  const sawPendingDoorstepRequest = useRef(false);
+  const completedShownForOrder = useRef<string | null>(null);
+  const ratingAfterCompleted = useRef<Order | null>(null);
+  const goBackAfterRating = useRef(false);
+  const completeCopy = completeDeliveryCopy(i18n.language);
 
   const refreshAfterOrderAction = useCallback(async () => {
     ordersSignal.notifyStatusChanged();
@@ -272,11 +293,20 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   }, [ordersSignal, refetchOrder, refetchOrders]);
 
   const runAction = useCallback(
-    async (fn: () => Promise<unknown>) => {
+    async (fn: () => Promise<unknown>, isPickup = false) => {
       setActionLoading(true);
       try {
         const result = await fn();
-        applyOrderFromActionResponse(result);
+        if (isPickup) {
+          applyPickupResponse(result);
+          const feedback = pickupFeedback(
+            (result as { order?: unknown } | null)?.order,
+            order
+          );
+          if (feedback) setDropSnack(t(feedback.key, feedback.defaultValue));
+        } else {
+          applyOrderFromActionResponse(result);
+        }
         await refreshAfterOrderAction();
       } catch (e) {
         Alert.alert(t('common.error'), e instanceof Error ? e.message : t('common.genericError', 'Something went wrong.'));
@@ -284,7 +314,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         setActionLoading(false);
       }
     },
-    [applyOrderFromActionResponse, refreshAfterOrderAction, t]
+    [applyOrderFromActionResponse, applyPickupResponse, order, refreshAfterOrderAction, t]
   );
 
   const handleLifecycleActionConfirm = useCallback(() => {
@@ -292,7 +322,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     if (!action) return;
     void runLifecycleTransition(orderId, () => setLifecycleActionConfirm(null), () =>
       action === 'pickUp'
-        ? runAction(() => pickUp(orderId))
+        ? runAction(() => pickUp(orderId), true)
         : runAction(() => outForDelivery(orderId))
     );
   }, [lifecycleActionConfirm, orderId, outForDelivery, pickUp, runAction, runLifecycleTransition]);
@@ -477,7 +507,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         if (!cashCopy.known) {
           Alert.alert(t('common.error'), cashCopy.missingAmount);
         } else {
-          setShowCashCollectionDialog(true);
+          openCompleteDeliverySheet();
         }
         return;
       }
@@ -537,36 +567,130 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       Alert.alert(t('common.error'), cashCopy.missingAmount);
       return;
     }
-    setShowCashCollectionDialog(true);
+    openCompleteDeliverySheet();
   };
   const confirmCashCollection = async () => {
     if (!cashDelivery || !cashCopy.known || cashCollectionInFlight.current) return;
     cashCollectionInFlight.current = true;
-    const ios = Platform.OS === 'ios';
-    if (ios) setCashCollectingOnIos(true);
+    setCompleteBusy(true);
+    setCompleteError(null);
     setActionLoading(true);
     try {
       const res = await agentApi.orders.collectClientCashAndCompleteDelivery(orderId);
-      const dismissed = ios ? cashConfirmDismiss.wait() : null;
-      setShowCashCollectionDialog(false);
-      if (dismissed) await dismissed;
-      setDeliverySuccessOrder(
-        order ? mergeOrderForDeliverySuccess(order, res?.order ?? null) : res?.order ?? null
-      );
+      completedShownForOrder.current = orderId;
+      ratingAfterCompleted.current = order
+        ? mergeOrderForDeliverySuccess(order, res?.order ?? null)
+        : res?.order ?? null;
+      setCashConfirmedHere(true);
+      setCompleteStep('completed');
+      setCompleteSheetVisible(true);
       void refreshAfterOrderAction();
     } catch (e) {
-      setShowCashCollectionDialog(false);
-      Alert.alert(t('common.error'), e instanceof Error ? e.message : cashCopy.error);
+      setCashSheetError(e instanceof Error ? e.message : cashCopy.error);
     } finally {
       cashCollectionInFlight.current = false;
+      setCompleteBusy(false);
       setActionLoading(false);
-      if (Platform.OS === 'ios') setCashCollectingOnIos(false);
     }
   };
 
+  const openCompleteDeliverySheet = () => {
+    if (!cashCopy.known) {
+      Alert.alert(t('common.error'), cashCopy.missingAmount);
+      return;
+    }
+    setCashSheetError(null);
+    setCompleteNotice(null);
+    setCompleteStep(
+      isCompleteDeliveryDone(order as any)
+        ? 'completed'
+        : hasPendingDoorstepRequest(order as any)
+          ? 'waiting'
+          : 'choose'
+    );
+    setCompleteSheetVisible(true);
+  };
+
+  const sendCompleteDeliveryRequest = async (phoneOverride?: string): Promise<boolean> => {
+    if (!cashDelivery || completeRequestInFlight.current) return false;
+    if (!phoneOverride && !hasPendingDoorstepRequest(order as any) && !(order as any)?.client?.user?.phone_number?.trim()) {
+      // No phone on the client's account: ask for the number to send the request to.
+      setCompleteStep('otherPhone');
+      return false;
+    }
+    completeRequestInFlight.current = true;
+    setCompleteBusy(true);
+    setCashSheetError(null);
+    setCompleteNotice(null);
+    try {
+      const res: any = await initiatePayAtDeliveryPayment(orderId, phoneOverride);
+      applyOrderFromActionResponse(res);
+      const masked = typeof res?.phone_masked === 'string' ? res.phone_masked : null;
+      if (masked) setRequestPhoneMasked(masked);
+      else if (phoneOverride) setRequestPhoneMasked(maskDoorstepPhone(phoneOverride));
+      sawPendingDoorstepRequest.current = true;
+      if (res?.result === 'paid') {
+        completedShownForOrder.current = orderId;
+        setCompleteStep('completed');
+      } else {
+        if (completeStep === 'waiting') setCompleteNotice(completeCopy.resent);
+        setCompleteStep('waiting');
+      }
+      await refreshAfterOrderAction();
+      return true;
+    } catch (e) {
+      setCashSheetError(e instanceof Error ? e.message : t('common.genericError', 'Something went wrong.'));
+      return false;
+    } finally {
+      completeRequestInFlight.current = false;
+      setCompleteBusy(false);
+    }
+  };
+
+  const closeCompleteDeliverySheet = (thenGoBack = false) => {
+    setCompleteSheetVisible(false);
+    setCompleteNotice(null);
+    // Keep the existing post-delivery client rating prompt.
+    if (completeStep === 'completed' && ratingAfterCompleted.current) {
+      goBackAfterRating.current = thenGoBack;
+      const ratingOrder = ratingAfterCompleted.current;
+      ratingAfterCompleted.current = null;
+      // iOS: present the rating modal only once this sheet has finished dismissing.
+      if (Platform.OS === 'ios') {
+        void completeSheetDismiss.wait().then(() => setDeliverySuccessOrder(ratingOrder));
+      } else {
+        setDeliverySuccessOrder(ratingOrder);
+      }
+      return;
+    }
+    if (thenGoBack) goBack();
+  };
+
+  // The client paid the doorstep Mobile Money request: the backend completes the order and the
+  // existing order subscription refreshes it, so show "Delivery completed" without extra polling.
+  const doorstepPendingNow = cashDelivery && hasPendingDoorstepRequest(order as any);
+  const doorstepDoneNow = cashDelivery && isCompleteDeliveryDone(order as any);
+  useEffect(() => {
+    if (!cashDelivery || !order) return;
+    if (doorstepPendingNow) sawPendingDoorstepRequest.current = true;
+    if (
+      doorstepDoneNow &&
+      sawPendingDoorstepRequest.current &&
+      completedShownForOrder.current !== orderId
+    ) {
+      completedShownForOrder.current = orderId;
+      setCashConfirmedHere(false);
+      ratingAfterCompleted.current = order;
+      setCompleteStep('completed');
+      setCompleteSheetVisible(true);
+    } else if (doorstepDoneNow && completeSheetVisible && completeStep === 'waiting') {
+      setCompleteStep('completed');
+    }
+  }, [cashDelivery, order, orderId, doorstepPendingNow, doorstepDoneNow, completeSheetVisible, completeStep]);
+
   const handleMarkDelivered = useCallback(async () => {
     if (isCashAtDeliveryOrder(order)) {
-      openCashCollectionDialog();
+      openCompleteDeliverySheet();
       return;
     }
     setActionLoading(true);
@@ -1197,44 +1321,21 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
           {primaryCta === 'confirmCashCollected' ? (
             <Pressable
               accessibilityRole="button"
-              testID="agent-collect-cash-complete-btn"
-              style={[styles.actionBtn, { backgroundColor: '#047857', borderRadius: borderRadius.md, paddingHorizontal: 12 }]}
-              onPress={openCashCollectionDialog}
+              testID="agent-complete-delivery-btn"
+              style={[styles.actionBtn, { backgroundColor: '#0B7A3B', borderRadius: borderRadius.md, paddingHorizontal: 12 }]}
+              onPress={openCompleteDeliverySheet}
               disabled={actionLoading || payAtDeliveryDialogLoading}
             >
               {actionLoading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <MaterialCommunityIcons name="cash-check" size={20} color="#FFFFFF" />
+                  <MaterialCommunityIcons name="check-circle-outline" size={20} color="#FFFFFF" />
                   <Text style={[styles.actionBtnText, { color: '#FFFFFF', flexShrink: 1, textAlign: 'center' }, typography.button]}>
-                    {cashCopy.button}
+                    {completeCopy.button}
                   </Text>
                 </>
               )}
-            </Pressable>
-          ) : null}
-          {primaryCta === 'confirmCashCollected' && canRequestCashDeliveryMobileMoney(order) ? (
-            <Pressable
-              accessibilityRole="button"
-              testID="agent-cash-delivery-mobile-money-btn"
-              style={[
-                styles.actionBtn,
-                {
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: '#047857',
-                  borderRadius: borderRadius.md,
-                  paddingHorizontal: 12,
-                },
-              ]}
-              onPress={() => setShowRequestPayAtDeliveryDialog(true)}
-              disabled={actionLoading || payAtDeliveryDialogLoading}
-            >
-              <MaterialCommunityIcons name="cellphone-message" size={20} color="#047857" />
-              <Text style={[styles.actionBtnText, { color: '#047857', flexShrink: 1, textAlign: 'center' }, typography.button]}>
-                {cashCopy.mobileMoneyButton}
-              </Text>
             </Pressable>
           ) : null}
           {primaryCta === 'markDelivered' ? (
@@ -1309,7 +1410,13 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       <DeliveryCompleteSuccessModal
         visible={deliverySuccessOrder !== null}
         order={deliverySuccessOrder}
-        onClose={() => setDeliverySuccessOrder(null)}
+        onClose={() => {
+          setDeliverySuccessOrder(null);
+          if (goBackAfterRating.current) {
+            goBackAfterRating.current = false;
+            goBack();
+          }
+        }}
       />
 
       <ClaimTopupFormDialog
@@ -1326,23 +1433,34 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       />
 
       {cashDelivery ? (
-        <ConfirmActionDialog
-          visible={showCashCollectionDialog}
-          onClosed={cashConfirmDismiss.onDismiss}
-          title={cashCopy.title}
-          message={cashCopy.question}
-          cancelLabel={cashCopy.cancel}
-          confirmLabel={cashCopy.confirm}
-          loading={actionLoading}
-          onDismiss={() => {
-            if (!cashCollectionInFlight.current) setShowCashCollectionDialog(false);
+        <CompleteDeliverySheet
+          visible={completeSheetVisible}
+          order={order as any}
+          language={i18n.language}
+          step={completeStep}
+          mobileMoneyAvailable={canRequestCashDeliveryMobileMoney(order)}
+          requestPhoneMasked={requestPhoneMasked}
+          busy={completeBusy}
+          error={cashSheetError}
+          notice={completeNotice}
+          cashConfirmedHere={cashConfirmedHere}
+          onStepChange={(next) => {
+            setCashSheetError(null);
+            setCompleteNotice(null);
+            setCompleteStep(next);
           }}
-          onConfirm={() => void confirmCashCollection()}
+          onDismiss={closeCompleteDeliverySheet}
+          onConfirmCash={() => confirmCashCollection()}
+          onSendRequest={sendCompleteDeliveryRequest}
+          onBackToOrders={() => {
+            closeCompleteDeliverySheet(true);
+          }}
+          onClosed={completeSheetDismiss.onDismiss}
         />
       ) : null}
 
       <RequestPayAtDeliveryDialog
-        visible={showRequestPayAtDeliveryDialog && (!cashDelivery || canRequestCashDeliveryMobileMoney(order))}
+        visible={showRequestPayAtDeliveryDialog && !cashDelivery}
         order={order ?? null}
         onDismiss={() => setShowRequestPayAtDeliveryDialog(false)}
         onSendRequest={handlePayAtDeliveryRequestSubmit}
@@ -1522,7 +1640,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
       </Snackbar>
 
       <ActionLoadingDialog
-        visible={(actionLoading && !cashCollectingOnIos) || claimLoading}
+        visible={actionLoading || claimLoading}
         action={claimLoading && !actionLoading ? 'claim' : 'generic_update'}
         message={
           claimLoading && !actionLoading

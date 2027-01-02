@@ -1,3 +1,5 @@
+import { ItemPriceNegotiationsService } from '../item-conversations/item-price-negotiations.service';
+import { resolveApplicableNegotiatedPrice } from '../item-conversations/price-negotiation.util';
 import { randomUUID } from 'crypto';
 import { assertOrderPurchasePhone, phoneRequiredException } from '../users/phone-required.service';
 import { clientOrderTotals } from './client-order-totals.util';
@@ -999,7 +1001,9 @@ export class OrdersService {
     @Optional()
     private readonly agentCashReimbursementsService?: AgentCashReimbursementsService,
     @Optional()
-    private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService
+    private readonly eligibleAgentsQueryService?: EligibleAgentsQueryService,
+    @Optional()
+    private readonly itemPriceNegotiationsService?: ItemPriceNegotiationsService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -4597,17 +4601,34 @@ export class OrdersService {
       );
     }
     if (order.current_status !== 'assigned_to_agent') {
+      const cashReplayOk =
+        !isCashAtDeliveryOrder(order) ||
+        (agent.is_internal &&
+          (order as any).merchant_cash_paid_at &&
+          (!(order as any).merchant_cash_paid_by_user_id ||
+            (order as any).merchant_cash_paid_by_user_id === user.id));
+      // Pickup now continues straight to out_for_delivery. A repeated pickup
+      // (double tap, retry, older app) succeeds without new writes. An order
+      // left in picked_up (older flow, or the follow-up step failed) is moved
+      // on to out_for_delivery.
       if (
-        isCashAtDeliveryOrder(order) &&
-        agent.is_internal &&
-        order.current_status === 'picked_up' &&
-        (order as any).merchant_cash_paid_at &&
-        (!(order as any).merchant_cash_paid_by_user_id ||
-          (order as any).merchant_cash_paid_by_user_id === user.id)
+        cashReplayOk &&
+        ['picked_up', 'in_transit', 'out_for_delivery'].includes(
+          order.current_status
+        )
       ) {
+        const replayed =
+          order.current_status === 'picked_up' &&
+          this.continuesToOutForDelivery(order)
+            ? await this.advancePickedUpToOutForDelivery(
+                request,
+                order,
+                user.id
+              )
+            : order;
         return {
           success: true,
-          order,
+          order: replayed,
           message: 'Order picked up successfully',
         };
       }
@@ -4673,6 +4694,7 @@ export class OrdersService {
         onSameStatusReplay: () => {
           replay = true;
         },
+        skipStatusEvent: this.continuesToOutForDelivery(order),
       };
       try {
         updatedOrder = await this.orderStatusService.updateOrderStatus(
@@ -4681,8 +4703,14 @@ export class OrdersService {
           options
         );
       } catch (error: any) {
-        // Conflicts and authorization failures are final. Retry only transient errors.
-        if (error instanceof HttpException) throw error;
+        // A concurrent pickup may already have moved the order on (possibly
+        // straight to out_for_delivery), which surfaces as a conflict or an
+        // invalid transition. Treat it as done for the assigned agent.
+        if (error instanceof HttpException) {
+          const done = await this.concurrentPickupResult(request, agent.id, user.id);
+          if (done) return done;
+          throw error;
+        }
         this.logger.warn(
           `Retrying status update for ${request.orderId} to picked_up: ${error?.message}`
         );
@@ -4694,9 +4722,21 @@ export class OrdersService {
         );
       }
       if (replay) {
+        // A concurrent pickup won. It may already have continued to
+        // out_for_delivery; if it stopped at picked_up, finish that step here.
+        const current = updatedOrder ?? order;
+        const replayed =
+          this.continuesToOutForDelivery(order) &&
+          (current.current_status ?? 'picked_up') === 'picked_up'
+            ? await this.advancePickedUpToOutForDelivery(
+                request,
+                { ...current, current_status: 'picked_up' },
+                user.id
+              )
+            : current;
         return {
           success: true,
-          order: updatedOrder,
+          order: replayed,
           message: 'Order picked up successfully',
         };
       }
@@ -4710,10 +4750,42 @@ export class OrdersService {
         );
       }
     } else {
-      updatedOrder = await this.updateOrderStatusWithSingleRetry(
-        request.orderId,
-        'picked_up'
-      );
+      try {
+        updatedOrder = await this.updateOrderStatusWithSingleRetry(
+          request.orderId,
+          'picked_up',
+          this.continuesToOutForDelivery(order)
+            ? { skipStatusEvent: true }
+            : undefined
+        );
+      } catch (error: any) {
+        // A concurrent pickup may already have moved the order on.
+        const fresh = await this.getOrderDetails(request.orderId).catch(
+          () => null
+        );
+        if (
+          fresh &&
+          fresh.assigned_agent_id === agent.id &&
+          ['picked_up', 'in_transit', 'out_for_delivery'].includes(
+            fresh.current_status
+          )
+        ) {
+          return {
+            success: true,
+            order:
+              fresh.current_status === 'picked_up' &&
+              this.continuesToOutForDelivery(fresh)
+                ? await this.advancePickedUpToOutForDelivery(
+                    request,
+                    fresh,
+                    user.id
+                  )
+                : fresh,
+            message: 'Order picked up successfully',
+          };
+        }
+        throw error;
+      }
     }
     await this.createStatusHistoryEntry(
       request.orderId,
@@ -4725,11 +4797,106 @@ export class OrdersService {
     );
     await this.orderPickupMonitorService.markRecovered(request.orderId);
     await this.bumpAgentPickupCompleted(agent.id);
+    if (this.continuesToOutForDelivery(order)) {
+      updatedOrder = await this.advancePickedUpToOutForDelivery(
+        request,
+        { ...updatedOrder, current_status: updatedOrder?.current_status ?? 'picked_up' },
+        user.id
+      );
+    }
     return {
       success: true,
       order: updatedOrder,
       message: 'Order picked up successfully',
     };
+  }
+
+  /**
+   * After a failed Cash at Delivery pickup write, returns a success result when
+   * the assigned internal agent already picked the order up (picked_up,
+   * in_transit or out_for_delivery, merchant cash recorded by this user), or
+   * null when the failure is real.
+   */
+  private async concurrentPickupResult(
+    request: OrderStatusChangeRequest,
+    agentId: string,
+    userId: string
+  ) {
+    const fresh = await this.getOrderDetails(request.orderId).catch(() => null);
+    if (
+      !fresh ||
+      fresh.assigned_agent_id !== agentId ||
+      !isCashAtDeliveryOrder(fresh) ||
+      !(fresh as any).merchant_cash_paid_at ||
+      ((fresh as any).merchant_cash_paid_by_user_id &&
+        (fresh as any).merchant_cash_paid_by_user_id !== userId) ||
+      !['picked_up', 'in_transit', 'out_for_delivery'].includes(fresh.current_status)
+    ) {
+      return null;
+    }
+    const order =
+      fresh.current_status === 'picked_up' && this.continuesToOutForDelivery(fresh)
+        ? await this.advancePickedUpToOutForDelivery(request, fresh, userId)
+        : fresh;
+    return { success: true, order, message: 'Order picked up successfully' };
+  }
+
+  /**
+   * Delivery orders picked up by the assigned agent go straight to
+   * out_for_delivery, so the agent does not need a second "Out for delivery"
+   * tap. picked_up is still written first (status history, pickup analytics,
+   * merchant cash handoff), then out_for_delivery with its own history row.
+   * Store pickup and carrier shipping orders are never advanced here.
+   */
+  private continuesToOutForDelivery(order: any): boolean {
+    const fulfillment = order?.fulfillment_method;
+    return fulfillment !== 'pickup' && fulfillment !== 'shipping';
+  }
+
+  /**
+   * Moves a picked_up delivery order to out_for_delivery and records the
+   * history row. The status update is a compare-and-set on picked_up, so a
+   * concurrent request that already moved the order wins and this call just
+   * returns the fresh order. If the step fails, the order stays picked_up and
+   * POST /orders/out_for_delivery (still supported for older apps) can finish it.
+   */
+  private async advancePickedUpToOutForDelivery(
+    request: OrderStatusChangeRequest,
+    order: any,
+    userId: string
+  ): Promise<any> {
+    if (order.current_status !== 'picked_up') return order;
+    let advanced: any;
+    let replay = false;
+    const options = {
+      onSameStatusReplay: () => {
+        replay = true;
+      },
+    };
+    try {
+      advanced = await this.orderStatusService.updateOrderStatus(
+        request.orderId,
+        'out_for_delivery',
+        options
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `Pickup of ${request.orderId} could not continue to out_for_delivery: ${error?.message ?? error}`
+      );
+      return (await this.getOrderDetails(request.orderId).catch(() => null)) ?? order;
+    }
+    if (replay || advanced?.current_status !== 'out_for_delivery') {
+      return advanced ?? order;
+    }
+    await this.createStatusHistoryEntry(
+      request.orderId,
+      'out_for_delivery',
+      'Agent out for delivery to customer',
+      'agent',
+      userId,
+      request.notes
+    );
+    return advanced;
   }
 
   async pickUpOrderBatch(
@@ -4756,6 +4923,18 @@ export class OrdersService {
         'Only the assigned agent can start transit for this order',
         HttpStatus.FORBIDDEN
       );
+    if (
+      order.current_status === 'in_transit' ||
+      order.current_status === 'out_for_delivery'
+    ) {
+      // Older app builds may still call start_transit after a pickup that
+      // already continued to out_for_delivery. Treat it as done.
+      return {
+        success: true,
+        order,
+        message: 'Order transit started successfully',
+      };
+    }
     if (order.current_status !== 'picked_up')
       throw new HttpException(
         `Cannot start transit for order in ${order.current_status} status`,
@@ -4804,6 +4983,15 @@ export class OrdersService {
         'Only the assigned agent can mark this order as out for delivery',
         HttpStatus.FORBIDDEN
       );
+    if (order.current_status === 'out_for_delivery') {
+      // Pickup already moved the order to out_for_delivery; older app builds
+      // that still show the "Out for delivery" step get a no-op success.
+      return {
+        success: true,
+        order,
+        message: 'Order marked as out for delivery successfully',
+      };
+    }
     if (
       order.current_status !== 'in_transit' &&
       order.current_status !== 'picked_up'
@@ -18929,36 +19117,66 @@ export class OrdersService {
         });
     const itemsTaxExempt =
       businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
+    const negotiatedHoldsMap =
+      this.itemPriceNegotiationsService && user?.id
+        ? await this.itemPriceNegotiationsService.findActiveNegotiatedPricesForCheckout(
+            user.id,
+            lineContexts.map((ctx) => ctx.inventory.id)
+          )
+        : new Map();
+    const appliedNegotiatedHoldIds: string[] = [];
+    const totalQtyByInventoryId = new Map<string, number>();
+    lineContexts.forEach((ctx, idx) => {
+      const invId = ctx.inventory.id;
+      totalQtyByInventoryId.set(
+        invId,
+        (totalQtyByInventoryId.get(invId) ?? 0) + (orderData.items[idx]?.quantity ?? 0)
+      );
+    });
+    const pricingNow = new Date();
     const netPricing = buildNetPricing({
-      lines: lineContexts.map((ctx, idx) => ({
-        merchantUnitPrice: this.computeUnitPriceFromVariantOrInventory(
+      lines: lineContexts.map((ctx, idx) => {
+        const merchantUnitPrice = this.computeUnitPriceFromVariantOrInventory(
           ctx.inventory,
           ctx.variant
-        ),
-        quantity: orderData.items[idx].quantity,
-        anchor: resolveLegacyClientAnchor({
+        );
+        const anchor = resolveLegacyClientAnchor({
           inventory: ctx.inventory,
           variant: ctx.variant,
           overrides: ctx.inventory.variant_price_overrides ?? [],
-        }),
+        });
+        const listedBuyerUnit = clientUnitPrice(
+          merchantUnitPrice,
+          checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
+          currency,
+          anchor,
+          commissionPricingMode
+        );
         // Deals apply to the buyer price exactly as before; net is derived from it.
-        buyerUnitPrice: dealsMap[ctx.inventory.id]
-          ? this.computeUnitPriceFromBase(
-              clientUnitPrice(
-                this.computeUnitPriceFromVariantOrInventory(ctx.inventory, ctx.variant),
-                checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
-                currency,
-                resolveLegacyClientAnchor({
-                  inventory: ctx.inventory,
-                  variant: ctx.variant,
-                  overrides: ctx.inventory.variant_price_overrides ?? [],
-                }),
-                commissionPricingMode
-              ),
-              dealsMap[ctx.inventory.id]
-            )
-          : null,
-      })),
+        const dealBuyerUnit = dealsMap[ctx.inventory.id]
+          ? this.computeUnitPriceFromBase(listedBuyerUnit, dealsMap[ctx.inventory.id])
+          : null;
+        const hold = negotiatedHoldsMap.get(ctx.inventory.id);
+        const negotiatedBuyerUnit = resolveApplicableNegotiatedPrice({
+          hold,
+          requestedQuantity:
+            totalQtyByInventoryId.get(ctx.inventory.id) ?? orderData.items[idx].quantity,
+          currency,
+          listedBuyerPrice: dealBuyerUnit ?? listedBuyerUnit,
+          now: pricingNow,
+          lineMerchantUnitPrice: merchantUnitPrice,
+          inventorySellingPrice: Number(ctx.inventory.selling_price),
+        });
+        if (negotiatedBuyerUnit != null && hold?.id) {
+          appliedNegotiatedHoldIds.push(hold.id);
+        }
+        return {
+          merchantUnitPrice,
+          quantity: orderData.items[idx].quantity,
+          anchor,
+          buyerUnitPrice: negotiatedBuyerUnit ?? dealBuyerUnit,
+        };
+      }),
       commissionRateBps: checkoutCommission.commissionRateBps,
       promoApplied: checkoutCommission.promoApplied,
       currency,
@@ -19926,8 +20144,32 @@ export class OrdersService {
       };
     });
 
+    const claimedNegotiatedHoldIds: string[] = [];
+    if (appliedNegotiatedHoldIds.length > 0 && this.itemPriceNegotiationsService) {
+      for (const holdId of Array.from(new Set(appliedNegotiatedHoldIds))) {
+        const claimed = await this.itemPriceNegotiationsService.claimNegotiatedPriceHold(holdId);
+        if (!claimed) {
+          for (const prevId of claimedNegotiatedHoldIds) {
+            await this.itemPriceNegotiationsService.releaseNegotiatedPriceHold(prevId).catch(() => undefined);
+          }
+          throw new HttpException(
+            {
+              success: false,
+              error: 'NEGOTIATED_PRICE_EXPIRED_OR_USED',
+              message:
+                'Your negotiated price is no longer available. Please review the updated price and try again.',
+            },
+            HttpStatus.CONFLICT
+          );
+        }
+        claimedNegotiatedHoldIds.push(holdId);
+      }
+    }
+
     // Create the order
-    const orderResult = await this.hasuraSystemService.executeMutation(
+    let orderResult: any;
+    try {
+      orderResult = await this.hasuraSystemService.executeMutation(
       createOrderMutation,
       {
         clientId: client.id,
@@ -20020,7 +20262,25 @@ export class OrdersService {
       }
     );
 
+    } catch (createErr) {
+      if (claimedNegotiatedHoldIds.length > 0 && this.itemPriceNegotiationsService) {
+        for (const holdId of claimedNegotiatedHoldIds) {
+          await this.itemPriceNegotiationsService.releaseNegotiatedPriceHold(holdId).catch(() => undefined);
+        }
+      }
+      throw createErr;
+    }
+
     const order = orderResult.insert_orders_one;
+    if (claimedNegotiatedHoldIds.length > 0 && this.itemPriceNegotiationsService) {
+      await Promise.all(
+        claimedNegotiatedHoldIds.map((holdId) =>
+          this.itemPriceNegotiationsService!
+            .attachOrderToNegotiatedPriceHold(holdId, order.id)
+            .catch(() => undefined)
+        )
+      );
+    }
 
     if (plannedCreditAllocations.length && this.purchaseCreditsService) {
       try {

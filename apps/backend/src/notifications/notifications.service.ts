@@ -828,6 +828,96 @@ export class NotificationsService {
     }
   }
 
+
+  async sendItemConversationNotification(params: {
+    recipientUserId: string;
+    conversationId: string;
+    messageType:
+      | 'ITEM_AVAILABILITY_INQUIRY'
+      | 'ITEM_AVAILABILITY_CONFIRMED'
+      | 'ITEM_AVAILABILITY_UNAVAILABLE'
+      | 'ITEM_AVAILABILITY_REMINDER'
+      | 'ITEM_AVAILABILITY_CLOSED'
+      | 'ITEM_CONVERSATION_MESSAGE'
+      | 'ITEM_PRICE_OFFER'
+      | 'ITEM_PRICE_COUNTER'
+      | 'ITEM_PRICE_ACCEPTED'
+      | 'ITEM_PRICE_DECLINED';
+    title: string;
+    body: string;
+    persona: 'client' | 'business';
+    event: string;
+    idempotencyKey?: string;
+  }): Promise<void> {
+    const recipientUserId = params.recipientUserId?.trim();
+    if (!recipientUserId) return;
+
+    const path = `/item-conversations/${params.conversationId}`;
+
+    // 1. In-app notification row (best effort, idempotent)
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertItemConvInAppNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: recipientUserId,
+            entity_type: 'item_conversation',
+            entity_id: params.conversationId,
+            message_type: params.messageType,
+            message: `${params.title}: ${params.body}`,
+            message_payload: {
+              path,
+              url: path,
+              conversationId: params.conversationId,
+              event: params.event,
+              persona: params.persona,
+            },
+            ...(params.idempotencyKey
+              ? { notice_idempotency_key: params.idempotencyKey }
+              : {}),
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `item conversation in-app notice failed for ${params.conversationId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+
+    // 2. Push notification (when push is enabled)
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(
+        recipientUserId,
+        params.title,
+        params.body,
+        {
+          url: path,
+          conversationId: params.conversationId,
+          type: params.messageType.toLowerCase(),
+          event: params.event,
+          persona: params.persona,
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `item conversation push failed for ${params.conversationId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+  }
+
+
   async sendLocationDelegationInviteEmail(params: {
     to: string;
     inviterName: string;
@@ -5859,7 +5949,8 @@ export class NotificationsService {
       // Push first so client milestones alert immediately; email is a fallback.
       const { clientDelivered } = await this.sendPushForOrderStatus(
         data,
-        options?.actorUserId
+        options?.actorUserId,
+        previousStatus
       );
       // Confirmed is a client milestone kept for a same-account client (see
       // keepClientWhenActor), so the in-app table notice follows the same rule.
@@ -5930,7 +6021,8 @@ export class NotificationsService {
    */
   private async sendPushForOrderStatus(
     data: NotificationData,
-    actorUserId?: string | null
+    actorUserId?: string | null,
+    previousStatus?: string
   ): Promise<{ clientDelivered: boolean }> {
     const pushConfig = this.configService.get<Configuration['push']>('push');
     if (!pushConfig?.enabled) return { clientDelivered: false };
@@ -5993,8 +6085,30 @@ export class NotificationsService {
                 tableLabel: data.tableLabel,
               })
             : null;
-        const finalTitle = clientReady ? clientReady.title : recipientTitle;
-        const recipientBody = clientReady ? clientReady.body : body;
+        // Pickup now continues straight to out_for_delivery, so this single
+        // out_for_delivery push replaces the old picked_up + out_for_delivery
+        // pair: the client hears "on the way", the business "picked up by courier".
+        // The out_for_delivery event that follows carries previousStatus
+        // picked_up. Older apps that tap "Out for delivery" from picked_up send
+        // the same pair, and get the same copy.
+        const mergedPickup =
+          status === 'out_for_delivery' &&
+          (previousStatus === 'picked_up' ||
+            previousStatus === 'assigned_to_agent') &&
+          data.fulfillmentMethod !== 'pickup' &&
+          data.fulfillmentMethod !== 'shipping'
+            ? this.mergedPickupPush(recipient.type, data.orderNumber, data)
+            : null;
+        const finalTitle = mergedPickup
+          ? mergedPickup.title
+          : clientReady
+            ? clientReady.title
+            : recipientTitle;
+        const recipientBody = mergedPickup
+          ? mergedPickup.body
+          : clientReady
+            ? clientReady.body
+            : body;
         const pushData =
           finalTitle !== title
             ? { ...pushPayload, table: data.tableLabel?.trim() }
@@ -6125,6 +6239,41 @@ export class NotificationsService {
   /**
    * Get title and body for push notification by order status.
    */
+  private mergedPickupPush(
+    recipientType: string,
+    orderNumber: string,
+    data: NotificationData
+  ): { title: string; body: string } | null {
+    const lang =
+      recipientType === 'client'
+        ? data.clientPreferredLanguage
+        : recipientType === 'business'
+          ? data.businessPreferredLanguage
+          : null;
+    if (recipientType !== 'client' && recipientType !== 'business') return null;
+    const fr = (lang || '').toLowerCase().startsWith('fr');
+    if (recipientType === 'client') {
+      return fr
+        ? {
+            title: 'Votre commande est en route',
+            body: 'Le livreur a récupéré la commande ' + orderNumber + ' et se dirige vers vous.',
+          }
+        : {
+            title: 'Your order is on the way',
+            body: 'The courier picked up order ' + orderNumber + ' and is heading to you.',
+          };
+    }
+    return fr
+      ? {
+          title: 'Commande récupérée par le livreur',
+          body: 'Le livreur a récupéré la commande ' + orderNumber + ' et est en route vers le client.',
+        }
+      : {
+          title: 'Order picked up by courier',
+          body: 'The courier picked up order ' + orderNumber + ' and is on the way to the client.',
+        };
+  }
+
   private getPushMessageForOrderStatus(
     status: string,
     orderNumber: string,

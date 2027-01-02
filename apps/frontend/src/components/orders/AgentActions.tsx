@@ -13,7 +13,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { APP_FEATURES } from '../../constants/appFeatures';
@@ -35,6 +35,7 @@ import ClientCouldNotConfirmDialog from '../dialogs/ClientCouldNotConfirmDialog'
 import AgentWaitingForClient from './AgentWaitingForClient';
 import { useDeliveryConfirmation } from '../../hooks/useDeliveryConfirmation';
 import { resolveAgentOrderPrimaryCta } from '../../utils/resolveAgentOrderPrimaryCta';
+import { pickupFeedback, pickupPatch } from '../../utils/agentPickupResult';
 import { resolveUsesLegacyPin } from '../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../types/deliveryConfirmation';
 import MarkDeliveryAsFailedDialog from '../dialogs/MarkDeliveryAsFailedDialog';
@@ -45,6 +46,14 @@ import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAge
 import { isUnpaidPayAfterAgentAssignedOrder } from '../../utils/payAfterConfirm';
 import { useApiClient } from '../../hooks/useApiClient';
 import { canRequestCashDeliveryMobileMoney, cashCollectionCopy, isCashAtDeliveryOrder, type CashAtDeliveryOrderLike } from '../../utils/cashAtDelivery';
+import CompleteDeliverySheet from './CompleteDeliverySheet';
+import {
+  type CompleteDeliveryStep,
+  completeDeliveryCopy,
+  hasPendingDoorstepRequest,
+  isCompleteDeliveryDone,
+  maskDoorstepPhone,
+} from '../../utils/completeDelivery';
 import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
 import ClaimOrderDialog from './ClaimOrderDialog';
 import { formatMoney } from '../../utils/money';
@@ -53,6 +62,8 @@ interface AgentActionsProps {
   order: OrderData;
   agentAccounts?: any[];
   onActionComplete?: () => void;
+  /** Apply the status returned by pickup before the parent refreshes. */
+  onPickupResult?: (patch: Partial<OrderData>) => void;
   onShowNotification?: (
     message: string,
     severity: 'success' | 'error' | 'warning' | 'info'
@@ -64,14 +75,26 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   order,
   agentAccounts = [],
   onActionComplete,
+  onPickupResult,
   onShowNotification,
   mobileView = false,
 }) => {
   const { t, i18n } = useTranslation();
   const apiClient = useApiClient();
-  const [showCashCollectionDialog, setShowCashCollectionDialog] = useState(false);
+  // Pay on delivery: one "Complete delivery" button opens a sheet (cash with a quick confirm, or a payment request).
+  const [completeSheetOpen, setCompleteSheetOpen] = useState(false);
+  const [completeStep, setCompleteStep] = useState<CompleteDeliveryStep>('choose');
+  const [completeBusy, setCompleteBusy] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const [completeNotice, setCompleteNotice] = useState<string | null>(null);
+  const [requestPhoneMasked, setRequestPhoneMasked] = useState<string | null>(null);
+  const [cashConfirmedHere, setCashConfirmedHere] = useState(false);
+  const completeRequestInFlight = useRef(false);
+  const sawPendingDoorstepRequest = useRef(false);
+  const completedShownForOrder = useRef<string | null>(null);
   const cashDelivery = isCashAtDeliveryOrder(order);
   const cashCopy = cashCollectionCopy(order as unknown as CashAtDeliveryOrderLike, i18n?.language);
+  const completeCopy = completeDeliveryCopy(i18n?.language);
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
   const { phones: momoPhones } = useMobilePaymentPhones(true);
@@ -167,13 +190,35 @@ const AgentActions: React.FC<AgentActionsProps> = ({
       setLoading(true);
       try {
         const result = await agentOrders.pickUpOrder(order.id);
-        onShowNotification?.(
-          t(
-            'messages.orderPickupSuccess',
-            `Order ${result.order_number} picked up successfully`
-          ),
-          'success'
-        );
+        const patch = pickupPatch(order.id, result);
+        if (Object.keys(patch).length > 0) {
+          onPickupResult?.(patch as Partial<OrderData>);
+        }
+        const feedback = pickupFeedback(result, order);
+        const orderNumber = result?.order_number || order.order_number;
+        if (feedback) {
+          onShowNotification?.(
+            feedback.fallback
+              ? t('orderActions.pickupResult.fallback', {
+                  defaultValue:
+                    'Order {{orderNumber}} picked up, but it is not out for delivery yet. Use the out for delivery button to continue.',
+                  orderNumber,
+                })
+              : t('orderActions.pickupResult.outForDelivery', {
+                  defaultValue: 'Order {{orderNumber}} picked up and out for delivery.',
+                  orderNumber,
+                }),
+            feedback.fallback ? 'warning' : 'success'
+          );
+        } else {
+          onShowNotification?.(
+            t('orderActions.pickupResult.pickedUp', {
+              defaultValue: 'Order {{orderNumber}} picked up successfully',
+              orderNumber,
+            }),
+            'success'
+          );
+        }
         onActionComplete?.();
       } catch (error: any) {
         onShowNotification?.(
@@ -621,40 +666,109 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     setPendingAction(null);
   };
 
-  const openCashCollectionDialog = () => {
+  const openCompleteDeliverySheet = () => {
     if (!cashCopy.known) {
       onShowNotification?.(cashCopy.missingAmount, 'error');
       return;
     }
-    setShowCashCollectionDialog(true);
+    setCompleteError(null);
+    setCompleteNotice(null);
+    setCompleteStep(
+      isCompleteDeliveryDone(order as any)
+        ? 'completed'
+        : hasPendingDoorstepRequest(order as any)
+          ? 'waiting'
+          : 'choose'
+    );
+    setCompleteSheetOpen(true);
   };
 
   const confirmCashCollection = async () => {
     if (!cashDelivery || !cashCopy.known || !apiClient) return;
     await runExclusiveAction(async () => {
+      setCompleteBusy(true);
+      setCompleteError(null);
       setLoading(true);
       try {
         await apiClient.post('/orders/' + order.id + '/cash-delivery/collect-and-complete', {});
-        setShowCashCollectionDialog(false);
-        onShowNotification?.(cashCopy.success, 'success');
+        completedShownForOrder.current = order.id;
+        setCashConfirmedHere(true);
+        setCompleteStep('completed');
+        setCompleteSheetOpen(true);
         onActionComplete?.();
       } catch (error: any) {
-        setShowCashCollectionDialog(false);
-        onShowNotification?.(
+        setCompleteError(
           (typeof error?.response?.data?.message === 'string' && error.response.data.message) ||
             error?.message ||
-            cashCopy.error,
-          'error'
+            cashCopy.error
         );
       } finally {
+        setCompleteBusy(false);
         setLoading(false);
       }
     });
   };
 
+  const sendCompleteDeliveryRequest = async (phoneOverride?: string): Promise<boolean> => {
+    if (!cashDelivery || completeRequestInFlight.current) return false;
+    if (!phoneOverride && !hasPendingDoorstepRequest(order as any) && !(order as any)?.client?.user?.phone_number?.trim()) {
+      // No phone on the client's account: ask for the number to send the request to.
+      setCompleteStep('otherPhone');
+      return false;
+    }
+    completeRequestInFlight.current = true;
+    setCompleteBusy(true);
+    setCompleteError(null);
+    setCompleteNotice(null);
+    try {
+      const res: any = await backendOrders.initiatePayAtDeliveryPayment(order.id, phoneOverride);
+      const masked = typeof res?.phone_masked === 'string' ? res.phone_masked : null;
+      if (masked) setRequestPhoneMasked(masked);
+      else if (phoneOverride) setRequestPhoneMasked(maskDoorstepPhone(phoneOverride));
+      sawPendingDoorstepRequest.current = true;
+      if (res?.result === 'paid') {
+        completedShownForOrder.current = order.id;
+        setCompleteStep('completed');
+      } else {
+        if (completeStep === 'waiting') setCompleteNotice(completeCopy.resent);
+        setCompleteStep('waiting');
+      }
+      onActionComplete?.();
+      return true;
+    } catch (error: any) {
+      setCompleteError(error?.message || completeCopy.error);
+      return false;
+    } finally {
+      completeRequestInFlight.current = false;
+      setCompleteBusy(false);
+    }
+  };
+
+  // The client paid the doorstep Mobile Money request: the backend completes the order and the
+  // order subscription refreshes it, so "Delivery completed" shows without extra polling.
+  const doorstepPendingNow = cashDelivery && hasPendingDoorstepRequest(order as any);
+  const doorstepDoneNow = cashDelivery && isCompleteDeliveryDone(order as any);
+  useEffect(() => {
+    if (!cashDelivery) return;
+    if (doorstepPendingNow) sawPendingDoorstepRequest.current = true;
+    if (
+      doorstepDoneNow &&
+      sawPendingDoorstepRequest.current &&
+      completedShownForOrder.current !== order.id
+    ) {
+      completedShownForOrder.current = order.id;
+      setCashConfirmedHere(false);
+      setCompleteStep('completed');
+      setCompleteSheetOpen(true);
+    } else if (doorstepDoneNow && completeSheetOpen && completeStep === 'waiting') {
+      setCompleteStep('completed');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cashDelivery, doorstepPendingNow, doorstepDoneNow, order.id]);
+
   const handleMarkDelivered = async () => {
     if (cashDelivery) {
-      openCashCollectionDialog();
+      openCompleteDeliverySheet();
       return;
     }
     if (actionInFlightRef.current) return;
@@ -686,7 +800,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   const handleFallbackSubmit = async (photos: DeliveryProofPhotoInput[]) => {
     if (cashDelivery) {
       setShowFallbackDialog(false);
-      openCashCollectionDialog();
+      openCompleteDeliverySheet();
       return;
     }
     if (photos.length < 1) return;
@@ -797,21 +911,12 @@ const AgentActions: React.FC<AgentActionsProps> = ({
       case 'out_for_delivery':
         if (cashDelivery) {
           actions.push({
-            label: cashCopy.button,
-            action: openCashCollectionDialog,
+            label: completeCopy.button,
+            action: openCompleteDeliverySheet,
             color: 'success' as const,
             icon: <CheckCircle />,
             isCashCollection: true,
           });
-          if (canRequestCashDeliveryMobileMoney(order)) {
-            actions.push({
-              label: cashCopy.mobileMoneyButton,
-              action: () => setShowRequestPaymentDialog(true),
-              color: 'success' as const,
-              icon: <CheckCircle />,
-              isSecondaryCashDelivery: true,
-            });
-          }
         } else if (orderNeedsPayAtDeliveryAgentActions(order)) {
           actions.push({
             label: t('orderActions.requestPayment', 'Request payment'),
@@ -852,8 +957,8 @@ const AgentActions: React.FC<AgentActionsProps> = ({
       case 'awaiting_client_confirmation':
         if (cashDelivery) {
           actions.push({
-            label: cashCopy.button,
-            action: openCashCollectionDialog,
+            label: completeCopy.button,
+            action: openCompleteDeliverySheet,
             color: 'success' as const,
             icon: <CheckCircle />,
             isCashCollection: true,
@@ -888,7 +993,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
     order.payment_timing === 'pay_at_delivery' &&
     (order.payment_status === 'paid' || order.payment_status === 'authorized');
 
-  if (availableActions.length === 0 && !showWaiting) {
+  if (availableActions.length === 0 && !showWaiting && !(cashDelivery && completeSheetOpen)) {
     return null;
   }
 
@@ -986,17 +1091,31 @@ const AgentActions: React.FC<AgentActionsProps> = ({
       />
 
       {cashDelivery ? (
-        <ConfirmationModal
-          open={showCashCollectionDialog}
-          title={cashCopy.title}
-          message={cashCopy.question}
-          confirmText={cashCopy.confirm}
-          cancelText={cashCopy.cancel}
-          confirmColor="success"
-          loading={loading}
-          onConfirm={() => void confirmCashCollection()}
-          onCancel={() => {
-            if (!actionInFlightRef.current) setShowCashCollectionDialog(false);
+        <CompleteDeliverySheet
+          open={completeSheetOpen}
+          order={order as any}
+          language={i18n?.language}
+          step={completeStep}
+          mobileMoneyAvailable={canRequestCashDeliveryMobileMoney(order)}
+          requestPhoneMasked={requestPhoneMasked}
+          busy={completeBusy}
+          error={completeError}
+          notice={completeNotice}
+          cashConfirmedHere={cashConfirmedHere}
+          onStepChange={(next) => {
+            setCompleteError(null);
+            setCompleteNotice(null);
+            setCompleteStep(next);
+          }}
+          onClose={() => {
+            setCompleteSheetOpen(false);
+            setCompleteNotice(null);
+          }}
+          onConfirmCash={() => confirmCashCollection()}
+          onSendRequest={sendCompleteDeliveryRequest}
+          onBackToOrders={() => {
+            setCompleteSheetOpen(false);
+            navigate(-1);
           }}
         />
       ) : null}

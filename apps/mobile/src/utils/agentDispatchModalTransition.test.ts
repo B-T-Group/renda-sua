@@ -24,11 +24,12 @@ describe('agent dispatch modal sequencing', () => {
   it('sequences the agent detail actions and cash completion', () => {
     const src = read('screens/shared/orderDetail/OrderDetailAgentView.tsx');
     expect(src).toContain('runLifecycleTransition(orderId, () => setLifecycleActionConfirm(null)');
-    expect(src).toContain('onClosed={cashConfirmDismiss.onDismiss}');
-    expect(src).toContain('visible={(actionLoading && !cashCollectingOnIos) || claimLoading}');
-    const cash = src.slice(src.indexOf('const confirmCashCollection'), src.indexOf('const handleMarkDelivered'));
-    expect(cash.indexOf('await dismissed')).toBeGreaterThan(-1);
-    expect(cash.indexOf('await dismissed')).toBeLessThan(cash.indexOf('setDeliverySuccessOrder'));
+    // Cash completion now happens inside the Complete delivery sheet; on iOS the rating
+    // modal opens only after that sheet reports it has dismissed.
+    expect(src).toContain('onClosed={completeSheetDismiss.onDismiss}');
+    const close = src.slice(src.indexOf('const closeCompleteDeliverySheet'), src.indexOf('const doorstepPendingNow'));
+    expect(close.indexOf('completeSheetDismiss.wait()')).toBeGreaterThan(-1);
+    expect(close.indexOf('completeSheetDismiss.wait()')).toBeLessThan(close.indexOf('setDeliverySuccessOrder(ratingOrder)'));
   });
 
   it('opens order details for cash collection, where exact amount and Mobile Money are available', () => {

@@ -91,7 +91,8 @@ import { ItemDetailDealCountdown } from '../common/ItemDetailDealCountdown';
 import { ItemDetailFaqAccordion } from '../common/ItemDetailFaqAccordion';
 import { ItemDetailHowItWorks } from '../common/ItemDetailHowItWorks';
 import { ItemDetailRatingSummary } from '../common/ItemDetailRatingSummary';
-import { ItemDetailAvailabilityCheck } from '../common/ItemDetailAvailabilityCheck';
+import { ItemDetailAvailabilityConversation } from '../item-conversations/ItemDetailAvailabilityConversation';
+import { ItemDetailScarcityBadge } from '../common/ItemDetailScarcityBadge';
 import { ItemDetailSocialProof } from '../common/ItemDetailSocialProof';
 import { ItemDetailTrustStrip } from '../common/ItemDetailTrustStrip';
 import { ImageLightboxTapZones } from '../common/ImageLightboxTapZones';
@@ -1524,11 +1525,47 @@ export default function ItemDetailPage() {
             {!foodAvailability &&
             !isFoodStockLabelItem(inventoryItem) &&
             !exportAvailable ? (
-              <ItemDetailAvailabilityCheck
-                inventoryId={inventoryItem.id}
-                itemName={item.name}
-                quantity={optionHasStock ? selectedAvailable : 0}
-              />
+              <>
+                {optionHasStock && selectedAvailable > 0 && selectedAvailable <= 5 ? (
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 0.5,
+                    }}
+                  >
+                    <ItemDetailScarcityBadge quantity={selectedAvailable} />
+                  </Box>
+                ) : null}
+                <ItemDetailAvailabilityConversation
+                  businessInventoryId={inventoryItem.id}
+                  itemName={item.name}
+                  itemImageUrl={item.item_images?.[0]?.image_url || null}
+                  priceFormatted={checkoutPriceText}
+                  listedBuyerPrice={Number((inventoryItem as { client_price?: number | null; buyer_price?: number | null; selling_price?: number | null }).client_price ?? (inventoryItem as { buyer_price?: number | null }).buyer_price ?? inventoryItem.selling_price ?? 0)}
+                  currency={item.currency || 'XAF'}
+                  businessName={business?.name || t('itemConversations.shopLabel', 'Shop')}
+                  initialConfirmedAt={(inventoryItem as { availability_confirmed_at?: string | null }).availability_confirmed_at ?? null}
+                  onOrderNow={canPurchase && isAuthenticated ? handleOrderClick : undefined}
+                  autoOrder={pdpSearchParams.get('order') === '1'}
+                  onAutoOrder={() => {
+                    const next = new URLSearchParams(pdpSearchParams);
+                    next.delete('order');
+                    const remaining = next.toString();
+                    if (canPurchase && isAuthenticated && placeOrderPath) {
+                      navigate(placeOrderPath, { replace: true });
+                    } else {
+                      // Keep the item page open when the shopper must choose a variant
+                      // or the item cannot currently be ordered.
+                      navigate(
+                        window.location.pathname + (remaining ? '?' + remaining : ''),
+                        { replace: true }
+                      );
+                    }
+                  }}
+                />
+              </>
             ) : null}
 
             {/* Checkout trust copy (MoMo, buyer help) does not apply to export-only items. */}
