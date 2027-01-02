@@ -113,7 +113,7 @@ export const useDeliveryFee = (
     };
 
     fetchDeliveryFee();
-  }, [itemId, addressId, requiresFastDelivery, subtotal, apiClient]);
+  }, [itemId, addressId, requiresFastDelivery, subtotal, apiClient, requestKey]);
 
   return {
     deliveryFee,
@@ -121,7 +121,7 @@ export const useDeliveryFee = (
     error,
     cardFee: cardFee?.key === requestKey ? cardFee : null,
     refetch: () => {
-      if (itemId && apiClient) {
+      if (Boolean(itemId) && Boolean(apiClient)) {
         setLoading(true);
         setError(null);
         // Trigger the useEffect by updating the dependency
