@@ -274,10 +274,6 @@ export class RendasuaInfrastructureStack extends cdk.Stack {
             'dc4461e3-4cd2-485b-8c9c-755e36205f30',
           RESEND_AGENT_ORDER_PROXIMITY_TEMPLATE_ID_FR:
             '724f37bc-4730-4452-ba12-63142b9f45d9',
-          RESEND_AGENT_ORDERS_NEARBY_SUMMARY_TEMPLATE_ID:
-            'ef9aa9fa-abab-4e11-9ee0-a7ff4e7a5a2c',
-          RESEND_AGENT_ORDERS_NEARBY_SUMMARY_TEMPLATE_ID_FR:
-            '2980279e-9026-442d-9539-031a842c2657',
           RESEND_CLIENT_ORDER_CANCELLED_TEMPLATE_ID:
             '56396cb4-1208-4dbd-a814-f128d1bfa980',
           RESEND_CLIENT_ORDER_CANCELLED_TEMPLATE_ID_FR:

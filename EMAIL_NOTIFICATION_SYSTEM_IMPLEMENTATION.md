@@ -134,7 +134,6 @@ RESEND_FROM_EMAIL=Rendasua <noreply@rendasua.com>
 **Lambda environment (CDK)** — set Resend template UUIDs after sync, for example:
 
 - `RESEND_AGENT_ORDER_PROXIMITY_TEMPLATE_ID` / `_FR`
-- `RESEND_AGENT_ORDERS_NEARBY_SUMMARY_TEMPLATE_ID` / `_FR`
 - Cancellation: `RESEND_CLIENT_ORDER_CANCELLED_TEMPLATE_ID`, `_FR`, and business/agent variants (order-status handler).
 
 ### 4. DNS

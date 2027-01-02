@@ -5,7 +5,6 @@ import { formatOrderStatusLabel } from './email-template-data';
 
 const TEMPLATES_ROOT = join(__dirname, 'templates');
 const IDS_PATH = join(__dirname, 'resend-template-ids.json');
-const DEAD_TEMPLATES = new Set(['business_weekly_store_digest', 'agent_orders_nearby_summary']);
 
 function extractVars(html: string): string[] {
   const s = new Set<string>();
@@ -39,7 +38,6 @@ describe('Email templates & layout guardrails', () => {
   it('never exposes raw DB ids, always has a CTA link, and enforces EN/FR parity on all reachable templates', () => {
     for (const file of enFiles) {
       const base = file.replace(/\.html$/, '');
-      if (DEAD_TEMPLATES.has(base)) continue;
       const en = readFileSync(join(TEMPLATES_ROOT, 'en', file), 'utf-8');
       const fr = readFileSync(join(TEMPLATES_ROOT, 'fr', file), 'utf-8');
       const enVars = extractVars(en);

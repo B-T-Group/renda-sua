@@ -89,7 +89,6 @@ const SUBJECTS: Record<string, { en: string; fr: string }> = {
   agent_order_failed: { en: 'Delivery marked as failed — Rendasua', fr: 'Livraison marquée comme échouée — Rendasua' },
   agent_order_payment_failed: { en: 'Pay-on-delivery payment failed — Rendasua', fr: 'Échec du paiement à la livraison — Rendasua' },
   agent_order_proximity: { en: 'Order near you — Rendasua', fr: 'Commande à proximité — Rendasua' },
-  agent_orders_nearby_summary: { en: 'Orders near you — Rendasua', fr: 'Commandes à proximité — Rendasua' },
   // Referrals & first order
   client_first_order_completed: { en: 'Your first order is complete — Rendasua', fr: 'Votre première commande est terminée — Rendasua' },
   client_referral_reward: { en: 'Your referral reward is ready — Rendasua', fr: 'Votre récompense de parrainage est prête — Rendasua' },
@@ -112,7 +111,6 @@ const SUBJECTS: Record<string, { en: string; fr: string }> = {
   business_item_appeal_received: { en: 'We received your appeal — Rendasua', fr: 'Nous avons reçu votre recours — Rendasua' },
   business_item_appeal_decided: { en: 'Decision on your appeal — Rendasua', fr: 'Décision sur votre recours — Rendasua' },
   business_product_interest: { en: 'New product interest — Rendasua', fr: 'Nouvel intérêt produit — Rendasua' },
-  business_weekly_store_digest: { en: 'Weekly store update — Rendasua', fr: 'Bilan boutique de la semaine — Rendasua' },
   location_delegation_invite: { en: 'Location invitation — Rendasua', fr: 'Invitation de gestion — Rendasua' },
 };
 

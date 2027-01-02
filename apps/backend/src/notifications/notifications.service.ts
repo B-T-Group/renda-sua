@@ -7951,22 +7951,6 @@ export class NotificationsService {
     });
   }
 
-  async sendAdminContractProcessingFailedEmail(params: {
-    businessId: string;
-    reason: string;
-  }): Promise<void> {
-    const adminTo =
-      process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
-    await this.sendSimpleLifecycleEmail({
-      to: adminTo,
-      subject: 'Merchant contract processing failed',
-      html: `
-        <p>Contract processing failed for business <strong>${params.businessId}</strong>.</p>
-        <p>Reason: ${params.reason}</p>
-      `,
-    });
-  }
-
   /**
    * Alerts export reviewers (superusers + order managers) that a buyer
    * submitted or resubmitted an export order. Email + push, like the other
