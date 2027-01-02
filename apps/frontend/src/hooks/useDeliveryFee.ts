@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApiClient } from './useApiClient';
 
 export interface DeliveryFeeResponse {
@@ -29,8 +29,23 @@ export const useDeliveryFee = (
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const apiClient = useApiClient();
+  // Separate display snapshot: the existing pricing state and requests stay unchanged.
+  const requestKey = JSON.stringify([
+    itemId,
+    addressId,
+    requiresFastDelivery,
+    subtotal,
+  ]);
+  const [cardFee, setCardFee] = useState<{
+    key: string;
+    data: DeliveryFeeResponse | null;
+    error: string | null;
+  } | null>(null);
+  const sequence = useRef(0);
 
   useEffect(() => {
+    const currentSequence = ++sequence.current;
+    setCardFee(null);
     const fetchDeliveryFee = async () => {
       if (!itemId || !apiClient) {
         setDeliveryFee(null);
@@ -62,8 +77,18 @@ export const useDeliveryFee = (
 
         if (response.data.success) {
           setDeliveryFee(response.data);
+          if (currentSequence === sequence.current) {
+            setCardFee({ key: requestKey, data: response.data, error: null });
+          }
         } else {
           setError(response.data.message || 'Failed to fetch delivery fee');
+          if (currentSequence === sequence.current) {
+            setCardFee({
+              key: requestKey,
+              data: null,
+              error: response.data.message || 'Failed to fetch delivery fee',
+            });
+          }
         }
       } catch (err: any) {
         console.error('Error fetching delivery fee:', err);
@@ -72,20 +97,31 @@ export const useDeliveryFee = (
             err.message ||
             'Failed to fetch delivery fee'
         );
+        if (currentSequence === sequence.current) {
+          setCardFee({
+            key: requestKey,
+            data: null,
+            error:
+              err.response?.data?.error ||
+              err.message ||
+              'Failed to fetch delivery fee',
+          });
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchDeliveryFee();
-  }, [itemId, addressId, requiresFastDelivery, subtotal, apiClient]);
+  }, [itemId, addressId, requiresFastDelivery, subtotal, apiClient, requestKey]);
 
   return {
     deliveryFee,
     loading,
     error,
+    cardFee: cardFee?.key === requestKey ? cardFee : null,
     refetch: () => {
-      if (itemId && apiClient) {
+      if (Boolean(itemId) && Boolean(apiClient)) {
         setLoading(true);
         setError(null);
         // Trigger the useEffect by updating the dependency

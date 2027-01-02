@@ -142,6 +142,8 @@ export interface CheckoutPreflightResult {
   /** False when the cart includes cooked food (ASAP-only). */
   schedule_allowed?: boolean;
   schedule_required?: boolean;
+  estimated_ready_at?: string | null;
+  estimated_fulfill_by?: string | null;
   /** True when every group is MoMo pay-after (cooked food or flagged location; no deposit). */
   pay_after_merchant_confirm_eligible?: boolean;
   pay_after_agent_assigned_eligible?: boolean;
@@ -167,10 +169,17 @@ export function useCheckoutPreflightState(
   enabled = true,
   /** Bump to re-run the same preflight (e.g. after DELIVERY_UNAVAILABLE on create). */
   refreshKey = 0
-): { config: CheckoutPreflightResult | null; loading: boolean } {
+): {
+  config: CheckoutPreflightResult | null;
+  loading: boolean;
+  /** Request corresponding to the stored response; used only by display cards. */
+  resolvedKey: string | null;
+  requestKey: string | null;
+} {
   const apiClient = useApiClient();
   const [config, setConfig] = useState<CheckoutPreflightResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resolvedKey, setResolvedKey] = useState<string | null>(null);
   const requestIdRef = useRef('');
 
   useEffect(() => {
@@ -184,12 +193,14 @@ export function useCheckoutPreflightState(
     requestIdRef.current = requestId;
     let cancelled = false;
     setLoading(true);
+    setResolvedKey(null);
 
     void apiClient
       .post<CheckoutPreflightResult>('/orders/checkout/preflight', request)
       .then((response) => {
         if (cancelled || requestIdRef.current !== requestId) return;
         setConfig(response.data);
+        setResolvedKey(requestId);
       })
       .catch(() => {
         if (cancelled || requestIdRef.current !== requestId) return;
@@ -205,7 +216,15 @@ export function useCheckoutPreflightState(
     };
   }, [apiClient, enabled, request, refreshKey]);
 
-  return { config, loading };
+  return {
+    config,
+    loading,
+    resolvedKey,
+    requestKey:
+      enabled && request
+        ? String(refreshKey) + ':' + JSON.stringify(request)
+        : null,
+  };
 }
 
 export function useCheckoutPreflight(
