@@ -56,6 +56,8 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
   const [pdfDeferred, setPdfDeferred] = useState(false);
   const [contract, setContract] = useState<MerchantContractStatus | null>(null);
   const [agreementComplete, setAgreementComplete] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [reviewingUpdate, setReviewingUpdate] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
   const [openingSigned, setOpeningSigned] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -82,7 +84,7 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
     setHasScrolledToEnd(false);
     const id = window.setTimeout(checkScrollEnd, 150);
     return () => window.clearTimeout(id);
-  }, [html, checkScrollEnd]);
+  }, [html, checkScrollEnd, reviewingUpdate]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -108,7 +110,7 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
       observer.disconnect();
       window.removeEventListener('scroll', checkScrollEnd);
     };
-  }, [html, checkScrollEnd]);
+  }, [html, checkScrollEnd, reviewingUpdate]);
 
   const loadStatus = useCallback(async () => {
     if (!apiClient) return;
@@ -118,11 +120,15 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
         success: boolean;
         data: {
           contract?: MerchantContractStatus;
+          cameroonAgreement?: { version: string; updateAvailable: boolean };
           steps?: { agreement?: { complete?: boolean } };
         };
       }>('/business-verification/status');
       if (res.data.success) {
         setContract(res.data.data.contract ?? null);
+        setUpdateAvailable(
+          res.data.data.cameroonAgreement?.updateAvailable === true
+        );
         setAgreementComplete(
           res.data.data.contract?.complete === true ||
             res.data.data.steps?.agreement?.complete === true
@@ -256,6 +262,22 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
         deviceInfo: buildWebDeviceInfo(),
       });
       setPdfDeferred(res.data?.data?.pdfGenerated === false);
+      if (reviewingUpdate) {
+        setUpdateAvailable(false);
+        setReviewingUpdate(false);
+        setAgreementComplete(true);
+        setContract((current) =>
+          current
+            ? {
+                ...current,
+                version,
+                acceptedAt: new Date().toISOString(),
+                contractId: null,
+                canDownload: false,
+              }
+            : current
+        );
+      }
       setDone(true);
     } catch (e: any) {
       setError(
@@ -277,9 +299,46 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
     );
   }
 
-  if ((agreementComplete && !done) || (contract?.boldSignEnabled && contract.complete)) {
+  if (
+    !reviewingUpdate &&
+    ((agreementComplete && !done) ||
+      (contract?.boldSignEnabled && contract.complete))
+  ) {
     return (
       <Container maxWidth="md" sx={{ py: 4 }}>
+        {updateAvailable && !contract?.boldSignEnabled ? (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography variant="subtitle2" gutterBottom>
+              {t(
+                'business.contract.cmUpdateTitle',
+                'Updated agreement for Cameroon'
+              )}
+            </Typography>
+            <Typography variant="body2" sx={{ mb: 1.5 }}>
+              {t(
+                'business.contract.cmUpdateBody',
+                'An updated partnership agreement is available for merchants in Cameroon. Reviewing it is optional, and your store stays active.'
+              )}
+            </Typography>
+            <Button
+              variant="contained"
+              onClick={() => {
+                setError(null);
+                setHtml('');
+                setVersion('');
+                setHasScrolledToEnd(false);
+                setReviewingUpdate(true);
+                void loadAgreement();
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              {t(
+                'business.contract.cmUpdateAction',
+                'Review updated agreement'
+              )}
+            </Button>
+          </Alert>
+        ) : null}
         <Alert severity="success" sx={{ mb: 2 }}>
           {t(
             'business.contract.signedBody',
@@ -403,6 +462,18 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
       <Typography variant="h4" gutterBottom>
         {t('business.verification.agreementPageTitle', 'Merchant partnership agreement')}
       </Typography>
+      {reviewingUpdate ? (
+        <Button
+          disabled={busy}
+          sx={{ mb: 2 }}
+          onClick={() => {
+            setError(null);
+            setReviewingUpdate(false);
+          }}
+        >
+          {t('business.contract.cmUpdateBack', 'Back to signed agreement')}
+        </Button>
+      ) : null}
       <Paper variant="outlined" sx={{ p: 2, mb: 1 }}>
         <Box
           dangerouslySetInnerHTML={{ __html: html }}

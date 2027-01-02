@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../contexts/ThemeContext';
+import { CameroonAgreementTerms } from '../../components/business/CameroonAgreementTerms';
 
 const SECTIONS: { titleKey: string; contentKey: string }[] = [
   { titleKey: 'legal.terms.acceptance', contentKey: 'legal.terms.acceptanceText' },
@@ -42,6 +43,8 @@ export default function TermsScreen() {
           </Text>
         </View>
       ))}
+
+      <CameroonAgreementTerms />
 
       <View style={[styles.contactBox, { backgroundColor: colors.surface, borderRadius: 8, borderColor: colors.divider }]}>
         <Text style={[styles.contactLabel, { color: colors.text.secondary }, typography.caption as any]}>

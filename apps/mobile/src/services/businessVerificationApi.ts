@@ -81,6 +81,7 @@ export interface BusinessVerificationStatus {
   /** True when the business market operates on Cash at Pickup only. */
   cashOnlyMarket?: boolean;
   contract?: MerchantContractStatus;
+  cameroonAgreement?: { version: string; updateAvailable: boolean };
   steps: {
     agreement: {
       complete: boolean;
@@ -135,7 +136,7 @@ export const businessVerificationApi = {
   getMerchantAgreement: () =>
     api.get<{
       success: boolean;
-      data: { html: string; version: string; locale?: string };
+      data: { html: string; version: string; locale?: string; acceptedVersion?: string | null };
     }>('/business-verification/merchant-agreement'),
   acceptMerchantAgreement: (body: {
     legalName: string;

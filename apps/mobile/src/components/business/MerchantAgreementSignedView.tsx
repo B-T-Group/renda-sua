@@ -16,12 +16,14 @@ const CONTRACT_DOC_TYPE = 'rendasua_contract_agreement';
 type Props = {
   contract?: MerchantContractStatus | null;
   onBackToDashboard: () => void;
+  onReviewUpdate?: () => void;
 };
 
 /** Shown when the merchant already has a signed partnership agreement. */
 export function MerchantAgreementSignedView({
   contract,
   onBackToDashboard,
+  onReviewUpdate,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -65,9 +67,11 @@ export function MerchantAgreementSignedView({
         },
       ]}
     >
-      <View style={styles.hero} accessibilityRole="image">
-        <AgreementSignedIllustration />
-      </View>
+      {!onReviewUpdate ? (
+        <View style={styles.hero} accessibilityRole="image">
+          <AgreementSignedIllustration />
+        </View>
+      ) : null}
       <Text
         variant="headlineSmall"
         style={[styles.title, { color: colors.text.primary }]}
@@ -83,6 +87,33 @@ export function MerchantAgreementSignedView({
           'Your partnership agreement is on file. Your store is active — return to the dashboard to keep selling. You can earn a Verified badge later.'
         )}
       </Text>
+      {onReviewUpdate ? (
+        <View
+          style={{
+            width: '100%',
+            maxWidth: 420,
+            alignSelf: 'center',
+            padding: spacing.md,
+            marginBottom: spacing.lg,
+            borderRadius: 8,
+            borderWidth: 1,
+            borderColor: colors.primary.main,
+          }}
+        >
+          <Text variant="titleSmall" style={{ marginBottom: 6 }}>
+            {t('business.contract.cmUpdateTitle', 'Updated agreement for Cameroon')}
+          </Text>
+          <Text variant="bodyMedium" style={{ marginBottom: 10 }}>
+            {t(
+              'business.contract.cmUpdateBody',
+              'An updated partnership agreement is available for merchants in Cameroon. Reviewing it is optional, and your store stays active.'
+            )}
+          </Text>
+          <Button mode="contained" onPress={onReviewUpdate}>
+            {t('business.contract.cmUpdateAction', 'Review updated agreement')}
+          </Button>
+        </View>
+      ) : null}
       {error ? (
         <Text variant="bodySmall" style={{ color: colors.error.main, marginBottom: 12 }}>
           {error}

@@ -49,6 +49,8 @@ export default function BusinessMerchantAgreementScreen() {
   const [snackbar, setSnackbar] = useState<string | null>(null);
   const [contract, setContract] = useState<MerchantContractStatus | null>(null);
   const [agreementComplete, setAgreementComplete] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [reviewingUpdate, setReviewingUpdate] = useState(false);
   const agreementCompleteRef = useRef(false);
   const leftScreenRef = useRef(false);
 
@@ -68,6 +70,7 @@ export default function BusinessMerchantAgreementScreen() {
       const res = await businessVerificationApi.getStatus();
       if (res.success) {
         setContract(res.data.contract ?? null);
+        setUpdateAvailable(res.data.cameroonAgreement?.updateAvailable === true);
         const signed =
           res.data.contract?.complete === true ||
           res.data.steps?.agreement?.complete === true;
@@ -166,6 +169,8 @@ export default function BusinessMerchantAgreementScreen() {
         deviceInfo: buildMerchantAgreementDeviceInfo(),
       });
       setPdfDeferred(res.data?.pdfGenerated === false);
+      setUpdateAvailable(false);
+      setReviewingUpdate(false);
       setAgreementComplete(true);
       setDone(true);
     } catch (e) {
@@ -197,11 +202,22 @@ export default function BusinessMerchantAgreementScreen() {
   }
 
   // Returning from Menu after a prior signature: view the signed PDF.
-  if (agreementComplete && !done) {
+  if (agreementComplete && !done && !reviewingUpdate) {
     return (
       <MerchantAgreementSignedView
         contract={contract}
         onBackToDashboard={goDashboard}
+        onReviewUpdate={
+          updateAvailable && !contract?.boldSignEnabled
+            ? () => {
+                setHtml('');
+                setVersion('');
+                setHasScrolledToEnd(false);
+                setReviewingUpdate(true);
+                void loadAgreement();
+              }
+            : undefined
+        }
       />
     );
   }
@@ -284,6 +300,16 @@ export default function BusinessMerchantAgreementScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
+      {reviewingUpdate ? (
+        <Button
+          mode="text"
+          disabled={busy}
+          onPress={() => setReviewingUpdate(false)}
+          style={{ marginTop: insets.top }}
+        >
+          {t('business.contract.cmUpdateBack', 'Back to signed agreement')}
+        </Button>
+      ) : null}
       <View
         style={[
           styles.webWrap,
