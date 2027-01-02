@@ -167,7 +167,7 @@ describe('Cash at Delivery pickup through the real order loader', () => {
     });
     const res = await service.pickUpOrder({ orderId: 'order-cod-1' } as any);
     expect(res.success).toBe(true);
-    expect(db.current_status).toBe('picked_up');
+    expect(db.current_status).toBe('out_for_delivery');
   });
 
   it('allows pickup after the agent confirms, and repeated confirmation stays idempotent', async () => {
@@ -229,7 +229,7 @@ describe('Cash at Delivery pickup through the real order loader', () => {
     await expect(service.pickUpOrder({ orderId: 'order-cod-1' })).resolves.toMatchObject({
       success: true,
     });
-    expect(db.current_status).toBe('picked_up');
+    expect(db.current_status).toBe('out_for_delivery');
     expect((service as any).orderStatusService.updateOrderStatus).toHaveBeenCalledWith(
       'order-cod-1',
       'picked_up',

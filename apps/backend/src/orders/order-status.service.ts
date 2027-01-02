@@ -68,6 +68,12 @@ export type OrderStatusUpdateOptions = {
     onPaymentRecorded?: () => void;
   };
   /**
+   * Pickup that continues straight to out_for_delivery: the picked_up step is
+   * recorded in status history but does not emit its own status event, so the
+   * client and business get a single "on the way" notification.
+   */
+  skipStatusEvent?: boolean;
+  /**
    * PIN or overwrite completion from POST /orders/complete-delivery.
    * Allows out_for_delivery / awaiting_client_confirmation / pending_auto_complete → complete
    * so that path can settle. Generic PATCH must not use this flag.
@@ -404,7 +410,9 @@ export class OrderStatusService {
         }
         if (
           current &&
-          current.current_status === 'picked_up' &&
+          ['picked_up', 'in_transit', 'out_for_delivery'].includes(
+            current.current_status
+          ) &&
           current.assigned_agent_id === cashPickup.agentId &&
           current.payment_method === 'cash_at_delivery' &&
           current.merchant_cash_paid_at
@@ -423,12 +431,14 @@ export class OrderStatusService {
           : result.paidBefore!.returning[0];
       if (nowRows === 1) cashPickup.onPaymentRecorded?.();
       try {
-        await this.orderQueueService.sendOrderStatusUpdatedMessage(
-          orderId,
-          previousStatus,
-          newStatus,
-          user.id
-        );
+        if (!options?.skipStatusEvent) {
+          await this.orderQueueService.sendOrderStatusUpdatedMessage(
+            orderId,
+            previousStatus,
+            newStatus,
+            user.id
+          );
+        }
       } catch (error) {
         this.logger.error(
           'Failed to send order.status.updated message to SQS for order ' +
@@ -499,12 +509,14 @@ export class OrderStatusService {
     }
 
     try {
-      await this.orderQueueService.sendOrderStatusUpdatedMessage(
-        orderId,
-        previousStatus,
-        newStatus,
-        user.id
-      );
+      if (!options?.skipStatusEvent) {
+        await this.orderQueueService.sendOrderStatusUpdatedMessage(
+          orderId,
+          previousStatus,
+          newStatus,
+          user.id
+        );
+      }
     } catch (error) {
       this.logger.error(
         `Failed to send order.status.updated message to SQS for order ${orderId} (${previousStatus} -> ${newStatus}): ${
