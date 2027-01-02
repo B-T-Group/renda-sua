@@ -530,7 +530,7 @@ const handleAcceptOffer = useCallback(
             </Paper>
           ) : null}
 
-          {isAvailable ? (
+          {isAvailable && !(detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice)) ? (
             <Paper
               variant="outlined"
               sx={{ p: 2, borderRadius: 2.5, borderColor: '#0B7A3B', borderWidth: 1.5, bgcolor: '#fff' }}

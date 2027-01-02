@@ -553,7 +553,7 @@ const handleAcceptOffer = useCallback(
       ) : null}
 
       {/* READY TO ORDER card when available */}
-      {isAvailable ? (
+      {isAvailable && !(detail.activeNegotiatedPrice && isNegotiatedPriceActive(detail.activeNegotiatedPrice)) ? (
         <View
           style={[
             styles.readyCard,
