@@ -2,7 +2,10 @@ jest.mock('../notifications/notifications.service', () => ({
   NotificationsService: class NotificationsService {},
 }));
 import Mustache from 'mustache';
-import { MERCHANT_AGREEMENT_VERSION } from '../agreements/merchant-agreement.constants';
+import {
+  MERCHANT_AGREEMENT_CM_VERSION,
+  MERCHANT_AGREEMENT_VERSION,
+} from '../agreements/merchant-agreement.constants';
 import { BusinessVerificationService } from '../business-verification/business-verification.service';
 import { PdfService } from '../pdf/pdf.service';
 
@@ -24,7 +27,9 @@ describe('merchant agreement rendering with commission pricing models', () => {
   };
 
   function preview(locale: 'en' | 'fr', country: string, configured = true) {
-    const service: TestService = Object.create(BusinessVerificationService.prototype);
+    const service: TestService = Object.create(
+      BusinessVerificationService.prototype
+    );
     service.requireBusinessUser = jest.fn().mockResolvedValue({
       first_name: 'Ada',
       last_name: 'Lovelace',
@@ -60,7 +65,11 @@ describe('merchant agreement rendering with commission pricing models', () => {
         country,
         configured
       ).getMerchantAgreementForUser();
-      expect(result.version).toBe(MERCHANT_AGREEMENT_VERSION);
+      const expectedVersion =
+        country === 'CM'
+          ? MERCHANT_AGREEMENT_CM_VERSION
+          : MERCHANT_AGREEMENT_VERSION;
+      expect(result.version).toBe(expectedVersion);
       expect(result.locale).toBe(locale);
       for (const heading of headings[locale]) {
         expect(result.html).toContain(heading);
@@ -68,7 +77,7 @@ describe('merchant agreement rendering with commission pricing models', () => {
       expect(result.html).toContain('<td>' + item + ' %</td>');
       expect(result.html).toContain('<td>' + restaurant + ' %</td>');
       expect(result.html).toContain('Ada &amp; &lt;Shop&gt;');
-      expect(result.html).toContain(MERCHANT_AGREEMENT_VERSION);
+      expect(result.html).toContain(expectedVersion);
       expect(result.html).not.toContain('{{');
       expect(result.html).not.toContain('undefined');
     }

@@ -31,9 +31,7 @@ select_permissions:
         - merchant_user_id
         - currency
         - quantity
-        - listed_unit_price
         - merchant_listed_unit_price
-        - current_amount
         - merchant_amount
         - last_actor_role
         - counter_count

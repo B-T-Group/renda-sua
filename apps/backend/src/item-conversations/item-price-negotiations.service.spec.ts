@@ -149,6 +149,7 @@ describe('ItemPriceNegotiationsService', () => {
           id: 'offer-1',
           conversation_id: 'conv-1',
           business_inventory_id: 'inv-1',
+          negotiated_inventory_id: 'inv-1',
           item_id: 'item-1',
           business_id: 'biz-1',
           business_location_id: 'loc-1',
@@ -217,6 +218,7 @@ describe('ItemPriceNegotiationsService', () => {
       id: 'offer-1',
       conversation_id: 'conv-1',
       business_inventory_id: 'inv-1',
+      negotiated_inventory_id: 'inv-1',
       item_id: 'item-1',
       business_id: 'biz-1',
       business_location_id: 'loc-1',
@@ -280,6 +282,7 @@ describe('ItemPriceNegotiationsService', () => {
       id: 'offer-dual-1',
       conversation_id: 'conv-1',
       business_inventory_id: 'inv-1',
+      negotiated_inventory_id: 'inv-1',
       item_id: 'item-1',
       business_id: 'biz-1',
       business_location_id: 'loc-1',
@@ -366,6 +369,7 @@ describe('ItemPriceNegotiationsService', () => {
     id: 'offer-1',
     conversation_id: 'conv-1',
     business_inventory_id: 'inv-1',
+    negotiated_inventory_id: 'inv-1',
     item_id: 'item-1',
     business_id: 'biz-1',
     business_location_id: 'loc-1',
@@ -490,6 +494,7 @@ describe('ItemPriceNegotiationsService', () => {
       hold: {
         id: 'hold-1',
         business_inventory_id: 'inv-1',
+        negotiated_inventory_id: 'inv-1',
         status: 'active',
         expires_at: new Date(Date.now() + 3600_000).toISOString(),
       },
@@ -714,6 +719,7 @@ describe('ItemPriceNegotiationsService', () => {
           id: 'hold-new',
           offer_id: 'offer-new',
           business_inventory_id: 'inv-1',
+          negotiated_inventory_id: 'inv-1',
           agreed_unit_price: 8200,
           currency: 'XAF',
           quantity: 1,
@@ -725,6 +731,7 @@ describe('ItemPriceNegotiationsService', () => {
           id: 'hold-old',
           offer_id: 'offer-old',
           business_inventory_id: 'inv-1',
+          negotiated_inventory_id: 'inv-1',
           agreed_unit_price: 7000,
           currency: 'XAF',
           quantity: 1,
@@ -798,5 +805,114 @@ describe('ItemPriceNegotiationsService', () => {
     expect(state.activeOffer).toBeNull();
     expect(state.offerHistory).toHaveLength(1);
     expect(state.offerHistory[0].merchantAmount).toBeNull();
+  });
+  describe.each([
+    ['a specific variant', 'variant-blue'],
+    ['the base item', null],
+  ])('recording the negotiated selection for %s', (_name, variantId) => {
+    it('stores the inventory and variant on the offer and copies them to the reserved price and checkout', async () => {
+      const { hasura, service } = makeMocks();
+      const state: { inv: any; offer?: any; hold?: any } = {
+        inv: baseInventory({ item_variant_id: variantId }),
+      };
+      routeNegotiationQueries(hasura, state);
+      hasura.executeMutation.mockImplementation(async (query: string, vars: any) => {
+        if (query.includes('InsertPriceOffer')) {
+          state.offer = openOffer(vars.object);
+          return { insert_item_price_offers_one: state.offer };
+        }
+        if (query.includes('AcceptPriceOffer')) {
+          state.offer = { ...state.offer, status: 'accepted' };
+          return {
+            update_item_price_offers: {
+              affected_rows: 1,
+              returning: [state.offer],
+            },
+          };
+        }
+        if (query.includes('InsertNegotiatedPrice')) {
+          state.hold = {
+            id: 'hold-1',
+            ...vars.object,
+            consumed_order_id: null,
+            consumed_at: null,
+          };
+          return { insert_item_negotiated_prices_one: state.hold };
+        }
+        if (query.includes('InsertOfferMessage')) {
+          return {
+            insert_item_conversation_messages_one: {
+              id: 'msg-1',
+              conversation_id: 'conv-1',
+              sender_user_id: vars.object.sender_user_id,
+              sender_role: vars.object.sender_role,
+              message_type: vars.object.message_type,
+              body: vars.object.body,
+              was_masked: false,
+              metadata: vars.object.metadata,
+              created_at: vars.object.created_at,
+            },
+          };
+        }
+        return {
+          update_item_price_offers: { affected_rows: 0 },
+          update_item_negotiated_prices: { affected_rows: 0 },
+          update_item_conversations_by_pk: { id: 'conv-1' },
+        };
+      });
+
+      await service.proposeOffer('client-1', {
+        businessInventoryId: 'inv-1',
+        amount: 8500,
+      });
+      expect(state.offer).toEqual(
+        expect.objectContaining({
+          negotiated_inventory_id: 'inv-1',
+          item_variant_id: variantId,
+        })
+      );
+
+      await service.acceptOffer('merchant-1', 'offer-1');
+      expect(state.hold).toEqual(
+        expect.objectContaining({
+          negotiated_inventory_id: 'inv-1',
+          item_variant_id: variantId,
+        })
+      );
+
+      const holds = await service.findActiveNegotiatedPricesForCheckout(
+        'client-1',
+        ['inv-1']
+      );
+      expect(holds.get('inv-1')).toEqual(
+        expect.objectContaining({
+          negotiatedInventoryId: 'inv-1',
+          itemVariantId: variantId,
+        })
+      );
+    });
+  });
+
+  it.each([
+    ['an unbound offer', { negotiated_inventory_id: null }, null],
+    [
+      'an offer whose inventory now belongs to another variant',
+      { item_variant_id: 'variant-blue' },
+      'variant-red',
+    ],
+  ])('refuses to accept or counter %s', async (_name, overrides, currentVariant) => {
+    const { hasura, service } = makeMocks();
+    routeNegotiationQueries(hasura, {
+      inv: baseInventory({ item_variant_id: currentVariant }),
+      offer: openOffer(overrides),
+    });
+
+    await expect(service.acceptOffer('merchant-1', 'offer-1')).rejects.toThrow(
+      ConflictException
+    );
+    await expect(
+      service.counterOffer('merchant-1', 'offer-1', { amount: 9000 } as any)
+    ).rejects.toThrow(ConflictException);
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
   });
 });

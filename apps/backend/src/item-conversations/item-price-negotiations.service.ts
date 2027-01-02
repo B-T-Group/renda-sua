@@ -50,6 +50,7 @@ const PREVIEW_MAX_LEN = 120;
 
 interface RawNegotiationInventory {
   id: string;
+  item_variant_id?: string | null;
   item_id: string;
   business_location_id: string;
   selling_price: number;
@@ -90,6 +91,8 @@ interface RawOfferRow {
   id: string;
   conversation_id: string;
   business_inventory_id: string;
+  negotiated_inventory_id?: string | null;
+  item_variant_id?: string | null;
   item_id: string;
   business_id: string;
   business_location_id: string;
@@ -118,6 +121,8 @@ export interface RawNegotiatedPriceRow {
   offer_id: string;
   conversation_id: string;
   business_inventory_id: string;
+  negotiated_inventory_id?: string | null;
+  item_variant_id?: string | null;
   item_id: string;
   business_id: string;
   business_location_id: string;
@@ -139,6 +144,8 @@ export interface CheckoutNegotiatedPriceHold {
   id: string;
   offerId: string;
   businessInventoryId: string;
+  negotiatedInventoryId: string | null;
+  itemVariantId: string | null;
   agreedUnitPrice: number;
   currency: string;
   quantity: number;
@@ -150,6 +157,8 @@ const OFFER_FIELDS = `
   id
   conversation_id
   business_inventory_id
+  negotiated_inventory_id
+  item_variant_id
   item_id
   business_id
   business_location_id
@@ -178,6 +187,8 @@ const NEGOTIATED_PRICE_FIELDS = `
   offer_id
   conversation_id
   business_inventory_id
+  negotiated_inventory_id
+  item_variant_id
   item_id
   business_id
   business_location_id
@@ -504,6 +515,8 @@ export class ItemPriceNegotiationsService {
           object: {
             conversation_id: conversationId,
             business_inventory_id: inv.id,
+            negotiated_inventory_id: inv.id,
+            item_variant_id: inv.item_variant_id ?? null,
             item_id: inv.item.id,
             business_id: inv.business_location.business_id,
             business_location_id: inv.business_location.id,
@@ -651,6 +664,15 @@ export class ItemPriceNegotiationsService {
     });
 
     const inv = await this.loadInventory(offer.business_inventory_id);
+    if (
+      !offer.negotiated_inventory_id ||
+      offer.negotiated_inventory_id !== inv.id ||
+      (offer.item_variant_id ?? null) !== (inv.item_variant_id ?? null)
+    ) {
+      throw new ConflictException(
+        'This offer is no longer valid for this item variant. Please make a new offer.'
+      );
+    }
     const eligibility = await this.checkInventoryEligibility(inv);
     if (!eligibility.eligible) {
       throw new BadRequestException(
@@ -985,6 +1007,15 @@ export class ItemPriceNegotiationsService {
     });
 
     const inv = await this.loadInventory(offer.business_inventory_id);
+    if (
+      !offer.negotiated_inventory_id ||
+      offer.negotiated_inventory_id !== inv.id ||
+      (offer.item_variant_id ?? null) !== (inv.item_variant_id ?? null)
+    ) {
+      throw new ConflictException(
+        'This offer is no longer valid for this item variant. Please make a new offer.'
+      );
+    }
     const eligibility = await this.checkInventoryEligibility(inv);
     if (!eligibility.eligible) {
       throw new BadRequestException(
@@ -1099,6 +1130,8 @@ export class ItemPriceNegotiationsService {
           offer_id: updatedOffer.id,
           conversation_id: updatedOffer.conversation_id,
           business_inventory_id: updatedOffer.business_inventory_id,
+          negotiated_inventory_id: updatedOffer.negotiated_inventory_id ?? null,
+          item_variant_id: updatedOffer.item_variant_id ?? null,
           item_id: updatedOffer.item_id,
           business_id: updatedOffer.business_id,
           business_location_id: updatedOffer.business_location_id,
@@ -1555,6 +1588,8 @@ export class ItemPriceNegotiationsService {
           id: row.id,
           offerId: row.offer_id,
           businessInventoryId: row.business_inventory_id,
+          negotiatedInventoryId: row.negotiated_inventory_id ?? null,
+          itemVariantId: row.item_variant_id ?? null,
           agreedUnitPrice: Number(row.agreed_unit_price),
           currency: row.currency,
           quantity: Number(row.quantity),
@@ -1582,6 +1617,7 @@ export class ItemPriceNegotiationsService {
         update_item_negotiated_prices(
           where: {
             id: { _eq: $id }
+            negotiated_inventory_id: { _is_null: false }
             status: { _eq: "active" }
             expires_at: { _gt: $now }
           }
@@ -1794,6 +1830,7 @@ export class ItemPriceNegotiationsService {
         business_inventory_by_pk(id: $id) {
           id
           item_id
+          item_variant_id
           business_location_id
           selling_price
           buyer_price

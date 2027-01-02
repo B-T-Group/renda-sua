@@ -308,14 +308,18 @@ describe('price-negotiation.util', () => {
     };
 
     const listing = {
-      lineMerchantUnitPrice: 10000,
-      inventorySellingPrice: 10000,
+      line: { businessInventoryId: 'inv-1', itemVariantId: null as string | null },
+    };
+    const boundHold = {
+      ...validHold,
+      negotiatedInventoryId: 'inv-1' as string | null,
+      itemVariantId: null as string | null,
     };
 
     it('applies agreed price when active, unexpired, matching currency, within qty, and <= listed', () => {
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: validHold,
+          hold: boundHold,
           requestedQuantity: 1,
           currency: 'XAF',
           listedBuyerPrice: 10000,
@@ -328,7 +332,7 @@ describe('price-negotiation.util', () => {
     it('rejects expired, consumed, currency-mismatched, over-quantity, or above-listed holds', () => {
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: { ...validHold, expiresAt: '2027-01-02T11:00:00.000Z' },
+          hold: { ...boundHold, expiresAt: '2027-01-02T11:00:00.000Z' },
           requestedQuantity: 1,
           currency: 'XAF',
           listedBuyerPrice: 10000,
@@ -339,7 +343,7 @@ describe('price-negotiation.util', () => {
 
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: { ...validHold, status: 'consumed' },
+          hold: { ...boundHold, status: 'consumed' },
           requestedQuantity: 1,
           currency: 'XAF',
           listedBuyerPrice: 10000,
@@ -350,7 +354,7 @@ describe('price-negotiation.util', () => {
 
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: validHold,
+          hold: boundHold,
           requestedQuantity: 2,
           currency: 'XAF',
           listedBuyerPrice: 10000,
@@ -361,7 +365,7 @@ describe('price-negotiation.util', () => {
 
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: validHold,
+          hold: boundHold,
           requestedQuantity: 1,
           currency: 'CAD',
           listedBuyerPrice: 10000,
@@ -372,7 +376,7 @@ describe('price-negotiation.util', () => {
 
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: validHold,
+          hold: boundHold,
           requestedQuantity: 1,
           currency: 'XAF',
           listedBuyerPrice: 8000,
@@ -382,32 +386,64 @@ describe('price-negotiation.util', () => {
       ).toBeNull();
     });
 
-    it('does not apply a base-listing hold to a differently priced variant', () => {
+    it.each([
+      ['differently priced variant', 25000],
+      ['same-priced variant', 10000],
+    ])('does not apply a base-listing hold to a %s', (_name, price) => {
       expect(
         resolveApplicableNegotiatedPrice({
-          hold: validHold,
+          hold: boundHold,
           requestedQuantity: 1,
           currency: 'XAF',
-          listedBuyerPrice: 25000,
+          listedBuyerPrice: price,
           now,
-          lineMerchantUnitPrice: 25000,
-          inventorySellingPrice: 10000,
+          line: { businessInventoryId: 'inv-1', itemVariantId: 'variant-a' },
         })
       ).toBeNull();
     });
 
-    it('still applies the hold when the selected variant uses the inventory listed price', () => {
-      expect(
+    describe('two variants at the same price', () => {
+      const variantHold = { ...boundHold, itemVariantId: 'variant-a' };
+      const resolve = (
+        hold: typeof variantHold,
+        businessInventoryId: string,
+        itemVariantId: string | null
+      ) =>
         resolveApplicableNegotiatedPrice({
-          hold: validHold,
+          hold,
           requestedQuantity: 1,
           currency: 'XAF',
           listedBuyerPrice: 10000,
           now,
-          lineMerchantUnitPrice: 10000,
-          inventorySellingPrice: 10000,
-        })
-      ).toBe(8500);
+          line: { businessInventoryId, itemVariantId },
+        });
+
+      it('applies only to the variant that was negotiated', () => {
+        expect(resolve(variantHold, 'inv-1', 'variant-a')).toBe(8500);
+        expect(resolve(variantHold, 'inv-1', 'variant-b')).toBeNull();
+        expect(resolve(variantHold, 'inv-1', null)).toBeNull();
+        expect(resolve(variantHold, 'inv-2', 'variant-a')).toBeNull();
+      });
+
+      it('rejects a reserved price with no recorded inventory', () => {
+        expect(
+          resolve(
+            { ...variantHold, negotiatedInventoryId: null },
+            'inv-1',
+            'variant-a'
+          )
+        ).toBeNull();
+        expect(
+          resolveApplicableNegotiatedPrice({
+            hold: validHold,
+            requestedQuantity: 1,
+            currency: 'XAF',
+            listedBuyerPrice: 10000,
+            now,
+            ...listing,
+          })
+        ).toBeNull();
+      });
     });
 
     it('computes merchant net identically to buildNetPricing across pricing modes', () => {

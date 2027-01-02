@@ -1,5 +1,10 @@
 import { ItemPriceNegotiationsService } from '../item-conversations/item-price-negotiations.service';
-import { computeMerchantNetForOffer, resolveApplicableNegotiatedPrice } from '../item-conversations/price-negotiation.util';
+import {
+  computeMerchantNetForOffer,
+  negotiatedLineIdentity,
+  negotiatedLineMatches,
+  resolveApplicableNegotiatedPrice,
+} from '../item-conversations/price-negotiation.util';
 /**
  * Checkout Preflight Service
  *
@@ -528,6 +533,16 @@ export class CheckoutPreflightService {
     }
 
     if (blockers.length > 0) return this.earlyExit(blockers, dto);
+
+    // Order creation applies reserved prices to the inventory row the buyer submitted.
+    // Retargeting only selects the stock row, so keep the submitted row for preview pricing.
+    const submittedInventoryIds = new WeakMap<object, string>();
+    for (const line of dto.items) {
+      submittedInventoryIds.set(line, line.business_inventory_id);
+    }
+    const negotiationInventoryId = (
+      line: object & { business_inventory_id: string }
+    ): string => submittedInventoryIds.get(line) ?? line.business_inventory_id;
 
     await this.variantInventory.retargetLines(dto.items, inventoryById);
 
@@ -1079,16 +1094,30 @@ export class CheckoutPreflightService {
         this.itemPriceNegotiationsService && preflightUserId
           ? await this.itemPriceNegotiationsService.findActiveNegotiatedPricesForCheckout(
               preflightUserId,
-              group.items.map((l) => l.business_inventory_id)
+              group.items.map((l) => negotiationInventoryId(l))
             )
           : new Map();
       const preflightNow = new Date();
       const totalRequestedQtyByInvId = new Map<string, number>();
       for (const l of group.items) {
-        totalRequestedQtyByInvId.set(
-          l.business_inventory_id,
-          (totalRequestedQtyByInvId.get(l.business_inventory_id) ?? 0) + l.quantity
-        );
+        const id = negotiationInventoryId(l);
+        const hold = negotiatedHoldsMap.get(id);
+        if (!hold) continue;
+        try {
+          const variant = this.resolveVariantForOrderParity(
+            l.item_variant_id,
+            inventoryById.get(id)
+          );
+          if (!negotiatedLineMatches(hold, negotiatedLineIdentity(id, variant))) {
+            continue;
+          }
+          totalRequestedQtyByInvId.set(
+            id,
+            (totalRequestedQtyByInvId.get(id) ?? 0) + l.quantity
+          );
+        } catch {
+          // The line loop below reports invalid variants as blockers.
+        }
       }
       const itemLines: CheckoutItemLineDto[] = [];
       const taxPreviewLines: CheckoutTaxPreviewLineInput[] = [];
@@ -1126,15 +1155,25 @@ export class CheckoutPreflightService {
                 }),
                 linePricingMode
               );
+          const negotiationId = negotiationInventoryId(line);
+          let negotiatedLine = negotiatedLineIdentity(negotiationId, variant);
+          if (negotiationId !== line.business_inventory_id) {
+            negotiatedLine = negotiatedLineIdentity(
+              negotiationId,
+              this.resolveVariantForOrderParity(
+                line.item_variant_id,
+                inventoryById.get(negotiationId)
+              )
+            );
+          }
           const negotiatedBuyerUnit = resolveApplicableNegotiatedPrice({
-            hold: negotiatedHoldsMap.get(line.business_inventory_id),
+            hold: negotiatedHoldsMap.get(negotiationId),
             requestedQuantity:
-              totalRequestedQtyByInvId.get(line.business_inventory_id) ?? line.quantity,
+              totalRequestedQtyByInvId.get(negotiationId) ?? line.quantity,
             currency,
             listedBuyerPrice: listedBuyerUnit,
             now: preflightNow,
-            lineMerchantUnitPrice: Number(listedUnitPrice),
-            inventorySellingPrice: Number(inv.selling_price),
+            line: negotiatedLine,
           });
           const unitPrice = negotiatedBuyerUnit ?? listedBuyerUnit;
           const merchantUnitPrice =
